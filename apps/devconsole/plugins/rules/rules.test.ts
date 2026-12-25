@@ -427,6 +427,31 @@ async function main() {
   const screens: any = await appScreens(shell, (await shell.workspace()).windows);
   check('the host hands the open window its screen', screens.rules?.ok && screens.rules.kind === 'panes' && screens.rules.layout.mode === 'columns', screens.rules?.message);
 
+  /* ---------------------------------------------------------------- every state: nothing found, the store away, a short window, a rule on its way */
+
+  const nothingFound: any = await run('open', { search: 'zzzz-not-there', state: 'on' });
+  check('nothing found is a state of its own: what happened, what to do, and the presses that are the way on', nothingFound.emptyState?.kind === 'nothing-found' && nothingFound.emptyState.title === 'Nothing found' && /No rule matches "zzzz-not-there" with these filters\. Take a filter off/.test(nothingFound.emptyState.text)
+    && nothingFound.emptyState.actions.length === 2 && nothingFound.emptyState.actions.every((a: any) => a.command === 'open' && a.label) && Object.keys(nothingFound.emptyState.actions[0].args).length === 0 && nothingFound.emptyState.actions[0].primary === true
+    && JSON.stringify(nothingFound.emptyState.actions[1].args) === JSON.stringify({ search: 'zzzz-not-there' }), nothingFound.emptyState);
+  check('a search alone that finds nothing offers one way on: every rule', (await run('open', { search: 'zzzz-not-there' })).emptyState.actions.length === 1);
+  const everyRule: any = await run(nothingFound.emptyState.actions[0].command, nothingFound.emptyState.actions[0].args);
+  check('its first press shows every rule again, and a list with rows has no empty state', everyRule.ok && everyRule.shown === everyRule.total && everyRule.total > 0 && everyRule.emptyState === null && everyRule.empty === null);
+  down = true;
+  const awayOn: any = await run('open', { state: 'on' });
+  check('with the store away the notice comes with the press that asks again, for the list as it is filtered', awayOn.readOnly === true && awayOn.retry?.command === 'open' && awayOn.retry.label === 'Try again' && awayOn.retry.args.state === 'on', awayOn.retry);
+  down = false;
+  const backAgain: any = await run(awayOn.retry.command, awayOn.retry.args);
+  check('asked again once it is back: the store\'s list, and the notice and its press are gone', backAgain.source === 'store' && backAgain.readOnly === undefined && backAgain.notice === undefined && backAgain.retry === undefined && (await run('filter.clear')).ok);
+  check('a short window says so (a phone held sideways), so the top line can scroll away with the rows', (await run('screen', { width: 915, height: 350 })).room === 'short' && (await run('screen', { width: 1440, height: 900 })).room === 'tall' && (await run('screen', { width: 1440 })).room === 'tall');
+  const closedYet: any = await run('screen', { width: 1280 });
+  await run('show', { rule: 3 });
+  const openedNow: any = await run('screen', { width: 1280 });
+  check('before a rule is opened the screen says how it will be laid out with one, so it can be drawn there while it is on its way and nothing moves', !closedYet.layout.detail.shown && closedYet.layoutOpen.detail.shown && closedYet.layoutOpen.detail.width > 0
+    && closedYet.layoutOpen.detail.width === openedNow.layout.detail.width && closedYet.layoutOpen.side.width === openedNow.layout.side.width && closedYet.fitOpen === openedNow.fit && openedNow.layoutOpen.detail.width === openedNow.layout.detail.width, [closedYet.layoutOpen, openedNow.layout]);
+  await run('back');
+  const phoneThen: any = await run('screen', { width: 390 });
+  check('on a phone that layout is the rule\'s own page', phoneThen.layout.page === 'list' && phoneThen.layoutOpen.mode === 'pages' && phoneThen.layoutOpen.page === 'detail' && phoneThen.fitOpen === 'narrow');
+
   /* ---------------------------------------------------------------- the opened rule */
 
   await run('filter.clear');
@@ -677,6 +702,28 @@ async function main() {
   const answers = await Promise.all(['open', 'summary', 'unchecked', 'undo', 'warnings', 'proposals', 'export'].map((c) => bare.run(`rules.${c}`, {})));
   check('and every command answers that the rules are not available, breaking nothing', answers.every((r: any) => !r.ok && r.code === 'not_available' && /not available on this host/.test(r.message)), answers.map((r: any) => r.message));
   check('its saved views still work there', (await bare.run('rules.views', {})).ok);
+  await bare.run('amberx.open', { app: 'rules' });
+  const bareScreens: any = await appScreens(bare, (await bare.workspace()).windows);
+  check('its window says the screen could not be shown, and why (the code goes with it, so the page can say what to do next)', bareScreens.rules?.ok === false && bareScreens.rules.failed === true && bareScreens.rules.code === 'not_available' && /not available/.test(bareScreens.rules.message), bareScreens.rules);
+
+  /* ---------------------------------------------------------------- no rules at all */
+
+  {
+    const emptyDb = createAmberxDb({ sql: standInWalls(standInData()) });
+    const emptyStore = createRulesStore({ db: emptyDb, defaults: rulesDefaults(doc).slice(0, 1), cacheMs: 0 });
+    const emptyBook = createRulesBook({ db: emptyDb, store: emptyStore });
+    await emptyStore.seed();
+    for (const r of (await emptyBook.all()).rules) await emptyBook.remove(who, r.id);
+    const emptyShell = createAmberxShell({ db: emptyDb });
+    emptyShell.extend(rulesCommands({ book: emptyBook, by: () => who }));
+    await createPluginLoader({ shell: emptyShell, source: pluginSource(folders) }).load('rules');
+    const noRules: any = await emptyShell.run('rules.open', {});
+    check('with no rule at all the list says so, what a rule is, and offers the one way on: New rule', noRules.ok && noRules.total === 0 && noRules.emptyState?.kind === 'none' && noRules.emptyState.title === 'No rules yet' && noRules.emptyState.actions.length === 1
+      && noRules.emptyState.actions[0].command === 'new' && noRules.emptyState.actions[0].primary === true && noRules.add?.command === 'new', noRules.emptyState);
+    check('and the top line says what that means instead of repeating the word', noRules.top.status === 'none' && noRules.top.word === 'No rules yet' && !/no rules yet/i.test(noRules.top.line) && /^There are no rules yet\./.test((await emptyShell.run('rules.summary', {}) as any).said), noRules.top);
+    const first: any = await emptyShell.run(`rules.${noRules.emptyState.actions[0].command}`, noRules.emptyState.actions[0].args);
+    check('that press opens the New rule form', first.ok && (await emptyShell.run('rules.screen', { width: 1280 }) as any).adding !== null, first.message);
+  }
 
   console.log(failed ? `\n${failed} FAILED, ${passed} passed` : `rules plugin: ${passed} checks passed`);
   if (failed) proc.exit(1);

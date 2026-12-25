@@ -180,16 +180,27 @@ function toast(message, tone = 'danger', action = null) {
 /* ------------------------------------------------------------------ commands */
 
 let busy = false;
+/**
+ * Whether the command on its way is the page's own housekeeping (fitting the windows, the list of a link, a search
+ * being typed), and the press made meanwhile. A press never loses to housekeeping: it runs right after it. A press
+ * made while another press is on its way is still dropped, so a double tap never does a thing twice.
+ */
+let busyQuiet = false;
+let pressNext = null;
 
 /**
  * Run one of the shell's commands, then draw what the shell says now. `quiet` = the page's own housekeeping: no toast.
  * `say` = what the shell said back is shown too (a specimen of the skin preview: its press is only seen and heard).
  */
 async function run(command, args = {}, quiet = false, say = false) {
-  if (busy) return;
+  if (busy) { if (busyQuiet && !quiet) pressNext = [command, args, say]; return; }
   busy = true;
+  busyQuiet = quiet;
   if (!quiet) { openMenu = ''; armed = ''; rowMenu = null; }
   $('amberx-view').setAttribute('aria-busy', 'true');
+  const fill = quiet ? null : fills(command, args);
+  clearTimeout(loadTimer);
+  if (fill) loadTimer = setTimeout(() => { focusAfterLoad = document.activeElement?.getAttribute?.('data-axf-target') ?? ''; loading = fill; paint(); }, LOAD_AFTER_MS);
   try {
     // what was typed into a rule and not sent yet goes first: no press ever leaves typed words behind
     const typed = await flushEdit();
@@ -198,7 +209,8 @@ async function run(command, args = {}, quiet = false, say = false) {
     if (!r.ok && !quiet) toast(r.away ? 'The shell did not answer, so that was not done. Try it again in a moment.' : r.message || 'That did not work.');
     // a change that can be taken back says so with its Undo (`r.undo`, a command of the same app), whoever pressed;
     // one that is asked about first (`r.asked`) says nothing here: the question is on the screen
-    else if (r.ok && typeof r.said === 'string' && !r.asked && (say || r.undo)) {
+    // (a list that was only asked for carries the Undo of its tools: that is no change, and says nothing here)
+    else if (r.ok && typeof r.said === 'string' && !r.asked && (say || (r.undo && !fill))) {
       const undo = r.undo && typeof r.undo.command === 'string' ? `${command.split('.')[0]}.${r.undo.command}` : '';
       toast(r.undo ? r.said.replace(/ Say "undo[^"]*" to [a-z ]+\.$/, '') : r.said, 'success', undo ? { label: r.undo.label ?? 'Undo', title: 'Take this change back', command: undo, address: `view:${command.split('.')[0]}/button:toast-undo`, press: () => { void run(undo, r.undo.args ?? {}, false, true); } } : null);
     }
@@ -206,6 +218,8 @@ async function run(command, args = {}, quiet = false, say = false) {
   } finally {
     busy = false;
     $('amberx-view').removeAttribute('aria-busy');
+    if (endLoading()) paint();
+    if (pressNext) { const [c, a, s] = pressNext; pressNext = null; void run(c, a, false, s); }
   }
 }
 
@@ -217,11 +231,65 @@ function commandButton(command, args, className, o, ...children) {
   const b = el('button', className, { type: 'button', 'data-axf-target': o.address ?? command?.address, 'data-axf-command': command?.id, title: o.title ?? command?.label, 'aria-label': o.label, 'aria-pressed': o.pressed === undefined ? undefined : String(o.pressed) }, ...children);
   // `o.inert`: drawn as it is, but a press is not its own (edit mode: a tap on it picks it as a piece instead)
   if (o.inert) return b;
-  if (command) b.addEventListener('click', (e) => { e.stopPropagation(); void run(command.id, args); });
+  // a press shows at once where it was made (the answer draws everything again, so the mark goes by itself)
+  if (command) b.addEventListener('click', (e) => { e.stopPropagation(); if (!busy || busyQuiet) { b.setAttribute('data-axf-waiting', ''); b.closest?.('[data-axf-row]')?.setAttribute('data-axf-waiting', ''); } void run(command.id, args); });
   else b.disabled = true;
   return b;
 }
 const words = (text, className = 'fx-text') => el('span', className, {}, text);
+
+/* ------------------------------------------------------------------ states that are not the usual content */
+
+/**
+ * Nothing here, nothing found, an error, away, not allowed: what happened as a word (with its dot, never the dot
+ * alone), what it means in a sentence, then what to do next (`acts`: buttons or links, already made). An error can
+ * carry what the screen said, word for word, under the sentence.
+ */
+function stateBlock(kind, title, text, acts = [], o = {}) {
+  const presses = acts.filter(Boolean);
+  return el('div', 'fx-state', { role: kind === 'error' || kind === 'denied' ? 'alert' : 'status', 'data-state': kind, 'data-axf-target': o.address },
+    el('p', 'fx-state__title', {}, title), el('p', 'fx-state__text', {}, text),
+    ...(o.detail ? [el('pre', 'fx-state__detail', { 'aria-label': 'What it said' }, o.detail)] : []),
+    ...(presses.length ? [el('div', 'fx-state__acts', {}, ...presses)] : []));
+}
+/** A grey shape where something will be (`w`: 1 to 6, how much of its place it fills; `kind`: title, block, dot, pill). */
+const skel = (w, kind = '') => el('span', `fx-skel${kind ? ` fx-skel--${kind}` : ''}`, { 'data-w': w ? String(w) : undefined, 'aria-hidden': 'true' });
+
+/**
+ * A press that is waiting for its answer, and the part of a screen it will fill: after a moment that part shows grey
+ * shapes where the real things will be (a quick answer never flashes them). Gone with the answer.
+ */
+let loading = null;
+let loadTimer = 0;
+let focusAfterLoad = '';
+const LOAD_AFTER_MS = 150;
+/** What a command of a panes screen fills: the opened item (`show`, `next`, `previous`) or the list (`open`). */
+function fills(command, args) {
+  const dot = command.indexOf('.');
+  const app = command.slice(0, dot); const id = command.slice(dot + 1);
+  const screen = shown?.ok ? shown.appScreens?.[app] : null;
+  if (!screen?.ok || screen.kind !== 'panes') return null;
+  if (id === 'show' || id === 'next' || id === 'previous') return screen.layoutOpen ? { app, part: 'detail', id: typeof args?.id === 'string' ? args.id : '' } : null;
+  return id === 'open' || id === 'filter.clear' ? { app, part: 'list' } : null;
+}
+/**
+ * A long list is drawn a stretch at a time: the first rows at once, the next stretch when the end of what is drawn
+ * comes near (or its "Show more" is pressed), added under the rows that are there without drawing anything again. So a
+ * list of 500 opens, and answers a press, as fast as a list of 50. Per app: the list it is about (its filters) and
+ * how many rows are drawn; another list starts at the first stretch again.
+ */
+const ROWS_AT_ONCE = 60;
+const rowsDrawn = new Map();
+let rowsWatch = null;
+
+/** The answer is here (or the shell is away): the grey shapes go. True when they were on screen. */
+function endLoading() {
+  clearTimeout(loadTimer);
+  const was = Boolean(loading);
+  if (was && focusAfterLoad) focusNext = focusNext || focusAfterLoad;
+  loading = null; focusAfterLoad = '';
+  return was;
+}
 
 /* ------------------------------------------------------------------ edit mode: tap a piece, change it there */
 
@@ -601,6 +669,9 @@ let dragging = false;
 let paintLater = false;
 /** The control that gets the keyboard after the next draw (a menu just opened, or closed back onto its button). */
 let focusNext = '';
+let focusWant = '';
+let focusSince = 0;
+const FOCUS_KEEP_MS = 1500;
 /** The question last put on a screen (`<app>/<kind>/<ids>`): a new one takes the keyboard once, not on every draw. */
 let askedFor = '';
 /** A hold-down just opened a row menu: the tap the finger lifts into is not a press. */
@@ -1211,8 +1282,12 @@ function drawRowMenu(r, rowAddress, cmd, press) {
  * Dragging a splitter moves the edge under the finger and sends the width when it is let go; arrow keys move it a step.
  */
 function drawPanes(w, screen, commands) {
-  const L = screen.layout;
   const app = w.app;
+  // a rule being opened: the screen as it will be laid out with it (the shell said so beforehand), the rule as grey shapes
+  const wait = loading?.app === app ? loading : null;
+  const waitDetail = wait?.part === 'detail' && screen.layoutOpen;
+  const waitList = wait?.part === 'list';
+  const L = waitDetail ? screen.layoutOpen : screen.layout;
   const cmd = (id) => commands.get(`${app}.${id}`);
   const base = `view:${app}`;
   const at = (kind, id) => `${base}/${kind}:${id}`;
@@ -1228,7 +1303,7 @@ function drawPanes(w, screen, commands) {
     return node;
   };
   const list = screen.list ?? {};
-  const rule = screen.rule?.rule ?? null;
+  const rule = waitDetail ? null : screen.rule?.rule ?? null;
 
   // ---- the filters: the search, then each filter's values with what a press would leave, then the saved views; each
   // a press of `<app>.open` with the whole filter the press gives
@@ -1318,14 +1393,19 @@ function drawPanes(w, screen, commands) {
       words(T.line, 'fx-panes__say fx-text'),
       ...(T.action ? [commandButton(cmd(T.action.command), T.action.args, 'fx-btn fx-btn--primary', { address: at('button', 'top-broken'), label: T.action.label, title: T.action.label }, words(T.action.label))] : [])),
     el('div', 'fx-panes__numbers', { role: 'group', 'aria-label': 'The rules in numbers' }, ...(T.numbers ?? []).map(number)));
-  const top = T ? [topLine()] : [];
+  // in a short window (a phone held sideways) the top line is the first thing in the list and scrolls away with the
+  // rows, so the list keeps the room; the column names stay in sight
+  const short = screen.room === 'short';
+  const topIn = short && L.list.shown && T ? [topLine()] : [];
+  const top = T && !topIn.length ? [topLine()] : [];
   const cols = (...nodes) => el('div', 'fx-panes__cols', {}, ...nodes);
 
   // ---- the list: one row per rule. Every cell sits in one column across the rows (one grid template, header
   // included), so everything lines up; how many columns fit is the screen's to say (`fit`). The number and the name
   // open the rule; the switch is the usual press; the rest is in the row's menu (its ⋯ button, right-click,
   // hold-down). The grip drags a row to a new place, or moves it with the arrow keys.
-  const fit = ['wide', 'mid', 'narrow'].includes(screen.fit) ? screen.fit : 'wide';
+  const fit0 = waitDetail && screen.fitOpen ? screen.fitOpen : screen.fit;
+  const fit = ['wide', 'mid', 'narrow'].includes(fit0) ? fit0 : 'wide';
   const showFilters = L.mode === 'pages' ? tool('filters', {}, 'menu', 'Show the filters') : (!L.side.shown ? tool('layout.unfold', { part: 'filters' }, 'menu', 'Show the filters', { address: 'unfold-filters' }) : null);
   const foldList = L.mode === 'columns' && L.detail.shown ? tool('layout.fold', { part: 'list' }, null, 'Fold the list away to read the rule wide', { address: 'fold-list', text: 'Fold' }) : null;
   const H = list.heights;
@@ -1394,7 +1474,7 @@ function drawPanes(w, screen, commands) {
     return b;
   };
   const rowNode = (r) => {
-    const isOpen = rule && rule.id === r.id;
+    const isOpen = waitDetail ? wait.id === r.id : rule && rule.id === r.id;
     const menuOpen = rowMenu?.app === app && rowMenu.id === r.id;
     const node = el('div', `fx-panes__row${isOpen ? ' is-open' : ''}${r.ticked ? ' is-ticked' : ''}${menuOpen ? ' is-menu' : ''}`, { role: 'listitem', 'data-axf-target': at('row', r.id), 'data-axf-row': r.id, 'aria-current': isOpen ? 'true' : undefined, ...(r.drag ? { 'data-axf-drag': r.drag.group, 'data-axf-place': String(r.drag.place) } : {}) });
     // the long name ends cleanly here; all of it shows on hover, and in full when it is opened
@@ -1402,7 +1482,7 @@ function drawPanes(w, screen, commands) {
       words(String(r.number), 'fx-panes__num'),
       el('span', 'fx-panes__main', {}, marked(r.title, marks, 'fx-panes__name fx-text'),
         // what a column that does not fit would have said, under the name
-        el('span', 'fx-panes__meta', {}, words(r.applies, 'fx-panes__m fx-panes__m--applies'), words(r.checkedLabel, 'fx-panes__m fx-panes__m--checked'), words(r.lastLabel, 'fx-panes__m fx-panes__m--last')),
+        el('span', 'fx-panes__meta', {}, words(r.stateLabel, 'fx-panes__m fx-panes__m--state'), words(r.applies, 'fx-panes__m fx-panes__m--applies'), words(r.checkedLabel, 'fx-panes__m fx-panes__m--checked'), words(r.lastLabel, 'fx-panes__m fx-panes__m--last')),
         ...(tall && r.says ? [marked(r.says, marks, 'fx-panes__says')] : []),
         // found outside its name: the words around the hit, and where they are
         ...(r.match ? [el('span', 'fx-panes__hit', {}, `${r.match.where}: `, marked(r.match.snippet, marks, ''))] : [])));
@@ -1466,9 +1546,64 @@ function drawPanes(w, screen, commands) {
       el('span', 'fx-panes__bulkacts', {}, ...ticks.actions.map(button)),
       commandButton(cmd('select.none'), {}, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', 'untick-all'), title: 'Untick every rule' }, words(ticks.none?.label ?? 'Untick all')));
   };
-  const rows = el('div', `fx-panes__rows${tall ? ' is-tall' : ''}`, { role: 'list', 'aria-label': 'Rules', 'data-fit': fit }, head0(), ...(list.rows ?? []).map(rowNode));
+  // the list being asked for again (a filter, a view, a number): its rows as grey shapes on the same grid, as many
+  // as were there, so the header, the tools and everything around stay where they are
+  const loadingRow = (_, i) => el('div', 'fx-panes__row is-loading', { 'aria-hidden': 'true' },
+    el('span', 'fx-panes__tick', {}, skel(0, 'dot')), el('span', 'fx-panes__grip', {}),
+    el('span', 'fx-panes__open', {}, skel(6), el('span', 'fx-panes__main', {}, skel(3 + (i % 3)), ...(fit === 'wide' && !tall ? [] : [skel(2)]))),
+    el('span', 'fx-panes__cell fx-panes__cell--applies', {}, skel(4)), el('span', 'fx-panes__cell fx-panes__cell--state', {}, skel(4)),
+    el('span', 'fx-panes__cell fx-panes__cell--checked', {}, skel(4)), el('span', 'fx-panes__cell fx-panes__cell--last', {}, skel(5)),
+    el('span', 'fx-panes__switch', {}, skel(0, 'pill')), el('span', 'fx-panes__more', {}));
+  const loadingRows = () => el('div', `fx-panes__rows${tall ? ' is-tall' : ''}`, { role: 'list', 'aria-label': 'Rules, loading', 'aria-busy': 'true', 'data-fit': fit, 'data-axf-target': at('part', 'loading') },
+    head0(), ...Array.from({ length: Math.min(14, Math.max(3, list.rows?.length || 8)) }, loadingRow));
+  // nothing to list: what happened, and the press that is the way on (a new rule, the filters off, asking again)
+  const emptyBlock = () => {
+    const E0 = list.emptyState;
+    if (!E0) return el('p', 'fx-empty', { role: 'status' }, list.empty ?? 'Nothing to show.');
+    return stateBlock('empty', E0.title, E0.text, (E0.actions ?? []).map((a) => {
+      const b = commandButton(cmd(a.command), a.args ?? {}, `fx-btn${a.primary ? ' fx-btn--primary' : ''}`, { address: at('button', `empty-${a.id}`), label: a.label, title: a.title ?? a.label }, words(a.label));
+      if (a.focus) b.addEventListener('click', () => { focusNext = at('field', a.focus); }, true);
+      return b;
+    }), { address: at('part', 'empty') });
+  };
+  // a long list: the first stretch of rows (and always as far as the opened rule), then the press that brings the next
+  // stretch; it presses itself when it comes near the bottom of the list, and the new rows are added under the others
+  const every = list.rows ?? [];
+  const listKey = JSON.stringify(list.filter ?? {});
+  const kept = rowsDrawn.get(app)?.key === listKey ? rowsDrawn.get(app).n : 0;
+  const openAt = rule ? every.findIndex((r) => r.id === rule.id) : waitDetail && wait.id ? every.findIndex((r) => r.id === wait.id) : -1;
+  let upto = Math.min(every.length, Math.max(ROWS_AT_ONCE, kept, openAt + 1));
+  rowsDrawn.set(app, { key: listKey, n: upto });
+  const moreRows = () => {
+    const said = () => `Showing ${upto} of ${every.length}. Show more`;
+    const b = el('button', 'fx-btn fx-btn--ghost fx-panes__morerows', { type: 'button', 'data-axf-target': at('button', 'more-rows'), title: 'Show the next rules of the list' }, words(said()));
+    const grow = () => {
+      const from = upto;
+      upto = Math.min(every.length, from + ROWS_AT_ONCE);
+      rowsDrawn.set(app, { key: listKey, n: upto });
+      const next = every.slice(from, upto).map(rowNode);
+      b.before(...next);
+      if (upto >= every.length) { rowsWatch?.disconnect(); const had = document.activeElement === b; b.remove(); if (had) next[0]?.querySelector('.fx-panes__open')?.focus({ preventScroll: true }); return; }
+      b.firstChild.textContent = said();
+      // still near the bottom after the new rows (a fast scroll, a tall screen): looked at again, so the next stretch comes too
+      if (rowsWatch && b.isConnected) { rowsWatch.unobserve(b); rowsWatch.observe(b); }
+    };
+    b.addEventListener('click', (e) => { e.stopPropagation(); grow(); });
+    rowsWatch?.disconnect();
+    rowsWatch = null;
+    // watched against the list's own scrolling part, from one screenful before it comes into sight
+    if (typeof IntersectionObserver === 'function') requestAnimationFrame(() => {
+      const root = b.closest?.('.fx-panes__body');
+      if (!root || !b.isConnected) return;
+      rowsWatch?.disconnect();
+      rowsWatch = new IntersectionObserver((seen) => { if (seen.some((x) => x.isIntersecting) && !dragging) grow(); }, { root, rootMargin: '100%' });
+      rowsWatch.observe(b);
+    });
+    return b;
+  };
+  const rows = waitList ? loadingRows() : el('div', `fx-panes__rows${tall ? ' is-tall' : ''}`, { role: 'list', 'aria-label': upto < every.length ? `Rules, ${every.length}` : 'Rules', 'data-fit': fit }, head0(), ...every.slice(0, upto).map(rowNode), ...(upto < every.length ? [moreRows()] : []));
   const listPart = part('list', 'Rules', 0,
-    head(`Rules${list.total === undefined ? '' : ` · ${list.shown ?? list.total} of ${list.total}`}`, 'h2', tools('List tools',
+    head(`Rules${waitList ? ' · loading' : list.total === undefined ? '' : ` · ${list.shown ?? list.total} of ${list.total}`}`, 'h2', tools('List tools',
       // the last change can be taken back from here: it says what goes back
       list.undo && cmd(list.undo.command) ? (() => { const b = el('button', 'fx-btn fx-btn--ghost fx-btn--sm', { type: 'button', 'data-axf-target': at('button', 'undo'), 'data-axf-command': cmd(list.undo.command).id, title: list.undo.label, 'aria-label': list.undo.label }, words('Undo'));
         b.addEventListener('click', (e) => { e.stopPropagation(); void run(cmd(list.undo.command).id, list.undo.args ?? {}, false, true); }); return b; })() : null,
@@ -1484,19 +1619,20 @@ function drawPanes(w, screen, commands) {
     ...(list.chips?.length ? [el('div', 'fx-panes__chips', { role: 'group', 'aria-label': 'Filters in use', 'data-axf-target': at('part', 'chips') },
       ...list.chips.map((c) => commandButton(cmd('open'), c.args, 'fx-chip is-on', { address: at('chip', c.id), label: `${c.label}: take this filter off`, title: 'Take this filter off' }, words(c.label, 'fx-panes__chiptext'), ...parts(icon('x')))),
       ...(list.clear ? [commandButton(cmd('open'), list.clear.args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', 'clear-filters'), label: 'Clear all filters', title: 'Take every filter off' }, words(list.clear.label))] : []))] : []),
-    ...(list.notice ? [el('p', 'fx-panes__note fx-text fx-text--sm fx-muted', { role: 'status' }, list.notice)] : []),
+    ...(list.notice ? [el('div', 'fx-panes__note', { role: 'status', 'data-axf-target': at('part', 'notice') }, words(list.notice, 'fx-panes__notesay fx-text fx-text--sm'),
+      ...(list.retry && cmd(list.retry.command) ? [commandButton(cmd(list.retry.command), list.retry.args ?? {}, 'fx-btn fx-btn--sm', { address: at('button', 'store-retry'), label: list.retry.label, title: list.retry.title ?? list.retry.label }, words(list.retry.label))] : []))] : []),
     ...(ticks ? [bulk()] : []),
-    el('div', 'fx-panes__body', {}, list.rows?.length ? rows : el('p', 'fx-empty', { role: 'status' }, list.empty ?? 'Nothing to show.')));
+    el('div', 'fx-panes__body', {}, ...topIn, waitList || list.rows?.length ? rows : emptyBlock()));
 
   // ---- the opened rule, top to bottom: its name, state and switch; what it says; why; a good and a bad example; how
   // to fix it; what a build reads; its checks and how each did last; the builds that passed or broke it; who changed
   // what and when. Two versions side by side sit right under its name. Edited in place, the same parts are fields,
   // what a build will read follows the typing, and Save and Cancel stay under the part, always in sight.
   // axf-asset: page:rules.rule
-  const D = screen.rule ?? null;
+  const D = waitDetail ? null : screen.rule ?? null;
   const E = D?.edit ?? null;
   // the new rule's form, where an opened rule would be (and, with it, a file being looked at before it is brought in)
-  const A = screen.adding ?? null;
+  const A = waitDetail ? null : screen.adding ?? null;
   const NEW_FORM = 'new';
   if (editTyping?.app === app && !(E && editTyping.id === rule?.id) && !(A && editTyping.id === NEW_FORM)) editTyping = null;
   /** What a field shows: what is being typed wins over what the shell last heard, until the shell's answer is about something else. */
@@ -1871,7 +2007,20 @@ function drawPanes(w, screen, commands) {
     const b = commandButton(st ? cmd('show') : null, st?.args ?? {}, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', `rule-${id}`), label: st?.label ?? `No ${id} rule in this list`, title: st?.label ?? `No ${id} rule in this list` }, words(text));
     return b;
   })() : null);
+  // a rule on its way: its part where it will be and as wide as it will be, its name, states and parts as grey shapes
+  const loadingDetail = () => {
+    const node = part('detail', 'Rule, loading', L.mode === 'columns' ? L.detail.width : 0,
+      head('Rule', 'h2', tools('Rule tools', L.mode === 'pages' ? null : tool('back', {}, 'x', 'Close the rule'))),
+      el('div', 'fx-panes__body', { 'aria-busy': 'true' }, el('article', 'fx-panes__doc is-loading', { 'data-axf-asset': 'page:rules.rule', 'data-axf-target': at('part', 'rule-loading') },
+        el('p', 'fx-panes__docmeta', { role: 'status' }, 'Opening the rule.'),
+        el('header', 'fx-panes__dochead', {}, skel(5, 'title'), skel(3)),
+        el('div', 'fx-panes__states', { 'aria-hidden': 'true' }, skel(6, 'block'), skel(6, 'block'), skel(6, 'block')),
+        ...[[6, 6, 4], [6, 3], [5, 2], [6, 5, 3]].map((ws) => el('div', 'fx-panes__skelsec', { 'aria-hidden': 'true' }, skel(1), ...ws.map((n) => skel(n)))))));
+    node.setAttribute('data-axf-item', 'loading');
+    return node;
+  };
   const detailPart = () => {
+    if (waitDetail) return loadingDetail();
     if (A) return addPart();
     const node = part('detail', rule ? `Rule ${rule.number}` : 'Rule', L.mode === 'columns' ? L.detail.width : 0,
       head(rule ? `Rule ${rule.number}${D.step?.of > 1 ? ` · ${D.step.words}` : ''}` : 'Rule', 'h2', tools('Rule tools',
@@ -1924,19 +2073,30 @@ function drawPanes(w, screen, commands) {
 
   // the scrim is a bare press (no control chrome): a tap beside the sheet puts it away
   const scrim = (b) => { b.setAttribute('data-fx-row', ''); return b; };
-  const attrs = { 'data-axf-target': base, 'data-axf-screen': app, 'data-mode': L.mode, 'data-density': list.rowHeight === 'comfortable' ? 'comfortable' : 'compact' };
+  const attrs = { 'data-axf-target': base, 'data-axf-screen': app, 'data-mode': L.mode, 'data-density': list.rowHeight === 'comfortable' ? 'comfortable' : 'compact', 'data-room': short ? 'short' : 'tall' };
+  // the shell is away: said at the top of the screen, with since when what is shown is from, and the way to ask now.
+  // What is on screen stays and can be read; a press is not sent until it is back, and what was typed is kept
+  const awayStrip = () => {
+    if (!away) return [];
+    const offline = navigator.onLine === false;
+    const since = shownAt ? new Date(shownAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
+    return [el('div', 'fx-panes__away', { role: 'status', 'data-axf-target': at('part', 'away'), 'data-away': offline ? 'offline' : 'no-answer' },
+      el('span', 'fx-panes__status', {}, offline ? 'Offline' : 'No answer'),
+      words(`${offline ? 'This device has no connection.' : 'The shell did not answer; it may be restarting.'}${since ? ` This is the screen as it was at ${since}.` : ''} Nothing is sent until it is back; what you typed is kept.`, 'fx-panes__awaysay fx-text fx-text--sm'),
+      commandButton(cmd('open'), list.filter ?? {}, 'fx-btn fx-btn--sm', { address: at('button', 'try-now'), label: 'Try now', title: 'Ask the shell again now' }, words('Try now')))];
+  };
   if (L.mode === 'pages') {
     if (L.page === 'detail') {
       const page = detailPart();
       page.querySelector('.fx-panes__head').prepend(commandButton(cmd('back'), {}, 'fx-btn fx-btn--ghost', { address: at('button', 'back'), label: 'Back to the rules', title: 'Back to the rules' }, words('Back to the rules')));
-      return el('div', 'fx-panes', attrs, cols(page));
+      return el('div', 'fx-panes', attrs, ...awayStrip(), cols(page));
     }
-    return el('div', 'fx-panes', attrs, ...top, cols(listPart), ...(L.sheet ? [
+    return el('div', 'fx-panes', attrs, ...awayStrip(), ...top, cols(listPart), ...(L.sheet ? [
       scrim(commandButton(cmd('filters.close'), {}, 'fx-panes__scrim', { address: at('button', 'sheet-scrim'), label: 'Put the filters away', title: 'Put the filters away' })),
       el('div', 'fx-panes__sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Filters', 'data-axf-target': at('sheet', 'filters') }, el('span', 'fx-panes__grabber', { 'aria-hidden': 'true' }), filters(true)),
     ] : []));
   }
-  return el('div', 'fx-panes', attrs, ...top, cols(
+  return el('div', 'fx-panes', attrs, ...awayStrip(), ...top, cols(
     ...(L.side.shown ? [filters(false), splitter('side', 'Resize the filters')] : []),
     ...(L.list.shown ? [listPart] : []),
     ...(L.detail.shown ? [splitter('detail', 'Resize the opened rule'), detailPart()] : [])));
@@ -1980,7 +2140,16 @@ function drawWindow(view, commands, w) {
   // the screen itself stands for the layout: a tap on it in edit mode picks where the nav sits and whether the menu bar shows
   // an app that answers `<app>.screen` draws its own screen; one whose screen failed says so in its window
   const own0 = view.appScreens?.[w.app];
-  const screen = own0?.ok && own0.kind === 'panes' && own0.layout ? drawPanes(w, own0, commands) : own0 && !own0.ok ? el('div', 'amberx-blank', {}, el('p', 'fx-empty', { role: 'alert' }, own0.message)) : asPiece(el('div', 'amberx-blank', { 'data-axf-target': edited?.layout?.address },
+  // a screen that failed says what happened and what to do next; what it said goes to the log on axHub, once
+  const failedScreen = () => {
+    const desk = commandButton(home, {}, 'fx-btn', { address: address('back-to-desktop'), title: 'Show the desktop' }, words('Back to the desktop'));
+    if (own0.code === 'not_allowed' || own0.code === 'not_signed_in') return stateBlock('denied', `You may not see ${w.label}`, `${own0.message} Nothing is wrong with the app. Sign in on axHub as the person who may, then open it again.`, [desk], { address: address('not-allowed') });
+    const said = `${w.app}: ${own0.message}`;
+    if (!reportedScreens.has(said)) { reportedScreens.add(said); pageErrors.report('screen', said); }
+    return stateBlock('error', `${w.label} could not be shown`, 'Something went wrong while this screen was put together. Nothing was changed, and what went wrong is logged on axHub. Try again; if it stays like this, it needs a fix.',
+      [commandButton(open, { app: w.app }, 'fx-btn fx-btn--primary', { address: address('try-again'), title: `Ask for ${w.label} again` }, words('Try again')), desk], { detail: own0.message, address: address('error') });
+  };
+  const screen = own0?.ok && own0.kind === 'panes' && own0.layout ? drawPanes(w, own0, commands) : own0 && !own0.ok ? el('div', 'amberx-blank', {}, failedScreen()) : asPiece(el('div', 'amberx-blank', { 'data-axf-target': edited?.layout?.address },
     art(tileOf?.icon ?? DEFAULT_ICON, toneOf(w.app)),
     el('h2', 'fx-heading fx-heading--3', {}, w.label),
     // no dead end: the window says what is coming, and has the way back to the desktop right under it
@@ -2062,8 +2231,11 @@ window.addEventListener('resize', resettle);
 // is shown, the keyboard, the dock growing a row of dots. Watching the room itself catches them all.
 if (typeof ResizeObserver === 'function') new ResizeObserver(resettle).observe($('amberx-main'));
 
-/** What the shell last said; `paint` draws it again without asking (a menu opening, a press being armed). */
+/** What the shell last said, and when; `paint` draws it again without asking (a menu opening, a press being armed). */
 let shown = null;
+let shownAt = 0;
+/** The screens whose failure was already logged (said once each, however often they are drawn). */
+const reportedScreens = new Set();
 
 /** How many times in a row the shell did not answer, and the timer of the next try. */
 let away = 0;
@@ -2076,14 +2248,18 @@ async function draw() {
     away += 1;
     pageErrors.report('shell', 'The shell did not answer (GET api/shell).');
     // said once, and not on top of what a command that just failed already said
-    if (!shown?.ok) { shown = view; paint(); } else if (away === 1 && !busy) toast(view.message, 'warning');
+    // an open screen says it itself, at its top (and keeps saying it until the shell is back): painted once, when it starts
+    endLoading();
+    if (!shown?.ok) { shown = view; paint(); } else if (away === 1) { if (!busy && !Object.values(shown.appScreens ?? {}).some((x) => x?.ok)) toast(view.message, 'warning'); paint(); }
     clearTimeout(again);
     again = setTimeout(() => { void draw(); }, retryDelay(away));
     return;
   }
   away = 0;
   clearTimeout(again);
+  endLoading();
   shown = view;
+  shownAt = Date.now();
   paint();
   // what could not be logged while the shell was away goes now
   void pageErrors.flush();
@@ -2120,18 +2296,76 @@ function keepPlace() {
   } catch { return () => {}; }
 }
 
+/**
+ * How much of a row fits is the screen's to say (`fit`), counted for the default scale. A skin with a roomier scale
+ * makes every column wider, and the name (the one column that gives way) could be left with no room at all. So after
+ * a draw, before it is seen, the name's column is measured and columns are dropped, the same steps the screen uses
+ * (wide, mid, narrow, and one more of the page's own, tiny, where the state goes under the name too: what a dropped
+ * column said goes under the name), until the name has its room.
+ */
+const FIT_STEPS = ['wide', 'mid', 'narrow', 'tiny'];
+const NAME_MIN_EM = 12;
+function fitRows() {
+  // (never the reason a draw fails: whatever goes wrong here is skipped, and the screen's own `fit` stands)
+  try { fitRowsNow(); } catch { /* the draw stands as it is */ }
+}
+function fitRowsNow() {
+  for (const rows of document.querySelectorAll('.fx-panes__rows[data-fit]')) {
+    const name = rows.querySelector('.fx-panes__row--head .fx-panes__main');
+    let at = FIT_STEPS.indexOf(rows.getAttribute('data-fit'));
+    if (!name || at < 0) continue;
+    const least = parseFloat(getComputedStyle(rows).fontSize) * NAME_MIN_EM;
+    while (at < FIT_STEPS.length - 1 && name.getBoundingClientRect().width < least) rows.setAttribute('data-fit', FIT_STEPS[++at]);
+  }
+}
+
+/**
+ * Whether the window is too short for the top line and a list under it is the screen's to say too (`room`), counted
+ * for the default scale. In a roomy skin, or with large text, the top line can still leave the list less than a few
+ * rows. So after a draw the list's room is measured, and where it is under `ROWS_IN_SIGHT` rows the top line is put
+ * at the start of the list (the same place a short window has it), where it scrolls away with the rows.
+ */
+const ROWS_IN_SIGHT = 5;
+function fitRoom() {
+  try { fitRoomNow(); } catch { /* the draw stands as it is */ }
+}
+function fitRoomNow() {
+  for (const panes of document.querySelectorAll('.fx-panes[data-room="tall"]')) {
+    const top = panes.querySelector(':scope > .fx-panes__top');
+    const body = panes.querySelector('[data-axf-pane="list"] > .fx-panes__body');
+    if (!top || !body) continue;
+    const row = body.querySelector('.fx-panes__row:not(.fx-panes__row--head)')?.getBoundingClientRect().height || parseFloat(getComputedStyle(body).fontSize) * 3;
+    if (body.clientHeight >= row * ROWS_IN_SIGHT) continue;
+    body.prepend(top);
+    panes.setAttribute('data-room', 'short');
+  }
+}
+
+/** Whether a draw ever went through: until one has, what is on the page is only the first load's grey shapes. */
+let painted = false;
+
 /** Draw what the shell last said. A draw that throws is logged and says so; it never leaves an empty page. */
 function paint() {
   if (dragging) { paintLater = true; return; }
   const putBack = keepPlace();
-  try { paintView(); } catch (e) {
+  try { paintView(); painted = true; fitRoom(); fitRows(); } catch (e) {
     pageErrors.report('draw', e);
-    if (!$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));
+    // (the grey shapes of the first load are no page: they go too)
+    if (!painted || !$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));
   }
   putBack();
   if (focusNext) {
-    const want = focusNext; focusNext = '';
-    requestAnimationFrame(() => { [...document.querySelectorAll('[data-axf-target]')].find((n) => n.getAttribute('data-axf-target') === want && !n.disabled)?.focus({ preventScroll: true }); });
+    // where the keyboard goes next is kept until that control is really there and has it: a draw that lands in
+    // between (the window being fitted, the shell asked again) cannot lose it. Given up after a moment, so a control
+    // that never comes does not take the keyboard later
+    const want = focusNext;
+    if (focusWant !== want) { focusWant = want; focusSince = Date.now(); }
+    if (Date.now() - focusSince > FOCUS_KEEP_MS) { focusNext = ''; focusWant = ''; } else requestAnimationFrame(() => {
+      const node = [...document.querySelectorAll('[data-axf-target]')].find((n) => n.getAttribute('data-axf-target') === want && !n.disabled);
+      if (!node) return;
+      node.focus({ preventScroll: true });
+      if (focusNext === want) { focusNext = ''; focusWant = ''; }
+    });
   }
 }
 // an open row menu closes on a press anywhere else (its own ⋯ button toggles it), and on Escape
@@ -2147,8 +2381,17 @@ function paintView() {
   const view = shown;
   if (!view) return;
   const area = $('amberx-view');
+  area.removeAttribute('aria-busy');
   if (!view.ok || !view.desktop || !view.workspace) {
-    area.replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, view.message || 'The shell did not answer.')))));
+    // no desktop to draw: what happened and the way on. Signed out, loading the page again goes through axHub's sign-in
+    const reload = (label) => el('a', 'fx-btn fx-btn--primary', { href: './', 'data-axf-target': 'view:amberx-desktop/link:load-again' }, words(label));
+    const retry = el('button', 'fx-btn fx-btn--primary', { type: 'button', 'data-axf-target': 'view:amberx-desktop/button:try-now', title: 'Ask the shell again now' }, words('Try now'));
+    retry.addEventListener('click', () => { retry.disabled = true; void draw(); });
+    const block = view.away ? stateBlock('away', navigator.onLine === false ? 'You are offline' : 'The shell did not answer', `${navigator.onLine === false ? 'This device has no connection.' : 'It may be restarting.'} It is asked again by itself, and the desktop comes back as soon as it answers.`, [retry])
+      : view.code === 'not_signed_in' ? stateBlock('denied', 'You are signed out', 'Your sign-in on axHub has ended. Sign in again and the desktop comes back as you left it: nothing was lost.', [reload('Sign in on axHub')])
+        : view.code === 'not_allowed' ? stateBlock('denied', 'Not allowed', `${view.message || 'This account may not use the AmberX shell.'} Sign in on axHub as an admin, then load this page again.`, [reload('Load the page again')])
+          : stateBlock('error', 'The desktop could not be shown', `${view.message || 'The shell did not answer.'} Load the page again; if it stays like this, it needs a fix.`, [reload('Load the page again')]);
+    area.replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, block))));
     $('amberx-windows').replaceChildren();
     $('amberx-dock').replaceChildren();
     return;
@@ -2173,5 +2416,13 @@ function paintView() {
   syncAddress(view);
 }
 
+/** Before the shell's first answer: grey shapes where the desktop's icons will be, so the page is never blank. */
+function paintLoading() {
+  const cell = () => el('div', 'amberx-icons__cell', { 'aria-hidden': 'true' }, el('span', 'amberx-tile', { 'data-fx-row': '' }, el('span', 'amberx-art fx-skel', { 'data-tone': 'system' }), skel(5)));
+  $('amberx-view').setAttribute('aria-busy', 'true');
+  $('amberx-view').replaceChildren(el('div', 'amberx-icons', { 'data-axf-target': 'view:amberx-desktop/part:loading' }, el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps, loading' }, ...Array.from({ length: 4 }, cell))));
+}
+
 stamp();
+paintLoading();
 void draw();

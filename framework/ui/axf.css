@@ -2125,14 +2125,14 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
 /* search as it is typed, with the filters (or above the list when they are folded, and on a phone) */
 .fx-panes__search { flex: 0 0 auto; min-width: 0; min-height: var(--fx-row-h); margin: 0 0 var(--fx-panes-pad); color: var(--fx-muted); }
 .fx-panes__search input { height: auto; min-width: 0; color: var(--fx-text); font-family: inherit; }
-.fx-panes__search .fx-icon { flex: none; width: calc(var(--fx-space) * 4); height: calc(var(--fx-space) * 4); }
+.fx-panes__search .fx-icon { flex: none; width: calc(var(--fx-font-size) * 1.1); height: calc(var(--fx-font-size) * 1.1); }
 .fx-panes__search .fx-search__clear { min-width: calc(var(--fx-space) * 7); min-height: calc(var(--fx-space) * 7); align-items: center; justify-content: center; }
 .fx-panes__part--list > .fx-panes__search { margin: 0 var(--fx-panes-pad) var(--fx-dens-gap-xl); }
 .fx-panes__filter:disabled:hover { background: transparent; color: var(--fx-muted); }
 /* a saved view of his own: the view, then the press that deletes it; and the name field that saves the list as one */
 .fx-panes__filterrow { display: flex; align-items: center; gap: var(--fx-dens-gap-xs); min-width: 0; }
 .fx-panes__filterrow > .fx-panes__filter { flex: 1 1 auto; }
-.fx-panes__filterrow > .fx-iconbtn > .fx-icon { width: calc(var(--fx-space) * 4); height: calc(var(--fx-space) * 4); }
+.fx-panes__filterrow > .fx-iconbtn > .fx-icon { width: calc(var(--fx-font-size) * 1.1); height: calc(var(--fx-font-size) * 1.1); }
 .fx-panes__filterrow > .fx-iconbtn { flex: none; opacity: var(--fx-opacity-muted); }
 .fx-panes__filterrow > .fx-iconbtn:hover, .fx-panes__filterrow > .fx-iconbtn:focus-visible, .fx-panes__filterrow > .fx-iconbtn.is-active { opacity: 1; }
 .fx-panes__filterrow > .fx-iconbtn.is-active { color: var(--fx-danger); }
@@ -2142,7 +2142,7 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
 /* the filters in use, above the list: a chip each (a press takes it off), then all off at once */
 .fx-panes__chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md); flex: 0 0 auto; min-width: 0; padding: 0 var(--fx-panes-pad) var(--fx-dens-gap-xl); }
 .fx-panes__chips > .fx-chip { max-width: 100%; min-width: 0; min-height: calc(var(--fx-row-h) * 0.75); }
-.fx-panes__chips > .fx-chip > .fx-icon { flex: none; width: calc(var(--fx-space) * 3); height: calc(var(--fx-space) * 3); }
+.fx-panes__chips > .fx-chip > .fx-icon { flex: none; width: calc(var(--fx-font-size) * 0.9); height: calc(var(--fx-font-size) * 0.9); }
 .fx-panes__chiptext { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 /* the words of a search where they were found: marked by weight and a tint, never by colour alone */
 .fx-mark { background: color-mix(in srgb, var(--fx-warning) calc(var(--fx-opacity-tint) * 100%), transparent); color: inherit; font-weight: 700; border-radius: var(--fx-radius-sm); box-shadow: 0 calc(var(--fx-border-w) * 2) 0 var(--fx-warning); }
@@ -2154,7 +2154,7 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
   --fx-panes-cols: var(--fx-panes-c-hit) var(--fx-panes-c-hit) minmax(0, 1fr) calc(var(--fx-space) * 30) calc(var(--fx-space) * 18) calc(var(--fx-space) * 22) calc(var(--fx-space) * 36) max(calc(var(--fx-space) * 12), var(--fx-panes-c-hit)) calc(var(--fx-space) * 8);
   display: flex; flex-direction: column; }
 .fx-panes__rows[data-fit='mid'] { --fx-panes-cols: var(--fx-panes-c-hit) var(--fx-panes-c-hit) minmax(0, 1fr) calc(var(--fx-space) * 18) calc(var(--fx-space) * 32) max(calc(var(--fx-space) * 12), var(--fx-panes-c-hit)) calc(var(--fx-space) * 8); }
-.fx-panes__rows[data-fit='narrow'] { --fx-panes-cols: var(--fx-panes-c-hit) minmax(0, 1fr) calc(var(--fx-space) * 17) max(calc(var(--fx-space) * 12), var(--fx-panes-c-hit)) var(--fx-panes-c-hit); }
+.fx-panes__rows[data-fit='narrow'] { --fx-panes-cols: var(--fx-panes-c-hit) minmax(0, 1fr) calc(var(--fx-font-size) * 4.6) max(calc(var(--fx-space) * 12), var(--fx-panes-c-hit)) var(--fx-panes-c-hit); }
 .fx-panes__rows[data-fit='mid'] :is(.fx-panes__cell--applies, .fx-panes__cell--checked) { display: none; }
 .fx-panes__rows[data-fit='narrow'] :is(.fx-panes__grip, .fx-panes__cell--applies, .fx-panes__cell--checked, .fx-panes__cell--last) { display: none; }
 .fx-panes__row { position: relative; display: grid; grid-template-columns: var(--fx-panes-cols); align-items: center; column-gap: var(--fx-dens-gap-lg); min-height: var(--fx-row-h); padding: 0 var(--fx-panes-pad) 0 calc(var(--fx-panes-pad) * 0.5); border-bottom: var(--fx-border-w) solid color-mix(in srgb, var(--fx-border) calc(var(--fx-opacity-muted) * 100%), transparent); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -2202,7 +2202,7 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
 /* the tick, the grip, the switch and the ⋯ menu button */
 .fx-panes__tick { display: inline-flex; align-items: center; justify-content: center; align-self: stretch; cursor: pointer; }
 .fx-panes__grip { justify-self: center; cursor: grab; touch-action: none; opacity: var(--fx-opacity-muted); }
-.fx-panes__grip > .fx-icon { width: calc(var(--fx-space) * 4); height: calc(var(--fx-space) * 4); }
+.fx-panes__grip > .fx-icon { width: calc(var(--fx-font-size) * 1.1); height: calc(var(--fx-font-size) * 1.1); }
 .fx-panes__row:hover .fx-panes__grip, .fx-panes__grip:focus-visible { opacity: 1; }
 .fx-panes__switch { justify-self: center; cursor: pointer; }
 .fx-panes__switch.is-armed .fx-switch__track { outline: calc(var(--fx-border-w) * 2) solid var(--fx-danger); outline-offset: var(--fx-border-w); }
@@ -2339,19 +2339,92 @@ textarea.fx-input.fx-panes__area { white-space: pre-wrap; overflow-wrap: anywher
 .fx-panes__sheet .fx-panes__part { flex: 1 1 auto; background: transparent; }
 .fx-panes__grabber { align-self: center; width: calc(var(--fx-space) * 5); height: calc(var(--fx-border-w) * 4); margin-top: var(--fx-dens-gap-md); border-radius: 999px; background: var(--fx-border); }
 @keyframes fx-panes-up { from { transform: translateY(calc(var(--fx-space) * 4)); opacity: 0; } to { transform: none; opacity: 1; } }
-/* a finger needs 44 px: 13 steps of the spacing scale at the default density */
+/* a state that is not the usual content (nothing here, nothing found, an error, offline, not allowed): what happened in
+   a word with its dot (never the dot alone), what it means in a sentence, then what to do next */
+.fx-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fx-dens-gap-xl); box-sizing: border-box; min-height: 100%; max-width: calc(var(--fx-font-size) * 36); margin: 0 auto; padding: calc(var(--fx-font-size) * 2) calc(var(--fx-font-size) * 1.2); text-align: center; }
+.fx-state__title { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-2xl); margin: 0; font-size: var(--fx-type-root-lg); font-weight: 600; color: var(--fx-text); overflow-wrap: anywhere; }
+.fx-state__title::before { content: ''; flex: none; width: calc(var(--fx-space) * 2.2); height: calc(var(--fx-space) * 2.2); border-radius: 999px; background: var(--fx-border); }
+.fx-state[data-state='empty'] .fx-state__title::before { display: none; }
+.fx-state[data-state='error'] .fx-state__title::before { background: var(--fx-danger); }
+.fx-state[data-state='away'] .fx-state__title::before, .fx-state[data-state='denied'] .fx-state__title::before { background: var(--fx-warning); }
+.fx-state__text { margin: 0; color: var(--fx-muted); font-size: var(--fx-type-root-md); line-height: var(--fx-type-line-normal); overflow-wrap: anywhere; }
+.fx-state__detail { margin: 0; max-width: 100%; padding: var(--fx-dens-gap-lg) var(--fx-dens-gap-xl); border-radius: var(--fx-radius-sm); background: var(--fx-surface2); color: var(--fx-muted); font-family: var(--fx-font-mono); font-size: var(--fx-type-root-xs); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }
+a.fx-btn { text-decoration: none; }
+.fx-state__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--fx-dens-gap-lg); margin-top: var(--fx-dens-gap-xl); }
+.fx-window__body > .fx-state, .amberx-blank > .fx-state { height: 100%; }
+/* loading: grey shapes where the real things will be, the same size as them, so nothing jumps when they come */
+.fx-skel { display: block; min-width: 0; height: calc(var(--fx-font-size) * 0.9); border-radius: var(--fx-radius-sm); background: color-mix(in srgb, var(--fx-text) calc(var(--fx-opacity-tint) * 100%), transparent); animation: fx-skel calc(var(--fx-motion) * 10) ease-in-out infinite alternate; }
+.fx-skel[data-w='1'] { width: 24%; } .fx-skel[data-w='2'] { width: 38%; } .fx-skel[data-w='3'] { width: 52%; } .fx-skel[data-w='4'] { width: 68%; } .fx-skel[data-w='5'] { width: 84%; } .fx-skel[data-w='6'] { width: 100%; }
+.fx-skel--title { height: calc(var(--fx-font-size) * 1.5); }
+.fx-skel--block { height: calc(var(--fx-space) * 16); }
+.fx-skel--dot { width: calc(var(--fx-space) * 4); height: calc(var(--fx-space) * 4); border-radius: 999px; justify-self: center; }
+.fx-skel--pill { width: calc(var(--fx-space) * 9); height: calc(var(--fx-space) * 5); border-radius: 999px; justify-self: center; }
+@keyframes fx-skel { from { opacity: 1; } to { opacity: var(--fx-opacity-disabled); } }
+[data-fx-motion='reduced'] .fx-skel { animation: none; }
+@media (prefers-reduced-motion: reduce) { .fx-skel { animation: none; } }
+.fx-panes__row.is-loading { pointer-events: none; }
+.fx-panes__row.is-loading .fx-panes__switch { display: inline-flex; align-items: center; justify-content: center; cursor: default; }
+.fx-panes__row.is-loading .fx-panes__tick { cursor: default; }
+.fx-panes__row.is-loading > .fx-panes__open { cursor: default; }
+.fx-panes__doc.is-loading { pointer-events: none; }
+.fx-panes__skelsec { display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); min-width: 0; }
+/* a press that waits for its answer shows it at once, where it was pressed */
+[data-axf-waiting] { cursor: progress; }
+.fx-panes__row[data-axf-waiting] { background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent); box-shadow: inset calc(var(--fx-border-w) * 3) 0 0 var(--fx-accent); }
+/* the shell is away (offline, or it does not answer): said in the screen itself, with since when and the way to try now */
+.fx-panes__away { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-3xl); min-width: 0; padding: var(--fx-dens-gap-xl) var(--fx-panes-pad); background: color-mix(in srgb, var(--fx-warning) calc(var(--fx-opacity-tint) * 100%), var(--fx-surface)); border-bottom: var(--fx-border-w) solid var(--fx-border); }
+.fx-panes__away > .fx-panes__status { font-size: var(--fx-type-root-md); }
+.fx-panes__away > .fx-panes__status::before { background: var(--fx-warning); }
+.fx-panes__awaysay { flex: 1 1 calc(var(--fx-font-size) * 22); min-width: 0; overflow-wrap: anywhere; }
+.fx-panes__away > .fx-btn { flex: none; }
+/* the store cannot be reached: a note with the same edges as everything else in its part */
+.fx-panes__part--list > .fx-panes__note { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-3xl); min-width: 0; margin: 0 var(--fx-panes-pad) var(--fx-dens-gap-xl); padding: var(--fx-dens-gap-lg) var(--fx-panes-row-pad); border-radius: var(--fx-radius-sm); border-inline-start: calc(var(--fx-border-w) * 3) solid var(--fx-warning); background: color-mix(in srgb, var(--fx-warning) calc(var(--fx-opacity-tint) * 100%), transparent); color: var(--fx-text); overflow-wrap: anywhere; }
+/* many rows: the ones out of sight are not laid out or painted until they are scrolled to (a row whose menu is open
+   is, so the menu can hang out of it) */
+.fx-panes__row:not(.fx-panes__row--head, .is-menu, .is-dragging) { content-visibility: auto; contain-intrinsic-size: auto calc(var(--fx-panes-row-pad) * 2 + var(--fx-row-h)); }
+/* a short window: the top line sits in the list and scrolls away with the rows; a state block takes only what it needs */
+.fx-panes[data-room='short'] .fx-panes__body > .fx-panes__top { background: transparent; }
+.fx-panes[data-room='short'] .fx-panes__body > .fx-state { min-height: 0; }
+/* a row brought into sight (the keyboard, a search) never stops under the column names */
+.fx-panes__part--list > .fx-panes__body { scroll-padding-top: calc(var(--fx-row-h) + var(--fx-space) * 3); }
+/* a long list is drawn a stretch at a time: the press that brings the next stretch, under the rows that are there */
+.fx-panes__morerows { align-self: center; margin: var(--fx-dens-gap-3xl) var(--fx-panes-pad) var(--fx-panes-pad); color: var(--fx-muted); }
+/* a part's tools never run into its title: where they do not fit beside it they go under it, in rows */
+.fx-panes__head { flex: none; flex-wrap: wrap; row-gap: var(--fx-dens-gap-md); }
+.fx-panes__notesay { flex: 1 1 calc(var(--fx-font-size) * 22); min-width: 0; overflow-wrap: anywhere; }
+.fx-panes__note > .fx-btn { flex: none; }
+.fx-panes__tools { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+.fx-panes__tools > .fx-iconbtn > .fx-icon { width: calc(var(--fx-font-size) * 1.3); height: calc(var(--fx-font-size) * 1.3); }
+/* (every glyph in the screen follows the text size, not the skin's spacing: a roomy skin drew them twice as large as the words) */
+/* the narrowest list (a rule open beside it in a roomy skin, large text): the state goes under the name too, so the name keeps its room */
+.fx-panes__rows[data-fit='tiny'] { --fx-panes-cols: var(--fx-panes-c-hit) minmax(0, 1fr) max(calc(var(--fx-space) * 12), var(--fx-panes-c-hit)) var(--fx-panes-c-hit); }
+.fx-panes__rows[data-fit='tiny'] :is(.fx-panes__grip, .fx-panes__cell--applies, .fx-panes__cell--state, .fx-panes__cell--checked, .fx-panes__cell--last) { display: none; }
+.fx-panes__rows[data-fit='tiny'] .fx-panes__name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
+.fx-panes__m--state { display: none; }
+.fx-panes__rows[data-fit='tiny'] .fx-panes__m--state { display: inline; }
+.fx-panes__rows:not([data-fit='tiny']) .fx-panes__m--state + .fx-panes__m::before { content: none; }
+/* a finger needs 44 px, whatever the skin's scale: the row height where a roomy skin makes it more, else 2.75rem (44 px
+   at the usual text size, more when the device's text is set larger); never a multiple of the skin's spacing, which
+   made every press several times that in a roomy skin */
 @media (pointer: coarse) {
-  .fx-panes__rows { --fx-panes-c-hit: calc(var(--fx-space) * 13); }
-  .fx-panes__grip { min-height: calc(var(--fx-space) * 13); opacity: 1; }
+  .fx-panes__rows { --fx-panes-c-hit: max(var(--fx-row-h), 2.75rem); }
+  .fx-panes__grip { min-height: max(var(--fx-row-h), 2.75rem); opacity: 1; }
   .fx-panes__more { opacity: 1; }
-  .fx-panes__switch { min-width: calc(var(--fx-space) * 13); min-height: calc(var(--fx-space) * 13); align-items: center; justify-content: center; }
-  .fx-panes__menu .fx-menu__item { min-height: calc(var(--fx-space) * 13); }
-  :is(.fx-panes__open, .fx-panes__more, .fx-panes__bulk .fx-btn, .fx-panes__filter, .fx-panes__number, .fx-panes__line .fx-btn, .fx-panes__search, .fx-panes__chips > .fx-chip, .fx-panes__chips > .fx-btn, .fx-panes__save > .fx-input, .fx-panes__save > .fx-btn) { min-height: calc(var(--fx-space) * 13); }
-  :is(.fx-panes__tools, .fx-panes__filterrow) > .fx-iconbtn, .fx-panes__search .fx-search__clear { min-height: calc(var(--fx-space) * 13); min-width: calc(var(--fx-space) * 13); }
-  .fx-panes__search input { min-height: calc(var(--fx-space) * 13 - var(--fx-border-w) * 2); }
-  :is(.fx-panes__tools, .fx-panes__docname, .fx-panes__eventacts, .fx-panes__editacts, .fx-panes__head, .fx-panes__askacts, .fx-panes__stateline, .fx-panes__ask, .fx-panes__watching) > .fx-btn, .fx-toast__act, .fx-panes__stateopt, .fx-panes__scopes > .fx-chip, .fx-panes__cmpside > .fx-input, .fx-panes__sec > .fx-btn, .fx-panes__build, .fx-panes__eventacts > .fx-link { min-height: calc(var(--fx-space) * 13); }
+  .fx-panes__switch { min-width: max(var(--fx-row-h), 2.75rem); min-height: max(var(--fx-row-h), 2.75rem); align-items: center; justify-content: center; }
+  .fx-panes__menu .fx-menu__item { min-height: max(var(--fx-row-h), 2.75rem); }
+  :is(.fx-panes__open, .fx-panes__more, .fx-panes__bulk .fx-btn, .fx-panes__filter, .fx-panes__number, .fx-panes__line .fx-btn, .fx-panes__search, .fx-panes__chips > .fx-chip, .fx-panes__chips > .fx-btn, .fx-panes__save > .fx-input, .fx-panes__save > .fx-btn) { min-height: max(var(--fx-row-h), 2.75rem); }
+  :is(.fx-panes__tools, .fx-panes__filterrow) > .fx-iconbtn, .fx-panes__search .fx-search__clear { min-height: max(var(--fx-row-h), 2.75rem); min-width: max(var(--fx-row-h), 2.75rem); }
+  .fx-panes__search input { min-height: calc(max(var(--fx-row-h), 2.75rem) - var(--fx-border-w) * 2); }
+  :is(.fx-panes__tools, .fx-panes__docname, .fx-panes__eventacts, .fx-panes__editacts, .fx-panes__head, .fx-panes__askacts, .fx-panes__stateline, .fx-panes__ask, .fx-panes__watching) > .fx-btn, .fx-toast__act, .fx-panes__stateopt, .fx-panes__scopes > .fx-chip, .fx-panes__cmpside > .fx-input, .fx-panes__sec > .fx-btn, .fx-panes__build, .fx-panes__eventacts > .fx-link { min-height: max(var(--fx-row-h), 2.75rem); }
   :is(.fx-panes__build, .fx-panes__eventacts > .fx-link) { display: inline-flex; align-items: center; }
-  .fx-panes__doc input.fx-field__input { min-height: calc(var(--fx-space) * 13); }
+  .fx-panes__doc input.fx-field__input { min-height: max(var(--fx-row-h), 2.75rem); }
+  :is(.fx-panes__more, .fx-panes__grip, .fx-panes__tools > .fx-btn, .fx-panes__away > .fx-btn, .fx-state__acts > .fx-btn) { min-width: max(var(--fx-row-h), 2.75rem); }
+  :is(.fx-panes__away, .fx-state__acts, .fx-panes__note) > .fx-btn { min-height: max(var(--fx-row-h), 2.75rem); min-width: max(var(--fx-row-h), 2.75rem); }
+  .fx-panes__docname > .fx-btn { min-width: max(var(--fx-row-h), 2.75rem); }
+  .fx-panes__tools { gap: var(--fx-dens-gap-lg); }
+  .fx-panes__morerows { min-height: max(var(--fx-row-h), 2.75rem); }
+  .fx-panes__part--list > .fx-panes__body { scroll-padding-top: calc(max(var(--fx-row-h), 2.75rem) + var(--fx-space) * 2); }
+  .fx-panes__row:not(.fx-panes__row--head, .is-menu, .is-dragging) { contain-intrinsic-size: auto calc(max(var(--fx-row-h), 2.75rem) + var(--fx-panes-row-pad) * 2); }
 }
 [data-fx-motion='reduced'] :is(.fx-panes__sheet, .fx-panes__scrim) { animation: none; }
 @media (prefers-reduced-motion: reduce) { :is(.fx-panes__sheet, .fx-panes__scrim) { animation: none; } }

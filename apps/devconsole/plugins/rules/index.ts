@@ -245,6 +245,10 @@ let ticked = new Set<string>();
 const HEIGHTS: ReadonlyArray<{ id: string; label: string }> = Object.freeze([{ id: 'compact', label: 'Compact' }, { id: 'comfortable', label: 'Comfortable' }]);
 /** How much of a row fits the list's width (the panes engine's width less the filters and the opened rule), in its pixels. */
 const ROW_FIT: ReadonlyArray<{ fit: 'wide' | 'mid' | 'narrow'; from: number }> = Object.freeze([{ fit: 'wide', from: 860 }, { fit: 'mid', from: 560 }, { fit: 'narrow', from: 0 }]);
+/* A window too short for the top line and a list under it (a phone held sideways, a small window): the screen says so
+   (`room`), and the top line then scrolls away with the rows instead of taking the list's room. */
+const SHORT_BELOW = 560;
+const roomOf = (height: number): 'short' | 'tall' => (height > 0 && height < SHORT_BELOW ? 'short' : 'tall');
 const fitOf = (width: number): 'wide' | 'mid' | 'narrow' => ROW_FIT.find((f) => width >= f.from)!.fit;
 
 interface MenuItem { id: string; label: string; command?: string; args?: Json; confirm?: string; say?: boolean; checked?: boolean; disabled?: boolean; items?: MenuItem[] }
@@ -339,7 +343,8 @@ function topOf(all: Listing) {
   const broken = known ? (s.broken ?? []) : [];
   const status = !all.total ? 'none' : !known ? 'unknown' : broken.length ? 'broken' : 'good';
   // the sentence ends with what is broken; with no results to read, that part is not known
-  const line = status === 'unknown' ? s.line.replace(/,[^,]*\.$/, '. What is broken is not known until the rules store is back.') : s.line;
+  // (with no rule at all the word already says so: the sentence says what that means)
+  const line = status === 'unknown' ? s.line.replace(/,[^,]*\.$/, '. What is broken is not known until the rules store is back.') : status === 'none' && known ? 'No build is held to anything until there is a rule.' : s.line;
   const numbers = [
     { id: 'on', label: 'On', count: s.on, filter: { state: 'on' } }, { id: 'watch', label: 'Watching', count: s.watch, filter: { state: 'watch' } }, { id: 'off', label: 'Off', count: s.off, filter: { state: 'off' } },
     { id: 'broken', label: 'Broken now', count: known ? s.brokenNow : null, filter: { state: 'on', result: 'broke' }, ...(broken.length ? { alert: true } : {}) },
@@ -348,8 +353,11 @@ function topOf(all: Listing) {
   // one broken rule opens beside the list; several are listed
   const action = broken.length === 1 ? { command: 'show', args: { id: broken[0]!.id }, label: 'Open the broken rule' }
     : broken.length ? { command: 'open', args: { state: 'on', result: 'broke' }, label: `Show the ${broken.length} broken rules` } : null;
-  return { status, word: STATUS_WORD[status]!, line, numbers, broken, action };
+  // read out, the word is not there to say it: the sentence of the store first
+  return { status, word: STATUS_WORD[status]!, line, spoken: line === s.line ? line : `${s.line} ${line}`, numbers, broken, action };
 }
+
+const status0 = (top: { status: string; line: string; spoken: string }): string => (top.status === 'none' ? top.spoken : top.line);
 
 /** What Undo would take back, in words: a state change says where the rule goes back to. */
 function undoLabel(e: Json): string {
@@ -357,6 +365,33 @@ function undoLabel(e: Json): string {
   if (lastBulk && e.action === lastBulk.action && lastBulk.ids.includes(String(e.rule))) return e.action === 'imported' ? `Undo: the import of ${count(lastBulk.ids.length, 'rule')}` : `Undo: ${count(lastBulk.ids.length, 'rule')} turned ${stateWord(lastBulk.state)}`;
   if (e.action === 'state' && was) return `Undo: put "${String(e.title)}" back ${stateWord(was)}`;
   return `Undo: ${String(e.action)} "${String(e.title)}"`;
+}
+
+const short = (t: string, max = 40): string => (t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t);
+/**
+ * A list with nothing in it, designed: what happened (a title), what it means, and the presses that are the way on.
+ * No rules at all: write the first one. Nothing found: every rule again, or the same search without the filters.
+ * The store away and nothing shipped: ask again.
+ */
+function emptyOf(filter: Filter, chips: number, readOnly: boolean): Json {
+  const filtered = Object.keys(filter).length > 0;
+  if (filtered) {
+    const others = chips - (filter.search ? 1 : 0);
+    return {
+      kind: 'nothing-found', title: 'Nothing found',
+      text: `No rule matches${filter.search ? ` "${short(filter.search, 80)}"` : ''}${others > 0 ? (filter.search ? ' with these filters' : ' these filters') : ''}. Take a filter off, or search for something else.`,
+      actions: [
+        { id: 'clear', command: 'open', args: {}, label: 'Show every rule', title: 'Take the search and every filter off', primary: true },
+        ...(filter.search && others > 0 ? [{ id: 'search-all', command: 'open', args: { search: filter.search }, label: `Search every rule for "${short(filter.search)}"`, title: 'Keep the search, take the filters off' }] : []),
+      ],
+    };
+  }
+  if (readOnly) {
+    return { kind: 'not-available', title: 'The rules cannot be read', text: 'The rules store cannot be reached and no rule ships with the framework here, so there is nothing to show. Nothing is lost: the rules are on axHub. Try again in a moment.',
+      actions: [{ id: 'again', command: 'open', args: {}, label: 'Try again', title: 'Ask the rules store again', primary: true }] };
+  }
+  return { kind: 'none', title: 'No rules yet', text: 'A rule says, in plain words, what every build must do. Write the first one, or bring rules in from a file (Import, in the new rule\'s tools). You can also say "new rule", then what it says.',
+    actions: [{ id: 'new', command: 'new', args: {}, label: 'New rule', title: 'Write the first rule', primary: true, focus: 'new-title' }] };
 }
 
 const open: PluginRun = async (args, ctx) => {
@@ -389,7 +424,8 @@ const open: PluginRun = async (args, ctx) => {
   return {
     screen: 'rules', title: 'Rules', source: all.source, version: all.version,
     // the shipped defaults are in force while the store cannot be reached: the list can be read and nothing can be changed
-    ...(readOnly ? { readOnly: true, notice: `The rules store cannot be reached, so the rules the framework ships are in force and shown here. Nothing can be changed until it is back. (${all.reason ?? 'no answer'})` } : {}),
+    // (what to do next is with it: ask again; the list as it is filtered stays)
+    ...(readOnly ? { readOnly: true, notice: `The rules store cannot be reached, so the rules the framework ships are in force and shown here. Nothing can be changed until it is back. (${all.reason ?? 'no answer'})`, retry: { command: 'open', args: filter, label: 'Try again', title: 'Ask the rules store again' } } : {}),
     summary: s, top, numbers: top.numbers,
     filter, view: shownView?.id ?? null, counts: all.counts, states: all.states, total: all.total, shown: all.rules.length,
     // each row with its usual press (the switch), its menu, and whether it is ticked; read only, the switch and the
@@ -415,15 +451,16 @@ const open: PluginRun = async (args, ctx) => {
     rowHeight: height,
     warnings: warnings.map((w) => ({ ...w, words: warningWords(w) })), proposalsWaiting: waiting,
     undo: undo ? { rule: undo.rule, title: undo.title, action: undo.action, at: undo.at, command: 'undo', args: {}, label: undoLabel(undo) } : null,
+    emptyState: all.rules.length ? null : emptyOf(filter, chips.length, readOnly),
     empty: all.rules.length ? null : filtered ? `No rule matches${filter.search ? ` "${filter.search}"` : ''}${chips.length > (filter.search ? 1 : 0) ? ' with these filters' : ''}. Take a filter off, or search for something else.` : 'There are no rules yet. Press New rule, or say "new rule", then what it says.',
-    said: filtered ? (all.rules.length ? `${count(all.rules.length, 'rule')} of ${all.total}: ${names(all.rules)}.` : 'No rule matches.') : `${top.line}${waiting ? ` ${count(waiting, 'proposed rule waits', 'proposed rules wait')} for your answer.` : ''}${warnings.length ? ` ${count(warnings.length, 'warning')}: say "which rules disagree".` : ''}`,
+    said: filtered ? (all.rules.length ? `${count(all.rules.length, 'rule')} of ${all.total}: ${names(all.rules)}.` : 'No rule matches.') : `${status0(top)}${waiting ? ` ${count(waiting, 'proposed rule waits', 'proposed rules wait')} for your answer.` : ''}${warnings.length ? ` ${count(warnings.length, 'warning')}: say "which rules disagree".` : ''}`,
   };
 };
 
 const summary: PluginRun = async (_args, ctx) => {
   const all = await door<Listing>(ctx, 'list');
   const top = topOf(all);
-  return { summary: all.summary, top, source: all.source, said: top.line };
+  return { summary: all.summary, top, source: all.source, said: status0(top) };
 };
 
 const find: PluginRun = async (args, ctx) => {
@@ -1742,10 +1779,16 @@ const screen: PluginRun = async (args, ctx) => {
   // how much of a row fits: the list gets what the filters and the opened rule leave
   const listWidth = layout.mode === 'pages' ? layout.width : layout.list.shown ? layout.width - (layout.side.width ?? 0) - (layout.detail.width ?? 0) : 0;
   return {
-    $axf: P.PANES_CONTRACT, kind: 'panes', screen: 'rules', title: 'Rules', layout, fit: fitOf(listWidth),
+    $axf: P.PANES_CONTRACT, kind: 'panes', screen: 'rules', title: 'Rules', layout, fit: fitOf(listWidth), room: roomOf(Number(args.height)),
     limits: { side: rules.side, detail: rules.detail, listMin: rules.listMin, step: rules.step },
     parts: { side: { label: 'Filters' }, list: { label: 'Rules' }, detail: { label: form ? (form.importing ? 'Import rules' : 'New rule') : rule ? String((rule.rule as Json).title) : 'Rule' } },
     list: listing, rule, adding: form,
+    // the screen as it will be laid out once a rule is opened from here: while a rule is on its way the page draws its
+    // part there, as wide as it will be, so nothing moves when it comes
+    ...(() => {
+      const then = P.panesLayout(P.openPaneItem(state, state.open ?? NEW), Number.isFinite(width) ? width : 0);
+      return { layoutOpen: then, fitOpen: fitOf(then.mode === 'pages' ? then.width : then.list.shown ? then.width - (then.side.width ?? 0) - (then.detail.width ?? 0) : 0) };
+    })(),
     // a change that waits for his answer: beside the rule it is about when that rule is on screen, else over the list
     question: await (async () => {
       if (!everyRule) return null;

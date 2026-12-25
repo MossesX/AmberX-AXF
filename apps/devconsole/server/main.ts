@@ -15,6 +15,7 @@
  * compiled from ship in the image and are read once at start (`files.ts`).
  */
 import { createServer } from 'node:http';
+import { gzip } from 'node:zlib';
 import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
 import { createAppRegistry } from '../../../framework/core/amberx-apps';
 import { createAppEdit } from '../../../framework/core/amberx-edit';
@@ -56,6 +57,9 @@ async function openDatabase(): Promise<AmberxSql | null> {
   // never the address: it carries the password
   throw new Error(`the database did not answer in 60 s: ${last}`);
 }
+
+/** Answers at least this long go out gzipped where the browser takes it. */
+const PACK_FROM_BYTES = 2048;
 
 async function main() {
   const sql = await openDatabase();
@@ -173,8 +177,15 @@ async function main() {
       for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(',') : v;
       const request: HostRequest = { method: req.method ?? 'GET', url: req.url ?? '/', headers, body: tooBig ? 'x'.repeat(MAX_BODY_BYTES + 1) : Buffer.concat(chunks).toString('utf8') };
       void host.handle(request).then((r) => {
-        res.writeHead(r.status, r.headers);
-        res.end(req.method === 'HEAD' ? undefined : r.body);
+        // a long answer (the shell's view with a list of hundreds of rows, the stylesheet, the page's script) goes
+        // out packed where the browser takes it: a phone gets a tenth of the bytes
+        const packed = req.method !== 'HEAD' && typeof r.body === 'string' && r.body.length >= PACK_FROM_BYTES && /\bgzip\b/.test(headers['accept-encoding'] ?? '') && !Object.keys(r.headers).some((k) => k.toLowerCase() === 'content-encoding');
+        if (!packed) { res.writeHead(r.status, r.headers); res.end(req.method === 'HEAD' ? undefined : r.body); return; }
+        gzip(r.body, (err, body) => {
+          if (err) { res.writeHead(r.status, r.headers); res.end(r.body); return; }
+          res.writeHead(r.status, { ...r.headers, 'content-encoding': 'gzip', vary: 'accept-encoding', 'content-length': String(body.length) });
+          res.end(body);
+        });
       });
     });
   });

@@ -338,6 +338,31 @@ The search and filters are in the page's address (`?rules.search=axhub&rules.sta
 and the back button brings the last one back. A list that is no saved view yet can be saved under a name; his own
 views can be deleted (asked first), and each view shows how many rules it leaves.
 
+Every state of the screen says what happened and what to do next:
+
+| State | What shows | The way on |
+| --- | --- | --- |
+| Loading | Grey shapes where the real things will be, never a blank part: the desktop's icons before the shell's first answer; the list's rows (same grid, as many as were there, the column names and tools staying put) while a filter, a view or a number is asked for; the opened rule's name, states and parts while a rule is on its way. A rule's part is drawn where it will be and as wide as it will be (`layoutOpen` and `fitOpen` of `rules.screen`), so nothing moves when it comes. Shapes show only after 150 ms without an answer, so a quick answer never flashes them. They do not pulse with reduce motion on | none needed |
+| No rules | **No rules yet**, what a rule is, and that it can also be said (`emptyState` of `rules.open`, kind `none`) | **New rule** (the form opens with the keyboard in its name) |
+| Nothing found | **Nothing found**, what was searched and that filters are on | **Show every rule**; with a search and filters, also **Search every rule for "…"** |
+| One rule, 500 rules | The same list. A long list is drawn 60 rows at a time: the next stretch comes by itself as the end nears (or with **Show more**, which says "Showing 60 of 500"), added under the rows that are there. A long answer goes out gzipped | scroll, or Show more |
+| Very long text | A long name ends cleanly in the list (two lines on a phone) and wraps in full in the opened rule; a word with no spaces breaks instead of widening anything | open the rule to read it all |
+| An error | In the window: **Rules could not be shown**, that nothing was changed and that it is logged on axHub (the page's error log), and what the screen said word for word | **Try again** (`amberx.open`), **Back to the desktop** |
+| Offline, or the shell not answering | A strip at the top of the screen: **Offline** or **No answer**, the time the screen is from, that nothing is sent until it is back and what was typed is kept. What is on screen stays readable. It goes by itself when the shell answers | **Try now** (`rules.open`) |
+| The rules store away | The shipped rules, read only, with a note saying so (the top line says **Not known**) | **Try again** in the note (`retry` of `rules.open`) |
+| Not allowed | A screen that answers `not_allowed`: **You may not see Rules** and who may. A session that ended: **You are signed out**, nothing lost | **Back to the desktop**; **Sign in on axHub** (the page loaded again, through the sign-in) |
+
+A window too short for the top line and a list under it (a phone held sideways, a small window: `room: short` of
+`rules.screen`, under 560 px) puts the top line at the start of the list, where it scrolls away with the rows; the
+column names stay. How much of a row fits (`fit`) is counted for the default scale: after every draw the page
+measures the name's column and drops columns, the same steps and one more (the state under the name too), until the
+name has room, so a skin with a roomier scale or large text never squeezes the name out; the same way, where the top
+line leaves the list fewer than five rows it is put at the start of the list. A part's tools go under its title where they do not fit beside it. A row
+brought into sight by the keyboard never stops under the column names. Every press is at least 44 px on a touch
+screen, in both directions, whatever the skin's scale. A press made while the page is busy with its own housekeeping
+(fitting the windows, a search being typed) runs right after it; a double tap is still one press. The server sends a
+long answer gzipped.
+
 A rule is named by its number in the list ("13", "thirteen"), its id, or its name. Every command works the same by
 voice (`POST /api/shell/voice`, the route Phone Connect uses), REST (`POST /api/shell/run`) and MCP.
 

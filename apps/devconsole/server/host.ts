@@ -233,7 +233,8 @@ export async function appScreens(shell: AmberxShell, windows: ReadonlyArray<{ ap
     const id = `${w.app}.${APP_SCREEN_COMMAND}`;
     if (w.minimized || !have.has(id)) continue;
     const r = await shell.run(id, { width: Math.round(Number(w.width) || 0), height: Math.round(Number(w.height) || 0) });
-    out[w.app] = r.ok ? r : { ok: false, failed: true, message: r.message || 'This screen could not be drawn.' };
+    // why it failed goes with it (`code`: not_allowed, not_available, failed…), so the page can say what to do next
+    out[w.app] = r.ok ? r : { ok: false, failed: true, code: r.code || 'failed', message: r.message || 'This screen could not be drawn.' };
   }
   return out;
 }
