@@ -942,12 +942,34 @@ function drawPanes(w, screen, commands) {
   const filterBody = el('div', 'fx-panes__body', {},
     el('div', 'fx-panes__group', { role: 'group', 'aria-label': 'All' }, filterRow('All rules', list.total, {}, !filtered, 'filter-all')),
     el('div', 'fx-panes__group', { role: 'group', 'aria-label': 'State' }, el('span', 'fx-panes__label', {}, 'State'),
-      ...(list.numbers ?? []).map((n) => filterRow(n.label, n.count, n.filter, same(n.filter, list.filter), `filter-${n.id}`))),
+      ...(list.numbers ?? []).map((n) => filterRow(n.label, n.count ?? undefined, n.filter, same(n.filter, list.filter), `filter-${n.id}`))),
     el('div', 'fx-panes__group', { role: 'group', 'aria-label': 'Saved views' }, el('span', 'fx-panes__label', {}, 'Saved views'),
       ...(list.views ?? []).map((v) => filterRow(v.name, undefined, { view: v.id }, list.view === v.id, `view-${v.id}`))));
   const filters = (inSheet) => part('side', 'Filters', inSheet ? 0 : L.side.width,
     head('Filters', 'h2', tools('Filters tools', inSheet ? tool('filters.close', {}, 'x', 'Put the filters away') : tool('layout.fold', { part: 'filters' }, null, 'Fold the filters away', { address: 'fold-filters', text: 'Fold' }))),
     filterBody);
+
+  // ---- the top line: one sentence that answers "are we good?", the word for it, then the numbers; each number is a
+  // press of `<app>.open` with the filter that lists what it counts (a second press goes back to every rule), and a
+  // broken rule has a button straight to it
+  const T = list.top;
+  const number = (n) => {
+    const on = same(n.filter, list.filter);
+    const known = n.count !== null && n.count !== undefined;
+    const b = commandButton(cmd('open'), on ? {} : n.filter, `fx-panes__number${on ? ' is-on' : ''}`, { address: at('button', `number-${n.id}`), label: `${n.label}, ${known ? n.count : 'not known'}`, title: on ? 'Show every rule' : `Show these: ${n.label.toLowerCase()}`, pressed: on },
+      words(known ? String(n.count) : '–', 'fx-panes__figure'), words(n.label, 'fx-panes__label'));
+    b.setAttribute('data-fx-row', '');
+    if (n.alert) b.setAttribute('data-alert', '');
+    return b;
+  };
+  const topLine = () => el('section', 'fx-panes__top', { 'aria-label': 'Are we good?', 'data-axf-target': at('part', 'top'), 'data-status': T.status },
+    el('p', 'fx-panes__line', {},
+      el('span', 'fx-panes__status', { 'data-status': T.status }, T.word),
+      words(T.line, 'fx-panes__say fx-text'),
+      ...(T.action ? [commandButton(cmd(T.action.command), T.action.args, 'fx-btn fx-btn--primary', { address: at('button', 'top-broken'), label: T.action.label, title: T.action.label }, words(T.action.label))] : [])),
+    el('div', 'fx-panes__numbers', { role: 'group', 'aria-label': 'The rules in numbers' }, ...(T.numbers ?? []).map(number)));
+  const top = T ? [topLine()] : [];
+  const cols = (...nodes) => el('div', 'fx-panes__cols', {}, ...nodes);
 
   // ---- the list: one row per rule; a press opens it
   const showFilters = L.mode === 'pages' ? tool('filters', {}, 'menu', 'Show the filters') : (!L.side.shown ? tool('layout.unfold', { part: 'filters' }, 'menu', 'Show the filters', { address: 'unfold-filters' }) : null);
@@ -1024,17 +1046,17 @@ function drawPanes(w, screen, commands) {
     if (L.page === 'detail') {
       const page = detailPart();
       page.querySelector('.fx-panes__head').prepend(commandButton(cmd('back'), {}, 'fx-btn fx-btn--ghost', { address: at('button', 'back'), label: 'Back to the rules', title: 'Back to the rules' }, words('Back to the rules')));
-      return el('div', 'fx-panes', attrs, page);
+      return el('div', 'fx-panes', attrs, cols(page));
     }
-    return el('div', 'fx-panes', attrs, listPart, ...(L.sheet ? [
+    return el('div', 'fx-panes', attrs, ...top, cols(listPart), ...(L.sheet ? [
       scrim(commandButton(cmd('filters.close'), {}, 'fx-panes__scrim', { address: at('button', 'sheet-scrim'), label: 'Put the filters away', title: 'Put the filters away' })),
       el('div', 'fx-panes__sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Filters', 'data-axf-target': at('sheet', 'filters') }, el('span', 'fx-panes__grabber', { 'aria-hidden': 'true' }), filters(true)),
     ] : []));
   }
-  return el('div', 'fx-panes', attrs,
+  return el('div', 'fx-panes', attrs, ...top, cols(
     ...(L.side.shown ? [filters(false), splitter('side', 'Resize the filters')] : []),
     ...(L.list.shown ? [listPart] : []),
-    ...(L.detail.shown ? [splitter('detail', 'Resize the opened rule'), detailPart()] : []));
+    ...(L.detail.shown ? [splitter('detail', 'Resize the opened rule'), detailPart()] : [])));
 }
 
 /** One open app in its window. The app draws its own screens; until it has a page here, the window says what is coming and has a button back to the desktop. */

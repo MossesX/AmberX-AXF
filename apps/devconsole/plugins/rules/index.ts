@@ -155,6 +155,33 @@ const warningWords = (w: Json): string => (w.kind === 'same' ? `"${String(w.aTit
 
 /* ------------------------------------------------------------------ see */
 
+type Summary = Listing['summary'] & { on: number; watch: number; off: number; brokenNow: number; wordsOnly: number; broken?: Array<{ id: string; title: string; build: string; at: string }> };
+const STATUS_WORD: Readonly<Record<string, string>> = Object.freeze({ good: 'All good', broken: 'Broken', unknown: 'Not known', none: 'No rules yet' });
+
+/**
+ * The top of the screen: one sentence that answers "are we good?", a word for it (never a colour alone), the numbers
+ * under it and, when a rule is broken, the press that goes to it. Counted over every rule, whatever the list is
+ * filtered to. Each number carries the filter that lists exactly the rows it counts. With the store away the counts of
+ * the shipped rules are still real, but no build's result is known: the line says so and "Broken now" shows no number.
+ */
+function topOf(all: Listing) {
+  const s = all.summary as Summary;
+  const known = all.source === 'store';
+  const broken = known ? (s.broken ?? []) : [];
+  const status = !all.total ? 'none' : !known ? 'unknown' : broken.length ? 'broken' : 'good';
+  // the sentence ends with what is broken; with no results to read, that part is not known
+  const line = status === 'unknown' ? s.line.replace(/,[^,]*\.$/, '. What is broken is not known until the rules store is back.') : s.line;
+  const numbers = [
+    { id: 'on', label: 'On', count: s.on, filter: { state: 'on' } }, { id: 'watch', label: 'Watching', count: s.watch, filter: { state: 'watch' } }, { id: 'off', label: 'Off', count: s.off, filter: { state: 'off' } },
+    { id: 'broken', label: 'Broken now', count: known ? s.brokenNow : null, filter: { state: 'on', result: 'broke' }, ...(broken.length ? { alert: true } : {}) },
+    { id: 'words', label: 'Words only', count: s.wordsOnly, filter: { checked: 'words', kind: 'rule' } },
+  ];
+  // one broken rule opens beside the list; several are listed
+  const action = broken.length === 1 ? { command: 'show', args: { id: broken[0]!.id }, label: 'Open the broken rule' }
+    : broken.length ? { command: 'open', args: { state: 'on', result: 'broke' }, label: `Show the ${broken.length} broken rules` } : null;
+  return { status, word: STATUS_WORD[status]!, line, numbers, broken, action };
+}
+
 const open: PluginRun = async (args, ctx) => {
   const views = await viewsOf(ctx);
   // "show the broken rules": the words name a view or a state
@@ -170,29 +197,27 @@ const open: PluginRun = async (args, ctx) => {
     undo = (await door<{ entry: Json | null }>(ctx, 'undoable')).entry;
     waiting = (await door<{ proposals: Json[] }>(ctx, 'proposals', { state: 'waiting' })).proposals.length;
   }
-  const s = all.summary as Json & { line: string; on: number; watch: number; off: number; brokenNow: number; wordsOnly: number };
+  const top = topOf(all);
+  const s = all.summary;
   const filtered = Object.keys(filter).length > 0;
   return {
     screen: 'rules', title: 'Rules', source: all.source, version: all.version,
     // the shipped defaults are in force while the store cannot be reached: the list can be read and nothing can be changed
     ...(all.source !== 'store' ? { readOnly: true, notice: `The rules store cannot be reached, so the rules the framework ships are in force and shown here. Nothing can be changed until it is back. (${all.reason ?? 'no answer'})` } : {}),
-    summary: s,
-    numbers: [
-      { id: 'on', label: 'On', count: s.on, filter: { state: 'on' } }, { id: 'watch', label: 'Watching', count: s.watch, filter: { state: 'watch' } }, { id: 'off', label: 'Off', count: s.off, filter: { state: 'off' } },
-      { id: 'broken', label: 'Broken now', count: s.brokenNow, filter: { state: 'on', result: 'broke' } }, { id: 'words', label: 'Words only', count: s.wordsOnly, filter: { checked: 'words', kind: 'rule' } },
-    ],
+    summary: s, top, numbers: top.numbers,
     filter, view: view?.id ?? null, counts: all.counts, states: all.states, total: all.total, shown: all.rules.length, rows: all.rules.map(rowOf), views,
     rowHeight: String(await setting(ctx, 'rowHeight')),
     warnings: warnings.map((w) => ({ ...w, words: warningWords(w) })), proposalsWaiting: waiting,
     undo: undo ? { rule: undo.rule, title: undo.title, action: undo.action, at: undo.at, label: `Undo: ${String(undo.action)} "${String(undo.title)}"` } : null,
     empty: all.rules.length ? null : filtered ? 'No rule matches. Take a filter off, or search for something else.' : 'There are no rules yet. Say "new rule", then what it says.',
-    said: filtered ? (all.rules.length ? `${count(all.rules.length, 'rule')} of ${all.total}: ${names(all.rules)}.` : 'No rule matches.') : `${s.line}${waiting ? ` ${count(waiting, 'proposed rule waits', 'proposed rules wait')} for your answer.` : ''}${warnings.length ? ` ${count(warnings.length, 'warning')}: say "which rules disagree".` : ''}`,
+    said: filtered ? (all.rules.length ? `${count(all.rules.length, 'rule')} of ${all.total}: ${names(all.rules)}.` : 'No rule matches.') : `${top.line}${waiting ? ` ${count(waiting, 'proposed rule waits', 'proposed rules wait')} for your answer.` : ''}${warnings.length ? ` ${count(warnings.length, 'warning')}: say "which rules disagree".` : ''}`,
   };
 };
 
 const summary: PluginRun = async (_args, ctx) => {
   const all = await door<Listing>(ctx, 'list');
-  return { summary: all.summary, source: all.source, said: `${all.summary.line}${all.source !== 'store' ? ' The store cannot be reached: these are the rules the framework ships.' : ''}` };
+  const top = topOf(all);
+  return { summary: all.summary, top, source: all.source, said: top.line };
 };
 
 const find: PluginRun = async (args, ctx) => {

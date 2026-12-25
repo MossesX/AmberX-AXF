@@ -102,6 +102,10 @@ async function main() {
     && list.numbers.length === 5 && list.numbers.find((n: any) => n.id === 'on').count === list.rows.filter((r: any) => r.state === 'on').length && list.counts.checked.words > 0 && list.views.some((v: any) => v.id === 'broken') && list.rowHeight === 'compact' && list.undo === null, list.said);
   check('a row says its number, name, what it applies to, its state in a word, checked or words only', list.rows.every((r: any) => r.number > 0 && r.title && r.applies && ['On', 'Watch', 'Off'].includes(r.stateLabel) && ['Checked', 'Words only'].includes(r.checkedLabel)));
   check('every number of the top line opens the list behind it', (await Promise.all(list.numbers.map(async (n: any) => (await run('open', n.filter)).shown === n.count))).every(Boolean));
+  check('the top line answers "are we good?": a word for it, the sentence, five numbers, and no button while nothing is broken', list.top.status === 'good' && list.top.word === 'All good' && list.top.line === list.summary.line
+    && JSON.stringify(list.top.numbers.map((n: any) => n.id)) === JSON.stringify(['on', 'watch', 'off', 'broken', 'words']) && list.top.numbers.find((n: any) => n.id === 'broken').count === 0 && list.top.action === null, list.top);
+  const some = await run('open', { state: 'off' });
+  check('the top line counts every rule, whatever the list is filtered to', JSON.stringify(some.top) === JSON.stringify(list.top) && some.shown < list.total);
   const good = await say('are we good');
   check('"are we good" says it in one sentence', good.ok && /^\d+ rules and \d+ gates, \d+ on, \d+ checked by CI, none broken this week\.$/.test(good.said), good.said);
   const none = await say('which rules have no check');
@@ -179,6 +183,12 @@ async function main() {
   check('"which builds broke rule 13" says which passed, broke or would have broken it', res.ok && res.passed === 1 && res.broke === 1 && res.wouldBreak === 1 && res.said.includes('Broke it: p-8/s-2'), res.said);
   const brokenNow = await say('which rules are broken');
   check('"which rules are broken" names it, and the top line says so with the rule\'s name', brokenNow.rows.length === 1 && brokenNow.rows[0].id === thirteen.id && (await run('open')).summary.line.includes(`1 is broken now: ${thirteen.title}`) && (await run('open', { view: 'broken' })).shown === 1);
+  const bad = await run('open');
+  check('with a rule broken the top line says Broken, names it, and has a button to it', bad.top.status === 'broken' && bad.top.word === 'Broken' && bad.top.line.includes(thirteen.title) && bad.top.numbers.find((n: any) => n.id === 'broken').count === 1
+    && bad.top.numbers.find((n: any) => n.id === 'broken').alert === true && bad.top.action.command === 'show' && bad.top.action.args.id === thirteen.id && bad.top.action.label === 'Open the broken rule', bad.top);
+  const went13 = await run(bad.top.action.command, bad.top.action.args);
+  check('the button opens the broken rule on the screen', went13.ok && went13.rule.id === thirteen.id && (await run('screen', { width: 1440 })).rule?.rule?.id === thirteen.id && (await run('back')).ok);
+  check('"are we good" by voice says the same line the screen shows', (await say('are we good')).said === bad.top.line);
   check('a rule put back on its default says what went back', (await run('change', { id: 'token-driven-styling', title: 'Tokens' })).ok && (await say('reset rule 2')).changed === true && (await say('reset rule 2')).changed === false);
 
   /* ---------------------------------------------------------------- warnings, proposals */
@@ -224,6 +234,8 @@ async function main() {
   down = true;
   const away = await run('open');
   check('with the store away the list is still there: the shipped rules, read only, and it says so', away.ok && away.source === 'defaults' && away.readOnly === true && away.rows.length > 0 && /cannot be reached/.test(away.notice));
+  check('with the store away the top line does not claim to know what is broken: Not known, no number for Broken now, the other numbers still real', away.top.status === 'unknown' && away.top.word === 'Not known' && /What is broken is not known until the rules store is back\.$/.test(away.top.line) && !/broken this week/.test(away.top.line)
+    && away.top.numbers.find((n: any) => n.id === 'broken').count === null && away.top.numbers.find((n: any) => n.id === 'on').count === away.rows.filter((r: any) => r.state === 'on').length && away.top.action === null && (await say('are we good')).said === away.top.line, away.top);
   const cannot = await say('watch rule 3');
   check('a change says it cannot be done, and nothing breaks', !cannot.ok && cannot.code === 'not_available' && (await say('show rule 3')).ok);
   down = false;

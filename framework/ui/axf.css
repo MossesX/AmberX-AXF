@@ -2080,7 +2080,25 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
    opens, never covered. Pages (a phone): the list fills the window, an item is its own page with a way back, the
    filters come up in a sheet. Calm by design: the list is the brightest surface, filters and tools step back on the
    page colour, one hairline between parts, one accent for what is picked. Widths come from the engine. */
-.fx-panes { --fx-panes-pad: calc(var(--fx-space) * 4); --fx-panes-row-pad: calc(var(--fx-space) * 1.8); display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; background: var(--fx-bg); color: var(--fx-text); position: relative; }
+.fx-panes { --fx-panes-pad: calc(var(--fx-space) * 4); --fx-panes-row-pad: calc(var(--fx-space) * 1.8); display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; background: var(--fx-bg); color: var(--fx-text); position: relative; }
+.fx-panes__cols { display: flex; flex: 1 1 auto; min-width: 0; min-height: 0; }
+/* the top line: one sentence that says how things stand (a word and a dot, never the dot alone), the numbers under it */
+.fx-panes__top { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); flex: 0 0 auto; min-width: 0; padding: var(--fx-panes-pad); background: var(--fx-surface); border-bottom: var(--fx-border-w) solid var(--fx-border); }
+.fx-panes__line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md) var(--fx-dens-gap-3xl); margin: 0; min-width: 0; }
+.fx-panes__status { display: inline-flex; align-items: center; gap: var(--fx-dens-gap-2xl); font-size: var(--fx-type-root-lg); font-weight: 600; white-space: nowrap; }
+.fx-panes__status::before { content: ''; width: calc(var(--fx-space) * 2.2); height: calc(var(--fx-space) * 2.2); border-radius: 999px; background: var(--fx-border); }
+.fx-panes__status[data-status='good']::before { background: var(--fx-success); }
+.fx-panes__status[data-status='unknown']::before { background: var(--fx-warning); }
+.fx-panes__status[data-status='broken']::before { background: var(--fx-danger); }
+.fx-panes__say { flex: 1 1 calc(var(--fx-space) * 110); min-width: 0; overflow-wrap: anywhere; }
+.fx-panes__numbers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--fx-dens-gap-md); max-width: calc(var(--fx-space) * 150); margin: 0 calc(var(--fx-panes-row-pad) * -1); }
+.fx-panes__number { flex-direction: column; align-items: flex-start; justify-content: center; gap: var(--fx-dens-gap-2xs); min-height: var(--fx-row-h); padding: var(--fx-dens-gap-md) var(--fx-panes-row-pad); border-radius: var(--fx-radius-sm); }
+.fx-panes__number:hover { background: color-mix(in srgb, var(--fx-text) calc(var(--fx-opacity-hover) * 100%), transparent); }
+.fx-panes__number.is-on { background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent); }
+.fx-panes__number.is-on .fx-panes__label { color: var(--fx-accent); font-weight: 600; }
+.fx-panes__figure { font-size: var(--fx-type-root-xl); font-weight: 600; font-variant-numeric: tabular-nums; }
+.fx-panes__number[data-alert] .fx-panes__figure { color: var(--fx-danger); }
+.fx-panes__number .fx-panes__label { padding: 0; }
 .fx-panes__part { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 0 0 auto; }
 .fx-panes__part--list { flex: 1 1 auto; background: var(--fx-surface); }
 .fx-panes__part--side { background: var(--fx-bg); }
@@ -2127,9 +2145,9 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
 .fx-panes__facts dt { color: var(--fx-muted); font-size: var(--fx-type-root-xs); }
 .fx-panes__facts dd { margin: 0; min-width: 0; }
 /* splitters between parts: in the hairline, wide enough to grab */
-.fx-panes > .fx-splitter { width: var(--fx-dens-gap-md); margin: 0 calc(var(--fx-dens-gap-md) * -0.5); cursor: col-resize; z-index: 2; }
-.fx-panes > .fx-splitter:focus-visible { outline: calc(var(--fx-border-w) * 2) solid var(--fx-focus); outline-offset: calc(var(--fx-border-w) * -1); }
-.fx-panes.is-dragging { cursor: col-resize; user-select: none; }
+.fx-panes__cols > .fx-splitter { width: var(--fx-dens-gap-md); margin: 0 calc(var(--fx-dens-gap-md) * -0.5); cursor: col-resize; z-index: 2; }
+.fx-panes__cols > .fx-splitter:focus-visible { outline: calc(var(--fx-border-w) * 2) solid var(--fx-focus); outline-offset: calc(var(--fx-border-w) * -1); }
+.fx-panes__cols.is-dragging { cursor: col-resize; user-select: none; }
 /* pages: one part at a time; the filters in a sheet that comes up from the bottom over the list */
 .fx-panes[data-mode='pages'] .fx-panes__part { flex: 1 1 auto; width: auto; border-left: 0; }
 .fx-panes__scrim { position: absolute; inset: 0; z-index: 3; background: var(--fx-scrim); animation: fx-fade var(--fx-motion) ease both; }
@@ -2137,6 +2155,7 @@ html[data-fx-skin-switching='fade']::view-transition-new(root) { animation: fx-f
 .fx-panes__sheet .fx-panes__part { flex: 1 1 auto; background: transparent; }
 .fx-panes__grabber { align-self: center; width: calc(var(--fx-space) * 5); height: calc(var(--fx-border-w) * 4); margin-top: var(--fx-dens-gap-md); border-radius: 999px; background: var(--fx-border); }
 @keyframes fx-panes-up { from { transform: translateY(calc(var(--fx-space) * 4)); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (pointer: coarse) { .fx-panes__row, .fx-panes__filter, .fx-panes__tools .fx-iconbtn { min-height: max(var(--fx-row-h), calc(var(--fx-space) * 5.5)); } .fx-panes__tools .fx-iconbtn { min-width: max(var(--fx-row-h), calc(var(--fx-space) * 5.5)); } }
+/* a finger needs 44 px: 13 steps of the spacing scale at the default density */
+@media (pointer: coarse) { :is(.fx-panes__row, .fx-panes__filter, .fx-panes__number, .fx-panes__line .fx-btn) { min-height: calc(var(--fx-space) * 13); } .fx-panes__tools .fx-iconbtn { min-height: max(var(--fx-row-h), calc(var(--fx-space) * 5.5)); min-width: max(var(--fx-row-h), calc(var(--fx-space) * 5.5)); } }
 [data-fx-motion='reduced'] :is(.fx-panes__sheet, .fx-panes__scrim) { animation: none; }
 @media (prefers-reduced-motion: reduce) { :is(.fx-panes__sheet, .fx-panes__scrim) { animation: none; } }

@@ -220,7 +220,7 @@ own, and neither changes a rule: it can **propose** one (it waits for his yes) a
 | Say | Command | What it does |
 | --- | --- | --- |
 | "rules" / "show the rules" / "show the broken rules" | `rules.open` | the list: one line that says how things stand, the numbers (on, watching, off, broken now, words only), every row, what each filter would leave, the saved views. Takes `search`, `state`, `appliesTo`, `owner`, `kind`, `checked` (`checked` / `words`), `result` (`passed` / `broke` / `would-break`), `by`, `view` |
-| "are we good" | `rules.summary` | the one line: "32 rules and 21 gates, 53 on, 9 checked by CI, none broken this week." |
+| "are we good" | `rules.summary` | the one line: "32 rules and 21 gates, 53 on, 9 checked by CI, none broken this week." The same line is the top of the screen, with a word for it (All good, Broken, Not known), the five numbers under it (each a press that lists what it counts; a second press shows every rule again) and, when a rule is broken, a button to it |
 | "find rules about credentials" | `rules.find` | search as words, over names, texts and whys |
 | "show rule 13" / "what does rule 13 say" | `rules.show` | one rule: what it says, why, exactly what a build reads, its checks, versions, results, who changed what, warnings, the rule before and after |
 | "which rules have no check" | `rules.unchecked` | the rules that are words only |
