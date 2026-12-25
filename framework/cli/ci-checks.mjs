@@ -843,8 +843,12 @@ npx -y tsx apps/devconsole/server/files-store.test.ts`,
     paths: ["apps/devconsole/plugins/build-studio/","apps/devconsole/server/files.ts","apps/devconsole/server/plugins.ts","framework/core/amberx-plugin-bus.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts"] }, // axf-not-plugin:build-studio
   { id: "devconsole-build-studio-store", job: "console",
     what: "Build Studio's data and settings in the new console are rows in Postgres on axHub and nothing else: no file, browser storage or credential in any file of the plugin, every plan, archived row, test run and setting a row of its own owner, a write cut off half way finished from its journal, nothing left after an uninstall",
-    run: "npx -y tsx apps/devconsole/plugins/build-studio/store.test.ts",
-    paths: ["apps/devconsole/plugins/build-studio/","framework/core/amberx-db.ts","framework/core/amberx-db-standin.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/amberx-shell.ts"] },
+    run: "npx -y tsx apps/devconsole/plugins/build-studio/store.test.ts", // axf-not-plugin:build-studio (the new console's own plugin folder)
+    paths: ["apps/devconsole/plugins/build-studio/","framework/core/amberx-db.ts","framework/core/amberx-db-standin.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/amberx-shell.ts"] }, // axf-not-plugin:build-studio (the new console's own plugin folder)
+  { id: "devconsole-build-studio", job: "console",
+    what: "Build Studio in the new console: plans and steps by a tap and by voice, the queue and its limit, the brake (pause, builds at once, step slots, same files), the pipeline's reports held to the contract, models never Sonnet or Haiku, the test lane and its log, the archive, the app list, nothing left after an uninstall",
+    run: "npx -y tsx apps/devconsole/plugins/build-studio/build-studio.test.ts", // axf-not-plugin:build-studio (the new console's own plugin folder)
+    paths: ["apps/devconsole/plugins/build-studio/","apps/devconsole/app.manifest.json","apps/devconsole/server/files.ts","apps/devconsole/server/plugins.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/amberx-shell.ts"] }, // axf-not-plugin:build-studio (the new console's own plugin folder)
   { id: "asset-map-rules-test", job: "engine",
     what: "asset-map-rules@1 (build rule: every interface is an asset, in the skins' asset map): the new console draws no app, page, settings page, dialog, pop-up, menu, logo, icon, banner or badge in code instead of as a mapped asset, and every asset type has its map in the map of maps; what is still drawn in code is listed in the test and only comes down",
     run: "node framework/core/engines/asset-map-rules.test.mjs",

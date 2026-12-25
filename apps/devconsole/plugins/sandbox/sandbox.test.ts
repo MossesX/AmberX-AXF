@@ -222,7 +222,9 @@ async function main() {
   check('nothing of the sandbox plugin is left (commands, nav, data)', left.clean, JSON.stringify(left));
   check('no sandbox command is left', shell.commands('sandbox').length === 0);
   check('its part of the store is empty', (await keysOf('plugins/sandbox')).length === 0, JSON.stringify(await keysOf('plugins/sandbox')));
-  check('the store was asked only for the shell\'s and the plugin\'s own parts', [...asked].every((o) => o === 'plugins/amberx-shell' || o === 'plugins/sandbox' || o.startsWith('apps/')), [...asked].join(', '));
+  // every plugin the Dev Console app ships is loaded with it, and each is handed its own part
+  const shipped = (appManifest.plugins as string[]).map((p) => `plugins/${p}`);
+  check('the store was asked only for the shell\'s part and the own part of each plugin the app ships', [...asked].every((o) => o === 'plugins/amberx-shell' || shipped.includes(o) || o.startsWith('apps/')), [...asked].join(', '));
 
   console.log(`sandbox plugin: ${passed} passed, ${failed} failed`);
   if (failed) proc.exit(1);

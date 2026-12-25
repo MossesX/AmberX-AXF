@@ -31,6 +31,8 @@
  *  12. open Skins and get back: the dock's Skins opens the preview; its Back to desktop (still on screen with the
  *      preview scrolled to its end), the dock's Desktop and "show the desktop" each close it and give the icons back;
  *      the sample dialog over the preview closes by its own button
+ *  13. Build Studio, where the host ships it: "build studio", "show the orchestrator" and "pipeline status" by voice,
+ *      and its entry in the app's nav pressed. Reading only: nothing is planned, queued or changed
  *   and throughout: no sideways scroll, no page error, no failed request, and no screen without a way back. Every
  *   screen the run stands on (an app's window, its nav, its settings, edit mode, the selection matrix, the skin
  *   preview) must show a button that runs `amberx.desktop`: drawn, inside the screen, and on top where a press lands.
@@ -470,6 +472,24 @@ async function pass(browser, base, token, vp, scheme, seen) {
       check(`[${tag}] by voice: "show the desktop" is heard while Skins is open`, said.ok === true, JSON.stringify(said).slice(0, 160));
       await backFromSkins('voice ("show the desktop")');
     }
+
+    // 13. Build Studio, where the host ships it: by voice the way the phone does, and from its entry in the app's nav.
+    //     Reading only (the overview, the orchestrator, the pipeline's status): nothing is planned, queued or changed.
+    const buildStudio = (await shell()).commands?.some((c) => c.id === 'build-studio.open');
+    if (buildStudio) {
+      const overview = await say('build studio');
+      const builds = await say('show the orchestrator');
+      const pipe = await say('pipeline status');
+      check(`[${tag}] Build Studio by voice: "build studio", "show the orchestrator" and "pipeline status" each answer in plain words`,
+        overview.ok && overview.command === 'build-studio.open' && typeof overview.said === 'string' && builds.ok && Array.isArray(builds.builds) && typeof builds.said === 'string' && pipe.ok && typeof pipe.pipeline?.state === 'string',
+        `overview: ${JSON.stringify(overview).slice(0, 140)}; orchestrator: ${JSON.stringify(builds).slice(0, 140)}; pipeline: ${JSON.stringify(pipe).slice(0, 140)}`);
+      const entry = page.locator('nav[data-axf-nav] [data-axf-command="build-studio.open"]').first();
+      if (await entry.isVisible().catch(() => false)) {
+        const before13 = errors.length;
+        await press(entry);
+        check(`[${tag}] Build Studio from the app's nav: its entry is pressed and nothing breaks`, errors.length === before13, errors.slice(before13, before13 + 3).join(' | '));
+      } else console.log(`[${tag}] Build Studio's nav entry is not on screen here (the nav is folded away): pressed by voice only`);
+    } else console.log(`[${tag}] this host ships no Build Studio: its step is left out`);
 
     // 7. by voice: close it, open it, the way the phone does (POST /api/shell/voice), then leave it as it was
     const closed = await say(`close ${app.label}`);

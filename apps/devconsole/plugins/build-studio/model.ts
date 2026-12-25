@@ -1,0 +1,1547 @@
+/**
+ * Build Studio's model (build-studio@1): plans and builds as one item with one status, their steps, the undo list, the
+ * queue, the brake, the pipeline's reports and the archive row. Pure functions over the store document; nothing here
+ * reads or writes anything (`store.ts` does, through the plugin's tables on axHub).
+ *
+ * Brought over from the old console's Build Studio (`server/model.py`), function for function, so a pipeline that
+ * spoke to the old one finds the same rules here.
+ *
+ * The store document, as it is held while a command runs:
+ *
+ *   { rev, items: [ Item ], undo: [ { kind: plan | step, at, by, index, plan?, item } ],
+ *     control: { paused, why, by, at, cap?, capLog, stepSlots?, … },     the live brake
+ *     laneControl: { test: { paused, why, by, at } },                    the test lane's own pause
+ *     apps: [ App ], appsSeeded: [ id ] }                                the app list (apps.ts)
+ *
+ * An Item is a plan and, once sent, the build it becomes (the same row, moved along by `status`):
+ *
+ *   { id, kind: "plan", title, notes, status, type, app, priority, model, tags, scopes, emergency, queueRank,
+ *     createdAt, updatedAt, statusAt, sentAt, startedAt, finishedAt, by, lane, steps: [ Step ],
+ *     build: { pipeline, branch, pr, ci, fixPrs, merged, split }, history: [ { at, by, from, to, why } ] }
+ *
+ * Who may move the status is the contract: `studio` (a person: a tap, voice, REST, MCP) and `pipeline` (its reports).
+ * While a command runs, `doc._log` collects test-log events and `doc._notify` what others should hear about; the
+ * store writes the first and the plugin emits the second, then both are dropped.
+ */
+import { CONTRACT, MODEL_POLICY } from './contract';
+import { SCHEMA, isObj as isRow } from './rows';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export type Rec = Record<string, any>;
+export interface Item { id: string; [key: string]: any }
+export type Step = Rec;
+export interface Doc { rev: number; items: Item[]; [key: string]: any }
+/** One test-log event a change left on the document (`doc._log`); the store writes it into its run's row. */
+export interface LogEntry { run: string; build: string; title: string; start: boolean; event: Rec; state: string; at: string; by: string; steps: number }
+
+export const STATUSES: string[] = CONTRACT.statuses.map((s) => s.id);
+export const STATUS: Record<string, (typeof CONTRACT.statuses)[number]> = Object.fromEntries(CONTRACT.statuses.map((s) => [s.id, s]));
+export const NOT_STARTED = new Set(CONTRACT.statuses.filter((s) => (s as Rec).notStarted).map((s) => s.id));
+export const STUDIO_MOVES = CONTRACT.studio;
+export const PIPELINE_MOVES = CONTRACT.pipeline;
+export const STEP_STATUSES: readonly string[] = CONTRACT.stepStatuses;
+export const PRIORITIES: readonly string[] = CONTRACT.priorities;
+export const MODELS: readonly string[] = CONTRACT.models;
+export const TYPES: string[] = ['', ...CONTRACT.types.list.map((t) => t.id)];
+const APPS_KNOWN = CONTRACT.apps.known;
+const APP_FOLDERS = CONTRACT.apps.folders;
+export const EDITABLE = new Set([...NOT_STARTED, 'failed']);
+const CONTROL = CONTRACT.pipelineControl;
+const clampInt = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.trunc(v)));
+export const CAP_MIN = Math.max(1, CONTROL.cap.min);
+export const CAP_MAX = Math.max(CAP_MIN, CONTROL.cap.max);
+export const CAP = clampInt(CONTROL.cap.default, CAP_MIN, CAP_MAX);
+const CAP_LOG_MAX = 50;
+export const SLOTS_MIN = Math.max(1, CONTROL.stepSlots.min);
+export const SLOTS_MAX = Math.max(SLOTS_MIN, CONTROL.stepSlots.max);
+export const SLOTS = clampInt(CONTROL.stepSlots.default, SLOTS_MIN, SLOTS_MAX);
+export const STEP_CAP_MIN = Math.max(1, CONTROL.stepCap.min);
+export const STEP_CAP_MAX = Math.max(STEP_CAP_MIN, CONTROL.stepCap.max);
+export const STEP_CAP = clampInt(CONTROL.stepCap.default, STEP_CAP_MIN, STEP_CAP_MAX);
+export const QLIMIT_MIN = Math.max(1, CONTROL.queueLimit.min);
+export const QLIMIT_MAX = Math.max(QLIMIT_MIN, CONTROL.queueLimit.max);
+export const QLIMIT = clampInt(CONTROL.queueLimit.default, QLIMIT_MIN, QLIMIT_MAX);
+/** how a send past the queue limit is refused */
+export const QUEUE_FULL = 'Queue full';
+const LOOP_CFG = CONTROL.loopCheck;
+export const LOOP_KEYS = ['repeats', 'errors', 'stallMinutes'] as const;
+export const LOOP: Record<string, number> = Object.fromEntries(LOOP_KEYS.map((k) => [k, clampInt(LOOP_CFG[k]!.default, LOOP_CFG[k]!.min, LOOP_CFG[k]!.max)]));
+const STARTS = new Set(CONTROL.starts);
+export const FIX_CAP = Math.max(1, CONTROL.fixCap);
+export const EMERGENCY_SLOTS = Math.max(0, CONTROL.emergency.slots);
+export const IN_PIPELINE = new Set(CONTRACT.statuses.filter((s) => s.stage === 'pipeline').map((s) => s.id));
+export const LANES: string[] = CONTRACT.lanes.list.map((x) => x.id);
+const TEST = CONTRACT.lanes.test;
+export const TEST_CAP = Math.max(1, TEST.cap);
+export const TEST_FIX_CAP = Math.max(1, TEST.fixCap);
+const TEST_ENDS = new Set(TEST.ends);
+const TEST_LAND_ENDS = new Set(TEST.land.ends);
+const STOP_TO: readonly string[] = CONTROL.stop.to;
+const STOP_NEVER = new Set(CONTROL.stop.never);
+export const TEST_LOG_SCHEMA = 'build-studio-test-run@1';
+const TEST_LOG_EVENTS_MAX = 400;
+export const ARCHIVE_SCHEMA = 'build-studio-archive@1';
+const UNDO_MAX = 30;
+const HISTORY_MAX = 60;
+const TITLE_MAX = 300;
+const TEXT_MAX = 100_000;
+const SCOPE_RE = /^[a-z][a-z0-9-]{0,30}$/;
+export const APP_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
+const PATH_RE = /(?<![\w./-])(?:\.\/)?((?:apps|framework|services|deploy|\.github)\/[\w./@+-]+)/g;
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const TYPE_MATCH: Array<[string, RegExp]> = CONTRACT.types.list.map((t) => [t.id, new RegExp(`(?<![a-z0-9])(?:${t.match.map((m) => escapeRe(m.toLowerCase())).join('|')})(?![a-z0-9])`)]);
+
+/** A change the rules do not allow. `code` is what the shell answers: `not_available` (no such thing) or `invalid`. */
+export class Refused extends Error {
+  code: 'invalid' | 'not_available';
+  /** why, in the old words: not_found | refused | invalid | conflict */
+  reason: string;
+  constructor(message: string, reason = 'refused') {
+    super(message);
+    this.name = 'Refused';
+    this.reason = reason;
+    this.code = reason === 'not_found' ? 'not_available' : 'invalid';
+  }
+}
+
+/* ------------------------------------------------------------------ small helpers */
+
+const isObj = (v: unknown): v is Rec => isRow(v);
+
+const q = (s: unknown) => `'${String(s ?? '')}'`;
+export const now = (): string => new Date().toISOString();
+export function newId(prefix: string): string {
+  const b = new Uint8Array(4);
+  globalThis.crypto.getRandomValues(b);
+  return `${prefix}-${[...b].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
+}
+export const text = (v: unknown, cap = TEXT_MAX): string => (typeof v === 'string' ? v : v === null || v === undefined ? '' : String(v)).slice(0, cap);
+const words = (s: string) => s.split(/\s+/).filter(Boolean);
+function titleOf(v: unknown): string {
+  const t = words(text(v, TITLE_MAX * 2)).join(' ').slice(0, TITLE_MAX);
+  if (!t) throw new Refused('a title is needed', 'invalid');
+  return t;
+}
+const blank = (v: unknown) => v === null || v === undefined || v === '';
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+const uniq = <T>(a: T[]): T[] => [...new Set(a)];
+
+/** A build's scopes (ui, server, data, …; empty = not said). */
+export function scopes(v: unknown): string[] {
+  const out: string[] = [];
+  for (const raw of Array.isArray(v) ? v : []) {
+    const s = String(raw).trim().toLowerCase();
+    if (SCOPE_RE.test(s) && s !== 'all' && !out.includes(s)) out.push(s);
+  }
+  return out.slice(0, 12);
+}
+
+/* ------------------------------------------------------------------ type and app */
+
+/** An app as stored: a short slug ("Media Drop" → media-drop), or "" when it is not one. */
+export function appSlug(v: unknown): string {
+  const s = String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  return APP_RE.test(s) ? s : '';
+}
+
+/** Names a title can say → app: the seeded apps' names, then the known apps' names (a known name wins). */
+const APP_NAMES: Record<string, string> = (() => {
+  const names: Record<string, string> = {};
+  for (const s of CONTRACT.apps.seed) names[s.name.toLowerCase()] = s.id;
+  for (const k of APPS_KNOWN) for (const n of [k.label, ...k.names]) names[n.toLowerCase()] = k.id;
+  return names;
+})();
+
+/** A plan's type from its title: the first contract type one of whose words is in it, else "". */
+export function inferType(title: unknown): string {
+  const t = words(String(title ?? '').toLowerCase().replace(/’/g, "'")).join(' ');
+  return TYPE_MATCH.find(([, rx]) => rx.test(t))?.[0] ?? '';
+}
+
+/** The app a file belongs to: a plugin, app or service by its folder, else a known app's path. */
+export function appOfPath(path: unknown): string {
+  const p = String(path ?? '').trim().replace(/\\/g, '/').replace(/^(?:\.\/|\/)+/, '');
+  for (const pre of APP_FOLDERS) {
+    if (!p.startsWith(pre)) continue;
+    const tail = p.slice(pre.length);
+    const cut = tail.indexOf('/');
+    if (cut < 0 || !tail.slice(cut + 1)) continue;
+    const name = tail.slice(0, cut);
+    const known = APPS_KNOWN.find((k) => k.paths.includes(`${pre}${name}/`))?.id ?? '';
+    if (known || APP_RE.test(name)) return known || name;
+    break;
+  }
+  let best = '';
+  let len = 0;
+  for (const k of APPS_KNOWN) for (const x of k.paths) if (p.startsWith(x) && x.length > len) { best = k.id; len = x.length; }
+  return best;
+}
+
+function most(apps: string[]): string {
+  const seen = apps.filter(Boolean);
+  let best = '';
+  let n = 0;
+  for (const a of uniq(seen)) { const c = seen.filter((x) => x === a).length; if (c > n) { best = a; n = c; } }
+  return best;
+}
+
+/** A plan's app: from the files its steps touch, else paths in its notes and steps, else a name in its title. */
+export function inferApp(it: Rec): string {
+  const steps: Rec[] = (it.steps ?? []).filter(isObj);
+  let app = most(steps.flatMap((s) => (s.files ?? []).map(appOfPath)));
+  if (app) return app;
+  const body = [String(it.notes ?? ''), ...steps.map((s) => `${s.title ?? ''}\n${s.text ?? ''}`)].join('\n');
+  app = most([...body.matchAll(PATH_RE)].map((m) => appOfPath(m[1])));
+  if (app) return app;
+  const title = words(String(it.title ?? '').toLowerCase().replace(/-/g, ' ').replace(/[^a-z0-9:]+/g, ' ')).join(' ');
+  const cut = title.indexOf(':');
+  const head = (cut < 0 ? title : title.slice(0, cut)).trim();
+  const rest = cut < 0 ? '' : title.slice(cut + 1).trim();
+  if (rest && APP_NAMES[head]) return APP_NAMES[head]!;
+  if (rest && /^new (?:[a-z]+ )?app$/.test(head)) return APP_NAMES[rest] ?? appSlug(rest);
+  const flat = ` ${title.replace(/:/g, ' ')} `;
+  const hits = Object.keys(APP_NAMES).filter((n) => flat.includes(` ${n} `));
+  return hits.length ? APP_NAMES[hits.sort((a, b) => b.length - a.length)[0]!]! : '';
+}
+
+/* ------------------------------------------------------------------ the document */
+
+/** A store with nothing in it: no plan, and no part until one is written. */
+export const empty = (): Doc => ({ $axf: SCHEMA, rev: 0, items: [] });
+
+/** A store document as it is read: every item filled in (never rejected), each part that is there cleaned. No part is added. */
+export function normalize(doc: unknown): Doc {
+  const d: Rec = isObj(doc) ? doc : {};
+  const out: Doc = { ...d, $axf: SCHEMA, rev: Number(d.rev) || 0, items: [] };
+  if ('undo' in d) out.undo = (Array.isArray(d.undo) ? d.undo : []).filter(isObj).slice(-UNDO_MAX);
+  if ('control' in d) out.control = normPause(d.control);
+  if ('laneControl' in d) out.laneControl = { test: normPause(isObj(d.laneControl) ? d.laneControl.test : null) };
+  const seen = new Set<string>();
+  for (const it of Array.isArray(d.items) ? d.items : []) {
+    if (!isObj(it) || typeof it.id !== 'string' || seen.has(it.id)) continue;
+    seen.add(it.id);
+    out.items.push(normItem(it));
+  }
+  return out;
+}
+
+export function normItem(it: Rec): Item {
+  const at = it.createdAt || now();
+  const status = STATUS[it.status] ? it.status : 'planned';
+  const test = it.lane === 'test';
+  const item: Item = {
+    ...it, kind: 'plan', title: text(it.title, TITLE_MAX) || 'Untitled plan', notes: text(it.notes), status,
+    // no field yet = worked out once; a blank that was saved stays blank
+    type: 'type' in it ? (TYPES.includes(it.type) ? it.type : '') : inferType(it.title),
+    app: 'app' in it ? appSlug(it.app) : inferApp(it),
+    priority: PRIORITIES.includes(it.priority) ? it.priority : '',
+    model: MODELS.includes(it.model) ? it.model : '',
+    tags: (Array.isArray(it.tags) ? it.tags : []).filter((t: unknown) => String(t).trim()).map((t: unknown) => String(t).slice(0, 40)).slice(0, 20),
+    scopes: scopes(it.scopes),
+    emergency: !!it.emergency, queueRank: Number(it.queueRank) || 0,
+    emergencyLane: !!it.emergencyLane && IN_PIPELINE.has(status),
+    createdAt: at, updatedAt: it.updatedAt || at, statusAt: it.statusAt || at,
+    sentAt: it.sentAt || '', startedAt: it.startedAt || '', finishedAt: it.finishedAt || '',
+    by: text(it.by, 120), steps: (Array.isArray(it.steps) ? it.steps : []).filter(isObj).map(normStep),
+    build: isObj(it.build) ? it.build : {}, history: (Array.isArray(it.history) ? it.history : []).filter(isObj).slice(-HISTORY_MAX),
+    lane: test ? 'test' : '', testRun: test ? text(it.testRun, 80) : '',
+    testRuns: Math.max(0, Math.trunc(Number(it.testRuns) || 0)), testLand: !!it.testLand && test,
+  };
+  delete item.stop;
+  if (isObj(it.stop) && IN_PIPELINE.has(status) && STOP_TO.includes(it.stop.to)) {
+    item.stop = { to: it.stop.to, by: text(it.stop.by, 120), at: text(it.stop.at, 40), why: text(it.stop.why, 400), from: text(it.stop.from, 40) };
+  }
+  return item;
+}
+
+/** Which lane an item is in: "test" for one sent to the test lane, else "live". */
+export const laneOf = (it: Rec): string => (it.lane === 'test' ? 'test' : 'live');
+
+/** A lane asked for by a caller; anything else is refused (an unknown lane never falls back to the live one). */
+export function laneName(lane: unknown): string {
+  const v = String(lane || 'live').trim().toLowerCase();
+  if (!LANES.includes(v)) throw new Refused(`lane is one of ${LANES.join(', ')}`, 'invalid');
+  return v;
+}
+
+/** Where a test build is over (holds no slot, ends its test-log run). Empty for a live build. */
+export function endsOf(it: Rec): Set<string> {
+  if (laneOf(it) !== 'test') return new Set();
+  return it.testLand ? TEST_LAND_ENDS : TEST_ENDS;
+}
+
+export const inLane = (doc: Doc, lane = 'live'): Item[] => doc.items.filter((it: Item) => laneOf(it) === lane);
+/** The builds that hold a slot in one lane: in the pipeline, and (test lane) not yet at one of its ends. */
+export const activeIn = (doc: Doc, lane = 'live'): Item[] => inLane(doc, lane).filter((it) => IN_PIPELINE.has(it.status) && !endsOf(it).has(it.status));
+
+/* ------------------------------------------------------------------ the test log: one row per run of a test build */
+
+function log(doc: Doc, it: Item, kind: string, say = '', by = '', data: Rec | null = null, o: { start?: boolean; state?: string } = {}): void {
+  if (laneOf(it) !== 'test' || !(o.start || it.testRun)) return; // a live build, or a run that has ended
+  const at = now();
+  if (o.start) {
+    it.testRuns = (Number(it.testRuns) || 0) + 1;
+    it.testRun = `${it.id}-r${it.testRuns}`;
+  }
+  const ev = { at, by: text(by, 120), kind, text: text(say, 1000), ...(data && Object.keys(data).length ? { data } : {}) };
+  (doc._log ??= []).push({ run: it.testRun, build: it.id, title: it.title, start: !!o.start, event: ev, state: o.state ?? '', at, by: text(by, 120), steps: it.steps.length });
+  if (o.state) it.testRun = '';
+}
+
+/** A test-log row with one more event: a new row when the entry starts a run. */
+export function testLogRow(row: Rec | null, entry: Rec): Rec {
+  const r: Rec = isObj(row) && row.id && !entry.start ? { ...row } : {
+    $axf: TEST_LOG_SCHEMA, id: entry.run, build: entry.build, title: entry.title, lane: 'test', state: 'running',
+    startedBy: entry.by, startedAt: entry.at, finishedAt: '', steps: entry.steps ?? 0, events: [],
+  };
+  r.title = entry.title;
+  r.events = [...(r.events ?? []), entry.event].slice(-TEST_LOG_EVENTS_MAX);
+  if (entry.state) { r.state = entry.state; r.finishedAt = entry.at; }
+  r.updatedAt = entry.at;
+  return r;
+}
+
+const CHECKS_MAX = 20;
+/** A step's own "Done means" lines: short, not empty, no repeats. */
+function checksOf(v: unknown): string[] {
+  const out: string[] = [];
+  for (const c of Array.isArray(v) ? v : []) {
+    const t = text(c, 300).trim();
+    if (t && !out.includes(t)) out.push(t);
+  }
+  return out.slice(0, CHECKS_MAX);
+}
+
+/** The steps a step waits for (their work, whatever the files): step ids the pipeline's splitter reported. */
+const afterOf = (v: unknown): string[] => uniq((Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && x.trim()).map((x: string) => x.slice(0, 80))).slice(0, 20);
+const filesOfList = (v: unknown, keepEmpty = true): string[] => (Array.isArray(v) ? v : []).filter((f) => keepEmpty || String(f).trim()).map((f) => String(f).slice(0, 300)).slice(0, 200);
+
+export function normStep(s: Rec): Step {
+  const at = s.createdAt || now();
+  const done = !!s.done;
+  const status = STEP_STATUSES.includes(s.status) ? s.status : done ? 'done' : 'todo';
+  return {
+    ...s, id: typeof s.id === 'string' && s.id ? s.id : newId('s'), title: text(s.title, TITLE_MAX) || 'Untitled step',
+    text: text(s.text), done: done || status === 'done', status: done && status === 'todo' ? 'done' : status,
+    model: MODELS.includes(s.model) ? s.model : '', files: filesOfList(s.files),
+    filesFrom: s.filesFrom === 'splitter' ? 'splitter' : 'plan', after: afterOf(s.after),
+    checks: checksOf(s.checks), result: text(s.result, 4000), createdAt: at, updatedAt: s.updatedAt || at,
+  };
+}
+
+/* ------------------------------------------------------------------ finding things */
+
+export const fold = (s: unknown): string => words(String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')).join(' ');
+
+/** An item by id, else by its title (exact, then every word): the one the words name best. */
+export function find(doc: Doc, ref: unknown): Item {
+  const r = text(ref, 400).trim();
+  if (!r) throw new Refused('say which plan', 'invalid');
+  const byId = doc.items.find((it: Item) => it.id === r);
+  if (byId) return byId;
+  const f = fold(r);
+  const exact = doc.items.find((it: Item) => fold(it.title) === f);
+  if (exact) return exact;
+  const ws = f.split(' ').filter(Boolean);
+  const hits: Item[] = doc.items.filter((it: Item) => ws.length && ws.every((w) => fold(it.title).includes(w)));
+  if (hits.length) return [...hits].sort((a, b) => a.title.length - b.title.length)[0]!;
+  throw new Refused(`no plan ${q(r)}`, 'not_found');
+}
+
+export function findStep(item: Item, ref: unknown): [number, Step] {
+  const r = text(ref, 400).trim();
+  const steps: Step[] = item.steps;
+  let i = steps.findIndex((s) => s.id === r);
+  if (i >= 0) return [i, steps[i]!];
+  if (/^\d+$/.test(r) && Number(r) >= 1 && Number(r) <= steps.length) return [Number(r) - 1, steps[Number(r) - 1]!];
+  const f = fold(r);
+  i = steps.findIndex((s) => !!f && (fold(s.title) === f || f.split(' ').every((w) => fold(s.title).includes(w))));
+  if (i >= 0) return [i, steps[i]!];
+  throw new Refused(`no step ${q(r)} in ${q(item.title)}`, 'not_found');
+}
+
+export const indexOf = (doc: Doc, id: string): number => doc.items.findIndex((it: Item) => it.id === id);
+const touch = (it: Item) => { it.updatedAt = now(); };
+function editable(it: Item, what = 'changed'): void {
+  if (!EDITABLE.has(it.status)) {
+    throw new Refused(`${q(it.title)} is ${STATUS[it.status]!.label.toLowerCase()}: the pipeline has it, so it can't be ${what} now (recall it first if it hasn't started)`);
+  }
+}
+const undoPush = (doc: Doc, entry: Rec) => { doc.undo = [...doc.undo, entry].slice(-UNDO_MAX); };
+function clampIndex(i: unknown, n: number): number {
+  const v = typeof i === 'number' ? i : typeof i === 'string' && i.trim() !== '' ? Number(i) : NaN;
+  return Number.isFinite(v) ? Math.max(0, Math.min(Math.trunc(v), n)) : n;
+}
+
+/* ------------------------------------------------------------------ plans */
+
+export interface AddPlan { notes?: string; priority?: string; model?: string; tags?: unknown[]; index?: unknown; steps?: unknown[]; by?: string; scopes?: unknown[]; type?: string | null; app?: string | null }
+
+/** A new plan: always planned. `index` places it in the Plans list (default: the top). */
+export function addPlan(doc: Doc, title: unknown, o: AddPlan = {}): Item {
+  const at = now();
+  if (!blank(o.type) && !TYPES.includes(o.type!)) throw new Refused(`type is one of ${TYPES.map((t) => t || 'none').join(', ')}`, 'invalid');
+  if (!blank(o.app) && !appSlug(o.app)) throw new Refused('app is a short name (framework, devconsole, a plugin or app name)', 'invalid');
+  if (!blank(o.priority) && !PRIORITIES.includes(o.priority!)) throw new Refused(`priority is one of ${PRIORITIES.map((p) => p || 'none').join(', ')}`, 'invalid');
+  if (!blank(o.model) && !MODELS.includes(o.model!)) throw new Refused('model is fable, opus or empty (never Sonnet or Haiku)', 'invalid');
+  const by = o.by ?? '';
+  const it = normItem({
+    ...(o.type ? { type: o.type } : {}), ...(o.app ? { app: o.app } : {}),
+    id: newId('p'), title: titleOf(title), notes: text(o.notes), status: 'planned', priority: o.priority ?? '', model: o.model ?? '',
+    tags: o.tags ?? [], scopes: o.scopes ?? [], createdAt: at, updatedAt: at, statusAt: at, by,
+    steps: (o.steps ?? []).map((s) => (typeof s === 'string' ? { title: s } : s)),
+    history: [{ at, by, from: '', to: 'planned', why: 'new plan' }],
+  });
+  doc.items.splice(clampIndex(blank(o.index) ? 0 : o.index, doc.items.length), 0, it);
+  return it;
+}
+
+const EDIT_FIELDS = ['title', 'notes', 'type', 'app', 'priority', 'model', 'tags', 'scopes'];
+
+export function editPlan(doc: Doc, ref: unknown, patch: unknown): Item {
+  const it = find(doc, ref);
+  if (!isObj(patch) || !Object.keys(patch).length) throw new Refused('nothing to change', 'invalid');
+  const bad = Object.keys(patch).filter((k) => !EDIT_FIELDS.includes(k));
+  if (bad.length) throw new Refused(`these can't be edited here: ${bad.join(', ')} (status moves through send / recall)`, 'invalid');
+  if ('title' in patch) it.title = titleOf(patch.title);
+  if ('notes' in patch) it.notes = text(patch.notes);
+  if ('type' in patch) {
+    if (!TYPES.includes(patch.type || '')) throw new Refused(`type is one of ${TYPES.map((t) => t || 'none').join(', ')}`, 'invalid');
+    it.type = patch.type || '';
+  }
+  if ('app' in patch) {
+    if (patch.app && !appSlug(patch.app)) throw new Refused('app is a short name (framework, devconsole, a plugin or app name)', 'invalid');
+    it.app = appSlug(patch.app);
+  }
+  if ('priority' in patch) {
+    if (!PRIORITIES.includes(patch.priority)) throw new Refused(`priority is one of ${PRIORITIES.map((p) => p || 'none').join(', ')}`, 'invalid');
+    it.priority = patch.priority;
+  }
+  if ('model' in patch) {
+    if (!MODELS.includes(patch.model)) throw new Refused(`model is one of ${MODELS.map((m) => m || 'any').join(', ')} (never Sonnet or Haiku)`, 'invalid');
+    it.model = patch.model;
+  }
+  if ('tags' in patch) it.tags = (Array.isArray(patch.tags) ? patch.tags : []).filter((t) => String(t).trim()).map((t) => String(t).slice(0, 40)).slice(0, 20);
+  if ('scopes' in patch) it.scopes = scopes(Array.isArray(patch.scopes) ? patch.scopes : patch.scopes ? [patch.scopes] : []);
+  touch(it);
+  return it;
+}
+
+export function removePlan(doc: Doc, ref: unknown, by = ''): Item {
+  const it = find(doc, ref);
+  editable(it, 'removed');
+  const i = indexOf(doc, it.id);
+  doc.items.splice(i, 1);
+  undoPush(doc, { kind: 'plan', at: now(), by, index: i, item: it });
+  return it;
+}
+
+export function duplicatePlan(doc: Doc, ref: unknown, by = ''): Item {
+  const src = find(doc, ref);
+  const at = now();
+  const it: Item = clone(src);
+  Object.assign(it, {
+    id: newId('p'), title: titleOf(`${src.title} (copy)`), status: 'planned', emergency: false, emergencyLane: false, queueRank: 0, createdAt: at, updatedAt: at,
+    statusAt: at, sentAt: '', startedAt: '', finishedAt: '', build: {}, by, lane: '', testRun: '', testRuns: 0, testLand: false,
+    history: [{ at, by, from: '', to: 'planned', why: `copy of ${src.id}` }],
+  });
+  delete it.stop;
+  delete it.pr;
+  it.steps = it.steps.map((s: Step) => {
+    const { runAt: _r, overtime: _o, kill: _k, watch: _w, stuck: _s, ...rest } = s;
+    return { ...rest, id: newId('s'), status: 'todo', done: false, result: '', createdAt: at, updatedAt: at };
+  });
+  doc.items.splice(indexOf(doc, src.id) + 1, 0, it);
+  return it;
+}
+
+/** Reorder in the Plans list: to `index`, or one place by `delta` (-1 up, 1 down). */
+export function movePlan(doc: Doc, ref: unknown, index?: unknown, delta?: unknown): Item {
+  const it = find(doc, ref);
+  const i = indexOf(doc, it.id);
+  doc.items.splice(i, 1);
+  const j = !blank(delta) ? i + Math.trunc(Number(delta) || 0) : clampIndex(index, doc.items.length);
+  doc.items.splice(Math.max(0, Math.min(j, doc.items.length)), 0, it);
+  return it;
+}
+
+/** The newest removal comes back where it was (a plan into the list, a step into its plan). */
+export function undo(doc: Doc, by = ''): Rec {
+  if (!doc.undo.length) throw new Refused('nothing to undo', 'not_found');
+  const u = doc.undo.pop();
+  if (u.kind === 'plan') {
+    const it = normItem(u.item);
+    if (doc.items.some((x: Item) => x.id === it.id)) it.id = newId('p');
+    doc.items.splice(clampIndex(u.index, doc.items.length), 0, it);
+    return { kind: 'plan', item: it };
+  }
+  let plan: Item;
+  try { plan = find(doc, u.plan); } catch (e) {
+    if (!(e instanceof Refused)) throw e;
+    plan = addPlan(doc, `Restored step: ${u.item?.title ?? 'step'}`, { by });
+  }
+  const st = normStep(u.item);
+  plan.steps.splice(clampIndex(u.index, plan.steps.length), 0, st);
+  touch(plan);
+  return { kind: 'step', item: plan, step: st };
+}
+
+/* ------------------------------------------------------------------ steps */
+
+export interface AddStep { text?: string; at?: unknown; before?: unknown; after?: unknown; model?: string; files?: unknown[] }
+
+/** A step anywhere: `before` / `after` a step (id, number or words), at an index, or at the end. */
+export function addStep(doc: Doc, ref: unknown, title: unknown, o: AddStep = {}): [Item, Step] {
+  const it = find(doc, ref);
+  editable(it);
+  const model = o.model ?? '';
+  if (!MODELS.includes(model)) throw new Refused('model is fable, opus or empty', 'invalid');
+  const st = normStep({ id: newId('s'), title: titleOf(title), text: text(o.text), model, files: o.files ?? [] });
+  let i: number;
+  if (!blank(o.before)) i = findStep(it, o.before)[0];
+  else if (!blank(o.after)) i = findStep(it, o.after)[0] + 1;
+  else i = clampIndex(blank(o.at) || o.at === 'end' ? it.steps.length : o.at, it.steps.length);
+  it.steps.splice(i, 0, st);
+  touch(it);
+  return [it, st];
+}
+
+const STEP_FIELDS = ['title', 'text', 'model', 'done', 'files', 'checks'];
+
+export function editStep(doc: Doc, ref: unknown, step: unknown, patch: unknown): [Item, Step] {
+  const it = find(doc, ref);
+  editable(it);
+  const [, st] = findStep(it, step);
+  const p: Rec = isObj(patch) ? patch : {};
+  const bad = Object.keys(p).filter((k) => !STEP_FIELDS.includes(k));
+  if (!Object.keys(p).length || bad.length) throw new Refused(`a step edit changes ${STEP_FIELDS.join(', ')}${bad.length ? ` (not ${bad.join(', ')})` : ''}`, 'invalid');
+  if ('title' in p) st.title = titleOf(p.title);
+  if ('text' in p) st.text = text(p.text);
+  if ('model' in p) {
+    if (!MODELS.includes(p.model)) throw new Refused('model is fable, opus or empty', 'invalid');
+    st.model = p.model;
+  }
+  if ('files' in p) { st.files = filesOfList(p.files, false); st.filesFrom = 'plan'; } // a person listed them: the splitter never guesses over them
+  if ('checks' in p) {
+    if (!Array.isArray(p.checks)) throw new Refused("checks is a list of 'Done means' lines", 'invalid');
+    st.checks = checksOf(p.checks);
+  }
+  if ('done' in p) { st.done = !!p.done; st.status = st.done ? 'done' : 'todo'; }
+  st.updatedAt = now();
+  touch(it);
+  return [it, st];
+}
+
+export function removeStep(doc: Doc, ref: unknown, step: unknown, by = ''): [Item, Step] {
+  const it = find(doc, ref);
+  editable(it);
+  const [i, st] = findStep(it, step);
+  it.steps.splice(i, 1);
+  undoPush(doc, { kind: 'step', at: now(), by, plan: it.id, index: i, item: st });
+  touch(it);
+  return [it, st];
+}
+
+/** Reorder a step in its plan (`index` or `delta`), or move it into another plan (`to`, at `index`, default the end). */
+export function moveStep(doc: Doc, ref: unknown, step: unknown, o: { to?: unknown; index?: unknown; delta?: unknown } = {}): [Item, Step] {
+  const src = find(doc, ref);
+  editable(src);
+  const [i, st] = findStep(src, step);
+  const dst = !blank(o.to) ? find(doc, o.to) : src;
+  if (dst !== src) editable(dst);
+  src.steps.splice(i, 1);
+  const j = dst === src && !blank(o.delta) ? i + Math.trunc(Number(o.delta) || 0) : clampIndex(blank(o.index) || o.index === 'end' ? dst.steps.length : o.index, dst.steps.length);
+  dst.steps.splice(Math.max(0, Math.min(j, dst.steps.length)), 0, st);
+  st.updatedAt = now();
+  touch(src);
+  touch(dst);
+  return [dst, st];
+}
+
+/* ------------------------------------------------------------------ status: send, recall, the queue */
+
+const history = (it: Item, from: string, to: string, by: string, why: string) => { it.history = [...it.history, { at: now(), by, from, to, why }].slice(-HISTORY_MAX); };
+
+/** One lane's queue in the order the pipeline takes it: emergency sends first, then by queue rank. */
+export const queue = (doc: Doc, lane = 'live'): Item[] => inLane(doc, lane).filter((it) => it.status === 'queued')
+  .sort((a, b) => Number(b.emergency) - Number(a.emergency) || a.queueRank - b.queueRank);
+
+function rank(doc: Doc, front: boolean, lane = 'live'): number {
+  const ranks = inLane(doc, lane).filter((it) => it.status === 'queued').map((it) => it.queueRank as number);
+  if (!ranks.length) return 0;
+  return front ? Math.min(...ranks) - 1 : Math.max(...ranks) + 1;
+}
+
+export const allowedStudio = (status: string): string[] => [...(STUDIO_MOVES[status] ?? [])];
+
+export interface Send { emergency?: boolean; by?: string; why?: string; lane?: unknown; land?: boolean }
+
+/**
+ * planned → pending | queued, pending → queued; `emergency` (queued only) puts it at the front of the queue. A send to
+ * the live queue that finds it full is refused with QUEUE_FULL (the queue limit is a setting; raise it, then send
+ * again). `lane: "test"` sends it to the test lane's queue; `land` lets that test build land on main.
+ */
+export function send(doc: Doc, ref: unknown, to: unknown, o: Send = {}): Item {
+  const it = find(doc, ref);
+  const from: string = it.status;
+  const lane = laneName(o.lane);
+  const emergency = !!o.emergency;
+  const by = o.by ?? '';
+  if (to !== 'pending' && to !== 'queued') throw new Refused('send goes to pending or queued (recall brings it back to planned)', 'invalid');
+  if (emergency && to !== 'queued') throw new Refused('an emergency send goes straight to queued', 'invalid');
+  if (lane === 'test' && to !== 'queued') throw new Refused('a send to the test lane goes straight to its queue (to: queued)', 'invalid');
+  if (o.land && lane !== 'test') throw new Refused('land goes with a send to the test lane (a live build always lands)', 'invalid');
+  if (from === 'queued' && lane !== laneOf(it)) throw new Refused(`${q(it.title)} is already queued in the ${laneOf(it)} lane: recall it first to move it to the ${lane} lane`, 'conflict');
+  if (from === to && !(to === 'queued' && emergency && !it.emergency)) throw new Refused(`${q(it.title)} is already ${to}`, 'conflict');
+  if (from !== to && !allowedStudio(from).includes(to)) {
+    throw new Refused(`${q(it.title)} is ${from}: it can go to ${allowedStudio(from).join(', ') || 'nothing from here (only the pipeline moves it)'}`, 'conflict');
+  }
+  if (to === 'queued' && !it.steps.length) throw new Refused(`${q(it.title)} has no steps: add at least one before queueing it`, 'invalid');
+  if (to === 'queued' && from !== 'queued' && lane === 'live') {
+    const ql = queueLimit(doc);
+    if (ql.full) throw new Refused(`${QUEUE_FULL} (${ql.count} of ${ql.limit}): ${q(it.title)} was not queued. Raise the queue limit to queue it.`, 'conflict');
+  }
+  const at = now();
+  it.status = to; it.statusAt = at; it.sentAt = at;
+  if (from !== 'queued') { it.lane = lane === 'test' ? 'test' : ''; it.testLand = !!o.land && lane === 'test'; }
+  it.emergency = to === 'queued' ? emergency : false;
+  it.queueRank = to === 'queued' && (from !== 'queued' || emergency) ? rank(doc, emergency, laneOf(it)) : to === 'queued' ? it.queueRank : 0;
+  const say = o.why || (emergency ? 'emergency: front of the queue'
+    : laneOf(it) === 'test' && from !== 'queued' ? (it.testLand ? 'sent to the test lane to land' : 'sent to the test lane') : `sent to ${to}`);
+  history(it, from, to as string, by, say);
+  if (from !== 'queued') log(doc, it, 'sent', say, by, { steps: it.steps.map((s: Step) => s.title), ...(it.testLand ? { land: true } : {}) }, { start: true });
+  touch(it);
+  return it;
+}
+
+/**
+ * Anything not started comes back (to planned, or queued → pending); a failed build is re-planned. A build the pipeline
+ * is running is asked to stop: it keeps its status and slot until the pipeline reports it stopped and cleared.
+ */
+export function recall(doc: Doc, ref: unknown, to: unknown = 'planned', o: { by?: string; why?: string } = {}): Item {
+  const it = find(doc, ref);
+  const from: string = it.status;
+  const by = o.by ?? '';
+  const why = o.why ?? '';
+  if (to !== 'planned' && to !== 'pending') throw new Refused('recall goes to planned or pending', 'invalid');
+  if (from === to) throw new Refused(`${q(it.title)} is already ${to}`, 'conflict');
+  if (IN_PIPELINE.has(from) && !endsOf(it).has(from)) return askStop(doc, it, to, { by, why });
+  if (endsOf(it).has(from) && to === 'planned') {
+    // a test build is over at its ends: it can be re-planned from any of them
+  } else if (!allowedStudio(from).includes(to)) {
+    throw new Refused(`${q(it.title)} is ${STATUS[from]!.label.toLowerCase()}: it has started, so only the pipeline moves it now`, 'conflict');
+  }
+  const at = now();
+  it.status = to; it.statusAt = at; it.emergency = false; it.queueRank = 0;
+  if (to === 'planned') it.sentAt = '';
+  const pipe = it.build?.pipeline;
+  if (pipe && from === 'queued') it.build = { ...it.build, pipeline: { ...pipe, state: 'recalled', note: 'Recalled before it started', at } };
+  history(it, from, to, by, why || `recalled to ${to}`);
+  if (it.testRun) log(doc, it, 'recalled', why || `recalled to ${to}`, by, null, { state: 'recalled' });
+  if (to === 'planned') { it.lane = ''; it.testRun = ''; it.testLand = false; }
+  touch(it);
+  return it;
+}
+
+/** Ask the pipeline to stop a running build and bring it back to `to`. Nothing moves here. Refused while landing. */
+export function askStop(doc: Doc, it: Item, to = 'planned', o: { by?: string; why?: string } = {}): Item {
+  const from: string = it.status;
+  if (STOP_NEVER.has(from)) throw new Refused(`${q(it.title)} is ${STATUS[from]!.label.toLowerCase()}: its PR is being merged into main, so it can't be pulled back now`, 'conflict');
+  if (!STOP_TO.includes(to)) throw new Refused(`a running build goes back to ${STOP_TO.join(' or ')}`, 'invalid');
+  if (it.stop?.to === to) throw new Refused(`${q(it.title)} is already being stopped (asked by ${it.stop.by || 'someone'} at ${it.stop.at})`, 'conflict');
+  it.stop = { to, by: text(o.by, 120), at: now(), why: text(o.why, 400), from };
+  const say = o.why || `stop asked: back to ${to} once its runs are stopped and its PRs, branches and worktrees are gone`;
+  history(it, from, from, o.by ?? '', say);
+  log(doc, it, 'note', say, o.by ?? '');
+  (doc._notify ??= []).push({ kind: 'stop', id: it.id, title: it.title, to, by: text(o.by, 120) });
+  touch(it);
+  return it;
+}
+
+/** The pipeline's report that a build asked to stop is stopped and cleared: back to stop.to with its steps to do. */
+function stopped(doc: Doc, it: Item, report: Rec, by: string): Item {
+  const stop = it.stop;
+  const from: string = it.status;
+  const at = now();
+  const old: Rec = it.build ?? {};
+  const done: Rec = isObj(report.stopped) ? report.stopped : {};
+  const note = text(report.note, 400) || `stopped and cleared: back to ${stop.to}`;
+  Object.assign(it, { status: stop.to, statusAt: at, emergency: false, emergencyLane: false, queueRank: 0, startedAt: '', finishedAt: '' });
+  if (stop.to === 'planned') it.sentAt = '';
+  for (const st of it.steps as Step[]) {
+    Object.assign(st, { status: 'todo', done: false, result: '', updatedAt: at });
+    for (const k of ['runAt', 'overtime', 'kill', 'watch', 'stuck']) delete st[k];
+  }
+  delete it.pr;
+  const cleared: Rec = {};
+  for (const k of ['stoppedRuns', 'closed', 'removed']) if (Array.isArray(done[k]) && done[k].length) cleared[k] = done[k].map((x: unknown) => text(x, 300)).slice(0, 50);
+  it.build = {
+    stopped: {
+      at, by: stop.by || by, from, to: stop.to, why: stop.why || '', branch: text(old.branch, 200), pr: old.pr?.number ?? null,
+      fixPrs: (old.fixPrs ?? []).map((x: Rec) => x.number).filter((n: unknown) => Number.isInteger(n)), ...cleared, note,
+    },
+  };
+  delete it.stop;
+  history(it, from, stop.to, by, note);
+  if (it.testRun) log(doc, it, 'recalled', note, by, { from, ...cleared }, { state: 'recalled' });
+  if (stop.to === 'planned') { it.lane = ''; it.testRun = ''; it.testLand = false; }
+  touch(it);
+  return it;
+}
+
+/** Where a queued build sits and the places it may take (1-based): emergency sends stay ahead of the rest. */
+export function queuePlaces(doc: Doc, ref: unknown): { place: number; size: number; first: number; last: number } {
+  const it = find(doc, ref);
+  if (it.status !== 'queued') throw new Refused(`${q(it.title)} is ${it.status}: only a queued build moves in the queue (one that has started can't)`, 'conflict');
+  const qq = queue(doc, laneOf(it));
+  const ems = qq.filter((x) => x.emergency).length;
+  const [first, last] = it.emergency ? [1, ems] : [ems + 1, qq.length];
+  return { place: qq.findIndex((x) => x.id === it.id) + 1, size: qq.length, first, last };
+}
+
+/** Move a queued build to a place in its lane's queue: `place` (1 to N), `to` front | back, or `delta` -1 | 1. */
+export function moveQueue(doc: Doc, ref: unknown, o: { place?: unknown; to?: unknown; delta?: unknown; by?: string } = {}): Item {
+  const it = find(doc, ref);
+  const pl = queuePlaces(doc, it.id);
+  const delta = Math.trunc(Number(o.delta) || 0);
+  let want: number | null;
+  if (o.to) {
+    if (o.to !== 'front' && o.to !== 'back') throw new Refused('to is front or back', 'invalid');
+    want = o.to === 'front' ? pl.first : pl.last;
+  } else if (delta) {
+    want = pl.place + (delta > 0 ? 1 : -1);
+  } else {
+    want = rangeValue(o.place, 1, Math.max(1, pl.size));
+    if (want === null) throw new Refused(`place is a whole number from 1 to ${pl.size} (the builds in the queue)`, 'invalid');
+  }
+  if (want < pl.first || want > pl.last) {
+    if (delta) return it;
+    throw new Refused(`${q(it.title)} can take places ${pl.first} to ${pl.last}: ${it.emergency ? 'an emergency send stays ahead of the rest' : 'emergency sends stay ahead of the rest'}`, 'conflict');
+  }
+  if (want === pl.place) return it;
+  const qq = queue(doc, laneOf(it)).filter((x) => x.id !== it.id);
+  qq.splice(want - 1, 0, it);
+  qq.forEach((x, n) => { x.queueRank = n; }); // one clean rank per place, in the new order
+  history(it, 'queued', 'queued', o.by ?? '', `queue place ${pl.place} → ${want}`);
+  touch(it);
+  return it;
+}
+
+/** The brake's numbers put on a document's control the way the model reads them (never saved: `withoutKnobs`). */
+export function withKnobs(doc: Doc, knobs: Record<string, number>): Doc {
+  doc.control = {
+    ...normPause(doc.control), cap: knobs.buildsAtOnce, stepSlots: knobs.stepSlots, queueLimit: knobs.queueLimit, stepCap: knobs.stepMinutes,
+    loopCheck: { repeats: knobs['loop.repeats'], errors: knobs['loop.errors'], stallMinutes: knobs['loop.stallMinutes'] },
+  };
+  return doc;
+}
+/**
+ * A document as a command works on it: every part in place, the brake's numbers on its control.
+ * `closeDoc` undoes it before the write, so a part with nothing in it is no row and the numbers stay settings.
+ */
+export function openDoc(doc: Doc, knobs: Record<string, number>): Doc {
+  doc.undo = (Array.isArray(doc.undo) ? doc.undo : []).filter(isObj).slice(-UNDO_MAX);
+  doc.laneControl = { test: normPause(isObj(doc.laneControl) ? doc.laneControl.test : null) };
+  return withKnobs(doc, knobs);
+}
+export function closeDoc(doc: Doc): Doc {
+  const c = normPause(doc.control);
+  if (c.paused || c.why || c.by || c.at) doc.control = c; else delete doc.control;
+  if (!doc.undo?.length) delete doc.undo;
+  const t = normPause(doc.laneControl?.test);
+  if (t.paused || t.why || t.by || t.at) doc.laneControl = { test: t }; else delete doc.laneControl;
+  delete doc._notify;
+  return doc;
+}
+
+
+/* ------------------------------------------------------------------ the brake: pause, cap, step slots, queue limit
+ *
+ * The numbers (builds at once, step slots, the queue limit, the step time cap, the loop check's limits) are settings
+ * of the plugin (KNOBS above). They are put on `doc.control` while a command runs (`withKnobs`) and read from there.
+ */
+
+export function rangeValue(v: unknown, lo: number, hi: number): number | null {
+  if (typeof v === 'boolean' || v === null || v === undefined) return null;
+  const n = typeof v === 'number' ? v : /^-?\d+$/.test(String(v).trim()) ? Number(String(v).trim()) : NaN;
+  return Number.isInteger(n) && n >= lo && n <= hi ? n : null;
+}
+const capValue = (v: unknown) => rangeValue(v, CAP_MIN, CAP_MAX);
+const slotsValue = (v: unknown) => rangeValue(v, SLOTS_MIN, SLOTS_MAX);
+const stepCapValue = (v: unknown) => rangeValue(v, STEP_CAP_MIN, STEP_CAP_MAX);
+const qlimitValue = (v: unknown) => rangeValue(v, QLIMIT_MIN, QLIMIT_MAX);
+const loopValue = (key: string, v: unknown) => ((LOOP_KEYS as readonly string[]).includes(key) ? rangeValue(v, LOOP_CFG[key]!.min, LOOP_CFG[key]!.max) : null);
+
+function capLog(v: unknown, value: (x: unknown) => number | null = capValue, def = CAP): Rec[] {
+  const out: Rec[] = [];
+  for (const e of Array.isArray(v) ? v : []) {
+    if (isObj(e) && value(e.to) !== null) out.push({ from: value(e.from) ?? def, to: value(e.to), by: text(e.by, 120), at: text(e.at, 40), why: text(e.why, 400) });
+  }
+  return out.slice(-CAP_LOG_MAX);
+}
+
+function loopLog(v: unknown): Rec[] {
+  const out: Rec[] = [];
+  for (const e of Array.isArray(v) ? v : []) {
+    if (isObj(e) && (LOOP_KEYS as readonly string[]).includes(e.limit) && loopValue(e.limit, e.to) !== null) {
+      out.push({ limit: e.limit, from: loopValue(e.limit, e.from) ?? LOOP[e.limit], to: loopValue(e.limit, e.to), by: text(e.by, 120), at: text(e.at, 40), why: text(e.why, 400) });
+    }
+  }
+  return out.slice(-CAP_LOG_MAX);
+}
+
+export function normPause(c: unknown): Rec {
+  const x: Rec = isObj(c) ? c : {};
+  return { paused: !!x.paused, why: text(x.why, 400), by: text(x.by, 120), at: text(x.at, 40) };
+}
+
+export function normControl(c: unknown): Rec {
+  const x: Rec = isObj(c) ? c : {};
+  const out: Rec = normPause(x);
+  if (capValue(x.cap) !== null) out.cap = capValue(x.cap); // unset = the contract's default
+  out.capLog = capLog(x.capLog);
+  if (slotsValue(x.stepSlots) !== null) out.stepSlots = slotsValue(x.stepSlots);
+  out.stepSlotsLog = capLog(x.stepSlotsLog, slotsValue, SLOTS);
+  if (stepCapValue(x.stepCap) !== null) out.stepCap = stepCapValue(x.stepCap);
+  out.stepCapLog = capLog(x.stepCapLog, stepCapValue, STEP_CAP);
+  const lc: Rec = isObj(x.loopCheck) ? x.loopCheck : {};
+  out.loopCheck = Object.fromEntries(LOOP_KEYS.filter((k) => loopValue(k, lc[k]) !== null).map((k) => [k, loopValue(k, lc[k])]));
+  out.loopCheckLog = loopLog(x.loopCheckLog);
+  if (qlimitValue(x.queueLimit) !== null) out.queueLimit = qlimitValue(x.queueLimit);
+  out.queueLimitLog = capLog(x.queueLimitLog, qlimitValue, QLIMIT);
+  return out;
+}
+
+/** Every step run going now, across every build in the pipeline (both lanes), oldest first. */
+export function stepRuns(doc: Doc): Rec[] {
+  const out: Rec[] = [];
+  for (const it of doc.items as Item[]) {
+    if (!IN_PIPELINE.has(it.status)) continue;
+    (it.steps as Step[]).forEach((st, i) => {
+      if (st.status === 'running') {
+        out.push({ id: it.id, title: it.title, lane: laneOf(it), step: st.id, stepTitle: st.title || '', n: i + 1, since: st.runAt || st.updatedAt || '', model: stepModel(it, st).model, result: text(st.result, 300) });
+      }
+    });
+  }
+  return out.sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0));
+}
+
+/** The step slots: total (the setting), used, free, over, one row per slot; with `itemId` also what that build may take. */
+export function stepSlots(doc: Doc, itemId = ''): Rec {
+  const c = normControl(doc.control);
+  const total: number = c.stepSlots ?? SLOTS;
+  const runs = stepRuns(doc);
+  const rows = [...runs.map((r, i) => ({ slot: i + 1, ...r })), ...Array.from({ length: Math.max(0, total - runs.length) }, (_, i) => ({ slot: runs.length + i + 1, empty: true }))];
+  const out: Rec = { total, default: SLOTS, min: SLOTS_MIN, max: SLOTS_MAX, used: runs.length, free: Math.max(0, total - runs.length), over: runs.length > total, slots: rows, log: c.stepSlotsLog };
+  if (itemId) {
+    const ahead = slotsAhead(doc, itemId);
+    const reserved = ahead.reduce((n, a) => n + a.due, 0);
+    Object.assign(out, { id: itemId, ahead, reserved, freeFor: Math.max(0, out.free - reserved) });
+  }
+  return out;
+}
+
+type Order = [boolean, string, number];
+const cmpOrder = (a: Order, b: Order) => Number(a[0]) - Number(b[0]) || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0) || a[2] - b[2];
+/** Where each build stands in the pipeline: an emergency send first, then the one that started first. */
+function order(doc: Doc): Record<string, Order> {
+  return Object.fromEntries((doc.items as Item[]).map((it, n) => [it.id, [!it.emergency, it.startedAt || '~', n] as Order]));
+}
+
+/** The builds ahead of one build in line that have steps due to start now: each gets a step slot first. */
+export function slotsAhead(doc: Doc, itemId: string): Rec[] {
+  const rk = order(doc);
+  const me = find(doc, itemId);
+  const out: Rec[] = [];
+  const all = LANES.flatMap((lane) => activeIn(doc, lane)).sort((a, b) => cmpOrder(rk[a.id]!, rk[b.id]!));
+  for (const o of all) {
+    if (o.id === me.id || cmpOrder(rk[o.id]!, rk[me.id]!) >= 0 || o.status !== 'building' || o.stop) continue;
+    let todo = dueSteps(o).filter((s) => (s.status || 'todo') === 'todo').map((s) => s.id as string);
+    const held = new Set(todo.length ? stepWaits(doc, o.id, todo).map((w) => w.step) : []);
+    todo = todo.filter((x) => !held.has(x));
+    if (todo.length) out.push({ id: o.id, title: o.title, due: todo.length, steps: todo });
+  }
+  return out;
+}
+
+/** One lane's brake as everyone sees it: paused, the cap, how many builds are in the pipeline and how many may start. */
+export function control(doc: Doc, lane = 'live'): Rec {
+  if (lane === 'test') {
+    const c = normPause(doc.laneControl?.test);
+    const active = activeIn(doc, 'test').length;
+    const room = c.paused ? 0 : Math.max(0, TEST_CAP - active);
+    return {
+      ...c, lane: 'test', cap: TEST_CAP, capDefault: TEST_CAP, capMin: TEST_CAP, capMax: TEST_CAP, capLog: [], fixCap: TEST_FIX_CAP, active, room,
+      stepSlots: stepSlots(doc), stepCap: stepCap(doc), loopCheck: loopCheck(doc),
+      startable: pick(doc, 'test', room, room)[0].length, held: pick(doc, 'test', 1e6, 1e6)[1],
+    };
+  }
+  const c = normControl(doc.control);
+  const cap: number = c.cap ?? CAP;
+  const capLogRows = c.capLog;
+  for (const k of ['cap', 'capLog', 'stepSlots', 'stepSlotsLog', 'stepCap', 'stepCapLog', 'loopCheck', 'loopCheckLog', 'queueLimit', 'queueLimitLog']) delete c[k];
+  const running = activeIn(doc, 'live');
+  const active = running.length;
+  const room = c.paused ? 0 : Math.max(0, cap - active);
+  const emRoom = c.paused ? 0 : Math.max(0, cap + EMERGENCY_SLOTS - active);
+  return {
+    ...c, lane: 'live', cap, capDefault: CAP, capMin: CAP_MIN, capMax: CAP_MAX, capLog: capLogRows, fixCap: FIX_CAP, active, room,
+    stepSlots: stepSlots(doc), stepCap: stepCap(doc), loopCheck: loopCheck(doc), queueLimit: queueLimit(doc),
+    emergencySlots: EMERGENCY_SLOTS, emergencyActive: running.filter((it) => it.emergencyLane).length, emergencyRoom: emRoom,
+    startable: pick(doc, 'live', room, emRoom)[0].length, held: pick(doc, 'live', 1e6, 1e6)[1],
+  };
+}
+
+/* ------------------------------------------------------------------ two builds over the same files */
+
+/** Whether a build ends up on main: every live build, and a test build sent with land. */
+export const lands = (it: Item): boolean => laneOf(it) === 'live' || !!it.testLand;
+
+/** The files a build touches as far as Build Studio knows: every step's files and every fix PR's `touches`. */
+export function filesOf(it: Item): Set<string> {
+  const fs = new Set<string>();
+  for (const s of (it.steps ?? []) as Step[]) for (const f of s.files ?? []) if (f) fs.add(f);
+  for (const fx of (it.build?.fixPrs ?? []) as Rec[]) for (const f of fx.touches ?? []) if (f) fs.add(f);
+  return fs;
+}
+
+type Holder = [Item, Set<string>];
+/** The builds in the pipeline (any lane) that land and list files: each holds its files until it is over. */
+const holders = (doc: Doc, but = ''): Holder[] => LANES.flatMap((lane) => activeIn(doc, lane))
+  .filter((it) => it.id !== but && lands(it) && filesOf(it).size).map((it) => [it, filesOf(it)] as Holder);
+const clash = (fs: Set<string>, claimed: Holder[]): Rec[] => claimed.filter(([, ofs]) => common(fs, ofs).size)
+  .map(([o, ofs]) => ({ id: o.id, title: o.title, status: o.status, files: [...common(fs, ofs)].sort().slice(0, 20) }));
+
+/** The queued builds that may start now in one lane, and the ones held because they would fight over files. */
+function pick(doc: Doc, lane: string, room: number, emRoom: number, limit: number | null = null): [Item[], Rec[]] {
+  const claimed = holders(doc);
+  const out: Item[] = [];
+  const held: Rec[] = [];
+  for (const it of queue(doc, lane)) {
+    if (limit !== null && out.length >= Math.max(0, limit)) break;
+    const fs = lands(it) ? filesOf(it) : new Set<string>();
+    const cl = fs.size && !it.emergency ? clash(fs, claimed) : [];
+    if (cl.length) {
+      held.push({ id: it.id, title: it.title, waitingOn: cl, why: `same files as ${cl.map((c) => `${q(c.title)} (${c.files.slice(0, 3).join(', ')})`).join(', ')}` });
+      claimed.push([it, fs]); // it keeps its files: a later build touching them waits behind it, never jumps it
+      continue;
+    }
+    if (room > 0) room -= 1;
+    else if (!(it.emergency && emRoom > 0)) break;
+    emRoom -= 1;
+    out.push(it);
+    if (fs.size) claimed.push([it, fs]);
+  }
+  return [out, held];
+}
+
+/* ------------------------------------------------------------------ two step runs on the same files */
+
+export const FILES_TAKEN = 'a step on the same files is running or due first';
+export const SLOTS_AHEAD = 'the free step slots go to builds ahead in line first';
+
+/** The steps of a build that run now or are next: its running steps, and the todo steps of its current group. */
+export function dueSteps(it: Item): Step[] {
+  const steps: Step[] = it.steps ?? [];
+  const byId = new Map(steps.map((s) => [s.id, s]));
+  const running = steps.filter((s) => s.status === 'running');
+  for (const g of parallelGroups(steps)) {
+    const sts = g.map((x) => byId.get(x)).filter(Boolean) as Step[];
+    if (sts.every((s) => s.status === 'done' || s.status === 'skipped')) continue;
+    if (sts.some((s) => s.status === 'failed')) return running;
+    return [...running, ...sts.filter((s) => (s.status || 'todo') === 'todo')];
+  }
+  return running;
+}
+
+/**
+ * The steps of a build that may not start now because a run on the same files is going or due first. A step waits on
+ * a running step that lists a file it lists (any build that lands, its own included), on a due step of a build ahead
+ * of it, and on a step listed before it in the same start. A step that lists no files is never held.
+ */
+export function stepWaits(doc: Doc, itemId: string, stepIds: string[], files: Record<string, unknown> | null = null): Rec[] {
+  const it = find(doc, itemId);
+  if (!lands(it)) return [];
+  const mine = new Map((it.steps as Step[]).map((s) => [s.id, s]));
+  const rk = order(doc);
+  const others = LANES.flatMap((lane) => activeIn(doc, lane)).filter((o) => o.id !== it.id && lands(o));
+  const out: Rec[] = [];
+  const starting: Step[] = [];
+  for (const sid of stepIds) {
+    let st = mine.get(sid);
+    if (st && files && Array.isArray(files[sid])) st = { ...st, files: (files[sid] as unknown[]).map(String).filter((f) => f.trim()) };
+    if (!st || !(st.files ?? []).length) continue;
+    const fs = new Set<string>(st.files);
+    const on: Array<[Item, Step]> = (it.steps as Step[]).filter((s) => s.id !== sid && s.status === 'running').map((s) => [it, s]);
+    for (const o of others) {
+      const theirs = cmpOrder(rk[o.id]!, rk[it.id]!) < 0 && !o.stop ? dueSteps(o) : (o.steps as Step[]).filter((s) => s.status === 'running');
+      for (const s of theirs) on.push([o, s]);
+    }
+    for (const s of starting) on.push([it, s]);
+    const hits = on.filter(([, s]) => (s.files ?? []).length && common(fs, s.files).size)
+      .map(([o, s]) => ({ id: o.id, title: o.title, step: s.id, stepTitle: s.title || '', status: s.status || 'todo', files: [...common(fs, s.files)].sort().slice(0, 20) }));
+    if (hits.length) out.push({ step: sid, title: st.title || '', waitingOn: hits });
+    else starting.push(st);
+  }
+  return out;
+}
+
+/** One wait in plain words. */
+export const waitsText = (w: Rec): string => `step ${q(w.title || w.step)} waits for ${(w.waitingOn as Rec[]).slice(0, 3)
+  .map((x) => `${q(x.stepTitle || x.step)} of ${q(x.title)} (${x.status}; ${x.files.slice(0, 3).join(', ')})`).join(', ')}`;
+
+/** The queued builds the pipeline may start now in one lane, in queue order. */
+export function take(doc: Doc, lane = 'live', limit = 1): Item[] {
+  const c = control(doc, lane);
+  return pick(doc, lane, c.room, c.emergencyRoom ?? c.room, limit)[0];
+}
+
+/** Pause or resume one lane. Builds already started carry on reporting; pausing one lane never touches the other. */
+export function setPaused(doc: Doc, paused: boolean, o: { by?: string; why?: string; lane?: unknown } = {}): Rec {
+  const stamp = { paused: !!paused, why: text(o.why, 400), by: text(o.by, 120), at: now() };
+  if (laneName(o.lane) === 'test') {
+    doc.laneControl = { ...(doc.laneControl ?? {}), test: stamp };
+    return control(doc, 'test');
+  }
+  doc.control = { ...normControl(doc.control), ...stamp };
+  return control(doc);
+}
+
+/** The live queue's limit: {limit, default, min, max, choices, log, count, full, room}. */
+export function queueLimit(doc: Doc): Rec {
+  const c = normControl(doc.control);
+  const n: number = c.queueLimit ?? QLIMIT;
+  const count = queue(doc, 'live').length;
+  return { limit: n, default: QLIMIT, min: QLIMIT_MIN, max: QLIMIT_MAX, choices: CONTROL.queueLimit.choices.filter((x) => qlimitValue(x) !== null), log: c.queueLimitLog, count, full: count >= n, room: Math.max(0, n - count) };
+}
+
+/* ------------------------------------------------------------------ the step time cap and the loop check
+ *
+ * A step past the cap is only marked and asked about; no answer = it keeps running. A step is stopped on its own only
+ * when the loop check finds it stuck. Stopping is the step's `kill`, which the pipeline reads: it stops the run and
+ * reports the step failed, and the step takes its normal fix or retry path.
+ *
+ * On a running step:  runAt     when this run started
+ *                     overtime  { since, asks, askedAt, nextAt, answer: "" | keep | kill, answeredBy, answeredAt }
+ *                     watch     { last, repeats, error, errors, progress, progressAt }   what the loop check has seen
+ *                     kill      { reason: asked | loop, what, by, at, via }               asked to stop, until it stops
+ * On any step:        stuck     { what, at }   stuck in a loop, and what it kept repeating
+ */
+
+const KILL_REASONS = ['asked', 'loop'];
+const ms = (iso: unknown): number | null => { const n = typeof iso === 'string' && iso ? Date.parse(iso) : NaN; return Number.isNaN(n) ? null : n; };
+const iso = (t: number) => new Date(t).toISOString();
+const mins = (t: number) => Math.max(0, Math.floor(t / 60000));
+
+/** How long a running step's current run has gone (ms). */
+export function ranFor(st: Step, atMs: number | null = null): number {
+  const start = ms(st.runAt) ?? ms(st.updatedAt);
+  const t = atMs ?? Date.now();
+  return Math.max(0, t - (start ?? t));
+}
+
+/** Every running step past the step time cap (or already marked over time). */
+export function overTime(doc: Doc, atMs: number | null = null): Rec[] {
+  const cap: number = normControl(doc.control).stepCap ?? STEP_CAP;
+  const out: Rec[] = [];
+  for (const it of doc.items as Item[]) {
+    if (!IN_PIPELINE.has(it.status)) continue;
+    (it.steps as Step[]).forEach((st, i) => {
+      if (st.status === 'running' && (isObj(st.overtime) || ranFor(st, atMs) >= cap * 60000)) {
+        const ot: Rec = st.overtime ?? {};
+        out.push({ id: it.id, title: it.title, step: st.id, n: i + 1, stepTitle: st.title || '', runAt: st.runAt || st.updatedAt || '', minutes: mins(ranFor(st, atMs)), cap,
+          asks: Number(ot.asks) || 0, askedAt: ot.askedAt || '', answer: ot.answer || '', ...(isObj(st.kill) ? { kill: st.kill } : {}) });
+      }
+    });
+  }
+  return out;
+}
+
+/** The step time cap: {minutes, default, min, max, choices, log, over}. */
+export function stepCap(doc: Doc): Rec {
+  const c = normControl(doc.control);
+  return { minutes: c.stepCap ?? STEP_CAP, default: STEP_CAP, min: STEP_CAP_MIN, max: STEP_CAP_MAX, choices: CONTROL.stepCap.choices.filter((x) => stepCapValue(x) !== null), log: c.stepCapLog, over: overTime(doc) };
+}
+
+/** The loop check's limits: {repeats, errors, stallMinutes, limits, log, stuck}. */
+export function loopCheck(doc: Doc): Rec {
+  const c = normControl(doc.control);
+  const vals = Object.fromEntries(LOOP_KEYS.map((k) => [k, c.loopCheck[k] ?? LOOP[k]]));
+  const limits = Object.fromEntries(LOOP_KEYS.map((k) => [k, { label: LOOP_CFG[k]!.label, default: LOOP[k], min: LOOP_CFG[k]!.min, max: LOOP_CFG[k]!.max, choices: LOOP_CFG[k]!.choices.filter((x) => loopValue(k, x) !== null) }]));
+  const stuck = (doc.items as Item[]).flatMap((it) => (it.steps as Step[]).map((st, i) => (isObj(st.stuck) ? { id: it.id, title: it.title, step: st.id, n: i + 1, stepTitle: st.title, ...st.stuck } : null)).filter(Boolean));
+  return { ...vals, limits, log: c.loopCheckLog, stuck };
+}
+
+function notify(doc: Doc, kind: string, it: Item, st: Step, extra: Rec = {}): void {
+  const n = (it.steps as Step[]).findIndex((x) => x.id === st.id) + 1;
+  (doc._notify ??= []).push({ kind, id: it.id, title: it.title, step: st.id, n, stepTitle: st.title || '', ...extra });
+}
+
+function runningStep(doc: Doc, ref: unknown, step: unknown): [Item, Step, number] {
+  const it = find(doc, ref);
+  const [i, st] = findStep(it, step);
+  if (!IN_PIPELINE.has(it.status) || st.status !== 'running') throw new Refused(`step ${i + 1} of ${q(it.title)} isn't running`, 'conflict');
+  return [it, st, i + 1];
+}
+
+/** Ask the pipeline to stop one running step: the step's `kill`. Refused when it is not running or already stopping. */
+export function stepKill(doc: Doc, ref: unknown, step: unknown, o: { by?: string; why?: string; via?: string; reason?: string; what?: string } = {}): Item {
+  const [it, st, n] = runningStep(doc, ref, step);
+  if (isObj(st.kill)) throw new Refused(`step ${n} of ${q(it.title)} is already being stopped (asked by ${st.kill.by || 'someone'} at ${st.kill.at})`, 'conflict');
+  const at = now();
+  const reason = KILL_REASONS.includes(o.reason ?? '') ? o.reason! : 'asked';
+  const by = o.by ?? '';
+  st.kill = { reason, what: text(o.what || o.why, 400), by: text(by, 120), at, via: text(o.via, 40) };
+  if (reason === 'asked' && isObj(st.overtime)) st.overtime = { ...st.overtime, answer: 'kill', answeredBy: text(by, 120), answeredAt: at };
+  const m = mins(ranFor(st));
+  const say = reason === 'loop' ? `step ${n} (${st.title}) stopped: stuck in a loop: ${text(o.what, 300)}` : `step ${n} (${st.title}) asked to stop after ${m} min${o.why ? `: ${text(o.why, 300)}` : ''}`;
+  history(it, it.status, it.status, by, say);
+  log(doc, it, 'step', say, by, { id: st.id, kill: reason });
+  notify(doc, 'kill', it, st, { reason, what: text(o.what || o.why, 400), minutes: m, by: text(by, 120) });
+  touch(it);
+  return it;
+}
+
+/** Keep going: let a step that is over its time cap run, and ask again after another cap's worth of time. */
+export function stepKeep(doc: Doc, ref: unknown, step: unknown, o: { by?: string } = {}): Item {
+  const [it, st, n] = runningStep(doc, ref, step);
+  const cap: number = normControl(doc.control).stepCap ?? STEP_CAP;
+  if (ranFor(st) < cap * 60000 && !isObj(st.overtime)) throw new Refused(`step ${n} of ${q(it.title)} has run ${mins(ranFor(st))} min, under the ${cap} min cap: nothing to keep going`, 'conflict');
+  if (isObj(st.kill)) throw new Refused(`step ${n} of ${q(it.title)} is already being stopped`, 'conflict');
+  const at = now();
+  const ot: Rec = isObj(st.overtime) ? st.overtime : { since: at, asks: 0 };
+  st.overtime = { ...ot, answer: 'keep', answeredBy: text(o.by, 120), answeredAt: at, nextAt: iso(Date.parse(at) + cap * 60000) };
+  const say = `step ${n} (${st.title}) over its ${cap} min cap: keep going (asked again in ${cap} min)`;
+  history(it, it.status, it.status, o.by ?? '', say);
+  log(doc, it, 'step', say, o.by ?? '', { id: st.id, overtime: 'keep' });
+  touch(it);
+  return it;
+}
+
+function loopStop(doc: Doc, it: Item, st: Step, what: string, by = 'loop check'): void {
+  if (isObj(st.kill)) return;
+  st.stuck = { what: text(what, 400), at: now() };
+  stepKill(doc, it.id, st.id, { by, reason: 'loop', what, via: 'loop check' });
+  doc._notify[doc._notify.length - 1].kind = 'loop';
+}
+
+function progressKey(p: unknown): string {
+  if (isObj(p)) return JSON.stringify(Object.fromEntries(Object.keys(p).sort().filter((k) => ['files', 'commits', 'sha', 'changed'].includes(k)).map((k) => [k, p[k]]))).slice(0, 400);
+  return blank(p) ? '' : text(p, 400);
+}
+
+/** What one step report means for the time cap and the loop check (called for every step in a report). */
+function stepWatch(doc: Doc, it: Item, st: Step, sr: Rec, was: string, at: string): void {
+  if (st.status === 'running' && was !== 'running') {
+    st.runAt = at;
+    st.watch = { last: '', repeats: 0, error: '', errors: 0, progress: '', progressAt: at };
+    for (const k of ['overtime', 'kill', 'stuck']) delete st[k];
+  }
+  if (st.status !== 'running') {
+    if (isObj(st.kill) && was === 'running') history(it, it.status, it.status, 'pipeline', `step ${(it.steps as Step[]).indexOf(st) + 1} (${st.title}) stopped (${st.status})`);
+    for (const k of ['overtime', 'kill', 'watch']) delete st[k];
+    return;
+  }
+  const w: Rec = isObj(st.watch) ? st.watch : { last: '', repeats: 0, error: '', errors: 0, progress: '', progressAt: st.runAt || at };
+  const lim = { ...LOOP, ...normControl(doc.control).loopCheck };
+  const pk = progressKey(sr.progress);
+  if (pk && pk !== w.progress) Object.assign(w, { progress: pk, progressAt: at, repeats: 0, errors: 0, last: '', error: '' }); // real progress
+  const act = words(text(sr.doing, 400)).join(' '); // only what the pipeline says it is doing (a re-sent result is no loop)
+  if (act) { w.repeats = act === w.last ? (Number(w.repeats) || 0) + 1 : 1; w.last = act; }
+  const err = words(text(sr.error, 400)).join(' ');
+  if (err) { w.errors = err === w.error ? (Number(w.errors) || 0) + 1 : 1; w.error = err; }
+  st.watch = w;
+  if (w.repeats >= lim.repeats!) loopStop(doc, it, st, `kept doing the same thing ${w.repeats} times in a row: ${w.last}`);
+  else if (w.errors >= lim.errors!) loopStop(doc, it, st, `hit the same error ${w.errors} times: ${w.error}`);
+}
+
+/**
+ * The clock's pass over every running step: a step with no real progress for the loop check's stallMinutes is stopped
+ * as stuck in a loop (only a run whose reports carry `progress`); a step past the step time cap is marked over time
+ * and Brett is asked. Never stops a step for being over time. Returns what it did.
+ */
+export function timeCheck(doc: Doc, at = ''): Rec[] {
+  const when = at || now();
+  const t = ms(when) ?? Date.now();
+  const c = normControl(doc.control);
+  const cap: number = c.stepCap ?? STEP_CAP;
+  const stall: number = c.loopCheck.stallMinutes ?? LOOP.stallMinutes;
+  const before = (doc._notify ?? []).length;
+  for (const it of doc.items as Item[]) {
+    if (!IN_PIPELINE.has(it.status)) continue;
+    for (const st of it.steps as Step[]) {
+      if (st.status !== 'running' || isObj(st.kill)) continue;
+      const w: Rec = isObj(st.watch) ? st.watch : {};
+      const quiet = w.progress ? t - (ms(w.progressAt) ?? t) : 0;
+      if (quiet >= stall * 60000) { loopStop(doc, it, st, `no real progress (no new file changes or commits) for ${mins(quiet)} min`); continue; }
+      const ran = ranFor(st, t);
+      if (ran < cap * 60000) continue;
+      const ot: Rec | null = isObj(st.overtime) ? st.overtime : null;
+      if (ot && (ms(ot.nextAt) ?? 0) > t) continue;
+      const asks = (Number(ot?.asks) || 0) + 1;
+      st.overtime = { ...(ot ?? { since: when }), asks, askedAt: when, nextAt: iso(t + cap * 60000), answer: '' };
+      const n = (it.steps as Step[]).indexOf(st) + 1;
+      const say = `step ${n} (${st.title}) over its time cap: running ${mins(ran)} min of ${cap}${asks > 1 ? ` (asked ${asks} times)` : ''}`;
+      history(it, it.status, it.status, 'time cap', say);
+      log(doc, it, 'step', say, 'time cap', { id: st.id, overtime: asks });
+      notify(doc, 'ask', it, st, { minutes: mins(ran), cap, asks });
+      touch(it);
+    }
+  }
+  return (doc._notify ?? []).slice(before);
+}
+
+/** Every running step asked to stop (what the pipeline must stop now). */
+export const kills = (doc: Doc): Rec[] => (doc.items as Item[]).filter((it) => IN_PIPELINE.has(it.status))
+  .flatMap((it) => (it.steps as Step[]).map((st, i) => (st.status === 'running' && isObj(st.kill) ? { id: it.id, title: it.title, step: st.id, n: i + 1, stepTitle: st.title || '', ...st.kill } : null)).filter(Boolean)) as Rec[];
+
+/* ------------------------------------------------------------------ the pipeline's side: what it reports */
+
+const SPLIT_LINES_MAX = 120;
+const SPLIT_LINE_MAX = 300;
+
+/** A report's split log ({how, lines}), cleaned, or null. */
+function splitOf(report: Rec): Rec | null {
+  const sp = report.split;
+  if (!isObj(sp)) return null;
+  return { how: text(sp.how, 40), lines: (Array.isArray(sp.lines) ? sp.lines : []).filter((x) => typeof x === 'string').map((x) => text(x, SPLIT_LINE_MAX)).slice(0, SPLIT_LINES_MAX) };
+}
+const splitLogText = (split: Rec | null): string => (split?.lines?.length ? text(`\nSplit log:\n${split.lines.join('\n')}`, 6000) : '');
+
+/**
+ * One report from the pipeline: a status change, step results, CI, PRs, merges.
+ *
+ *   { id, status?, note?, branch?, pr?: { number, url, base?, stackedOn?, state? }, ci?: { state, url? },
+ *     steps?: [ { id, status, result?, files?, filesFrom?, after?, doing?, error?, progress? } ],
+ *     split?: { how, lines }, fixPr?: { number, url, touches, state? }, merged?: { sha?, at? }, stopped?: {…} }
+ */
+export function pipelineReport(doc: Doc, report: unknown, by = 'pipeline'): Item {
+  if (!isObj(report)) throw new Refused('a report is an object', 'invalid');
+  const it = find(doc, report.id);
+  const srs: Rec[] = (Array.isArray(report.steps) ? report.steps : []).filter(isObj);
+  const starting: string[] = srs.filter((sr) => sr.status === 'running' && (it.steps as Step[]).find((s) => s.id === sr.id)?.status !== 'running').map((sr) => sr.id);
+  if (starting.length) { // a step run starts only in a free step slot
+    const sl = stepSlots(doc, it.id);
+    if (starting.length > sl.free) throw new Refused(`every step slot is taken (${sl.used} of ${sl.total} step runs going); step ${starting.join(', ')} of ${q(it.title)} starts once a slot is free`, 'conflict');
+    if (starting.length > sl.freeFor) {
+      throw new Refused(`${SLOTS_AHEAD} (${sl.free} free, ${sl.reserved} kept for ${(sl.ahead as Rec[]).slice(0, 3).map((a) => `${q(a.title)} (${a.due})`).join(', ')}); step ${starting.join(', ')} of ${q(it.title)} starts once a slot is left over`, 'conflict');
+    }
+    const listed: Record<string, unknown> = Object.fromEntries(srs.filter((sr) => Array.isArray(sr.files)).map((sr) => [sr.id, sr.files]));
+    const w = stepWaits(doc, it.id, starting, listed);
+    if (w.length) throw new Refused(`${FILES_TAKEN}: ${w.map(waitsText).join('; ')}`, 'conflict');
+  }
+  const at = now();
+  const b: Rec = { ...(it.build ?? {}) };
+  const to: string | undefined = report.status || undefined;
+  let moved: [string, string] | null = null;
+  if (to && STOP_TO.includes(to)) { // a build asked to stop, stopped and cleared by the pipeline
+    if (!(it.stop && it.stop.to === to && IN_PIPELINE.has(it.status))) throw new Refused(`the pipeline can't move ${q(it.title)} to ${to}: only a build asked to stop (recall) goes back, to where it was asked`, 'conflict');
+    return stopped(doc, it, report, by);
+  }
+  if (to && it.stop && to !== 'failed') throw new Refused(`${q(it.title)} is being stopped (recall to ${it.stop.to}): the pipeline only reports it stopped (status ${it.stop.to}) or failed now`, 'conflict');
+  if (to) {
+    const from: string = it.status;
+    if (!(PIPELINE_MOVES[from] ?? []).includes(to)) throw new Refused(`the pipeline can't move ${q(it.title)} from ${from} to ${to} (allowed: ${(PIPELINE_MOVES[from] ?? []).join(', ') || 'none'})`, 'conflict');
+    const lane = laneOf(it);
+    if (lane === 'test' && to === 'landing' && !it.testLand) throw new Refused(`${q(it.title)} is a test-lane build: it never lands on main (built is its end; send it with land: true to land it)`, 'conflict');
+    if (!IN_PIPELINE.has(from) && STARTS.has(to)) {
+      const c = control(doc, lane);
+      const where = lane === 'test' ? 'the test lane' : 'the pipeline';
+      if (c.paused) throw new Refused(`${where} is paused${c.why ? `: ${c.why}` : ''}; ${q(it.title)} can't start until it is resumed`, 'conflict');
+      if (c.room <= 0) {
+        if (!(it.emergency && (c.emergencyRoom ?? 0) > 0)) throw new Refused(`${where} is full (${c.active} of ${c.cap} builds running); ${q(it.title)} can't start yet`, 'conflict');
+        it.emergencyLane = true; // every slot full: an emergency send starts at once in the emergency lane
+      }
+      const cl = lands(it) && !it.emergency && filesOf(it).size ? clash(filesOf(it), holders(doc, it.id)) : [];
+      if (cl.length) throw new Refused(`${q(it.title)} touches the same files as ${cl.map((c2) => `${q(c2.title)} (${c2.files.slice(0, 3).join(', ')})`).join(', ')}, which is in the pipeline; it starts once that build is over`, 'conflict');
+    }
+    it.status = to; it.statusAt = at;
+    if ((to === 'splitting' || to === 'building') && !it.startedAt) it.startedAt = at;
+    if (to === 'landed' || to === 'failed' || endsOf(it).has(to)) it.finishedAt = at;
+    if (!IN_PIPELINE.has(to)) { it.emergencyLane = false; delete it.stop; }
+    const sp = splitOf(report);
+    history(it, from, to, by, (text(report.note, 400) || `pipeline: ${to}`) + splitLogText(sp ? { ...sp, lines: [...sp.lines, ...modelLines(it)] } : null));
+    moved = [from, to];
+  }
+  if (report.branch) b.branch = text(report.branch, 200);
+  if (isObj(report.pr)) {
+    const pr = report.pr;
+    b.pr = Object.fromEntries(['number', 'url', 'base', 'stackedOn', 'state'].filter((k) => !blank(pr[k])).map((k) => [k, pr[k]]));
+    if (Number.isInteger(pr.number)) it.pr = pr.number;
+  }
+  if (isObj(report.ci)) b.ci = { state: text(report.ci.state, 40), url: text(report.ci.url, 400), at };
+  if (isObj(report.fixPr)) {
+    const fx = report.fixPr;
+    const num: number | null = Number.isInteger(fx.number) ? fx.number : null; // no number = an abandoned attempt, never merged with another
+    const known: Rec[] = (b.fixPrs ?? []).filter((x: Rec) => num === null || x.number !== num);
+    if (known.length >= control(doc, laneOf(it)).fixCap) throw new Refused(`${q(it.title)} already had ${known.length} fix PRs (the cap); report it failed instead`, 'conflict');
+    const touches: string[] = (Array.isArray(fx.touches) ? fx.touches : []).map(String);
+    b.fixPrs = [...known, { number: num, url: text(fx.url, 400), state: text(fx.state || 'open', 40), touches, retest: retestSteps(it.steps, touches).map((s) => s.id), at }];
+  }
+  if (isObj(report.merged)) b.merged = { sha: text(report.merged.sha, 80), at: report.merged.at || at };
+  if (splitOf(report)) b.split = { at, by: text(by, 120), ...splitOf(report) };
+  for (const sr of srs) {
+    const [, st] = findStep(it, sr.id);
+    if (!STEP_STATUSES.includes(sr.status)) throw new Refused(`step status is one of ${STEP_STATUSES.join(', ')}`, 'invalid');
+    const was: string = st.status;
+    st.status = sr.status; st.done = sr.status === 'done';
+    if ('result' in sr) st.result = text(sr.result, 4000);
+    if ('files' in sr) st.files = filesOfList(sr.files);
+    if (sr.filesFrom === 'plan' || sr.filesFrom === 'splitter') st.filesFrom = sr.filesFrom;
+    if ('after' in sr) st.after = afterOf(sr.after).filter((x) => x !== st.id);
+    st.updatedAt = at;
+    stepWatch(doc, it, st, sr, was, at);
+  }
+  if (splitOf(report) || (moved && moved[1] === 'splitting')) { // the split: the model each step runs on, and why
+    splitModels(it, b, at, by);
+    delete b.resplit; // a fresh split from the pipeline's splitter answers a re-split asked before it
+  }
+  if (report.note) b.pipeline = { ...(b.pipeline ?? {}), note: text(report.note, 400), at };
+  logReport(doc, it, report, srs, by);
+  if (moved) log(doc, it, 'status', text(report.note, 400) || `pipeline: ${to}`, by, { from: moved[0], to: moved[1] }, { state: endsOf(it).has(to!) ? to! : '' });
+  it.build = b;
+  touch(it);
+  return it;
+}
+
+/** The parts of a report on a test build beyond its status move, as test-log events. */
+function logReport(doc: Doc, it: Item, report: Rec, srs: Rec[], by: string): void {
+  const keep = (o: Rec, keys: string[]) => Object.fromEntries(keys.filter((k) => !blank(o[k])).map((k) => [k, o[k]]));
+  for (const sr of srs) log(doc, it, 'step', `step ${sr.id}: ${sr.status}${sr.result ? `: ${text(sr.result, 300)}` : ''}`, by, keep(sr, ['id', 'status', 'files']));
+  if (isObj(report.pr)) log(doc, it, 'pr', `PR #${report.pr.number}`, by, keep(report.pr, ['number', 'url', 'base', 'state']));
+  if (isObj(report.ci)) log(doc, it, 'ci', `CI ${report.ci.state}`, by, keep(report.ci, ['state', 'url']));
+  if (isObj(report.fixPr)) {
+    const fx = report.fixPr;
+    log(doc, it, 'fix', Number.isInteger(fx.number) ? `fix PR #${fx.number} ${fx.state || 'open'}` : `fix attempt ${fx.state || 'abandoned'}`, by, keep(fx, ['number', 'url', 'state', 'touches']));
+  }
+  if (isObj(report.merged)) log(doc, it, 'merged', 'merged', by, { sha: text(report.merged.sha, 80) });
+  if (report.note && !report.status) log(doc, it, 'note', text(report.note, 400), by);
+}
+
+/** Two listed paths meet: the same file, or one is a folder (ends in '/') the other is in. */
+const meets = (a: string, b: string) => a === b || (a.endsWith('/') && b.startsWith(a)) || (b.endsWith('/') && a.startsWith(b));
+
+/** The entries of `a` that meet an entry of `b`. Empty = the two touch nothing in common. */
+export function common(a: Iterable<string>, b: Iterable<string>): Set<string> {
+  const bs = [...b];
+  const out = new Set<string>();
+  for (const x of a) if (bs.some((y) => meets(x, y))) out.add(x);
+  return out;
+}
+
+/**
+ * Steps split into groups that can run side by side: two steps that touch the same file never share a group (and keep
+ * their order across groups). A folder listed (ending in '/') meets every file in it. A step with no files listed runs
+ * alone. A step that lists `after` goes in a group after every group holding one of them.
+ */
+export function parallelGroups(steps: Step[]): string[][] {
+  const groups: Array<{ files: Set<string>; ids: string[] }> = [];
+  const placed = new Map<string, number>();
+  for (const st of steps) {
+    const files = new Set<string>(st.files ?? []);
+    const need = Math.max(-1, ...((st.after ?? []) as string[]).filter((a) => placed.has(a)).map((a) => placed.get(a)!)) + 1;
+    if (!files.size) {
+      groups.push({ files: new Set(['*']), ids: [st.id] });
+      placed.set(st.id, groups.length - 1);
+      continue;
+    }
+    const floor = Math.max(need - 1, ...groups.map((g, n) => (g.files.has('*') || common(g.files, files).size ? n : -1))) + 1;
+    let put = false;
+    for (let n = floor; n < groups.length; n++) {
+      const g = groups[n]!;
+      if (!g.files.has('*') && !common(g.files, files).size) {
+        for (const f of files) g.files.add(f);
+        g.ids.push(st.id);
+        placed.set(st.id, n);
+        put = true;
+        break;
+      }
+    }
+    if (!put) { groups.push({ files, ids: [st.id] }); placed.set(st.id, groups.length - 1); }
+  }
+  return groups.map((g) => g.ids);
+}
+
+/** A fix PR retests only the steps whose files it touches (no files listed = it can't tell, so it retests that one). */
+export const retestSteps = (steps: Step[], touched: string[]): Step[] => steps.filter((s) => !(s.files ?? []).length || common(touched ?? [], s.files).size);
+
+/* ------------------------------------------------------------------ model assignment
+ *
+ * A step's `model` and a build's `model` are picks made by hand ("" = none). With no pick the step runs on the
+ * splitter's own pick: the word lists read over the step's title and text. Order: the step's pick, else the build's
+ * pick, else the splitter's pick. Never Sonnet or Haiku.
+ */
+
+const MODEL_AUTO: readonly string[] = CONTRACT.modelAssignment.auto;
+const MODEL_LOCKED: readonly string[] = CONTRACT.modelAssignment.locked;
+const MODEL_CLOSED: readonly string[] = CONTRACT.modelAssignment.closed;
+const wordRe = (list: readonly string[]) => new RegExp(`(?<![\\w-])(?:${list.join('|')})(?![\\w-])`, 'i');
+const FABLE_RE = wordRe(MODEL_POLICY.fableWords);
+const OPUS_RE = wordRe(MODEL_POLICY.opusWords);
+
+/** A model as it is said ("Fable 5.2"). */
+export const modelLabel = (m: string): string => MODEL_POLICY.labels[m] ?? (m ? m[0]!.toUpperCase() + m.slice(1) : "the splitter's pick");
+
+/** The splitter's pick for one step, with the reason: {model, why, word}. */
+export function adviseModel(step: Rec): { model: string; why: string; word: string } {
+  const body = `${step.title ?? ''}\n${step.text ?? ''}`;
+  const f = body.match(FABLE_RE);
+  if (f) return { model: MODEL_POLICY.fable, why: `"${f[0].toLowerCase()}" might need ${modelLabel(MODEL_POLICY.fable)}`, word: f[0].toLowerCase() };
+  const o = body.match(OPUS_RE);
+  if (o) return { model: MODEL_POLICY.opus, why: `"${o[0].toLowerCase()}" clearly doesn't need ${modelLabel(MODEL_POLICY.fable)}`, word: o[0].toLowerCase() };
+  return { model: MODEL_POLICY.unsure, why: `nothing in the step says it is simple work: unsure, so ${modelLabel(MODEL_POLICY.unsure)}`, word: '' };
+}
+
+/** The model one step runs on and why: {model, source: step | build | auto, why, suggested, suggestedWhy}. */
+export function stepModel(it: Rec, st: Rec): { model: string; source: string; why: string; suggested: string; suggestedWhy: string } {
+  const a = adviseModel(st);
+  const tail = { suggested: a.model, suggestedWhy: a.why };
+  if (st.model) return { model: st.model, source: 'step', why: 'picked by hand for this step', ...tail };
+  if (it.model) return { model: it.model, source: 'build', why: `the build is set to ${modelLabel(it.model)}`, ...tail };
+  return { model: a.model, source: 'auto', why: a.why, ...tail };
+}
+
+/** The build's own line of the model view. */
+export function buildModel(it: Item): Rec {
+  const steps: Step[] = it.steps ?? [];
+  const hi = steps.map((st, i) => (adviseModel(st).model === MODEL_POLICY.fable ? i + 1 : 0)).filter(Boolean);
+  const runs: Record<string, number> = {};
+  for (const st of steps) { const m = stepModel(it, st).model; runs[m] = (runs[m] ?? 0) + 1; }
+  const s = (n: number) => (n === 1 ? '' : 's');
+  const why = !steps.length ? 'no steps yet: the splitter picks a model for each step once there are some'
+    : hi.length ? `${hi.length} of ${steps.length} step${s(steps.length)} might need ${modelLabel(MODEL_POLICY.fable)} (step${s(hi.length)} ${hi.slice(0, 12).join(', ')}${hi.length > 12 ? '…' : ''}); the rest run on ${modelLabel(MODEL_POLICY.opus)}`
+      : `no step needs ${modelLabel(MODEL_POLICY.fable)}: every step runs on ${modelLabel(MODEL_POLICY.opus)}`;
+  return { model: it.model || '', source: it.model ? 'build' : 'auto', suggested: '', suggestedWhy: why, runs };
+}
+
+/** The split log's model lines: one per step, the model it runs on and why. */
+export function modelLines(it: Item): string[] {
+  return (it.steps as Step[]).map((st, i) => {
+    const m = stepModel(it, st);
+    const tail = m.source === 'auto' ? m.why : `${m.why}; the splitter's pick was ${modelLabel(m.suggested)}: ${m.suggestedWhy}`;
+    return text(`step ${i + 1} model: ${modelLabel(m.model)} (${m.source === 'auto' ? 'the splitter' : 'by hand'}: ${tail})`, SPLIT_LINE_MAX);
+  });
+}
+
+/** Whether the pipeline's splitter has been over this build. */
+export const wasSplit = (it: Item): boolean => !!it.build?.split || IN_PIPELINE.has(it.status);
+
+/** Put every step's model (and why) on the build's split record; `again` = a re-split after models were assigned. */
+function splitModels(it: Item, b: Rec, at: string, by: string, again = false): void {
+  const sp: Rec = { ...(b.split ?? { at, by: text(by, 120), how: '', lines: [] }) };
+  const lines: string[] = (sp.lines ?? []).filter((ln: string) => !/^(?:step \d+ model: |re-split )/.test(ln));
+  sp.models = (it.steps as Step[]).map((st) => { const m = stepModel(it, st); return { step: st.id, model: m.model, source: m.source, why: m.why }; });
+  if (again) {
+    sp.resplits = (Number(sp.resplits) || 0) + 1;
+    sp.resplitAt = at; sp.resplitBy = text(by, 120);
+    lines.push(text(`re-split ${sp.resplits} (${at}, ${by || 'console'}): models assigned by hand taken into account`, SPLIT_LINE_MAX));
+  }
+  sp.lines = [...lines, ...modelLines(it)];
+  b.split = sp;
+}
+
+/** A model as a caller names it → "" (the splitter decides), fable or opus; anything else is refused. */
+function modelWord(v: unknown): string {
+  const m = String(v ?? '').trim().toLowerCase();
+  if (MODEL_AUTO.includes(m)) return '';
+  if (!MODELS.includes(m)) throw new Refused(`model is one of ${MODELS.map((x) => x || 'auto').join(', ')} (never Sonnet or Haiku)`, 'invalid');
+  return m;
+}
+
+/**
+ * Assign models by hand: `build` = the default for the whole build, `steps` = {step (id, number or words): model}; a
+ * model is fable, opus or auto. A step that is running or has run keeps its model; nothing once landing or landed.
+ * When the build was already split it is split again with the assignments. → {item, changed, resplit}
+ */
+export function assignModels(doc: Doc, ref: unknown, o: { build?: unknown; steps?: unknown; by?: string } = {}): { item: Item; changed: string[]; resplit: boolean } {
+  const it = find(doc, ref);
+  const by = o.by ?? '';
+  if (MODEL_CLOSED.includes(it.status)) throw new Refused(`${q(it.title)} is ${STATUS[it.status]!.label.toLowerCase()}: nothing is left to run, so there is no model to assign`, 'conflict');
+  if (o.steps !== undefined && o.steps !== null && !isObj(o.steps)) throw new Refused('steps is an object: {step id or number: fable | opus | auto}', 'invalid');
+  const changed: string[] = [];
+  const picks: Array<[number, Step, string]> = [];
+  for (const [sref, word] of Object.entries((o.steps ?? {}) as Rec)) { // every pick is checked before anything changes
+    const [i, st] = findStep(it, sref);
+    const m = modelWord(word);
+    if (m === (st.model || '')) continue;
+    if (IN_PIPELINE.has(it.status) && MODEL_LOCKED.includes(st.status)) {
+      throw new Refused(`step ${i + 1} of ${q(it.title)} ${st.status === 'running' ? 'is running' : 'has already run'} on ${modelLabel(stepModel(it, st).model)}: its model can't change now${st.status === 'running' ? ' (stop it first: its next run takes the new model)' : ''}`, 'conflict');
+    }
+    picks.push([i, st, m]);
+  }
+  const at = now();
+  if (o.build !== undefined && o.build !== null) {
+    const m = modelWord(o.build);
+    if (m !== (it.model || '')) { it.model = m; changed.push(`the build → ${m ? modelLabel(m) : 'the splitter picks per step'}`); }
+  }
+  for (const [i, st, m] of picks) {
+    st.model = m; st.updatedAt = at;
+    changed.push(`step ${i + 1} → ${m ? modelLabel(m) : `no pick of its own (${modelLabel(stepModel(it, st).model)})`}`);
+  }
+  const resplit = changed.length > 0 && wasSplit(it);
+  if (changed.length) {
+    let say = `model assignment: ${changed.join('; ')}`;
+    if (resplit) {
+      const b: Rec = { ...(it.build ?? {}) };
+      splitModels(it, b, at, by, true);
+      b.resplit = { at, by: text(by, 120), n: b.split.resplits, why: text(say, 400) };
+      it.build = b;
+      say += `\nRe-split ${b.split.resplits} with the assigned models:\n${modelLines(it).join('\n')}`;
+    }
+    history(it, it.status, it.status, by, text(say, 6000));
+    log(doc, it, 'models', text(say, 1000), by, { resplit });
+    if (resplit) (doc._notify ??= []).push({ kind: 'resplit', id: it.id, title: it.title, by: text(by, 120) });
+    touch(it);
+  }
+  return { item: it, changed, resplit };
+}
+
+/** What the model view shows for one plan or build: the build's line and every step's. */
+export function modelsView(it: Item): Rec {
+  const closed = MODEL_CLOSED.includes(it.status);
+  return {
+    id: it.id, title: it.title, status: it.status, closed, split: wasSplit(it), resplits: Number(it.build?.split?.resplits) || 0, build: buildModel(it),
+    steps: (it.steps as Step[]).map((st, i) => ({
+      id: st.id, n: i + 1, title: st.title, status: st.status || 'todo', pick: st.model || '',
+      locked: closed || (IN_PIPELINE.has(it.status) && MODEL_LOCKED.includes(st.status)), ...stepModel(it, st),
+    })),
+  };
+}
+
+/* ------------------------------------------------------------------ the archive row */
+
+/** A row id the tables take (letters, digits, dashes and underscores; 64 at most). */
+export function archiveId(...parts: string[]): string {
+  const raw = parts.filter(Boolean).join('-');
+  let s = raw.replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^[-_]+|[-_]+$/g, '');
+  if (s !== raw || s.length > 60) { // anything changed or cut: a hash of the original keeps two ids apart
+    let h = 5381;
+    for (let i = 0; i < raw.length; i++) h = ((h << 5) + h + raw.charCodeAt(i)) >>> 0;
+    s = `${s.slice(0, 48).replace(/[-_]+$/, '')}-${h.toString(16).padStart(8, '0')}`;
+  }
+  return s || newId('a');
+}
+
+export function archiveRow(item: Rec, o: { kind: string; sourceSet?: string; by?: string; reason?: string; rowId?: string; plan?: Rec | null; at?: string }): Rec {
+  return {
+    $axf: ARCHIVE_SCHEMA, id: o.rowId || archiveId('bs', item.id || newId('x')), kind: o.kind, title: text(item.title, TITLE_MAX) || '(untitled)',
+    status: text(item.status, 40), sourceSet: o.sourceSet || 'build-studio', sourceId: text(item.id, 200),
+    archivedAt: o.at || now(), archivedBy: text(o.by, 120) || 'console', reason: text(o.reason, 2000),
+    ...(o.plan ? { plan: { id: o.plan.id, title: o.plan.title } } : {}), item,
+  };
+}
+
+/** An archive row back as a live plan (always planned): a plan as it was, a step as its own plan. */
+export function fromArchive(row: Rec, by = ''): Item {
+  const at = now();
+  const src: Rec = isObj(row.item) ? row.item : {};
+  const it: Rec = row.kind === 'step'
+    ? { title: src.title || row.title, notes: row.plan ? `From the plan ${q(row.plan.title ?? '')}.` : '', steps: [src] }
+    : clone(src);
+  it.title ??= row.title;
+  Object.assign(it, { status: 'planned', emergency: false, queueRank: 0, statusAt: at, updatedAt: at, sentAt: '', startedAt: '', finishedAt: '', build: {}, by: it.by || by, lane: '' });
+  it.createdAt ??= at;
+  it.id = it.id || newId('p');
+  it.history = [...(it.history ?? []), { at, by, from: 'archived', to: 'planned', why: `unarchived from ${row.sourceSet}` }];
+  return normItem(it);
+}

@@ -1,0 +1,375 @@
+/**
+ * Build Studio in the Dev Console: plans, the orchestrator and the pipeline hook, end to end on the Dev Console's own
+ * host parts (the folder reader, the plugin source, the app registry), with the store on axHub in memory.
+ *
+ *   npx -y tsx apps/devconsole/plugins/build-studio/build-studio.test.ts
+ *
+ * Fails when:
+ *   - the Dev Console app does not ship it, or its nav entry and menus (a submenu per group) are missing
+ *   - a plan does not start planned, cannot be made, changed, copied, moved, removed and undone by a tap and by voice,
+ *     or a step cannot be added, changed, moved, marked and removed
+ *   - a person can move a build the pipeline has, the pipeline can move one backwards, or a move the contract does not
+ *     name gets through (PIPELINE.md's table and the contract must say the same)
+ *   - the queue is not emergency first then in order, a full queue takes one more, or a build moves past its group
+ *   - the brake does not hold: paused or full and a build still starts, two builds on the same files start together,
+ *     a step starts with no slot free, a fourth fix PR is taken, a test build lands
+ *   - two steps that share a file land in one group, or a fix retests steps it does not touch
+ *   - a step the pipeline takes has no model, a Sonnet or Haiku pick gets through, or its brief misses the rules, the
+ *     files or "Done means"
+ *   - recall of a running build moves it before the pipeline says it is stopped
+ *   - a loop is not caught, or a step is stopped just for running long
+ *   - an archived plan is still a live row, comes back by itself, or is deleted on the first ask
+ *   - anything is kept outside its own tables and settings on axHub, or one row is left after the app is uninstalled
+ */
+import { createAmberxShell } from '../../../../framework/core/amberx-shell';
+import { createPluginLoader, type PluginStore } from '../../../../framework/core/amberx-plugin-loader';
+import { checkPlugins } from '../../../../framework/core/amberx-plugin-contract';
+import { createAppRegistry } from '../../../../framework/core/amberx-apps';
+import { readPluginFolders } from '../../server/files';
+import { pluginSource } from '../../server/plugins';
+import { CONTRACT, MODEL_POLICY } from './contract';
+import * as M from './model';
+import { stepBrief } from './pipeline';
+import { KNOBS } from './rows';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const proc: any = (globalThis as any).process;
+const ID = 'build-studio';
+const OWNER = `plugins/${ID}`;
+
+async function main() {
+  const fs: any = await import('node:fs');
+  const path: any = await import('node:path');
+  const url: any = await import('node:url');
+  const here = path.dirname(url.fileURLToPath(import.meta.url));
+  const appManifest = JSON.parse(fs.readFileSync(path.resolve(here, '../../app.manifest.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(here, 'plugin.json'), 'utf8'));
+
+  let failed = 0;
+  let passed = 0;
+  const check = (name: string, ok: unknown, detail: unknown = '') => {
+    if (ok) { passed++; return; }
+    failed++;
+    console.error(`FAIL ${name}${detail ? `\n     ${typeof detail === 'string' ? detail : JSON.stringify(detail).slice(0, 700)}` : ''}`);
+  };
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+  /* ---------------------------------------------------------------- the model by itself (pure) */
+
+  const st = (id: string, files: string[] = [], extra: M.Rec = {}) => ({ id, title: id, files, ...extra });
+  check('two steps on one file never share a group, and keep their order', same(M.parallelGroups([st('a', ['x.ts']), st('b', ['y.ts']), st('c', ['x.ts'])]), [['a', 'b'], ['c']]));
+  check('a step that lists no files runs alone', same(M.parallelGroups([st('a', ['x.ts']), st('b'), st('c', ['y.ts'])]), [['a'], ['b'], ['c']]));
+  check('a listed folder meets every file in it', same(M.parallelGroups([st('a', ['plugins/p/']), st('b', ['plugins/p/index.ts']), st('c', ['plugins/q/index.ts'])]), [['a', 'c'], ['b']]));
+  check('a step goes after the group of a step it waits for', same(M.parallelGroups([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] })]), [['a'], ['b']]));
+  let clashes = 0;
+  let seed = 7;
+  const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+  for (let n = 0; n < 500; n++) {
+    const steps = Array.from({ length: 1 + rnd(8) }, (_, i) => st(`s${i}`, Array.from({ length: rnd(4) }, () => `f${rnd(6)}.ts`)));
+    const byId = new Map(steps.map((x) => [x.id, x]));
+    for (const g of M.parallelGroups(steps)) {
+      for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) if (M.common(byId.get(g[i]!)!.files, byId.get(g[j]!)!.files).size || !byId.get(g[i]!)!.files.length) clashes++;
+    }
+    if (M.parallelGroups(steps).flat().join() !== [...steps].sort((a, b) => M.parallelGroups(steps).findIndex((g) => g.includes(a.id)) - M.parallelGroups(steps).findIndex((g) => g.includes(b.id))).map((x) => x.id).join()) clashes++;
+  }
+  check('500 random plans: no group holds two steps that share a file, and order is kept', clashes === 0, String(clashes));
+  check('a fix retests only the steps whose files it touches (and one that lists none)', same(M.retestSteps([st('a', ['x.ts']), st('b', ['y.ts']), st('c')], ['x.ts']).map((x) => x.id), ['a', 'c']));
+  check('a type is read from the title', M.inferType('Fix the crash') === 'fix' && M.inferType('Add a queue limit') === 'feature' && M.inferType('New app: Media Drop') === 'new-app' && M.inferType('Tidy') === '');
+  check('an app is read from the files, then the title', M.appOfPath('apps/devconsole/plugins/build-studio/index.ts') === 'build-studio' && M.appOfPath('apps/devconsole/server/host.ts') === 'devconsole'
+    && M.appOfPath('framework/core/x.ts') === 'framework' && M.inferApp({ title: 'New app: Media Drop', steps: [] }) === 'media-drop' && M.inferApp({ title: 'Something', steps: [{ files: ['framework/a.ts', 'framework/b.ts', 'deploy/x.sh'] }] }) === 'framework');
+  check('the splitter picks Fable when a step might need it, Opus when it clearly does not, Fable when unsure', M.adviseModel({ title: 'Change the schema' }).model === 'fable'
+    && M.adviseModel({ title: 'Rename the label' }).model === 'opus' && M.adviseModel({ title: 'Do the thing' }).model === 'fable');
+  check('only Fable and Opus can be picked', same(M.MODELS, ['', 'fable', 'opus']) && same(Object.keys(MODEL_POLICY.labels).sort(), ['fable', 'opus']));
+  const brief = stepBrief('Rules every build follows:\n1. One', { title: 'T', text: 'Do it', files: ['a.ts'], checks: ['It is fast'] });
+  check('a brief is the rules, the step, its files, then Done means with the step\'s own checks first', brief.startsWith('Rules every build follows:') && brief.includes('Step: T\n\nDo it') && brief.includes('Files this step may touch:\n- a.ts')
+    && brief.includes('Done means:\n1. It is fast\n2. Only the files this step lists changed'), brief);
+  const doc = fs.readFileSync(path.join(here, 'PIPELINE.md'), 'utf8');
+  const table: Record<string, string[]> = {};
+  for (const m of doc.matchAll(/^\| ([a-z-]+) \| ([a-z-]+(?:, [a-z-]+)*) \|$/gm)) if (M.STATUSES.includes(m[1]!)) table[m[1]!] = m[2]!.split(', ');
+  check('PIPELINE.md and the contract name the same pipeline moves', same(table, CONTRACT.pipeline), table);
+
+  /* ---------------------------------------------------------------- the Dev Console ships it */
+
+  const { createDataStore, memoryBackend, ownerStore } = await import(/* @vite-ignore */ `../../../../framework/core/data-store.${'mjs'}`);
+  const data = createDataStore({ backend: memoryBackend(), by: 'svc:test' });
+  const asked = new Set<string>();
+  const store = (owner: string): PluginStore => { asked.add(owner); return ownerStore(data, owner); };
+  const keysOf = async (owner: string): Promise<string[]> => (await ownerStore(data, owner).list()).items.map((i: { path: string }) => i.path);
+
+  const folders = readPluginFolders(path.resolve(here, '..'));
+  const kept = checkPlugins(folders);
+  check('every Dev Console plugin folder keeps the contract', kept.ok, kept.problems.join('\n     '));
+  check('the Dev Console app names Build Studio', appManifest.plugins.includes(ID));
+  const shell = createAmberxShell({ store });
+  const loader = createPluginLoader({ shell, source: pluginSource(folders), store });
+  const apps = createAppRegistry({ shell, catalog: [appManifest], loader, store });
+  const restored = await apps.restore();
+  const app = apps.apps().find((a) => a.id === 'devconsole');
+  check('it loads with the Dev Console app', restored.ok && !!app && app.loaded.includes(ID) && app.missing.length === 0, app);
+  check('the app nav lists Build Studio', JSON.stringify(apps.nav('devconsole')).includes(`${ID}.open`));
+  const menu: any = apps.menu('devconsole');
+  const menuIds = (menu.menus ?? []).map((m: any) => m.label);
+  check('the app menu groups its commands into submenus', ['Plans', 'Queue', 'Orchestrator', 'Archive', 'Apps', 'Pipeline', 'Testing'].every((g) => menuIds.includes(g)), menuIds);
+  check('a command that needs words is left to voice, not put in a menu as a dead item', !JSON.stringify(menu).includes(`${ID}.plan.remove`) && JSON.stringify(menu).includes(`${ID}.orchestrator`));
+
+  const run = (command: string, args: Record<string, unknown> = {}) => shell.run(`${ID}.${command}`, args) as Promise<any>;
+  const say = (text: string) => shell.voice(text) as Promise<any>;
+  const heard: Array<[string, any]> = [];
+  for (const e of manifest.events) shell.on(`${ID}.${e.id}`, (d) => heard.push([e.id, d]));
+
+  /* ---------------------------------------------------------------- plans and steps */
+
+  const empty = await say('build studio');
+  check('with nothing in it, it says so and what to do next', empty.ok && empty.command === `${ID}.open` && /no plans yet/.test(empty.said) && /new plan/.test(empty.said), empty);
+  const made = await say('new plan fix the crash in the queue');
+  check('by voice: a new plan is planned, titled with a capital, typed from its title', made.ok && made.plan.status === 'planned' && made.plan.title === 'Fix the crash in the queue' && made.plan.type === 'fix', made);
+  const port = await run('plan.add', { title: 'Port Build Studio', notes: 'apps/devconsole/plugins/build-studio/index.ts', steps: ['Copy the model', { title: 'Write the commands', files: ['apps/devconsole/plugins/build-studio/index.ts'] }], priority: 'P1' });
+  check('a plan made with steps gets its app from the files it names', port.ok && port.plan.steps.length === 2 && port.plan.app === 'build-studio' && port.plan.priority === 'P1' && port.plan.type === 'feature', port);
+  check('a plan with no title, a wrong type or a Sonnet model is refused', (await run('plan.add', {})).code === 'invalid' && (await run('plan.add', { title: 'x', type: 'chore' })).code === 'invalid' && (await run('plan.add', { title: 'x', model: 'sonnet' })).code === 'invalid');
+  const step = await say('add step write the failing test to fix the crash');
+  check('by voice: "add step <title> to <plan>"', step.ok && step.step.n === 1 && step.step.title === 'Write the failing test' && step.plan.id === made.plan.id, step);
+  await run('step.add', { id: made.plan.id, title: 'Rename the label', files: ['a.ts'] });
+  await run('step.add', { id: made.plan.id, title: 'Ship it', before: '1' });
+  const shown = await say('show plan fix the crash');
+  check('a step can go before another; the plan shows them in order with the model each runs on', same(shown.plan.steps.map((x: any) => x.title), ['Ship it', 'Write the failing test', 'Rename the label'])
+    && shown.plan.steps.every((x: any) => ['fable', 'opus'].includes(x.runsOn.model)) && shown.plan.steps[2].runsOn.model === 'opus', shown.plan?.steps);
+  const moved = await say('move step 1 of fix the crash down');
+  const renamed = await say('rename step 3 of fix the crash to rename the button label');
+  const done = await say('mark step 1 of fix the crash done');
+  check('by voice: a step is moved, renamed and marked done', moved.ok && moved.step.n === 2 && renamed.ok && renamed.step.title === 'Rename the button label' && done.ok && done.step.done === true, [moved, renamed, done]);
+  await say('mark step 1 of fix the crash not done');
+  const gone = await say('remove step 2 of fix the crash');
+  const back = await say('undo the last removal');
+  check('a removed step comes back where it was with undo', gone.ok && gone.plan.steps.length === 2 && back.ok && back.kind === 'step' && (await run('plan', { id: made.plan.id })).plan.steps[1].title === 'Ship it', [gone, back]);
+  const typed = await say('set the type of port build studio to feature');
+  const apped = await say('set the app of port build studio to dev console');
+  const prio = await say('set the priority of port build studio to p0');
+  check('by voice: type, app (by its name on the list) and priority', typed.plan?.type === 'feature' && apped.plan?.app === 'devconsole' && prio.plan?.priority === 'P0', [typed, apped, prio]);
+  const copy = await say('copy plan port build studio');
+  check('a copy is a new planned plan with the same steps, none done', copy.ok && copy.plan.title === 'Port Build Studio (copy)' && copy.plan.status === 'planned' && copy.plan.steps.length === 2 && copy.plan.id !== port.plan.id, copy);
+  const removed = await say('remove plan port build studio copy');
+  const list1 = await say('show the plans');
+  check('a removed plan is gone from the plans', removed.ok && list1.plans.length === 2 && !list1.plans.some((p: any) => p.id === copy.plan.id), list1);
+  const undone = await say('undo the last removal');
+  check('and comes back with undo', undone.ok && undone.kind === 'plan' && (await run('plans')).plans.length === 3, undone);
+  await run('plan.remove', { id: undone.plan.id });
+  const top = await say('move plan port build studio to the top');
+  check('a plan moves in the list', top.ok && top.plan.place === 1 && (await run('plans')).plans[0].id === port.plan.id, top);
+  const filtered = await run('plans', { type: 'fix' });
+  check('the plans filter by type, app and words', filtered.plans.length === 1 && (await run('plans', { app: 'devconsole' })).plans.length === 1 && (await run('plans', { q: 'crash queue' })).plans.length === 1 && (await run('plans', { q: 'nothing like it' })).plans.length === 0, filtered);
+  check('a plan nobody knows answers "not available"', (await run('plan', { id: 'nobody at all' })).code === 'not_available');
+  const byApp = await say('plans by app');
+  check('plans by app counts each app\'s plans', byApp.ok && byApp.apps.find((a: any) => a.id === 'devconsole')?.plans === 1 && byApp.apps.find((a: any) => a.id === 'framework')?.plans === 0, byApp.apps);
+
+  /* ---------------------------------------------------------------- the app list */
+
+  const seeded = await say('show the app list');
+  check('the app list starts with its seed', same(seeded.apps.map((a: any) => a.id), ['framework', 'devconsole', 'media-drop']), seeded);
+  const newApp = await run('plan.add', { title: 'New app: Voice Notes', notes: 'Notes you talk to.\nMore.' });
+  const listed = await run('apps');
+  check('a "new app" plan adds its app to the list, named from its title', newApp.plan.type === 'new-app' && newApp.plan.app === 'voice-notes' && listed.apps.find((a: any) => a.id === 'voice-notes')?.name === 'Voice Notes'
+    && listed.apps.find((a: any) => a.id === 'voice-notes')?.description === 'Notes you talk to.', listed);
+  const added = await say('add app expense tracker');
+  const edited = await say('rename app expense tracker to expenses');
+  const dropped = await say('remove app media drop');
+  const after = await run('apps');
+  check('an app is added, renamed and removed; a removed seed app is not put back', added.ok && added.app.id === 'expense-tracker' && edited.ok && edited.app.name === 'Expenses' && dropped.ok
+    && !after.apps.some((a: any) => a.id === 'media-drop') && (await run('app.add', { name: 'Expense Tracker' })).code === 'invalid', after);
+  await run('plan.remove', { id: newApp.plan.id });
+
+  /* ---------------------------------------------------------------- sending, the queue and its limit */
+
+  const bare = await run('plan.add', { title: 'No steps yet' });
+  check('a plan with no steps cannot be queued', (await run('queue', { id: bare.plan.id })).code === 'invalid');
+  await run('plan.remove', { id: bare.plan.id });
+  const pended = await say('send plan port build studio to pending');
+  check('by voice: a plan is pending', pended.ok && pended.plan.status === 'pending', pended);
+  const queued = await say('queue plan port build studio');
+  check('by voice: a plan is queued, and waits for a pipeline when none is there', queued.ok && queued.plan.status === 'queued' && queued.place.place === 1 && /Waiting for pipeline/.test(queued.said) && queued.plan.build.pipeline.state === 'waiting', queued);
+  check('queueing is told to everyone', heard.some(([e, d]) => e === 'build.queued' && d.id === port.plan.id));
+  const rushed = await say('rush plan fix the crash');
+  const q1 = await say('show the queue');
+  check('an emergency send goes to the front', rushed.ok && rushed.plan.emergency === true && same(q1.queue.map((x: any) => x.id), [made.plan.id, port.plan.id]), q1);
+  const third = await run('plan.add', { title: 'Third thing', steps: [{ title: 'Do it', files: ['third.ts'] }] });
+  const fourth = await run('plan.add', { title: 'Fourth thing', steps: [{ title: 'Do it', files: ['apps/devconsole/plugins/build-studio/index.ts'] }] });
+  await run('queue', { id: third.plan.id });
+  const front = await say('move build third thing to the front');
+  check('a build moves in the queue, but never ahead of an emergency send', front.ok && front.place.place === 2 && (await run('queue.move', { id: third.plan.id, place: 1 })).code === 'invalid', front);
+  check('only a queued build moves in the queue', (await run('queue.move', { id: fourth.plan.id, to: 'front' })).code === 'invalid');
+  const limited = await say('set the queue limit to 3');
+  const full = await run('queue', { id: fourth.plan.id });
+  check('a full queue takes no more and says why', limited.ok && limited.changed.to === 3 && full.code === 'invalid' && /^Queue full \(3 of 3\)/.test(full.message), full);
+  const raised = await run('queue', { id: fourth.plan.id, limit: 4 });
+  check('raise and queue: the limit goes up and the plan is queued', raised.ok && raised.place.place === 4 && (await run('brake')).live.queueLimit.limit === 4, raised);
+  check('a limit outside its range, or one that is no number, is refused', (await say('set the queue limit to lots')).code === 'invalid' && (await run('queue-limit', { value: 0 })).code === 'invalid' && (await run('builds-at-once', { value: 9 })).code === 'invalid');
+  const lateStep = await run('step.add', { id: third.plan.id, title: 'One more', files: ['more.ts'] });
+  check('a queued plan has not started: it can still be changed', lateStep.ok && lateStep.plan.status === 'queued' && (await run('step.remove', { id: third.plan.id, step: '2' })).ok);
+
+  /* ---------------------------------------------------------------- the pipeline's side */
+
+  const off = await say('pipeline status');
+  check('with no pipeline it says so: off, queued builds wait', off.ok && off.pipeline.state === 'off' && off.pipeline.id === 'none' && off.queued === 4, off);
+  const hello = await run('pipeline.hello', { adapter: 'pv1', label: 'Pipeline v1', state: 'ready', note: 'driver pass 12:00' });
+  check('a pipeline that says hello is the pipeline', hello.ok && (await run('pipeline.status')).pipeline.id === 'pv1' && (await run('pipeline.status')).pipeline.state === 'ready', hello);
+  const rules = [{ id: 'tokens', title: 'Tokens only', text: 'No hard-coded colours.', appliesTo: ['ui'] }, { id: 'cmd', title: 'Every action is a command', text: 'By voice too.', appliesTo: ['all'] }];
+  const next = await run('pipeline.next', { limit: 5, rules });
+  check('the pipeline is handed builds in queue order, up to builds at once', next.ok && same(next.builds.map((b: any) => b.id), [made.plan.id, third.plan.id]) && next.control.cap === 2 && next.control.room === 2, next.builds?.map((b: any) => b.title));
+  const b0 = next.builds[0];
+  check('every step it takes carries its model (never blank), who decided, Done means and a brief with the rules', b0.steps.every((x: any) => ['fable', 'opus'].includes(x.model) && ['step', 'build', 'auto'].includes(x.modelFrom) && x.modelWhy && x.doneMeans.length >= 4
+    && x.brief.includes('1. Tokens only: No hard-coded colours.') && x.brief.includes(`Step: ${x.title}`) && x.brief.includes('Done means:')) && same(b0.rules.map((r: any) => r.id), ['tokens', 'cmd']), b0.steps?.[0]);
+  check('the item itself is not changed by handing it over', !('brief' in (await run('plan', { id: made.plan.id })).plan.steps[0]));
+  const s0 = b0.steps.map((x: any) => x.id);
+  const paused = await say('pause the pipeline because main is red');
+  const none = await run('pipeline.next', { limit: 5 });
+  const refused = await run('pipeline.report', { id: made.plan.id, status: 'building' });
+  check('paused: nothing is handed out and a build cannot start', paused.ok && paused.brake.paused && paused.brake.why === 'main is red' && none.builds.length === 0 && refused.code === 'invalid' && /paused: main is red/.test(refused.message), [none, refused]);
+  await say('resume the pipeline');
+  check('the pipeline cannot move a build backwards or by a move the contract does not name', (await run('pipeline.report', { id: made.plan.id, status: 'planned' })).code === 'invalid' && (await run('pipeline.report', { id: made.plan.id, status: 'landed' })).code === 'invalid'
+    && (await run('pipeline.report', { id: 'nobody', status: 'building' })).code === 'not_available' && (await run('pipeline.report', {})).code === 'invalid');
+  const split = await run('pipeline.report', { id: made.plan.id, status: 'splitting', split: { how: 'words', lines: ['step 1: a.ts'] }, steps: [{ id: s0[0], files: ['a.ts'], filesFrom: 'splitter', status: 'todo' }, { id: s0[1], files: ['b.ts'], filesFrom: 'splitter', status: 'todo' }] });
+  check('a start report moves the build, stamps when it started and keeps the split log with each step\'s model', split.ok && split.build.status === 'splitting' && split.build.startedAt && split.build.build.split.lines.some((l: string) => /^step 1 model: /.test(l))
+    && split.build.steps[0].filesFrom === 'splitter' && heard.some(([e, d]) => e === 'build.status' && d.to === 'splitting'), split.build?.build);
+  await run('pipeline.report', { id: made.plan.id, status: 'building', branch: 'claude/fix', steps: [{ id: s0[0], status: 'running' }] });
+  check('a person cannot recall, edit or archive a build by moving it: a started build is the pipeline\'s', (await run('pend', { id: made.plan.id })).code === 'invalid' && (await run('plan.remove', { id: made.plan.id })).code === 'invalid' && (await run('archive.add', { id: made.plan.id })).code === 'invalid');
+  await run('pipeline.report', { id: third.plan.id, status: 'building' });
+  const fullLine = await run('pipeline.report', { id: port.plan.id, status: 'building' });
+  check('the line is full at builds at once: a third build cannot start', fullLine.code === 'invalid' && /full \(2 of 2 builds running\)/.test(fullLine.message), fullLine);
+  const orch = await say('show the orchestrator');
+  check('the orchestrator lists building first, then queued, with the brake', orch.ok && same(orch.builds.map((b: any) => b.status), ['building', 'building', 'queued', 'queued']) && orch.brake.active === 2 && orch.brake.room === 0 && orch.brake.stepSlots.used === 1, orch.builds);
+  await say('set builds at once to 3');
+  const held = await run('pipeline.next', { limit: 5 });
+  check('two builds never fight over the same files: the one that clashes is held, and nothing behind it jumps it', held.builds.length === 1 && held.builds[0].id === port.plan.id && held.control.held.length === 1 && held.control.held[0].id === fourth.plan.id, held.builds?.map((b: any) => b.title));
+  await run('pipeline.report', { id: port.plan.id, status: 'building' });
+  await say('set builds at once to 4');
+  const clash = await run('brake');
+  check('a queued build that lists a file a running build lists is held, and its start is refused', clash.live.held.length === 1 && clash.live.held[0].id === fourth.plan.id && clash.live.startable === 0
+    && (await run('pipeline.report', { id: fourth.plan.id, status: 'building' })).code === 'invalid', clash.live.held);
+  await run('step-slots', { value: 1 });
+  const noSlot = await run('pipeline.report', { id: made.plan.id, steps: [{ id: s0[1], status: 'running' }] });
+  check('a step starts only in a free step slot', noSlot.code === 'invalid' && /every step slot is taken \(1 of 1/.test(noSlot.message), noSlot);
+  await run('step-slots', { value: 6 });
+  const slots = await say('show the step slots');
+  check('the step slots say what is in each', slots.ok && slots.slots.total === 6 && slots.slots.used === 1 && slots.slots.slots[0].stepTitle === 'Write the failing test' && slots.slots.slots[1].empty === true, slots.slots);
+  const sameFile = await run('pipeline.report', { id: third.plan.id, steps: [{ id: third.plan.steps[0].id, status: 'running', files: ['a.ts'] }] });
+  check('never two step runs on the same file at once, across builds', sameFile.code === 'invalid' && sameFile.message.startsWith(M.FILES_TAKEN), sameFile);
+
+  // the loop check: the same thing five times in a row stops the step; running long never does
+  for (let i = 0; i < 4; i++) await run('pipeline.report', { id: made.plan.id, steps: [{ id: s0[0], status: 'running', doing: 'npm test' }] });
+  check('four times the same thing is not a loop yet', (await run('pipeline.kills')).kills.length === 0);
+  await run('pipeline.report', { id: made.plan.id, steps: [{ id: s0[0], status: 'running', doing: 'npm test' }] });
+  const kills = await say('which steps must stop');
+  check('the fifth is: the step is marked stuck, asked to stop, and everyone is told', kills.kills.length === 1 && kills.kills[0].reason === 'loop' && kills.kills[0].step === s0[0] && heard.some(([e, d]) => e === 'step.stuck' && d.step === s0[0])
+    && (await run('pipeline.running')).kills.length === 1, kills);
+  const failedStep = await run('pipeline.report', { id: made.plan.id, steps: [{ id: s0[0], status: 'failed', result: 'stopped: loop' }] });
+  check('the pipeline reports it failed; the ask to stop is over and "stuck" stays to read', failedStep.ok && !failedStep.build.steps[0].kill && failedStep.build.steps[0].stuck?.what.includes('5 times'), failedStep.build?.steps?.[0]);
+  await run('pipeline.report', { id: made.plan.id, steps: [{ id: s0[0], status: 'running' }] });
+  const knobs = Object.fromEntries(KNOBS.map((k) => [k.key, k.default]));
+  const late = M.openDoc(M.normalize({ items: [{ id: 'p-late', title: 'Late', status: 'building', steps: [{ id: 's1', title: 'Slow', status: 'running', runAt: '2026-12-25T10:00:00.000Z' }] }] }), knobs);
+  const asks = M.timeCheck(late, '2026-12-25T10:31:00.000Z');
+  const again = M.timeCheck(late, '2026-12-25T10:40:00.000Z');
+  check('a step past its time cap is asked about once, then a cap later, and never stopped for it', asks.length === 1 && asks[0]!.kind === 'ask' && asks[0]!.minutes === 31 && again.length === 0 && !late.items[0]!.steps[0].kill
+    && M.timeCheck(late, '2026-12-25T11:02:00.000Z').length === 1 && late.items[0]!.steps[0].overtime.asks === 2, asks);
+  check('nothing is over time now, and the clock says so', (await say('check the step times')).did.length === 0);
+  const killed = await say('kill step 1 of fix the crash');
+  check('by voice: a running step is asked to stop; twice is refused', killed.ok && killed.plan.steps[0].kill.reason === 'asked' && (await run('step.kill', { id: made.plan.id, step: '1' })).code === 'invalid' && heard.some(([e]) => e === 'step.kill'), killed);
+
+  // models by hand
+  const lockedModel = await run('model.set', { id: made.plan.id, steps: { 1: 'opus' } });
+  const setModel = await say('set the model of step 2 of fix the crash to fable');
+  check('a model picked by hand wins; a running step keeps its model; the build is split again', lockedModel.code === 'invalid' && setModel.ok && setModel.resplit === true && setModel.models.steps[1].model === 'fable' && setModel.models.steps[1].source === 'step', [lockedModel, setModel]);
+  check('Sonnet and Haiku are never a pick', (await run('model.set', { id: made.plan.id, model: 'sonnet' })).code === 'invalid' && (await say('set the model of fix the crash to haiku')).code === 'invalid');
+
+  // through to landed
+  await run('pipeline.report', { id: made.plan.id, steps: [{ id: s0[0], status: 'done', result: 'ok' }] });
+  await run('pipeline.report', { id: made.plan.id, steps: [{ id: s0[1], status: 'running' }] });
+  await run('pipeline.report', { id: made.plan.id, status: 'testing', pr: { number: 1300, url: 'https://example.test/pr/1300', base: 'main', state: 'open' }, ci: { state: 'running' }, steps: [{ id: s0[1], status: 'done' }] });
+  const red = await run('pipeline.report', { id: made.plan.id, status: 'fix-pr', ci: { state: 'red' }, fixPr: { number: 1301, url: 'u', touches: ['b.ts'] } });
+  check('CI red: a fix PR is listed on the build with only the steps it retests', red.ok && red.build.status === 'fix-pr' && red.build.pr === 1300 && same(red.build.build.fixPrs[0].retest, [s0[1]]), red.build?.build);
+  await run('pipeline.report', { id: made.plan.id, fixPr: { number: 1302, url: 'u', touches: ['a.ts'] } });
+  await run('pipeline.report', { id: made.plan.id, fixPr: { url: '', touches: [], state: 'abandoned' } });
+  const capped = await run('pipeline.report', { id: made.plan.id, fixPr: { number: 1304, url: 'u', touches: [] } });
+  check('a fourth fix PR is refused: the pipeline reports the build failed instead', capped.code === 'invalid' && /already had 3 fix PRs/.test(capped.message), capped);
+  await run('pipeline.report', { id: made.plan.id, status: 'built', ci: { state: 'green' } });
+  await run('pipeline.report', { id: made.plan.id, status: 'landing' });
+  check('a build that is landing cannot be pulled back', (await run('recall', { id: made.plan.id })).code === 'invalid');
+  const landed = await run('pipeline.report', { id: made.plan.id, status: 'landed', merged: { sha: 'abc123' } });
+  check('landed: finished, merged, and out of the line', landed.ok && landed.build.status === 'landed' && landed.build.finishedAt && landed.build.build.merged.sha === 'abc123' && (await run('brake')).live.active === 2, landed.build?.build);
+
+  // recall: before it starts, and while it runs
+  const pulled = await say('recall plan fourth thing');
+  check('a queued plan comes straight back', pulled.ok && pulled.plan.status === 'planned' && pulled.stopping === false && heard.some(([e, d]) => e === 'build.recalled' && d.id === fourth.plan.id), pulled);
+  const stopping = await say('stop build third thing');
+  check('a running build is only asked to stop: it keeps its status and its slot', stopping.ok && stopping.stopping === true && stopping.plan.status === 'building' && stopping.plan.stop.to === 'planned' && (await run('brake')).live.active === 2
+    && heard.some(([e, d]) => e === 'build.stop.asked' && d.id === third.plan.id), stopping);
+  check('while it is being stopped the pipeline may only report it stopped or failed', (await run('pipeline.report', { id: third.plan.id, status: 'testing' })).code === 'invalid' && (await run('recall', { id: third.plan.id })).code === 'invalid');
+  const stoppedNow = await run('pipeline.report', { id: third.plan.id, status: 'planned', stopped: { stoppedRuns: ['run-1'], closed: ['PR 1310'], removed: ['claude/third'] } });
+  check('stopped and cleared: back to planned with every step to do, what was removed kept once', stoppedNow.ok && stoppedNow.build.status === 'planned' && stoppedNow.build.steps.every((x: any) => x.status === 'todo') && same(stoppedNow.build.build.stopped.closed, ['PR 1310']) && !stoppedNow.build.stop, stoppedNow.build?.build);
+  const failedBuild = await run('pipeline.report', { id: port.plan.id, status: 'failed', note: 'gave up' });
+  const replanned = await run('recall', { id: port.plan.id });
+  check('a failed build is re-planned by a person', failedBuild.ok && failedBuild.build.finishedAt && replanned.ok && replanned.plan.status === 'planned', replanned);
+
+  /* ---------------------------------------------------------------- the test lane */
+
+  const toTest = await say('send plan third thing to the test lane');
+  const liveNext = await run('pipeline.next', { limit: 5 });
+  const testNext = await run('pipeline.next', { limit: 5, lane: 'test' });
+  check('the test lane has its own queue: the live line never lists a test build', toTest.ok && toTest.plan.lane === 'test' && !liveNext.builds.some((b: any) => b.id === third.plan.id) && same(testNext.builds.map((b: any) => b.id), [third.plan.id]) && testNext.control.cap === 1, [liveNext.builds, testNext.builds]);
+  await say('pause the test lane');
+  check('pausing the test lane leaves the live line alone', (await run('brake')).test.paused === true && (await run('brake')).live.paused === false && (await run('pipeline.next', { lane: 'test' })).builds.length === 0);
+  await say('resume the test lane');
+  await run('pipeline.report', { id: third.plan.id, status: 'building' });
+  await run('pipeline.report', { id: third.plan.id, status: 'built', ci: { state: 'green' } });
+  const noLand = await run('pipeline.report', { id: third.plan.id, status: 'landing' });
+  check('a test build is over at built and never lands on main', noLand.code === 'invalid' && /never lands on main/.test(noLand.message) && (await run('brake')).test.active === 0, noLand);
+  const runs = await say('show the test log');
+  const oneRun = await run('test-log.run', { id: runs.rows?.[0]?.id });
+  check('every trip of a test build is a run in the test log, with its events and how it ended', runs.ok && runs.total === 1 && runs.rows[0].state === 'built' && oneRun.ok && same(oneRun.run.events.map((e: any) => e.kind).filter((k: string) => k !== 'ci'), ['sent', 'status', 'status']), oneRun.run?.events);
+  check('a lane nobody knows is refused, never read as the live one', (await run('pipeline.next', { lane: 'staging' })).code === 'invalid');
+  await run('recall', { id: third.plan.id });
+
+  /* ---------------------------------------------------------------- the archive */
+
+  const archived = await say('archive plan fourth thing because it was merged into the port');
+  const afterArchive = await run('plans', { status: 'all' });
+  const arch = await say('show the archive');
+  check('an archived plan leaves the live plans and is listed in the archive with why', archived.ok && !afterArchive.plans.some((p: any) => p.id === fourth.plan.id) && arch.total === 1 && arch.rows[0].title === 'Fourth thing' && arch.rows[0].reason === 'it was merged into the port'
+    && !('item' in arch.rows[0]), arch);
+  check('reading the live plans never reads the archive', !(await keysOf(OWNER)).some((k) => k.includes('/items/') && k.includes(fourth.plan.id)) && (await keysOf(OWNER)).some((k) => k.startsWith('tables/archive/')));
+  const stepArch = await run('archive.add', { id: third.plan.id, step: '1', reason: 'not needed' });
+  check('a single step can be archived out of a plan', stepArch.ok && stepArch.archived.kind === 'step' && stepArch.plan.steps === 0 && (await run('archive', { kind: 'step' })).total === 1, stepArch);
+  const ask1 = await say('delete archived do it');
+  const stillThere = (await run('archive')).total;
+  const ask2 = await say('delete archived do it');
+  check('deleting from the archive asks first and deletes on the second ask', ask1.ok && ask1.confirm === true && ask1.deleted === null && stillThere === 2 && ask2.ok && typeof ask2.deleted === 'string' && (await run('archive')).total === 1, [ask1, ask2]);
+  const restoredPlan = await say('unarchive fourth thing');
+  check('an archived plan comes back as a planned plan, and is gone from the archive', restoredPlan.ok && restoredPlan.plan.status === 'planned' && restoredPlan.plan.title === 'Fourth thing' && (await run('archive')).total === 0
+    && (await run('plans')).plans.some((p: any) => p.id === restoredPlan.plan.id), restoredPlan);
+  check('an empty archive says so, and one nobody knows answers "not available"', /empty/.test((await run('archive')).said) && (await run('archive.restore', { id: 'nobody' })).code === 'not_available');
+
+  /* ---------------------------------------------------------------- kept on axHub only, and gone with the app */
+
+  const mine = await keysOf(OWNER);
+  const tables = new Set(manifest.tables.map((t: any) => t.id));
+  check('every row is in a table its manifest names, in its own part of the store', mine.length > 0 && mine.every((k) => k === 'settings.json' || (k.startsWith('tables/') && tables.has(k.split('/')[1]))), mine);
+  check('it asked the store for no part but its own', [...asked].every((o) => o === OWNER || o === 'plugins/sandbox' || o === 'plugins/amberx-shell' || o.startsWith('apps/')), [...asked]);
+  const fresh = await say('reload build studio');
+  check('read again from the rows, it is all still there', fresh.ok && fresh.plans === (await run('plans', { status: 'all' })).plans.length && fresh.plans >= 4, fresh);
+  const overview = await say('open build studio');
+  check('the overview counts what is where', overview.ok && overview.screen === ID && overview.counts.landed === 1 && overview.counts.planned >= 3 && overview.pipeline.id === 'pv1', overview.counts);
+  check('the statuses and who moves them are there to read', (await say('build studio statuses')).statuses.length === 11);
+
+  const uninstalled = await apps.uninstall('devconsole');
+  await apps.idle();
+  await loader.idle();
+  check('uninstalling the app removes every command, phrase and nav entry of it', uninstalled.ok && shell.commands(ID).length === 0 && shell.match('show the plans')?.command !== `${ID}.plans` && loader.nav().every((n) => n.plugin !== ID), uninstalled);
+  check('and every row and setting it ever saved', (await keysOf(OWNER)).length === 0, await keysOf(OWNER));
+  const left = await loader.leftovers(ID);
+  check('nothing of it is left', left.clean, left);
+  apps.dispose();
+  loader.dispose();
+
+  console.log(`build-studio: ${passed} passed, ${failed} failed`);
+  if (failed) proc.exit(1);
+}
+
+main().catch((e) => { console.error(e); proc.exit(1); });
