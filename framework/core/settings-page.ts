@@ -32,7 +32,7 @@
  */
 import { DESKTOP_ADDRESS } from './amberx-desktop';
 import {
-  APP_SETTINGS_OPENED, appSettingsOwner, settingAddress, settingsAddress, settingsButtonAddress, settingsPart,
+  APP_SETTINGS_OPENED, appSettingsOwner, settingAddress, settingsButtonAddress, settingsPart,
   type AppSettings, type AppSettingsScreen, type SettingsAction, type SettingsItem, type SettingsOption, type SettingsSection,
 } from './amberx-settings';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';

@@ -153,8 +153,8 @@ async function main(): Promise<void> {
   check('a command run for a session changes nothing', await throws(() => run('owner.set', { id: 'splitter-splits-on-fable', key: 'model', value: 'fable' })) && ((await store.get('splitter-splits-on-fable'))!.value as any).model === 'opus');
   check('a tab that is not there answers not available', await throws(() => run('owner', { tab: 'nobody here' })) === true);
 
-  if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
+  if (failed) { console.log(`\n${failed} failed`); (globalThis as any).process.exit(1); }
   console.log('\nrules-owners@1: all passed');
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => { console.error(e); (globalThis as any).process.exit(1); });
