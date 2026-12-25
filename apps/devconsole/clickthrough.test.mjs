@@ -31,6 +31,12 @@
  *  12. open Skins and get back: the dock's Skins opens the preview; its Back to desktop (still on screen with the
  *      preview scrolled to its end), the dock's Desktop and "show the desktop" each close it and give the icons back;
  *      the sample dialog over the preview closes by its own button
+ *  13. Build Studio, where the host ships it: "build studio", "show the orchestrator" and "pipeline status" by voice,
+ *      and its entry in the app's nav pressed. Reading only: nothing is planned, queued or changed
+ *  14. Build Studio's plans by voice, where this Build Studio drives the builds: "new plan …" adds one, "rename plan
+ *      … to …" changes it, "archive plan …" moves it to the archive; it is then deleted from the archive (asked
+ *      twice), so nothing is left. While the old Build Studio drives, "new plan …" must be refused in plain words
+ *      and add nothing; the run never flips the driver
  *   and throughout: no sideways scroll, no page error, no failed request, and no screen without a way back. Every
  *   screen the run stands on (an app's window, its nav, its settings, edit mode, the selection matrix, the skin
  *   preview) must show a button that runs `amberx.desktop`: drawn, inside the screen, and on top where a press lands.
@@ -470,6 +476,77 @@ async function pass(browser, base, token, vp, scheme, seen) {
       check(`[${tag}] by voice: "show the desktop" is heard while Skins is open`, said.ok === true, JSON.stringify(said).slice(0, 160));
       await backFromSkins('voice ("show the desktop")');
     }
+
+    // 13. Build Studio, where the host ships it: by voice the way the phone does, and from its entry in the app's nav.
+    //     Reading only (the overview, the orchestrator, the pipeline's status): nothing is planned, queued or changed.
+    const buildStudio = (await shell()).commands?.some((c) => c.id === 'build-studio.open');
+    if (buildStudio) {
+      const overview = await say('build studio');
+      const builds = await say('show the orchestrator');
+      const pipe = await say('pipeline status');
+      check(`[${tag}] Build Studio by voice: "build studio", "show the orchestrator" and "pipeline status" each answer in plain words`,
+        overview.ok && overview.command === 'build-studio.open' && typeof overview.said === 'string' && builds.ok && Array.isArray(builds.builds) && typeof builds.said === 'string' && pipe.ok && typeof pipe.pipeline?.state === 'string',
+        `overview: ${JSON.stringify(overview).slice(0, 140)}; orchestrator: ${JSON.stringify(builds).slice(0, 140)}; pipeline: ${JSON.stringify(pipe).slice(0, 140)}`);
+      // who drives the builds, by voice (reading only: the switch itself is Brett's, and is never flipped by a test)
+      const driver = await say('who drives the builds');
+      check(`[${tag}] Build Studio by voice: "who drives the builds" says who drives and whether the driver here is on or off`,
+        driver.ok && driver.command === 'build-studio.driver' && ['old', 'new'].includes(driver.driver?.holder) && ['On', 'Off'].includes(driver.driver?.status) && typeof driver.said === 'string', JSON.stringify(driver).slice(0, 300));
+      // from the app's nav, the way a person gets there: the app's window is brought up, its nav is opened where a
+      // button folds it away, and Build Studio's entry is pressed. The run then goes back to the desktop it stood on
+      const entry = page.locator('nav[data-axf-nav] [data-axf-command="build-studio.open"]').first();
+      const entryShows = () => entry.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+      await runCommand('amberx.open', { app: app.id });
+      await page.reload({ waitUntil: 'networkidle' });
+      let inNav = await entryShows();
+      if (!inNav && (await navOpener.count())) { await press(navOpener.first()); inNav = await entryShows(); }
+      const before13 = errors.length;
+      if (inNav) { await entry.scrollIntoViewIfNeeded().catch(() => {}); await press(entry); await page.waitForTimeout(400); }
+      await shot('13-build-studio');
+      check(`[${tag}] Build Studio from the app's nav: its entry is in ${app.label}'s nav, it is pressed and nothing breaks`, inNav && errors.length === before13,
+        inNav ? errors.slice(before13, before13 + 3).join(' | ') : `no entry running build-studio.open showed in ${app.label}'s nav`);
+      await runCommand('amberx.desktop', {});
+      await page.reload({ waitUntil: 'networkidle' });
+
+      // 14. a plan added, renamed and archived by voice, then deleted from the archive, so the run leaves nothing.
+      //     Only where this Build Studio drives. While the old one drives, the same words must be refused in plain
+      //     words and leave nothing here (the switch is Brett's: a run never flips it).
+      const mark = `clickthrough ${vp.id} ${scheme} ${randomBytes(3).toString('hex')}`;
+      const titles = async () => ((await runCommand('build-studio.plans', {})).plans ?? []).map((p) => String(p.title).toLowerCase());
+      if (driver.driver?.holder === 'new') {
+        const added = await say(`new plan ${mark}`);
+        const listed = (await titles()).includes(mark);
+        check(`[${tag}] Build Studio by voice: "new plan …" adds a plan and the plans list shows it`,
+          added.ok && added.command === 'build-studio.plan.add' && typeof added.plan?.id === 'string' && listed, JSON.stringify(added).slice(0, 240));
+        const renamed = await say(`rename plan ${mark} to ${mark} edited`);
+        const shown = added.plan?.id ? await runCommand('build-studio.plan', { id: added.plan.id }) : {};
+        check(`[${tag}] Build Studio by voice: "rename plan … to …" changes it, and the plan reads back with its new name`,
+          renamed.ok && renamed.command === 'build-studio.plan.edit' && renamed.plan?.id === added.plan?.id && String(shown.plan?.title ?? '').toLowerCase() === `${mark} edited`,
+          `renamed: ${JSON.stringify(renamed).slice(0, 160)}; read back: ${JSON.stringify(shown).slice(0, 160)}`);
+        const archived = await say(`archive plan ${mark} edited`);
+        const gone = !(await titles()).some((t) => t.startsWith(mark));
+        const inArchive = archived.archived?.id ? await runCommand('build-studio.archive.show', { id: archived.archived.id }) : {};
+        check(`[${tag}] Build Studio by voice: "archive plan …" takes it out of the plans and puts it in the archive`,
+          archived.ok && archived.command === 'build-studio.archive.add' && gone && inArchive.ok === true && String(inArchive.row?.title ?? '').toLowerCase() === `${mark} edited`,
+          `archived: ${JSON.stringify(archived).slice(0, 160)}; still a plan: ${!gone}; in the archive: ${JSON.stringify(inArchive).slice(0, 120)}`);
+        // leave nothing: the archived row is deleted for good (it asks first; the second ask deletes), or, if the
+        // archive step failed, the plan itself is archived and deleted by its id
+        const rowId = archived.archived?.id ?? (added.plan?.id ? (await runCommand('build-studio.archive.add', { id: renamed.plan?.id ?? added.plan.id })).archived?.id : '');
+        const asked = rowId ? await runCommand('build-studio.archive.delete', { id: rowId }) : {};
+        const deleted = rowId ? await runCommand('build-studio.archive.delete', { id: rowId }) : {};
+        const before14 = errors.length;
+        const after = rowId ? await runCommand('build-studio.archive.show', { id: rowId }) : {};
+        errors.length = before14;                                       // "not there" is the answer wanted here
+        check(`[${tag}] Build Studio: deleting from the archive asks first, the second ask deletes, and the run leaves no plan and no archived row`,
+          asked.confirm === true && asked.deleted === null && deleted.ok === true && after.ok === false && !(await titles()).some((t) => t.startsWith(mark)),
+          `asked: ${JSON.stringify(asked).slice(0, 140)}; deleted: ${JSON.stringify(deleted).slice(0, 140)}; after: ${JSON.stringify(after).slice(0, 100)}`);
+      } else {
+        const before14 = errors.length;
+        const refusedAdd = await say(`new plan ${mark}`);
+        errors.length = before14;                                       // the refusal is the answer wanted here
+        check(`[${tag}] Build Studio while the old one drives: "new plan …" is refused in plain words and nothing is added here`,
+          refusedAdd.ok === false && /old Build Studio is driving/.test(JSON.stringify(refusedAdd)) && !(await titles()).includes(mark), JSON.stringify(refusedAdd).slice(0, 300));
+      }
+    } else console.log(`[${tag}] this host ships no Build Studio: its step is left out`);
 
     // 7. by voice: close it, open it, the way the phone does (POST /api/shell/voice), then leave it as it was
     const closed = await say(`close ${app.label}`);

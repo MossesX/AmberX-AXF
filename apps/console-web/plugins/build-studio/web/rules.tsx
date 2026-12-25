@@ -22,6 +22,10 @@ import { AutoText, Cell, DateCell, Draft, W, excerpt, sortBy, stamp, ts, useGrid
 
 export const RULES_GRID = 'build-studio.rules';
 
+/** Which list builds read (server/rules.py `source_info`): the Rules plugin's door once it is up, else this table. */
+export interface RulesSource { id: 'rules-plugin' | 'build-studio-table'; label: string; readOnly: boolean; count: number }
+export const rulesSource = (st: unknown): RulesSource | undefined => (st as { rulesSource?: RulesSource } | null)?.rulesSource;
+
 export function RulesTab() {
   const s = useStudio();
   const all = s.state?.rules ?? [];
@@ -46,21 +50,26 @@ export function RulesTab() {
   const sorted = useMemo(() => sortBy(rows, prefs.sort, cols.find((c) => c.id === prefs.sort?.col)?.sortValue), [rows, prefs.sort, cols]);
   const cur = ruleById(s.rule);
   const on = all.filter((r) => r.on).length;
+  const src = rulesSource(s.state);
+  const locked = !!src?.readOnly;
 
   return (
     <div className={`axp-bs-split ${cur ? 'has-side' : ''}`}>
       <section className="axp-bs-main" data-bs-ctx="bg|rules" aria-label="Rules">
         <PageToolbar view="build-studio" slot="rules" label="Rules actions" className="axp-bs-toolbar" />
         <p className="axp-bs-muted" data-bs-ctx="bg|rules">Every build reads the rules that are on, in this order, at the top of every step's brief: the framework's own rules and the ones added here, one list. A rule applies to all builds or only to builds marked UI, app, plugin, server or data.</p>
-        <NewRule />
-        {s.state && !all.length && <Note tone="info">No rules yet. Type one above; it starts on and applies to every build.</Note>}
+        {locked
+          ? <Note tone="info">{`Builds read the ${src!.count} rule${src!.count === 1 ? '' : 's'} in the ${src!.label}; change them there. This list is the old table, shown read only.`}</Note>
+          : <NewRule />}
+        {s.state && !locked && !all.length && <Note tone="info">No rules yet. Type one above; it starts on and applies to every build.</Note>}
+        {s.state && !locked && all.length > 0 && !on && <Note tone="warning">Every rule is off: builds won't run until at least one is on.</Note>}
         <div className="axp-bs-gridwrap">
           <DataGrid<Rule> id={RULES_GRID} label="Rules" columns={cols} rowId={(r) => r.id} rowLabel={(r) => r.title}
             groups={[{ id: 'rules', title: `${rows.length} of ${all.length} rule${all.length === 1 ? '' : 's'} · ${on} on${prefs.sort ? ` · sorted by ${cols.find((c) => c.id === prefs.sort!.col)?.label.toLowerCase()}` : ''}`, rows: sorted, groups: [], fixed: true }]}
             hidden={prefs.hidden} onToggleColumn={prefs.toggle} onShowAll={prefs.showAll} sort={prefs.sort} onSort={prefs.cycle}
             rowTone={(r) => (r.on ? 'success' : 'muted')} selected={s.rule} rowCtx={(r) => ({ target: 'bs-rule', payload: r.id })}
             onRowClick={(r) => patchStore({ rule: s.rule === r.id ? null : r.id })}
-            onMove={prefs.sort ? undefined : (from, to, pos) => {
+            onMove={prefs.sort || locked ? undefined : (from, to, pos) => {
               if (from.kind !== 'row' || to.kind !== 'row') return;
               const ids = all.map((x) => x.id).filter((x) => x !== from.id);
               void moveRule(from.id, { index: Math.max(0, ids.indexOf(to.id) + (pos === 'after' ? 1 : 0)) });
@@ -68,7 +77,7 @@ export function RulesTab() {
             empty={<div className="fx-empty">{all.length ? 'Every rule is off; show the off ones from the toolbar.' : 'No rules yet.'}</div>} />
         </div>
       </section>
-      {cur && <aside className="axp-bs-side" aria-label="Rule editor"><RuleEditor key={cur.id} r={cur} count={all.length} /></aside>}
+      {cur && !locked && <aside className="axp-bs-side" aria-label="Rule editor"><RuleEditor key={cur.id} r={cur} count={all.length} /></aside>}
     </div>
   );
 }

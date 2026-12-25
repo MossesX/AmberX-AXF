@@ -50,7 +50,7 @@ concurrency:
 jobs:
   click-through:
     name: Tweak in the sandbox, land it, live shows it
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04   # pinned: ubuntu-latest rolls to 26.04, where Playwright 1.56 has no chromium
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4

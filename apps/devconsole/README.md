@@ -119,7 +119,8 @@ Which apps are installed is one row in the shell's part of the store on axHub (`
 in the image (this app's own) are installed on a first start; after that the saved list decides, so an uninstalled
 app stays away until it is installed again. A plugin a manifest names that is not there is reported as not available
 and the app installs without it. The plugin folders ship in the image (`plugins/`): the loader checks each one's
-contract before its code (bundled from its `index.ts`) runs. The Dev Console app's one plugin today is the Sandbox.
+contract before its code (bundled from its `index.ts`) runs. The Dev Console app's plugins today are the Sandbox and Build Studio
+(`plugins/build-studio/README.md`: plans, the orchestrator and the pipeline hook, every action a command).
 
 ## The sandbox
 
