@@ -23,6 +23,13 @@ the known ones.
 **One read function:** `rules_for(doc, scopes)` is what a build reads (only rules that are on, in order, for the build's
 scopes). The pipeline gets them through it (pipeline.py `for_pipeline`), the capability build-studio@1 `rules(scopes)`
 and the route `GET rules/brief`; nothing else copies the rules.
+
+**One rules store (Dec 25 2026):** the framework's rules store belongs to the Rules plugin (built side by side, plan
+p-9a3c1c05), which opens its door as the capability `rules@1` (`rules(scopes=None) -> [ {id, title, text, why?,
+appliesTo?, on?} … ]`, in order). `source(doc)` is the one place that picks the list: the door when it is up and
+answers rules, else this table, read only (reading never changes it). The two are never merged, and while the door is
+up this table refuses edits (`writable`), so a build never runs with two lists. A build that would get no rules at all
+is refused (`rules_for_build`).
 """
 from __future__ import annotations
 
@@ -31,6 +38,8 @@ import os
 import re
 from pathlib import Path
 from typing import Any
+
+import plugin_services
 
 from . import model as M
 
@@ -186,9 +195,16 @@ def _check_scopes(v: Any) -> list[str]:
     return scopes_of(raw)
 
 
+def writable(doc: dict | None = None) -> None:
+    """This table takes edits only while it is the rules store; once the Rules plugin's door is up it is read only."""
+    if _door() is not None:
+        raise M.Refused("the rules now live in the Rules plugin: change them there (this list is read only)", "conflict")
+
+
 def add(doc: dict, title: Any, text: Any = "", *, why: Any = "", applies_to: Any = None, on: Any = True, index: Any = None, by: str = "",
         rule_id: str = "") -> dict:
     """A new rule (on unless `on` is false); `index` places it (default: the end, the last rule read)."""
+    writable(doc)
     at = M.now()
     r = norm_rule({"id": rule_id or M.new_id("r"), "title": M._title(title), "text": M._text(text), "why": M._text(why, 4000),
                    "appliesTo": _check_scopes(applies_to) if applies_to not in (None, "", []) else [ALL], "on": on is not False,
@@ -200,6 +216,7 @@ def add(doc: dict, title: Any, text: Any = "", *, why: Any = "", applies_to: Any
 
 
 def edit(doc: dict, ref: Any, patch: dict, by: str = "") -> dict:
+    writable(doc)
     r = find(doc, ref)
     if not isinstance(patch, dict) or not patch:
         raise M.Refused("nothing to change", "invalid")
@@ -244,6 +261,7 @@ def toggle_scope(doc: dict, ref: Any, scope: str, on: Any = None, by: str = "") 
 
 def move(doc: dict, ref: Any, index: Any = None, delta: Any = None) -> dict:
     """Reorder: to `index`, or one place by `delta` (-1 earlier, 1 later)."""
+    writable(doc)
     r = find(doc, ref)
     i = index_of(doc, r["id"])
     doc["rules"].pop(i)
@@ -254,6 +272,7 @@ def move(doc: dict, ref: Any, index: Any = None, delta: Any = None) -> dict:
 
 def remove(doc: dict, ref: Any, by: str = "") -> dict:
     """Delete a rule; undo (rule-undo) brings it back where it was."""
+    writable(doc)
     r = find(doc, ref)
     i = index_of(doc, r["id"])
     doc["rules"].pop(i)
@@ -262,6 +281,7 @@ def remove(doc: dict, ref: Any, by: str = "") -> dict:
 
 
 def undo(doc: dict, by: str = "") -> dict:
+    writable(doc)
     if not doc["ruleUndo"]:
         raise M.Refused("no deleted rule to bring back", "not_found")
     u = doc["ruleUndo"].pop()
@@ -281,18 +301,66 @@ def seed(doc: dict, by: str = "build-studio seed") -> list[dict]:
 
 # ── the one read: what a build gets ───────────────────────────────────────────────────────────────────────────────────
 
+DOOR = "rules@1"                        # the Rules plugin's door (the framework's one rules store)
+TABLE_ID, DOOR_ID = "build-studio-table", "rules-plugin"
+
+
+def _door() -> Any | None:
+    """The Rules plugin's door when it is installed and on, else None."""
+    d = plugin_services.get(DOOR)
+    return d if d is not None and callable(getattr(d, "rules", None)) else None
+
+
+def _door_rows() -> list[dict] | None:
+    """The door's rules as rows of this table's shape, in its order; None when the door is down, fails or has none
+    (then the table is read instead: never both)."""
+    d = _door()
+    if d is None:
+        return None
+    try:
+        got = d.rules(None)
+    except Exception:  # noqa: BLE001 — a broken door falls back to the table, it never leaves a build with no rules
+        return None
+    rows = [norm_rule({**r, "source": r.get("source") or ""}) for r in got or [] if isinstance(r, dict) and isinstance(r.get("id"), str) and r["id"]]
+    return rows or None
+
+
+def source(doc: dict) -> dict:
+    """The one place that picks the rules list: `{id, label, readOnly, rules}`; the Rules plugin's door when it answers,
+    else this table (read as it is, never changed by reading)."""
+    rows = _door_rows()
+    if rows is not None:
+        return {"id": DOOR_ID, "label": "Rules plugin", "readOnly": True, "rules": rows}
+    return {"id": TABLE_ID, "label": "Build Studio rules table", "readOnly": False, "rules": list(doc.get("rules") or [])}
+
+
+def source_info(doc: dict) -> dict:
+    """Which list builds read right now, for the page and the tools (no rows)."""
+    s = source(doc)
+    return {"id": s["id"], "label": s["label"], "readOnly": s["readOnly"], "count": len(s["rules"])}
+
+
 def rules_for(doc: dict, scopes: Any = None) -> list[dict]:
     """The rules a build reads: only rules that are on, in order, that apply to every build (`all`) or to one of the
-    build's scopes. A build with no scopes named can't be told apart, so it gets every rule that is on."""
+    build's scopes. A build with no scopes named can't be told apart, so it gets every rule that is on. The list comes
+    from `source` (the Rules plugin's door, else this table)."""
     want = [s for s in scopes_of(scopes) if s != ALL] if scopes not in (None, "", []) else None
     out = []
-    for n, r in enumerate(doc["rules"], 1):
+    for n, r in enumerate(source(doc)["rules"], 1):
         if not r["on"]:
             continue
         if want is not None and ALL not in r["appliesTo"] and not set(r["appliesTo"]) & set(want):
             continue
         out.append({"id": r["id"], "n": n, "title": r["title"], "text": r["text"], "why": r["why"], "appliesTo": list(r["appliesTo"])})
     return out
+
+
+def rules_for_build(doc: dict, scopes: Any = None) -> list[dict]:
+    """`rules_for` for a build about to run: refused when the rules list has no rule that is on at all, so a build never
+    runs with no rules."""
+    if not any(r["on"] for r in source(doc)["rules"]):
+        raise M.Refused("no rules are on: a build never runs without rules (turn one on in Rules)", "invalid")
+    return rules_for(doc, scopes)
 
 
 def brief(rules: list[dict]) -> str:

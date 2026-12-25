@@ -479,6 +479,54 @@ def run_rules(mode: str) -> None:
     check(r["understood"] and get("rules")["rules"][-1]["title"] == "Keep it short", "say: undo rule")
 
 
+def run_rules_store(mode: str) -> None:
+    """One rules store: builds read the Rules plugin's door (rules@1) when it is up, else the old table read only; never
+    both, the table refuses edits while the door is up, a broken or empty door falls back, and no build runs with no rules."""
+    print(f"\nBuild Studio rules store ({mode})")
+    doc = STORE.get().load()
+    before = json.dumps(doc["rules"], sort_keys=True)
+    table = BS.R.rules_for(doc, None)
+    check(BS.R.source_info(doc)["id"] == "build-studio-table" and get("state")["rulesSource"]["readOnly"] is False and table,
+          "no Rules plugin yet: builds read the old table")
+    BS.R.rules_for(doc, ["ui"])
+    check(json.dumps(STORE.get().load()["rules"], sort_keys=True) == before, "reading the old table never changes it")
+
+    class Door:
+        def __init__(self, rows): self.rows = rows  # noqa: E704
+        def rules(self, scopes=None):  # noqa: E301
+            if isinstance(self.rows, Exception):
+                raise self.rows
+            return self.rows
+    door = Door([{"id": "store-a", "title": "Store rule A", "text": "From the store", "appliesTo": ["ui"]},
+                 {"id": "store-b", "title": "Store rule B", "text": "Every build", "on": True},
+                 {"id": "store-c", "title": "Store rule C", "text": "Off", "on": False}])
+    plugin_services.provide("rules@1", door, "rules-test-door")
+    try:
+        doc = STORE.get().load()
+        ui, srv = BS.R.rules_for(doc, ["ui"]), BS.R.rules_for(doc, ["server"])
+        check([x["id"] for x in ui] == ["store-a", "store-b"] and [x["id"] for x in srv] == ["store-b"], "the door is up: builds read only its rules, in its order, by scope")
+        check(not {x["id"] for x in ui} & {x["id"] for x in table}, "never two lists: none of the old table's rules mixes in")
+        check(get("rules/brief?scopes=ui")["rules"] == ui and plugin_services.get("build-studio@1").rules(["ui"]) == ui, "GET rules/brief and build-studio@1 read the door too")
+        src = get("state")["rulesSource"]
+        check(src["id"] == "rules-plugin" and src["readOnly"] is True and src["count"] == 3, "the page is told the rules live in the Rules plugin (read only here)")
+        post("rule-add", {"title": "Should not land"}, 409)
+        check(json.dumps(STORE.get().load()["rules"], sort_keys=True) == before, "the old table refuses edits while the door is up")
+        door.rows = RuntimeError("down")
+        check([x["id"] for x in BS.R.rules_for(doc, None)] == [x["id"] for x in table], "a broken door falls back to the old table")
+        door.rows = []
+        check([x["id"] for x in BS.R.rules_for(doc, None)] == [x["id"] for x in table], "an empty door falls back to the old table (never no rules)")
+        door.rows = [{"id": "only-off", "title": "Off", "on": False}]
+        try:
+            BS.R.rules_for_build(doc, None)
+            refused = False
+        except M.Refused:
+            refused = True
+        check(refused, "a build is refused when its rules list has no rule that is on")
+    finally:
+        plugin_services.withdraw("rules-test-door")
+    check(BS.R.source_info(STORE.get().load())["id"] == "build-studio-table", "the door goes away: the old table again")
+
+
 def run_apps(mode: str) -> None:
     """The app list: the seed (once, a removed seed app stays removed), add / edit / remove, and a 'new app' plan
     adding its app."""
@@ -2032,6 +2080,7 @@ run_contract_lock()
 for mode in ("local", "cutover"):
     run_suite(mode)
     run_rules(mode)
+    run_rules_store(mode)
     run_framework_rules(mode)
     run_apps(mode)
     run_brake(mode)
