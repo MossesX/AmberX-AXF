@@ -160,9 +160,10 @@ through it, screens or not, emergency or not, and no build has to ask.
 
 1. **Every pull request is asked.** Every 5 minutes the gate's tick on the VPS (`deploy/sandbox-gate.mjs --tick`)
    gives every open pull request into main a row for its head commit in the plugin's `reviews` table (the sandbox's
-   own database). One at a time, oldest first, it gets the build ready (main pulled into its branch if main moved on,
-   CI started on it once if it has not run, CI green; a red or conflicting build does not hold the line up) and puts
-   it in the sandbox: the test copy is made again from the build's own branch and the sandbox is rebuilt, so what
+   own database). One at a time, oldest first, it gets the build ready (main pulled into its branch if main moved on;
+   a build whose CI already ran red, or that conflicts, does not hold the line up) and puts it in the sandbox. Work
+   that stays in the sandbox runs no CI (Brett, Dec 25 2026): the gate starts none and waits for none before it shows
+   a build: the test copy is made again from the build's own branch and the sandbox is rebuilt, so what
    runs there is the build's real code. While an approved build is still on its way into main the next one waits.
    Pull requests that were open before the gate was switched on (`GATE_OLD_UPTO`, Dec 24 2026) get no row and never
    reach his line until he says what to do with them; `node deploy/sandbox-gate.mjs --old` lists them, grouped.
@@ -172,12 +173,19 @@ through it, screens or not, emergency or not, and no build has to ask.
    (the host's own commit is compared), so what he approves is what he is looking at. The plugin writes his answer
    into the row and does nothing else.
 4. **Approved:** the tick signs the answer with the gate's key and sends it to GitHub. `merge-gate.yml` checks the
-   signature and sets the commit status `Sandbox approval (Brett)` on that commit; the tick then merges that exact
-   commit (GitHub refuses if the branch moved) as soon as CI is green too, and the live installers ship main as always.
+   signature and sets the commit status `Sandbox approval (Brett)` on that commit. Only now is CI started on that
+   commit (once); nothing merges until it is green, then the tick merges that exact commit (GitHub refuses if the
+   branch moved) and the live installers ship main as always. The row says where the send is in plain words: `sent`
+   (CI asked for), `testing` (CI running), `live` (merged), or `failed` and why (CI red, CI never reported, main
+   moved on). A send he takes back before it is live (`back` on the row) is told to GitHub as denied: it never merges.
 5. **Denied:** the status says so and his note is written on the pull request. A different version is a new commit on
    the branch; it gets its own row (round 2, with what he said) and comes back to the sandbox, until he approves.
 6. **If the code has to change to merge** (main moved on, a conflict, CI red), the new commit has no approval: it goes
    back to the sandbox and is asked again. An approval never carries over to another commit.
+7. **Tweaks sent live with the switch are not asked a second time.** A pull request that is exactly a landing he sent
+   with **Send it live** (below) gets its row as already approved: its branch, the very commit the landing tick
+   pushed, only the files the landing names, each an asset a landing may write, read from the sandbox's own database.
+   Anything else about it differs and it is asked like any build; so is the new commit if the code has to change.
 
 Why no build can skip it: main's ruleset requires that status from GitHub Actions, with no bypass
 (`deploy/branch-protection.mjs`). Only `merge-gate.yml` writes it; it starts on `repository_dispatch` only, so it
@@ -388,13 +396,42 @@ How a pick lands, and why nothing merges without CI:
    on top of them, **Put it back** returns to them, and an edit can still change them (a section that ships collapsed
    can be opened again; the navigation that ships on the right can be put on the left).
 
+A skin picked in the skin preview is a tweak too: the matrix of every app lists each pick (screen "Desktop") among
+the app's own tweaks. Only the latest pick has a checkbox (an earlier one was replaced; going back to the default has
+nothing to land). Landed, it is one more file of the landing: `assets/skin/default-<app id>-skin.json`, the picked
+preset whole plus the pick (skin and side). When the image that ships it starts, that console (the live one too)
+takes the pick on as its skin, once; the console the pick was made on does not take it on again. A pick that is
+landed or on its way from one app's matrix cannot be landed again from another's.
+
+**Send it live** is the one switch on the matrix (`amberx.edit.send-live`; say "send it live"). It sends the checked
+tweaks to the live app; with nothing checked it sends them all, and unchecking one from there leaves all the others
+checked. Flipping it is Brett's approval of exactly those tweaks: the landing carries `send.live`, the gate does not
+ask him again (it does if the code has to change to merge), CI starts on the flip, and nothing merges until it is
+green. The line under the title says where the send is: **Sent**, **Testing**, **Live**, or **Failed** and why.
+**Take it back** (`amberx.edit.send-back`; say "take it back") takes the last send back: before the VPS started it
+the landing is cancelled, while it is testing the VPS closes its pull request, and once it is live a landing that
+puts every file back as it was is sent the same way. With no tweak to send, "send it live" passes to the build
+showing in the sandbox (`sandbox.approve`). **Land** is still there for the checked tweaks without his approval
+attached: its pull request is shown in the sandbox and asked like any build.
+
 A reset has nothing of its own to land and has no checkbox. A tweak in a landing that is on its way or merged cannot
 be picked again; one whose landing failed or was cancelled can. One landing of an app at a time. Which boxes are
 checked is the running shell's, like the piece picked; uninstalling the app removes its landings.
 
-Known gaps: after a landing merges, the console it was picked on still holds the same tweaks as its own edits (they
-read the same; **Reset every edit** clears them). A piece a landing hid ships hidden and is no longer offered in edit
-mode. The landing tick needs GitHub through the token broker on the VPS; without it a landing ends `failed` with why.
+After tweaks go live, the console they were picked on (the sandbox included) drops its own copy of them by itself.
+On every start, and when an app says what is on its screen, each app is checked: once the landed tweaks its image
+ships are exactly what main held after one of this console's merged landings, whatever of its own edits reads the same
+as the app now ships is dropped (`edit.settle`, `landedLive`). Only that: a tweak not sent yet stays as it was, the
+change log keeps every row, and a branch shown in the sandbox (a landing still in CI, a build that predates it) is no
+proof, so nothing is dropped while it shows. The sandbox's database is kept when it is rebuilt to show another build,
+so tweaks not sent survive every rebuild (`deploy/sandbox-tweaks-survive.test.mjs` proves it).
+
+A piece a landing hid ships hidden but is still a piece: edit mode lists a **Show** for it like any hidden piece, and
+showing it is an edit of its own (hiding it again, or **Put it back**, leaves no edit). A name or collapse it gave is
+the shipped one in the same way.
+
+Known gap: the landing tick needs GitHub through the token broker on the VPS; without it a landing ends `failed` with
+why.
 
 Not in this step: dragging a piece (a move is one place at a time), moving an item into another menu, editing the
 desktop's own tiles and dock (they have their own commands above), and the edited menu in what "<app> menu" and
@@ -443,6 +480,17 @@ Closing it puts back the look in force. Nothing is saved by looking.
 Postgres, the shell's part of the store, `appearance.json`), so the shell and every app that follows axHub wear it.
 **Back to the default** takes the pick away. An app that should wear a different one picks it in its own settings
 (the Skin dropdown, above).
+
+What is picked is what is on screen: the skin on the side it is shown in. Picked under **Light** or **Dark** it stays
+on that side after the preview is closed (that side's colour theme is saved inside the pick); under **Device** it
+follows the device. The preview opens on the side the shell is wearing. A skin that was only tried on is not kept:
+closing the preview puts back the look in force. So **Use <skin>** is drawn twice: in the bar, and beside **Back to
+desktop** in the corner, where it stays on screen however far the preview is scrolled and at phone width (the bar is
+wider than a phone and scrolls sideways).
+
+Every pick is logged as its own row (`amberx-skin-pick@1`, the shell's `skin-picks` table in Postgres on axHub, the
+last 200). The selection matrix lists the picks with the other tweaks and lands the checked one (see above). A Dev
+Console whose image ships a landed pick wears it from its first start, once: a skin picked there afterwards stays.
 
 | Say | Command | On the page |
 | --- | --- | --- |

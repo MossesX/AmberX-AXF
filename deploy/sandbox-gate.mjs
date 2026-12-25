@@ -17,25 +17,37 @@
  *   1. Every open pull request into main gets a review row for its head commit, whoever opened it and whatever it
  *      changes (screens or not, emergency or not): owner `plugins/sandbox`, table `reviews`, in the sandbox's own
  *      database (`amberx_sandbox`). Nobody has to ask; a build cannot skip it.
- *   2. One at a time, oldest first, the tick gets the build ready and puts it in the sandbox. Ready: main is pulled
- *      into its branch if main moved on (a new commit, so a new row that keeps its place in the line), CI is started
- *      on it once if it has not run, and CI is green. A build whose CI is red, or that conflicts with main, does not
- *      hold the line up. Then the test copy is made again from the build's own branch and the sandbox is rebuilt
- *      (`deploy/install-sandbox.sh --reset <branch>`). The row becomes `showing`, with what changed in plain words
- *      (the pull request's own text and files) and the proof it works (its CI checks). The commit gets the status
- *      "Waiting for Brett in the sandbox". While an approved build is still being merged the next one waits, so main
- *      does not move under the build he is looking at.
- *   3. Brett approves or denies it in the sandbox, by tap or by voice (the Sandbox plugin's `approve` / `deny`). The
- *      plugin only writes his answer into the row. While it waits the build is parked: the row sits there, with no
- *      time cap, no build slot and nothing running.
- *   4. Approved: the tick signs the answer and sends it to GitHub, where merge-gate.yml checks the signature and sets
- *      the commit status `Sandbox approval (Brett)` to success on that commit only. Then the tick merges that exact
- *      commit (the merge names the commit; GitHub refuses if the branch moved) once CI is green too. Main is live:
- *      the live installers pick it up as always.
+ *   2. One at a time, oldest first, the tick puts the build in the sandbox. Work that stays in the sandbox runs no
+ *      CI (Brett, Dec 25 2026): the gate starts none and waits for none before it shows a build. Main is pulled into
+ *      its branch first if main moved on (a new commit, so a new row that keeps its place in the line). A build
+ *      whose CI already ran red, or that conflicts with main, does not hold the line up. Then the test copy is made
+ *      again from the build's own branch and the sandbox is rebuilt (`deploy/install-sandbox.sh --reset <branch>`).
+ *      The row becomes `showing`, with what changed in plain words (the pull request's own text and files) and
+ *      what is known of its checks. The commit gets the status "Waiting for Brett in the sandbox". While a build he
+ *      sent live is still being tested or merged the next one waits, so main does not move under the build he is
+ *      looking at.
+ *   3. Brett sends it live or denies it in the sandbox, by tap or by voice (the Sandbox plugin's `approve` / `deny`).
+ *      The plugin only writes his answer into the row. While it waits the build is parked: the row sits there, with
+ *      no time cap, no build slot and nothing running.
+ *   4. Sent live (approved): the tick signs the answer and sends it to GitHub, where merge-gate.yml checks the
+ *      signature and sets the commit status `Sandbox approval (Brett)` to success on that commit only. Only now is
+ *      CI started on that commit (once, if it has not run). Nothing merges until it is green: then the tick merges
+ *      that exact commit (the merge names the commit; GitHub refuses if the branch moved). Main is live: the live
+ *      installers pick it up as always. The row says where the send is, in plain words (`stage` and `note`): sent
+ *      (CI asked for), testing (CI running), live (merged), or failed and why (CI red, or it never reported).
  *   5. Denied: the status says so, the pull request gets his note, and the row stays denied. A different version is
  *      a new commit on the branch: the tick sees it and it goes back to step 1, until he approves.
  *   6. If the code has to change to merge (main moved on, a conflict, CI red), the new commit is a new row: back to
  *      the sandbox, asked again. An approval never carries over to another commit.
+ *   7. Tweaks sent live with the sandbox's one switch (amberx-edit-landing@1, "Send it live") are not asked a second
+ *      time: flipping the switch was his approval of exactly those tweaks. The landing tick (`devconsole-land.mjs`)
+ *      puts them on a branch and writes the commit it pushed into the landing's row. A pull request that is that
+ *      landing (its branch, that exact commit, only the files the landing names, each one an asset a landing may
+ *      write) gets its row as already approved (`sentLanding`), and goes on from step 4. If the code has to change
+ *      to merge, the new commit is not the one he sent: it is a row like any other, shown and asked again.
+ *   8. Taking a send back before it is live: a row he sent that carries `back` (his "take it back", written like his
+ *      answer) is told to GitHub as denied, so that commit can no longer merge. After it merged, tweaks are taken
+ *      back by a landing that puts the files back (the switch's "Take it back"); a whole build by a new build.
  *
  * Why a build cannot skip it: main's ruleset requires the status `Sandbox approval (Brett)` from GitHub Actions
  * (`deploy/branch-protection.mjs`), with no bypass. Only merge-gate.yml writes it, it always runs from main (never
@@ -62,6 +74,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'n
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { REQUIRED_CHECKS, RULESET_NAME, ruleset } from './branch-protection.mjs';
+import { LAND_TABLE, checkLanding, landBranch } from './devconsole-land.mjs';
 
 export const GATE_FRAME = 'sandbox-gate@1';
 export const REVIEW_FRAME = 'sandbox-review@1';
@@ -83,8 +96,13 @@ export const GATE_PUBLIC_LINE = 'MCowBQYDK2VwAyEAosKUqWnkrI/lQLD3nOIVEOXCsps+rau
  * row and never reach Brett's line until he says what to do with them; nothing closes them.
  */
 export const GATE_OLD_UPTO = 1249;
-/** While an approved build is this fresh and not merged yet, the next build is not put in the sandbox. */
-export const GATE_MERGE_WAIT_MS = 30 * 60 * 1000;
+/**
+ * While a build he sent live is this fresh and not merged yet (CI runs after the send now), the next build is not put
+ * in the sandbox. One whose send failed does not hold the line.
+ */
+export const GATE_MERGE_WAIT_MS = 90 * 60 * 1000;
+/** Where a send is, in plain words: the `stage` of a row he approved. */
+export const GATE_STAGES = Object.freeze(['sent', 'testing', 'live', 'failed']);
 /** How many builds at the head of the line one pass looks at to find the one that is ready. */
 export const GATE_LOOK = 10;
 /** The workflow that is CI (started on the build's branch when it has not run on its head commit). */
@@ -107,7 +125,7 @@ const DB_RE = /^[a-z][a-z0-9_]{0,62}$/;
 const ID_RE = /^v[0-9]{6}-[0-9a-f]{12}$/;
 const SLUG_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 /** The gate's own files: a build that changes one is called out before he approves it. */
-const GATE_FILES = Object.freeze(['deploy/sandbox-gate.mjs', 'deploy/branch-protection.mjs', 'deploy/install-sandbox.sh']);
+const GATE_FILES = Object.freeze(['deploy/sandbox-gate.mjs', 'deploy/branch-protection.mjs', 'deploy/install-sandbox.sh', 'deploy/devconsole-land.mjs']);
 /** Files that change what is on screen. Anything else is shown in words, with the proof it works. */
 const SCREEN_RE = /\.(tsx|jsx|css|html|svg|png|jpe?g|webp|kt)$|(^|\/)assets\/|(^|\/)main\.mjs$/;
 
@@ -240,6 +258,33 @@ export function groupOld(pulls, opts = {}) {
   return [...groups.values()].sort((a, b) => Number(a.draft) - Number(b.draft) || a.group.localeCompare(b.group));
 }
 
+/* ================================================================== tweaks sent live with the one switch */
+
+/**
+ * Is this pull request a landing Brett sent live with the sandbox's switch, exactly as he sent it? `landings` are the
+ * landing rows of the sandbox's database (`{ owner, id, data }`), `files` the paths the pull request changes. Answers
+ * the landing, or null: then the build is asked like any other. Pure.
+ *
+ * Everything has to hold: the row says it was sent live and is in CI with this pull request, the branch is that
+ * landing's own, the head commit is the very one the landing tick pushed, the row is still a landing a tick would
+ * take (`checkLanding`: only assets a landing may write), and the pull request changes nothing but its files.
+ */
+export function sentLanding(pull, landings = [], files = []) {
+  if (!pull || !Number.isInteger(pull.number) || !SHA_RE.test(pull.sha ?? '') || !/^land\//.test(pull.branch ?? '')) return null;
+  for (const r of landings) {
+    const d = r?.data;
+    if (!d || typeof d !== 'object' || d.send?.live !== true || d.state !== 'ci' || d.back) continue;
+    if (d.pr !== pull.number || d.branch !== pull.branch || d.head !== pull.sha) continue;
+    if (d.id !== r.id || r.owner !== `apps/${d.app}` || pull.branch !== landBranch(d.app, r.id)) continue;
+    const c = checkLanding(d);
+    if (!c.ok) continue;
+    const may = new Set(c.files.map((f) => f.path));
+    if (!files.length || files.length > may.size || !files.every((f) => may.has(f))) continue;
+    return { id: r.id, app: d.app, ciAskedAt: typeof d.ciAskedAt === 'string' && Number.isFinite(Date.parse(d.ciAskedAt)) ? d.ciAskedAt : '', undo: typeof d.undo === 'string' && d.undo !== '', title: plain(d.title, 160), changes: (Array.isArray(d.changes) ? d.changes : []).slice(0, 25).map((x) => plain(x?.summary, 160)).filter(Boolean), files: [...may] };
+  }
+  return null;
+}
+
 /* ================================================================== the tick */
 
 /** What a review row shows of a build: what changed in plain words, and the proof it works. Pure. */
@@ -250,7 +295,7 @@ export function describeBuild({ pull, files = [], checks = [] }) {
   const good = done.filter((c) => GOOD.includes(c.conclusion));
   const bad = done.filter((c) => !GOOD.includes(c.conclusion));
   const running = checks.length - done.length;
-  const proof = !checks.length ? 'No check has run on this commit yet.'
+  const proof = !checks.length ? 'CI has not run on this commit: it runs when you send it live, and nothing merges until it is green.'
     : `${good.length} of ${checks.length} checks passed${bad.length ? `; failed: ${bad.slice(0, 5).map((c) => plain(c.name, 60)).join(', ')}` : ''}${running ? `; ${running} still running` : ''}.`;
   return {
     title: plain(pull.title, 160),
@@ -269,7 +314,8 @@ export function describeBuild({ pull, files = [], checks = [] }) {
  * (payload)`, `merge(n, sha)`, `comment(n, body)`, `behind(n)` (has main moved on past the branch), `update(n, sha)`
  * (pull main into the branch), `startCi(branch)`), `sandbox(branch, sha)` (put that commit in the sandbox), `sign
  * (answer)`, `log`, `now()`, and optionally `required` (the checks CI has to report), `oldUpTo` and `letIn` (the old
- * pull requests kept out). Answers what it did, for the log and the test.
+ * pull requests kept out) and `sends()` (the sandbox's landing rows in CI: tweaks he sent live with the switch).
+ * Answers what it did, for the log and the test.
  */
 export async function gateTick(io) {
   const did = [];
@@ -281,6 +327,8 @@ export async function gateTick(io) {
   const byPr = new Map(pulls.map((p) => [p.number, p]));
   const mark = async (r, patch) => { await io.mark(r.db, r.id, patch, r.data.state); Object.assign(r.data, patch); };
   const say = async (r, note) => { if (note !== r.data.note) await mark(r, { note }); };
+  // where a send is, in plain words: sent, testing, live, or failed and why
+  const tell = async (r, stage, note) => { if (stage !== r.data.stage || note !== r.data.note) await mark(r, { stage, note }); };
   // a build keeps its place in the line through every new commit: the line is ordered by when it was first asked
   const lineAt = (r) => String(r.data.since || r.data.askedAt);
   // main moved on past the branch: pull main in. The new commit is a new row (pass 1 closes this one)
@@ -315,8 +363,14 @@ export async function gateTick(io) {
   }
 
   // 2. every open pull request into main has a row for its head commit: nobody asks, nobody is skipped
+  let sends = null;
   for (const p of pulls) {
     if (rows.some((r) => r.data.pr === p.number && r.data.sha === p.sha)) continue;
+    // tweaks he sent live with the switch: that flip was his approval of exactly this commit, he is not asked again
+    let sent = null;
+    if (io.sends && /^land\//.test(p.branch)) {
+      try { sends ??= await io.sends(); sent = sentLanding(p, sends, await io.github.files(p.number)); } catch (e) { io.log(`#${p.number}: the landing it may be could not be read, so it is asked like any build: ${plain(e?.message)}`); }
+    }
     const before = rows.filter((r) => r.data.pr === p.number).sort((a, b) => String(a.data.askedAt).localeCompare(String(b.data.askedAt)));
     const lastNo = [...before].reverse().find((r) => r.data.state === 'denied');
     const data = {
@@ -324,29 +378,57 @@ export async function gateTick(io) {
       ...(before.length ? { since: before.map(lineAt).sort()[0] } : {}),
       title: plain(p.title, 160), url: `https://github.com/${io.slug}/pull/${p.number}`,
       ...(lastNo ? { after: plain(lastNo.data.note, 300) || 'denied, no note' } : {}),
+      ...(sent ? {
+        state: 'approved', answeredAt: stamp(), send: 'tweaks', landing: sent.id, stage: 'sent', screens: true, ...(sent.ciAskedAt ? { ciAskedAt: sent.ciAskedAt } : {}),
+        changed: plain(`${sent.undo ? 'Taken back' : 'Sent live'} from the sandbox with the switch: ${sent.changes.join('; ') || sent.title}`, 900),
+        files: { count: sent.files.length, names: sent.files.slice(0, 25) },
+        look: 'He already saw these tweaks in the sandbox and sent exactly them: he is not asked again unless the code has to change to merge.',
+        note: 'Sent: CI is asked for on this commit; nothing merges until it is green',
+      } : {}),
     };
     const id = reviewId(p.number, p.sha);
-    try { await io.put(io.db, id, data); rows.push({ db: io.db, id, data }); did.push(`${id}: asked (#${p.number}, round ${data.round})`); } catch (e) { io.log(`${id}: could not be asked: ${plain(e?.message)}`); }
+    try { await io.put(io.db, id, data); rows.push({ db: io.db, id, data }); did.push(sent ? `${id}: sent live with the switch, not asked again (#${p.number}, landing ${sent.id})` : `${id}: asked (#${p.number}, round ${data.round})`); } catch (e) { io.log(`${id}: could not be asked: ${plain(e?.message)}`); }
   }
 
-  // 3. approved and told to GitHub: merge that exact commit, once everything else GitHub requires is green
-  for (const r of rows.filter((x) => x.data.state === 'merging')) {
-    if (io.merge === false) continue; // the queue merges; pass 1 sees it merged
+  // 3a. a send he took back before it was live: that commit can no longer merge
+  for (const r of rows.filter((x) => (x.data.state === 'approved' || x.data.state === 'merging') && x.data.back)) {
+    const note = 'taken back by Brett before it was live';
     try {
-      const m = await io.github.merge(r.data.pr, r.data.sha);
-      if (m.merged) { await mark(r, { state: 'merged', mergedSha: SHA_RE.test(m.sha ?? '') ? m.sha : '', doneAt: stamp(), note: '' }); did.push(`${r.id}: merged (#${r.data.pr})`); }
+      await send(r, 'denied', note);
+      await io.github.comment(r.data.pr, `**Taken back in the sandbox** (commit \`${r.data.sha.slice(0, 12)}\`): Brett sent it live and took it back before it merged. This commit does not merge. A new commit on this branch goes back to the sandbox and is asked again.`).catch(() => {});
+      await mark(r, { state: 'denied', told: true, stage: 'failed', note: `Failed: ${note}`, doneAt: stamp() }); did.push(`${r.id}: taken back before it merged (#${r.data.pr})`);
+    } catch (e) { io.log(`${r.id}: taking it back could not be sent: ${plain(e?.message)}`); }
+  }
+
+  // 3. sent live and told to GitHub: CI runs now (never before he sent it), and that exact commit merges once it is
+  //    green and everything else GitHub requires is too
+  for (const r of rows.filter((x) => x.data.state === 'merging')) {
+    const d = r.data;
+    try {
+      const ci = ciOf(await io.github.checks(d.sha), io.required ?? []);
+      if (ci.state === 'red') { await tell(r, 'failed', `Failed: CI failed on this commit (${ci.failed.join(', ')}). It did not merge; a fix is a new commit, which comes back to the sandbox`); continue; }
+      if (ci.state === 'none') {
+        if (!d.ciAskedAt) { await io.github.startCi(d.branch); await mark(r, { ciAskedAt: stamp(), stage: 'sent', note: 'Sent: CI was started on this commit; nothing merges until it is green' }); did.push(`${r.id}: sent live, CI started (#${d.pr})`); }
+        else if (io.now() - Date.parse(d.ciAskedAt) > GATE_STUCK_MS) await tell(r, 'failed', 'Failed: CI was started on this commit and never reported. Start it again on the branch, or push a new commit');
+        continue;
+      }
+      if (ci.state === 'running') { await tell(r, 'testing', 'Testing: CI is running on this commit; it goes live when CI is green'); continue; }
+      if (io.merge === false) { await tell(r, 'testing', 'Testing: CI is green; the merge queue merges it'); continue; } // the queue merges; pass 1 sees it merged
+      const m = await io.github.merge(d.pr, d.sha);
+      if (m.merged) { await mark(r, { state: 'merged', mergedSha: SHA_RE.test(m.sha ?? '') ? m.sha : '', doneAt: stamp(), stage: 'live', note: 'Live: merged into main; the live console picks it up within minutes' }); did.push(`${r.id}: merged (#${d.pr})`); }
       else {
-        // main moved on after he approved: the code has to change to merge, so it goes back to the sandbox
+        // main moved on after he sent it: the code has to change to merge, so it goes back to the sandbox
         const moved = await pullMain(r).catch(() => ({ behind: false }));
-        if (moved.behind && moved.ok) { await say(r, 'approved, but main moved on before it merged: main was pulled into the branch and the new commit comes back to the sandbox'); did.push(`${r.id}: main pulled in after the approval (#${r.data.pr})`); }
-        else await say(r, `approved; not merged yet: ${moved.behind ? `main moved on and cannot be pulled into the branch (${moved.why || 'a conflict'})` : plain(m.why, 160) || 'GitHub is still waiting on its other checks'}`);
+        if (moved.behind && moved.ok) { await tell(r, 'failed', 'Failed: main moved on before it merged. Main was pulled into the branch and the new commit comes back to the sandbox'); did.push(`${r.id}: main pulled in after the approval (#${d.pr})`); }
+        else if (moved.behind) await tell(r, 'failed', `Failed: main moved on and cannot be pulled into the branch (${moved.why || 'a conflict'})`);
+        else await tell(r, 'testing', `Testing: CI is green; not merged yet: ${plain(m.why, 160) || 'GitHub is still waiting on its other checks'}`);
       }
     } catch (e) { io.log(`${r.id}: the merge could not be tried: ${plain(e?.message)}`); }
   }
 
   // 4. his answers: sign them and send them to GitHub
   for (const r of rows.filter((x) => x.data.state === 'approved')) {
-    try { await send(r, 'approved'); await mark(r, { state: 'merging', at: stamp() }); did.push(`${r.id}: approved, sent to GitHub (#${r.data.pr})`); } catch (e) { io.log(`${r.id}: the approval could not be sent: ${plain(e?.message)}`); }
+    try { await send(r, 'approved'); await mark(r, { state: 'merging', at: stamp(), stage: 'sent', note: 'Sent: CI is asked for on this commit; nothing merges until it is green' }); did.push(`${r.id}: approved, sent to GitHub (#${r.data.pr})`); } catch (e) { io.log(`${r.id}: the approval could not be sent: ${plain(e?.message)}`); }
   }
   for (const r of rows.filter((x) => x.data.state === 'denied' && !x.data.told)) {
     const note = plain(r.data.note, 300);
@@ -357,9 +439,9 @@ export async function gateTick(io) {
     } catch (e) { io.log(`${r.id}: the denial could not be sent: ${plain(e?.message)}`); }
   }
 
-  // 5. the sandbox is one place: when nothing is in it waiting for him, and no approved build is still on its way
-  //    into main, the first build in the line that is ready goes in (main pulled in, CI green)
-  const fresh = (r) => io.now() - Date.parse(r.data.at || '') < GATE_MERGE_WAIT_MS;
+  // 5. the sandbox is one place: when nothing is in it waiting for him, and no build he sent live is still on its way
+  //    into main, the first build in the line goes in (main pulled in; no CI: that runs when he sends it live)
+  const fresh = (r) => r.data.stage !== 'failed' && io.now() - Date.parse(r.data.at || '') < GATE_MERGE_WAIT_MS;
   if (!rows.some((x) => x.data.state === 'showing' || x.data.state === 'building' || (x.data.state === 'merging' && fresh(x)))) {
     const line = rows.filter((x) => x.data.state === 'asked').sort((a, b) => lineAt(a).localeCompare(lineAt(b)) || a.id.localeCompare(b.id));
     for (const next of line.slice(0, GATE_LOOK)) {
@@ -372,17 +454,12 @@ export async function gateTick(io) {
       try {
         const checks = await io.github.checks(d.sha).catch(() => []);
         const ci = ciOf(checks, io.required ?? []);
-        // red CI and a conflict with main do not hold the line up: the next build is looked at
-        if (ci.state === 'red') { await say(next, `CI failed on this commit (${ci.failed.join(', ')}): it is shown once CI is green`); continue; }
+        // CI that already ran red, and a conflict with main, do not hold the line up: the next build is looked at
+        if (ci.state === 'red') { await say(next, `CI failed on this commit (${ci.failed.join(', ')}): it could not merge as it is, so it is not shown; a fix is a new commit`); continue; }
         const moved = await pullMain(next);
         if (moved.behind && !moved.ok) { await fail(plain(`main cannot be pulled into the branch (${moved.why || 'a conflict'})`, 100)); continue; }
         if (moved.behind) { await say(next, 'main moved on: main was pulled into the branch, and the new commit is asked in its place'); did.push(`${next.id}: main pulled into the branch (#${d.pr})`); break; }
-        if (ci.state === 'none') {
-          if (!d.ciAskedAt) { await io.github.startCi(d.branch); await mark(next, { ciAskedAt: stamp(), note: 'CI was started on this commit: it is shown once CI is green' }); did.push(`${next.id}: CI started (#${d.pr})`); break; }
-          if (io.now() - Date.parse(d.ciAskedAt) > GATE_STUCK_MS) { await say(next, 'CI was started on this commit and never reported: start it again on the branch, or push a new commit'); continue; }
-          break;
-        }
-        if (ci.state === 'running') { await say(next, 'CI is running on this commit: it is shown once CI is green'); break; }
+        // nothing is tested here: work that stays in the sandbox runs no CI
         await mark(next, { state: 'building', at: stamp() });
         const put = await io.sandbox(d.branch, d.sha);
         if (put.moved) { await mark(next, { state: 'asked', note: 'the branch moved while it was being put in the sandbox' }); did.push(`${next.id}: not shown (the branch moved)`); break; }
@@ -465,6 +542,20 @@ function realIo(env) {
       psql(db, `UPDATE amberx_rows SET data = data || ${quoted(patch)}, updated_at = now() WHERE ${where(id)} AND data->>'state' = '${from}';\n`);
     },
     async drop(db, id) { rowOk(db, id); psql(db, `DELETE FROM amberx_rows WHERE ${where(id)};\n`); },
+    // the landings of the sandbox's own database that are in CI: tweaks he may have sent live with the switch
+    async sends() {
+      const out = [];
+      for (const db of dbs) {
+        let text = '';
+        try { text = psql(db, `SELECT owner, id, data::text FROM amberx_rows WHERE tbl = '${LAND_TABLE}' AND owner LIKE 'apps/%' AND data->>'state' = 'ci' ORDER BY id;\n`); } catch { continue; }
+        for (const line of text.split('\n')) {
+          const [owner, id, ...rest] = line.split('\t');
+          if (!owner || !id) continue;
+          try { out.push({ db, owner, id, data: JSON.parse(rest.join('\t')) }); } catch { /* not JSON: not a landing */ }
+        }
+      }
+      return out;
+    },
     // the build's own branch, in the sandbox: the live checkout fetches it (read only otherwise), then the sandbox's
     // own installer makes the test copy again from it, under the sandbox tick's lock so the two never overlap
     async sandbox(branch, sha) {
@@ -602,7 +693,7 @@ async function main() {
     io.log(reach.ok ? `the sandbox answers with a valid certificate (${SANDBOX_URL}, ${reach.status})` : `the sandbox does NOT answer (${SANDBOX_URL}): ${reach.why}`);
     await protect(io, { make: false });
     if (!rows.length) io.log('no build is waiting');
-    for (const r of rows) io.log(`${r.id} (${r.db}): #${r.data.pr} ${plain(r.data.branch, 100)}, ${r.data.state}${r.data.note ? `, ${plain(r.data.note)}` : ''}`);
+    for (const r of rows) io.log(`${r.id} (${r.db}): #${r.data.pr} ${plain(r.data.branch, 100)}, ${r.data.state}${GATE_STAGES.includes(r.data.stage) ? ` (${r.data.stage})` : ''}${r.data.note ? `, ${plain(r.data.note)}` : ''}`);
     return;
   }
   if (!keyOk) { io.log(`no key, or not the one in deploy/sandbox-gate.mjs (${io.keyFile}): run --install`); process.exit(1); }

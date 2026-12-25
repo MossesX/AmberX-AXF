@@ -12,14 +12,25 @@
  * to (asset@1 documents under `apps/devconsole/assets/<type>/<id>.json`): what each holds on main now, and after.
  *
  * What the tick does with the oldest row asked:
- *   1. checks it again, as if nobody had (`checkLanding`): only those paths, only assets of those four types, each
+ *   1. checks it again, as if nobody had (`checkLanding`): only those paths, only assets of those types (an app's
+ *      layout, menus and containers, and the skin picked in the skin preview), each
  *      written exactly as a landing writes it. Anything else is `failed` and nothing is touched
  *   2. in its own clone ($LAND_HOME/repo, never the live checkout), makes branch `land/<app>-<id>` from a fresh main,
  *      and stops if main no longer holds what the console thought (`was`): somebody else landed in between
  *   3. writes the files, commits, pushes the branch and opens a pull request; the row becomes `ci` with its number
  * It never merges. CI runs on the pull request like on any other (every landed asset is validated there:
- * `framework/core/amberx-edit-land.test.ts`), and the repo's merge queue merges it only when CI passed. A later pass
- * sees the pull request merged (`merged`, with the commit) or closed (`failed`).
+ * `framework/core/amberx-edit-land.test.ts`), and it merges only when CI passed. A later pass sees the pull request
+ * merged (`merged`, with the commit) or closed (`failed`).
+ *
+ * Send it live (the sandbox's one switch): a landing that carries `send.live` was sent by Brett with the switch, and
+ * that flip was his approval of exactly those tweaks. Nothing ran CI while they stayed in the sandbox; CI is started
+ * here, when the branch is pushed. The row gets `head` (the commit this tick pushed) and `ciAskedAt`: the sandbox
+ * gate (`deploy/sandbox-gate.mjs`) lets that exact commit through without asking him again, and merges it when CI is
+ * green. If the code has to change to merge, the new commit is not `head`: it is shown in the sandbox and asked.
+ *
+ * Take it back: a landing with `undo` puts the files of an earlier one back (the same checks, the same way in). A
+ * landing in CI that carries `back` is taken back before it is live: its pull request is closed and the row becomes
+ * `cancelled`. If it merged first, the row says `merged` and the console asks for the undo instead.
  *
  * GitHub is reached with the token broker (`framework/cli/github-token.mjs`): no token is kept, printed or put on a
  * command line here. The test copy the sandbox runs off still never pushes: this clone is the tick's own.
@@ -39,7 +50,7 @@ export const LAND_FRAME = 'amberx-edit-landing@1';
 export const LAND_TABLE = 'landings';
 /** The one folder a landing may write, and the asset types (its sub-folders). Same as `LANDED_DIR` / `LAND_TYPES`. */
 export const LAND_DIR = 'apps/devconsole/assets';
-export const LAND_TYPES = Object.freeze(['layout', 'app-menu', 'nav-menu', 'container']);
+export const LAND_TYPES = Object.freeze(['layout', 'app-menu', 'nav-menu', 'container', 'skin']);
 export const LAND_MAX_FILES = 50;
 export const LAND_MAX_FILE_BYTES = 64 * 1024;
 /** A landing left `running` this long was cut off half way (a reboot): it is failed, and can be picked again. */
@@ -94,13 +105,18 @@ export function landWords(row) {
   const app = plain(row.appLabel || row.app, 64);
   const changes = (Array.isArray(row.changes) ? row.changes : []).slice(0, 200).map((c) => plain(c?.summary, 160)).filter(Boolean);
   const n = changes.length;
-  const title = `${app}: land ${n} edit-mode ${n === 1 ? 'tweak' : 'tweaks'}`;
+  const undo = typeof row.undo === 'string' && ID_RE.test(row.undo);
+  const title = `${app}: ${undo ? 'take back' : 'land'} ${n} edit-mode ${n === 1 ? 'tweak' : 'tweaks'}`;
   const list = changes.map((c) => `- ${c}`).join('\n');
   const from = plain(row.from, 100);
+  const how = undo ? `Taken back with the switch${from ? ` on ${from}` : ''}: the files go back to what they held before landing ${row.undo}` : `Picked in the selection matrix${from ? ` on ${from}` : ''}`;
+  const sent = row.send?.live === true
+    ? `\n\nBrett ${undo ? 'took these back' : 'sent these live'} with the sandbox's switch: that flip was his approval of exactly this commit, so the sandbox gate does not ask him again. CI was started when he flipped it; nothing merges until it is green. If the code has to change to merge, the new commit goes back to the sandbox and is asked.`
+    : '';
   return {
     title,
-    message: `${title}\n\nPicked in the selection matrix${from ? ` on ${from}` : ''} (amberx-edit-landing@1, landing ${row.id}).\nOnly these tweaks are in it:\n\n${list}\n`,
-    body: `Edit-mode tweaks of **${app}** picked in the selection matrix${from ? ` on \`${from}\`` : ''} (amberx-edit-landing@1, landing \`${row.id}\`). Only these are in it:\n\n${list}\n\nThe files are asset@1 documents under \`${LAND_DIR}\`: how the app ships once this is merged. CI validates each one (\`framework/core/amberx-edit-land.test.ts\`); it merges through the merge queue when CI passed, never before.\n`,
+    message: `${title}\n\n${how} (amberx-edit-landing@1, landing ${row.id}).\n${undo ? 'These tweaks are taken back' : 'Only these tweaks are in it'}:\n\n${list}\n`,
+    body: `Edit-mode tweaks of **${app}**. ${how.replace(row.id, `\`${row.id}\``)} (amberx-edit-landing@1, landing \`${row.id}\`). ${undo ? 'These are taken back' : 'Only these are in it'}:\n\n${list}\n\nThe files are asset@1 documents under \`${LAND_DIR}\`: how the app ships once this is merged. CI validates each one (\`framework/core/amberx-edit-land.test.ts\`); it merges when CI passed, never before.${sent}\n`,
   };
 }
 
@@ -122,9 +138,15 @@ export async function landTick(io) {
         if (io.now() - Date.parse(d.at || d.askedAt || '') > LAND_STUCK_MS) { await io.mark(r.db, r.owner, r.id, { state: 'failed', note: 'the landing was cut off half way; pick the changes again', doneAt: stamp() }); did.push(`${r.id}: failed (stuck)`); }
         continue;
       }
+      if (!Number.isInteger(d.pr) && d.back) { await io.mark(r.db, r.owner, r.id, { state: 'cancelled', note: 'taken back before it was live', doneAt: stamp() }); did.push(`${r.id}: taken back`); continue; }
       if (!Number.isInteger(d.pr)) { await io.mark(r.db, r.owner, r.id, { state: 'failed', note: 'no pull request was recorded', doneAt: stamp() }); did.push(`${r.id}: failed (no pull request)`); continue; }
       const pr = await io.github.pull(d.pr);
       if (pr.merged) { await io.mark(r.db, r.owner, r.id, { state: 'merged', sha: /^[0-9a-f]{40}$/.test(pr.sha ?? '') ? pr.sha : '', doneAt: stamp() }); did.push(`${r.id}: merged (#${d.pr})`); }
+      else if (d.back) {
+        // taken back before it was live: the pull request is closed, so that commit never merges
+        if (pr.state !== 'closed') await io.github.close(d.pr, `Taken back in the Dev Console before it was live (landing \`${r.id}\`). Nothing of it merges.`);
+        await io.mark(r.db, r.owner, r.id, { state: 'cancelled', note: 'taken back before it was live', doneAt: stamp() }); did.push(`${r.id}: taken back (#${d.pr} closed)`);
+      }
       else if (pr.state === 'closed') { await io.mark(r.db, r.owner, r.id, { state: 'failed', note: `pull request #${d.pr} was closed without merging`, doneAt: stamp() }); did.push(`${r.id}: failed (#${d.pr} closed)`); }
     } catch (e) { io.log(`${r.id}: could not be followed: ${plain(e?.message)}`); }
   }
@@ -138,6 +160,7 @@ export async function landTick(io) {
   await io.mark(next.db, next.owner, next.id, { state: 'running', at: stamp() });
   const branch = landBranch(next.data.app, next.id);
   const words = landWords(next.data);
+  let head = '';
   try {
     io.git(['fetch', '--quiet', '--no-tags', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
     io.git(['checkout', '--quiet', '--force', '-B', branch, 'refs/remotes/origin/main']);
@@ -156,12 +179,16 @@ export async function landTick(io) {
     io.git(['add', '-A', '--', ...checked.files.map((f) => f.path)]);
     io.git(['-c', 'user.name=AmberX Dev Console', '-c', 'user.email=amberx-devconsole@users.noreply.github.com', 'commit', '--quiet', '-m', words.message]);
     io.git(['push', '--quiet', '--force', 'origin', `refs/heads/${branch}:refs/heads/${branch}`]);
+    // the commit that was pushed: the only one the sandbox gate lets through on his flip of the switch
+    head = String(io.git(['rev-parse', 'HEAD']) ?? '').trim();
   } catch (e) { return fail(`the branch could not be made or pushed: ${plain(e?.message, 120)}`); }
   let pr;
   try { pr = await io.github.open({ head: branch, title: words.title, body: words.body }); } catch (e) { return fail(`the pull request could not be opened: ${plain(e?.message, 120)}`); }
-  await io.mark(next.db, next.owner, next.id, { state: 'ci', branch, pr: pr.number, url: pr.url, at: stamp() });
-  // a push with the app's token may start no pull_request run: ask for CI once on the branch
-  try { await io.github.dispatch(branch); } catch (e) { io.log(`${next.id}: CI was not asked for by hand: ${plain(e?.message)}`); }
+  // CI runs now, not before: a push with the app's token may start no pull_request run, so it is asked for once on
+  // the branch (the gate starts it itself if this did not work)
+  let ciAskedAt = '';
+  try { await io.github.dispatch(branch); ciAskedAt = stamp(); } catch (e) { io.log(`${next.id}: CI was not asked for by hand: ${plain(e?.message)}`); }
+  await io.mark(next.db, next.owner, next.id, { state: 'ci', branch, pr: pr.number, url: pr.url, at: stamp(), ...(/^[0-9a-f]{40}$/.test(head) ? { head } : {}), ...(ciAskedAt ? { ciAskedAt } : {}) });
   did.push(`${next.id}: in CI (#${pr.number}, ${checked.files.length} file(s))`);
   return did;
 }
@@ -228,6 +255,12 @@ function realIo(env) {
         return { number: p.number, url: p.html_url };
       },
       async dispatch(ref) { await api('POST', '/actions/workflows/android.yml/dispatches', { ref }); },
+      // a landing taken back before it was live: say why on the pull request, then close it
+      async close(n, why) {
+        if (!Number.isInteger(n)) throw new Error('not a pull request');
+        try { await api('POST', `/issues/${n}/comments`, { body: why }); } catch { /* the close is what counts */ }
+        await api('PATCH', `/pulls/${n}`, { state: 'closed' });
+      },
     },
   };
 }

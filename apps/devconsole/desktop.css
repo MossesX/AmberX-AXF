@@ -228,6 +228,10 @@
 :where([data-fx-narrow]) .amberx-winbtns .fx-iconbtn { width: var(--amberx-tap); height: var(--amberx-tap); }
 :where([data-fx-narrow]) .amberx-winbtns .fx-icon { width: 50%; height: 50%; }
 
+/* The corner of the skin preview (Use, Back to desktop): both stay on screen at any width. On a screen too narrow
+   for the two side by side they wrap, right-aligned, instead of hanging off the edge. Layout only. */
+[data-axf-toolbar="skin-preview-back"] { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; box-sizing: border-box; }
+
 @media (pointer: coarse) {
   .amberx-lights, .amberx-winbtns { gap: 0; }
   .amberx-lights .amberx-light[data-fx-row] {

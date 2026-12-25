@@ -18,6 +18,8 @@
  *   - what merged is not the exact commit he approved (the merge's second parent and its whole tree), or the live
  *     checkout does not run that commit's code afterwards
  *   - anything he did not approve is ever merged
+ *   - CI is started on a build before he sends it live, is not started once when he does, or the build merges before
+ *     CI is green on the commit he sent
  */
 import { GATE_CONTEXT, REVIEW_FRAME, gateTick, newGateKey, recordAnswer, signAnswer } from './sandbox-gate.mjs';
 import { REQUIRED_CHECKS, ruleset } from './branch-protection.mjs';
@@ -289,18 +291,22 @@ async function main() {
     check('the commit he would have been asked about was never put in front of him', (await rowOf(B, b2)).state === 'asked' && sandboxSha() === a2 && gh.statusOf(b2, GATE_CONTEXT) === 'missing');
     await blocked('the updated commit before CI ran on it', B, b3, /is expected/);
     await tick();
-    check('the updated commit is a new row that keeps its place in the line, and CI is started on it once', (await rowOf(B, b2)).state === 'closed' && (await rowOf(B, b3))?.state === 'asked' && (await rowOf(B, b3)).round === 3 && (await rowOf(B, b3)).since === (await rowOf(B, b1)).askedAt && gh.ciStarted.join() === 'claude/quiet-build', JSON.stringify(await rowOf(B, b3)));
-    await blocked('the updated commit, CI green, before he saw it', B, b3, /Sandbox approval \(Brett\)" is expected/);
-    await tick();
     const b3row = await rowOf(B, b3);
-    check('CI green and up to date with main: it is in the sandbox and he is asked (round 3)', b3row?.state === 'showing' && b3row.round === 3 && sandboxSha() === b3 && gh.ciStarted.length === 1, JSON.stringify(b3row));
-    await blocked('the build with nothing on screen while it waits on Brett again', B, b3, /Sandbox approval \(Brett\)" is pending/);
+    check('the updated commit is a new row that keeps its place in the line', (await rowOf(B, b2)).state === 'closed' && b3row?.round === 3 && b3row.since === (await rowOf(B, b1)).askedAt, JSON.stringify(b3row));
+    check('no CI is started or waited for: up to date with main, it is in the sandbox and he is asked (round 3)', b3row?.state === 'showing' && sandboxSha() === b3 && gh.ciStarted.length === 0 && /CI has not run on this commit/.test(b3row.proof), JSON.stringify(b3row));
+    await blocked('the build with nothing on screen while it waits on Brett again', B, b3, /is expected/);
     for (let i = 0; i < 3; i++) await tick();
     check('and is not merged until he approves it', !gh.merged.some((m) => m.n === B) && headOf('main') === mainOf.now);
     const lookedAtTool = runTool(SANDBOX);
     const yesB3 = await tap('sandbox.approve');
     check('by tap: Brett approves the updated commit', yesB3.ok && (await rowOf(B, b3)).state === 'approved', JSON.stringify(yesB3));
+    check('work that stayed in the sandbox ran no CI', gh.ciStarted.length === 0);
+    await tick();
+    await blocked('the commit he sent live, before CI ran on it', B, b3, /is expected/);
+    await tick();
+    check('CI is started when he sends it live, once, on that branch', gh.ciStarted.join() === 'claude/quiet-build' && (await rowOf(B, b3)).state === 'merging' && (await rowOf(B, b3)).stage === 'sent', JSON.stringify(await rowOf(B, b3)));
     await tick(); await tick();
+    check('CI is not started twice, and the row says it is live', gh.ciStarted.length === 1 && (await rowOf(B, b3)).stage === 'live');
     const mergedB = gh.merged.find((m) => m.n === B);
     const mainAfterA = mainOf.now;
     mainOf.now = headOf('main');

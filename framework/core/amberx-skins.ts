@@ -17,7 +17,15 @@
  *                       (skin-layout@1: its `arrange` names their refs in the map of maps). `screen.arrange` gives both
  *                       sides of the skin tried on, so a port lays them out from data, never from code
  *   Use this skin       picks it: the shell-wide skin in axHub's appearance@1 document (one row in Postgres, the
- *                       shell's part of the store). Back to the default takes the pick away again
+ *                       shell's part of the store). Back to the default takes the pick away again. What is picked is
+ *                       what is on screen: the skin on the side it is shown in (Light or Dark pins that side; Device
+ *                       follows the device), so the desktop looks the same after the preview is closed. `screen.pick`
+ *                       is the same press for a port to draw beside Back to desktop, where it stays on screen: on a
+ *                       phone the bar is wider than the screen, and a skin left without Use is not kept
+ *   the log             every pick is logged as its own row (`amberx-skin-pick@1`, the shell's `skin-picks` table in
+ *                       Postgres), like an edit-mode tweak: the selection matrix (amberx-edit-landing@1) lists it with
+ *                       a checkbox and lands it as a skin asset (`skinPickAsset`). A host whose image ships a landed
+ *                       pick wears it from its first start (`adopt`): once, so a later pick made there stays
  *
  * The screen is data (`SkinPreviewView`) a port draws; everything on it is a command of the shell (`amberx.skins.*`)
  * with an address and spoken phrases, so it works by voice, REST and MCP the way it works by a tap. Which skin is
@@ -32,6 +40,7 @@ import { PRESET_SKINS } from './amberx-settings';
 import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec, type ShellContext, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import { APPEARANCE_FRAME, mergeAppearance, normalizeAppearance } from './engines/appearance';
 import { CONSOLE_ASSET_REFS, type SettingsLayout } from './engines/console-assets.mjs';
+import { validateAsset } from './validate';
 // @ts-ignore: a plain .mjs engine with no type declarations yet (its results are typed here: SkinArrangement)
 import { skinArrangeErrors, skinArrangement, skinSettingsArrangement } from './engines/skin-assets.mjs';
 
@@ -43,6 +52,20 @@ export const SKIN_COMMANDS = Object.freeze({
 } as const);
 /** The event told when a skin is picked or the pick is taken away (`amberx.skin.picked`: `{ skin }`, null = the default). */
 export const SKIN_PICKED_EVENT = 'skin.picked';
+/** A logged pick (a row of the shell's own, in Postgres on axHub), and the table the picks are logged in. */
+export const SKIN_PICK_FRAME = 'amberx-skin-pick@1';
+export const SKIN_PICKS_TABLE = 'skin-picks';
+const PICKS_PREFIX = `tables/${SKIN_PICKS_TABLE}/`;
+export const skinPickPath = (id: string) => `${PICKS_PREFIX}${id}.json`;
+/** A pick's id: the time it was made to the millisecond, then a count; it sorts with the ids of edit-mode tweaks. */
+export const SKIN_PICK_ID_RE = /^[0-9]{14}-[0-9]{4}$/;
+/** How many picks the log keeps (the oldest go), and how many are read at most. */
+export const SKIN_PICKS_MAX = 200;
+export const SKIN_PICKS_LIMIT = 50;
+/** Where the shell keeps which landed pick it has taken on (its own part of the store): each landed pick is adopted once. */
+export const SKIN_LANDED_DOC = 'skin-landed.json';
+/** The asset a landed pick of an app's matrix is: `skin/default-<app id>-skin.json`. */
+export const skinLandId = (appId: string) => `default-${appId}-skin`;
 /** The sides a skin can be looked at in: follow the device, or one of its two colour themes. */
 export const SKIN_PREVIEW_SCHEMES: ReadonlyArray<{ id: LookMode; label: string; hint: string }> = Object.freeze([
   { id: 'system', label: 'Device', hint: 'Light or dark, whichever the device is in' },
@@ -192,6 +215,78 @@ export function skinScreenArrangement(maps: SkinMaps, skin: { data?: Record<stri
   };
 }
 
+/** One logged pick: the skin picked and the side it was picked on, or `skin: null` for back to the default. */
+export interface SkinPick {
+  $axf: typeof SKIN_PICK_FRAME;
+  /** sorts in the order the picks were made */
+  id: string;
+  /** when, ISO 8601 (UTC) */
+  at: string;
+  skin: string | null;
+  /** the skin's name ('' for back to the default) */
+  name: string;
+  /** `system` follows the device; `light` or `dark` pins that side */
+  side: LookMode;
+  by: string;
+  /** in plain words: "Picked the Coral skin, dark side" */
+  summary: string;
+}
+/** A landed pick as the file it is in the repo: the preset skin whole, and the pick it came from. */
+export interface SkinLandAsset { $axf: 'asset@1'; type: 'skin'; id: string; name: string; version: string; description: string; tags: string[]; data: Record<string, unknown> }
+
+const isSide = (v: unknown): v is LookMode => v === 'system' || v === 'light' || v === 'dark';
+
+/** A saved row read back as a pick, or null when it is not one. */
+export function skinPickOf(raw: unknown): SkinPick | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  if (r.$axf !== SKIN_PICK_FRAME || typeof r.id !== 'string' || !SKIN_PICK_ID_RE.test(r.id) || typeof r.at !== 'string') return null;
+  if (r.skin !== null && (typeof r.skin !== 'string' || !/^[a-z0-9][a-z0-9-]{1,47}$/.test(r.skin))) return null;
+  return {
+    $axf: SKIN_PICK_FRAME, id: r.id, at: r.at, skin: r.skin as string | null, name: typeof r.name === 'string' ? r.name : '', side: isSide(r.side) ? r.side : 'system',
+    by: typeof r.by === 'string' ? r.by : '', summary: typeof r.summary === 'string' ? r.summary : '',
+  };
+}
+
+/**
+ * What landing a pick comes to for an app: a skin asset (`default-<app id>-skin`) holding the picked preset whole, as
+ * the host ships it, and the pick itself (`data.pick`). Null for back to the default, or a skin the host does not
+ * ship whole or the framework's validator does not pass. Pure: the same pick always gives the same file.
+ */
+export function skinPickAsset(assets: LookAssets, app: { id: string; label: string }, pick: SkinPick): SkinLandAsset | null {
+  if (!pick.skin || !skinShips(assets, pick.skin)) return null;
+  const preset = assets('skin', pick.skin)!;
+  const name = preset.name ?? pick.skin;
+  const asset: SkinLandAsset = {
+    $axf: 'asset@1', type: 'skin', id: skinLandId(app.id), name: `${app.label}: ${name} skin`.slice(0, 80), version: '1.0.0',
+    description: `The skin picked in the skin preview and landed from the selection matrix: ${name}${pick.side === 'system' ? ', following the device' : `, its ${pick.side} side`}.`,
+    tags: ['amberx-edit', 'skin-pick'],
+    data: { ...preset.data, pick: { $axf: SKIN_PICK_FRAME, id: pick.id, at: pick.at, skin: pick.skin, side: pick.side } },
+  };
+  return validateAsset(asset as never).ok ? asset : null;
+}
+
+/** The pick a landed skin asset holds, or null when it is not one a landing wrote. */
+export function landedPickOf(asset: unknown): { pick: SkinPick; asset: SkinLandAsset } | null {
+  if (!asset || typeof asset !== 'object' || Array.isArray(asset)) return null;
+  const a = asset as Record<string, unknown>;
+  if (a.$axf !== 'asset@1' || a.type !== 'skin' || typeof a.id !== 'string' || !/^default-[a-z0-9]+(?:-[a-z0-9]+)*-skin$/.test(a.id)) return null;
+  const data = a.data as Record<string, unknown> | undefined;
+  const p = data && typeof data === 'object' ? skinPickOf({ ...(data.pick as object), by: '', name: '', summary: '' }) : null;
+  if (!p || !p.skin || !validateAsset(a as never).ok) return null;
+  return { pick: p, asset: a as unknown as SkinLandAsset };
+}
+
+/** The latest pick among the landed assets an image ships (`<type>/<id>.json` documents, as they were read). */
+export function landedSkinPick(landed: unknown): { pick: SkinPick; asset: SkinLandAsset } | null {
+  let out: { pick: SkinPick; asset: SkinLandAsset } | null = null;
+  for (const a of Array.isArray(landed) ? landed : []) {
+    const hit = landedPickOf(a);
+    if (hit && (!out || hit.pick.id.localeCompare(out.pick.id) > 0)) out = hit;
+  }
+  return out;
+}
+
 /** Something on the preview that is pressed: the registered command it runs, and where it is addressed. */
 export interface SkinAction { id: string; label: string; hint?: string; command: string; args: Record<string, unknown>; address: string }
 export interface SkinOption extends SkinAction { on: boolean }
@@ -213,6 +308,11 @@ export interface SkinPreviewScreen {
   bar: { address: string; previous: SkinAction; next: SkinAction; use: SkinAction | null; reset: SkinAction | null; close: SkinAction };
   /** Back to desktop: drawn where it stays on screen while the preview is scrolled; closes it, the icons come back */
   back: SkinAction;
+  /**
+   * Use this skin, drawn beside Back to desktop where it stays on screen (the bar scrolls sideways on a phone): the
+   * same press as `bar.use`, at its own address. Null when the skin shown, on the side shown, is the one in force.
+   */
+  pick: SkinAction | null;
   /** what the specimens show, and which of them is open */
   samples: typeof SKIN_SAMPLES;
   tab: string;
@@ -235,7 +335,7 @@ export interface SkinPreviewView {
   /** the dock's Skins button */
   toggle: SkinOption;
   /** the skin in force when no preview is open: who named it, and whether it is a pick made here */
-  inForce: { id: string; name: string; source: 'axhub' | 'starter'; picked: boolean };
+  inForce: { id: string; name: string; source: 'axhub' | 'starter'; picked: boolean; /** the side it is pinned to, or `system`: it follows the device */ mode: LookMode };
   /** the preview itself, while it is open */
   screen: SkinPreviewScreen | null;
 }
@@ -248,6 +348,17 @@ export interface SkinPreview {
   trying(): { skin: string; mode: LookMode } | null;
   /** the dock button, the skin in force and, while it is open, the preview */
   view(): Promise<SkinPreviewView>;
+  /** the logged picks, latest first (`SKIN_PICKS_LIMIT` at most unless asked); none where there is no store */
+  picks(limit?: number): Promise<SkinPick[]>;
+  /** what landing a pick comes to for an app (`skinPickAsset` with this host's assets) */
+  landAsset(app: { id: string; label: string }, pick: SkinPick): SkinLandAsset | null;
+  /** the landed skin asset of an app that came with the image, as it was read; null when it ships none */
+  landed(appId: string): SkinLandAsset | null;
+  /**
+   * Wear the pick the image ships with (the latest landed one), once: true when it was taken on now. A pick that was
+   * made on this host, or was taken on before, changes nothing, so a later pick made here stays.
+   */
+  adopt(): Promise<boolean>;
   /** stop listening to the shell */
   dispose(): void;
 }
@@ -257,7 +368,11 @@ export interface SkinPreview {
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const command = (id: string) => `amberx.${id}`;
 
-export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; presets?: readonly string[]; store?: ShellStoreSource; now?: () => string; maps?: SkinMaps }): SkinPreview {
+export function createSkinPreview(o: {
+  shell: AmberxShell; assets?: LookAssets; presets?: readonly string[]; store?: ShellStoreSource; now?: () => string; maps?: SkinMaps;
+  /** the landed assets that came with the image (asset@1 documents, as they were read); none = it ships no landed pick */
+  landed?: () => unknown;
+}): SkinPreview {
   const { shell } = o;
   const { cleanPhrase } = shell.engines.get('console-control-voice');
   const now = o.now ?? (() => new Date().toISOString());
@@ -306,17 +421,87 @@ export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; 
   };
   /** The skin the shell wears when nothing is being tried on. */
   const inForce = async (): Promise<SkinPreviewView['inForce']> => {
-    if (!o.assets) return { id: '', name: '', source: 'starter', picked: false };
+    if (!o.assets) return { id: '', name: '', source: 'starter', picked: false, mode: 'system' };
     const doc = await appearance();
     const look = shellLook(o.assets, doc);
     const source = look.source === 'axhub' ? 'axhub' : 'starter';
-    return { id: look.skin.id, name: look.skin.name, source, picked: source === 'axhub' && normalizeAppearance(doc)?.skin?.id === look.skin.id };
+    return { id: look.skin.id, name: look.skin.name, source, picked: source === 'axhub' && normalizeAppearance(doc)?.skin?.id === look.skin.id, mode: look.mode };
   };
-  /** Write the shell-wide skin into axHub's document, or take it out; every other key of the document is kept. */
-  const pick = async (skinId: string | null, by: string): Promise<void> => {
+  /**
+   * Write the shell-wide skin into axHub's document, or take it out; every other key of the document is kept. A side
+   * (light or dark) is saved as that side's colour theme picked inside the skin, which pins the look to it: what was
+   * on screen when it was picked is what the shell wears afterwards.
+   */
+  const pick = async (skinId: string | null, side: LookMode, by: string): Promise<void> => {
     const s = store();
     const base = normalizeAppearance(await s.value(LOOK_DOC, null));
-    await s.set(LOOK_DOC, mergeAppearance(base ?? { $axf: APPEARANCE_FRAME }, { skin: skinId ? { id: skinId } : null }, by, now()));
+    const theme = skinId && o.assets && side !== 'system' ? shellLook(o.assets, null, skinId).themes[side] : '';
+    await s.set(LOOK_DOC, mergeAppearance(base ?? { $axf: APPEARANCE_FRAME }, { skin: skinId ? { id: skinId, ...(theme ? { colorTheme: theme } : {}) } : null }, by, now()));
+  };
+
+  /* ---------------- the log of picks (rows of the shell's own, on axHub) ---------------- */
+
+  type Listing = ShellStore & { list?: (opts?: { prefix?: string; after?: string }) => Promise<{ items: Array<{ path: string }>; next: string }> };
+  /** The path of every logged pick, oldest first; none where the store cannot list. */
+  const pickPaths = async (s: Listing): Promise<string[]> => {
+    if (typeof s.list !== 'function') return [];
+    const out: string[] = [];
+    let after = '';
+    for (;;) {
+      const page = await s.list({ prefix: PICKS_PREFIX, ...(after ? { after } : {}) });
+      for (const i of page.items) out.push(i.path);
+      if (!page.next || page.next === after) break;
+      after = page.next;
+    }
+    return out.sort();
+  };
+  let seq = 0;
+  /** Log a pick as its own row; the oldest rows past `SKIN_PICKS_MAX` go. A log that cannot be written does not undo the pick. */
+  const logPick = async (skinId: string | null, side: LookMode, by: string): Promise<SkinPick | null> => {
+    const at = now();
+    const ms = Date.parse(at);
+    seq = (seq + 1) % 10000;
+    const name = skinId ? nameOf(skinId) : '';
+    const row: SkinPick = {
+      $axf: SKIN_PICK_FRAME, id: `${String(Number.isFinite(ms) ? ms : 0).padStart(14, '0')}-${String(seq).padStart(4, '0')}`, at, skin: skinId, name, side: skinId ? side : 'system', by,
+      summary: skinId ? `Picked the ${name} skin${side === 'system' ? '' : `, ${side} side`}` : 'Went back to the default skin',
+    };
+    try {
+      const s = store() as Listing;
+      await s.set(skinPickPath(row.id), row);
+      const paths = await pickPaths(s);
+      for (const p of paths.slice(0, Math.max(0, paths.length - SKIN_PICKS_MAX))) await s.delete(p);
+      return row;
+    } catch { return null; }
+  };
+  const picks = async (limit: number = SKIN_PICKS_LIMIT): Promise<SkinPick[]> => {
+    try {
+      const s = store() as Listing;
+      const out: SkinPick[] = [];
+      for (const p of (await pickPaths(s)).reverse().slice(0, Math.max(0, Math.floor(limit)))) { const row = skinPickOf(await s.value(p, null)); if (row) out.push(row); }
+      return out;
+    } catch (e) {
+      if (unavailable(e)) return [];
+      throw e;
+    }
+  };
+
+  /* ---------------- the pick the image ships with (landed from a selection matrix) ---------------- */
+
+  let adopted = false;
+  const adopt = async (): Promise<boolean> => {
+    if (adopted) return false;
+    const hit = landedSkinPick(o.landed ? o.landed() : null);
+    if (!hit || !skins.some((x) => x.id === hit.pick.skin)) { adopted = true; return false; }
+    let s: ShellStore;
+    try { s = store(); } catch (e) { if (unavailable(e)) return false; throw e; }
+    const mark = await s.value(SKIN_LANDED_DOC, null);
+    // taken on before, or made on this very host (it was worn here already, and whatever was picked since stays)
+    const known = (isObj(mark) && mark.id === hit.pick.id) || skinPickOf(await s.value(skinPickPath(hit.pick.id), null)) !== null;
+    if (!known) await pick(hit.pick.skin, hit.pick.side, SKIN_PICK_FRAME);
+    if (!isObj(mark) || mark.id !== hit.pick.id) await s.set(SKIN_LANDED_DOC, { $axf: SKIN_PICK_FRAME, id: hit.pick.id, skin: hit.pick.skin, side: hit.pick.side, at: now() });
+    adopted = true;
+    return !known;
   };
 
   /* ---------------- the screen (pure, from what is open) ---------------- */
@@ -332,11 +517,14 @@ export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; 
     const at = skins.findIndex((s) => s.id === shown);
     const s = skins[at];
     if (!s) return null;
-    const isForce = force.id === s.id;
+    // in force = this skin on this side: the same skin on its other side can still be picked
+    const isForce = force.id === s.id && force.mode === scheme;
+    const sideSaid = scheme === 'system' ? '' : `, its ${scheme} side`;
+    const use = isForce ? null : action('use', scheme === 'system' ? `Use ${s.name}` : `Use ${s.name}, ${scheme}`, SKIN_COMMANDS.use, { skin: s.id, scheme }, `Pick ${s.name}${sideSaid}: the shell and every app that follows axHub wear it. Saved on axHub.`);
     return {
       address: SKIN_PREVIEW_ADDRESS,
       title: 'Skins',
-      hint: `Trying on ${s.name}: the whole page wears it until the preview is closed. ${force.name ? `In force: ${force.name}.` : ''}`.trim(),
+      hint: `Trying on ${s.name}: the whole page wears it until the preview is closed. ${isForce ? '' : 'It is kept only when Use is pressed. '}${force.name ? `In force: ${force.name}.` : ''}`.trim(),
       skin: { id: s.id, name: s.name, caption: s.caption, description: s.description, n: at + 1, of: skins.length, styleTheme: s.styleTheme, themes: { ...s.themes }, inForce: isForce },
       skins: skins.map((x) => ({
         id: x.id, label: x.name, caption: x.caption, hint: x.caption, on: x.id === s.id, inForce: force.id === x.id,
@@ -349,11 +537,13 @@ export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; 
         previous: action('previous', 'Previous', SKIN_COMMANDS.previous, {}, 'The skin before this one'),
         next: action('next', 'Next', SKIN_COMMANDS.next, {}, 'The skin after this one'),
         // one or the other: the skin shown is picked, or it already is the one in force
-        use: isForce ? null : action('use', `Use ${s.name}`, SKIN_COMMANDS.use, { skin: s.id }, `Pick ${s.name}: the shell and every app that follows axHub wear it. Saved on axHub.`),
+        use,
         reset: force.picked ? action('reset', 'Back to the default', SKIN_COMMANDS.reset, {}, 'Take the pick away: the shell wears its default skin again.') : null,
         close: action('close', 'Close', SKIN_COMMANDS.close, {}, 'Close the preview: the page wears the look in force again.'),
       },
       back: { id: 'desktop', label: 'Back to desktop', hint: 'Close the skin preview: the desktop and its icons come back.', command: 'amberx.desktop', args: {}, address: skinButtonAddress('desktop') },
+      // the name alone: beside Back to desktop there is room for no more on a phone, and the side is what is on screen
+      pick: use ? { ...use, id: 'pick', label: `Use ${s.name}`, address: skinButtonAddress('pick') } : null,
       samples: SKIN_SAMPLES,
       tab,
       tabs: SKIN_SAMPLES.tabs.items.map((t) => ({ id: t.id, label: t.label, on: t.id === tab, command: command(SKIN_COMMANDS.tab), args: { tab: t.id }, address: skinSampleAddress('tab', t.id) })),
@@ -369,6 +559,8 @@ export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; 
   };
 
   const view = async (): Promise<SkinPreviewView> => {
+    // a landed pick the image ships that could not be taken on at the start (the store was away) is taken on now
+    if (!adopted) { try { await adopt(); } catch { /* asked again on the next view */ } }
     // signed out the shell shows nothing; then nothing is tried on either
     if (open && shell.auth && !(await shell.auth.check()).signedIn) closeAll();
     const force = await inForce();
@@ -404,7 +596,16 @@ export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; 
   };
   const answer = async (said: string) => ({ ...(await view()), said });
   /** Open the preview where it can be seen: it is drawn on the desktop, so every window is put away first. */
-  const reveal = async (ctx: ShellContext) => { if (!open) await ctx.run('amberx.desktop'); open = true; };
+  const reveal = async (ctx: ShellContext) => {
+    // it opens on the side the shell is wearing, not on the side the last preview was left on
+    if (!open) { await ctx.run('amberx.desktop'); scheme = (await inForce()).mode; }
+    open = true;
+  };
+  /** The side a command names: Device, Light or Dark; undefined when it names none. */
+  const sideOf = (asked: unknown): LookMode | undefined => {
+    const w = cleanPhrase(asked).replace(/\s+(?:mode|side)$/, '');
+    return w ? SKIN_PREVIEW_SCHEMES.find((m) => m.id === w || cleanPhrase(m.label) === w)?.id : undefined;
+  };
   const nameOf = (id: string) => skins.find((s) => s.id === id)?.name ?? id;
 
   const at = (fn: string) => `${DESKTOP_ADDRESS}/function:skins-${fn}`;
@@ -449,8 +650,8 @@ export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; 
       phrases: ['preview in *', 'show the skin in *', 'show it in *', 'skin side *'],
       run: async (args) => {
         whileOpen();
-        const w = cleanPhrase(args.scheme ?? args.words).replace(/\s+(?:mode|side)$/, '');
-        const hit = SKIN_PREVIEW_SCHEMES.find((m) => m.id === w || cleanPhrase(m.label) === w);
+        const id = sideOf(args.scheme ?? args.words);
+        const hit = SKIN_PREVIEW_SCHEMES.find((m) => m.id === id);
         if (!hit) throw new ShellError('invalid', `A skin is shown in: ${SKIN_PREVIEW_SCHEMES.map((m) => m.label).join(', ')}.`);
         scheme = hit.id;
         return answer(hit.id === 'system' ? `${nameOf(shown)} follows the device.` : `${nameOf(shown)}, its ${hit.id} side.`);
@@ -464,9 +665,13 @@ export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; 
         const asked = args.skin ?? args.words;
         if (!named(asked) && !open) throw new ShellError('invalid', 'Say which skin, or open the preview first ("skins").');
         const s = named(asked) ? skinOf(asked) : skins.find((x) => x.id === shown)!;
-        await pick(s.id, ctx.user()?.name ?? SKIN_PREVIEW_FRAME);
-        ctx.emit(SKIN_PICKED_EVENT, { skin: s.id });
-        return answer(`${s.name} is picked: the shell and every app that follows axHub wear it.`);
+        // what is picked is what is on screen: the side the skin is shown in. One named without being tried on follows the device
+        const side = sideOf(args.scheme) ?? (open && s.id === shown ? scheme : 'system');
+        const by = ctx.user()?.name ?? SKIN_PREVIEW_FRAME;
+        await pick(s.id, side, by);
+        const logged = await logPick(s.id, side, by);
+        ctx.emit(SKIN_PICKED_EVENT, { skin: s.id, side });
+        return { ...(await answer(`${s.name} is picked${side === 'system' ? '' : `, its ${side} side`}: the shell and every app that follows axHub wear it.`)), pick: logged?.id ?? null };
       },
     },
     {
@@ -474,10 +679,12 @@ export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; 
       phrases: ['reset the skin', 'back to the default skin', 'use the default skin', 'stop using the skin'],
       run: async (_args, ctx) => {
         if (!(await inForce()).picked) return answer('No skin is picked: the shell wears its default.');
-        await pick(null, ctx.user()?.name ?? SKIN_PREVIEW_FRAME);
-        ctx.emit(SKIN_PICKED_EVENT, { skin: null });
+        const by = ctx.user()?.name ?? SKIN_PREVIEW_FRAME;
+        await pick(null, 'system', by);
+        const logged = await logPick(null, 'system', by);
+        ctx.emit(SKIN_PICKED_EVENT, { skin: null, side: 'system' });
         const v = await view();
-        return { ...v, said: `The pick is taken away. ${v.inForce.name} is in force.` };
+        return { ...v, said: `The pick is taken away. ${v.inForce.name} is in force.`, pick: logged?.id ?? null };
       },
     },
     {
@@ -554,6 +761,13 @@ export function createSkinPreview(o: { shell: AmberxShell; assets?: LookAssets; 
     skins: () => skins.map((s) => ({ id: s.id, name: s.name, caption: s.caption })),
     trying: () => (open && shown ? { skin: shown, mode: scheme } : null),
     view,
+    picks,
+    landAsset: (app: { id: string; label: string }, p: SkinPick) => (o.assets ? skinPickAsset(o.assets, app, p) : null),
+    landed: (appId: string) => {
+      for (const a of (() => { const l = o.landed ? o.landed() : null; return Array.isArray(l) ? l : []; })()) { const hit = landedPickOf(a); if (hit && hit.asset.id === skinLandId(appId)) return hit.asset; }
+      return null;
+    },
+    adopt,
     dispose: () => { for (const off of offs) off(); },
   });
 }

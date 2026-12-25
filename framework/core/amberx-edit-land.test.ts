@@ -19,6 +19,16 @@
  *     this is the check every landing's pull request passes in CI before it merges
  *
  * Postgres here is a stand-in that knows the statements of `AMBERX_SQL` this needs and refuses any other.
+ *   - a skin picked in the skin preview is not a row of the matrix with a checkbox, an earlier pick or a way back to
+ *     the default can be checked, a checked pick does not land as the app's skin asset (and only it), or a pick that
+ *     is landed or on its way from one app's matrix can be landed again from another's
+ *   - Send it live does not send every tweak when none is checked, sends more than the checked ones, or its landing
+ *     does not say it was sent with the switch (the only thing the sandbox gate takes as his approval); a plain Land
+ *     says it was
+ *   - the switch does not say where the send is in plain words (sent, testing, live, failed and why), by tap or voice
+ *   - the last send cannot be taken back: before the VPS started it, while it is in CI, or once it is live (a landing
+ *     that puts every file back, byte for byte), or a send taken back still holds its tweaks
+ *   - with no tweak to send the switch does not pass to the host's command for the whole build, or names a plugin
  * Node is reached through computed imports, so this file type-checks inside an app that bakes the framework.
  */
 import { APP_FRAME, createAppRegistry, type AppManifest } from './amberx-apps';
@@ -27,10 +37,12 @@ import { standInWalls } from './amberx-db-standin';
 import { windowAddress } from './amberx-desktop';
 import { EDIT_COMMANDS, EDIT_DOC, createAppEdit, editAssetIds, pieceIds, sectionKey, type AppEditView, type EditAsset, type EditChange } from './amberx-edit';
 import {
-  LAND_COMMANDS, LAND_EVENT, LAND_FRAME, LAND_ID_RE, LAND_TABLE, LAND_TYPES, createEditLand, landAssets, landFilePath, landFileText, landingOf, landingPlan, matrixView, notLandable, sameAssets,
+  LAND_COMMANDS, SEND_STATES, lastSend, sendRows, sendWhere, LAND_EVENT, LAND_FRAME, LAND_ID_RE, LAND_TABLE, LAND_TYPES, SKIN_ROW, landSkinPath, createEditLand, landAssets, landFilePath, landFileText, landingOf, landingPlan, matrixView, notLandable, sameAssets,
   type EditLanding, type MatrixView,
 } from './amberx-edit-land';
+import { LOOK_ASSET_TYPES, LOOK_DOC, type LookAsset, type LookAssets } from './amberx-look';
 import { appSettingsOwner, createAppSettings } from './amberx-settings';
+import { SKIN_COMMANDS, createSkinPreview, landedSkinPick, skinLandId } from './amberx-skins';
 import { SHELL_STORE_OWNER, createAmberxShell, type AmberxShell } from './amberx-shell';
 import type { PluginLoader, PluginNavEntry } from './amberx-plugin-loader';
 import { validateAsset } from './validate';
@@ -374,6 +386,166 @@ if (fs.existsSync(root)) {
     }
   }
 }
+
+/* ------------------------------------------------------------------ a skin pick is a tweak too: listed, checked, landed */
+
+const lookAssets = new Map<string, LookAsset>();
+for (const type of LOOK_ASSET_TYPES) {
+  const dir = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '../assets', type);
+  for (const name of (fs.existsSync(dir) ? fs.readdirSync(dir) : []) as string[]) {
+    if (!name.endsWith('.json')) continue;
+    const a = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')) as LookAsset;
+    lookAssets.set(`${type}/${a.id}`, a);
+  }
+}
+const assets: LookAssets = (type, id) => lookAssets.get(`${type}/${id}`) ?? null;
+const pgS = postgres();
+const shellS = createAmberxShell({ db: createAmberxDb({ sql: pgS.sql }) });
+const settingsS = createAppSettings({ shell: shellS });
+const registryS = createAppRegistry({ shell: shellS, catalog: [TODO], loader: loaderFor(shellS) });
+const editS = createAppEdit({ shell: shellS, apps: registryS, settings: settingsS, now });
+let shippedS: unknown[] = [];
+const skinsS = createSkinPreview({ shell: shellS, assets, now: () => now().toISOString(), landed: () => shippedS });
+const landS = createEditLand({ shell: shellS, edit: editS, dir: DIR, host: () => 'sandbox.amberxai.com', now, skins: skinsS });
+await registryS.install(TODO);
+await shellS.run('amberx.open', { app: 'todo' });
+const runS = (id: string, args: Record<string, unknown> = {}) => shellS.run(`amberx.${id}`, args) as Promise<any>;
+await runS(EDIT_COMMANDS.on);
+check('a tweak is made in edit mode, then two skins are picked', (await runS(EDIT_COMMANDS.nav, { app: 'todo', side: 'right' })).ok && (await runS(SKIN_COMMANDS.use, { skin: 'coral', scheme: 'dark' })).ok && (await runS(SKIN_COMMANDS.use, { skin: 'sage' })).ok);
+let mS = (await landS.matrix('todo'))!;
+check('the matrix holds the skin picks with the other tweaks, latest first, on the Desktop', same(mS.rows.map((r) => r.change), [SKIN_ROW.change, SKIN_ROW.change, 'nav']) && mS.rows[0]!.screen === SKIN_ROW.screen && mS.rows[0]!.piece === SKIN_ROW.piece && /sage/i.test(mS.rows[0]!.summary) && /coral/i.test(mS.rows[1]!.summary) && /dark/.test(mS.rows[1]!.summary) && same(mS.rows.map((r) => r.n), [1, 2, 3]));
+check('the latest pick has a checkbox; the one it replaced has none, and says why', mS.rows[0]!.landable && !!mS.rows[0]!.toggle && !mS.rows[1]!.landable && !mS.rows[1]!.toggle && /later skin pick/.test(mS.rows[1]!.why ?? '') && (await runS(LAND_COMMANDS.check, { app: 'todo', change: mS.rows[1]!.id })).code === 'invalid');
+const saidCheck = (await shellS.voice('check number 1')) as any;
+mS = (await landS.matrix('todo'))!;
+check('by voice: "check number 1" checks the skin pick, and only it', saidCheck.ok && saidCheck.command === `amberx.${LAND_COMMANDS.check}` && mS.checked === 1 && mS.rows[0]!.checked && /Land 1 change/.test(mS.bar.land?.label ?? ''));
+const askedS = await runS(LAND_COMMANDS.land, { app: 'todo' });
+const rowS = pgS.landing(OWNER, pgS.landings()[0]![2]!);
+const skinPath = landSkinPath(DIR, 'todo');
+const skinFile = rowS?.files[0];
+const skinAsset = skinFile?.now ? JSON.parse(skinFile.now) : null;
+check('Land asks for just the skin pick: one file, the app\'s skin asset, and nothing of the tweak that was not checked', askedS.ok && pgS.landings().length === 1 && rowS.files.length === 1 && skinFile!.path === skinPath && skinPath === `${DIR}/skin/${skinLandId('todo')}.json` && skinFile!.was === null && same(rowS.changes.map((c) => c.id), [mS.rows[0]!.id]) && rowS.title === 'To Do: land 1 edit-mode tweak', JSON.stringify(askedS).slice(0, 300));
+check('the file is a skin asset the framework\'s validator passes, written as a landing writes it: the picked preset whole, and the pick', !!skinAsset && validateAsset(skinAsset).ok && skinAsset.type === 'skin' && skinAsset.id === skinLandId('todo') && landFileText(skinAsset) === skinFile!.now && skinAsset.data.styleTheme === assets('skin', 'sage')!.data.styleTheme && skinAsset.data.pick.skin === 'sage' && skinAsset.data.pick.side === 'system' && landedSkinPick([skinAsset])?.pick.id === mS.rows[0]!.id);
+check('a landing of a skin pick alone leaves the app\'s own landed assets as they were', same(rowS.base, rowS.landed));
+mS = (await landS.matrix('todo'))!;
+check('the pick is in the landing: it cannot be checked again, and the tweak beside it still can', mS.rows[0]!.state === 'asked' && !mS.rows[0]!.landable && mS.rows[0]!.landing?.id === rowS.id && mS.rows[2]!.landable && mS.rows[2]!.state === 'logged');
+// a pick is the shell's: another app's matrix lists it too, and knows it is on its way
+shellS.install({ id: 'solo', label: 'Solo', kind: 'app' });
+const mSolo = (await landS.matrix('solo'))!;
+check('another app\'s matrix lists the pick too, as on its way: it is not landed twice', mSolo.rows.length === 2 && mSolo.rows[0]!.change === SKIN_ROW.change && mSolo.rows[0]!.state === 'asked' && !mSolo.rows[0]!.landable);
+pgS.mark(OWNER, rowS.id, { state: 'merged', pr: 77, sha: 'a'.repeat(40) });
+check('merged, it reads as landed', (await landS.matrix('todo'))!.rows[0]!.state === 'merged' && (await landS.matrix('solo'))!.rows[0]!.state === 'merged');
+// the next image ships it; another skin is picked and landed over it
+shippedS = [skinAsset];
+check('Coral is picked on its dark side, then the pick is taken away', (await runS(SKIN_COMMANDS.use, { skin: 'coral', scheme: 'dark' })).ok && (await runS(SKIN_COMMANDS.reset)).ok);
+mS = (await landS.matrix('todo'))!;
+check('going back to the default has no checkbox, and the pick before it was replaced', mS.rows[0]!.change === SKIN_ROW.change && !mS.rows[0]!.landable && /default/.test(mS.rows[0]!.why ?? '') && !mS.rows[1]!.landable && (await runS(LAND_COMMANDS.check, { app: 'todo', all: true })).ok && same((await landS.matrix('todo'))!.rows.filter((r) => r.checked).map((r) => r.change), ['nav']));
+await runS(LAND_COMMANDS.uncheck, { app: 'todo', all: true });
+check('Coral is picked again, on its dark side', (await runS(SKIN_COMMANDS.use, { skin: 'coral', scheme: 'dark' })).ok);
+mS = (await landS.matrix('todo'))!;
+await runS(LAND_COMMANDS.check, { app: 'todo', change: mS.rows[0]!.id });
+const askedS2 = await runS(LAND_COMMANDS.land, { app: 'todo' });
+const rowS2 = pgS.landing(OWNER, pgS.landings().at(-1)![2]!);
+check('landed over the skin the image ships: the file holds what main holds now, and Coral\'s dark side after', askedS2.ok && rowS2.files.length === 1 && rowS2.files[0]!.path === skinPath && rowS2.files[0]!.was === skinFile!.now && JSON.parse(rowS2.files[0]!.now!).data.pick.skin === 'coral' && JSON.parse(rowS2.files[0]!.now!).data.pick.side === 'dark');
+check('the look itself is where it always was: axHub\'s appearance document in the shell\'s own part of the store', pgS.doc(SHELL_STORE_OWNER, LOOK_DOC).skin.id === 'coral' && pgS.foreign(OWNER).length === 0);
+const todoApp = { id: 'todo', label: 'To Do' };
+const rawS = (await editS.base('todo', { raw: true }))!;
+const purePick = (await skinsS.picks())[0]!;
+const planNone = landingPlan({ app: todoApp, raw: rawS, landed: [], picks: [], dir: DIR, skin: { pick: purePick, asset: null, was: null } });
+const planSame = landingPlan({ app: todoApp, raw: rawS, landed: [], picks: [], dir: DIR, skin: { pick: purePick, asset: skinsS.landAsset(todoApp, purePick), was: rowS2.files[0]!.now } });
+check('a pick that comes to no asset, or to the skin main already holds, is left out with why', planNone.files.length === 0 && planNone.skipped.length === 1 && planSame.files.length === 0 && /already ships/.test(planSame.skipped[0]?.why ?? ''));
+editS.dispose(); landS.dispose(); skinsS.dispose();
+
+/* ------------------------------------------------------------------ one switch: Send it live, and take it back */
+
+const pgW = postgres();
+const W = await start(pgW);
+const runW = (id: string, args: Record<string, unknown> = {}) => W.shell.run(`amberx.${id}`, args) as Promise<any>;
+const heardW: any[] = [];
+W.shell.on(`amberx.${LAND_EVENT}`, (d) => heardW.push(d));
+const lastW = () => pgW.landing(OWNER, pgW.landings().at(-1)![2]!);
+await runW(EDIT_COMMANDS.on);
+await runW(EDIT_COMMANDS.rename, { app: 'todo', piece: pieceIds.navSection('tools'), label: 'Utilities' });
+await runW(EDIT_COMMANDS.hide, { app: 'todo', piece: pieceIds.menu('share') });
+await runW(EDIT_COMMANDS.nav, { app: 'todo', side: 'right' });
+let mW = (await runW(LAND_COMMANDS.matrix, { app: 'todo' })).matrix as MatrixView;
+const regW = new Map(W.shell.commands().map((c) => [c.id, c]));
+check('the switch is on the matrix: Send it live, a registered command with an address and words to say', mW.bar.send?.label === 'Send it live' && mW.bar.send.command === `amberx.${LAND_COMMANDS.send}` && regW.has(mW.bar.send.command) && parses(mW.bar.send.address) && regW.get(mW.bar.send.command)!.phrases.includes('send it live') && regW.get(`amberx.${LAND_COMMANDS.back}`)!.phrases.includes('take it back'));
+check('with nothing checked it sends them all, and says so in plain words', mW.checked === 0 && mW.sending === 3 && same(sendRows(mW.rows).map((x) => x.id), mW.rows.map((x) => x.id)) && /sends all 3 changes to the live app/.test(mW.hint) && /All 3 changes/.test(mW.bar.send!.hint ?? ''), mW.hint);
+check('nothing was sent yet: no standing, nothing to take back', mW.send === null && !mW.bar.back && (await runW(LAND_COMMANDS.back, { app: 'todo' })).code === 'not_available');
+let saidW = (await W.shell.voice('uncheck number 1')) as any;
+mW = (await W.land.matrix('todo'))!;
+check('by voice: unchecking one from "all" leaves all the others checked, and only those are sent', saidW.ok && mW.checked === 2 && !mW.rows[0]!.checked && mW.rows[1]!.checked && mW.rows[2]!.checked && mW.sending === 2 && /Just the 2 changes checked/.test(mW.bar.send!.hint ?? ''), JSON.stringify(saidW).slice(0, 200));
+const leftOut = mW.rows[0]!.id; const sentIds = [mW.rows[2]!.id, mW.rows[1]!.id];
+saidW = (await W.shell.voice('send it live')) as any;
+const s1 = lastW();
+check('by voice: "send it live" asks for one landing of just the checked tweaks, marked as sent with the switch', saidW.ok && saidW.command === `amberx.${LAND_COMMANDS.send}` && pgW.landings().length === 1 && s1.state === 'asked' && s1.send?.live === true && s1.send.at === s1.askedAt && same(s1.changes.map((c) => c.id), sentIds) && !s1.changes.some((c) => c.id === leftOut) && s1.files.length > 0 && s1.files.every((f) => f.path.startsWith(`${DIR}/`)), JSON.stringify(saidW).slice(0, 300));
+check('a plain Land is never marked as sent with the switch: the gate asks about it like any build', !!first && first.send === undefined && second.send === undefined);
+check('it answers in plain words: sent, and that he is not asked again', /2 changes are sent live\. Sent\./.test(saidW.message) && /not asked again unless the code has to change/.test(saidW.message) && heardW.at(-1)?.send === true && heardW.at(-1)?.state === 'asked', saidW.message);
+mW = (await W.land.matrix('todo'))!;
+check('the switch says where it is: sent', mW.send?.state === 'sent' && mW.send.landing === s1.id && mW.hint === mW.send.words && /^Sent\./.test(mW.hint) && !mW.bar.send && mW.sending === 0 && !!mW.bar.back, mW.hint);
+check('one send at a time', (await runW(LAND_COMMANDS.send, { app: 'todo' })).code === 'invalid' && pgW.landings().length === 1);
+saidW = (await W.shell.voice('take it back')) as any;
+mW = (await W.land.matrix('todo'))!;
+check('by voice: "take it back" before the VPS started it cancels the send; its tweaks can be sent again', saidW.ok && saidW.how === 'cancel' && lastW().state === 'cancelled' && !!lastW().back && mW.send?.state === 'back' && mW.rows.every((x) => x.landable && x.state === 'logged') && !mW.bar.back && heardW.at(-1)?.back === true, JSON.stringify(saidW).slice(0, 200));
+
+const sent2 = await runW(LAND_COMMANDS.send, { app: 'todo' });
+const s2 = lastW();
+check('by tap: with nothing checked the switch sends every tweak', sent2.ok && s2.send?.live === true && s2.changes.length === 3 && sent2.landing.changes.length === 3);
+pgW.mark(OWNER, s2.id, { state: 'running' });
+check('on a branch it is still "sent"', (await W.land.matrix('todo'))!.send?.state === 'sent');
+pgW.mark(OWNER, s2.id, { state: 'ci', pr: 1310, branch: `land/todo-${s2.id}`, head: 'c'.repeat(40) });
+mW = (await W.land.matrix('todo'))!;
+check('in CI the switch says testing, with the pull request', mW.send?.state === 'testing' && mW.send.pr === 1310 && /^Testing: CI is running \(pull request #1310\)\. It goes live when CI is green\.$/.test(mW.hint) && !!mW.bar.back, mW.hint);
+const back2 = await runW(LAND_COMMANDS.back, { app: 'todo' });
+mW = (await W.land.matrix('todo'))!;
+check('taken back while it is testing: the row says so for the VPS to close its pull request, and nothing else is written', back2.ok && back2.how === 'close' && lastW().state === 'ci' && !!lastW().back && pgW.landings().length === 2 && mW.send?.state === 'back' && /closes its pull request/.test(mW.hint) && !mW.bar.back, JSON.stringify(back2).slice(0, 200));
+check('it cannot be taken back twice', (await runW(LAND_COMMANDS.back, { app: 'todo' })).code === 'invalid');
+pgW.mark(OWNER, s2.id, { state: 'cancelled', note: 'taken back before it was live' });
+
+await runW(LAND_COMMANDS.send, { app: 'todo' });
+const s3 = lastW();
+pgW.mark(OWNER, s3.id, { state: 'failed', note: 'CI did not pass.' });
+mW = (await W.land.matrix('todo'))!;
+check('failed says failed and why, and the tweaks can be sent again', mW.send?.state === 'failed' && /^Failed: CI did not pass\. /.test(mW.hint) && !!mW.bar.send && mW.sending === 3 && !mW.bar.back, mW.hint);
+await runW(LAND_COMMANDS.send, { app: 'todo' });
+const s4 = lastW();
+pgW.mark(OWNER, s4.id, { state: 'merged', pr: 1311, sha: 'd'.repeat(40) });
+mW = (await W.land.matrix('todo'))!;
+check('merged says live, the tweaks are landed, and the send can still be taken back', mW.send?.state === 'live' && /^Live: merged \(pull request #1311\)\./.test(mW.hint) && mW.rows.every((x) => !x.landable && x.state === 'merged') && !mW.bar.send && /Nothing is left to send/.test(mW.hint) && !!mW.bar.back && /goes back to how it shipped/.test(mW.bar.back!.hint ?? ''), mW.hint);
+saidW = (await W.shell.voice('take the last send back')) as any;
+const u4 = lastW();
+check('by voice: taking a live send back asks for a landing that puts every file back, byte for byte, sent the same way', saidW.ok && saidW.how === 'undo' && u4.undo === s4.id && u4.send?.live === true && u4.state === 'asked' && u4.files.length === s4.files.length && u4.files.every((f, i) => f.path === s4.files[i]!.path && f.was === s4.files[i]!.now && f.now === s4.files[i]!.was) && same(u4.base, s4.landed) && same(u4.landed, s4.base) && u4.title === 'To Do: take back 3 edit-mode tweaks' && landingOf(u4)?.id === u4.id, JSON.stringify(saidW).slice(0, 300));
+mW = (await W.land.matrix('todo'))!;
+check('the take-back is a send of its own: sent, then testing, and not taken back twice', mW.send?.undo === true && mW.send.state === 'sent' && /^Taking it back: sent\./.test(mW.hint) && !mW.bar.back && (await runW(LAND_COMMANDS.back, { app: 'todo' })).code === 'invalid' && mW.rows.every((x) => x.state === 'merged'));
+pgW.mark(OWNER, u4.id, { state: 'merged', pr: 1312 });
+mW = (await W.land.matrix('todo'))!;
+check('once it merged the switch says taken back, and the tweaks are logged again and can be sent', mW.send?.state === 'back' && /^Taken back \(pull request #1312\)/.test(mW.hint) && mW.rows.every((x) => x.landable && x.state === 'logged') && mW.sending === 3 && !!mW.bar.send && !mW.bar.back, mW.hint);
+await runW(LAND_COMMANDS.send, { app: 'todo' });
+const s5 = lastW();
+check('the next send starts from the app as it ships again: the same files as the send that was taken back', same(s5.files, s4.files) && same(s5.base, s4.base));
+pgW.mark(OWNER, s5.id, { state: 'cancelled' });
+const stood = (patch: Partial<EditLanding>) => sendWhere({ ...s4, ...patch }).state;
+check('every standing the switch can say has its own word', same([stood({ state: 'asked' }), stood({ state: 'ci' }), stood({ state: 'merged' }), stood({ state: 'failed' }), stood({ state: 'cancelled' })], [...SEND_STATES]) && stood({ state: 'running' }) === 'sent' && stood({ state: 'ci', back: 'x' }) === 'back' && stood({ state: 'merged', undo: s4.id }) === 'back' && lastSend([]).shown === null && lastSend([]).takeable === null);
+
+// the whole build showing in the sandbox: the same switch, through the host's command (no plugin is named here)
+const pgX = postgres();
+const shellX = createAmberxShell({ db: createAmberxDb({ sql: pgX.sql }) });
+const registryX = createAppRegistry({ shell: shellX, catalog: [TODO], loader: loaderFor(shellX) });
+const editX = createAppEdit({ shell: shellX, apps: registryX, settings: createAppSettings({ shell: shellX }), now });
+const landX = createEditLand({ shell: shellX, edit: editX, dir: DIR, host: () => 'sandbox.amberxai.com', now, sendBuild: 'buildgate.approve' });
+await registryX.install(TODO);
+await shellX.run('amberx.open', { app: 'todo' });
+let buildWaiting = false; let buildsSent = 0;
+shellX.install({ id: 'buildgate', label: 'Build gate', kind: 'plugin', app: 'todo', commands: [{ id: 'approve', label: 'Approve the build', run: () => { if (!buildWaiting) throw Object.assign(new Error('no build is waiting for an answer'), { code: 'not_available' }); buildsSent += 1; return { approved: 'v000001-aaaaaaaaaaaa' }; } }] });
+const noBuild = (await shellX.voice('send it live')) as any;
+check('with no tweak and no build waiting, the switch says there is nothing to send', !noBuild.ok && noBuild.code === 'invalid' && /Nothing to send/.test(noBuild.message) && buildsSent === 0 && pgX.landings().length === 0, JSON.stringify(noBuild).slice(0, 200));
+buildWaiting = true;
+const builtX = (await shellX.voice('send it live')) as any;
+check('by voice: with no tweak to send, "send it live" sends the whole build showing in the sandbox', builtX.ok && builtX.build === true && builtX.approved === 'v000001-aaaaaaaaaaaa' && buildsSent === 1 && pgX.landings().length === 0, JSON.stringify(builtX).slice(0, 200));
+check('named for an app, the switch is about that app\'s tweaks only', (await shellX.run(`amberx.${LAND_COMMANDS.send}`, { app: 'todo' })).ok === false && buildsSent === 1);
+const landSrc = fs.readFileSync(path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), 'amberx-edit-land.ts'), 'utf8') as string;
+check('the engine names no plugin: the host says which command sends a build', !/sandbox\.approve|plugins\//.test(landSrc) && /sendBuild/.test(landSrc));
+W.edit.dispose(); W.land.dispose(); editX.dispose(); landX.dispose();
 
 edit.dispose(); land.dispose(); next.edit.dispose(); next.land.dispose(); folded.edit.dispose(); folded.land.dispose(); bareEdit.dispose(); bareLand.dispose();
 console.log(`${failed ? 'FAILED' : 'ok'}: amberx-edit-land ${passed} passed, ${failed} failed (${files} landed asset file(s) in the repo checked)`);

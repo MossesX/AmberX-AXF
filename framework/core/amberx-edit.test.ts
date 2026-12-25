@@ -25,8 +25,8 @@ import { AMBERX_DB_SCHEMA, AMBERX_SQL, DB_FRAME, createAmberxDb, type AmberxSql 
 import { standInWalls } from './amberx-db-standin';
 import { windowAddress } from './amberx-desktop';
 import {
-  APP_CONTAINER, APP_LAYOUT, EDIT_CHANGES_TABLE, EDIT_CHANGE_FRAME, EDIT_COMMANDS, EDIT_DOC, EDIT_EVENT, EDIT_FRAME, EDIT_TOGGLE_ADDRESS, NAV_SIDES,
-  appEditView, createAppEdit, editAssetIds, editChange, editChangeOf, editChangePath, editAssets, editBarAddress, editsEmpty, editsOfAssets, emptyEdits, parsePiece, pieceIds, sectionKey,
+  APP_CONTAINER, APP_LAYOUT, EDIT_CHANGES_TABLE, EDIT_CHANGE_FRAME, EDIT_COLORS, EDIT_COMMANDS, EDIT_DOC, EDIT_EVENT, EDIT_FRAME, EDIT_SIZE_STEPS, EDIT_SPACE_STEPS, EDIT_TOGGLE_ADDRESS, NAV_SIDES,
+  appEditView, createAppEdit, editAssetIds, editChange, editChangeOf, editChangePath, editAssets, editBarAddress, editsEmpty, editsOfAssets, emptyEdits, landedBase, parsePiece, pieceIds, sectionKey, tweaked,
   type AppEditView, type EditAsset, type EditPiece,
 } from './amberx-edit';
 import { appSettingsOwner, createAppSettings, settingsAddress } from './amberx-settings';
@@ -401,6 +401,109 @@ check('no difference is no row, and a row that is not a logged change is not rea
 const pure = appEditView({ id: 'x', label: 'X' }, { nav: null, menu: null, sections: [] }, emptyEdits(), { on: true, picked: null });
 check('an app with nothing to edit offers no piece', pure.pieces.length === 0 && pure.nav === null && pure.menu === null);
 check('assets of no edits are none', same(editAssets({ id: 'x', label: 'X' }, emptyEdits()), []));
+
+/* ------------------------------------------------------------------ the app's own screen: colours, spacing, size, names, collapse, moving */
+
+const SCREEN = {
+  regions: [{ id: 'main', label: 'Main column' }, { id: 'side', label: 'Sidebar' }],
+  parts: [
+    { id: 'summary', label: 'Summary', kind: 'section' }, { id: 'due', label: 'Due today', kind: 'row' }, { id: 'stats', label: 'Stats', region: 'side' },
+  ],
+};
+const partOf = (vv: AppEditView, owner: string, id: string) => vv.screen!.regions.flatMap((x) => x.parts.map((p) => ({ ...p, region: x.id }))).find((p) => p.owner === owner && p.id === id)!;
+const regionKeys = (vv: AppEditView) => vv.screen!.regions.map((x) => `${x.id}:${x.parts.map((p) => p.id).join(',')}`).join(' ');
+check('an app with nothing said about its screen has no screen pieces', (await viewOf('todo')).screen === null && !(await viewOf('todo')).pieces.some((p) => p.kind === 'part'));
+r = await run(EDIT_COMMANDS.screen, { app: 'todo', ...SCREEN });
+const r2 = await run(EDIT_COMMANDS.screen, { app: 'todo', owner: 'todo-tags', parts: [{ id: 'cloud', label: 'Tag cloud', region: 'side' }] });
+check('the app and one of its plugins say what their screen shows', r.ok && r2.ok && regionKeys(await viewOf('todo')) === 'main:summary,due side:stats,cloud', regionKeys(await viewOf('todo')));
+check('nobody else may say what is on it', !(await run(EDIT_COMMANDS.screen, { app: 'todo', owner: 'nobody', parts: [{ id: 'x', label: 'X' }] })).ok && !(await run(EDIT_COMMANDS.screen, { app: 'todo', owner: 'todo-list-x', parts: [] })).ok);
+v = await viewOf('todo');
+const stats = piece(v, pieceIds.part('todo', 'stats'));
+const cloud = piece(v, pieceIds.part('todo-tags', 'cloud'));
+check('every piece of the screen is a piece, a plugin\'s too, with its name, address and asset', !!stats && !!cloud && stats.name === 'Stats piece' && cloud.owner === 'todo-tags' && piece(v, pieceIds.part('todo', 'summary')).name === 'Summary section'
+  && v.pieces.filter((p) => p.kind === 'part').every((p) => parses(p.address) && p.asset.type === 'container' && /^[a-z0-9][a-z0-9-]{1,47}$/.test(p.asset.id) && !!parsePiece(p.id)), JSON.stringify(stats));
+check('a screen piece offers collapse, moves, rename, colours, spacing and size, each a registered command', ['collapse', 'later', 'move-main', 'rename', 'color-background', 'color-text', 'space', 'size'].every((a) => stats.actions.some((x) => x.id === a))
+  && !stats.actions.some((x) => x.id === 'move-side' || x.id === 'reset' || x.id === 'earlier') && stats.actions.every((a) => ids.includes(a.command) && parses(a.address)) && Object.values(EDIT_COMMANDS).every((id) => shell.commands().some((c) => c.id === `amberx.${id}`)));
+const bg = stats.actions.find((a) => a.id === 'color-background')!;
+check('colours are the skin\'s palette tokens, picked for light and dark or one side', bg.choices!.length === EDIT_COLORS.background.length && bg.choices!.every((c) => /^--fx-[a-z0-9-]+$/.test(c.token) && c.args.color === c.id) && same(bg.schemes, ['light', 'dark'])
+  && stats.actions.find((a) => a.id === 'space')!.choices!.every((c) => c.token.startsWith('--fx-dens-gap-')) && stats.actions.find((a) => a.id === 'size')!.choices!.every((c) => c.token.startsWith('--fx-type-scale-')));
+const tokenRegistry = JSON.parse(String(await import(['node', 'fs'].join(':')).then((fs: any) => fs.readFileSync(new URL('../schemas/token-registry.json', import.meta.url), 'utf8'))));
+const known = new Set(tokenRegistry.tokens.map((t: any) => t.id));
+check('every token edit mode offers is in the framework\'s token map', [...EDIT_COLORS.background, ...EDIT_COLORS.text, ...EDIT_SPACE_STEPS, ...EDIT_SIZE_STEPS].every((t) => known.has(t.token)),
+  [...EDIT_COLORS.background, ...EDIT_COLORS.text, ...EDIT_SPACE_STEPS, ...EDIT_SIZE_STEPS].filter((t) => !known.has(t.token)).map((t) => t.token).join(' '));
+check('a screen piece can be dragged with a finger, a mouse or a pen, onto any region', same(stats.drag?.pointers, ['touch', 'mouse', 'pen']) && stats.drag?.command === `amberx.${EDIT_COMMANDS.move}` && same(stats.drag.regions, ['main', 'side'])
+  && v.screen!.regions.every((x) => x.drop.command === `amberx.${EDIT_COMMANDS.move}` && x.drop.args.region === x.id && parses(x.address)));
+
+n = (await edit.changes('todo')).length;
+r = await run(EDIT_COMMANDS.color, { app: 'todo', piece: stats.id, role: 'background', color: 'accent' });
+v = await viewOf('todo');
+last = (await edit.changes('todo', 1))[0]!;
+check('a colour shows at once, in light and dark, as the skin\'s token', r.ok && same(partOf(v, 'todo', 'stats').tokens.light, { background: '--fx-accent' }) && same(partOf(v, 'todo', 'stats').tokens.dark, { background: '--fx-accent' }), JSON.stringify(partOf(v, 'todo', 'stats')));
+const statsAsset = saved('todo').find((a) => a.id === editAssetIds('todo').part('todo/stats'))!;
+check('and is saved as a valid container asset of the piece', !!statsAsset && statsAsset.type === 'container' && validateAsset(statsAsset).ok && same((statsAsset.data as any).part, { owner: 'todo', id: 'stats' }) && (statsAsset.data as any).tokens.light.background === '--fx-accent');
+check('and logged as its own tweak', (await stepped()) === 1 && last.change === 'color' && last.piece?.id === stats.id && last.summary === 'Gave Stats piece the background colour Accent' && last.screen.id === 'app' && last.assets[0]?.id === statsAsset.id, JSON.stringify(last));
+await run(EDIT_COMMANDS.color, { app: 'todo', piece: stats.id, role: 'background', color: 'surface2', scheme: 'dark' });
+v = await viewOf('todo');
+check('a colour for one side changes only that side', partOf(v, 'todo', 'stats').tokens.light.background === '--fx-accent' && partOf(v, 'todo', 'stats').tokens.dark.background === '--fx-surface2' && /Raised in dark/.test((await edit.changes('todo', 1))[0]!.summary));
+check('a colour that is not the skin\'s is refused', !(await run(EDIT_COMMANDS.color, { app: 'todo', piece: stats.id, color: '#ff0000' })).ok && !(await run(EDIT_COMMANDS.color, { app: 'todo', piece: pieceIds.navSection('tools'), color: 'accent' })).ok);
+await run(EDIT_COMMANDS.space, { app: 'todo', piece: stats.id, step: 'lg' });
+await run(EDIT_COMMANDS.size, { app: 'todo', piece: stats.id, by: 1 });
+v = await viewOf('todo');
+check('spacing and text size are the skin\'s steps', partOf(v, 'todo', 'stats').tokens.space === '--fx-dens-gap-lg' && partOf(v, 'todo', 'stats').tokens.size === '--fx-type-scale-lg' && (await stepped()) === 3
+  && (await edit.changes('todo', 1))[0]!.summary === 'Set the text size of Stats piece to Large');
+await run(EDIT_COMMANDS.rename, { app: 'todo', piece: pieceIds.part('todo', 'due'), label: 'Today' });
+await run(EDIT_COMMANDS.collapse, { app: 'todo', piece: pieceIds.part('todo', 'due') });
+v = await viewOf('todo');
+check('a screen piece is renamed and made to collapse', partOf(v, 'todo', 'due').label === 'Today' && partOf(v, 'todo', 'due').collapsed === true && piece(v, pieceIds.part('todo', 'due')).actions.some((a) => a.id === 'expand'));
+await run(EDIT_COMMANDS.move, { app: 'todo', piece: stats.id, region: 'main', index: 0 });
+v = await viewOf('todo');
+last = (await edit.changes('todo', 1))[0]!;
+check('a drop moves a piece to another place, at the spot it was dropped', regionKeys(v) === 'main:stats,summary,due side:cloud' && last.change === 'move' && last.from?.region === 'side' && last.to?.region === 'main' && last.to?.position === 1 && last.summary === 'Moved Stats piece to Main column', regionKeys(v));
+const screenLayout = saved('todo').find((a) => a.type === 'layout')!;
+check('where the pieces sit is saved in the app\'s layout asset', validateAsset(screenLayout).ok && same((screenLayout.data as any).arrange, { main: ['todo/stats', 'todo/summary', 'todo/due'], side: ['todo-tags/cloud'] }) && (screenLayout.data as any).nav === 'left');
+await run(EDIT_COMMANDS.later, { app: 'todo', piece: stats.id });
+check('the move buttons move it within its place', regionKeys(await viewOf('todo')) === 'main:summary,stats,due side:cloud');
+await run(EDIT_COMMANDS.move, { app: 'todo', piece: pieceIds.part('todo-tags', 'cloud'), region: 'main' });
+check('a plugin\'s piece moves onto the app\'s column too', regionKeys(await viewOf('todo')) === 'main:summary,stats,due,cloud side:');
+check('a move to no such place is refused', !(await run(EDIT_COMMANDS.move, { app: 'todo', piece: stats.id, region: 'nowhere' })).ok);
+
+// by voice
+await run(EDIT_COMMANDS.pick, { app: 'todo', piece: pieceIds.part('todo', 'summary') });
+r = await say('color it muted text');
+check('"color it muted text" colours the picked piece\'s text', r.ok && r.command === `amberx.${EDIT_COMMANDS.color}` && partOf(await viewOf('todo'), 'todo', 'summary').tokens.light.text === '--fx-muted', JSON.stringify(r).slice(0, 300));
+r = await say('paint it surface in dark');
+check('"paint it surface in dark" colours only the dark side', r.ok && partOf(await viewOf('todo'), 'todo', 'summary').tokens.dark.background === '--fx-surface' && partOf(await viewOf('todo'), 'todo', 'summary').tokens.light.background === undefined, JSON.stringify(r).slice(0, 300));
+r = await say('more space');
+check('"more space" steps the spacing up', r.ok && r.command === `amberx.${EDIT_COMMANDS.space}` && partOf(await viewOf('todo'), 'todo', 'summary').look.space === 'lg', JSON.stringify(r).slice(0, 300));
+r = await say('make it smaller');
+check('"make it smaller" steps the text size down', r.ok && r.command === `amberx.${EDIT_COMMANDS.size}` && partOf(await viewOf('todo'), 'todo', 'summary').look.size === 'sm', JSON.stringify(r).slice(0, 300));
+r = await say('move it to the sidebar');
+check('"move it to the sidebar" moves it there', r.ok && r.command === `amberx.${EDIT_COMMANDS.move}` && regionKeys(await viewOf('todo')) === 'main:stats,due,cloud side:summary', JSON.stringify(r).slice(0, 300));
+r = await say('edit the stats piece');
+check('"edit the stats piece" picks a screen piece by its name', r.ok && (r as any).piece === stats.id, JSON.stringify(r).slice(0, 300));
+check('"make it collapse" still collapses', shell.match('make it collapse')?.command === `amberx.${EDIT_COMMANDS.collapse}`);
+
+// saved, read back, restarted, made again, put back
+check('the saved assets read back as the same edits', same(editAssets({ id: 'todo', label: 'To Do' }, editsOfAssets('todo', saved('todo'))), saved('todo')) && saved('todo').every((a) => validateAsset(a).ok));
+await again.shell.run(`amberx.${EDIT_COMMANDS.screen}`, { app: 'todo', ...SCREEN });
+await again.shell.run(`amberx.${EDIT_COMMANDS.screen}`, { app: 'todo', owner: 'todo-tags', parts: [{ id: 'cloud', label: 'Tag cloud', region: 'side' }] });
+check('a restarted shell draws the same screen from the row on axHub', same((await again.edit.view('todo'))!.screen, (await viewOf('todo')).screen));
+const rawBase = (await edit.base('todo', { raw: true }))!;
+let replay = emptyEdits();
+for (const c of [...(await edit.changes('todo'))].reverse().filter((c) => c.piece?.kind === 'part')) {
+  const p = appEditView({ id: 'todo', label: 'To Do' }, rawBase, replay, { on: true, picked: null }).pieces.find((x) => x.id === c.piece!.id)!;
+  replay = tweaked(rawBase, replay, p, c.change, c.to);
+}
+check('every screen tweak can be made again from its log row (what landing does)', same(editAssets({ id: 'todo', label: 'To Do' }, replay, rawBase).filter((a) => a.type === 'container'), saved('todo').filter((a) => a.type === 'container'))
+  && same(replay.arrange, (await edit.edits('todo')).arrange), JSON.stringify(replay));
+const folded = landedBase({ id: 'todo', label: 'To Do' }, rawBase, replay);
+check('landed screen tweaks are how the app ships', folded.screen!.parts.find((p) => p.id === 'stats')!.look?.space === 'lg' && folded.screen!.parts.find((p) => p.id === 'summary')!.region === 'side' && editsEmpty(editsOfAssets('todo', [], folded)));
+await run(EDIT_COMMANDS.reset, { app: 'todo', piece: pieceIds.part('todo', 'summary') });
+v = await viewOf('todo');
+check('putting a screen piece back puts its look and its place back (before the piece that ships after it)', regionKeys(v) === 'main:stats,summary,due,cloud side:' && same(partOf(v, 'todo', 'summary').look, {}) && !piece(v, pieceIds.part('todo', 'summary')).changed && !saved('todo').some((a) => a.id === editAssetIds('todo').part('todo/summary')));
+check('a long piece id still fits the asset id pattern', /^[a-z0-9][a-z0-9-]{1,47}$/.test(editAssetIds('todo').part(`todo/${'x'.repeat(60)}`)) && editAssetIds('todo').part('todo/a-' + 'x'.repeat(60)) !== editAssetIds('todo').part('todo/b-' + 'x'.repeat(60)));
+await run(EDIT_COMMANDS.resetAll, { app: 'todo', confirm: true });
+check('resetting every edit puts the whole screen back', regionKeys(await viewOf('todo')) === 'main:summary,due side:stats,cloud' && pg.docs().length === 0);
 
 /* ------------------------------------------------------------------ uninstall leaves nothing */
 
