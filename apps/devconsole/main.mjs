@@ -295,7 +295,9 @@ function drawMatrix(w, matrix, commands) {
   const { bar } = matrix;
   const toolbar = el('div', 'fx-toolbar', { role: 'toolbar', 'aria-label': `${w.label}: changes`, 'data-axf-toolbar': `${w.app}-changes`, 'data-axf-target': bar.address },
     group('Checked', el('span', 'fx-text', {}, matrix.checked === 1 ? '1 checked' : `${matrix.checked} checked`), ...[bar.checkAll, bar.uncheckAll].filter(Boolean).map((a) => button(a))),
-    group('Land', ...(bar.land ? [button(bar.land, 'fx-btn fx-btn--primary')] : []), ...(bar.cancel ? [button(bar.cancel)] : []), button(bar.close)));
+    // Send it live is the one switch (the checked tweaks, or all of them when none is checked); Take it back undoes the last send
+    group('Send', ...(bar.send ? [button(bar.send, 'fx-btn fx-btn--primary')] : []), ...(bar.back ? [button(bar.back)] : [])),
+    group('Land', ...(bar.land ? [button(bar.land, bar.send ? 'fx-btn' : 'fx-btn fx-btn--primary')] : []), ...(bar.cancel ? [button(bar.cancel)] : []), button(bar.close)));
   const list = el('div', 'fx-stack fx-stack--sm', { role: 'list', 'aria-label': matrix.title });
   for (const r of matrix.rows) {
     const command = r.toggle ? commands.get(r.toggle.command) : null;
@@ -522,10 +524,13 @@ function drawSkins(screen, commands) {
   ];
   // the sample dialog over the screen: the framework's backdrop and dialog, closed by its own button
   // (drawn over the whole page, beside the windows, so nothing the preview sits in can clip or misplace it)
-  // Back to desktop: over the page in a corner, so it stays on screen however far the preview is scrolled
+  // Back to desktop: over the page in a corner, so it stays on screen however far the preview is scrolled. Use sits
+  // beside it while the skin shown is not the one in force: on a phone the bar above is wider than the screen, and
+  // a skin left without Use is not kept
   skinBack = screen.back
-    ? el('div', 'fx-corner fx-corner--top-right', { role: 'toolbar', 'aria-label': 'Leave the skin preview', 'data-axf-toolbar': 'skin-preview-back' },
-      button(screen.back, 'fx-btn fx-btn--primary', ...parts(icon('home'), words(screen.back.label))))
+    ? el('div', 'fx-corner fx-corner--top-right', { role: 'toolbar', 'aria-label': 'Keep or leave the skin preview', 'data-axf-toolbar': 'skin-preview-back' },
+      ...(screen.pick ? [button(screen.pick, 'fx-btn fx-btn--primary', ...parts(icon('check'), words(screen.pick.label)))] : []),
+      button(screen.back, screen.pick ? 'fx-btn' : 'fx-btn fx-btn--primary', ...parts(icon('home'), words(screen.back.label))))
     : null;
   skinOverlay = null;
   if (screen.dialog.on) {

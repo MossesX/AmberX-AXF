@@ -18,7 +18,7 @@ import { createServer } from 'node:http';
 import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
 import { createAppRegistry } from '../../../framework/core/amberx-apps';
 import { createAppEdit } from '../../../framework/core/amberx-edit';
-import { createEditLand } from '../../../framework/core/amberx-edit-land';
+import { createEditLand, landedLive, type EditLanding } from '../../../framework/core/amberx-edit-land';
 import { createAppSettings } from '../../../framework/core/amberx-settings';
 import { FILES_MIN_SECRET, createAmberxFiles, type AmberxFiles } from '../../../framework/core/amberx-files';
 import { createFilesCommands, filesFamily } from '../../../framework/core/amberx-files-commands';
@@ -110,13 +110,29 @@ async function main() {
   // Edit mode (amberx-edit@1): flip it on, tap a piece of an app's screen and change it there. Each change is an
   // asset change, a row in Postgres under the app's own owner; nothing is built and nothing is written here.
   // The tweaks that were landed (asset@1 documents that came with the image) are how the apps ship.
-  const edit = createAppEdit({ shell, apps, settings, landed: () => files.landed });
+  // Once those landed tweaks are live (a merged landing of this console's is exactly what the image ships), this
+  // console's own copy of them is dropped by itself; a tweak not sent yet is never touched.
+  let landings: ((appId: string) => Promise<EditLanding[]>) | null = null;
+  const edit = createAppEdit({ shell, apps, settings, landed: () => files.landed, live: async (id) => !!landings && !!landedLive(edit.landed(id), await landings(id)) });
   // The selection matrix (amberx-edit-landing@1): every logged tweak with a checkbox; the checked ones are asked to
   // land as a row in Postgres. The VPS's landing tick opens the pull request; nothing is merged or written from here.
-  const land = createEditLand({ shell, edit, dir: LANDED_DIR, host: () => hostInfo(env).domain });
+  // A skin pick is a tweak too: the matrix lists the shell's logged picks and lands the checked one as a skin asset.
+  let skins: ReturnType<typeof createSkinPreview> | null = null;
+  const land = createEditLand({
+    shell, edit, dir: LANDED_DIR, host: () => hostInfo(env).domain,
+    // Send it live with no tweak to send passes to the whole build showing in the sandbox (the Sandbox plugin's command)
+    sendBuild: 'sandbox.approve',
+    skins: { picks: async (limit) => (skins ? skins.picks(limit) : []), landAsset: (app, pick) => skins?.landAsset(app, pick) ?? null, landed: (app) => skins?.landed(app) ?? null },
+  });
   // The skin preview (amberx-skin-preview@1): the ten preset skins tried on with every element on one screen. Which
-  // one is tried on is the running shell's; a pick is one row in Postgres (axHub's appearance document).
-  const skins = createSkinPreview({ shell, assets: files.assets });
+  // one is tried on is the running shell's; a pick is one row in Postgres (axHub's appearance document), logged as a
+  // row of its own. A landed pick that came with the image is worn from this start on (once: a later pick stays).
+  skins = createSkinPreview({ shell, assets: files.assets, landed: () => files.landed });
+  try { if (await skins.adopt()) log('the landed skin pick this image ships with is now the skin in force'); } catch (e) { log(`the landed skin pick could not be taken on yet: ${(e as Error).message}`); }
+  landings = (id) => land.landings(id);
+  for (const a of apps.apps()) {
+    try { if ((await edit.settle(a.id)).dropped) log(`${a.id}: its tweaks are live; this console's own copy of them is dropped`); } catch (e) { log(`${a.id}: its live tweaks could not be tidied yet: ${(e as Error).message}`); }
+  }
   const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets });
 
   const server = createServer((req, res) => {

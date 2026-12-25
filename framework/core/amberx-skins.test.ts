@@ -15,6 +15,12 @@
  *   - looking saves anything; a pick is saved anywhere but axHub's appearance document in Postgres (the shell's own
  *     part of the store), or loses another key of that document
  *   - a restarted shell does not wear the pick, or starts with the preview open
+ *   - what is picked is not what was on screen: the side the skin was shown in (Light or Dark) is lost when the
+ *     preview is closed, or the preview opens on the side the last one was left on instead of the one in force
+ *   - Use is not offered where it stays on screen (`screen.pick`, beside Back to desktop)
+ *   - a pick is not logged as its own row in the shell's own part of Postgres, or does not come to a valid skin asset
+ *     a landing can write; a host whose image ships a landed pick does not wear it, wears it again over a later
+ *     pick made there, or takes on its own pick a second time
  *
  * Postgres here is a stand-in that knows the statements of `AMBERX_SQL` this needs and refuses any other.
  * Node is reached through computed imports, so this file type-checks inside an app that bakes the framework.
@@ -24,7 +30,9 @@ import { standInWalls } from './amberx-db-standin';
 import { LOOK_ASSET_TYPES, LOOK_DOC, STARTER_SKIN, lookCss, previewLook, shellLook, skinShips, type LookAsset, type LookAssets } from './amberx-look';
 import { PRESET_SKINS, createAppSettings } from './amberx-settings';
 import { SHELL_STORE_OWNER, createAmberxShell } from './amberx-shell';
+import { validateAsset } from './validate';
 import {
+  SKIN_LANDED_DOC, SKIN_PICKS_TABLE, SKIN_PICK_FRAME, landedSkinPick, skinLandId, skinPickAsset, skinPickOf,
   SKIN_COMMANDS, SKIN_PICKED_EVENT, SKIN_PREVIEW_ADDRESS, SKIN_PREVIEW_FRAME, SKIN_PREVIEW_SCHEMES, SKIN_SAMPLES, SKIN_SAMPLE_KINDS, SKIN_TOGGLE_ADDRESS,
   createSkinPreview, type SkinAction, type SkinPreviewScreen, type SkinPreviewView,
 } from './amberx-skins';
@@ -66,6 +74,7 @@ const assets: LookAssets = (type, id) => byRef.get(`${type}/${id}`) ?? null;
 
 function postgres() {
   const docs = new Map<string, unknown>();
+  const rows = new Map<string, unknown>();
   const settings = new Map<string, unknown>();
   const names = new Map<string, string>(Object.entries(AMBERX_SQL).map(([k, v]) => [v, k]));
   const k = (...parts: unknown[]) => parts.map(String).join('\u0000');
@@ -82,6 +91,11 @@ function postgres() {
         case 'docGet': return { rows: docs.has(k(owner, a)) ? [{ data: docs.get(k(owner, a)) }] : [] };
         case 'docPut': docs.set(k(owner, a), JSON.parse(b)); return { rows: [] };
         case 'docDelete': docs.delete(k(owner, a)); return { rows: [] };
+        case 'docNames': return { rows: of(docs, owner).map((x) => ({ name: x.split('\u0000')[1] })) };
+        case 'rowGet': return { rows: rows.has(k(owner, a, b)) ? [{ data: rows.get(k(owner, a, b)) }] : [] };
+        case 'rowPut': rows.set(k(owner, a, b), JSON.parse(params[3] as string)); return { rows: [] };
+        case 'rowDelete': rows.delete(k(owner, a, b)); return { rows: [] };
+        case 'rowsOf': return { rows: of(rows, owner).map((x) => ({ tbl: x.split('\u0000')[1], id: x.split('\u0000')[2] })) };
         default: throw new Error(`the skin preview has no business sending ${name}`);
       }
     },
@@ -92,6 +106,8 @@ function postgres() {
     /** every saved document: "owner/path" */
     docs: () => [...docs.keys()].sort().map((x) => x.split('\u0000').join('/')),
     doc: (owner: string, rel: string) => docs.get(k(owner, rel)) as any,
+    /** every saved row: [owner, table, id], in id order */
+    rows: () => [...rows.keys()].sort().map((x) => x.split('\u0000')),
     put: (owner: string, rel: string, data: unknown) => { docs.set(k(owner, rel), data); },
   };
 }
@@ -245,12 +261,27 @@ const used = await run(SKIN_COMMANDS.use, s.bar.use!.args);
 const doc = pg.doc(SHELL_STORE_OWNER, LOOK_DOC);
 check('Use this skin saves the pick in axHub\'s appearance document, in the shell\'s own part of the store, and nowhere else', used.ok && same(pg.docs(), [`${SHELL_STORE_OWNER}/${LOOK_DOC}`]) && doc.$axf === 'appearance@1' && doc.skin.id === 'terminal');
 check('the rest of the document is kept', doc.defaultSkin.id === 'clinic' && doc.spacing === 'compact' && doc.updatedAt === '2026-12-23T12:00:00.000Z');
-check('everyone is told', same(heard, [{ skin: 'terminal' }]));
+check('everyone is told, with the side it was picked on', same(heard, [{ skin: 'terminal', side: 'light' }]));
+// what is picked is what was on screen: Terminal was shown on its light side
+const terminalLook = shellLook(assets, null, 'terminal');
+check('the side the skin was shown in is picked with it: that side\'s colour theme, inside the skin', doc.skin.colorTheme === terminalLook.themes.light && shellLook(assets, doc).mode === 'light' && shellLook(assets, doc).themes.light === terminalLook.themes.light);
+check('so the page looks the same once the preview is closed: the stylesheet in force holds that side only', !lookCss(shellLook(assets, doc)).includes('@media') && lookCss(shellLook(assets, doc)).includes(`--fx-bg: ${(assets('color-theme', terminalLook.themes.light)!.data.tokens as any).bg};`) && (await viewNow()).inForce.mode === 'light');
+check('the pick is logged as its own row, in the shell\'s own part of Postgres and nowhere else', same(pg.rows().map((r) => [r[0], r[1]]), [[SHELL_STORE_OWNER, SKIN_PICKS_TABLE]]) && used.pick === pg.rows()[0]![2]);
+const logged1 = await preview.picks();
+check('the log says what was picked, on which side, in plain words', logged1.length === 1 && logged1[0]!.$axf === SKIN_PICK_FRAME && logged1[0]!.skin === 'terminal' && logged1[0]!.side === 'light' && /terminal/i.test(logged1[0]!.summary) && /light/.test(logged1[0]!.summary) && skinPickOf(logged1[0]) !== null);
 check('the picked skin is in force: the look the shell is drawn with', shellLook(assets, doc).skin.id === 'terminal' && shellLook(assets, doc).source === 'axhub' && (await viewNow()).inForce.id === 'terminal' && (await viewNow()).inForce.picked === true);
 s = await screenNow();
-check('the skin in force is not offered again; the bar offers the way back', s.bar.use === null && s.skin.inForce === true && s.bar.reset?.command === `amberx.${SKIN_COMMANDS.reset}` && s.skins.find((k) => k.inForce)!.id === 'terminal');
+check('the skin in force is not offered again; the bar offers the way back', s.bar.use === null && s.pick === null && s.skin.inForce === true && s.bar.reset?.command === `amberx.${SKIN_COMMANDS.reset}` && s.skins.find((k) => k.inForce)!.id === 'terminal');
+// the same skin on its other side is not the look in force: it can still be picked
+await run(SKIN_COMMANDS.scheme, { scheme: 'dark' });
+s = await screenNow();
+check('the other side of the skin in force can be picked', s.skin.inForce === false && s.bar.use?.args.skin === 'terminal' && s.bar.use.args.scheme === 'dark' && /dark/i.test(s.bar.use.label));
+check('Use is also offered where it stays on screen, beside Back to desktop: the same press at its own address', s.pick?.command === s.bar.use!.command && same(s.pick.args, s.bar.use!.args) && s.pick.address !== s.bar.use!.address && s.pick.address !== s.back.address && s.pick.address.startsWith(`${SKIN_PREVIEW_ADDRESS}/`) && parses(s.pick.address) && commands().has(s.pick.command));
+check('the preview says a skin tried on is kept only when Use is pressed', /only when Use is pressed/.test(s.hint));
+await run(SKIN_COMMANDS.scheme, { scheme: 'light' });
 const v6 = await say('use the coral skin');
-check('by voice: "use the coral skin" picks Coral without trying it on first', v6.ok && v6.command === `amberx.${SKIN_COMMANDS.use}` && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin.id === 'coral' && (await screenNow()).skin.id === 'terminal' && same(heard.at(-1), { skin: 'coral' }));
+check('by voice: "use the coral skin" picks Coral without trying it on first', v6.ok && v6.command === `amberx.${SKIN_COMMANDS.use}` && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin.id === 'coral' && (await screenNow()).skin.id === 'terminal' && same(heard.at(-1), { skin: 'coral', side: 'system' }));
+check('a skin picked without being tried on follows the device', pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin.colorTheme === undefined && (await viewNow()).inForce.mode === 'system');
 check('a skin that is not a preset cannot be picked', (await run(SKIN_COMMANDS.use, { skin: 'not-shipped' })).code === 'not_available' && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin.id === 'coral');
 
 /* ------------------------------------------------------------------ closing puts the look in force back; a restart keeps the pick */
@@ -260,8 +291,38 @@ check('by voice: "close the skin preview" closes it: nothing is tried on', shut.
 const again = createSkinPreview({ shell: createAmberxShell({ db: createAmberxDb({ sql: pg.sql }) }), assets });
 check('a restarted shell starts with the preview closed and wears the pick', again.trying() === null && (await again.view()).open === false && (await again.view()).inForce.id === 'coral' && (await again.view()).inForce.picked === true);
 check('"next skin" with the preview closed opens it where it was', (await say('next skin')).ok && (await screenNow()).skin.id === 'terminal' && (await viewNow()).open === true);
+check('it opens on the side the shell is wearing, not the side the last preview was left on', (await screenNow()).scheme === 'system' && preview.trying()!.mode === 'system');
 const back = await say('back to the default skin');
-check('by voice: "back to the default skin" takes the pick away and keeps the rest of the document', back.ok && back.command === `amberx.${SKIN_COMMANDS.reset}` && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin === undefined && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).defaultSkin.id === 'clinic' && (await viewNow()).inForce.id === 'clinic' && (await viewNow()).inForce.picked === false && same(heard.at(-1), { skin: null }));
+check('by voice: "back to the default skin" takes the pick away and keeps the rest of the document', back.ok && back.command === `amberx.${SKIN_COMMANDS.reset}` && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin === undefined && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).defaultSkin.id === 'clinic' && (await viewNow()).inForce.id === 'clinic' && (await viewNow()).inForce.picked === false && same(heard.at(-1), { skin: null, side: 'system' }));
+const logged3 = await preview.picks();
+check('every pick is its own row, latest first: back to the default, Coral, Terminal', same(logged3.map((p) => p.skin), [null, 'coral', 'terminal']) && same(logged3.map((p) => p.id), [...logged3.map((p) => p.id)].sort().reverse()) && pg.rows().every((r) => r[0] === SHELL_STORE_OWNER && r[1] === SKIN_PICKS_TABLE));
+
+/* ------------------------------------------------------------------ a pick lands as a skin asset; a host that ships it wears it */
+
+const todo = { id: 'todo', label: 'To-do' };
+const coralPick = logged3[1]!;
+const landedAsset = skinPickAsset(assets, todo, coralPick)!;
+check('a pick comes to a skin asset the framework\'s validator passes: the preset whole, and the pick', !!landedAsset && validateAsset(landedAsset as never).ok && landedAsset.type === 'skin' && landedAsset.id === skinLandId('todo') && landedAsset.data.styleTheme === assets('skin', 'coral')!.data.styleTheme && same((landedAsset.data.pick as any).id, coralPick.id) && same(skinPickAsset(assets, todo, coralPick), landedAsset));
+check('going back to the default, or a skin the host does not ship, comes to no asset', skinPickAsset(assets, todo, logged3[0]!) === null && skinPickAsset(assets, todo, { ...coralPick, skin: 'not-shipped' }) === null);
+const darkPick = { ...coralPick, id: '99999999999999-0001', skin: 'sage', side: 'dark' as const };
+const shipped = [JSON.parse(JSON.stringify(landedAsset)), JSON.parse(JSON.stringify(skinPickAsset(assets, { id: 'notes', label: 'Notes' }, darkPick))), { $axf: 'asset@1', type: 'layout', id: 'default-todo-layout', data: {} }, null, 'x'];
+check('of the landed picks an image ships, the latest is the one', landedSkinPick(shipped)?.pick.id === darkPick.id && landedSkinPick([shipped[0]])?.pick.skin === 'coral' && landedSkinPick([]) === null && landedSkinPick([{ ...shipped[0], data: {} }]) === null);
+// the live console: its own database, where Terminal was picked before this image came
+const live = postgres();
+live.put(SHELL_STORE_OWNER, LOOK_DOC, { $axf: 'appearance@1', skin: { id: 'terminal' }, spacing: 'compact' });
+const liveStart = () => createSkinPreview({ shell: createAmberxShell({ db: createAmberxDb({ sql: live.sql }) }), assets, landed: () => shipped, now: () => '2026-12-26T09:00:00.000Z' });
+const live1 = liveStart();
+check('a host whose image ships a landed pick wears it from its first start, on the side it was picked on', (await live1.adopt()) === true && live.doc(SHELL_STORE_OWNER, LOOK_DOC).skin.id === 'sage' && shellLook(assets, live.doc(SHELL_STORE_OWNER, LOOK_DOC)).mode === 'dark' && live.doc(SHELL_STORE_OWNER, LOOK_DOC).spacing === 'compact' && live.doc(SHELL_STORE_OWNER, SKIN_LANDED_DOC).id === darkPick.id);
+check('it is taken on once: asked again, and after a restart, nothing changes', (await live1.adopt()) === false && (await liveStart().adopt()) === false);
+live.put(SHELL_STORE_OWNER, LOOK_DOC, { ...live.doc(SHELL_STORE_OWNER, LOOK_DOC), skin: { id: 'harbor' } });
+const live2 = liveStart();
+check('a skin picked there afterwards stays over a restart', (await live2.adopt()) === false && (await live2.view()).inForce.id === 'harbor');
+check('the landed asset of an app is the one a later landing is compared with', live2.landed('todo')?.id === skinLandId('todo') && same(live2.landed('todo'), shipped[0]) && live2.landed('devconsole') === null);
+// the sandbox, where the pick was made: its own pick coming back with an image is not taken on over what was picked since
+const again2 = createSkinPreview({ shell: createAmberxShell({ db: createAmberxDb({ sql: pg.sql }) }), assets, landed: () => [shipped[0]] });
+check('the host the pick was made on does not take it on again over what was picked since', (await again2.adopt()) === false && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin === undefined && (await again2.view()).inForce.id === 'clinic');
+const viewAdopts = createSkinPreview({ shell: createAmberxShell({ db: createAmberxDb({ sql: postgres().sql }) }), assets, landed: () => [shipped[0]] });
+check('a landed pick not taken on at the start is taken on by the first view', (await viewAdopts.view()).inForce.id === 'coral' && (await viewAdopts.view()).inForce.picked === true);
 check('with no pick there is nothing to take away', (await run(SKIN_COMMANDS.reset)).ok && heard.length === 3);
 
 /* ------------------------------------------------------------------ the way out: Desktop gives the icons back */

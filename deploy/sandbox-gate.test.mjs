@@ -19,8 +19,15 @@
  *   - an old pull request (open before the gate was on) reaches Brett's line, is closed, or is touched at all before he
  *     said what to do with them
  *   - an emergency build, or any build nobody answered, is merged, however green and however long it waits
- *   - a build is shown before CI is green on it or while main has moved on past it, a red or conflicting build holds
- *     the line up, or a second build is put in the sandbox while an approved one is still on its way into main
+ *   - CI is started, or waited for, before a build is shown (work that stays in the sandbox runs no CI), CI is not
+ *     started once when he sends it live, or anything merges before CI is green on the commit he sent
+ *   - a build is shown while main has moved on past it, a red or conflicting build holds the line up, or a second
+ *     build is put in the sandbox while one he sent is still on its way into main
+ *   - a send does not say where it is in plain words (sent, testing, live, failed and why), or cannot be taken back
+ *     before it is live
+ *   - tweaks he sent live with the switch are asked a second time, or anything but that exact landing gets through
+ *     unasked: another commit, another branch, a file the landing does not name, a landing that was not sent with the
+ *     switch, was taken back, or names something a landing may not write
  *   - the gate would be switched on while the sandbox does not answer with a valid certificate
  *   - the gate reaches into the old console
  */
@@ -28,7 +35,8 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPublicKey } from 'node:crypto';
-import { GATE_CONTEXT, GATE_EVENT, GATE_FRESH_MS, GATE_MERGE_WAIT_MS, GATE_OLD_UPTO, GATE_PUBKEY_VAR, GATE_PUBLIC_LINE, GATE_STUCK_MS, PROTECT_STEPS, REVIEW_FRAME, checkAnswer, ciOf, cronLine, describeBuild, gateTick, groupOld, isOld, newGateKey, proofText, publicLineOf, reachSandbox, recordAnswer, reviewId, signAnswer, statusOf } from './sandbox-gate.mjs';
+import { LAND_DIR, LAND_FRAME, landBranch } from './devconsole-land.mjs';
+import { GATE_STAGES, sentLanding, GATE_CONTEXT, GATE_EVENT, GATE_FRESH_MS, GATE_MERGE_WAIT_MS, GATE_OLD_UPTO, GATE_PUBKEY_VAR, GATE_PUBLIC_LINE, GATE_STUCK_MS, PROTECT_STEPS, REVIEW_FRAME, checkAnswer, ciOf, cronLine, describeBuild, gateTick, groupOld, isOld, newGateKey, proofText, publicLineOf, reachSandbox, recordAnswer, reviewId, signAnswer, statusOf } from './sandbox-gate.mjs';
 import { GATE_CHECK, REQUIRED_CHECKS, ruleset } from './branch-protection.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -233,7 +241,7 @@ function world() {
   check('approved, the exact commit he approved merges and no other', w.merged.length === 1 && w.merged[0].sha === sha('f') && w.mergeTried.every((m) => m.sha === sha('f')));
 }
 
-/* ================================================================== ready before it is shown: main pulled in, CI green */
+/* ================================================================== shown without CI; CI runs when he sends it live */
 {
   const w = world();
   w.pulls = [w.pr(41, sha('a')), w.pr(42, sha('b')), w.pr(43, sha('c')), w.pr(44, sha('d'))];
@@ -241,37 +249,65 @@ function world() {
   w.conflicts.add(42); w.behind.add(42);
   w.behind.add(43);
   await w.tick();
-  check('a build whose CI is red is not shown and says why', w.row(41, sha('a')).state === 'asked' && /CI failed on this commit \(Build engine sweep \(Node\)\)/.test(w.row(41, sha('a')).note), JSON.stringify(w.row(41, sha('a'))));
+  check('a build whose CI already ran red is not shown and says why', w.row(41, sha('a')).state === 'asked' && /CI failed on this commit \(Build engine sweep \(Node\)\)/.test(w.row(41, sha('a')).note), JSON.stringify(w.row(41, sha('a'))));
   check('a build that conflicts with main is failed and told, and does not hold the line up', w.row(42, sha('b')).state === 'failed' && /cannot be pulled into the branch/.test(w.row(42, sha('b')).note) && w.dispatched.some((d) => d.pr === 42 && d.state === 'failed'));
   const to = w.updated[0]?.to;
   check('main moved on past the next one: main is pulled into its branch before he is asked, and nothing is shown yet', w.updated.length === 1 && w.updated[0].n === 43 && w.sandboxed.length === 0);
   await w.tick();
   const again = w.row(43, to);
   check('the new commit is a new row that keeps its place in the line', w.row(43, sha('c')).state === 'closed' && again?.round === 2 && again.since === w.row(43, sha('c')).askedAt, JSON.stringify(again));
-  check('CI has not run on it: the gate starts it once, on the branch', w.ciStarted.join() === 'claude/build-43' && !!again.ciAskedAt && w.sandboxed.length === 0);
+  check('no CI has run on it and none is started: it goes in the sandbox as it is, and he is asked', again.state === 'showing' && w.ciStarted.length === 0 && !again.ciAskedAt && w.sandboxed.length === 1 && w.sandboxed[0].sha === to && /CI has not run on this commit: it runs when you send it live/.test(again.proof), JSON.stringify(again));
+  for (let i = 0; i < 20; i++) await w.tick(60);
+  check('however long it stays in the sandbox, nothing is tested and the build behind it waits', w.ciStarted.length === 0 && w.row(43, to).state === 'showing' && w.row(44, sha('d')).state === 'asked' && w.sandboxed.length === 1);
+
+  // he sends it live: now CI runs, and nothing merges until it is green
+  w.answer(43, to, 'approved'); w.mergeable.add(to);
+  await w.tick();
+  check('sent live: the answer is signed and sent, and the row says "sent"', w.row(43, to).state === 'merging' && w.row(43, to).stage === 'sent' && /^Sent: /.test(w.row(43, to).note) && w.dispatched.at(-1).state === 'approved' && w.merged.length === 0);
+  await w.tick();
+  check('CI is started on the commit he sent, once, and only now', w.ciStarted.join() === 'claude/build-43' && !!w.row(43, to).ciAskedAt && w.row(43, to).stage === 'sent' && /CI was started/.test(w.row(43, to).note) && w.mergeTried.length === 0);
   await w.tick(); await w.tick();
-  check('it is started once, and the build behind it does not jump the line while it runs', w.ciStarted.length === 1 && w.row(44, sha('d')).state === 'asked' && w.sandboxed.length === 0);
+  check('it is started once, nothing merges before CI reports, and the next build does not jump the line', w.ciStarted.length === 1 && w.mergeTried.length === 0 && w.row(44, sha('d')).state === 'asked');
   w.checksOf.set(to, [...GREEN.slice(1), { name: GREEN[0].name, conclusion: null }]);
   await w.tick();
-  check('while CI runs it is not shown', w.sandboxed.length === 0 && /CI is running/.test(w.row(43, to).note));
+  check('while CI runs the row says "testing" and nothing merges', w.row(43, to).stage === 'testing' && /^Testing: CI is running/.test(w.row(43, to).note) && w.mergeTried.length === 0 && w.merged.length === 0);
+  w.checksOf.set(to, [...GREEN.slice(1), { name: GREEN[0].name, conclusion: 'failure' }]);
+  await w.tick();
+  check('CI red: the row says failed and why, nothing merges, and it no longer holds the line', w.row(43, to).stage === 'failed' && new RegExp(`^Failed: CI failed on this commit \\(${GREEN[0].name.replace(/[()]/g, '\\$&')}\\)`).test(w.row(43, to).note) && w.mergeTried.length === 0 && w.row(44, sha('d')).state === 'showing', JSON.stringify(w.row(43, to)));
   w.checksOf.set(to, GREEN);
   await w.tick();
-  check('CI green and up to date with main: now it is in the sandbox and he is asked', w.row(43, to).state === 'showing' && w.sandboxed.length === 1 && w.sandboxed[0].sha === to && w.row(43, to).proof === `${GREEN.length} of ${GREEN.length} checks passed.`);
+  check('CI green on the exact commit he sent: it merges, and the row says "live"', w.merged.length === 1 && w.merged[0].sha === to && w.row(43, to).state === 'merged' && w.row(43, to).stage === 'live' && /^Live: merged into main/.test(w.row(43, to).note) && w.mergeTried.every((m) => m.sha === to));
+  check('every place a send can be has its own word', GATE_STAGES.join() === 'sent,testing,live,failed');
 
-  // approved, but main moved on before the merge: the code has to change, so it comes back
-  w.answer(43, to, 'approved');
-  await w.tick();
-  w.behind.add(43); w.mergeable.add(to);
-  await w.tick();
-  const back = w.updated.at(-1);
-  check('approved but main moved on first: nothing merges, main is pulled in', w.merged.length === 0 && back?.n === 43 && back.from === to);
-  for (const s of w.checksOf.keys()) if (s === back.to) w.checksOf.set(s, GREEN);
-  w.mergeable.add(back.to);
-  await w.tick(); await w.tick(); await w.tick();
-  check('the approval does not carry over: the new commit is shown and waits for him again', w.row(43, to).state === 'closed' && w.row(43, back.to)?.state === 'showing' && w.merged.length === 0 && w.mergeTried.every((m) => m.sha === to));
-  w.answer(43, back.to, 'approved');
-  await w.tick(); await w.tick();
-  check('approved again, that exact commit merges', w.merged.length === 1 && w.merged[0].sha === back.to);
+  // CI that never reports
+  const n = world(); n.pulls = [n.pr(61, sha('a'))]; n.checks = [];
+  await n.tick(); n.answer(61, sha('a'), 'approved'); await n.tick(); await n.tick();
+  n.t += GATE_STUCK_MS; await n.tick();
+  check('CI that was started and never reported: failed, and why', n.ciStarted.length === 1 && n.row(61, sha('a')).stage === 'failed' && /never reported/.test(n.row(61, sha('a')).note) && n.merged.length === 0);
+
+  // sent, but main moved on before the merge: the code has to change, so it comes back
+  const v = world(); v.pulls = [v.pr(71, sha('a'))];
+  await v.tick(); v.answer(71, sha('a'), 'approved'); await v.tick();
+  v.behind.add(71); v.mergeable.add(sha('a'));
+  await v.tick();
+  const back = v.updated.at(-1);
+  check('sent but main moved on first: nothing merges, main is pulled in, and the row says why', v.merged.length === 0 && back?.n === 71 && back.from === sha('a') && v.row(71, sha('a')).stage === 'failed' && /main moved on before it merged/.test(v.row(71, sha('a')).note));
+  v.mergeable.add(back.to);
+  await v.tick(); await v.tick(); await v.tick();
+  check('the approval does not carry over: the new commit is shown and waits for him again', v.row(71, sha('a')).state === 'closed' && v.row(71, back.to)?.state === 'showing' && v.merged.length === 0 && v.mergeTried.every((m) => m.sha === sha('a')));
+  v.checksOf.set(back.to, GREEN);
+  v.answer(71, back.to, 'approved');
+  await v.tick(); await v.tick();
+  check('sent again, that exact commit merges', v.merged.length === 1 && v.merged[0].sha === back.to);
+
+  // taken back before it is live
+  const b = world(); b.pulls = [b.pr(81, sha('a'))]; b.checks = []; b.mergeable.add(sha('a'));
+  await b.tick(); b.answer(81, sha('a'), 'approved'); await b.tick(); await b.tick();
+  Object.assign(b.row(81, sha('a')), { back: true });
+  await b.tick();
+  b.checks = GREEN;
+  await b.tick(); await b.tick();
+  check('a send he took back before it was live is told to GitHub as denied and never merges, however green', b.row(81, sha('a')).state === 'denied' && b.row(81, sha('a')).told === true && /taken back/.test(b.row(81, sha('a')).note) && b.dispatched.at(-1).state === 'denied' && /taken back/.test(b.dispatched.at(-1).note) && b.merged.length === 0 && b.mergeTried.length === 0 && b.comments.length === 1, JSON.stringify(b.row(81, sha('a'))));
 
   // a merge that hangs does not hold the line for ever
   const h = world(); h.pulls = [h.pr(51, sha('a')), h.pr(52, sha('b'))];
@@ -281,6 +317,73 @@ function world() {
   check('but not for ever: the next build goes in', h.row(52, sha('b')).state === 'showing' && h.row(51, sha('a')).state === 'merging' && h.merged.length === 0);
 
   check('CI: none until every required check reported, running, red with the names, green', ciOf([], REQUIRED_CHECKS).state === 'none' && ciOf(GREEN.slice(1), REQUIRED_CHECKS).state === 'none' && ciOf([...GREEN, { name: 'x', conclusion: null }], REQUIRED_CHECKS).state === 'running' && ciOf([...GREEN, { name: 'x', conclusion: 'cancelled' }], REQUIRED_CHECKS).failed.join() === 'x' && ciOf([...GREEN.slice(1), { name: GREEN[0].name, conclusion: 'skipped' }], REQUIRED_CHECKS).state === 'green');
+}
+
+/* ================================================================== tweaks sent live with the switch are not asked again */
+{
+  const asset = (type, id, data) => `${JSON.stringify({ $axf: 'asset@1', type, id, name: 'x', version: '1.0.0', description: 'x', tags: [], data }, null, 2)}\n`;
+  const layoutPath = `${LAND_DIR}/layout/default-todo-layout.json`;
+  const lid = '01798000000000-0001';
+  const branch = landBranch('todo', lid);
+  const landing = (more = {}) => ({ db: 'amberx_sandbox', owner: 'apps/todo', id: lid, data: {
+    $axf: LAND_FRAME, id: lid, app: 'todo', appLabel: 'To Do', state: 'ci', askedAt: '2026-12-25T06:00:00.000Z', from: 'sandbox.amberxai.com', title: 'To Do: land 1 edit-mode tweak',
+    changes: [{ id: 'c1', at: 'x', summary: 'Put the navigation of To Do on the right' }], skipped: [], files: [{ path: layoutPath, was: null, now: asset('layout', 'default-todo-layout', { nav: 'right' }) }], base: [], landed: [],
+    send: { live: true, at: '2026-12-25T06:00:00.000Z' }, pr: 90, branch, head: sha('a'), ciAskedAt: '2026-12-25T06:04:00.000Z', ...more,
+  } });
+  const pull = { number: 90, sha: sha('a'), branch };
+  check('a pull request that is exactly the landing he sent is his', sentLanding(pull, [landing()], [layoutPath])?.id === lid);
+  const not = {
+    'a landing that was not sent with the switch (a plain Land)': [pull, [landing({ send: undefined })], [layoutPath]],
+    'another commit than the one the landing tick pushed': [{ ...pull, sha: sha('b') }, [landing()], [layoutPath]],
+    'a landing with no pushed commit written back': [pull, [landing({ head: undefined })], [layoutPath]],
+    'another pull request': [{ ...pull, number: 91 }, [landing()], [layoutPath]],
+    'another branch': [{ ...pull, branch: 'land/todo-other' }, [landing({ branch: 'land/todo-other' })], [layoutPath]],
+    'a branch that is not a landing\'s': [{ ...pull, branch: 'claude/x' }, [landing({ branch: 'claude/x' })], [layoutPath]],
+    'a pull request that changes a file the landing does not name': [pull, [landing()], [layoutPath, 'deploy/sandbox-gate.mjs']],
+    'a pull request whose files could not be read': [pull, [landing()], []],
+    'a landing that was taken back': [pull, [landing({ back: '2026-12-25T06:10:00.000Z' })], [layoutPath]],
+    'a landing that is not in CI': [pull, [landing({ state: 'asked' })], [layoutPath]],
+    'a landing kept under another app\'s owner': [pull, [{ ...landing(), owner: 'apps/notes' }], [layoutPath]],
+    'a landing that names something a landing may not write': [pull, [landing({ files: [{ path: 'deploy/sandbox-gate.mjs', was: null, now: 'x' }] })], ['deploy/sandbox-gate.mjs']],
+  };
+  for (const [name, args] of Object.entries(not)) check(`not his, so asked like any build: ${name}`, sentLanding(...args) === null);
+
+  const w = world();
+  w.sends = [landing()];
+  w.io.sends = async () => structuredClone(w.sends);
+  w.files = [layoutPath]; w.checks = [];
+  w.pulls = [w.pr(90, sha('a'), { branch }), w.pr(92, sha('c'))];
+  await w.tick();
+  const row = w.row(90, sha('a'));
+  check('the tweaks he sent are not put in his line or asked again: the flip was his approval of exactly that commit', w.dispatched.some((d) => d.pr === 90 && d.state === 'approved' && d.sha === sha('a')) && !w.dispatched.some((d) => d.pr === 90 && d.state === 'pending') && row.state === 'merging' && row.send === 'tweaks' && row.landing === lid && !!row.answeredAt && !w.sandboxed.some((x) => x.branch === branch), JSON.stringify(row));
+  check('the answer GitHub gets is signed like any other', checkAnswer(w.dispatched.find((d) => d.pr === 90), { publicLine: key.publicLine, repo: REPO, now: w.t }).ok);
+  check('CI was started on the flip (by the landing tick), so the gate does not start it twice', w.ciStarted.length === 0 && row.ciAskedAt === '2026-12-25T06:04:00.000Z' && row.stage === 'sent');
+  await w.tick();
+  check('nothing merges until CI is green', w.merged.length === 0 && w.mergeTried.length === 0);
+  w.checks = GREEN; w.mergeable.add(sha('a'));
+  await w.tick();
+  check('CI green: that exact commit merges and the row says live', w.merged.length === 1 && w.merged[0].n === 90 && w.merged[0].sha === sha('a') && w.row(90, sha('a')).stage === 'live');
+  check('an ordinary build beside it still waits for him', w.row(92, sha('c')).state !== 'merging' && w.row(92, sha('c')).state !== 'merged' && !w.dispatched.some((d) => d.pr === 92 && d.state === 'approved'));
+
+  // the code had to change to merge: the new commit is not the one he sent
+  const m = world();
+  m.sends = [landing()]; m.io.sends = async () => structuredClone(m.sends);
+  m.files = [layoutPath]; m.pulls = [m.pr(90, sha('a'), { branch })]; m.mergeable.add(sha('a'));
+  await m.tick();
+  m.behind.add(90);
+  await m.tick();
+  const moved = m.updated.at(-1);
+  await m.tick(); await m.tick();
+  check('if the code has to change to merge, the new commit goes to the sandbox and he is asked', m.merged.length === 0 && moved?.n === 90 && m.row(90, moved.to)?.state === 'showing' && !m.row(90, moved.to).send && m.sandboxed.some((x) => x.sha === moved.to) && !m.dispatched.some((d) => d.sha === moved.to && d.state === 'approved'), JSON.stringify(m.row(90, moved?.to)));
+
+  // a gate that cannot read the landings asks, never lets through
+  const e = world();
+  e.io.sends = async () => { throw new Error('the database is away'); };
+  e.files = [layoutPath]; e.pulls = [e.pr(90, sha('a'), { branch })];
+  await e.tick();
+  check('when the landings cannot be read the build is asked like any other', e.row(90, sha('a')).state === 'showing' && !e.dispatched.some((d) => d.state === 'approved'));
+  const src = readFileSync(join(HERE, 'sandbox-gate.mjs'), 'utf8');
+  check('the gate reads sent landings only from the sandbox\'s own database, and a build that changes the landing tick is called out', /async sends\(\)[\s\S]{0,200}for \(const db of dbs\)/.test(src) && /Careful: it changes the merge gate itself/.test(describeBuild({ pull: { title: 'x' }, files: ['deploy/devconsole-land.mjs'] }).look));
 }
 
 /* ================================================================== switching it on */
@@ -316,7 +419,7 @@ function world() {
   check('the proof counts the checks and names the failed ones', d.proof === '1 of 3 checks passed; failed: b; 1 still running.', d.proof);
   check('only plain characters of the pull request are shown', !/[<>`$]/.test(d.title + d.changed), d.title + d.changed);
   check('a build that touches the CI workflows is called out before he approves', /Careful: it changes the CI workflows/.test(describeBuild({ pull: { title: 'x' }, files: ['.github/workflows/android.yml'] }).look) && !/Careful/.test(d.look));
-  check('a build that says nothing says so', describeBuild({ pull: { title: 'x', body: '' } }).changed === 'The build wrote nothing about this change.' && describeBuild({ pull: { title: 'x' } }).proof === 'No check has run on this commit yet.');
+  check('a build that says nothing says so', describeBuild({ pull: { title: 'x', body: '' } }).changed === 'The build wrote nothing about this change.' && describeBuild({ pull: { title: 'x' } }).proof === 'CI has not run on this commit: it runs when you send it live, and nothing merges until it is green.');
 }
 
 /* ================================================================== GitHub's side: only a signed answer is recorded */

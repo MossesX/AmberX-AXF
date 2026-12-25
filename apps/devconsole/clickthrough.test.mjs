@@ -24,6 +24,7 @@
  *      checks one and Land is offered for just it, "uncheck all", "close the matrix"; no landing is ever asked here
  *  10. the skin preview by voice: "skins" opens it with every element on one screen and the page wears the skin
  *      tried on, "next skin" tries the next one, "close the skin preview" puts the look in force back; nothing is picked
+ *      (Use is looked at, not pressed: it must be on screen beside Back to desktop, also at phone width)
  *  11. open an app and get back: a way back on the app's own screen (else the dock's Desktop) shows the desktop and
  *      its icons, the app stays in the dock; "open <app>" then "show the desktop" does the same by voice, and the
  *      dock brings the app back
@@ -376,6 +377,10 @@ async function pass(browser, base, token, vp, scheme, seen) {
       const ticked = await say(`check number ${pickable.n}`);
       await page.reload({ waitUntil: 'networkidle' });
       check(`[${tag}] selection matrix by voice: "check number ${pickable.n}" checks that tweak and Land is offered for just it`, ticked.ok && ticked.checked === 1 && (await page.locator(`[data-axf-matrix="${app.id}"] input.fx-check:checked`).count()) === 1 && (await page.getByRole('button', { name: 'Land 1 change' }).count()) === 1, JSON.stringify(ticked).slice(0, 160));
+      // the one switch: drawn once, a registered command with words to say. It is never flipped here (it would send
+      // real tweaks live); the engine's own test flips it by voice and takes the send back
+      const sendCommand = (await shell()).commands?.find((c) => c.id === 'amberx.edit.send-live');
+      check(`[${tag}] selection matrix: the one switch "Send it live" is drawn once and is a command that can be said`, (await page.getByRole('button', { name: 'Send it live' }).count()) === 1 && Boolean(sendCommand) && (sendCommand.phrases ?? []).includes('send it live'), JSON.stringify(sendCommand ?? null).slice(0, 160));
       const unticked = await say('uncheck all');
       check(`[${tag}] selection matrix by voice: "uncheck all" clears the boxes`, unticked.ok && unticked.checked === 0, JSON.stringify(unticked).slice(0, 160));
     }
@@ -403,6 +408,13 @@ async function pass(browser, base, token, vp, scheme, seen) {
     await wayBack('the skin preview (opened by voice)');
     const nextSkin = await say('next skin');
     check(`[${tag}] skin preview by voice: "next skin" tries the next one on`, nextSkin.ok && (await shell()).skins?.screen?.skin?.n === (tryingOn?.skin?.n ?? 0) % 10 + 1, JSON.stringify(nextSkin).slice(0, 160));
+    // Use stays on screen beside Back to desktop, however narrow the screen: a skin left without it is not kept.
+    // It is only looked at here, never pressed: nothing is picked by this run.
+    await page.reload({ waitUntil: 'networkidle' });
+    const pickShown = (await shell()).skins?.screen?.pick;
+    const pickBox = pickShown ? await page.locator('[data-axf-target$="button:pick"]').boundingBox().catch(() => null) : null;
+    check(`[${tag}] Use is on screen beside Back to desktop while a skin that is not in force is tried on`,
+      !pickShown || (pickBox && pickBox.x >= 0 && pickBox.x + pickBox.width <= vp.width && pickBox.y >= 0 && pickBox.y + pickBox.height <= vp.height && (!vp.touch || pickBox.height >= 44)), JSON.stringify(pickBox));
     const skinsShut = await say('close the skin preview');
     await page.reload({ waitUntil: 'networkidle' });
     check(`[${tag}] skin preview by voice: "close the skin preview" puts the look in force back, and nothing was picked`,

@@ -50,6 +50,7 @@ try {
   const marks = [];
   const gits = [];
   const prs = new Map();
+  const closed = [];
   let clock = Date.parse('2026-12-23T06:10:00Z');
   const io = {
     repo, log: () => {}, now: () => clock,
@@ -60,6 +61,7 @@ try {
       pull: async (n) => prs.get(n),
       open: async ({ head, title, body }) => { const number = 1300 + prs.size + 1; prs.set(number, { state: 'open', merged: false, head, title, body }); return { number, url: `https://github.example/pull/${number}` }; },
       dispatch: async (ref) => { gits.push(`dispatch ${ref}`); },
+      close: async (n, why) => { closed.push({ n, why }); prs.set(n, { ...prs.get(n), state: 'closed', merged: false }); },
     },
   };
   const add = (db, id, files, more) => { const row = { db, owner: 'apps/todo', id, data: landing(id, files, more) }; table.push(row); return row; };
@@ -67,12 +69,14 @@ try {
   /* ---- checkLanding: only what a landing may write */
   const good = [{ path: layoutPath, was: null, now: asset('layout', 'default-todo-layout', { nav: 'right' }) }];
   check('a landing of its own app\'s assets is taken', checkLanding(landing('00000000000001-0001', good)).ok === true);
+  check('a landing of the skin picked in the skin preview is taken (the app\'s landed skin asset)', checkLanding(landing('00000000000001-0001', [{ path: `${LAND_DIR}/skin/default-todo-skin.json`, was: null, now: asset('skin', 'default-todo-skin', { pick: { skin: 'coral', side: 'dark' } }) }])).ok === true);
   const refusedFor = (files, more) => checkLanding(landing('00000000000001-0001', files, more));
   const bad = {
     'another folder': [{ path: 'framework/core/amberx-shell.ts', was: null, now: 'x' }],
     'a way out of the folder': [{ path: `${LAND_DIR}/layout/../../server/main.json`, was: null, now: asset('layout', 'main', {}) }],
     'a workflow': [{ path: '.github/workflows/android.yml', was: null, now: 'x' }],
-    'a type a landing does not write': [{ path: `${LAND_DIR}/skin/default-todo-skin.json`, was: null, now: asset('skin', 'default-todo-skin', {}) }],
+    'a type a landing does not write': [{ path: `${LAND_DIR}/color-theme/default-todo-theme.json`, was: null, now: asset('color-theme', 'default-todo-theme', {}) }],
+    'another app\'s skin': [{ path: `${LAND_DIR}/skin/default-notes-skin.json`, was: null, now: asset('skin', 'default-notes-skin', {}) }],
     'another app\'s asset': [{ path: `${LAND_DIR}/layout/default-notes-layout.json`, was: null, now: asset('layout', 'default-notes-layout', {}) }],
     'not JSON': [{ path: layoutPath, was: null, now: 'rm -rf /\n' }],
     'an asset not named as its file': [{ path: layoutPath, was: null, now: asset('layout', 'default-todo-other', {}) }],
@@ -114,6 +118,8 @@ try {
   check('main was never pushed to and nothing was merged', mainSha() === main0 && !gits.some((g) => /^push\b.*refs\/heads\/main$/.test(g) || /\bmerge\b/.test(g)) && gits.some((g) => g === `push --quiet --force origin refs/heads/${branch}:refs/heads/${branch}`));
   check('a pull request is opened for it and CI is asked for on the branch', prs.get(1301).head === branch && prs.get(1301).title === 'To Do: land 2 edit-mode tweaks' && gits.includes(`dispatch ${branch}`));
 
+  check('the row gets the commit that was pushed and when CI was asked for: the one commit the sandbox gate lets through on his flip of the switch', first.data.head === sh(seed, 'rev-parse', 'refs/remotes/land/x').trim() && /^[0-9a-f]{40}$/.test(first.data.head) && Number.isFinite(Date.parse(first.data.ciAskedAt)), JSON.stringify({ head: first.data.head, ci: first.data.ciAskedAt }));
+
   /* ---- CI still running: left alone; the next one asked starts */
   did = await landTick(io);
   check('while CI runs the landing stays in CI, and the next one asked gets its own pull request', first.data.state === 'ci' && older.data.state === 'ci' && older.data.pr === 1302);
@@ -136,6 +142,22 @@ try {
   did = await landTick(io);
   sh(seed, 'fetch', '-q', origin, `+refs/heads/${landBranch('todo', fresh.id)}:refs/remotes/land/y`);
   check('a landing that knows what main holds may change or remove it', fresh.data.state === 'ci' && sh(seed, 'ls-tree', '-r', '--name-only', 'refs/remotes/land/y').includes(navPath) && !sh(seed, 'ls-tree', '-r', '--name-only', 'refs/remotes/land/y').includes(layoutPath));
+
+  /* ---- sent with the switch, and taken back */
+  const sentWords = landWords(landing('00000000000001-0001', good, { send: { live: true, at: 'x' } }));
+  check('a landing sent with the switch says so on its pull request: his approval of exactly this commit, CI started on the flip', /sent these live with the sandbox's switch/.test(sentWords.body) && /does not ask him again/.test(sentWords.body) && /nothing merges until it is green/.test(sentWords.body) && !/switch/.test(words.body));
+  const undoWords = landWords(landing('00000000000009-0001', good, { send: { live: true, at: 'x' }, undo: '00000000000003-0001' }));
+  check('a take-back says what it takes back', undoWords.title === 'To Do: take back 2 edit-mode tweaks' && /go back to what they held before landing 00000000000003-0001/.test(undoWords.message) && /took these back/.test(undoWords.body) && landWords(landing('00000000000009-0001', good, { undo: '../x' })).title === 'To Do: land 2 edit-mode tweaks');
+  const pushes = () => gits.filter((g) => g.startsWith('push')).length;
+  const pushed = pushes();
+  prs.set(1400, { state: 'open', merged: false });
+  const taken = add('amberx_sandbox', '00000000000008-0001', good, { state: 'ci', pr: 1400, branch: landBranch('todo', '00000000000008-0001'), send: { live: true, at: 'x' }, back: new Date(clock).toISOString() });
+  prs.set(1401, { state: 'closed', merged: true, sha: merged });
+  const tooLate = add('amberx_sandbox', '00000000000008-0002', good, { state: 'ci', pr: 1401, send: { live: true, at: 'x' }, back: new Date(clock).toISOString() });
+  const noPr = add('amberx_sandbox', '00000000000008-0003', good, { state: 'ci', send: { live: true, at: 'x' }, back: new Date(clock).toISOString() });
+  did = await landTick(io);
+  check('a send taken back while it is in CI: its pull request is closed with why, and the row says taken back', taken.data.state === 'cancelled' && /taken back before it was live/.test(taken.data.note) && closed.length === 1 && closed[0].n === 1400 && /Taken back/.test(closed[0].why) && pushes() === pushed && mainSha() === merged, JSON.stringify(did));
+  check('one that merged before the take-back reached it says merged: the console takes it back with an undo instead', tooLate.data.state === 'merged' && tooLate.data.sha === merged && noPr.data.state === 'cancelled' && closed.length === 1);
 
   /* ---- cut off half way */
   const stuck = add('amberx', '00000000000007-0001', good, { state: 'running', at: new Date(clock).toISOString() });
