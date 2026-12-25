@@ -117,6 +117,13 @@ async function main() {
   const heard: Array<[string, any]> = [];
   for (const e of manifest.events) shell.on(`${ID}.${e.id}`, (d) => heard.push([e.id, d]));
 
+  /* ---------------------------------------------------------------- the driver (its own test: driver.test.ts) */
+
+  const early = await run('plan.add', { title: 'Too early' });
+  check('it starts with its driver off: nothing is changed here while the old Build Studio drives', early.ok === false && early.code === 'invalid' && /old Build Studio is driving/.test(early.message), early);
+  const driven = await run('driver.take', { snapshot: { state: { items: [], pipeline: { id: 'none', state: 'off' } } }, confirm: true, by: 'test' });
+  check('with the old pipeline off, the driver is switched over; the rest of this test is what it does then', driven.ok && driven.switched === true && driven.driver.on === true, driven);
+
   /* ---------------------------------------------------------------- plans and steps */
 
   const empty = await say('build studio');

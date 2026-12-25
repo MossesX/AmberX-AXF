@@ -483,6 +483,10 @@ async function pass(browser, base, token, vp, scheme, seen) {
       check(`[${tag}] Build Studio by voice: "build studio", "show the orchestrator" and "pipeline status" each answer in plain words`,
         overview.ok && overview.command === 'build-studio.open' && typeof overview.said === 'string' && builds.ok && Array.isArray(builds.builds) && typeof builds.said === 'string' && pipe.ok && typeof pipe.pipeline?.state === 'string',
         `overview: ${JSON.stringify(overview).slice(0, 140)}; orchestrator: ${JSON.stringify(builds).slice(0, 140)}; pipeline: ${JSON.stringify(pipe).slice(0, 140)}`);
+      // who drives the builds, by voice (reading only: the switch itself is Brett's, and is never flipped by a test)
+      const driver = await say('who drives the builds');
+      check(`[${tag}] Build Studio by voice: "who drives the builds" says who drives and whether the driver here is on or off`,
+        driver.ok && driver.command === 'build-studio.driver' && ['old', 'new'].includes(driver.driver?.holder) && ['On', 'Off'].includes(driver.driver?.status) && typeof driver.said === 'string', JSON.stringify(driver).slice(0, 300));
       const entry = page.locator('nav[data-axf-nav] [data-axf-command="build-studio.open"]').first();
       if (await entry.isVisible().catch(() => false)) {
         const before13 = errors.length;

@@ -14,13 +14,24 @@ and menus), by voice from the phone, by REST (`POST /api/shell/run`) and by MCP.
 | The pipeline's side: hello, briefs, what a build carries when it is handed over | `pipeline.ts`, [PIPELINE.md](PIPELINE.md) |
 | The orchestrator's default order and its date and time column | `orchorder.ts` |
 | Where it is kept: rows in Postgres on axHub, one write whole or not at all | `store.ts`, `rows.ts` |
-| Tests | `build-studio.test.ts` (what it does), `contract.test.ts` (the plugin contract), `store.test.ts` (the store) |
+| Who drives the builds: the old Build Studio or this one, never both | `driver.ts` |
+| Reading the old Build Studio's plans, queue, history and archive into this one | `importer.ts`, `relay.ts` (the carrier, run outside the plugin) |
+| Tests | `build-studio.test.ts` (what it does), `contract.test.ts` (the plugin contract), `store.test.ts` (the store), `driver.test.ts` (one driver) |
 
 ```bash
 npx -y tsx apps/devconsole/plugins/build-studio/build-studio.test.ts
 npx -y tsx apps/devconsole/plugins/build-studio/contract.test.ts
 npx -y tsx apps/devconsole/plugins/build-studio/store.test.ts
+npx -y tsx apps/devconsole/plugins/build-studio/driver.test.ts
 ```
+
+## The driver starts off
+
+Builds are running in the old console. Until the driver is switched over, this Build Studio **shows** what the old
+one holds (the same plans, queue, history and archive, read from it by the relay) and **changes nothing**: every
+change is refused and says where to make it, and a pipeline here is handed nothing. "Switch the driver over" (asked
+twice) hands the driver to this one, once the old pipeline is off; a build in progress carries on from where it was.
+"Hand the driver back" undoes it. The whole of it is section 6 of [PIPELINE.md](PIPELINE.md).
 
 ## What is where
 
@@ -56,6 +67,7 @@ Local ids; the shell registers each as `build-studio.<id>`. `*` in a phrase take
 | Testing | `test-lane.pause`, `test-lane.resume`, `test-log`, `test-log.run` | "send plan X to the test lane", "show the test log" |
 | Archive | `archive`, `archive.show`, `archive.add`, `archive.restore`, `archive.delete` | "archive plan X because it is done", "show the archive", "unarchive X", "delete archived X" (twice) |
 | Apps | `apps`, `app.add`, `app.edit`, `app.remove` | "show the app list", "add app expenses" |
+| Driver | `driver`, `driver.take`, `driver.release`, `driver.sync` | "who drives the builds", "switch the driver over" (twice), "hand the driver back" (twice) |
 | Pipeline | `pipeline.status`, `pipeline.hello`, `pipeline.next`, `pipeline.running`, `pipeline.groups`, `pipeline.slots`, `pipeline.waits`, `pipeline.kills`, `pipeline.report`, `statuses`, `reload` | "pipeline status", "what is in the pipeline", "show the step slots" |
 
 A command that needs words (a plan's name) is run by voice or with arguments; the app's menu lists only the ones a
@@ -70,7 +82,7 @@ limit?, offset? }`. `by` says who asked.
 
 `plan.added`, `plan.changed`, `plan.removed`, `build.queued`, `build.recalled`, `build.stop.asked`, `build.status`,
 `build.resplit`, `step.kill`, `step.overtime`, `step.stuck`, `pipeline.paused`, `pipeline.resumed`,
-`archive.changed`, `limit.changed`. Everyone hears them as `build-studio.<event>`.
+`archive.changed`, `limit.changed`, `driver.changed`. Everyone hears them as `build-studio.<event>`.
 
 ## Not brought over in this step
 
@@ -79,8 +91,12 @@ limit?, offset? }`. `by` says who asked.
   as badges, the Testing section) is its own step of this build.
 - **The Rules tab.** Build Studio keeps no rules any more: they are in the framework's one rules store, and a
   pipeline hands them in when it asks for builds ([PIPELINE.md](PIPELINE.md)).
-- **The one-time archive import** of the old plan trees and build records, and the old console's live plans: nothing
-  is copied from the old console's data by this plugin. Bringing them over is a move of its own.
+- **Telling the old Build Studio what moved here**, after a hand-back: the answer lists it (`export.changed`), and
+  the old console is not changed by this plugin or its relay. Until that is done there, a reading from the old one
+  puts its own copy of those builds back here.
+- **The undo list** of the old Build Studio: its read-only answers give only its size, so removals made there before
+  the switch are not undone here.
 - **Phone pop-ups** for a step over its time cap or stuck in a loop: the new console has no notification channel
   yet, so these are events (`step.overtime`, `step.stuck`) and answers to "check the step times".
-- **A pipeline.** Pipeline v1 still drives the old console. Until a pipeline says hello here, queued builds wait.
+- **A pipeline.** Pipeline v1 still drives the old console, and the driver here is off. After the switch, queued
+  builds wait until a pipeline says hello here.

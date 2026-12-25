@@ -57,8 +57,11 @@ export interface BuildStudioStore {
   save(doc: Doc): Promise<Doc>;
   /** read, change, write, as one turn; nothing is written when `fn` throws */
   change<T>(fn: (doc: Doc) => T | Promise<T>): Promise<T>;
-  /** one write: the document (when given), archive rows written and archive rows removed, together or not at all */
-  move(doc: Doc | null, put?: readonly Row[], remove?: readonly string[]): Promise<Doc | null>;
+  /**
+   * one write: the document (when given), archive rows written and archive rows removed, together or not at all.
+   * `runs` are test-lane runs written whole, as they are (a reading of the old Build Studio: `importer.ts`)
+   */
+  move(doc: Doc | null, put?: readonly Row[], remove?: readonly string[], runs?: readonly Row[]): Promise<Doc | null>;
   archiveGet(id: string): Promise<Row | null>;
   archiveList(query?: ArchiveQuery): Promise<ArchiveList>;
   testLogGet(run: string): Promise<Row | null>;
@@ -308,9 +311,15 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
     return clone(next);
   };
 
-  const moveNow = async (doc: Doc | null, put: readonly Row[], remove: readonly string[]): Promise<Doc | null> => {
+  const moveNow = async (doc: Doc | null, put: readonly Row[], remove: readonly string[], runs: readonly Row[] = []): Promise<Doc | null> => {
     for (const r of put) if (!isObj(r) || typeof r.id !== 'string' || !r.id) throw new StoreError('invalid', 'every archived row has an id');
+    for (const r of runs) if (!isObj(r) || typeof r.id !== 'string' || !r.id) throw new StoreError('invalid', 'every test run has an id');
     const saved = doc ? await saveOps(doc) : null;
+    // test runs written whole: over the list this same write may have made (a run is one row, the last one given wins)
+    const ran = new Set(runs.map((r) => String(r.id)));
+    const logIndex = runs.length
+      ? [...(saved?.index ?? (await indexOf(T_TEST_LOG, ROW_TEST_LOG_INDEX, TEST_LOG_LIGHT))).filter((r) => !ran.has(String(r.id))), ...runs.map((r) => ({ ...light(r, TEST_LOG_LIGHT), events: Array.isArray(r.events) ? r.events.length : 0 }))]
+      : null;
     const gone = new Set<string>([...remove, ...put.map((r) => String(r.id))]);
     const index = [...(await indexOf(T_ARCHIVE, ROW_ARCHIVE_INDEX, ARCHIVE_LIGHT)).filter((r) => !gone.has(String(r.id))), ...put.map((r) => light(r, ARCHIVE_LIGHT))];
     const ops: Op[] = [
@@ -318,11 +327,15 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
       ...put.map((r): Op => ({ t: T_ARCHIVE, op: 'put', row: rowKey(String(r.id)), data: r })),
       ...remove.filter((id) => !put.some((r) => r.id === id)).map((id): Op => ({ t: T_ARCHIVE, op: 'delete', row: rowKey(id) })),
       ...(put.length || remove.length ? [{ t: T_STATE, op: 'put', row: ROW_ARCHIVE_INDEX, data: { rows: index } } as Op] : []),
-      ...(saved ? saved.ops : []),
+      ...(saved ? saved.ops.slice(0, -1) : []),
+      ...runs.map((r): Op => ({ t: T_TEST_LOG, op: 'put', row: rowKey(String(r.id)), data: r })),
+      ...(logIndex ? [{ t: T_STATE, op: 'put', row: ROW_TEST_LOG_INDEX, data: { rows: logIndex } } as Op] : []),
+      ...(saved ? saved.ops.slice(-1) : []), // the head, last
     ];
     await write(ops);
     if (put.length || remove.length) indexes.set(T_ARCHIVE, index);
     if (saved) done(saved.next, saved.index);
+    if (logIndex) indexes.set(T_TEST_LOG, logIndex);
     return saved ? clone(saved.next) : null;
   };
 
@@ -360,7 +373,7 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
       await saveNow(doc);
       return out;
     }),
-    move: (doc: Doc | null, put: readonly Row[] = [], remove: readonly string[] = []) => inTurn(() => moveNow(doc, put, remove)),
+    move: (doc: Doc | null, put: readonly Row[] = [], remove: readonly string[] = [], runs: readonly Row[] = []) => inTurn(() => moveNow(doc, put, remove, runs)),
     archiveGet: (id: string) => inTurn(() => archiveGet(id)),
     archiveList: (q?: ArchiveQuery) => inTurn(() => archiveList(q)),
     testLogGet: (run: string) => inTurn(() => testLogGet(run)),

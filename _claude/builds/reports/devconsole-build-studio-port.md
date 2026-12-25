@@ -73,6 +73,63 @@ check among them. The 25 that failed are none of this step's files and all of th
 `.axf-focus.json` note (a gitignored file that is not in CI). `node framework/cli/framework-rules.mjs check`: the
 same `plugin-lifecycle` note, nothing else.
 
+## Step: only one pipeline ever drives (the old Build Studio keeps running builds until Brett switches over)
+
+Brett, Dec 25 2026: builds are running in the old console while this is built; the new one starts with its driver
+off, reads the same plans, queue, history and archive without losing or doubling any; one switch hands the driver
+over and back; a test proves two drivers never run at once and a build in progress survives the switch; the old
+console is not changed.
+
+**The step's file list named the old console's files** (`apps/console-web/plugins/build-studio/server/pipeline.py`,
+`importer.py`, `test.py`). The step's own text and the build's rules say the old console is not changed, so nothing
+was written there: the work is the same three things (the pipeline's side, the importer, the test) in the new
+console's plugin, `apps/devconsole/plugins/build-studio/`.
+
+| File | What |
+| --- | --- |
+| `driver.ts` (new) | the lock (build-studio-driver@1): holder `old` (the start) or `new`, an epoch that goes up with every hand-over, what stands in the way of a switch |
+| `importer.ts` (new) | a reading of the old Build Studio as rows here: plans and builds under their own ids, the brake, the app list, archived rows, test runs; what the old one no longer has is removed, what was made here is never touched |
+| `relay.ts` (new) | the carrier, run outside the plugin: GETs the old console's read-only answers, runs this console's commands (`status`, `sync`, `watch`, `take`, `release`) |
+| `index.ts` | every write checks the lock in the same write; `pipeline.next` / `.running` / `.kills` hand out nothing and `pipeline.hello` / `.report` are refused while the old one drives; a report may carry the epoch; commands `driver`, `driver.sync`, `driver.take`, `driver.release` |
+| `store.ts`, `rows.ts` | `move` also writes test runs whole (a reading, in the same write); the archive's list keeps the `mirror` mark |
+| `plugin.json` | the four commands with their phrases (group Driver), the event `driver.changed` |
+| `PIPELINE.md` §6, `README.md` | who drives, the reading, the switch, the hand-back |
+| `driver.test.ts` (new), `build-studio.test.ts` | the test below; the older test takes the driver first |
+| `framework/cli/ci-checks.mjs` | `devconsole-build-studio-driver`, so CI runs the new test |
+| `apps/devconsole/clickthrough.test.mjs` | step 13 also asks "who drives the builds" by voice (reading only; it runs against a deployed container, not run here) |
+
+How it holds:
+
+- **Off at the start.** Nothing saved reads as "the old one drives". While it does, every change here is refused and
+  says where to make it; a pipeline here is handed nothing; the clock stops no step.
+- **The switch** ("switch the driver over", asked twice) is refused unless the last reading is under 2 minutes old
+  and says the old pipeline is off, and while a build is landing. It changes no plan or build.
+- **The hand-back** ("hand the driver back", asked twice) is refused while a pipeline is on here. Its answer lists
+  what was made or moved here.
+- **Never two.** The check and the change are one write of the store (a write from an older revision is refused and
+  read again), and a pipeline that kept the epoch of an earlier hand-over is refused.
+
+`driver.test.ts`: 48 checks. Starts off; every plan, queue place, line of history, archived row and test run here
+once; the same reading again changes nothing; a plan never in the live list and the archive at once; 16 kinds of
+change and every pipeline call refused while off; the switch refused with the old pipeline on, with no reading, on
+the first ask; a build in progress (one step done, one running, PR 900) carries on to testing after the switch with
+its history intact; a second process on the same rows can move nothing after a hand-back; 300 random runs with never
+two drivers; a switch, two readings, a report and a new plan asked at the same moment end in one switch and whole
+rows; the relay over HTTP only GETs the old console. Breaking the lock on purpose (three ways) fails the test.
+
+Not done by this step, said plainly:
+
+- **The relay has not been run against the two live consoles** (it was run against stand-ins of both, over HTTP).
+  It needs the new console in the sandbox and a sign-in for each side (`BUILD_STUDIO_FROM_AUTH`,
+  `BUILD_STUDIO_TO_AUTH`). Nothing runs it on a timer yet: until `relay.ts watch` runs somewhere, the copy here is
+  as old as the last `relay.ts sync`.
+- **Switching the old pipeline off is done in the old console, by a person.** This side refuses the switch until a
+  reading says it is off; it cannot stop anyone switching it on again there afterwards.
+- **After a hand-back the old Build Studio is not told what moved here** (the old console is not changed): the answer
+  lists it. A reading from the old one then puts its own copy of those builds back.
+- The old undo list is not read (its read-only answer gives only its size).
+- Phone Connect: nothing to change; the four commands are spoken phrases of the shell like the rest.
+
 ## For whoever lands this plan
 
 - The step "Rules come from the framework's one rules store" left edits in the **old console**

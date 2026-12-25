@@ -9,7 +9,11 @@ There is no stub. Whoever drives a pipeline says it is there with `build-studio.
 `{ adapter, label, state, note }` on every pass; with no hello in the last 10 minutes `pipeline.status` says `none` /
 `off`, queued builds keep "Waiting for pipeline" and nothing starts.
 
-Typed shapes: `pipeline.ts`. Statuses and who may move them: `contract.ts`.
+**Only one pipeline ever drives.** This Build Studio starts with its driver **off**: the old Build Studio and its
+pipeline keep running the builds, and nothing is handed out or taken here until the driver is switched over
+(section 6).
+
+Typed shapes: `pipeline.ts`. Statuses and who may move them: `contract.ts`. The driver: `driver.ts`.
 
 **Locked by a test:** `build-studio.test.ts` fails when the table in section 2 differs from `contract.ts` → `pipeline`.
 
@@ -25,6 +29,9 @@ Typed shapes: `pipeline.ts`. Statuses and who may move them: `contract.ts`.
 | `pipeline.kills` | every running step asked to stop |
 | `pipeline.status` | the pipeline as Build Studio sees it, and how much is queued and building |
 
+- **The driver.** Every answer above carries `driver` `{ on, holder, epoch }`. While `on` is false (the old Build
+  Studio drives) `pipeline.next` and `pipeline.running` hand out nothing, `pipeline.kills` is empty, and
+  `pipeline.hello` and `pipeline.report` are refused. A pipeline keeps the `epoch` it was last told.
 - **The build.** `{ id, title, notes, priority, model, scopes, rules, steps: [{ id, title, text, model, files, brief, … }], … }`.
 - **The model of every step.** Never a blank: `model` = the pick made by hand for the step, else the pick made by hand
   for the whole build, else the splitter's own pick (the word lists in `contract.ts`: a Fable word → Fable, else an
@@ -63,7 +70,9 @@ Typed shapes: `pipeline.ts`. Statuses and who may move them: `contract.ts`.
   "merged": { "sha": "…", "at": "…" } }
 ```
 
-Every field but `id` is optional. A status the contract does not allow is refused: the pipeline can never move a build
+Every field but `id` is optional. `epoch` (the driver's, as the pipeline was last told it) may be sent with a report:
+one that differs from the driver's epoch now is refused, so a pipeline started before a hand-over never moves a build
+after it. A status the contract does not allow is refused: the pipeline can never move a build
 backwards into `planned`, and a person can never move one into a pipeline status.
 
 | from | the pipeline may move it to |
@@ -144,3 +153,47 @@ A second lane beside the live line. Lanes never share a queue, a brake or a slot
 - Every trip of a test build through the pipeline is one run in the test log (`test-log`, `test-log.run`): who sent
   it, an event for every report on it, and how it ended (`built`, `failed`, `landed` or `recalled`). The events are
   written in the same write as the build.
+
+## 6. Who drives (build-studio-driver@1)
+
+Builds were running in the old console while this Build Studio was made, so there are two Build Studios for a while
+and only one of them may drive. The lock is one part of this store's document, checked in the same write as every
+change it guards.
+
+| | The old Build Studio drives (the start) | This Build Studio drives |
+| --- | --- | --- |
+| The driver here | Off | On |
+| Plans, the queue, the brake, the archive here | shown, as last read from the old one; every change is refused and says where to make it | changed here |
+| A pipeline here | handed nothing; hello and reports refused | takes builds and reports |
+| The clock here | stops no step | watches the steps |
+| A reading of the old one (`driver.sync`) | taken | refused: nothing is read over these rows |
+
+- **Reading the old one.** `driver.sync` `{ state, archive?, archiveIds?, testLog? }` puts what the old Build Studio
+  holds on this one's rows (`importer.ts`): every plan and build under its own id with its steps, status, queue place,
+  history, PR, CI and fix PRs; the brake and its numbers; the app list; archived rows and test runs in full. A reading
+  replaces the copy of what it names and removes the copy of what the old one no longer has, so nothing is lost and
+  nothing is there twice; the same reading again changes nothing. What was made here is never touched. The plugin
+  reaches nothing but its own tables, so the reading is carried to it by the relay (`relay.ts`), which only reads
+  the old console (GET) and never writes to it.
+- **The switch.** `driver.take` ("switch the driver over") hands the driver to this one. It is refused unless the
+  last reading is under 2 minutes old and says the old pipeline is **off**, and while a build is landing. It asks
+  first: the second ask within 30 seconds (or `confirm: true`) does it. No plan or build is changed by the switch: a
+  build in progress keeps its status, steps, results, branch, PR and history, and the pipeline here is handed it by
+  `pipeline.running` to carry on from where it was. The old pipeline must stay off from then on; the old console is
+  not changed by any of this, so switching it back on there is a person's mistake this side cannot stop, only show.
+- **Handing it back.** `driver.release` ("hand the driver back") is the same switch the other way: refused while a
+  pipeline is on here (it says hello with state `off`, or is quiet for 10 minutes) or a build is landing, asked
+  twice. Nothing here is removed. The answer carries `export`: every plan and build as the old one keeps them, and
+  `changed`, the ones made or moved here since the switch, to be told to the old Build Studio before its pipeline is
+  switched on again (it reads nothing from here by itself).
+- **The epoch** goes up by one with every hand-over, either way. `driver.changed` is told with the new holder.
+- `driver` ("who drives the builds") says who drives, since when, what the last reading held, and what stands in the
+  way of a switch now.
+
+```bash
+npx -y tsx relay.ts watch   --from <the old console> --to <this console>   # a reading every minute
+npx -y tsx relay.ts take    --from <the old console> --to <this console> --yes
+npx -y tsx relay.ts release --to <this console> --yes
+```
+
+**Locked by a test:** `driver.test.ts`.

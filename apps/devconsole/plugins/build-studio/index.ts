@@ -11,6 +11,8 @@
  *                 what it reports (`pipeline.report`); only its reports move a build once it has started
  *   archive       archived plans and steps: never read with the live data, brought back or deleted for good
  *   apps          the list of apps a plan can be built in
+ *   driver        who drives the builds: the old Build Studio (the start: this one shows, changes nothing) or this
+ *                 one; one switch hands it over and back, and every write checks it (`driver.ts`, `importer.ts`)
  *
  * This file is the commands and nothing else: what a plan, a build and a step are is `model.ts` (the app list
  * `apps.ts`, the pipeline's side `pipeline.ts`), and where they are kept is `store.ts` (rows in Postgres on axHub,
@@ -20,6 +22,8 @@
 import type { PluginContext, PluginModule, PluginRun } from '../../../../framework/core/amberx-plugin-contract';
 import * as A from './apps';
 import { CONTRACT } from './contract';
+import * as D from './driver';
+import * as I from './importer';
 import * as M from './model';
 import { defaultOrder, queuedAt, shortStamp } from './orchorder';
 import * as P from './pipeline';
@@ -98,14 +102,20 @@ function tell(ctx: PluginContext, notes: Rec[]): void {
   }
 }
 
-/** Read, change, write, as one turn. What the change wants others to hear is told once the write is done. */
-async function change<T>(ctx: PluginContext, fn: (doc: M.Doc) => T): Promise<T> {
+/**
+ * Read, change, write, as one turn. What the change wants others to hear is told once the write is done.
+ *
+ * `whose` is whose change it is: a person's or the pipeline's are refused while the old Build Studio drives, checked
+ * on the document the write is made from, so nothing can get in between; `driver` is the hand-over itself.
+ */
+async function change<T>(ctx: PluginContext, fn: (doc: M.Doc) => T, whose: 'person' | 'pipeline' | 'driver' = 'person'): Promise<T> {
   const st = storeOf(ctx);
   let notes: Rec[] = [];
   const out = await answered(async () => {
     const knobs = await st.knobs();
     return st.change((doc) => {
       M.openDoc(doc, knobs);
+      if (whose !== 'driver') D.mustDrive(doc, whose);
       const r = plain(fn(doc));
       A.sync(doc);
       notes = plain(doc._notify ?? []);
@@ -172,10 +182,12 @@ const open: PluginRun = async (_args, ctx) => {
   return {
     screen: 'build-studio', sections: ['plans', 'orchestrator', 'archive', 'apps'], counts: c, queued: M.queue(doc).map(row),
     brake: { paused: brake.paused, why: brake.why, cap: brake.cap, active: brake.active, room: brake.room, stepSlots: { total: brake.stepSlots.total, used: brake.stepSlots.used }, queueLimit: { limit: brake.queueLimit.limit, count: brake.queueLimit.count } },
-    pipeline: pipe,
-    said: doc.items.length
-      ? `Build Studio: ${plans} plan${s(plans)} not sent, ${c.queued} queued, ${building} building. ${brake.paused ? 'The pipeline is paused.' : pipe.state === 'off' ? 'No pipeline is running.' : `${pipe.label} is ${pipe.state}.`}`
-      : 'Build Studio has no plans yet. Say "new plan" and its title to make one.',
+    pipeline: pipe, driver: D.view(doc),
+    said: !D.drives(doc)
+      ? `Build Studio: ${plans} plan${s(plans)} not sent, ${c.queued} queued, ${building} building. ${driverSaid(doc)}`
+      : doc.items.length
+        ? `Build Studio: ${plans} plan${s(plans)} not sent, ${c.queued} queued, ${building} building. ${brake.paused ? 'The pipeline is paused.' : pipe.state === 'off' ? 'No pipeline is running.' : `${pipe.label} is ${pipe.state}.`}`
+        : 'Build Studio has no plans yet. Say "new plan" and its title to make one.',
   };
 };
 
@@ -369,6 +381,7 @@ const sendTo = (to: 'pending' | 'queued', fixed: { emergency?: boolean; lane?: s
   const by = who(args);
   const o = { emergency: fixed.emergency ?? args.emergency === true, lane: fixed.lane ?? args.lane, land: fixed.land ?? args.land === true, by, why: str(args.why) };
   if (args.limit !== undefined && args.limit !== null && to === 'queued') { // "raise and queue"
+    D.mustDrive(await read(ctx));
     await answered(() => storeOf(ctx).setKnob('queueLimit', args.limit, by, `raised to queue ${target}`));
     ctx.emit('limit.changed', { key: 'queueLimit' });
   }
@@ -412,8 +425,8 @@ const orchestrator: PluginRun = async (args, ctx) => {
   const brake = brakeView(doc, lane);
   const going = builds.filter((b) => M.IN_PIPELINE.has(b.status));
   return {
-    lane, builds, queue: q.map((it) => it.id), brake, pipeline: pipeNow(doc),
-    said: `${going.length} build${s(going.length)} in the pipeline${going.length ? ` (${going.slice(0, 3).map((b) => `${b.title}, ${String(b.statusLabel).toLowerCase()}`).join('; ')})` : ''}, ${q.length} queued. ${brake.paused ? `Paused${brake.why ? `: ${brake.why}` : ''}.` : `${brake.room} more may start.`} Step slots: ${brake.stepSlots.used} of ${brake.stepSlots.total} in use.`,
+    lane, builds, queue: q.map((it) => it.id), brake, pipeline: pipeNow(doc), driver: D.stamp(doc),
+    said: `${D.drives(doc) ? '' : `${D.OFF_SAID} `}${going.length} build${s(going.length)} in the pipeline${going.length ? ` (${going.slice(0, 3).map((b) => `${b.title}, ${String(b.statusLabel).toLowerCase()}`).join('; ')})` : ''}, ${q.length} queued. ${brake.paused ? `Paused${brake.why ? `: ${brake.why}` : ''}.` : `${brake.room} more may start.`} Step slots: ${brake.stepSlots.used} of ${brake.stepSlots.total} in use.`,
   };
 };
 
@@ -464,6 +477,7 @@ const setKnob = (key: string, said: (n: number) => string): PluginRun => async (
   const k = knobOf(key)!;
   const raw = args.value ?? args[key] ?? str(args.words).replace(/^to\s+/i, '');
   if (raw === '' || raw === undefined || raw === null) throw refuse(`${k.label} is a whole number from ${k.min} to ${k.max}`);
+  D.mustDrive(await read(ctx));
   const c = await answered(() => storeOf(ctx).setKnob(key, raw, who(args), str(args.why)));
   ctx.emit('limit.changed', { key, from: c.from, to: c.to });
   return { changed: c, said: said(c.to) };
@@ -482,6 +496,7 @@ const loopCheck: PluginRun = async (args, ctx) => {
   const st = storeOf(ctx);
   // every number is checked before one is changed
   for (const [key, v] of wanted) { const k = knobOf(key)!; if (M.rangeValue(v, k.min, k.max) === null) throw refuse(`${k.label} is a whole number from ${k.min} to ${k.max}`); }
+  D.mustDrive(await read(ctx));
   const changes = [];
   for (const [key, v] of wanted) changes.push(await answered(() => st.setKnob(key, v, who(args), str(args.why))));
   ctx.emit('limit.changed', { key: 'loop' });
@@ -503,9 +518,10 @@ const stepKeep: PluginRun = async (args, ctx) => {
 /** The clock's pass over every running step. Nothing is written when no step is running. */
 async function tick(ctx: PluginContext): Promise<Rec[]> {
   const doc = await read(ctx);
+  if (!D.drives(doc)) return []; // the old Build Studio drives: its clock watches the steps, this one stops none
   if (!doc.items.some((it) => M.IN_PIPELINE.has(it.status) && (it.steps as Rec[]).some((st) => st.status === 'running'))) return [];
   if (!M.timeCheck(plain(doc)).length) return [];
-  return change(ctx, (d) => M.timeCheck(d));
+  return change(ctx, (d) => M.timeCheck(d), 'pipeline');
 }
 
 const timeCheck: PluginRun = async (_args, ctx) => {
@@ -565,6 +581,7 @@ async function moved<T>(ctx: PluginContext, fn: (doc: M.Doc) => { out: T; put?: 
   for (let attempt = 0; ; attempt++) {
     try {
       const doc = M.openDoc(await st.load(), await st.knobs());
+      D.mustDrive(doc);
       const r = fn(doc);
       const out = plain(r.out);
       A.sync(doc);
@@ -629,10 +646,12 @@ const archiveDelete: PluginRun = async (args, ctx) => {
   if (!mine) armed.set(ctx, (mine = new Map()));
   const sure = args.confirm === true || (mine.get(id) ?? 0) > Date.now();
   if (!sure) {
+    D.mustDrive(await read(ctx));
     mine.set(id, Date.now() + ARM_MS);
     return { deleted: null, confirm: true, row: light(found, ARCHIVE_LIGHT), said: `Delete ${String(found.title)} from the archive for good? It cannot be brought back. Say it again within ${ARM_MS / 1000} seconds to delete it.` };
   }
   mine.delete(id);
+  D.mustDrive(await read(ctx));
   await answered(() => storeOf(ctx).move(null, [], [id]));
   ctx.emit('archive.changed', { id, op: 'deleted' });
   return { deleted: id, confirm: false, said: `${String(found.title)} is deleted from the archive for good.` };
@@ -677,14 +696,15 @@ const pipelineStatus: PluginRun = async (_args, ctx) => {
   const doc = await read(ctx);
   const pipe = pipeNow(doc);
   const live = M.control(doc);
-  return { pipeline: pipe, paused: live.paused, active: live.active, queued: M.queue(doc).length, startable: live.startable, said: `${pipe.state === 'off' ? pipe.note : `${pipe.label} is ${pipe.state}${pipe.note ? `: ${pipe.note}` : ''}.`} ${live.active} building, ${M.queue(doc).length} queued${live.paused ? ', paused' : ''}.` };
+  if (!D.drives(doc)) return { pipeline: pipe, driver: D.stamp(doc), paused: live.paused, active: live.active, queued: M.queue(doc).length, startable: 0, said: `${D.OFF_SAID} ${live.active} building, ${M.queue(doc).length} queued there.` };
+  return { pipeline: pipe, driver: D.stamp(doc), paused: live.paused, active: live.active, queued: M.queue(doc).length, startable: live.startable, said: `${pipe.state === 'off' ? pipe.note : `${pipe.label} is ${pipe.state}${pipe.note ? `: ${pipe.note}` : ''}.`} ${live.active} building, ${M.queue(doc).length} queued${live.paused ? ', paused' : ''}.` };
 };
 
 const pipelineHello: PluginRun = async (args, ctx) => {
   if (!str(args.adapter ?? args.id)) throw refuse('a pipeline says who it is: { adapter, label, state, note }');
   const pipe = P.hello(args);
-  await change(ctx, (doc) => { doc[PIPELINE_PART] = pipe; return null; });
-  return { pipeline: pipe, said: `${pipe.label} is ${pipe.state}.` };
+  const driver = await change(ctx, (doc) => { doc[PIPELINE_PART] = pipe; return D.stamp(doc); }, 'pipeline');
+  return { pipeline: pipe, driver, said: `${pipe.label} is ${pipe.state}.` };
 };
 
 const pipelineNext: PluginRun = async (args, ctx) => {
@@ -692,16 +712,19 @@ const pipelineNext: PluginRun = async (args, ctx) => {
   const lane = M.laneName(args.lane);
   const limit = Math.max(1, Math.min(Math.trunc(Number(args.limit)) || 1, 20));
   const rules = rulesOf(args);
+  if (!D.drives(doc)) return { lane, builds: [], control: brakeView(doc, lane), driver: D.stamp(doc), said: `Nothing may start here. ${D.OFF_SAID}` };
   const builds = M.take(doc, lane, limit).map((it) => P.forPipeline(it, rulesFor(rules, it)));
-  return { lane, builds, control: brakeView(doc, lane), said: builds.length ? `Next: ${builds.map((b) => b.title).join('; ')}.` : 'Nothing may start now.' };
+  return { lane, builds, control: brakeView(doc, lane), driver: D.stamp(doc), said: builds.length ? `Next: ${builds.map((b) => b.title).join('; ')}.` : 'Nothing may start now.' };
 };
 
 const pipelineRunning: PluginRun = async (args, ctx) => {
   const doc = await read(ctx);
   const lane = M.laneName(args.lane);
   const rules = rulesOf(args);
+  // nothing is handed to a pipeline while the old Build Studio drives: its builds are its own pipeline's to move
+  if (!D.drives(doc)) return { lane, builds: [], control: brakeView(doc, lane), kills: [], driver: D.stamp(doc), said: `Nothing is handed to a pipeline here. ${D.OFF_SAID}` };
   const builds = M.inLane(doc, lane).filter((it) => M.IN_PIPELINE.has(it.status)).map((it): Rec => ({ ...P.forPipeline(it, rulesFor(rules, it)), groups: M.parallelGroups(it.steps) }));
-  return { lane, builds, control: brakeView(doc, lane), kills: M.kills(doc), said: builds.length ? `In the pipeline: ${builds.map((b) => `${b.title} (${label(b.status).toLowerCase()})`).join('; ')}.` : 'Nothing is in the pipeline.' };
+  return { lane, builds, control: brakeView(doc, lane), kills: M.kills(doc), driver: D.stamp(doc), said: builds.length ? `In the pipeline: ${builds.map((b) => `${b.title} (${label(b.status).toLowerCase()})`).join('; ')}.` : 'Nothing is in the pipeline.' };
 };
 
 const pipelineGroups: PluginRun = async (args, ctx) => {
@@ -727,14 +750,20 @@ const pipelineWaits: PluginRun = async (args, ctx) => {
 };
 
 const pipelineKills: PluginRun = async (_args, ctx) => {
-  const list = M.kills(await read(ctx));
-  return { kills: list, said: list.length ? `${list.length} step${s(list.length)} to stop: ${list.map((k) => `${k.stepTitle} of ${k.title}`).join('; ')}.` : 'No step is asked to stop.' };
+  const doc = await read(ctx);
+  const list = D.drives(doc) ? M.kills(doc) : [];
+  return { kills: list, driver: D.stamp(doc), said: list.length ? `${list.length} step${s(list.length)} to stop: ${list.map((k) => `${k.stepTitle} of ${k.title}`).join('; ')}.` : 'No step is asked to stop.' };
 };
 
 const pipelineReport: PluginRun = async (args, ctx) => {
   const report: Rec = args.report && typeof args.report === 'object' ? (args.report as Rec) : args;
   if (!str(report.id)) throw refuse('a report names its build: { id, status?, steps?, pr?, ci?, fixPr?, merged?, note? }');
-  const out = await change(ctx, (doc) => { const was = M.find(doc, report.id).status; const it = M.pipelineReport(doc, report, str(args.by, 120) || 'pipeline'); return { build: full(it), was }; });
+  const out = await change(ctx, (doc) => {
+    D.mustBeNow(doc, report.epoch ?? args.epoch);
+    const was = M.find(doc, report.id).status;
+    const it = M.pipelineReport(doc, report, str(args.by, 120) || 'pipeline');
+    return { build: full(it), was };
+  }, 'pipeline');
   if (out.was !== out.build.status) ctx.emit('build.status', { id: out.build.id, title: out.build.title, from: out.was, to: out.build.status });
   return { build: out.build, said: `${out.build.title} is ${label(out.build.status).toLowerCase()}.` };
 };
@@ -750,6 +779,108 @@ const testLogRun: PluginRun = async (args, ctx) => {
   const run = await answered(() => storeOf(ctx).testLogGet(id));
   if (!run) throw refuse(`no test run '${id}'`, 'not_found');
   return { run, said: `${String(run.title)}: ${String(run.state)}, ${Array.isArray(run.events) ? run.events.length : 0} events.` };
+};
+
+/* ------------------------------------------------------------------ who drives the builds (driver.ts, importer.ts) */
+
+const ago = (minutes: number): string => (minutes < 1 ? 'just now' : `${minutes} minute${s(minutes)} ago`);
+
+/** Who drives, in plain words, and what to say to change it. */
+function driverSaid(doc: M.Doc): string {
+  const v = D.view(doc);
+  if (v.on) return `This Build Studio drives the builds${v.at ? `, since ${shortStamp(v.at)}` : ''}${v.by ? ` (switched by ${v.by})` : ''}. Say "hand the driver back" to give them back to the old one.`;
+  const read = v.sync ? `It shows what the old one held ${ago(v.sync.minutesAgo)}: ${v.sync.plans} plan${s(v.sync.plans)} and build${s(v.sync.plans)}, ${v.sync.building} building, ${v.sync.queued} queued.` : 'The old one has not been read yet, so its plans are not here.';
+  return `The old Build Studio drives the builds. This one is off: it shows them and changes nothing. ${read} ${v.canSwitch ? 'Say "switch the driver over" to drive from here.' : `Before the switch: ${v.blocked}`}`;
+}
+
+const driver: PluginRun = async (_args, ctx) => {
+  const doc = await read(ctx);
+  return { driver: D.view(doc), said: driverSaid(doc) };
+};
+
+/** Every archived row this Build Studio holds, without its item. */
+async function archivedAll(st: BuildStudioStore): Promise<Row[]> {
+  const out: Row[] = [];
+  for (;;) {
+    const page = await st.archiveList({ limit: 500, offset: out.length });
+    out.push(...page.rows);
+    if (!page.rows.length || out.length >= page.total) return out;
+  }
+}
+
+/** One reading of the old Build Studio, written whole or not at all: the plans, the archived rows, the test runs. */
+async function mirrored(ctx: PluginContext, imp: I.Imported, by: string): Promise<Rec> {
+  const st = storeOf(ctx);
+  const out = await answered(async () => {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const doc = M.openDoc(await st.load(), await st.knobs());
+        const counts = I.mirror(doc, imp, { by }); // refused when this Build Studio drives
+        const gone = I.archiveGone(imp, imp.archiveIds ? await archivedAll(st) : []);
+        A.normalizeApps(doc);
+        M.closeDoc(doc);
+        await st.move(doc, I.archiveRows(imp), gone, imp.testLog);
+        return { ...counts, archived: imp.archive.length, archiveRemoved: gone.length, testRuns: imp.testLog.length };
+      } catch (e) {
+        if ((e as { code?: unknown } | null)?.code === 'conflict' && !(e instanceof M.Refused) && attempt === 0) continue;
+        throw e;
+      }
+    }
+  });
+  // the brake's numbers are settings: set to what the old one has, each logged
+  const now = await st.knobs();
+  for (const [key, v] of Object.entries(imp.knobs)) if (now[key] !== v) await answered(() => st.setKnob(key, v, by, 'read from the old Build Studio'));
+  return out;
+}
+
+const snapshotOf = (args: Args): unknown => args.snapshot ?? (['state', 'archive', 'archiveIds', 'testLog'].some((k) => args[k] !== undefined) ? args : null);
+
+const driverSync: PluginRun = async (args, ctx) => {
+  const imp = I.read(snapshotOf(args));
+  const got = await mirrored(ctx, imp, who(args));
+  const doc = await read(ctx);
+  const state = imp.live ? `${got.plans} plan${s(got.plans)} and build${s(got.plans)} (${got.added} new, ${got.changed} changed, ${got.removed} gone, ${got.building} building, ${got.queued} queued)` : '';
+  const rest = [got.archived || got.archiveRemoved ? `${got.archived} archived row${s(got.archived)}${got.archiveRemoved ? `, ${got.archiveRemoved} no longer there removed` : ''}` : '', got.testRuns ? `${got.testRuns} test run${s(got.testRuns)}` : ''].filter(Boolean);
+  return { read: got, driver: D.view(doc), said: `Read from the old Build Studio: ${[state, ...rest].filter(Boolean).join('; ') || 'nothing new'}. Nothing was changed there.` };
+};
+
+/** A switch asks first: the first ask says what would happen, the second within 30 seconds does it. */
+function sure(ctx: PluginContext, key: string, args: Args): boolean {
+  let mine = armed.get(ctx);
+  if (!mine) armed.set(ctx, (mine = new Map()));
+  if (args.confirm === true || (mine.get(key) ?? 0) > Date.now()) { mine.delete(key); return true; }
+  mine.set(key, Date.now() + ARM_MS);
+  return false;
+}
+
+const driverTake: PluginRun = async (args, ctx) => {
+  const by = who(args);
+  if (snapshotOf(args)) await mirrored(ctx, I.read(snapshotOf(args)), by); // read and switch in one go: nothing moves in between
+  const before = await read(ctx);
+  const problem = D.takeProblem(before);
+  if (problem) throw refuse(problem, 'conflict');
+  const going = before.items.filter((it) => M.IN_PIPELINE.has(it.status));
+  if (!sure(ctx, 'driver.take', args)) {
+    return { switched: false, confirm: true, driver: D.view(before), said: `Switch the driver over? From then on this Build Studio drives: ${going.length} build${s(going.length)} in progress carr${going.length === 1 ? 'ies' : 'y'} on from where ${going.length === 1 ? 'it is' : 'they are'}, ${M.queue(before).length} queued. The old pipeline must stay off. Say it again within ${ARM_MS / 1000} seconds to switch.` };
+  }
+  const out = await change(ctx, (doc) => { const d = D.take(doc, { by, why: str(args.why) }); return { driver: D.view(doc), epoch: d.epoch, building: doc.items.filter((it) => M.IN_PIPELINE.has(it.status)).map(row), queued: M.queue(doc).length }; }, 'driver');
+  ctx.emit('driver.changed', { holder: 'new', epoch: out.epoch, by });
+  return { switched: true, confirm: false, ...out, said: `This Build Studio drives the builds now. ${out.building.length} build${s(out.building.length)} in progress carr${out.building.length === 1 ? 'ies' : 'y'} on${out.building.length ? ` (${out.building.slice(0, 3).map((b: Rec) => `${b.title}, ${String(b.statusLabel).toLowerCase()}`).join('; ')})` : ''}, ${out.queued} queued. They start when a pipeline says hello here. Say "hand the driver back" to undo this.` };
+};
+
+const driverRelease: PluginRun = async (args, ctx) => {
+  const by = who(args);
+  const before = await read(ctx);
+  const problem = D.releaseProblem(before);
+  if (problem) throw refuse(problem, 'conflict');
+  if (!sure(ctx, 'driver.release', args)) {
+    const moved = (I.exportDoc(before, D.driverOf(before).at).changed as Rec[]).length;
+    return { switched: false, confirm: true, driver: D.view(before), said: `Hand the driver back to the old Build Studio? This one stops driving and only shows the builds. ${moved} plan${s(moved)} and build${s(moved)} made or moved here ${moved === 1 ? 'is' : 'are'} listed for the old one. Say it again within ${ARM_MS / 1000} seconds to hand it back.` };
+  }
+  const out = await change(ctx, (doc) => { const exported = I.exportDoc(doc, D.driverOf(doc).at); const d = D.release(doc, { by, why: str(args.why) }); return { driver: D.view(doc), epoch: d.epoch, export: exported }; }, 'driver');
+  ctx.emit('driver.changed', { holder: 'old', epoch: out.epoch, by });
+  const moved = (out.export.changed as Rec[]).length;
+  return { switched: true, confirm: false, ...out, said: `The old Build Studio drives the builds again. Nothing here was removed; it is shown, not changed. ${moved} plan${s(moved)} and build${s(moved)} made or moved here ${moved === 1 ? 'is' : 'are'} in the answer for the old one${moved ? ` (${(out.export.changed as Rec[]).slice(0, 3).map((x) => x.title).join('; ')})` : ''}. Say "switch the driver over" to take it again.` };
 };
 
 const statuses: PluginRun = async () => ({
@@ -781,6 +912,7 @@ export const commands: PluginModule['commands'] = {
   'pipeline.status': pipelineStatus, 'pipeline.hello': pipelineHello, 'pipeline.next': pipelineNext, 'pipeline.running': pipelineRunning, 'pipeline.groups': pipelineGroups,
   'pipeline.slots': pipelineSlots, 'pipeline.waits': pipelineWaits, 'pipeline.kills': pipelineKills, 'pipeline.report': pipelineReport,
   'test-log': testLog, 'test-log.run': testLogRun, statuses, reload,
+  driver, 'driver.sync': driverSync, 'driver.take': driverTake, 'driver.release': driverRelease,
 };
 
 /** The clock: once a minute, steps over their time cap are asked about and a step stuck in a loop is stopped. */

@@ -50,8 +50,8 @@ export const PART_PREFIX = 'k-';
 export const NOT_PARTS = Object.freeze(['$axf', 'rev', 'items']);
 
 export const KNOB_LOG_MAX = 50;
-/** What a list of archived rows holds: a row without its item. */
-export const ARCHIVE_LIGHT = Object.freeze(['id', 'kind', 'title', 'status', 'sourceSet', 'sourceId', 'archivedAt', 'archivedBy', 'reason', 'plan']);
+/** What a list of archived rows holds: a row without its item (`mirror`: it was read from the old Build Studio). */
+export const ARCHIVE_LIGHT = Object.freeze(['id', 'kind', 'title', 'status', 'sourceSet', 'sourceId', 'archivedAt', 'archivedBy', 'reason', 'plan', 'mirror']);
 /** What a list of test runs holds: a run without its events. */
 export const TEST_LOG_LIGHT = Object.freeze(['id', 'build', 'title', 'lane', 'state', 'startedBy', 'startedAt', 'finishedAt', 'updatedAt', 'steps']);
 

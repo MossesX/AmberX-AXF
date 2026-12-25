@@ -75,7 +75,11 @@
     { "id": "pipeline.kills", "label": "Which steps must stop", "phrases": ["which steps must stop"], "group": "Pipeline" },
     { "id": "pipeline.report", "label": "A report from the pipeline", "phrases": ["pipeline report"], "group": "Pipeline" },
     { "id": "statuses", "label": "The statuses and who moves them", "phrases": ["build studio statuses"], "group": "Pipeline" },
-    { "id": "reload", "label": "Read everything again from axHub", "phrases": ["reload build studio"], "group": "Pipeline" }
+    { "id": "reload", "label": "Read everything again from axHub", "phrases": ["reload build studio"], "group": "Pipeline" },
+    { "id": "driver", "label": "Who drives the builds", "phrases": ["who drives the builds", "show the driver", "build studio driver"], "group": "Driver" },
+    { "id": "driver.take", "label": "Switch the driver over to this Build Studio", "phrases": ["switch the driver over", "drive the builds from here", "take the driver"], "group": "Driver" },
+    { "id": "driver.release", "label": "Hand the driver back to the old Build Studio", "phrases": ["hand the driver back", "give the driver back"], "group": "Driver" },
+    { "id": "driver.sync", "label": "Read the old Build Studio", "phrases": ["read the old build studio"], "group": "Driver" }
   ],
   "settings": [
     { "key": "buildsAtOnce", "label": "Builds at once (1 to 5)", "type": "number", "default": 2, "level": "basic" },
@@ -107,7 +111,8 @@
     { "id": "pipeline.paused", "label": "The pipeline or the test lane was paused" },
     { "id": "pipeline.resumed", "label": "The pipeline or the test lane was resumed" },
     { "id": "archive.changed", "label": "The archive changed" },
-    { "id": "limit.changed", "label": "One of the brake numbers changed" }
+    { "id": "limit.changed", "label": "One of the brake numbers changed" },
+    { "id": "driver.changed", "label": "The driver was handed over or back" }
   ],
   "builtWith": {
     "model": "claude-fable-5-2",
