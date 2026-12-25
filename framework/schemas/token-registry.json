@@ -1,7 +1,7 @@
 {
   "$axf": "token-registry@1",
   "version": 1,
-  "updatedAt": "2026-11-21",
+  "updatedAt": "2026-12-25",
   "tokens": [
     {
       "id": "--fx-accent",
@@ -46,6 +46,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/brand.ts",
         "engine:framework/core/engines/swarm-rules.mjs",
         "engine:framework/core/engines/token-registry.mjs",
@@ -99,6 +100,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ],
@@ -150,6 +152,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ],
@@ -440,6 +443,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ],
@@ -826,6 +830,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/swarm-rules.mjs",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
@@ -1741,8 +1746,9 @@
       "level": "pro",
       "description": "Grid: row alt background.",
       "default": "transparent",
-      "source": "framework/ui/axf.css",
+      "source": "engine:framework/core/engines/token-registry.mjs",
       "sources": [
+        "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ]
     },
@@ -1978,6 +1984,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/swarm-rules.mjs",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
@@ -2559,6 +2566,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ],
@@ -2591,12 +2599,9 @@
       "level": "advanced",
       "description": "Navigation style: accent.",
       "default": "",
-      "source": "apps/axhub-web/src/axf/ui/axf.css",
+      "source": "engine:framework/core/amberx-look.ts",
       "sources": [
-        "apps/axhub-web/src/axf/ui/axf.css",
-        "apps/console-web/src/axf/ui/axf.css",
-        "engine:prefix --fx-navs-",
-        "framework/ui/axf.css"
+        "engine:framework/core/amberx-look.ts"
       ]
     },
     {
@@ -2608,12 +2613,9 @@
       "level": "advanced",
       "description": "Navigation style: navs when active.",
       "default": "",
-      "source": "apps/axhub-web/src/axf/ui/axf.css",
+      "source": "engine:framework/core/amberx-look.ts",
       "sources": [
-        "apps/axhub-web/src/axf/ui/axf.css",
-        "apps/console-web/src/axf/ui/axf.css",
-        "engine:prefix --fx-navs-",
-        "framework/ui/axf.css"
+        "engine:framework/core/amberx-look.ts"
       ]
     },
     {
@@ -2625,12 +2627,9 @@
       "level": "advanced",
       "description": "Navigation style: text colour when active.",
       "default": "",
-      "source": "apps/axhub-web/src/axf/ui/axf.css",
+      "source": "engine:framework/core/amberx-look.ts",
       "sources": [
-        "apps/axhub-web/src/axf/ui/axf.css",
-        "apps/console-web/src/axf/ui/axf.css",
-        "engine:prefix --fx-navs-",
-        "framework/ui/axf.css"
+        "engine:framework/core/amberx-look.ts"
       ]
     },
     {
@@ -2642,12 +2641,9 @@
       "level": "advanced",
       "description": "Navigation style: background.",
       "default": "",
-      "source": "apps/axhub-web/src/axf/ui/axf.css",
+      "source": "engine:framework/core/amberx-look.ts",
       "sources": [
-        "apps/axhub-web/src/axf/ui/axf.css",
-        "apps/console-web/src/axf/ui/axf.css",
-        "engine:prefix --fx-navs-",
-        "framework/ui/axf.css"
+        "engine:framework/core/amberx-look.ts"
       ]
     },
     {
@@ -2687,12 +2683,9 @@
       "level": "advanced",
       "description": "Navigation style: navs when hover.",
       "default": "",
-      "source": "apps/axhub-web/src/axf/ui/axf.css",
+      "source": "engine:framework/core/amberx-look.ts",
       "sources": [
-        "apps/axhub-web/src/axf/ui/axf.css",
-        "apps/console-web/src/axf/ui/axf.css",
-        "engine:prefix --fx-navs-",
-        "framework/ui/axf.css"
+        "engine:framework/core/amberx-look.ts"
       ]
     },
     {
@@ -2718,8 +2711,9 @@
       "level": "advanced",
       "description": "Navigation style: size.",
       "default": "",
-      "source": "engine:framework/core/engines/navstyle.ts",
+      "source": "engine:framework/core/amberx-look.ts",
       "sources": [
+        "engine:framework/core/amberx-look.ts",
         "engine:framework/core/engines/navstyle.ts"
       ]
     },
@@ -2746,12 +2740,9 @@
       "level": "advanced",
       "description": "Navigation style: submenu.",
       "default": "",
-      "source": "apps/axhub-web/src/axf/ui/axf.css",
+      "source": "engine:framework/core/amberx-look.ts",
       "sources": [
-        "apps/axhub-web/src/axf/ui/axf.css",
-        "apps/console-web/src/axf/ui/axf.css",
-        "engine:prefix --fx-navs-",
-        "framework/ui/axf.css"
+        "engine:framework/core/amberx-look.ts"
       ]
     },
     {
@@ -2763,12 +2754,9 @@
       "level": "advanced",
       "description": "Navigation style: text colour.",
       "default": "",
-      "source": "apps/axhub-web/src/axf/ui/axf.css",
+      "source": "engine:framework/core/amberx-look.ts",
       "sources": [
-        "apps/axhub-web/src/axf/ui/axf.css",
-        "apps/console-web/src/axf/ui/axf.css",
-        "engine:prefix --fx-navs-",
-        "framework/ui/axf.css"
+        "engine:framework/core/amberx-look.ts"
       ]
     },
     {
@@ -2780,8 +2768,9 @@
       "level": "advanced",
       "description": "Navigation style: font weight.",
       "default": "",
-      "source": "engine:framework/core/engines/navstyle.ts",
+      "source": "engine:framework/core/amberx-look.ts",
       "sources": [
+        "engine:framework/core/amberx-look.ts",
         "engine:framework/core/engines/navstyle.ts"
       ]
     },
@@ -3024,6 +3013,34 @@
         "target": "tokens.style",
         "path": "opacityToolbar"
       }
+    },
+    {
+      "id": "--fx-panes-pad",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: panes padding.",
+      "default": "calc(var(--fx-space) * 4)",
+      "source": "framework/ui/axf.css",
+      "sources": [
+        "framework/ui/axf.css"
+      ]
+    },
+    {
+      "id": "--fx-panes-row-pad",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: panes row padding.",
+      "default": "calc(var(--fx-space) * 1.8)",
+      "source": "framework/ui/axf.css",
+      "sources": [
+        "framework/ui/axf.css"
+      ]
     },
     {
       "id": "--fx-radius-lg",
@@ -4031,6 +4048,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/swarm-rules.mjs",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
@@ -4083,6 +4101,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ],
@@ -4134,6 +4153,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ],
@@ -4185,6 +4205,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ],
@@ -5133,6 +5154,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ],
@@ -5743,6 +5765,7 @@
         "color-theme:slate-steel",
         "color-theme:windows-dark",
         "color-theme:windows-light",
+        "engine:framework/core/amberx-edit.ts",
         "engine:framework/core/engines/swarm-rules.mjs",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
