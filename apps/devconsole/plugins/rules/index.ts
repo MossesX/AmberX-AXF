@@ -206,6 +206,9 @@ const show: PluginRun = async (args, ctx) => {
   const d = await door<{ source: string; rule: Rule; versions: Json[]; results: Json[]; warnings: Json[]; previous: string | null; next: string | null }>(ctx, 'get', { id: rule.id });
   const history = d.source === 'store' ? (await door<{ history: Json[] }>(ctx, 'history', { id: rule.id, limit: 50 })).history : [];
   const t = d.rule.tally;
+  // a rule shown is the rule open on the screen too (beside the list, or its own page on a phone); the screen itself
+  // reads it with `keep: false`
+  if (args.keep !== false) await openOnScreen(ctx, d.rule.id);
   const did = t?.last ? ` Last build ${t.lastBuild}: ${t.last === 'passed' ? 'passed' : t.last === 'broke' ? 'broke it' : 'would have broken it'}.` : '';
   return {
     screen: 'rule', rule: { ...rowOf(d.rule), text: d.rule.text, why: d.rule.why, checks: d.rule.checks, source: d.rule.source, edited: d.rule.edited, tally: t },
@@ -518,11 +521,141 @@ const viewDelete: PluginRun = async (args, ctx) => {
   return { deleted: v.id, said: `Deleted the view "${v.name}".` };
 };
 
+/* ------------------------------------------------------------------ the screen (panes@1) */
+
+/*
+ * The Rules screen is the framework's panes@1 shape: the filters on the left, the list in the middle, the opened rule
+ * on the right; on a phone, pages (the list, a rule as its own page with a way back, the filters in a sheet). The
+ * engine works the shape out; this plugin keeps what Brett set (each part's width, which are folded) as one row of its
+ * own table on axHub, and remembers while it runs which rule is open and whether the sheet is up (not data: a restart
+ * opens on the list). What goes inside each part is drawn from the same answers the commands above give.
+ */
+const LAYOUT = 'layout';
+const LAYOUT_ROW = 'panes';
+const PART_WORDS: Readonly<Record<string, 'side' | 'list' | 'detail'>> = Object.freeze({
+  side: 'side', filters: 'side', filter: 'side', 'the filters': 'side',
+  list: 'list', 'the list': 'list', rules: 'list', 'the rules': 'list', 'rules list': 'list', 'the rules list': 'list',
+  detail: 'detail', rule: 'detail', 'the rule': 'detail', 'opened rule': 'detail', 'the opened rule': 'detail', 'open rule': 'detail',
+});
+const PART_LABEL: Readonly<Record<string, string>> = Object.freeze({ side: 'the filters', list: 'the list', detail: 'the opened rule' });
+let opened: string | null = null;
+let sheet = false;
+
+const panesOf = (ctx: PluginContext) => ctx.engines.get('panes');
+type PanesState = ReturnType<ReturnType<typeof panesOf>['normalizePanes']>;
+
+/** What Brett set, read from axHub; the shipped shape when the store does not answer. */
+async function panesState(ctx: PluginContext): Promise<PanesState> {
+  const P = panesOf(ctx);
+  let saved: unknown = null;
+  try { saved = await ctx.table(LAYOUT).get(LAYOUT_ROW); } catch { saved = null; }
+  return { ...P.normalizePanes(saved), open: opened, sheet };
+}
+/** Keep the new shape: the widths and folds on axHub, what is open here. */
+async function keepPanes(ctx: PluginContext, s: PanesState): Promise<void> {
+  opened = s.open; sheet = s.sheet;
+  try { await ctx.table(LAYOUT).put(LAYOUT_ROW, panesOf(ctx).savedPanes(s)); } catch {
+    throw fail('not_available', 'axHub did not answer, so the new layout could not be kept. Try again in a moment.');
+  }
+}
+function partOf(args: Json, sized = false): 'side' | 'list' | 'detail' {
+  const said = clean(str(args.part ?? args.words)).replace(/ (?:pane|part|panel|column)$/, '');
+  const part = PART_WORDS[said];
+  if (!part) throw fail('invalid', 'Say which part: the filters, the list or the opened rule.');
+  if (sized && part === 'list') throw fail('invalid', 'The list takes the room the other two leave: make the filters or the opened rule wider or narrower instead.');
+  return part;
+}
+
+/** The rule open on the screen now. Only a folded opened part, unfolded by it, is written to axHub. */
+async function openOnScreen(ctx: PluginContext, id: string): Promise<void> {
+  const P = panesOf(ctx);
+  const s = await panesState(ctx);
+  const next = P.openPaneItem(s, id);
+  opened = next.open; sheet = next.sheet;
+  if (JSON.stringify(P.savedPanes(s)) !== JSON.stringify(P.savedPanes(next))) await keepPanes(ctx, next).catch(() => undefined);
+}
+
+const screen: PluginRun = async (args, ctx) => {
+  const P = panesOf(ctx);
+  const width = Number(args.width);
+  let state = await panesState(ctx);
+  const listing = await open({ ...lastFilter }, ctx) as Json & { rows: Array<Json & { id: string }> };
+  // the opened rule went away (deleted, or filtered out of a list it is no longer in): the list is drawn without it
+  let rule: Json | null = null;
+  if (state.open) {
+    try { rule = await show({ id: state.open, keep: false }, ctx) as Json; } catch { state = P.openPaneItem(state, null); opened = null; }
+  }
+  const layout = P.panesLayout(state, Number.isFinite(width) ? width : 0);
+  const rules = P.DEFAULT_PANES_RULES;
+  return {
+    $axf: P.PANES_CONTRACT, kind: 'panes', screen: 'rules', title: 'Rules', layout,
+    limits: { side: rules.side, detail: rules.detail, listMin: rules.listMin, step: rules.step },
+    parts: { side: { label: 'Filters' }, list: { label: 'Rules' }, detail: { label: rule ? String((rule.rule as Json).title) : 'Rule' } },
+    list: listing, rule,
+    said: layout.mode === 'pages'
+      ? (layout.page === 'detail' ? `Rule ${String((rule?.rule as Json | undefined)?.number ?? '')} is open. Say "back to the rules" for the list.` : `${String(listing.said)}${layout.sheet ? ' The filters are up.' : ''}`)
+      : `${String(listing.said)}${rule ? ` Rule ${String((rule.rule as Json).number)} is open beside the list.` : ''}`,
+  };
+};
+
+/** Show a part by voice or a press: wider / narrower by a step, or to a width (a drag let go). */
+const sizeBy = (sign: 1 | -1): PluginRun => async (args, ctx) => {
+  const P = panesOf(ctx);
+  const part = partOf(args, true) as 'side' | 'detail';
+  const s = await panesState(ctx);
+  const next = P.nudgePane(s, part, sign * P.DEFAULT_PANES_RULES.step);
+  await keepPanes(ctx, next);
+  const at = next[part].width === s[part].width && !s[part].folded ? (sign > 0 ? ' It is as wide as it goes.' : ' It is as narrow as it goes.') : '';
+  return { part, width: next[part].width, said: `Made ${PART_LABEL[part]} ${sign > 0 ? 'wider' : 'narrower'}.${at}` };
+};
+const resize: PluginRun = async (args, ctx) => {
+  const P = panesOf(ctx);
+  const part = partOf(args, true) as 'side' | 'detail';
+  const width = Number(args.width);
+  if (!Number.isFinite(width)) throw fail('invalid', 'Give the width in pixels.');
+  const next = P.resizePane(await panesState(ctx), part, width);
+  await keepPanes(ctx, next);
+  return { part, width: next[part].width, said: `${cap(PART_LABEL[part]!)} is ${next[part].width} pixels wide now.` };
+};
+const fold = (folded: boolean): PluginRun => async (args, ctx) => {
+  const P = panesOf(ctx);
+  const part = partOf(args);
+  const s = await panesState(ctx);
+  if (part === 'list' && folded && !s.open) throw fail('invalid', 'The list stays while no rule is open. Open a rule first, then fold the list to read it wide.');
+  if (part === 'detail' && !folded && !s.open) throw fail('invalid', 'No rule is open. Say "show rule" and its number.');
+  await keepPanes(ctx, P.foldPane(s, part, folded));
+  return { part, folded, said: folded ? `Folded ${PART_LABEL[part]} away. Say "unfold ${PART_LABEL[part]}" to bring it back.` : `${cap(PART_LABEL[part]!)} is back.` };
+};
+const layoutReset: PluginRun = async (_args, ctx) => {
+  const P = panesOf(ctx);
+  await keepPanes(ctx, P.resetPanes(await panesState(ctx)));
+  return { said: 'The rules screen is back on its first layout: every part shown, at its first width.' };
+};
+const filters: PluginRun = async (_args, ctx) => {
+  const P = panesOf(ctx);
+  const s = await panesState(ctx);
+  // on a phone the filters come up in a sheet; side by side they come back if they were folded
+  await keepPanes(ctx, P.paneSheet(P.foldPane(P.openPaneItem(s, s.open), 'side', false), true));
+  return { said: 'The filters are up.' };
+};
+const filtersClose: PluginRun = async (_args, ctx) => {
+  const P = panesOf(ctx);
+  await keepPanes(ctx, P.paneSheet(await panesState(ctx), false));
+  return { said: 'The filters are put away.' };
+};
+const close: PluginRun = async (_args, ctx) => {
+  const P = panesOf(ctx);
+  const s = await panesState(ctx);
+  await keepPanes(ctx, P.openPaneItem(s, null));
+  return { said: s.open ? 'Back to the rules.' : 'No rule was open.' };
+};
 export const commands: PluginModule['commands'] = {
   open, summary, find, show, unchecked, broken, add, save, discard, change, copy, move, on, watch, off, remove, confirm, undo, reset,
   history, compare, revert, results, warnings, propose, proposals, accept, decline, export: exportRules, import: importRules,
   views, 'view.save': viewSave, 'view.delete': viewDelete,
+  screen, back: close, filters, 'filters.close': filtersClose,
+  'layout.wider': sizeBy(1), 'layout.narrower': sizeBy(-1), 'layout.resize': resize, 'layout.fold': fold(true), 'layout.unfold': fold(false), 'layout.reset': layoutReset,
 };
 
 /** Nothing of a rule read back, or of a change waiting for a yes, outlives the plugin. */
-export function stop(): void { draft = null; pending = null; lastFilter = {}; warned = null; }
+export function stop(): void { draft = null; pending = null; lastFilter = {}; warned = null; opened = null; sheet = false; }

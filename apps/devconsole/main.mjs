@@ -897,6 +897,146 @@ function drawSettings(w, screen, commands, edited, editing) {
   return el('div', 'fx-tabgroup__body', { 'data-axf-target': screen.address, 'data-axf-settings': screen.app }, el('div', 'fx-stack', {}, ...nodes));
 }
 
+/* ------------------------------------------------------------------ an app's own screen: panes@1 */
+
+/** A part of a panes@1 screen gets the width the panes engine gave it (or the one under the finger while dragged): the only size the page sets besides a window's place. */
+function placePane(node, width) {
+  node.style.setProperty('width', `${Math.round(Number(width) || 0)}px`);
+}
+
+/**
+ * A screen the app answers with `<app>.screen` in the panes@1 shape: the filters, the list and the opened item side by
+ * side, or one page at a time on a phone. The shell worked out which parts show and how wide; the page draws that,
+ * and every press is one of the app's commands (`<app>.layout.*`, `<app>.back`, `<app>.filters`, `<app>.show`, …).
+ * Dragging a splitter moves the edge under the finger and sends the width when it is let go; arrow keys move it a step.
+ */
+function drawPanes(w, screen, commands) {
+  const L = screen.layout;
+  const app = w.app;
+  const cmd = (id) => commands.get(`${app}.${id}`);
+  const base = `view:${app}`;
+  const at = (kind, id) => `${base}/${kind}:${id}`;
+  // a tool is a glyph of the skin's pack where it has one that says it (close, filters), else a short word
+  const tool = (id, args, glyph, label, o = {}) => (glyph
+    ? commandButton(cmd(id), args, 'fx-iconbtn', { address: at('button', o.address ?? id.replace(/\./g, '-')), label, title: label }, ...parts(icon(glyph)))
+    : commandButton(cmd(id), args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', o.address ?? id.replace(/\./g, '-')), label, title: label }, words(o.text ?? label)));
+  const tools = (name, ...nodes) => el('div', 'fx-panes__tools', { role: 'toolbar', 'aria-label': name, 'data-axf-toolbar': `${app}-${name.toLowerCase().replace(/[^a-z]+/g, '-')}` }, ...nodes.filter(Boolean));
+  const head = (title, level, ...nodes) => el('header', 'fx-panes__head', {}, el(level, 'fx-panes__title fx-text fx-text--strong', {}, title), ...nodes);
+  const part = (name, label, width, ...nodes) => {
+    const node = el('section', `fx-panes__part fx-panes__part--${name}`, { 'aria-label': label, 'data-axf-target': at('part', name), 'data-axf-pane': name }, ...nodes);
+    if (width) placePane(node, width);
+    return node;
+  };
+  const list = screen.list ?? {};
+  const rule = screen.rule?.rule ?? null;
+
+  // ---- the filters: saved views and the numbers, each a press of `<app>.open`
+  const filterRow = (label, count, args, on, address) => {
+    const b = commandButton(cmd('open'), args, `fx-panes__filter${on ? ' is-on' : ''}`, { address: at('button', address), label: `${label}${count === undefined ? '' : `, ${count}`}`, pressed: on },
+      words(label, 'fx-text fx-text--sm'), ...(count === undefined ? [] : [words(String(count), 'fx-panes__count')]));
+    b.setAttribute('data-fx-row', '');
+    return b;
+  };
+  const filtered = Object.keys(list.filter ?? {}).length > 0;
+  const same = (a, b) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+  const filterBody = el('div', 'fx-panes__body', {},
+    el('div', 'fx-panes__group', { role: 'group', 'aria-label': 'All' }, filterRow('All rules', list.total, {}, !filtered, 'filter-all')),
+    el('div', 'fx-panes__group', { role: 'group', 'aria-label': 'State' }, el('span', 'fx-panes__label', {}, 'State'),
+      ...(list.numbers ?? []).map((n) => filterRow(n.label, n.count, n.filter, same(n.filter, list.filter), `filter-${n.id}`))),
+    el('div', 'fx-panes__group', { role: 'group', 'aria-label': 'Saved views' }, el('span', 'fx-panes__label', {}, 'Saved views'),
+      ...(list.views ?? []).map((v) => filterRow(v.name, undefined, { view: v.id }, list.view === v.id, `view-${v.id}`))));
+  const filters = (inSheet) => part('side', 'Filters', inSheet ? 0 : L.side.width,
+    head('Filters', 'h2', tools('Filters tools', inSheet ? tool('filters.close', {}, 'x', 'Put the filters away') : tool('layout.fold', { part: 'filters' }, null, 'Fold the filters away', { address: 'fold-filters', text: 'Fold' }))),
+    filterBody);
+
+  // ---- the list: one row per rule; a press opens it
+  const showFilters = L.mode === 'pages' ? tool('filters', {}, 'menu', 'Show the filters') : (!L.side.shown ? tool('layout.unfold', { part: 'filters' }, 'menu', 'Show the filters', { address: 'unfold-filters' }) : null);
+  const foldList = L.mode === 'columns' && L.detail.shown ? tool('layout.fold', { part: 'list' }, null, 'Fold the list away to read the rule wide', { address: 'fold-list', text: 'Fold' }) : null;
+  const rows = el('div', 'fx-panes__rows', { role: 'list', 'aria-label': 'Rules' }, ...(list.rows ?? []).map((r) => {
+    const isOpen = rule && rule.id === r.id;
+    const b = commandButton(cmd('show'), { id: r.id }, `fx-panes__row${isOpen ? ' is-open' : ''}`, { address: at('row', r.id), label: `Rule ${r.number}, ${r.title}, ${r.stateLabel}`, pressed: Boolean(isOpen) },
+      words(String(r.number), 'fx-panes__num'),
+      el('span', 'fx-panes__main', {}, words(r.title, 'fx-panes__name fx-text'), words(`${r.applies} · ${r.checkedLabel}`, 'fx-panes__meta')),
+      el('span', 'fx-panes__end', {}, el('span', 'fx-panes__state', { 'data-state': r.state }, r.stateLabel)));
+    b.setAttribute('data-fx-row', '');
+    b.setAttribute('role', 'listitem');
+    return b;
+  }));
+  const listPart = part('list', 'Rules', 0,
+    head(`Rules${list.total === undefined ? '' : ` · ${list.shown ?? list.total} of ${list.total}`}`, 'h2', tools('List tools', showFilters, foldList, L.mode === 'columns' && L.open && !L.detail.shown ? tool('layout.unfold', { part: 'rule' }, null, 'Show the opened rule', { address: 'unfold-rule', text: 'Show rule' }) : null)),
+    ...(list.notice ? [el('p', 'fx-panes__note fx-text fx-text--sm fx-muted', { role: 'status' }, list.notice)] : []),
+    el('div', 'fx-panes__body', {}, list.rows?.length ? rows : el('p', 'fx-empty', {}, list.empty ?? 'Nothing to show.')));
+
+  // ---- the opened rule
+  const detailPart = () => part('detail', rule ? `Rule ${rule.number}` : 'Rule', L.mode === 'columns' ? L.detail.width : 0,
+    head(rule ? `Rule ${rule.number}` : 'Rule', 'h2', tools('Rule tools',
+      L.mode === 'pages' ? null : (L.list.shown ? null : tool('layout.unfold', { part: 'list' }, null, 'Bring the list back', { address: 'unfold-list', text: 'Show list' })),
+      L.mode === 'pages' ? null : tool('layout.fold', { part: 'rule' }, null, 'Fold the opened rule away', { address: 'fold-rule', text: 'Fold' }),
+      L.mode === 'pages' ? null : tool('back', {}, 'x', 'Close the rule'))),
+    el('div', 'fx-panes__body', {}, rule ? el('article', 'fx-panes__doc', {},
+      el('h3', 'fx-heading fx-heading--3', {}, rule.title),
+      el('p', 'fx-text', {}, rule.text),
+      ...(rule.why ? [el('p', 'fx-text fx-muted', {}, `Why: ${rule.why}`)] : []),
+      el('dl', 'fx-panes__facts', {},
+        el('dt', '', {}, 'State'), el('dd', 'fx-text', {}, rule.stateLabel),
+        el('dt', '', {}, 'Applies to'), el('dd', 'fx-text', {}, rule.applies),
+        el('dt', '', {}, 'Checked'), el('dd', 'fx-text', {}, rule.checkedLabel),
+        el('dt', '', {}, 'Owner'), el('dd', 'fx-text', {}, rule.owner),
+        ...(rule.changedAt ? [el('dt', '', {}, 'Changed'), el('dd', 'fx-text', {}, `${new Date(rule.changedAt).toLocaleString()}${rule.changedBy ? ` by ${rule.changedBy}` : ''}`)] : [])))
+      : el('p', 'fx-empty', {}, 'Pick a rule in the list to read it here.')));
+
+  // ---- a splitter: drag (the width under the finger, sent when let go) or arrow keys (a step)
+  const splitter = (name, label) => {
+    const p = name === 'side' ? 'filters' : 'rule';
+    const info = L[name];
+    const s = el('div', 'fx-splitter', { role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-label': label, 'aria-valuenow': String(info.width), 'aria-valuemin': String(info.min), 'aria-valuemax': String(info.max), 'data-axf-target': at('splitter', name) });
+    // the filters grow to the right, the opened rule to the left
+    const sign = name === 'side' ? 1 : -1;
+    s.addEventListener('keydown', (e) => {
+      const grow = e.key === 'ArrowRight' ? sign : e.key === 'ArrowLeft' ? -sign : 0;
+      if (!grow) return;
+      e.preventDefault();
+      void run(`${app}.layout.${grow > 0 ? 'wider' : 'narrower'}`, { part: p });
+    });
+    s.addEventListener('pointerdown', (e) => {
+      const target = s.parentElement?.querySelector(`[data-axf-pane="${name}"]`);
+      if (!target) return;
+      e.preventDefault();
+      s.setPointerCapture(e.pointerId);
+      const x0 = e.clientX; const w0 = target.getBoundingClientRect().width;
+      let width = w0;
+      s.classList.add('is-active'); s.parentElement.classList.add('is-dragging');
+      const move = (m) => { width = Math.min(info.max, Math.max(info.min, w0 + sign * (m.clientX - x0))); placePane(target, width); };
+      const up = () => {
+        s.removeEventListener('pointermove', move); s.removeEventListener('pointerup', up); s.removeEventListener('pointercancel', up);
+        s.classList.remove('is-active'); s.parentElement?.classList.remove('is-dragging');
+        if (Math.round(width) !== Math.round(w0)) void run(`${app}.layout.resize`, { part: p, width: Math.round(width) });
+      };
+      s.addEventListener('pointermove', move); s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up);
+    });
+    return s;
+  };
+
+  // the scrim is a bare press (no control chrome): a tap beside the sheet puts it away
+  const scrim = (b) => { b.setAttribute('data-fx-row', ''); return b; };
+  const attrs = { 'data-axf-target': base, 'data-axf-screen': app, 'data-mode': L.mode, 'data-density': list.rowHeight === 'comfortable' ? 'comfortable' : 'compact' };
+  if (L.mode === 'pages') {
+    if (L.page === 'detail') {
+      const page = detailPart();
+      page.querySelector('.fx-panes__head').prepend(commandButton(cmd('back'), {}, 'fx-btn fx-btn--ghost', { address: at('button', 'back'), label: 'Back to the rules', title: 'Back to the rules' }, words('Back to the rules')));
+      return el('div', 'fx-panes', attrs, page);
+    }
+    return el('div', 'fx-panes', attrs, listPart, ...(L.sheet ? [
+      scrim(commandButton(cmd('filters.close'), {}, 'fx-panes__scrim', { address: at('button', 'sheet-scrim'), label: 'Put the filters away', title: 'Put the filters away' })),
+      el('div', 'fx-panes__sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Filters', 'data-axf-target': at('sheet', 'filters') }, el('span', 'fx-panes__grabber', { 'aria-hidden': 'true' }), filters(true)),
+    ] : []));
+  }
+  return el('div', 'fx-panes', attrs,
+    ...(L.side.shown ? [filters(false), splitter('side', 'Resize the filters')] : []),
+    ...(L.list.shown ? [listPart] : []),
+    ...(L.detail.shown ? [splitter('detail', 'Resize the opened rule'), detailPart()] : []));
+}
+
 /** One open app in its window. The app draws its own screens; until it has a page here, the window says what is coming and has a button back to the desktop. */
 function drawWindow(view, commands, w) {
   const open = commands.get('amberx.open');
@@ -933,7 +1073,9 @@ function drawWindow(view, commands, w) {
   // the selection matrix (amberx-edit-landing@1): the Changes button of the edit bar and, while it shows, the list
   const landing = view.landing?.apps?.[w.app] ?? null;
   // the screen itself stands for the layout: a tap on it in edit mode picks where the nav sits and whether the menu bar shows
-  const screen = asPiece(el('div', 'amberx-blank', { 'data-axf-target': edited?.layout?.address },
+  // an app that answers `<app>.screen` draws its own screen; one whose screen failed says so in its window
+  const own0 = view.appScreens?.[w.app];
+  const screen = own0?.ok && own0.kind === 'panes' && own0.layout ? drawPanes(w, own0, commands) : own0 && !own0.ok ? el('div', 'amberx-blank', {}, el('p', 'fx-empty', { role: 'alert' }, own0.message)) : asPiece(el('div', 'amberx-blank', { 'data-axf-target': edited?.layout?.address },
     art(tileOf?.icon ?? DEFAULT_ICON, toneOf(w.app)),
     el('h2', 'fx-heading fx-heading--3', {}, w.label),
     // no dead end: the window says what is coming, and has the way back to the desktop right under it

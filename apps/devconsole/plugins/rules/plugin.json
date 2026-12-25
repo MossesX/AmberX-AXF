@@ -38,7 +38,17 @@
     { "id": "import", "label": "Import rules", "phrases": ["import rules", "import the rules"], "group": "File" },
     { "id": "views", "label": "Saved views", "phrases": ["saved rule views", "my rule views"], "group": "Views" },
     { "id": "view.save", "label": "Save this view", "phrases": ["save this view as *", "save the rule view as *"], "group": "Views" },
-    { "id": "view.delete", "label": "Delete a saved view", "phrases": ["delete the rule view *", "delete the saved view *"], "group": "Views" }
+    { "id": "view.delete", "label": "Delete a saved view", "phrases": ["delete the rule view *", "delete the saved view *"], "group": "Views" },
+    { "id": "screen", "label": "The rules screen", "phrases": ["rules screen", "draw the rules screen"], "group": "Screen" },
+    { "id": "back", "label": "Back to the rules", "phrases": ["back to the rules", "back to the rule list", "close the rule"], "group": "Screen" },
+    { "id": "filters", "label": "Show the filters", "phrases": ["show the filters", "open the filters", "rule filters"], "group": "Screen" },
+    { "id": "filters.close", "label": "Put the filters away", "phrases": ["close the filters", "put the filters away"], "group": "Screen" },
+    { "id": "layout.wider", "label": "Make a part wider", "phrases": ["make the * wider", "widen the *"], "group": "Screen" },
+    { "id": "layout.narrower", "label": "Make a part narrower", "phrases": ["make the * narrower", "narrow the *"], "group": "Screen" },
+    { "id": "layout.resize", "label": "Set a part's width", "phrases": ["set the width of the *"], "group": "Screen" },
+    { "id": "layout.fold", "label": "Fold a part away", "phrases": ["fold the *", "fold away the *"], "group": "Screen" },
+    { "id": "layout.unfold", "label": "Bring a part back", "phrases": ["unfold the *", "bring back the *"], "group": "Screen" },
+    { "id": "layout.reset", "label": "Put the rules screen back on its first layout", "phrases": ["reset the rules layout", "put the rules screen back"], "group": "Screen" }
   ],
   "settings": [
     { "key": "newState", "label": "A new rule starts", "type": "choice", "options": ["watch", "on", "off"], "default": "watch", "level": "simple" },
@@ -48,7 +58,8 @@
     { "key": "owner", "label": "Rule numbers count the rules of", "type": "text", "default": "framework", "level": "administrator" }
   ],
   "tables": [
-    { "id": "views", "label": "Saved views" }
+    { "id": "views", "label": "Saved views" },
+    { "id": "layout", "label": "How the rules screen is laid out" }
   ],
   "events": [
     { "id": "rule.added", "label": "A rule was added" },

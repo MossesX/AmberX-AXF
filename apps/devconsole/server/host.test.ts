@@ -210,7 +210,10 @@ async function main() {
   // the one thing the script writes on an element is where a window is: `place`, the rectangle and stacking order
   // the windows engine gave it. Everything else about how the page looks is the stylesheet's.
   const placeFn = /\nfunction place\(node, w\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
-  const jsRest = js.replace(placeFn, '');
+  // a part of a panes@1 screen gets the width the panes engine gave it, the same way: one function, one property
+  const paneFn = /\nfunction placePane\(node, width\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
+  const jsRest = js.replace(placeFn, '').replace(paneFn, '');
+  check('a pane gets the width the panes engine gave it, and that is all it sets', paneFn.length > 0 && (paneFn.match(/\.style\./g) ?? []).length === 1 && /setProperty\('width', /.test(paneFn) && !/;\s*\S/.test(paneFn.trim().replace(/;$/, '')), paneFn);
   check('the page has no inline style or script', !/<style|\\sstyle=|\\son[a-z]+=|<script(?![^>]*\bsrc=)/i.test(html) && !/\.style\b|style\s*=|cssText|innerHTML|insertAdjacentHTML|document\.write/.test(jsRest));
   const placed = [...placeFn.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort();
   check('a window is placed where the windows engine put it, and that is all the script sets', placeFn.length > 0 && placed.join() === 'height,left,top,width,z-index' && (placeFn.match(/\.style\./g) ?? []).length === 2 && !/setProperty\((?!side,|'z-index',)/.test(placeFn) && /w\.x.*w\.y.*w\.width.*w\.height/.test(placeFn) && /w\.z\b/.test(placeFn), placed.join());

@@ -21,6 +21,7 @@
  *                           where it is showing, every logged tweak with its checkbox (`landing`); with the skin
  *                           preview (amberx-skin-preview@1) the dock's Skins button, the skin in force and, while
  *                           it is open, the skin tried on with every element on one screen (`skins`)
+ *                           and each open window's own screen where its app answers `<app>.screen` (`appScreens`)
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
  *
@@ -213,7 +214,28 @@ export async function shellView(shell: AmberxShell, apps?: AppRegistry): Promise
     } : {}),
     commands: shell.commands(),
     engines: [...shell.engines.ids],
+    appScreens: await appScreens(shell, workspace.windows),
   };
+}
+
+/** The command an app or a plugin that stands on its own answers with its screen: `<app>.screen`. */
+export const APP_SCREEN_COMMAND = 'screen';
+
+/**
+ * Each open window's own screen, where its app has one: the shell runs `<app>.screen` with the window's size, and the
+ * page draws what it answers (a `panes@1` screen: filters, list and opened item, or pages on a phone). An app without
+ * the command keeps the window's placeholder; one whose screen fails says so in its window and the rest still draw.
+ */
+export async function appScreens(shell: AmberxShell, windows: ReadonlyArray<{ app: string; width?: number; height?: number; minimized?: boolean }>): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
+  const have = new Set(shell.commands().map((c) => c.id));
+  for (const w of windows) {
+    const id = `${w.app}.${APP_SCREEN_COMMAND}`;
+    if (w.minimized || !have.has(id)) continue;
+    const r = await shell.run(id, { width: Math.round(Number(w.width) || 0), height: Math.round(Number(w.height) || 0) });
+    out[w.app] = r.ok ? r : { ok: false, failed: true, message: r.message || 'This screen could not be drawn.' };
+  }
+  return out;
 }
 
 export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<HostResponse> } {

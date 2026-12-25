@@ -27,6 +27,7 @@ import { createRulesBook } from '../../../../framework/core/rules-book';
 import { rulesCommands } from '../../../../framework/core/rules-commands';
 import { readPluginFolders } from '../../server/files';
 import { pluginSource, standaloneFolders } from '../../server/plugins';
+import { appScreens } from '../../server/host';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const proc: any = (globalThis as any).process;
@@ -227,12 +228,42 @@ async function main() {
   check('a change says it cannot be done, and nothing breaks', !cannot.ok && cannot.code === 'not_available' && (await say('show rule 3')).ok);
   down = false;
 
+  /* ---------------------------------------------------------------- the screen: filters, list, opened rule (panes@1) */
+
+  await run('back');
+  const desk: any = await run('screen', { width: 1440, height: 900 });
+  check('a laptop gets three parts: filters, the list, no rule open yet', desk.ok && desk.kind === 'panes' && desk.layout.mode === 'columns' && desk.layout.side.shown && desk.layout.list.shown && !desk.layout.detail.shown && desk.list.rows.length > 12 && desk.rule === null, desk.message);
+  await say('show rule 3');
+  const beside: any = await run('screen', { width: 1440 });
+  check('opening a rule puts it on the right and narrows the list, never covering it', beside.layout.detail.shown && beside.layout.list.shown && beside.rule?.rule?.number === 3 && 1440 - beside.layout.side.width - beside.layout.detail.width >= beside.limits.listMin);
+  const wider = await say('make the filters wider');
+  check('"make the filters wider" makes them one step wider', wider.ok && wider.command === 'rules.layout.wider' && wider.width === desk.layout.side.width + desk.limits.step, wider.message ?? wider.said);
+  check('a drag let go sets a width, kept inside its limits', (await run('layout.resize', { part: 'detail', width: 99999 })).width === desk.limits.detail.max);
+  check('the list cannot be sized: it takes what is left', (await run('layout.wider', { part: 'list' })).code === 'invalid');
+  const folded = await say('fold the filters');
+  check('"fold the filters" folds them away', folded.ok && !(await run('screen', { width: 1440 })).layout.side.shown);
+  check('the shape is kept on axHub, so it stays that way', JSON.stringify((await db.keys('plugins/rules')).filter((k: string) => k.startsWith('tables/layout/'))) === JSON.stringify(['tables/layout/panes.json']));
+  await loader.unload('rules'); await loader.load('rules');
+  const again: any = await run('screen', { width: 1440 });
+  check('after a restart the widths and folds are as he left them, and no rule is open', !again.layout.side.shown && again.layout.side.folded && again.layout.detail.width === null && again.rule === null && (await run('layout.unfold', { part: 'filters' })).ok, again.layout);
+  const phone: any = await run('screen', { width: 390 });
+  check('a phone gets the list full width, no filters beside it', phone.layout.mode === 'pages' && phone.layout.page === 'list' && phone.layout.list.shown && !phone.layout.side.shown);
+  check('the filters come up in a sheet', (await say('show the filters')).ok && (await run('screen', { width: 390 })).layout.sheet);
+  await run('show', { rule: 3 });
+  const page: any = await run('screen', { width: 390 });
+  check('a rule opens as its own page with a way back', page.layout.page === 'detail' && page.layout.back && !page.layout.list.shown && !page.layout.sheet && page.rule.rule.number === 3);
+  check('"back to the rules" goes back to the list', (await say('back to the rules')).command === 'rules.back' && (await run('screen', { width: 390 })).layout.page === 'list');
+  check('reset puts the first layout back', (await say('reset the rules layout')).ok && (await run('screen', { width: 1440 })).layout.side.width === desk.layout.side.width);
+  await shell.run('amberx.open', { app: 'rules' });
+  const screens: any = await appScreens(shell, (await shell.workspace()).windows);
+  check('the host hands the open window its screen', screens.rules?.ok && screens.rules.kind === 'panes' && screens.rules.layout.mode === 'columns', screens.rules?.message);
+
   /* ---------------------------------------------------------------- only axHub; uninstalling leaves nothing */
 
   const owners = [...new Set(sent.filter(Boolean))].sort();
   check('everything is kept on axHub, under the framework\'s owner and the plugin\'s own, nowhere else', JSON.stringify(owners) === JSON.stringify([RULES_OWNER, 'plugins/amberx-shell', 'plugins/rules'].sort()) || JSON.stringify(owners) === JSON.stringify([RULES_OWNER, 'plugins/rules']), owners);
   const pluginKeys: string[] = await db.keys('plugins/rules');
-  check('the plugin\'s own rows are its saved views and nothing else', pluginKeys.length === 1 && pluginKeys[0] === 'tables/views/screens.json', pluginKeys);
+  check('the plugin\'s own rows are its saved views and its screen\'s shape, nothing else', JSON.stringify([...pluginKeys].sort()) === JSON.stringify(['tables/layout/panes.json', 'tables/views/screens.json']), pluginKeys);
   const rulesBefore = (await book.all()).rules.length;
   const un = await loader.uninstall('rules');
   const left = await loader.leftovers('rules');

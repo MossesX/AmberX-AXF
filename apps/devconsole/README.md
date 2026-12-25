@@ -23,7 +23,7 @@ here changes the old one.
 | The sandbox gate (nothing merges until Brett approved that commit in the sandbox) | `plugins/sandbox/`, `deploy/sandbox-gate.mjs`, `.github/workflows/merge-gate.yml`, `deploy/branch-protection.mjs` |
 | Edit mode (tap a piece of a screen and change it there; saved as asset changes) | `framework/core/amberx-edit.ts` |
 | The selection matrix (check the logged tweaks, land just those through CI) | `framework/core/amberx-edit-land.ts`, `deploy/devconsole-land.mjs`, landed assets in `assets/` |
-| Rules (every rule and gate a build follows; a plugin on its own, with its own icon and window) | `plugins/rules/`, `framework/core/rules-store.ts`, `rules-book.ts`, `rules-commands.ts` |
+| Rules (every rule and gate a build follows; a plugin on its own, with its own icon and window) | `plugins/rules/`, `framework/core/rules-store.ts`, `rules-book.ts`, `rules-commands.ts`; its screen: `framework/core/engines/panes.ts` |
 | Tests | `server/host.test.ts`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
 ## What it answers
@@ -260,8 +260,32 @@ If the store cannot be reached the list still shows: the rules the framework shi
 and nothing can be changed until it is back. On a host without the rules store every command answers that the rules
 are not available.
 
-Not here yet: the screen itself (the list, the opened rule and the forms are the Layout steps of the same plan; until
-they land the window shows the app's placeholder and everything above works by voice, REST and MCP), and nothing tells
+### The screen
+
+The Rules window is drawn in the framework's panes@1 shape (`framework/core/engines/panes.ts`): the host asks the
+plugin for its screen (`rules.screen`, with the window's size; any app answering `<app>.screen` gets the same), and
+the page draws it with the framework's `fx-panes` classes (`framework/ui/axf.css`).
+
+- **Computer**: the filters on the left, the list in the middle, the opened rule on the right. Opening a rule makes
+  the list narrower and never covers it. The filters and the opened rule can be made wider or narrower (drag the edge,
+  or arrow keys on it) and folded away; the list can be folded while a rule is open, to read it wide. A short window
+  narrows the opened rule first, then the filters, then folds the filters for now (that is not kept).
+- **Phone**: the list full width; a rule opens as its own page with Back to the rules; the filters come up in a sheet.
+- **Kept**: each part's width and which parts are folded are one row of the plugin's own table on axHub
+  (`layout`); which rule is open and whether the sheet is up are not data and start fresh after a restart.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "show rule 13" | `rules.show` | a row of the list (the rule opens beside it, or as its page on a phone) |
+| "back to the rules" / "close the rule" | `rules.back` | the opened rule's close, Back to the rules on a phone |
+| "show the filters" / "close the filters" | `rules.filters` / `rules.filters.close` | the list's filters button; the sheet's close, a tap beside it |
+| "make the filters wider" / "make the rule narrower" | `rules.layout.wider` / `rules.layout.narrower` | arrow keys on an edge |
+| (a drag let go) | `rules.layout.resize` (`part`, `width`) | dragging an edge |
+| "fold the filters" / "unfold the list" | `rules.layout.fold` / `rules.layout.unfold` | each part's Fold, the list's Show list / Show rule |
+| "reset the rules layout" | `rules.layout.reset` | |
+
+What fills each part (the filters, the rows, the opened rule) is drawn from the same answers as `rules.open` and
+`rules.show`; the Layout sub-steps of the plan design each one. Not here yet: nothing tells
 the store the parked plans yet: Build Studio still lives in the old console, so "which plans go against the rules"
 checks only plans that were told with `amberx.rules.plans.tell`.
 

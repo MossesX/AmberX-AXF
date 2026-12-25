@@ -23,6 +23,7 @@ import * as appMenusRules from './engines/app-menus-rules.mjs';
 import * as appearance from './engines/appearance';
 import * as appmenu from './engines/appmenu';
 import * as assetMap from './engines/asset-map.mjs';
+import * as assetMapRules from './engines/asset-map-rules.mjs';
 import * as assetMaps from './engines/asset-maps.mjs';
 import * as banner from './engines/banner';
 import * as bannerhide from './engines/bannerhide';
@@ -63,6 +64,8 @@ import * as mcp from './engines/mcp';
 import * as menufit from './engines/menufit';
 import * as navstyleRules from './engines/navstyle-rules.mjs';
 import * as navstyle from './engines/navstyle';
+import * as panes from './engines/panes';
+import * as notifyEngine from './engines/notify-engine.mjs';
 import * as notificationStore from './engines/notification-store.mjs';
 import * as placement from './engines/placement';
 import * as pluginCommands from './engines/plugin-commands.mjs';
@@ -118,6 +121,7 @@ export const ENGINE_MODULES = Object.freeze({
   appearance,
   appmenu,
   'asset-map': assetMap,
+  'asset-map-rules': assetMapRules,
   'asset-maps': assetMaps,
   banner,
   bannerhide,
@@ -158,6 +162,8 @@ export const ENGINE_MODULES = Object.freeze({
   'navstyle-rules': navstyleRules,
   navstyle,
   'notification-store': notificationStore,
+  'notify-engine': notifyEngine,
+  panes,
   placement,
   'plugin-commands': pluginCommands,
   plugins,
