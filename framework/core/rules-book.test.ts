@@ -154,7 +154,7 @@ check('a rule goes back on its shipped default, written down', reset.title === s
 /* ------------------------------------------------------------------ results */
 
 check('a result names a rule that is there, a build and one of three outcomes', (await codeOf(() => book.report('ci', [{ rule: 'no-such-rule', result: 'passed', build: 'b1' }]))) === 'not_found'
-  && (await codeOf(() => book.report('ci', [{ rule: first.id, result: 'fine', build: 'b1' }]))) === 'invalid' && (await codeOf(() => book.report('', [{ rule: first.id, result: 'passed', build: 'b1' }]))) === 'invalid');
+  && (await codeOf(() => book.report('ci', [{ rule: first.id, result: 'fine' as any, build: 'b1' }]))) === 'invalid' && (await codeOf(() => book.report('', [{ rule: first.id, result: 'passed', build: 'b1' }]))) === 'invalid');
 await book.report('ci', [{ rule: first.id, result: 'passed', build: 'p-1/s-1', check: 'check-theme' }, { rule: made.id, result: 'would-break', build: 'p-1/s-1', note: 'the list took 2 s' }]);
 await book.report('ci', [{ rule: first.id, result: 'broke', build: 'p-2/s-1', check: 'check-theme', note: 'a hard-coded colour in rules.css:14', url: 'https://github.com/MossesX/AmberX-AXF/pull/1' }]);
 const all = await book.all();

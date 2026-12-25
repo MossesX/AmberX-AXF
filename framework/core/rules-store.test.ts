@@ -316,6 +316,6 @@ for (const f of ['./rules-store.ts', './rules-api.ts']) {
 }
 
 console.log(`rules-store: ${passed} passed, ${failed} failed (${defaults.length} shipped rows: ${[...new Set(defaults.map((r) => r.owner))].map((o) => `${o} ${defaults.filter((r) => r.owner === o).length}`).join(', ')})`);
-if (failed) process.exit(1);
+if (failed) (globalThis as any).process.exit(1);
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => { console.error(e); (globalThis as any).process.exit(1); });
