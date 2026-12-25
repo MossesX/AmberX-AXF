@@ -314,6 +314,11 @@ check('a row opens that page and the place closes', r.ok && (r as any).app === '
 await shell.voice('all settings');
 r = await shell.voice('close all settings');
 check('"close all settings" closes it', r.ok && !(await pages.place()).screen);
+await shell.voice('all settings');
+const back = (await pages.place()).screen!.close;
+check('its Back to desktop is the desktop\'s own command, and showing the desktop closes it', back.command === 'amberx.desktop' && (await press(back)).ok && !(await pages.place()).screen);
+await shell.voice('all settings');
+check('something else on the desktop (the skin preview) closes it', !(await pages.place({ covered: true })).screen && !(await pages.place()).screen);
 
 /* ------------------------------------------------------------------ what leaves, leaves whole */
 

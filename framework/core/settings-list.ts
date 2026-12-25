@@ -160,6 +160,8 @@ export function settingValueWords(spec: Pick<ListedSetting, 'type'> & Partial<Li
   if (spec.type === 'file') return value ? 'A file is picked' : 'No file';
   if (spec.type === 'list') return Array.isArray(value) && value.length ? value.join(', ') : 'Nothing';
   if (spec.type === 'number') return `${String(value)}${spec.unit ? ` ${spec.unit}` : ''}`;
+  // a choice's value reads as a word, the way its control shows it
+  if (spec.type === 'choice' && typeof value === 'string' && value) return value[0]!.toUpperCase() + value.slice(1);
   return String(value ?? '') || 'Empty';
 }
 

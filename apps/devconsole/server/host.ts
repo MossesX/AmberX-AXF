@@ -126,7 +126,7 @@ export interface HostOptions {
   /** every app's settings screen (amberx-app-settings@1): the default settings interface (Appearance, Notifications, About, Reset) */
   settings?: AppSettings & {
     /** the Settings place (settings-page@1): its dock button and, while it shows, every app and plugin with the way to its page */
-    place?: () => Promise<unknown>;
+    place?: (at?: { covered?: boolean }) => Promise<unknown>;
   };
   /** edit mode (amberx-edit@1): each open app's screen as edited, and what can be tapped and changed on it */
   edit?: AppEdit;
@@ -342,7 +342,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       return answer(200, {
         ...view,
         appSettings: await o.settings.views((view.workspace as { windows: Array<{ app: string }> }).windows),
-        ...(o.settings.place ? { settingsPlace: await o.settings.place() } : {}),
+        // (the skin preview is drawn on the desktop too: while it shows, the place is closed)
+        ...(o.settings.place ? { settingsPlace: await o.settings.place({ covered: Boolean((view as { skins?: { screen?: unknown } }).skins?.screen) }) } : {}),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
         ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),

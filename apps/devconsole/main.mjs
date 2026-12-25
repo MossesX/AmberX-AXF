@@ -666,6 +666,7 @@ function drawCtx() {
       b.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
       b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && !isOpen) { e.preventDefault(); e.stopPropagation(); toggle(); } });
       li.append(b);
+      // axf-asset: popup:amberx.context-menu
       if (isOpen) li.append(el('div', 'fx-popover fx-menu__sub', {}, el('ul', 'fx-menu', { role: 'menu', 'aria-label': it.label }, ...it.items.map((x) => item(x, it.id)))));
       return li;
     }
@@ -675,6 +676,7 @@ function drawCtx() {
     li.append(b);
     return li;
   };
+  // axf-asset: popup:amberx.context-menu
   const menu = el('div', 'fx-popover fx-ctx', { 'data-axf-ctxmenu': '', 'data-axf-target': `${m.base}/menu` }, el('ul', 'fx-menu', { role: 'menu', 'aria-label': m.label }, ...m.items.map((it) => item(it, ''))));
   // where the press was, pulled back inside the screen once its size is known
   const put = (x, y) => { menu.style.setProperty('left', `${Math.max(0, Math.round(x))}px`); menu.style.setProperty('top', `${Math.max(0, Math.round(y))}px`); };
@@ -1160,7 +1162,7 @@ function drawSettingsSearch(screen, commands) {
   return el('div', 'fx-stack fx-stack--sm', {},
     el('div', 'fx-toolbar', { role: 'toolbar', 'aria-label': `${screen.label}: search`, 'data-axf-toolbar': `${screen.app}-settings-search`, 'data-axf-target': `${screen.address}/toolbar:search` },
       el('div', 'fx-grow', {}, input),
-      actionButton(s.only, commands, `fx-btn${s.only.on ? ' is-active' : ''}`, { pressed: s.only.on }, words(s.only.label))),
+      actionButton(s.only, commands, s.only.on ? 'fx-btn fx-btn--primary' : 'fx-btn', { pressed: s.only.on }, words(s.only.label))),
     el('p', 'fx-text fx-text--sm fx-muted', { role: 'status' }, screen.differs?.words ?? ''));
 }
 

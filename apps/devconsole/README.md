@@ -23,8 +23,9 @@ here changes the old one.
 | The sandbox gate (nothing merges until Brett approved that commit in the sandbox) | `plugins/sandbox/`, `deploy/sandbox-gate.mjs`, `.github/workflows/merge-gate.yml`, `deploy/branch-protection.mjs` |
 | Edit mode (tap a piece of a screen and change it there; saved as asset changes) | `framework/core/amberx-edit.ts` |
 | The selection matrix (check the logged tweaks, land just those through CI) | `framework/core/amberx-edit-land.ts`, `deploy/devconsole-land.mjs`, landed assets in `assets/` |
+| Settings pages (every app and plugin lists its settings; the framework makes the page) | `framework/core/settings-list.ts`, `settings-page.ts`, `framework/schemas/settings-list.json`; the CI check: `framework/core/settings-check.mjs` |
 | Rules (every rule and gate a build follows; a plugin on its own, with its own icon and window) | `plugins/rules/`, `framework/core/rules-store.ts`, `rules-book.ts`, `rules-commands.ts`; its screen: `framework/core/engines/panes.ts` |
-| Tests | `server/host.test.ts`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
+| Tests | `server/host.test.ts`, `framework/core/settings-page.test.ts`, `framework/core/settings-check.test.mjs`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
 ## What it answers
 
@@ -448,8 +449,94 @@ store (`notifications.json`, a row in `amberx_docs`); a setting on its default h
 both. Which settings screen is open is the running shell's, like its windows. What the Override axHub switch saved
 before the dropdown still reads: an app that overrode keeps its theme as its skin.
 
-Not in this step: a plugin's own settings as further sections of its app's screen (they answer to
-"<plugin> settings" as before), and the level editor.
+Not in this step: the level editor.
+
+## Settings pages: every app and every plugin
+
+Rule (Brett, Dec 24 2026; `settings-page-from-the-list` in the rules store): every app and every plugin has a full
+settings page, and nobody builds one by hand. Each lists its settings in its manifest and the framework makes the page
+(settings-list@1 `framework/core/settings-list.ts`, settings-page@1 `framework/core/settings-page.ts`; the kinds, levels
+and Opens in choices are data in `framework/schemas/settings-list.json`).
+
+**The list.** `app.manifest.json` and `plugin.json` hold `settings`, or `noSettings`: one plain sentence saying why
+there are none.
+
+```json
+"settings": [
+  { "key": "rowHeight", "label": "Row height", "type": "choice", "options": ["compact", "comfortable"], "default": "compact", "level": "simple" },
+  { "key": "keep", "label": "History kept", "type": "number", "default": 20, "min": 1, "max": 500, "unit": "rows", "level": "administrator", "section": "History", "hint": "Older rows are forgotten.", "preview": "The newest {value} are kept." }
+]
+```
+
+Every entry has `key`, `label` (its plain name), `type`, `default` and `level` (simple, basic, developer or
+administrator). Optional: `hint`, `section` (General when it names none), `options`, `min` / `max` / `step` / `unit`,
+`accept`, `preview`.
+
+| `type` | Holds | Control on the page |
+| --- | --- | --- |
+| `boolean` | on or off | a switch |
+| `choice` | one of its `options` | two or three side by side, more in a dropdown |
+| `number` | a number inside `min` and `max` | a number field, with its unit |
+| `text` | text | a text field |
+| `color` | `#rrggbb` | a color picker; the color shows as it is picked |
+| `time` | `HH:MM`, 24 hours ("7 pm" by voice) | a time field |
+| `list` | words (`max` of them) | a chip per word with Remove, and a field that adds |
+| `file` | the id of a file in the owner's own files on axHub (amberx-files@1) | Choose a file; the upload goes up in pieces |
+| `secret` | a key, kept on axHub | Set or Not set, a field that takes a new one; the key is never sent back to a screen |
+
+**The page** is the default settings interface (above) with what the list adds:
+
+- **Whose page.** An app, and a plugin that stands on its own (Rules), have it in their own window: Appearance, then
+  their own sections, then the rest. A plugin of an app (Sandbox) has a page of its own shown in its app's window, with
+  the app's level toolbar: its own sections, Appearance (its app's look, and it says so), Opens in, Reset. An app's
+  page lists its plugins, each with the way to its page.
+- **Level toolbar.** A setting shows from its level up; the rest sit in "More settings".
+- **Search** filters every section a moment after the last key, through every level. **Changed only** shows the
+  settings that differ from their defaults; the page says how many do.
+- **Differs from the default.** A setting that differs says so, with what the default is and its own **Reset**.
+  Resetting one can be taken back (Undo); removing a key or a file asks first. **Reset settings** puts all of them
+  back, after a question.
+- **Live preview.** A skin, light or dark and a color apply as they are picked; a setting with `preview` says under
+  it what the value typed would do, before it is saved.
+- **Opens in** (a plugin with a screen): its own window, a tab (it fills the desktop, with a tab for each screen
+  opened that way) or a dialog (in the middle, over whatever is open; Escape closes it), and **Icon on the desktop**,
+  on or off. A plugin of an app opens inside its app and says so. On a screen its window fills (a phone) all three look
+  the same. Brought over from the old console's placement@1 (`framework/core/engines/placement.ts`); a plugin on its
+  own cannot be placed inside an app yet, so that choice is not offered to it.
+
+**Where a page opens from:** the gear in its window; a right-click (or hold-down) on a window's title bar (its page,
+its plugins' pages in a submenu, all settings), on a desktop icon, and on a plugin's entry in its app's nav; the
+**Settings** button of the dock, which lists every app and plugin with the way to its page; and by voice.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "rules settings" / "sandbox settings" | `<plugin>.settings`, `amberx.settings.show` | the gear, the right-click menus, Open settings |
+| "all settings" / "close all settings" | `amberx.settings.all` / `amberx.settings.all.close` | the dock's Settings |
+| "set rules row height to comfortable" | `<plugin>.settings.set` | (a plugin's own words for its settings) |
+| "change the setting row height to comfortable" | `amberx.settings.set` | every control of a listed setting |
+| "reset the setting row height" | `amberx.settings.restore` | a setting's Reset; Reset <plugin> settings |
+| "search the settings for row" / "clear the settings search" | `amberx.settings.find` | the search field |
+| "show only changed settings" / "show every setting" | `amberx.settings.changed` | Changed only |
+| "opens in a dialog" / "opens in a tab" / "opens in its own window" | `amberx.settings.opens` | Where it opens |
+| "hide the desktop icon" / "show the desktop icon" | `amberx.settings.icon` | Icon on the desktop |
+| (a file is picked on the page) | `amberx.settings.file` | Choose a file |
+| "close the plugin settings" | `amberx.settings.hide` | Back, on a plugin's page |
+
+**Where it is saved.** On axHub only. A plugin's values are its own settings (`plugins/<id>`, a row per setting; the
+plugin hears every change as `<id>.settings.changed` and reads them through `ctx.settings`). An app's are a document
+under its own owner (`apps/<id>`, `listed-settings.json`). Where a plugin opens is a document of the plugin's
+(`settings-page.json`); whether its icon shows is the desktop's own arrangement. A setting on its default has no row.
+Uninstalling removes them with their owner. Which page shows, and what is typed in its search, is the running shell's.
+
+**The check.** `npx -y tsx framework/core/settings-check.mjs` (CI: `settings-check`) fails an app or plugin of the new
+console that lists no settings and does not say why, has a setting without a plain name, a default of its kind and a
+level, or draws a settings page of its own (a command of its own named settings, preferences or options, or code that
+draws a settings screen). `--list` shows what each lists. Tests: `framework/core/settings-check.test.mjs`,
+`framework/core/settings-page.test.ts`.
+
+What exists has its page: **Dev Console** (no settings of its own: its screens are plugins), **Sandbox** (Copy from
+branch, History kept) and **Rules** (A new rule starts, Row height, Ask before switching off, Read a spoken rule back,
+Rule numbers count the rules of).
 
 ## Files
 

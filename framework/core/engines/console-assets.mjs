@@ -71,6 +71,9 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   rowMenu: assetRef('popup', 'rules.row-menu'),
   rule: assetRef('page', 'rules.rule'),
   newRule: assetRef('page', 'rules.new'),
+  settingsPlace: assetRef('page', 'amberx.settings-place'),
+  settingsSearch: assetRef('toolbar', 'amberx.settings-search'),
+  contextMenu: assetRef('popup', 'amberx.context-menu'),
 });
 const R = CONSOLE_ASSET_REFS;
 
@@ -109,8 +112,17 @@ const ENTRIES = Object.freeze([
       ['away', 'The shell did not answer', null, 'empty-state'], ['loading', 'Icons on their way, as grey shapes', null, 'status'],
       ['signed-out', 'Signed out, or not allowed', null, 'empty-state'], ['state-title', 'What happened, in a word', 'heading'], ['state-text', 'What it means', 'text'],
       ['try-now', 'Ask the shell again', 'button'], ['load-again', 'Load the page again (through the sign-in)', 'link']),
-    holds: [R.tileArt, R.skinPreview],
+    holds: [R.tileArt, R.skinPreview, R.settingsPlace],
     meta: { selector: '#amberx-view', address: 'desktop' },
+  },
+  {
+    // the Settings place (settings-page@1): every app and plugin, each with the way to its settings page
+    map: 'page', id: 'amberx.settings-place', label: 'Every settings page', owner: SHELL, in: R.desktop,
+    parts: parts(['heading', 'Settings', 'heading'], ['back', 'Back to desktop', 'button'], ['hint', 'How a page opens', 'text'],
+      ['row', 'An app or a plugin', 'container'], ['name', 'Its name', 'label'], ['words', 'What it lists', 'text'], ['open', 'Open its settings', 'button'],
+      ['empty', 'Nothing installed', null, 'empty-state']),
+    holds: [R.tileArt, R.glyphs],
+    meta: { selector: '[data-axf-settings-place]', address: 'desktop/tab:screen=settings' },
   },
   {
     map: 'page', id: 'amberx.window', label: 'App window', owner: SHELL, in: R.desktop,
@@ -248,6 +260,12 @@ const ENTRIES = Object.freeze([
     meta: { selector: '#amberx-toasts .fx-toast' },
   },
   {
+    // the right-click menu of a desktop icon, a window's title bar and a plugin's nav entry: only what works there
+    map: 'popup', id: 'amberx.context-menu', label: 'Right-click menu', owner: SHELL, in: R.app,
+    parts: parts(['item', 'A press in it', 'button'], ['submenu', 'A group of presses', 'menu']),
+    meta: { selector: '[data-axf-ctxmenu]' },
+  },
+  {
     // a rule's menu: the same on its ⋯ button, a right-click, the menu key and a hold-down; its groups are submenus
     map: 'popup', id: 'rules.row-menu', label: 'A rule\'s menu', owner: RULES, in: R.rules,
     parts: parts(['item', 'A press in it', 'button'], ['submenu', 'A group of presses', 'menu'], ['check', 'The state it is in', 'text']),
@@ -268,6 +286,12 @@ const ENTRIES = Object.freeze([
       ['name', 'New name', 'text-field'], ['hidden', 'Hidden pieces', 'button'], ['changes', 'Changes', 'button'], ['reset-all', 'Reset all', 'button'],
       ['done', 'Done', 'button']),
     meta: { selector: '[data-axf-edit-bar]', address: 'desktop/panel:{app}/toolbar:edit' },
+  },
+  {
+    // the search of a settings page (settings-page@1): what is typed filters every section; beside it, only what differs
+    map: 'toolbar', id: 'amberx.settings-search', label: 'Settings search', owner: SHELL, in: R.settings,
+    parts: parts(['search', 'Search settings', 'field'], ['changed', 'Changed only', 'button']),
+    meta: { selector: '[data-axf-toolbar$="-settings-search"]', address: 'desktop/panel:{app}/tab:screen=settings/toolbar:search' },
   },
   {
     map: 'toolbar', id: 'amberx.settings-level', label: 'Settings level', owner: SHELL, in: R.settings,

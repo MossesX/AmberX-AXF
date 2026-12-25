@@ -160,8 +160,8 @@ export interface SettingsPages extends AppSettings {
   sections(app: ShellApp, shown: (level: SettingsLevel) => boolean): Promise<SettingsSection[]>;
   /** what Reset settings asks: whether a listed setting differs, and all of them back */
   readonly listed: { changed(appId: string): Promise<boolean>; reset(appId: string): Promise<void> };
-  /** the Settings place: its button and, while it shows, every app and plugin with the way to its page */
-  place(): Promise<SettingsPlace>;
+  /** the Settings place: its button and, while it shows, every app and plugin with the way to its page (`covered`: something else took the desktop, so it closes) */
+  place(at?: { covered?: boolean }): Promise<SettingsPlace>;
   /** a listed setting's value, for the host's own code (an app's key comes back as it is: never hand it to a screen; a plugin reads its own key through `ctx.settings`) */
   value(ownerId: string, key: string): Promise<SettingValue>;
   /** where an owner's window opens */
@@ -767,10 +767,10 @@ export function createSettingsPages(o: {
       id: PAGE_COMMANDS.all, label: 'Show every settings page there is', group: 'Settings', address: at('all'),
       phrases: ['all settings', 'all the settings', 'every settings page', 'list the settings pages', 'settings of everything'],
       run: async () => {
-        placeOpen = true;
-        // the place is on the desktop: it shows with the desktop
+        // the place is on the desktop: the desktop shows (whatever else was drawn on it closes), then the place opens
         const r = await shell.run('amberx.desktop', {});
         if (!r.ok) throw new ShellError(r.code, r.message);
+        placeOpen = true;
         return { place: await place() };
       },
     },
@@ -785,7 +785,9 @@ export function createSettingsPages(o: {
 
   /* ---------------- the Settings place ---------------- */
 
-  async function place(): Promise<SettingsPlace> {
+  async function place(at: { covered?: boolean } = {}): Promise<SettingsPlace> {
+    // something else took the desktop since (the skin preview): the place is closed, not left open under it
+    if (at.covered) placeOpen = false;
     const toggle: SettingsOption = {
       id: 'settings-place', label: 'Settings', hint: placeOpen ? 'Close the list of settings pages' : 'Every app and plugin, with the way to its settings', on: placeOpen,
       command: command(placeOpen ? PAGE_COMMANDS.allClose : PAGE_COMMANDS.all), args: {}, address: `${DESKTOP_ADDRESS}/button:settings-place`,
@@ -811,7 +813,8 @@ export function createSettingsPages(o: {
       toggle,
       screen: {
         label: 'Settings', address: PLACE_ADDRESS, hint: 'Every app and plugin has its settings page. Open one here, from the gear in its window, or say "<name> settings".', rows,
-        close: { id: 'close', label: 'Back to desktop', hint: 'Close the list of settings pages', command: command(PAGE_COMMANDS.allClose), args: {}, address: `${PLACE_ADDRESS}/button:close` },
+        // the way back is the desktop's own command: showing the desktop closes the place (the dock's Desktop does the same)
+        close: { id: 'close', label: 'Back to desktop', hint: 'Close the list of settings pages: the desktop and its icons come back.', command: 'amberx.desktop', args: {}, address: `${PLACE_ADDRESS}/button:desktop` },
         ...(rows.length ? {} : { empty: 'Nothing is installed yet, so there is no settings page. Install an app from the desktop and it is listed here.' }),
       },
     };
@@ -838,6 +841,8 @@ export function createSettingsPages(o: {
     // the app's own settings screen was asked for: it shows, not a plugin's page that was in its window
     shell.on(`amberx.${APP_SETTINGS_OPENED}`, (d) => { const app = isObj(d) && typeof d.app === 'string' ? d.app : ''; if (app) showing.delete(app); }),
     shell.on('signed.out', () => { showing.clear(); finds.clear(); placeOpen = false; }),
+    // the desktop was asked for (the dock's Desktop, "show the desktop", the place's own Back): the place closes
+    shell.on('desktop.shown', (d) => { if ((d as { by?: unknown } | null)?.by === 'amberx.desktop') placeOpen = false; }),
   ];
 
   return Object.freeze({
