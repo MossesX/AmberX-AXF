@@ -20,6 +20,11 @@
 # axHub: with AXHUB_TOKEN at hand (env, else the console's env file) Claude gets an `axhub` MCP server whose requests
 # carry X-Axhub-Session: $AXF_SESSION.
 # Watch live: framework/cli/watch-live.mjs runs beside the session (AXF_WATCH_LIVE=off turns it off).
+# Rules: the launcher holds no rules of its own. It asks the one door of the rules store (rules-store@1, served through
+# axHub; framework/core/framework-rules.mjs rulesThroughDoor) for the pipeline's slice, says in the log which version
+# this run is under, and hands the session AXF_RULES_VERSION / AXF_RULES_SOURCE (store, or defaults = the framework's
+# shipped defaults, in force when axHub or the database cannot be reached). It never reads the table and holds no
+# database password. AXF_RULES=off skips it; AXF_RULES_URL names another door.
 # When it finishes and nobody is attached, the tmux session ends after 2 minutes (logs kept); an attached client keeps it
 # open until Enter (up to a day). Without tmux it falls back to `nohup … &`.
 # Prints one line: "started <tmux session> in <folder>" (or "started pid …").
@@ -105,6 +110,26 @@ github_key_lines() {   # prints the `export …` lines of the session's key and 
 }
 github_key_drop() { github_key_on && unset GH_TOKEN GITHUB_TOKEN GITHUB_TOKEN_PAT GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN; return 0; }
 
+RULES_JS="$HERE/../framework/core/framework-rules.mjs"
+rules_line=""
+launch_rules() {   # the pipeline's slice through the door: sets rules_line, exports AXF_RULES_VERSION / AXF_RULES_SOURCE; never stops the run
+  [[ "${AXF_RULES:-on}" == off ]] && return 0
+  command -v node >/dev/null && [[ -f "$RULES_JS" ]] || return 0
+  local out ver src n why
+  out="$(RULES_JS="$RULES_JS" timeout 12 node --input-type=module -e '
+    const { pathToFileURL } = await import("node:url"); const { resolve } = await import("node:path");
+    const m = await import(pathToFileURL(resolve(process.env.RULES_JS)).href);
+    const s = await m.rulesThroughDoor({ owner: "pipeline" }, { timeoutMs: 6000 });
+    const clean = (t) => String(t || "").replace(/[^\x20-\x7e]/g, " ").replace(/\t/g, " ").slice(0, 160);
+    console.log([clean(s.version), s.source === "store" ? "store" : "defaults", s.rules.length, clean(s.reason)].join("\t"));' 2>/dev/null | tail -1)" || out=""
+  IFS=$'\t' read -r ver src n why <<<"$out"
+  [[ "$ver" =~ ^[A-Za-z0-9._-]{1,80}$ && "$src" =~ ^(store|defaults)$ && "$n" =~ ^[0-9]+$ ]] || return 0
+  export AXF_RULES_VERSION="$ver" AXF_RULES_SOURCE="$src"
+  if [[ "$src" == store ]]; then rules_line="# rules: the pipeline's $n rules and gates from the rules store, version $ver"
+  else rules_line="# rules: the framework's shipped defaults are in force ($n for the pipeline, version $ver)${why:+: $why}"; fi
+  return 0
+}
+
 LOGIN_JS="$HERE/claude-login.mjs"
 TOKEN_JS="$HERE/claude-token-save.mjs"
 login_session="" login_dir="" login_account="" login_email="" login_source="" login_token="" login_kind="" login_config=""
@@ -189,6 +214,8 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
       key_line="# warning: no GitHub key of its own: the GitHub App broker gave no installation token (node framework/cli/github-token.mjs status); git runs on the host's auth"; printf '\033[33m%s\033[0m\n' "$key_line"
     fi
   fi
+  launch_rules
+  [[ -n "$rules_line" ]] && printf '\033[2m%s\033[0m\n' "$rules_line"
   wl="$(start_watch_live "$ses")"
   prompt="$(cat "$brief")"
   [[ -n "$wl" ]] && prompt="$prompt"$'\n\n'"$WATCH_NOTE"
