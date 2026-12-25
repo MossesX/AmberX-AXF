@@ -109,4 +109,4 @@ resizePane(opened, 'detail', 600); foldPane(opened, 'side'); openPaneItem(opened
 check('no function changes the state it was given', JSON.stringify(opened) === before);
 
 console.log(`panes@1: ${passed} passed, ${failed} failed`);
-if (failed) process.exit(1);
+if (failed) (globalThis as any).process.exit(1);
