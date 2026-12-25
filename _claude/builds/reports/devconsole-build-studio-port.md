@@ -65,3 +65,21 @@ step's model is what their store reads (`normalize`, `testLogRow`, `fold`), and 
 | `apps/devconsole/clickthrough.test.mjs` | step 13 added (Build Studio by voice and from its nav entry, reading only); it runs against a deployed container, so it was not run here |
 
 Registered in the CI check registry as `devconsole-build-studio`.
+
+`node framework/cli/ci-scope.mjs tests --run <this step's files>` on the VPS: 146 of 171 passed, every Dev Console
+check among them. The 25 that failed are none of this step's files and all of this host: 14 old-console plugin
+`test.mts` files (`node --experimental-strip-types` on Node 20), 9 that call `python` (the host has only `python3`),
+`token-control` (fails on this host on clean main too), and `plugin-lifecycle`, which read another step's
+`.axf-focus.json` note (a gitignored file that is not in CI). `node framework/cli/framework-rules.mjs check`: the
+same `plugin-lifecycle` note, nothing else.
+
+## For whoever lands this plan
+
+- The step "Rules come from the framework's one rules store" left edits in the **old console**
+  (`apps/console-web/plugins/build-studio/server/{__init__,pipeline,rules}.py`, `test.py`, `web/rules.tsx`)
+  uncommitted in this worktree. This step did not make them and did not commit them: the build's rules say nothing
+  touches the old console.
+- The steps of this plan ran at the same time in one worktree and wrote into the same new folder. One of them had
+  written a `model.ts` there before this step's replaced it; it then moved what it needed into `rows.ts`, and both
+  were fitted together (its tests pass against this step's model). Its files were left uncommitted when it ended and
+  are committed here in a commit of their own so the branch is whole.
