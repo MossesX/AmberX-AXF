@@ -616,7 +616,7 @@
             "opus"
           ]
         },
-        "from": "apps/console-web/plugins/build-studio/contract.json → modelAssignment"
+        "from": "Build Studio's contract.json (old console) → modelAssignment"
       },
       {
         "id": "splitter-fable-or-opus-only",
@@ -659,7 +659,7 @@
           "askTimeoutS": 420,
           "indexMax": 600
         },
-        "from": "apps/console-web/plugins/pipeline-v1/server/splitter.py (ask model, ASK_TIMEOUT_S, INDEX_MAX)"
+        "from": "the old console's pipeline, splitter.py (ask model, ASK_TIMEOUT_S, INDEX_MAX)"
       },
       {
         "id": "splitter-step-dependencies",
@@ -673,7 +673,7 @@
         ],
         "state": "on",
         "checks": [],
-        "from": "apps/console-web/plugins/pipeline-v1/server/splitter.py (DEPENDS_RULE)"
+        "from": "the old console's pipeline, splitter.py (DEPENDS_RULE)"
       },
       {
         "id": "splitter-step-files",
@@ -690,7 +690,7 @@
         "value": {
           "maxFiles": 40
         },
-        "from": "apps/console-web/plugins/pipeline-v1/server/splitter.py (FILES_RULE, MAX_FILES)"
+        "from": "the old console's pipeline, splitter.py (FILES_RULE, MAX_FILES)"
       },
       {
         "id": "pipeline-builds-at-once",
@@ -709,7 +709,7 @@
           "min": 1,
           "max": 5
         },
-        "from": "apps/console-web/plugins/build-studio/contract.json → pipelineControl.cap"
+        "from": "Build Studio's contract.json (old console) → pipelineControl.cap"
       },
       {
         "id": "pipeline-step-slots",
@@ -728,7 +728,7 @@
           "min": 1,
           "max": 12
         },
-        "from": "apps/console-web/plugins/build-studio/contract.json → pipelineControl.stepSlots"
+        "from": "Build Studio's contract.json (old console) → pipelineControl.stepSlots"
       },
       {
         "id": "pipeline-emergency-slot",
@@ -745,7 +745,7 @@
         "value": {
           "slots": 1
         },
-        "from": "apps/console-web/plugins/build-studio/contract.json → pipelineControl.emergency"
+        "from": "Build Studio's contract.json (old console) → pipelineControl.emergency"
       },
       {
         "id": "pipeline-fix-cap",
@@ -762,7 +762,7 @@
         "value": {
           "default": 3
         },
-        "from": "apps/console-web/plugins/build-studio/contract.json → pipelineControl.fixCap"
+        "from": "Build Studio's contract.json (old console) → pipelineControl.fixCap"
       },
       {
         "id": "pipeline-step-time-cap",
@@ -781,7 +781,7 @@
           "min": 5,
           "max": 240
         },
-        "from": "apps/console-web/plugins/build-studio/contract.json → pipelineControl.stepCap"
+        "from": "Build Studio's contract.json (old console) → pipelineControl.stepCap"
       },
       {
         "id": "pipeline-queue-limit",
@@ -800,7 +800,7 @@
           "min": 1,
           "max": 100
         },
-        "from": "apps/console-web/plugins/build-studio/contract.json → pipelineControl.queueLimit"
+        "from": "Build Studio's contract.json (old console) → pipelineControl.queueLimit"
       },
       {
         "id": "pipeline-loop-check",
@@ -831,7 +831,7 @@
             "max": 480
           }
         },
-        "from": "apps/console-web/plugins/build-studio/contract.json → pipelineControl.loopCheck"
+        "from": "Build Studio's contract.json (old console) → pipelineControl.loopCheck"
       },
       {
         "id": "pipeline-step-tries",
@@ -850,7 +850,7 @@
           "fixModel": "fable",
           "hangMinutes": 15
         },
-        "from": "apps/console-web/plugins/pipeline-v1/server/jam.py (TRIES, MODEL, HANG_S)"
+        "from": "the old console's pipeline, jam.py (TRIES, MODEL, HANG_S)"
       },
       {
         "id": "pipeline-wait-limits",
@@ -869,7 +869,7 @@
           "ciMaxHours": 2,
           "quietMinutes": 15
         },
-        "from": "apps/console-web/plugins/pipeline-v1/server/driver.py (STEP_MAX_S, CI_MAX_S, QUIET_MAX_S)"
+        "from": "the old console's pipeline, driver.py (STEP_MAX_S, CI_MAX_S, QUIET_MAX_S)"
       },
       {
         "id": "pipeline-step-done-means",
@@ -891,7 +891,7 @@
             "The result says in one or two lines what changed and how it was tested."
           ]
         },
-        "from": "apps/console-web/plugins/build-studio/contract.json → stepBrief.doneMeans"
+        "from": "Build Studio's contract.json (old console) → stepBrief.doneMeans"
       },
       {
         "id": "pipeline-fix-done-means",
@@ -913,7 +913,7 @@
             "Your work is left in this worktree (the pipeline commits, pushes and opens the fix PR); never push or open a PR yourself."
           ]
         },
-        "from": "apps/console-web/plugins/pipeline-v1/server/fixer.py (FIX_DONE_MEANS)"
+        "from": "the old console's pipeline, fixer.py (FIX_DONE_MEANS)"
       },
       {
         "id": "pipeline-fix-never-weakens-checks",
@@ -927,7 +927,7 @@
         ],
         "state": "on",
         "checks": [],
-        "from": "apps/console-web/plugins/pipeline-v1/server/fixer.py (the refused fix)"
+        "from": "the old console's pipeline, fixer.py (the refused fix)"
       },
       {
         "id": "pipeline-test-lane-never-lands",
@@ -941,7 +941,7 @@
         ],
         "state": "on",
         "checks": [],
-        "from": "apps/console-web/plugins/build-studio/contract.json → lanes"
+        "from": "Build Studio's contract.json (old console) → lanes"
       },
       {
         "id": "sandbox-every-pull-request-is-asked",
