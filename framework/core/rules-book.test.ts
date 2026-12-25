@@ -92,10 +92,13 @@ const tall = tallyResults([
 check('a search takes every word, in the name, the text or the why', findRules(shipped, { search: 'old console' }).some((r) => r.id === old.id) && findRules(shipped, { search: 'old console' }).every((r) => /old/i.test(`${r.title}${r.text}${r.why}`) && /console/i.test(`${r.title}${r.text}${r.why}`)) && !findRules(shipped, { search: 'zebra crossing' }).length);
 check('filters: checked or words only, state, last result', findRules(shipped, { checked: 'checked' }).every((r) => r.checks.length) && findRules(shipped, { checked: 'words' }).every((r) => !r.checks.length)
   && findRules(shipped, { checked: 'checked' }).length + findRules(shipped, { checked: 'words' }).length === shipped.length && eq(findRules(shipped, { result: 'broke' }, tall).map((r) => r.id), [first.id]) && !findRules(shipped, { state: 'off' }).some((r) => r.state !== 'off'));
+// how many name a check: the eight that always did, and the rules rules-checks.mjs tied to one (never fewer than those eight)
+const CHECKED = shipped.filter((r) => r.checks.length).length;
+check('the rules that name a check are counted from the rows', CHECKED >= 8 && CHECKED < shipped.length);
 const counts = countRules(shipped, tall);
-check('each filter says how many it would leave', counts.state.on === shipped.filter((r) => r.state === 'on').length && counts.checked.checked === 8 && counts.checked.words === shipped.length - 8 && counts.result.broke === 1 && counts.result.none === shipped.length - 1);
+check('each filter says how many it would leave', counts.state.on === shipped.filter((r) => r.state === 'on').length && counts.checked.checked === CHECKED && counts.checked.words === shipped.length - CHECKED && counts.result.broke === 1 && counts.result.none === shipped.length - 1);
 const sum = summarize(shipped, tall, [], new Date('2026-12-25T12:00:00.000Z'));
-check('the one line says what the rows say, and names what is broken', sum.total === shipped.length && sum.checked === 8 && sum.brokenNow === 1 && sum.line.includes(`${shipped.length} rules`) && sum.line.includes('8 checked by CI') && sum.line.includes(`is broken now: ${first.title}`), sum.line);
+check('the one line says what the rows say, and names what is broken', sum.total === shipped.length && sum.checked === CHECKED && sum.brokenNow === 1 && sum.line.includes(`${shipped.length} rules`) && sum.line.includes(`${CHECKED} checked by CI`) && sum.line.includes(`is broken now: ${first.title}`), sum.line);
 check('nothing broken reads "none broken this week"', summarize(shipped).line.endsWith('none broken this week.') && summarize([]).line === 'There are no rules yet.');
 check('an id is made from the name, and never taken twice', ruleIdFor('Every action is a command!', []) === 'every-action-is-a-command' && ruleIdFor('Every action is a command', ['every-action-is-a-command']) === 'every-action-is-a-command-2' && /^[a-z][a-z0-9-]+$/.test(ruleIdFor('24 hours', [])));
 check('two texts are compared word by word', eq(diffWords('a b c', 'a x c'), [{ t: 'same', text: 'a ' }, { t: 'gone', text: 'b' }, { t: 'new', text: 'x' }, { t: 'same', text: ' c' }]));

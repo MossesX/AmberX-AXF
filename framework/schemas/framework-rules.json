@@ -307,7 +307,7 @@
           "app"
         ],
         "state": "on",
-        "checks": [],
+        "checks": ["check-app-menus"],
         "by": "console-token",
         "at": "2026-12-24T19:03:53.234Z",
         "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
@@ -357,7 +357,7 @@
           "all"
         ],
         "state": "on",
-        "checks": [],
+        "checks": ["rule-uninstall-leaves-nothing", "plugin-lifecycle"],
         "by": "console-token",
         "at": "2026-12-18T20:48:34.871Z",
         "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
@@ -373,7 +373,7 @@
           "dev-console-2"
         ],
         "state": "on",
-        "checks": [],
+        "checks": ["rule-new-console-only"],
         "by": "console-token",
         "at": "2026-12-22T10:14:54.828Z",
         "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
@@ -389,7 +389,7 @@
           "all"
         ],
         "state": "on",
-        "checks": [],
+        "checks": ["rule-stored-on-axhub", "storage-guard-test", "amberx-db-walls", "check-json-data-writes"],
         "by": "console-token",
         "at": "2026-12-22T14:15:27.834Z",
         "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
@@ -406,7 +406,7 @@
           "dev-console-2"
         ],
         "state": "on",
-        "checks": [],
+        "checks": ["rule-plugin-contract-only"],
         "by": "console-token",
         "at": "2026-12-22T10:29:32.390Z",
         "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
@@ -423,7 +423,7 @@
           "dev-console-2"
         ],
         "state": "on",
-        "checks": [],
+        "checks": ["rule-voice-commands"],
         "by": "console-token",
         "at": "2026-12-22T10:29:31.802Z",
         "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
@@ -472,7 +472,7 @@
           "amberx"
         ],
         "state": "on",
-        "checks": [],
+        "checks": ["asset-map-rules-test", "asset-map-e2e"],
         "by": "console-token",
         "at": "2026-12-24T18:54:38.634Z",
         "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
@@ -489,7 +489,7 @@
           "amberx"
         ],
         "state": "on",
-        "checks": [],
+        "checks": ["check-skin-coverage", "amberx-skins"],
         "by": "console-token",
         "at": "2026-12-22T14:13:27.837Z",
         "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
@@ -505,7 +505,7 @@
           "all"
         ],
         "state": "on",
-        "checks": [],
+        "checks": ["rule-credentials-on-axhub"],
         "by": "console-token",
         "at": "2026-12-22T14:15:21.012Z",
         "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
@@ -537,7 +537,7 @@
           "all"
         ],
         "state": "on",
-        "checks": [],
+        "checks": ["deploy-sandbox-gate-test", "deploy-sandbox-gate-drill"],
         "by": "console-token",
         "at": "2026-12-24T09:53:32.054Z",
         "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
@@ -553,7 +553,7 @@
           "all"
         ],
         "state": "on",
-        "checks": [],
+        "checks": ["rule-new-console-only"],
         "by": "console-token",
         "at": "2026-12-24T09:38:43.248Z",
         "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"

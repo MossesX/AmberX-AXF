@@ -1,0 +1,27 @@
+{
+  "$axf": "rules-check-gaps@1",
+  "description": "What already broke a rule when its check was written (framework/core/rules-checks.mjs), so old code does not block new builds. gaps: { <check id>: [{ where, kind, count, why? }] }. Nothing may be added and no count may rise (compared with main); an entry that is no longer true fails its check until it is lowered or removed (node framework/core/rules-checks.mjs gaps --shrink). The list only gets shorter.",
+  "writtenAt": "2026-12-25",
+  "gaps": {
+    "rule-credentials-on-axhub": [
+      {
+        "where": "apps/console-droid/app/debug.keystore",
+        "kind": "secret-file",
+        "count": 1,
+        "why": "the Android debug keystore of an app that is on hold; it signs debug builds only"
+      },
+      {
+        "where": "deploy/dryrun/sandbox.sh",
+        "kind": "secret",
+        "count": 1,
+        "why": "a made-up password in a dry run that never leaves the test machine"
+      },
+      {
+        "where": "framework/spec/gen-fixtures.mts",
+        "kind": "secret",
+        "count": 3,
+        "why": "made-up keys: the examples the redaction fixture is generated from"
+      }
+    ]
+  }
+}
