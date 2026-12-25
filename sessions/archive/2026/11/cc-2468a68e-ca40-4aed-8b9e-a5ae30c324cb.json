@@ -1,0 +1,103 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-2468a68e-ca40-4aed-8b9e-a5ae30c324cb",
+ "source": "claude-code",
+ "sessionId": "2468a68e-ca40-4aed-8b9e-a5ae30c324cb",
+ "project": "amberx-axf",
+ "title": "# Raise the per-project file cap from 500 to 750 The axHub projects tree (axhub.memory_write / memory_* tools) rejects …",
+ "startedAt": "2026-11-13T17:03:33.078Z",
+ "endedAt": "2026-11-13T17:06:53.332Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/hub-file-cap-750",
+  "repo": "",
+  "branch": "claude/hub-file-cap-750"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T17:03:33.415Z",
+   "kind": "prompt",
+   "text": "# Raise the per-project file cap from 500 to 750 The axHub projects tree (axhub.memory_write / memory_* tools) rejects writes with \"A project can hold at most 500 files here.\" The amberx-axf project is at the cap, so even overwriting an existing file (persona.md) or appending fails. Do: 1. Find where the 500-file limit is defined (grep for 500 and the error message). 2. Change it to 750. If it is a config value, set it to 750 in config and defaults. 3. Fix the bug where overwriting or appending to an EXISTING file is counted as a new file: the cap must only apply when creating a new file. 4. …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 44,
+    "output": 7523,
+    "cacheRead": 409336,
+    "cacheWrite": 23544,
+    "thinking": 1388
+   },
+   "costUsd": 0.3501,
+   "costEstimated": false,
+   "seconds": 200,
+   "tools": {
+    "Grep": 4,
+    "Read": 4,
+    "Bash": 13,
+    "Edit": 4
+   },
+   "commands": 13,
+   "files": [
+    "packages/core/src/memory-files.ts",
+    "packages/storage-sqlite/src/memory-dir.ts",
+    "packages/storage-sqlite/test/memory-files.test.ts"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:axhub-oauth",
+    "plan:axhub-pass-all",
+    "plan:axhub-veto-pass",
+    "plan:axhub-google",
+    "build:amberx-open-any-url",
+    "plan:veto-notify-autorun"
+   ],
+   "output": "The file cap is now 750 per project, and changing a file that already exists no longer counts toward it. All 593 tests pass, and it's committed as `9de150a` on `claude/hub-file-cap-750`. - **Where the cap lives:** `packages/core/src/memory-files.ts:32`, the `MEMORY_LIMITS.filesPerRepo` setting. Tha…"
+  }
+ ],
+ "files": [
+  "packages/core/src/memory-files.ts",
+  "packages/storage-sqlite/src/memory-dir.ts",
+  "packages/storage-sqlite/test/memory-files.test.ts"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:axhub-oauth",
+  "plan:axhub-pass-all",
+  "plan:axhub-veto-pass",
+  "plan:axhub-google",
+  "build:amberx-open-any-url",
+  "plan:veto-notify-autorun"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 44,
+  "output": 7523,
+  "cacheRead": 409336,
+  "cacheWrite": 23544,
+  "thinking": 1388,
+  "costUsd": 0.3501,
+  "costEstimated": false,
+  "toolCalls": 25,
+  "commands": 13,
+  "filesTouched": 3,
+  "reportedUsd": 0.4209
+ },
+ "ingestedAt": "2026-11-13T17:06:53.684Z"
+}

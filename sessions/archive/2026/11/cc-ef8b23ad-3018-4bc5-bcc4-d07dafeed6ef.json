@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-ef8b23ad-3018-4bc5-bcc4-d07dafeed6ef",
+ "source": "claude-code",
+ "sessionId": "ef8b23ad-3018-4bc5-bcc4-d07dafeed6ef",
+ "project": "other",
+ "title": "# Fix PR #991 so it can land: Plugin removal, part 1: the safe plugins (no decisions needed) Build `plugin-removal-part…",
+ "startedAt": "2026-11-29T17:18:20.284Z",
+ "endedAt": "2026-11-29T17:19:26.003Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fix-plugin-removal-part-1-safe-plugins-no",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T17:18:20.341Z",
+   "kind": "prompt",
+   "text": "# Fix PR #991 so it can land: Plugin removal, part 1: the safe plugins (no decisions needed) Build `plugin-removal-part-1-safe-plugins-no`. The lander (deploy/lander/run.mjs) could not land PR #991. Fix session 1 of 2, on Fable. You run headless; nobody is watching. Branch: `lander/plugin-removal-part-1-safe-plugins-no-2` (the PR's branch) · worktree: /root/axf-builds/lander-fix-plugin-removal-part-1-safe-plugins-no. ## What failed merging main into lander/plugin-removal-part-1-safe-plugins-no-2 conflicts in code (_claude/builds/help-src/console.py, apps/console-web/plugins/README.md, framewo…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 24,
+    "output": 4512,
+    "cacheRead": 218946,
+    "cacheWrite": 17255,
+    "thinking": 744
+   },
+   "costUsd": 0.4964,
+   "costEstimated": false,
+   "seconds": 65,
+   "tools": {
+    "Bash": 11
+   },
+   "commands": 11,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fixed and pushed: main is merged into `lander/plugin-removal-part-1-safe-plugins-no-2` (merge commit `f09f96ad1`), so the lander can pick PR #991 back up. - **Cause:** main had already landed the build-breaker removal on its own, while this branch also removes changes-grid, fable-rebuilds and featu…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 24,
+  "output": 4512,
+  "cacheRead": 218946,
+  "cacheWrite": 17255,
+  "thinking": 744,
+  "costUsd": 0.4964,
+  "costEstimated": false,
+  "toolCalls": 11,
+  "commands": 11,
+  "filesTouched": 0,
+  "reportedUsd": 0.5005
+ },
+ "ingestedAt": "2026-11-29T17:19:26.383Z"
+}

@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-0cf90928-b974-4645-90a4-87dbf3d46681",
+ "source": "claude-code",
+ "sessionId": "0cf90928-b974-4645-90a4-87dbf3d46681",
+ "project": "other",
+ "title": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s1 Build fix-step-exit-lock-jam (Pipeline 2.0)…",
+ "startedAt": "2026-11-28T20:58:44.080Z",
+ "endedAt": "2026-11-28T21:04:23.281Z",
+ "minutes": 6,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-step-exit-lock-jam--s1",
+  "repo": "",
+  "branch": "claude/fix-step-exit-lock-jam--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T20:58:44.132Z",
+   "kind": "prompt",
+   "text": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s1 Build fix-step-exit-lock-jam (Pipeline 2.0), step s1 of 5. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/fix-step-exit-lock-jam--s1 (already cut from main) · branch claude/fix-step-exit-lock-jam--s1. ## Your step Split step exit in the orchestrator's pipeline.mjs (locate it; it is the script run on the VPS as `flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit`). Touch only pipeline.mjs. Contract the other steps build against: (a) `node pipeline.mjs exit-record <same args as exi…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 42,
+    "output": 29444,
+    "cacheRead": 1476931,
+    "cacheWrite": 106012,
+    "thinking": 9807
+   },
+   "costUsd": 3.1671,
+   "costEstimated": false,
+   "seconds": 335,
+   "tools": {
+    "Bash": 20,
+    "Read": 1
+   },
+   "commands": 20,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done and pushed: commit `7ac42a9a4` on `claude/fix-step-exit-lock-jam--s1`, touching only `apps/console-web/plugins/build-orchestrator/pipeline.mjs`. A scratch test (not committed) had 10 concurrent `exit` calls on one build all record in 0.7 s, and the build moved to build-complete. Sev…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 42,
+  "output": 29444,
+  "cacheRead": 1476931,
+  "cacheWrite": 106012,
+  "thinking": 9807,
+  "costUsd": 3.1671,
+  "costEstimated": false,
+  "toolCalls": 21,
+  "commands": 20,
+  "filesTouched": 0,
+  "reportedUsd": 3.1697
+ },
+ "ingestedAt": "2026-11-28T21:04:24.002Z"
+}

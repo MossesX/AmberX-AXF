@@ -1,0 +1,124 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-cfcbda85-e04c-4de1-93d6-ad8ec4e69541",
+ "source": "claude-code",
+ "sessionId": "cfcbda85-e04c-4de1-93d6-ad8ec4e69541",
+ "project": "other",
+ "title": "# Build: axf-molly-container-orchestrator-gate ## Brett said (verbatim) At: 2026-11-15T12:20:29.383Z > Yes do those con…",
+ "startedAt": "2026-11-15T12:23:19.426Z",
+ "endedAt": "2026-11-15T13:02:20.285Z",
+ "minutes": 39,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/axf-molly-container-orchestrator-gate",
+  "repo": "",
+  "branch": "claude/axf-molly-container-orchestrator-gate"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-15T12:23:19.493Z",
+   "kind": "prompt",
+   "text": "# Build: axf-molly-container-orchestrator-gate ## Brett said (verbatim) At: 2026-11-15T12:20:29.383Z > Yes do those containers and wire them and migrate everything asap. Molly's gonna run the orchestrator from now on, so let's name it AXF Molly. ## What to build Continue build \"axf-molly container: orchestrator, gate, lander, Shipped sender\" (axf-molly-container-orchestrator-gate) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-15 12:20): \"Yes do those containers and wire them and migrate everything asa…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 2724,
+    "output": 152910,
+    "cacheRead": 13481141,
+    "cacheWrite": 253040,
+    "thinking": 42338
+   },
+   "costUsd": 14.2059,
+   "costEstimated": false,
+   "seconds": 2340,
+   "tools": {
+    "Bash": 65,
+    "Write": 18,
+    "Edit": 3
+   },
+   "commands": 65,
+   "files": [
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/framework/core/axf-molly.mjs",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/framework/core/axf-molly.d.mts",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/framework/spec/check-axf-molly.mjs",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/framework/core/build-pipeline.mjs",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/molly.mjs",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/server.mjs",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/bridge-client.mjs",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/bin/tmux",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/bin/claude-headless.sh",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/deploy/molly-bridge.mjs",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/Dockerfile",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/package.json",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/deploy/axf-molly-bridge.service",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/deploy/install-molly.sh",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/drill.mjs",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/test.mjs",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/README.md",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/framework/spec/AXF-MOLLY.md",
+    "/root/axf-builds/axf-molly-container-orchestrator-gate/_claude/builds/reports/axf-molly-container-orchestrator-gate.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:orchestrator-gate"
+   ],
+   "output": "Phase 1 is complete. Step s1 is ticked, PR #710 is open and linked, and the dispatcher takes the Opus phase from here, so I'm stopping as the brief says. **Result** AXF Molly runs on the VPS now, private and in shadow mode. The container `axf-molly` sits on the Coolify network with no port and no d…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/framework/core/axf-molly.mjs",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/framework/core/axf-molly.d.mts",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/framework/spec/check-axf-molly.mjs",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/framework/core/build-pipeline.mjs",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/molly.mjs",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/server.mjs",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/bridge-client.mjs",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/bin/tmux",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/bin/claude-headless.sh",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/deploy/molly-bridge.mjs",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/Dockerfile",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/package.json",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/deploy/axf-molly-bridge.service",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/deploy/install-molly.sh",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/drill.mjs",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/test.mjs",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/apps/axf-molly/README.md",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/framework/spec/AXF-MOLLY.md",
+  "/root/axf-builds/axf-molly-container-orchestrator-gate/_claude/builds/reports/axf-molly-container-orchestrator-gate.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:orchestrator-gate"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2724,
+  "output": 152910,
+  "cacheRead": 13481141,
+  "cacheWrite": 253040,
+  "thinking": 42338,
+  "costUsd": 14.2059,
+  "costEstimated": false,
+  "toolCalls": 86,
+  "commands": 65,
+  "filesTouched": 19,
+  "reportedUsd": 16.1038
+ },
+ "ingestedAt": "2026-11-15T13:02:20.598Z"
+}

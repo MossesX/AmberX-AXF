@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-7a157846-b542-4900-9df9-d8e6c84f0b2b",
+ "source": "claude-code",
+ "sessionId": "7a157846-b542-4900-9df9-d8e6c84f0b2b",
+ "project": "other",
+ "title": "# X Gallery mockup at demo.amberxai.com: step s1 Build x-gallery-mockup-at-demo-amberxai-com (Pipeline 2.0), step s1 of…",
+ "startedAt": "2026-12-04T02:47:22.091Z",
+ "endedAt": "2026-12-04T02:57:12.136Z",
+ "minutes": 10,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/x-gallery-mockup-at-demo-amberxai-com--s1",
+  "repo": "",
+  "branch": "claude/x-gallery-mockup-at-demo-amberxai-com--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T02:47:22.428Z",
+   "kind": "prompt",
+   "text": "# X Gallery mockup at demo.amberxai.com: step s1 Build x-gallery-mockup-at-demo-amberxai-com (Pipeline 2.0), step s1 of 15. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/x-gallery-mockup-at-demo-amberxai-com--s1 (already cut from main) · branch claude/x-gallery-mockup-at-demo-amberxai-com--s1. ## Your step Scaffold the mockup app in apps/xgallery-mockup with `axf init` (react-ts template, baked src/axf, project.manifest.json named xgallery-mockup, static build only: no server, no API calls). Write the shell in src/App.tsx + src/shell/: hash router that discover…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 76,
+    "output": 27118,
+    "cacheRead": 2539531,
+    "cacheWrite": 96032,
+    "thinking": 6571
+   },
+   "costUsd": 3.1918,
+   "costEstimated": false,
+   "seconds": 589,
+   "tools": {
+    "Bash": 36,
+    "Read": 2
+   },
+   "commands": 36,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done and pushed: `apps/xgallery-mockup` is scaffolded with its shell, and it builds with zero screens present. The step is ticked and the branch linked to the build. Checked in a headless browser at phone (412×915) and desktop (1440×900) sizes, with no console errors: - **Routes:** `#/fe…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 76,
+  "output": 27118,
+  "cacheRead": 2539531,
+  "cacheWrite": 96032,
+  "thinking": 6571,
+  "costUsd": 3.1918,
+  "costEstimated": false,
+  "toolCalls": 38,
+  "commands": 36,
+  "filesTouched": 0,
+  "reportedUsd": 3.1297
+ },
+ "ingestedAt": "2026-12-04T02:57:12.630Z"
+}

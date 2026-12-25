@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-a398dd0d-5c09-4548-8aa4-c42234bea308",
+ "source": "claude-code",
+ "sessionId": "a398dd0d-5c09-4548-8aa4-c42234bea308",
+ "project": "axhub",
+ "title": "# Approval pass covers every call, including VPS commands and stops: step s3 Build approval-pass-covers-every-call (Pip…",
+ "startedAt": "2026-11-25T05:06:24.088Z",
+ "endedAt": "2026-11-25T05:08:16.982Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/approval-pass-covers-every-call--s3",
+  "repo": "",
+  "branch": "claude/approval-pass-covers-every-call--s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T05:06:24.140Z",
+   "kind": "prompt",
+   "text": "# Approval pass covers every call, including VPS commands and stops: step s3 Build approval-pass-covers-every-call (Pipeline 2.0), step s3 of 12. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/approval-pass-covers-every-call--s3 (already cut from main) · branch claude/approval-pass-covers-every-call--s3. ## Your step Make the pass matcher cover every tool: `covers: all` matches any service and tool, an explicit list matches by service, tool or control@1 scope; remove the narrower scope-only match. ## The build In axHub, an active approval pass (24-hour or any le…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 6,
+    "output": 1182,
+    "cacheRead": 31316,
+    "cacheWrite": 6721,
+    "thinking": 126
+   },
+   "costUsd": 0.151,
+   "costEstimated": false,
+   "seconds": 113,
+   "tools": {
+    "Bash": 3,
+    "Grep": 1
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "API Error: 529 Overloaded. This is a server-side issue, usually temporary — try again in a moment. If it persists, check https://status.claude.com."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 6,
+  "output": 1182,
+  "cacheRead": 31316,
+  "cacheWrite": 6721,
+  "thinking": 126,
+  "costUsd": 0.151,
+  "costEstimated": false,
+  "toolCalls": 4,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1611
+ },
+ "ingestedAt": "2026-11-25T05:08:17.422Z"
+}

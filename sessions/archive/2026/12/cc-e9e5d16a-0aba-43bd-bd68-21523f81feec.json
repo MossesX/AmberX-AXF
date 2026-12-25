@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e9e5d16a-0aba-43bd-bd68-21523f81feec",
+ "source": "claude-code",
+ "sessionId": "e9e5d16a-0aba-43bd-bd68-21523f81feec",
+ "project": "amberx-axf",
+ "title": "# Fix forward: main is red Fix-forward session 2 of 3, on Fable. You run headless; nobody is watching. Worktree: /root/…",
+ "startedAt": "2026-12-04T11:01:36.247Z",
+ "endedAt": "2026-12-04T11:07:16.323Z",
+ "minutes": 6,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-forward-4ed51f192-2",
+  "repo": "",
+  "branch": "claude/fix-forward-4ed51f192-2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T11:01:36.299Z",
+   "kind": "prompt",
+   "text": "# Fix forward: main is red Fix-forward session 2 of 3, on Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/fix-forward-4ed51f192-2 · branch `claude/fix-forward-4ed51f192-2`, cut from main. ## What is red CI on main failed: run 47313512849 (https://github.com/MossesX/AmberX-AXF/actions/runs/47313512849), commit 4ed51f192f96. Failing jobs: Build engine sweep (Node). Read the log: `gh run view 47313512849 --repo MossesX/AmberX-AXF --log-failed` (token: `node framework/cli/github-token.mjs token`). ## The skipped PR No CI skip is on record for this red main. ## What to do F…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 26,
+    "output": 4833,
+    "cacheRead": 265617,
+    "cacheWrite": 23288,
+    "thinking": 712
+   },
+   "costUsd": 0.5993,
+   "costEstimated": false,
+   "seconds": 340,
+   "tools": {
+    "Bash": 12
+   },
+   "commands": 12,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fix is pushed on `claude/fix-forward-4ed51f192-2`: one commit, one line, ready for the lander. **What broke:** #1092 (X Gallery mockup) added the `xgallery-mockup` deploy target to the registry but never regenerated the schema snapshot. `check-feature-ledger` caught the mismatch and failed the engi…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 26,
+  "output": 4833,
+  "cacheRead": 265617,
+  "cacheWrite": 23288,
+  "thinking": 712,
+  "costUsd": 0.5993,
+  "costEstimated": false,
+  "toolCalls": 12,
+  "commands": 12,
+  "filesTouched": 0,
+  "reportedUsd": 0.6193
+ },
+ "ingestedAt": "2026-12-04T11:07:16.672Z"
+}

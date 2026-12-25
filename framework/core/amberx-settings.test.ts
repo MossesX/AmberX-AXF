@@ -26,6 +26,7 @@
  */
 import { APP_FRAME, SETTINGS_OPEN_COMMAND, createAppRegistry, type AppManifest } from './amberx-apps';
 import { AMBERX_DB_SCHEMA, AMBERX_SQL, DB_FRAME, DB_SETTINGS_PATH, createAmberxDb, type AmberxSql } from './amberx-db';
+import { standInWalls } from './amberx-db-standin';
 import { windowAddress } from './amberx-desktop';
 import { LOOK_ASSET_TYPES, STARTER_SKIN, lookCss, shellLook, skinShips, windowScope, type LookAsset, type LookAssets } from './amberx-look';
 import {
@@ -79,7 +80,7 @@ function postgres() {
   const k = (...parts: unknown[]) => parts.map(String).join('\u0000');
   const of = (m: Map<string, unknown>, owner: unknown) => [...m.keys()].filter((x) => x.split('\u0000')[0] === owner).sort();
   const ownerOf = (x: string) => x.split('\u0000')[0] ?? '';
-  const sql: AmberxSql = {
+  const inner = {
     async query(text: string, params: unknown[] = []) {
       if (AMBERX_DB_SCHEMA.includes(text)) return { rows: [] };
       const name = names.get(text);
@@ -98,6 +99,7 @@ function postgres() {
       }
     },
   };
+  const sql: AmberxSql = standInWalls(inner);
   return {
     sql, sent,
     /** every settings row: [owner, key, value] */

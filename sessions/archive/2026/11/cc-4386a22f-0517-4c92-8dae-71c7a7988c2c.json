@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-4386a22f-0517-4c92-8dae-71c7a7988c2c",
+ "source": "claude-code",
+ "sessionId": "4386a22f-0517-4c92-8dae-71c7a7988c2c",
+ "project": "other",
+ "title": "# Terminal: a main tab streaming the console's connection to Claude in real time: step s1 Build terminal-main-tab-strea…",
+ "startedAt": "2026-11-25T08:09:48.588Z",
+ "endedAt": "2026-11-25T08:11:47.993Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/terminal-main-tab-streaming-console-s--s1",
+  "repo": "",
+  "branch": "claude/terminal-main-tab-streaming-console-s--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T08:09:48.649Z",
+   "kind": "prompt",
+   "text": "# Terminal: a main tab streaming the console's connection to Claude in real time: step s1 Build terminal-main-tab-streaming-console-s (Pipeline 2.0), step s1 of 15. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/terminal-main-tab-streaming-console-s--s1 (already cut from main) · branch claude/terminal-main-tab-streaming-console-s--s1. ## Your step - Read the Terminal plugin (apps/console-web/plugins/console-terminal: plugin.json, web/, server/, README) and the existing places that touch Claude: deploy/claude-headless.sh, deploy/claude-workers.mjs, framework/cli/…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 38,
+    "output": 8308,
+    "cacheRead": 972845,
+    "cacheWrite": 84027,
+    "thinking": 2626
+   },
+   "costUsd": 1.7094,
+   "costEstimated": false,
+   "seconds": 119,
+   "tools": {
+    "Bash": 20
+   },
+   "commands": 20,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "plugin:console-terminal"
+   ],
+   "output": "Now agent-slots and the console server's axHub/MCP paths."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "plugin:console-terminal"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 38,
+  "output": 8308,
+  "cacheRead": 972845,
+  "cacheWrite": 84027,
+  "thinking": 2626,
+  "costUsd": 1.7094,
+  "costEstimated": false,
+  "toolCalls": 20,
+  "commands": 20,
+  "filesTouched": 0,
+  "reportedUsd": 1.8716
+ },
+ "ingestedAt": "2026-11-25T08:12:09.442Z"
+}

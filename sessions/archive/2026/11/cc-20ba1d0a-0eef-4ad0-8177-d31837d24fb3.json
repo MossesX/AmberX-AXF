@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-20ba1d0a-0eef-4ad0-8177-d31837d24fb3",
+ "source": "claude-code",
+ "sessionId": "20ba1d0a-0eef-4ad0-8177-d31837d24fb3",
+ "project": "other",
+ "title": "# Approval pass covers every call, including VPS commands and stops: step s1 Build approval-pass-covers-every-call (Pip…",
+ "startedAt": "2026-11-25T05:39:53.465Z",
+ "endedAt": "2026-11-25T05:41:00.968Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/approval-pass-covers-every-call--s1",
+  "repo": "",
+  "branch": "claude/approval-pass-covers-every-call--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T05:39:53.526Z",
+   "kind": "prompt",
+   "text": "# Approval pass covers every call, including VPS commands and stops: step s1 Build approval-pass-covers-every-call (Pipeline 2.0), step s1 of 12. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/approval-pass-covers-every-call--s1 (already cut from main) · branch claude/approval-pass-covers-every-call--s1. ## Your step Design the pass coverage contract: extend the pass record schema with `covers` (default `all`, or an explicit tool/scope list), define how a pass decides each policy (veto, confirm, always-approve) and what it logs (`ranUnder: <pass id>`), and add a…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 12,
+    "output": 1337,
+    "cacheRead": 78102,
+    "cacheWrite": 4516,
+    "thinking": 134
+   },
+   "costUsd": 0.1429,
+   "costEstimated": false,
+   "seconds": 67,
+   "tools": {
+    "Bash": 5
+   },
+   "commands": 5,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 was already committed and pushed by an earlier session (`149566caa`), so I verified it instead of redoing it, then ticked the step and linked the branch. - **Contract:** `framework/spec/AXHUB-PASS.md` and `framework/schemas/axhub-pass.json` define pass@2. `covers` is `all` by default, or a …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 12,
+  "output": 1337,
+  "cacheRead": 78102,
+  "cacheWrite": 4516,
+  "thinking": 134,
+  "costUsd": 0.1429,
+  "costEstimated": false,
+  "toolCalls": 5,
+  "commands": 5,
+  "filesTouched": 0,
+  "reportedUsd": 0.1415
+ },
+ "ingestedAt": "2026-11-25T05:41:02.225Z"
+}

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-ec7ba720-f0c8-491c-9edb-8ed813d2113f",
+ "source": "claude-code",
+ "sessionId": "ec7ba720-f0c8-491c-9edb-8ed813d2113f",
+ "project": "other",
+ "title": "# Account health probe + failover + phone alerts (Brett) ## A. Health probe (new) On console load and on a schedule, th…",
+ "startedAt": "2026-11-08T17:52:39.038Z",
+ "endedAt": "2026-11-08T17:52:42.527Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/account-health-failover",
+  "repo": "",
+  "branch": "claude/account-health-failover"
+ },
+ "user": "Brett (root)",
+ "models": [],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-08T17:52:41.651Z",
+   "kind": "prompt",
+   "text": "# Account health probe + failover + phone alerts (Brett) ## A. Health probe (new) On console load and on a schedule, the orchestrator probes EVERY Claude account (subscriptions + API keys): a tiny headless session with a minimal brief, NO rules, NO CLAUDE.md, no MCP. It checks: login valid, credits/usage available (5-hour + weekly used/left, reset times; API: balance or last-known spend vs cap), which models it can use (opus/fable/etc.). It saves each account's status in ONE shared store all plugins read (status: ok / limited / no credits / login expired; credits left; models; checked at). Us…",
+   "model": "",
+   "tokens": {
+    "input": 0,
+    "output": 0,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "thinking": 0
+   },
+   "costUsd": 0,
+   "costEstimated": false,
+   "seconds": 1,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [
+    "chg-20261108-6ce4e8613e"
+   ],
+   "features": [],
+   "output": "Failed to authenticate: OAuth session expired and could not be refreshed"
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261108-6ce4e8613e"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 0,
+  "output": 0,
+  "cacheRead": 0,
+  "cacheWrite": 0,
+  "thinking": 0,
+  "costUsd": 0,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0
+ },
+ "ingestedAt": "2026-11-08T17:52:42.978Z"
+}

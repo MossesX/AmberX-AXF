@@ -1,78 +1,83 @@
 /**
  * amberx-db@1: where the AmberX shell, its apps and its plugins keep everything: Postgres on axHub, and nowhere else.
  *
- * Three tables (`amberx-db-schema.sql`, the same text as `schemaSql()` here), every row under its owner (the shell is
- * `plugins/amberx-shell`, an app or plugin is `plugins/<its id>`):
+ * Every app, every plugin and the shell is walled off in a schema of its own, and Postgres itself holds the wall:
  *
- *   amberx_settings   one row per setting: owner, key, value
- *   amberx_rows       one row per item of a plugin's or app's data table: owner, tbl, id, data
- *   amberx_docs       one row per single saved thing that is not a table (the desktop arrangement): owner, name, data
+ *   ax_<owner>          one schema per owner (`apps/notes` is `ax_apps$notes`, `plugins/notes` is `ax_plugins$notes`,
+ *                       the shell is `ax_plugins$amberx_shell`); the name comes from the checked owner, never free text
+ *     amberx_settings   one row per setting: owner, key, value
+ *     amberx_rows       one row per item of a data table: owner, tbl, id, data
+ *     amberx_docs       one row per single saved thing that is not a table (the desktop arrangement): owner, name, data
+ *     amberx_changes    who changed a setting the owner offers to others: at, by, key, old, new (append only)
+ *     amberx_migrations the numbered migrations of the real tables the owner declared, when it declared any
+ *     amberx_files      one row per photo, video or file the owner keeps (amberx-files@1): name, type, size, checksum,
+ *                       who, when, folder, tags. Only the record: the bytes are on the file service's own volume
+ *     amberx_file_grants which of those files the owner lets another owner read (a grant that can be taken back)
+ *   axr_<db>_<n>        one role per schema, with rights in that schema only and nothing in public
+ *   amberx_admin        the installer's own schema: the list of owners, the backups, and the few functions that make,
+ *                       remove and restore a schema. Making schemas and roles needs rights the console's login must
+ *                       not have, so those functions belong to `amberx_installer` and the login may only call them.
+ *
+ * `amberx-db-schema.sql` (the same text as `schemaSql()` here) sets all of that up. The installer runs it once per
+ * database as a Postgres admin; it is safe to run again. It also moves what amberx-db@1 kept in three shared tables
+ * into the schemas, in one transaction, comparing counts and contents, and keeps the old tables for 14 days in
+ * `amberx_backup`. A move that does not match changes nothing.
+ * The way back is one call by the same admin, `SELECT amberx_admin.unwall()`: every row goes back into the three
+ * shared tables (counts compared), the schemas and roles go, and a host of the first version runs again; running the
+ * set-up again puts the walls back. The installer uses it when the checkout it installs predates the walls.
+ *
+ * The login role can do nothing in a schema by itself. Every statement for an owner runs under the owner's role, taken
+ * for that one transaction and gone with it, so a pooled connection never carries one owner's role into the next call,
+ * also after an error; this file is the only place that asks for it. The stores' own statements (`AMBERX_SQL`) are
+ * one call each: every schema has a function of its own (`amberx_do`) that belongs to the schema's role and runs as
+ * it for that call only, so Postgres itself takes the role and gives it back, and a read or a save is one round trip,
+ * as it was before the walls. Raw statements and migrations of an owner's real
+ * tables are a transaction on a connection of their own (`BEGIN; SET LOCAL ROLE …; SET LOCAL search_path …`, the
+ * statements, `COMMIT`). A statement sent without a role is refused by Postgres. An owner's own SQL cannot swap its
+ * role for another's: the database gives nobody but the installer a language to write functions in, or `set_config`.
  *
  * Nothing here opens a connection, reads a credential or touches a disk. The host (axHub's side) hands in `sql`, a
- * thing with `query(text, params)` the way a Postgres pool or client has it; the connection and its credentials stay
- * on axHub. Every statement this file ever sends is in `AMBERX_SQL` or `AMBERX_DB_SCHEMA`, with values only as
- * parameters, so a host can let exactly these through and nothing else.
+ * Postgres pool (`query(text, params)` and `connect()`); the connection and its credentials stay on axHub. Every
+ * statement this file sends for the stores is in `AMBERX_WALL_SQL` (which names one of `AMBERX_SQL`, kept by the
+ * installer in the database) or is `wallOpen(…)`, with values only as parameters.
  *
  * `db.store(owner)` is the same data by path, the way the shell and the plugin loader ask for it: `settings.json` is
  * the owner's settings rows, `tables/<table>/<row>.json` is a row, any other path is a doc. Those names are only
  * addresses: no file of that name is ever written.
+ *
+ * Sharing is never by reading each other's tables. An owner offers settings by name (`db.offer`): who may read each,
+ * who may change it, and a check every new value must pass; `db.shared(asker, owner)` is the only way across, and
+ * every change is logged in the owner's `amberx_changes`. Nothing is offered by default. Data that is shared on
+ * purpose gets an owner, and so a schema, of its own (`shared/<id>`).
+ *
+ * An owner that needs real tables declares them as numbered migrations (`db.install(owner, { migrations })`); they are
+ * made in its own schema under its own role, and `db.run(owner, …)` reads and writes them. Small ones need none.
  *
  * Pure: no DOM, no React, no Node. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
 
 export const DB_FRAME = 'amberx-db@1';
 export const DB_SCHEMA_FILE = 'amberx-db-schema.sql';
-export const DB_SCHEMA_VERSION = 1;
-export const DB_TABLES = Object.freeze({ schema: 'amberx_schema', settings: 'amberx_settings', rows: 'amberx_rows', docs: 'amberx_docs' } as const);
+/** 1 was three shared tables told apart by an owner column; 2 is a schema and a role per owner; 3 adds the file records. */
+export const DB_SCHEMA_VERSION = 3;
+/** The tables every owner's schema holds. */
+export const DB_TABLES = Object.freeze({ settings: 'amberx_settings', rows: 'amberx_rows', docs: 'amberx_docs', changes: 'amberx_changes', migrations: 'amberx_migrations', files: 'amberx_files', grants: 'amberx_file_grants' } as const);
+/** The installer's own names in Postgres. */
+export const DB_ADMIN = Object.freeze({ schema: 'amberx_admin', role: 'amberx_installer', backup: 'amberx_backup', schemaPrefix: 'ax_', rolePrefix: 'axr_' } as const);
+/** How long a backup is kept: the old shared tables after the move, and what an uninstall removed. */
+export const DB_BACKUP_DAYS = 14;
+/** The longest owner that can have a schema (a Postgres name is at most 63 bytes). */
+export const DB_OWNER_MAX = 60;
 /** The path that means "this owner's settings" in `db.store(owner)` (the plugin contract's PLUGIN_SETTINGS_DOC). */
 export const DB_SETTINGS_PATH = 'settings.json';
 /** `tables/<table>/<row>.json` means a row in `db.store(owner)` (the plugin contract's PLUGIN_TABLES_DIR). */
 export const DB_TABLES_DIR = 'tables';
-export const DB_CODES = Object.freeze(['not_available', 'invalid', 'failed'] as const);
+export const DB_CODES = Object.freeze(['not_available', 'invalid', 'failed', 'refused'] as const);
 export type DbCode = (typeof DB_CODES)[number];
+/** What a confirm before an uninstall says about the data (the end of a sentence that names what is removed). */
+export const DB_UNINSTALL_NOTE = `their schemas and roles in the database, and their files, are removed after a backup that can be restored for ${DB_BACKUP_DAYS} days.`;
 
-/** The tables, in the order they are made. Every statement may run again and changes nothing the second time. */
-export const AMBERX_DB_SCHEMA: readonly string[] = Object.freeze([
-  `CREATE TABLE IF NOT EXISTS ${DB_TABLES.schema} (
-  version INTEGER PRIMARY KEY,
-  applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-)`,
-  `CREATE TABLE IF NOT EXISTS ${DB_TABLES.settings} (
-  owner TEXT NOT NULL,
-  key TEXT NOT NULL,
-  value JSONB NOT NULL,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (owner, key)
-)`,
-  `CREATE TABLE IF NOT EXISTS ${DB_TABLES.rows} (
-  owner TEXT NOT NULL,
-  tbl TEXT NOT NULL,
-  id TEXT NOT NULL,
-  data JSONB NOT NULL,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (owner, tbl, id)
-)`,
-  `CREATE TABLE IF NOT EXISTS ${DB_TABLES.docs} (
-  owner TEXT NOT NULL,
-  name TEXT NOT NULL,
-  data JSONB NOT NULL,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (owner, name)
-)`,
-  `INSERT INTO ${DB_TABLES.schema} (version) VALUES (${DB_SCHEMA_VERSION}) ON CONFLICT (version) DO NOTHING`,
-]);
-
-/** The text of `amberx-db-schema.sql`. The test fails when the file and this differ. */
-export function schemaSql(): string {
-  return [
-    `-- ${DB_FRAME}: the tables the AmberX shell, its apps and its plugins keep everything in (Postgres on axHub).`,
-    '-- Generated from AMBERX_DB_SCHEMA in amberx-db.ts; change it there. Safe to run again.',
-    '',
-    ...AMBERX_DB_SCHEMA.map((s) => `${s};\n`),
-  ].join('\n');
-}
-
-/** Every statement that reads or writes data. Values are always parameters ($1…), never part of the text. */
+/** Every statement that reads or writes an owner's data. Values are always parameters ($1…), never part of the text. */
 export const AMBERX_SQL = Object.freeze({
   settingsAll: `SELECT key, value FROM ${DB_TABLES.settings} WHERE owner = $1 ORDER BY key`,
   settingGet: `SELECT value FROM ${DB_TABLES.settings} WHERE owner = $1 AND key = $2`,
@@ -92,13 +97,482 @@ export const AMBERX_SQL = Object.freeze({
   docDelete: `DELETE FROM ${DB_TABLES.docs} WHERE owner = $1 AND name = $2`,
   docNames: `SELECT name FROM ${DB_TABLES.docs} WHERE owner = $1 ORDER BY name`,
   docsClear: `DELETE FROM ${DB_TABLES.docs} WHERE owner = $1`,
+  /** a setting changed by somebody the owner let in: saved and logged in one statement */
+  sharedSet: `WITH was AS (SELECT value FROM ${DB_TABLES.settings} WHERE owner = $1 AND key = $2), put AS (INSERT INTO ${DB_TABLES.settings} (owner, key, value) VALUES ($1, $2, $3::jsonb) ON CONFLICT (owner, key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()) INSERT INTO ${DB_TABLES.changes} (by, key, old, new) VALUES ($4, $2, (SELECT value FROM was), $3::jsonb)`,
+  changesOf: `SELECT id, at, by, key, old, new FROM ${DB_TABLES.changes} ORDER BY id DESC LIMIT 500`,
+  migrationsOf: `SELECT version FROM ${DB_TABLES.migrations} ORDER BY version`,
+  migrationPut: `INSERT INTO ${DB_TABLES.migrations} (version) VALUES ($1::integer)`,
+  /** a file's record, whole, as one JSON parameter (amberx-files@1); the bytes are never here */
+  filePut: `INSERT INTO ${DB_TABLES.files} (id, name, folder, mime, kind, size, sha256, who, tags, state, meta, created_at, trashed_at) SELECT r.id, r.name, coalesce(r.folder, $2), coalesce(r.mime, $2), r.kind, r.size, coalesce(r.sha256, $2), coalesce(r.who, $2), coalesce(r.tags, jsonb_build_array()), r.state, coalesce(r.meta, jsonb_build_object()), coalesce(r.created_at, now()), r.trashed_at FROM jsonb_to_record($1::jsonb) AS r(id text, name text, folder text, mime text, kind text, size bigint, sha256 text, who text, tags jsonb, state text, meta jsonb, created_at timestamptz, trashed_at timestamptz) ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, folder = EXCLUDED.folder, mime = EXCLUDED.mime, kind = EXCLUDED.kind, size = EXCLUDED.size, sha256 = EXCLUDED.sha256, tags = EXCLUDED.tags, state = EXCLUDED.state, meta = EXCLUDED.meta, trashed_at = EXCLUDED.trashed_at`,
+  fileGet: `SELECT id, name, folder, mime, kind, size, sha256, who, tags, state, meta, created_at, trashed_at FROM ${DB_TABLES.files} WHERE id = $1`,
+  filesAll: `SELECT id, name, folder, mime, kind, size, sha256, who, tags, state, meta, created_at, trashed_at FROM ${DB_TABLES.files} ORDER BY created_at DESC, id LIMIT 20000`,
+  fileDelete: `DELETE FROM ${DB_TABLES.files} WHERE id = $1`,
+  fileUsage: `SELECT state, count(*) AS files, coalesce(sum(size), 0) AS bytes FROM ${DB_TABLES.files} GROUP BY state`,
+  grantPut: `INSERT INTO ${DB_TABLES.grants} (file, grantee, who) VALUES ($1, $2, $3) ON CONFLICT (file, grantee) DO NOTHING`,
+  grantGet: `SELECT file FROM ${DB_TABLES.grants} WHERE file = $1 AND grantee = $2`,
+  grantDelete: `DELETE FROM ${DB_TABLES.grants} WHERE file = $1 AND grantee = $2`,
+  grantsOf: `SELECT file, grantee, who, at FROM ${DB_TABLES.grants} ORDER BY file, grantee`,
 } as const);
+
+/**
+ * What the installer runs once per database, as a Postgres admin, with the console's login role named
+ * (`psql -v login=<role>`; `bootstrapSql(login)` for a client that is not psql). One transaction; safe to run again.
+ */
+const BOOTSTRAP_TEXT = `BEGIN;
+SET LOCAL client_min_messages = warning;
+SELECT set_config('amberx.login', :'login', true);
+
+DO $boot$
+DECLARE login text := current_setting('amberx.login'); db text := current_database();
+BEGIN
+  IF login !~ '^[a-z_][a-z0-9_]{0,62}$' OR NOT EXISTS (SELECT FROM pg_roles WHERE rolname = login AND NOT rolsuper) THEN
+    RAISE EXCEPTION 'amberx-db: "%" is not the login role of this database', login;
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'amberx_installer') THEN CREATE ROLE amberx_installer NOLOGIN CREATEROLE; END IF;
+  EXECUTE format('ALTER DATABASE %I OWNER TO amberx_installer', db);
+  EXECUTE format('REVOKE ALL ON DATABASE %I FROM PUBLIC', db);
+  EXECUTE format('REVOKE ALL ON DATABASE %I FROM %I', db, login);
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO %I', db, login);
+  EXECUTE format('ALTER ROLE %I NOINHERIT', login);
+  REVOKE ALL ON SCHEMA public FROM PUBLIC;
+  EXECUTE format('REVOKE ALL ON SCHEMA public FROM %I', login);
+  REVOKE ALL ON LANGUAGE plpgsql, sql FROM PUBLIC;
+  GRANT USAGE ON LANGUAGE plpgsql, sql TO amberx_installer;
+  REVOKE ALL ON FUNCTION pg_catalog.set_config(text, text, boolean) FROM PUBLIC;
+END $boot$;
+
+SET LOCAL ROLE amberx_installer;
+
+CREATE SCHEMA IF NOT EXISTS amberx_admin;
+REVOKE ALL ON SCHEMA amberx_admin FROM PUBLIC;
+
+CREATE TABLE IF NOT EXISTS amberx_admin.meta (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL,
+  at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS amberx_admin.owners (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  owner TEXT NOT NULL UNIQUE,
+  schema_name TEXT NOT NULL UNIQUE,
+  role_name TEXT NOT NULL UNIQUE,
+  installed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS amberx_admin.backups (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  owner TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  things INTEGER NOT NULL,
+  data JSONB NOT NULL,
+  taken_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  keep_until TIMESTAMPTZ NOT NULL,
+  restored_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS backups_owner ON amberx_admin.backups (owner, id DESC);
+CREATE TABLE IF NOT EXISTS amberx_admin.statements (
+  name TEXT PRIMARY KEY,
+  body TEXT NOT NULL,
+  answers BOOLEAN NOT NULL
+);
+DELETE FROM amberx_admin.statements;
+/*STATEMENTS*/
+
+CREATE OR REPLACE FUNCTION amberx_admin.schema_for(p_owner text) RETURNS text
+LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  IF p_owner IS NULL OR length(p_owner) > 60 OR p_owner !~ '^[a-z][a-z0-9-]*(/[a-z0-9][a-z0-9-]*)*$' THEN
+    RAISE EXCEPTION 'amberx-db: "%" is not an owner that can have a schema', p_owner USING ERRCODE = '22023';
+  END IF;
+  RETURN 'ax_' || replace(replace(p_owner, '/', '$'), '-', '_');
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.ready() RETURNS integer
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT (value #>> '{}')::integer FROM amberx_admin.meta WHERE key = 'version'
+$fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.lookup(p_owner text) RETURNS TABLE (schema_name text, role_name text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT o.schema_name, o.role_name FROM amberx_admin.owners o WHERE o.owner = p_owner
+$fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.statement(p_name text) RETURNS TABLE (body text, answers boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT t.body, t.answers FROM amberx_admin.statements t WHERE t.name = p_name
+$fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.route() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE s text; k text[] := CASE TG_TABLE_NAME WHEN 'amberx_settings' THEN ARRAY['key', 'value'] WHEN 'amberx_rows' THEN ARRAY['id', 'data'] ELSE ARRAY['name', 'data'] END;
+  o jsonb := CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE to_jsonb(OLD) END; w jsonb := CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE to_jsonb(NEW) END;
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    SELECT i.schema_name INTO s FROM amberx_admin.install(w ->> 'owner') i;
+    EXECUTE format('INSERT INTO %I.%I SELECT * FROM jsonb_populate_record(NULL::%I.%I, $1) ON CONFLICT DO NOTHING', s, TG_TABLE_NAME, s, TG_TABLE_NAME)
+      USING w || jsonb_build_object('updated_at', coalesce(nullif(w -> 'updated_at', 'null'::jsonb), to_jsonb(now())));
+    RETURN NEW;
+  END IF;
+  SELECT l.schema_name INTO STRICT s FROM amberx_admin.lookup(o ->> 'owner') l;
+  IF TG_OP = 'DELETE' THEN
+    EXECUTE format('DELETE FROM %I.%I WHERE %I = $1 AND ($2 OR tbl = $3)', s, TG_TABLE_NAME, k[1]) USING o ->> k[1], TG_TABLE_NAME <> 'amberx_rows', o ->> 'tbl';
+    RETURN OLD;
+  END IF;
+  IF w ->> 'owner' <> o ->> 'owner' OR w ->> k[1] <> o ->> k[1] OR coalesce(w ->> 'tbl', '') <> coalesce(o ->> 'tbl', '') THEN
+    RAISE EXCEPTION 'amberx-db: a row keeps its owner and its key';
+  END IF;
+  EXECUTE format('UPDATE %I.%I SET %I = $1, updated_at = $2 WHERE %I = $3 AND ($4 OR tbl = $5)', s, TG_TABLE_NAME, k[2], k[1])
+    USING w -> k[2], (w ->> 'updated_at')::timestamptz, o ->> k[1], TG_TABLE_NAME <> 'amberx_rows', o ->> 'tbl';
+  RETURN NEW;
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.everything(p_table text) RETURNS SETOF jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE o record;
+BEGIN
+  IF p_table NOT IN ('amberx_settings', 'amberx_rows', 'amberx_docs') THEN RAISE EXCEPTION 'amberx-db: "%" is not a table every owner has', p_table; END IF;
+  FOR o IN SELECT w.schema_name FROM amberx_admin.owners w ORDER BY w.id LOOP
+    RETURN QUERY EXECUTE format('SELECT to_jsonb(x) FROM %I.%I x', o.schema_name, p_table);
+  END LOOP;
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.installed() RETURNS SETOF text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT o.owner FROM amberx_admin.owners o
+$fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.make_files(p_schema text, p_role text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+BEGIN
+  EXECUTE format('CREATE TABLE IF NOT EXISTS %I.amberx_files (id TEXT PRIMARY KEY CHECK (id ~ ''^[a-z0-9]{20,40}$''), name TEXT NOT NULL, folder TEXT NOT NULL DEFAULT '''', mime TEXT NOT NULL, kind TEXT NOT NULL, size BIGINT NOT NULL CHECK (size >= 0), sha256 TEXT NOT NULL DEFAULT '''', who TEXT NOT NULL DEFAULT '''', tags JSONB NOT NULL DEFAULT ''[]'', state TEXT NOT NULL CHECK (state IN (''uploading'', ''ready'', ''trashed'')), meta JSONB NOT NULL DEFAULT ''{}'', created_at TIMESTAMPTZ NOT NULL DEFAULT now(), trashed_at TIMESTAMPTZ)', p_schema);
+  EXECUTE format('CREATE TABLE IF NOT EXISTS %I.amberx_file_grants (file TEXT NOT NULL REFERENCES %I.amberx_files (id) ON DELETE CASCADE, grantee TEXT NOT NULL, who TEXT NOT NULL DEFAULT '''', at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (file, grantee))', p_schema, p_schema);
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.amberx_files, %I.amberx_file_grants TO %I', p_schema, p_schema, p_role);
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.make_do(p_schema text, p_role text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE t record; q text; src text := ''; login text; nl text := chr(10);
+BEGIN
+  SELECT value #>> '{}' INTO STRICT login FROM amberx_admin.meta WHERE key = 'login';
+  FOR t IN SELECT w.name, w.body, w.answers FROM amberx_admin.statements w ORDER BY w.name LOOP
+    q := replace(replace(replace(replace(format(t.body, p_schema), '$1', 'p1'), '$2', 'p2'), '$3', 'p3'), '$4', 'p4');
+    src := src || format('    WHEN %L THEN %s;', t.name, CASE WHEN t.answers THEN 'RETURN QUERY SELECT to_jsonb(x) FROM (' || q || ') x' ELSE q END) || nl;
+  END LOOP;
+  EXECUTE format('CREATE OR REPLACE FUNCTION %I.amberx_do(p_name text, p1 text DEFAULT NULL, p2 text DEFAULT NULL, p3 text DEFAULT NULL, p4 text DEFAULT NULL) RETURNS SETOF jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS %L',
+    p_schema, 'BEGIN' || nl || '  CASE p_name' || nl || src || '    ELSE RAISE EXCEPTION ''amberx-db: "%" is not a statement of the stores'', p_name USING ERRCODE = ''22023'';' || nl || '  END CASE;' || nl || 'END');
+  EXECUTE format('ALTER FUNCTION %I.amberx_do(text, text, text, text, text) OWNER TO %I', p_schema, p_role);
+  EXECUTE format('REVOKE ALL ON FUNCTION %I.amberx_do(text, text, text, text, text) FROM PUBLIC', p_schema);
+  EXECUTE format('GRANT EXECUTE ON FUNCTION %I.amberx_do(text, text, text, text, text) TO %I', p_schema, login);
+  EXECUTE format('GRANT USAGE ON SCHEMA %I TO %I', p_schema, login);
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.install(p_owner text) RETURNS TABLE (schema_name text, role_name text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE s text := amberx_admin.schema_for(p_owner); r text; n bigint; login text;
+BEGIN
+  RETURN QUERY SELECT o.schema_name, o.role_name FROM amberx_admin.owners o WHERE o.owner = p_owner;
+  IF FOUND THEN RETURN; END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owners'));
+  RETURN QUERY SELECT o.schema_name, o.role_name FROM amberx_admin.owners o WHERE o.owner = p_owner;
+  IF FOUND THEN RETURN; END IF;
+  SELECT value #>> '{}' INTO STRICT login FROM amberx_admin.meta WHERE key = 'login';
+  INSERT INTO amberx_admin.owners (owner, schema_name, role_name) VALUES (p_owner, s, 'pending ' || p_owner) RETURNING id INTO n;
+  r := format('axr_%s_%s', (SELECT d.oid FROM pg_database d WHERE d.datname = current_database()), n);
+  UPDATE amberx_admin.owners o SET role_name = r WHERE o.id = n;
+  EXECUTE format('CREATE ROLE %I NOLOGIN NOINHERIT', r);
+  EXECUTE format('GRANT %I TO %I WITH INHERIT FALSE, SET TRUE', r, login);
+  EXECUTE format('GRANT %I TO amberx_installer WITH INHERIT TRUE, SET TRUE', r);
+  EXECUTE format('CREATE SCHEMA %I', s);
+  EXECUTE format('CREATE TABLE %I.amberx_settings (owner TEXT NOT NULL CHECK (owner = %L), key TEXT NOT NULL, value JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (owner, key))', s, p_owner);
+  EXECUTE format('CREATE TABLE %I.amberx_rows (owner TEXT NOT NULL CHECK (owner = %L), tbl TEXT NOT NULL, id TEXT NOT NULL, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (owner, tbl, id))', s, p_owner);
+  EXECUTE format('CREATE TABLE %I.amberx_docs (owner TEXT NOT NULL CHECK (owner = %L), name TEXT NOT NULL, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (owner, name))', s, p_owner);
+  EXECUTE format('CREATE TABLE %I.amberx_changes (id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY, at TIMESTAMPTZ NOT NULL DEFAULT now(), by TEXT NOT NULL, key TEXT NOT NULL, old JSONB, new JSONB)', s);
+  EXECUTE format('CREATE TABLE %I.amberx_migrations (version INTEGER PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())', s);
+  EXECUTE format('GRANT USAGE, CREATE ON SCHEMA %I TO %I', s, r);
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.amberx_settings, %I.amberx_rows, %I.amberx_docs TO %I', s, s, s, r);
+  EXECUTE format('GRANT SELECT, INSERT ON %I.amberx_changes, %I.amberx_migrations TO %I', s, s, r);
+  PERFORM amberx_admin.make_files(s, r);
+  PERFORM amberx_admin.make_do(s, r);
+  RETURN QUERY SELECT s, r;
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.run(p_owner text, p_name text, p_make boolean, p1 text DEFAULT NULL, p2 text DEFAULT NULL, p3 text DEFAULT NULL, p4 text DEFAULT NULL) RETURNS SETOF jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE s text; r text; q text; a boolean;
+BEGIN
+  SELECT l.schema_name, l.role_name INTO s, r FROM amberx_admin.lookup(p_owner) l;
+  IF NOT FOUND THEN
+    IF NOT p_make THEN RETURN; END IF;
+    SELECT i.schema_name, i.role_name INTO s, r FROM amberx_admin.install(p_owner) i;
+  END IF;
+  SELECT t.body, t.answers INTO q, a FROM amberx_admin.statement(p_name) t;
+  IF NOT FOUND THEN RAISE EXCEPTION 'amberx-db: "%" is not a statement of the stores', p_name USING ERRCODE = '22023'; END IF;
+  EXECUTE format('SET LOCAL ROLE %I', r);
+  IF a THEN
+    RETURN QUERY EXECUTE format('SELECT to_jsonb(x) FROM (' || q || ') x', s) USING p1, p2, p3, p4;
+  ELSE
+    EXECUTE format(q, s) USING p1, p2, p3, p4;
+  END IF;
+  SET LOCAL ROLE NONE;
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.uninstall(p_owner text) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE s text; r text; t text; part jsonb; extra jsonb := '{}'::jsonb; dump jsonb := '{}'::jsonb; things integer; total integer := 0;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owners'));
+  SELECT o.schema_name, o.role_name INTO s, r FROM amberx_admin.owners o WHERE o.owner = p_owner;
+  IF NOT FOUND THEN RETURN 0; END IF;
+  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs', 'amberx_changes', 'amberx_files', 'amberx_file_grants'] LOOP
+    EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) FROM %I.%I x', s, t) INTO part;
+    dump := dump || jsonb_build_object(t, part);
+    total := total + jsonb_array_length(part);
+  END LOOP;
+  FOR t IN SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = s AND c.relkind = 'r' AND left(c.relname, 7) <> 'amberx_' ORDER BY 1 LOOP
+    EXECUTE format('SELECT coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) FROM %I.%I x', s, t) INTO part;
+    extra := extra || jsonb_build_object(t, part);
+    total := total + jsonb_array_length(part);
+  END LOOP;
+  things := least(jsonb_array_length(dump -> 'amberx_settings'), 1) + jsonb_array_length(dump -> 'amberx_rows') + jsonb_array_length(dump -> 'amberx_docs') + jsonb_array_length(dump -> 'amberx_files');
+  IF total > 0 THEN
+    INSERT INTO amberx_admin.backups (owner, reason, things, data, keep_until) VALUES (p_owner, 'uninstall', things, dump || jsonb_build_object('tables', extra), now() + interval '14 days');
+  END IF;
+  DELETE FROM amberx_admin.owners o WHERE o.owner = p_owner;
+  EXECUTE format('DROP SCHEMA %I CASCADE', s);
+  EXECUTE format('DROP ROLE %I', r);
+  RETURN things;
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.restore(p_owner text) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE s text; b amberx_admin.backups%ROWTYPE; t text; n integer;
+BEGIN
+  SELECT * INTO b FROM amberx_admin.backups k WHERE k.owner = p_owner AND k.restored_at IS NULL ORDER BY k.id DESC LIMIT 1 FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'amberx-db: there is no backup of "%" to restore', p_owner USING ERRCODE = '02000'; END IF;
+  SELECT i.schema_name INTO s FROM amberx_admin.install(p_owner) i;
+  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs', 'amberx_changes', 'amberx_files', 'amberx_file_grants'] LOOP
+    EXECUTE format('SELECT count(*) FROM %I.%I', s, t) INTO n;
+    IF n > 0 AND t <> 'amberx_changes' THEN RAISE EXCEPTION 'amberx-db: "%" has data again; a backup is only restored into an empty schema', p_owner USING ERRCODE = '55000'; END IF;
+    EXECUTE format('INSERT INTO %I.%I SELECT * FROM jsonb_populate_recordset(NULL::%I.%I, $1) ON CONFLICT DO NOTHING', s, t, s, t) USING coalesce(b.data -> t, '[]'::jsonb);
+  END LOOP;
+  FOR t IN SELECT jsonb_object_keys(b.data -> 'tables') LOOP
+    IF to_regclass(format('%I.%I', s, t)) IS NULL THEN RAISE EXCEPTION 'amberx-db: table "%" of "%" is in the backup and not in the schema; make its tables first', t, p_owner USING ERRCODE = '55000'; END IF;
+    EXECUTE format('INSERT INTO %I.%I SELECT * FROM jsonb_populate_recordset(NULL::%I.%I, $1)', s, t, s, t) USING b.data -> 'tables' -> t;
+  END LOOP;
+  UPDATE amberx_admin.backups k SET restored_at = now() WHERE k.id = b.id;
+  RETURN b.things;
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.expire() RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE n integer;
+BEGIN
+  DELETE FROM amberx_admin.backups k WHERE k.keep_until < now();
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF EXISTS (SELECT FROM amberx_admin.meta m WHERE m.key = 'moved_v1' AND (m.value ->> 'dropAfter')::timestamptz < now() AND m.value ->> 'dropped' IS NULL) THEN
+    DROP SCHEMA IF EXISTS amberx_backup CASCADE;
+    UPDATE amberx_admin.meta m SET value = m.value || jsonb_build_object('dropped', now()) WHERE m.key = 'moved_v1';
+    n := n + 1;
+  END IF;
+  RETURN n;
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.move_v1() RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE t text; o text; s text; n bigint; m bigint; diff bigint; counts jsonb := '{}'::jsonb; old_tables text[] := '{}';
+BEGIN
+  IF EXISTS (SELECT FROM amberx_admin.meta WHERE key = 'moved_v1') THEN RETURN NULL; END IF;
+  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs'] LOOP
+    IF EXISTS (SELECT FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace WHERE ns.nspname = 'public' AND c.relname = t AND c.relkind = 'r') THEN old_tables := old_tables || t; END IF;
+  END LOOP;
+  IF cardinality(old_tables) = 0 THEN RETURN NULL; END IF;
+  FOREACH t IN ARRAY old_tables LOOP
+    EXECUTE format('LOCK TABLE public.%I IN ACCESS EXCLUSIVE MODE', t);
+    FOR o IN EXECUTE format('SELECT DISTINCT owner FROM public.%I ORDER BY 1', t) LOOP
+      SELECT i.schema_name INTO s FROM amberx_admin.install(o) i;
+      EXECUTE format('INSERT INTO %I.%I SELECT * FROM public.%I WHERE owner = $1', s, t, t) USING o;
+      EXECUTE format('SELECT count(*) FROM (SELECT * FROM public.%I WHERE owner = $1 EXCEPT SELECT * FROM %I.%I) d', t, s, t) INTO diff USING o;
+      EXECUTE format('SELECT count(*) FROM %I.%I', s, t) INTO m;
+      EXECUTE format('SELECT count(*) FROM public.%I WHERE owner = $1', t) INTO n USING o;
+      IF diff <> 0 OR n <> m THEN RAISE EXCEPTION 'amberx-db: the move of % for "%" does not match (% rows before, % after, % different); nothing was moved', t, o, n, m, diff; END IF;
+    END LOOP;
+    EXECUTE format('SELECT count(*) FROM public.%I', t) INTO n;
+    counts := counts || jsonb_build_object(t, n);
+  END LOOP;
+  CREATE SCHEMA IF NOT EXISTS amberx_backup AUTHORIZATION amberx_installer;
+  REVOKE ALL ON SCHEMA amberx_backup FROM PUBLIC;
+  FOREACH t IN ARRAY old_tables || ARRAY['amberx_schema'] LOOP
+    IF to_regclass(format('public.%I', t)) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE public.%I SET SCHEMA amberx_backup', t);
+      EXECUTE format('ALTER TABLE amberx_backup.%I OWNER TO amberx_installer', t);
+      EXECUTE format('REVOKE ALL ON amberx_backup.%I FROM PUBLIC', t);
+    END IF;
+  END LOOP;
+  INSERT INTO amberx_admin.meta (key, value) VALUES ('moved_v1', jsonb_build_object('at', now(), 'dropAfter', now() + interval '14 days', 'counts', counts));
+  RETURN counts;
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.unwall() RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE login text; t text; o record; n bigint; m bigint := 0; counts jsonb := '{}'::jsonb;
+BEGIN
+  SELECT value #>> '{}' INTO STRICT login FROM amberx_admin.meta WHERE key = 'login';
+  PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owners'));
+  DROP VIEW IF EXISTS public.amberx_settings, public.amberx_rows, public.amberx_docs;
+  CREATE TABLE public.amberx_schema (version INTEGER PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now());
+  CREATE TABLE public.amberx_settings (owner TEXT NOT NULL, key TEXT NOT NULL, value JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (owner, key));
+  CREATE TABLE public.amberx_rows (owner TEXT NOT NULL, tbl TEXT NOT NULL, id TEXT NOT NULL, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (owner, tbl, id));
+  CREATE TABLE public.amberx_docs (owner TEXT NOT NULL, name TEXT NOT NULL, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (owner, name));
+  INSERT INTO public.amberx_schema (version) VALUES (1);
+  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs'] LOOP
+    m := 0;
+    FOR o IN SELECT w.schema_name FROM amberx_admin.owners w ORDER BY w.id LOOP
+      EXECUTE format('INSERT INTO public.%I SELECT * FROM %I.%I', t, o.schema_name, t);
+      EXECUTE format('SELECT count(*) FROM %I.%I', o.schema_name, t) INTO n;
+      m := m + n;
+    END LOOP;
+    EXECUTE format('SELECT count(*) FROM public.%I', t) INTO n;
+    IF n <> m THEN RAISE EXCEPTION 'amberx-db: taking the walls down does not match for % (% rows in the schemas, % after); nothing was changed', t, m, n; END IF;
+    counts := counts || jsonb_build_object(t, n);
+  END LOOP;
+  FOREACH t IN ARRAY ARRAY['amberx_schema', 'amberx_settings', 'amberx_rows', 'amberx_docs'] LOOP
+    EXECUTE format('ALTER TABLE public.%I OWNER TO %I', t, login);
+  END LOOP;
+  EXECUTE format('GRANT USAGE, CREATE ON SCHEMA public TO %I', login);
+  FOR o IN SELECT w.owner FROM amberx_admin.owners w ORDER BY w.id LOOP
+    PERFORM amberx_admin.uninstall(o.owner);
+  END LOOP;
+  DROP SCHEMA IF EXISTS amberx_backup CASCADE;
+  DELETE FROM amberx_admin.meta WHERE key = 'moved_v1';
+  UPDATE amberx_admin.meta SET value = to_jsonb(1), at = now() WHERE key = 'version';
+  RETURN counts;
+END $fn$;
+
+DO $boot$
+DECLARE login text := current_setting('amberx.login'); f text; o record;
+BEGIN
+  INSERT INTO amberx_admin.meta (key, value) VALUES ('login', to_jsonb(login)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, at = now();
+  INSERT INTO amberx_admin.meta (key, value) VALUES ('version', to_jsonb(3)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, at = now();
+  FOR f IN SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'amberx_admin' LOOP
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+  END LOOP;
+  EXECUTE format('GRANT USAGE ON SCHEMA amberx_admin TO %I', login);
+  EXECUTE format('GRANT EXECUTE ON FUNCTION amberx_admin.ready(), amberx_admin.lookup(text), amberx_admin.install(text), amberx_admin.uninstall(text), amberx_admin.restore(text), amberx_admin.expire(), amberx_admin.statement(text), amberx_admin.installed(), amberx_admin.run(text, text, boolean, text, text, text, text) TO %I', login);
+  FOR o IN SELECT schema_name, role_name FROM amberx_admin.owners LOOP
+    EXECUTE format('GRANT %I TO %I WITH INHERIT FALSE, SET TRUE', o.role_name, login);
+    EXECUTE format('GRANT %I TO amberx_installer WITH INHERIT TRUE, SET TRUE', o.role_name);
+    PERFORM amberx_admin.make_files(o.schema_name, o.role_name);
+    PERFORM amberx_admin.make_do(o.schema_name, o.role_name);
+  END LOOP;
+END $boot$;
+
+RESET ROLE;
+SELECT amberx_admin.move_v1();
+SET LOCAL ROLE amberx_installer;
+
+DO $boot$
+DECLARE t text; cols text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs'] LOOP
+    cols := CASE t WHEN 'amberx_settings' THEN 'j ->> ''key'' AS key, j -> ''value'' AS value' WHEN 'amberx_rows' THEN 'j ->> ''tbl'' AS tbl, j ->> ''id'' AS id, j -> ''data'' AS data' ELSE 'j ->> ''name'' AS name, j -> ''data'' AS data' END;
+    EXECUTE format('CREATE OR REPLACE VIEW public.%I AS SELECT j ->> ''owner'' AS owner, %s, (j ->> ''updated_at'')::timestamptz AS updated_at FROM amberx_admin.everything(%L) AS j', t, cols, t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
+    EXECUTE format('CREATE OR REPLACE TRIGGER amberx_route INSTEAD OF INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION amberx_admin.route()', t);
+  END LOOP;
+END $boot$;
+
+RESET ROLE;
+COMMIT;`;
+/** The stores' statements as the installer keeps them: the same text, each table named in the owner's schema (%1$I). */
+const STATEMENT_ROWS = Object.entries(AMBERX_SQL).map(([name, text]) => {
+  const body = text.replace(/ (amberx_(?:settings|rows|docs|changes|migrations|file_grants|files))\b/g, ' %1$$I.$1');
+  if (!/^[A-Za-z]+$/.test(name) || /['%]|\$q\$/.test(text) || !body.includes('%1$I.')) throw new Error(`amberx-db: statement ${name} cannot be kept by the installer`);
+  return `INSERT INTO amberx_admin.statements (name, body, answers) VALUES ('${name}', $q$${body}$q$, ${/^SELECT\b/.test(text) ? 'true' : 'false'});`;
+}).join('\n');
+const BOOTSTRAP = BOOTSTRAP_TEXT.replace('/*STATEMENTS*/', () => STATEMENT_ROWS);
+if (!BOOTSTRAP.includes(`to_jsonb(${DB_SCHEMA_VERSION})`) || !BOOTSTRAP.includes(`interval '${DB_BACKUP_DAYS} days'`) || !BOOTSTRAP.includes(`length(p_owner) > ${DB_OWNER_MAX}`)) throw new Error('amberx-db: the bootstrap and its constants differ');
+
+/** The set-up, as the statements a client sends (one, here: it is a single transaction). */
+export const AMBERX_DB_SCHEMA: readonly string[] = Object.freeze([BOOTSTRAP]);
+const LOGIN_MARK = ":'login'";
+const LOGIN_RE = /^[a-z_][a-z0-9_]{0,62}$/;
+
+/** The text of `amberx-db-schema.sql`. The test fails when the file and this differ. */
+export function schemaSql(): string {
+  return [
+    `-- ${DB_FRAME}: a schema and a role for every app, every plugin and the shell (Postgres on axHub).`,
+    '-- Generated from the bootstrap in amberx-db.ts; change it there. Run by the installer as a Postgres admin:',
+    `--   psql -X --set ON_ERROR_STOP=1 -v login=<the console's login role> -d <database> -f ${DB_SCHEMA_FILE}`,
+    '-- One transaction, safe to run again. It also moves the three shared tables of the first version into the',
+    `-- schemas (counts and contents compared; the old tables are kept ${DB_BACKUP_DAYS} days in ${DB_ADMIN.backup}).`,
+    '',
+    BOOTSTRAP,
+    '',
+  ].join('\n');
+}
+
+/** The same set-up for a client that is not psql: the login role is checked and written in. */
+export function bootstrapSql(login: string): string {
+  if (typeof login !== 'string' || !LOGIN_RE.test(login)) throw new AmberxDbError('invalid', `"${String(login)}" is not a login role`);
+  return BOOTSTRAP.replace(LOGIN_MARK, `'${login}'`);
+}
+
+/** Every statement of the wall itself: the installer's functions the login may call, and the end of a transaction. */
+export const AMBERX_WALL_SQL = Object.freeze({
+  ready: `SELECT ${DB_ADMIN.schema}.ready() AS version`,
+  expire: `SELECT ${DB_ADMIN.schema}.expire() AS gone`,
+  lookup: `SELECT schema_name, role_name FROM ${DB_ADMIN.schema}.lookup($1)`,
+  install: `SELECT schema_name, role_name FROM ${DB_ADMIN.schema}.install($1)`,
+  /** every owner that has a schema */
+  installed: `SELECT owner FROM ${DB_ADMIN.schema}.installed() AS owner`,
+  /**
+   * One of the stores' statements (`AMBERX_SQL`, by name) for an owner this process has not seen a schema of yet:
+   * Postgres looks the owner up, takes its role for that statement only and gives it back with it. $1 owner, $2 the
+   * statement's name, $3 whether an owner with no schema gets one (a save) or simply has nothing (a read), $4… the
+   * statement's own parameters. An owner with a schema is asked through its own function instead (`wallCall`).
+   */
+  run: `SELECT j FROM ${DB_ADMIN.schema}.run($1, $2, $3, $4, $5, $6, $7) AS j`,
+  uninstall: `SELECT ${DB_ADMIN.schema}.uninstall($1) AS things`,
+  restore: `SELECT ${DB_ADMIN.schema}.restore($1) AS things`,
+  /** ends the transaction and with it the role */
+  commit: 'COMMIT',
+  /** the same after a statement failed: nothing of that transaction stays */
+  rollback: 'ROLLBACK',
+} as const);
+
+const SCHEMA_RE = /^ax_[a-z0-9_$]{1,60}$/;
+
+/**
+ * One of the stores' statements (`AMBERX_SQL`, by name: $1, then its own parameters) in an owner's schema, through
+ * the function the installer made there. The function belongs to the schema's role and runs as it, for that call
+ * only: Postgres itself takes the role and gives it back, so nothing of it stays on the connection.
+ */
+export function wallCall(schema: string): string {
+  if (!SCHEMA_RE.test(schema)) throw new AmberxDbError('invalid', 'not a schema of the wall');
+  return `SELECT j FROM "${schema}".amberx_do($1, $2, $3, $4, $5) AS j`;
+}
+const ROLE_RE = /^axr_[0-9]{1,10}_[0-9]{1,18}$/;
+
+/** How every transaction for an owner starts: the owner's role and schema, for this transaction only. */
+export function wallOpen(schema: string, role: string): string {
+  if (!SCHEMA_RE.test(schema) || !ROLE_RE.test(role)) throw new AmberxDbError('invalid', 'not a schema and a role of the wall');
+  return `BEGIN; SET LOCAL ROLE "${role}"; SET LOCAL search_path = "${schema}"`;
+}
 
 /* ================================================================== types */
 
-/** What the host hands in: a Postgres pool or client (`query(text, params)` answering `{ rows }`). */
+type Rows = Array<Record<string, unknown>>;
+type SqlAnswer = Promise<{ rows?: Rows } | null | undefined>;
+
+/** One connection out of the pool, held for one transaction (`release(true)` throws it away instead of reusing it). */
+export interface AmberxSqlClient {
+  query(text: string, params?: unknown[]): SqlAnswer;
+  release(broken?: unknown): void;
+}
+
+/** What the host hands in: a Postgres pool (`query(text, params)` answering `{ rows }`, and `connect()`). */
 export interface AmberxSql {
-  query(text: string, params?: unknown[]): Promise<{ rows?: Array<Record<string, unknown>> } | null | undefined>;
+  query(text: string, params?: unknown[]): SqlAnswer;
+  connect?(): Promise<AmberxSqlClient>;
 }
 
 export interface DbSettings {
@@ -127,22 +601,78 @@ export interface DbStore {
   list(opts?: { prefix?: string; after?: string }): Promise<{ items: Array<{ path: string }>; next: string }>;
 }
 
+/** Who may read or change one setting an owner offers: other owners by name, or '*' for any. Nothing by default. */
+export interface DbOfferedSetting {
+  read?: readonly string[] | '*';
+  write?: readonly string[] | '*';
+  /** every value somebody else wants to save is checked by the owner first; a setting with `write` must have one */
+  check?: (value: unknown, by: string) => boolean;
+}
+export interface DbOffer { settings: Record<string, DbOfferedSetting> }
+
+/** Another owner's settings, through what that owner offers and nothing else. */
+export interface DbShared {
+  get(key: string, fallback?: unknown): Promise<unknown>;
+  /** checked by the owner, saved, and logged with who changed it */
+  set(key: string, value: unknown): Promise<void>;
+  /** what this asker may read and change */
+  offered(): { read: string[]; write: string[] };
+}
+
+export interface DbChange { id: number; at: string; by: string; key: string; old: unknown; new: unknown }
+
+export const DB_COLUMN_TYPES = Object.freeze(['text', 'integer', 'bigint', 'boolean', 'jsonb', 'timestamptz', 'date', 'numeric', 'double precision', 'uuid'] as const);
+export type DbColumnType = (typeof DB_COLUMN_TYPES)[number];
+export interface DbColumn { name: string; type: DbColumnType; notNull?: boolean; default?: number | boolean | 'now' }
+export interface DbTableSpec { name: string; columns: DbColumn[]; primaryKey?: string[] }
+export interface DbIndexSpec { table: string; columns: string[]; unique?: boolean }
+/** One numbered step of an owner's real tables: new tables, then new columns, then new indexes. Never edited later. */
+export interface DbMigration { version: number; tables?: DbTableSpec[]; columns?: Array<DbColumn & { table: string }>; indexes?: DbIndexSpec[] }
+
+/** The statements of the file records (amberx-files@1 is the only caller). */
+export type FileSql = 'filePut' | 'fileGet' | 'filesAll' | 'fileDelete' | 'fileUsage' | 'grantPut' | 'grantGet' | 'grantDelete' | 'grantsOf';
+
 export interface AmberxDb {
   readonly frame: typeof DB_FRAME;
-  /** make the tables (safe to run again) */
+  /** the file records of an owner, in its own schema (amberx-files@1) */
+  readonly files: { read(owner: string, name: FileSql, params?: unknown[]): Promise<Array<Record<string, unknown>>>; write(owner: string, name: FileSql, params?: unknown[]): Promise<void> };
+  /** check the database was set up by the installer, and drop the backups whose time is over (safe to run again) */
   migrate(): Promise<void>;
   settings(owner: string): DbSettings;
   table(owner: string, table: string): DbTable;
   store(owner: string): DbStore;
   /** everything an owner has saved, as paths */
   keys(owner: string): Promise<string[]>;
-  /** remove everything an owner has saved; answers how many things went */
+  /** make the owner's schema and role, and the real tables it declares; answers the migrations made now */
+  install(owner: string, opts?: { migrations?: DbMigration[] }): Promise<{ schema: string; applied: number[] }>;
+  /** remove the owner's schema and role after a backup; answers how many things went */
+  uninstall(owner: string): Promise<number>;
+  /** put back what the last uninstall of this owner removed; answers how many things came back */
+  restore(owner: string, opts?: { migrations?: DbMigration[] }): Promise<number>;
+  /** the same as `uninstall` (the name the first version had) */
   purge(owner: string): Promise<number>;
+  /** one SELECT, INSERT, UPDATE or DELETE under the owner's role, in the owner's schema: its real tables */
+  run(owner: string, text: string, params?: unknown[]): Promise<Array<Record<string, unknown>>>;
+  /** say which settings of this owner others may read and change (replaces what it offered before) */
+  offer(owner: string, offer: DbOffer | null): void;
+  /** `owner`'s settings as `asker` may see them */
+  shared(asker: string, owner: string): DbShared;
+  /** who changed which offered setting of this owner, newest first */
+  changes(owner: string): Promise<DbChange[]>;
+  /** every owner that has a schema */
+  owners(): Promise<string[]>;
+  /**
+   * What else leaves and comes back with an owner (amberx-files@1: its files). Called after the owner's schema was
+   * backed up and removed, or restored; one that fails does not undo that (the file store's sweep finishes it).
+   */
+  after(what: 'uninstall' | 'restore', fn: (owner: string) => unknown): () => void;
 }
 
 export class AmberxDbError extends Error {
   code: DbCode;
-  constructor(code: DbCode, message: string) { super(message); this.name = 'AmberxDbError'; this.code = code; }
+  /** Postgres's own five-letter code when it refused (42501 is "permission denied") */
+  sqlState?: string;
+  constructor(code: DbCode, message: string, sqlState?: string) { super(message); this.name = 'AmberxDbError'; this.code = code; if (sqlState) this.sqlState = sqlState; }
 }
 
 /* ================================================================== helpers */
@@ -184,36 +714,186 @@ export function placeOf(rel: unknown): Place {
   return { kind: 'doc', name: p };
 }
 
+/** The schema an owner's data lives in. Pure; the installer's `schema_for` makes the same name. */
+export function ownerSchema(ownerIn: string): string {
+  const owner = ownerOf(ownerIn);
+  if (owner.length > DB_OWNER_MAX) return invalid(`"${owner}" is too long to have a schema of its own (${DB_OWNER_MAX} characters at most)`);
+  return `${DB_ADMIN.schemaPrefix}${owner.replace(/\//g, '$').replace(/-/g, '_')}`;
+}
+
+/* ------------------------------------------------------------------ real tables an owner declares */
+
+const IDENT_RE = /^[a-z][a-z0-9_]{0,47}$/;
+const identOf = (what: string, name: unknown): string => (typeof name === 'string' && IDENT_RE.test(name) && !name.startsWith('amberx_') ? name : invalid(`${what} "${String(name)}" must be lower case letters, digits and _ (and not start with amberx_)`));
+const columnSql = (c: DbColumn): string => {
+  const name = identOf('column', c?.name);
+  if (!(DB_COLUMN_TYPES as readonly string[]).includes(c.type)) invalid(`column "${name}" has a type that is not one of: ${DB_COLUMN_TYPES.join(', ')}`);
+  let dflt = '';
+  if (c.default !== undefined) {
+    if (c.default === 'now' && (c.type === 'timestamptz' || c.type === 'date')) dflt = ' DEFAULT now()';
+    else if (typeof c.default === 'boolean' && c.type === 'boolean') dflt = ` DEFAULT ${c.default ? 'true' : 'false'}`;
+    else if (typeof c.default === 'number' && Number.isFinite(c.default) && ['integer', 'bigint', 'numeric', 'double precision'].includes(c.type)) dflt = ` DEFAULT ${String(c.default)}`;
+    else invalid(`column "${name}" has a default that does not fit its type`);
+  }
+  return `"${name}" ${c.type.toUpperCase()}${c.notNull ? ' NOT NULL' : ''}${dflt}`;
+};
+const list = <T>(what: string, v: T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : invalid(`${what} must be a list`));
+
+/** The statements of one migration, every name checked. Pure. */
+export function migrationSql(m: DbMigration): string[] {
+  if (!isObj(m) || !Number.isInteger(m.version) || m.version < 1 || m.version > 100000) invalid('a migration has a version: 1, 2, 3…');
+  const out: string[] = [];
+  for (const t of list('tables', m.tables)) {
+    const name = identOf('table', t?.name);
+    const cols = list('columns', t.columns);
+    if (!cols.length) invalid(`table "${name}" has no columns`);
+    const names = cols.map((c) => c.name);
+    if (new Set(names).size !== names.length) invalid(`table "${name}" names a column twice`);
+    const pk = list('primaryKey', t.primaryKey).map((c) => (names.includes(c) ? `"${identOf('column', c)}"` : invalid(`table "${name}" has no column "${String(c)}" for its key`)));
+    out.push(`CREATE TABLE "${name}" (${[...cols.map(columnSql), ...(pk.length ? [`PRIMARY KEY (${pk.join(', ')})`] : [])].join(', ')})`);
+  }
+  for (const c of list('columns', m.columns)) out.push(`ALTER TABLE "${identOf('table', c?.table)}" ADD COLUMN ${columnSql(c)}`);
+  for (const i of list('indexes', m.indexes)) {
+    const table = identOf('table', i?.table);
+    const cols = list('columns', i.columns).map((c) => identOf('column', c));
+    if (!cols.length) invalid(`an index on "${table}" names no column`);
+    const name = `${table}_${cols.join('_')}_idx`.slice(0, 60);
+    out.push(`CREATE ${i.unique ? 'UNIQUE ' : ''}INDEX "${name}" ON "${table}" (${cols.map((c) => `"${c}"`).join(', ')})`);
+  }
+  if (!out.length) invalid(`migration ${m.version} changes nothing`);
+  return out;
+}
+
+/** Migrations in order, numbered 1, 2, 3… with none missing. Pure. */
+function planOf(migrations: DbMigration[] | undefined): Array<{ version: number; sql: string[] }> {
+  const plan = list('migrations', migrations).map((m) => ({ version: m?.version, sql: migrationSql(m) })).sort((a, b) => a.version - b.version);
+  plan.forEach((m, i) => { if (m.version !== i + 1) invalid(`migrations are numbered 1, 2, 3… with none missing (${m.version} is where ${i + 1} belongs)`); });
+  return plan;
+}
+
+const RUN_RE = /^\s*(?:SELECT|INSERT|UPDATE|DELETE|WITH)\b/i;
+
 /* ================================================================== the database */
+
+interface Names { schema: string; role: string }
+type Stmt = [text: string, params?: unknown[]];
 
 export function createAmberxDb(o: { sql: AmberxSql }): AmberxDb {
   const sql = o?.sql;
   if (!sql || typeof sql.query !== 'function') throw new AmberxDbError('not_available', 'Postgres on axHub is not available here');
+  /** a connection of its own, for the few things that are a transaction of several statements */
+  const connect = (): Promise<AmberxSqlClient> => {
+    if (typeof sql.connect !== 'function') throw new AmberxDbError('not_available', 'Postgres on axHub was handed in without connect(): real tables and raw statements run in a transaction on one connection');
+    return sql.connect();
+  };
 
-  const q = async (text: string, params: unknown[] = []): Promise<Array<Record<string, unknown>>> => {
+  const failed = (e: unknown): AmberxDbError => {
+    if (e instanceof AmberxDbError) return e;
+    const state = typeof (e as { code?: unknown })?.code === 'string' ? String((e as { code: string }).code) : undefined;
+    return new AmberxDbError('failed', `Postgres on axHub did not take it: ${e instanceof Error ? e.message : String(e)}`, state);
+  };
+  /** the installer's functions: asked as the login itself, which may call them and nothing else */
+  const admin = async (text: string, params: unknown[] = []): Promise<Rows> => {
     try {
       const r = await sql.query(text, params);
       return Array.isArray(r?.rows) ? r.rows : [];
-    } catch (e) {
-      if (e instanceof AmberxDbError) throw e;
-      throw new AmberxDbError('failed', `Postgres on axHub did not take it: ${e instanceof Error ? e.message : String(e)}`);
-    }
+    } catch (e) { throw failed(e); }
   };
-  const first = (rows: Array<Record<string, unknown>>, col: string, fallback: unknown) => (rows.length && rows[0]![col] !== undefined && rows[0]![col] !== null ? rows[0]![col] : fallback);
+  const first = (rows: Rows, col: string, fallback: unknown) => (rows.length && rows[0]![col] !== undefined && rows[0]![col] !== null ? rows[0]![col] : fallback);
+
+  /** owner → its schema and role, as the installer answered them; only what exists is remembered */
+  const known = new Map<string, Names>();
+  const offers = new Map<string, DbOffer>();
+
+  const namesOf = async (owner: string, make: boolean): Promise<Names | null> => {
+    const hit = known.get(owner);
+    if (hit) return hit;
+    const schema = ownerSchema(owner);
+    const rows = await admin(make ? AMBERX_WALL_SQL.install : AMBERX_WALL_SQL.lookup, [owner]);
+    if (!rows.length) return null;
+    const names = { schema: String(rows[0]!.schema_name), role: String(rows[0]!.role_name) };
+    if (names.schema !== schema || !ROLE_RE.test(names.role)) throw new AmberxDbError('failed', `Postgres on axHub answered a schema or role for "${owner}" that is not its own`);
+    known.set(owner, names);
+    return names;
+  };
+
+  /**
+   * Raw statements and the migrations of an owner's real tables: a connection of its own, the owner's role and schema
+   * for this transaction, the statements, and the end of the transaction (a rollback when anything failed), before
+   * the connection goes back to the pool.
+   * Answers null (and sends nothing) for an owner that has no schema when `make` is false.
+   */
+  const under = async (owner: string, make: boolean, stmts: Stmt[]): Promise<Rows[] | null> => {
+    const names = await namesOf(owner, make);
+    if (!names) return null;
+    const open = wallOpen(names.schema, names.role);
+    let client: AmberxSqlClient;
+    try { client = await connect(); } catch (e) { throw failed(e); }
+    const rowsOf = (r: Awaited<SqlAnswer>): Rows => (Array.isArray(r?.rows) ? r.rows : []);
+    const out: Rows[] = [];
+    let error: unknown;
+    let wrong = false;
+    let broken = false;
+    try {
+      try { await client.query(open); } catch (e) { known.delete(owner); throw e; }
+      for (const [text, params] of stmts) out.push(rowsOf(params === undefined ? await client.query(text) : await client.query(text, params)));
+    } catch (e) { wrong = true; error = e; }
+    // the transaction ends here whatever happened, and with it the role; one that cannot be ended may still hold
+    // the role, so that connection is thrown away instead of going back to the pool
+    try { await client.query(wrong ? AMBERX_WALL_SQL.rollback : AMBERX_WALL_SQL.commit); } catch (e) { broken = true; if (!wrong) { wrong = true; error = e; } }
+    try { client.release(broken ? true : undefined); } catch { /* the pool already dropped it */ }
+    if (wrong) throw failed(error);
+    return out;
+  };
+  type StoreSql = keyof typeof AMBERX_SQL;
+  /** the owners this process knows have a schema, asked once (and again every so often: an admin may add one) */
+  let fast: Set<string> | null = null;
+  let asked = 0;
+  let asking: Promise<void> | null = null;
+  const refresh = (): Promise<void> => {
+    asking ??= admin(AMBERX_WALL_SQL.installed).then((rows) => { fast = new Set(rows.map((r) => String(r.owner))); asked = Date.now(); }).finally(() => { asking = null; });
+    return asking;
+  };
+  const GONE = new Set(['3F000', '42883', '42501']);
+  /**
+   * The stores' own statements: one call each, so a read or a save is one round trip. An owner with a schema is
+   * asked through its schema's own function, which runs as the schema's role for that call only (`wallCall`). An
+   * owner this process has not seen a schema of goes through the installer's `run`: a read answers nothing when
+   * there is none, a save makes the schema first.
+   */
+  const store1 = async (owner: string, name: StoreSql, make: boolean, params: unknown[]): Promise<Rows> => {
+    const schema = ownerSchema(owner);
+    const p = [params[0] ?? null, params[1] ?? null, params[2] ?? null, params[3] ?? null];
+    if (fast === null) await refresh();
+    else if (Date.now() - asked > 60_000) void refresh().catch(() => {});
+    const rowsOf = (rows: Rows): Rows => rows.map((r) => (isObj(r.j) ? r.j : {}));
+    if (fast!.has(owner)) {
+      try { return rowsOf(await admin(wallCall(schema), [name, ...p])); } catch (e) {
+        // the schema went since it was last seen (uninstalled elsewhere): ask the long way, which knows
+        if (!(e instanceof AmberxDbError) || !e.sqlState || !GONE.has(e.sqlState) || !/amberx_do|schema/.test(e.message)) throw e;
+        fast!.delete(owner);
+      }
+    }
+    const rows = rowsOf(await admin(AMBERX_WALL_SQL.run, [owner, name, make, ...p]));
+    if (make) fast!.add(owner);
+    return rows;
+  };
+  const read = (owner: string, name: StoreSql, params: unknown[]): Promise<Rows> => store1(owner, name, false, params);
+  const write = async (owner: string, name: StoreSql, params: unknown[]): Promise<void> => { await store1(owner, name, true, params); };
 
   const settings = (ownerIn: string): DbSettings => {
     const owner = ownerOf(ownerIn);
     return Object.freeze({
-      all: async () => Object.fromEntries((await q(AMBERX_SQL.settingsAll, [owner])).map((r) => [String(r.key), r.value])),
-      get: async (key: string, fallback: unknown = null) => first(await q(AMBERX_SQL.settingGet, [owner, keyOf(key)]), 'value', fallback),
-      set: async (key: string, value: unknown) => { await q(AMBERX_SQL.settingSet, [owner, keyOf(key), saved(`setting "${key}"`, value)]); },
-      delete: async (key: string) => { await q(AMBERX_SQL.settingDelete, [owner, keyOf(key)]); },
+      all: async () => Object.fromEntries((await read(owner, 'settingsAll', [owner])).map((r) => [String(r.key), r.value])),
+      get: async (key: string, fallback: unknown = null) => first(await read(owner, 'settingGet', [owner, keyOf(key)]), 'value', fallback),
+      set: async (key: string, value: unknown) => { await write(owner, 'settingSet', [owner, keyOf(key), saved(`setting "${key}"`, value)]); },
+      delete: async (key: string) => { await read(owner, 'settingDelete', [owner, keyOf(key)]); },
       replace: async (values: Record<string, unknown>) => {
         if (!isObj(values)) invalid('settings are saved as keys and values');
         for (const [k, v] of Object.entries(values)) { keyOf(k); saved(`setting "${k}"`, v); }
-        await q(AMBERX_SQL.settingsReplace, [owner, saved('settings', values)]);
+        await write(owner, 'settingsReplace', [owner, saved('settings', values)]);
       },
-      clear: async () => { await q(AMBERX_SQL.settingsClear, [owner]); },
+      clear: async () => { await read(owner, 'settingsClear', [owner]); },
     });
   };
 
@@ -221,16 +901,16 @@ export function createAmberxDb(o: { sql: AmberxSql }): AmberxDb {
     const owner = ownerOf(ownerIn);
     const tbl = nameOf('table', tableIn);
     return Object.freeze({
-      get: async (id: string, fallback: unknown = null) => first(await q(AMBERX_SQL.rowGet, [owner, tbl, nameOf('row id', id)]), 'data', fallback),
-      put: async (id: string, data: unknown) => { await q(AMBERX_SQL.rowPut, [owner, tbl, nameOf('row id', id), saved(`row "${id}"`, data)]); },
-      delete: async (id: string) => { await q(AMBERX_SQL.rowDelete, [owner, tbl, nameOf('row id', id)]); },
-      ids: async () => (await q(AMBERX_SQL.rowIds, [owner, tbl])).map((r) => String(r.id)),
+      get: async (id: string, fallback: unknown = null) => first(await read(owner, 'rowGet', [owner, tbl, nameOf('row id', id)]), 'data', fallback),
+      put: async (id: string, data: unknown) => { await write(owner, 'rowPut', [owner, tbl, nameOf('row id', id), saved(`row "${id}"`, data)]); },
+      delete: async (id: string) => { await read(owner, 'rowDelete', [owner, tbl, nameOf('row id', id)]); },
+      ids: async () => (await read(owner, 'rowIds', [owner, tbl])).map((r) => String(r.id)),
     });
   };
 
   const keys = async (ownerIn: string): Promise<string[]> => {
     const owner = ownerOf(ownerIn);
-    const [hasSettings, rows, docs] = await Promise.all([q(AMBERX_SQL.settingsAll, [owner]), q(AMBERX_SQL.rowsOf, [owner]), q(AMBERX_SQL.docNames, [owner])]);
+    const [hasSettings, rows, docs] = await Promise.all([read(owner, 'settingsAll', [owner]), read(owner, 'rowsOf', [owner]), read(owner, 'docNames', [owner])]);
     return [
       ...(hasSettings.length ? [DB_SETTINGS_PATH] : []),
       ...rows.map((r) => `${DB_TABLES_DIR}/${String(r.tbl)}/${String(r.id)}${ROW_SUFFIX}`),
@@ -238,13 +918,116 @@ export function createAmberxDb(o: { sql: AmberxSql }): AmberxDb {
     ].sort();
   };
 
-  const purge = async (ownerIn: string): Promise<number> => {
+  const install = async (ownerIn: string, opts: { migrations?: DbMigration[] } = {}): Promise<{ schema: string; applied: number[] }> => {
     const owner = ownerOf(ownerIn);
-    const had = (await keys(owner)).length;
-    await q(AMBERX_SQL.settingsClear, [owner]);
-    await q(AMBERX_SQL.rowsClear, [owner]);
-    await q(AMBERX_SQL.docsClear, [owner]);
-    return had;
+    const plan = planOf(opts.migrations);
+    const names = (await namesOf(owner, true))!;
+    fast?.add(owner);
+    const applied: number[] = [];
+    if (plan.length) {
+      const have = new Set((await read(owner, 'migrationsOf', [])).map((r) => Number(r.version)));
+      for (const m of plan) {
+        if (have.has(m.version)) continue;
+        // one transaction: the tables and the number that says they are made land together or not at all
+        await under(owner, true, [...m.sql.map((s): Stmt => [s]), [AMBERX_SQL.migrationPut, [String(m.version)]]]);
+        applied.push(m.version);
+      }
+    }
+    return { schema: names.schema, applied };
+  };
+
+  const hooks = { uninstall: new Set<(owner: string) => unknown>(), restore: new Set<(owner: string) => unknown>() };
+  const after = (what: 'uninstall' | 'restore', fn: (owner: string) => unknown): (() => void) => {
+    if ((what !== 'uninstall' && what !== 'restore') || typeof fn !== 'function') invalid('after("uninstall" | "restore", fn)');
+    hooks[what].add(fn);
+    return () => { hooks[what].delete(fn); };
+  };
+  const told = async (what: 'uninstall' | 'restore', owner: string): Promise<void> => {
+    for (const fn of [...hooks[what]]) { try { await fn(owner); } catch { /* the schema is already gone or back; the file store's sweep finishes what this could not */ } }
+  };
+
+  const uninstall = async (ownerIn: string): Promise<number> => {
+    const owner = ownerOf(ownerIn);
+    ownerSchema(owner);
+    known.delete(owner);
+    offers.delete(owner);
+    fast?.delete(owner);
+    let things = 0;
+    try { things = Number(first(await admin(AMBERX_WALL_SQL.uninstall, [owner]), 'things', 0)); } finally { known.delete(owner); fast?.delete(owner); }
+    // the records are in the backup now: what the owner kept outside Postgres (its files) goes with it
+    await told('uninstall', owner);
+    return things;
+  };
+
+  const restore = async (ownerIn: string, opts: { migrations?: DbMigration[] } = {}): Promise<number> => {
+    const owner = ownerOf(ownerIn);
+    if (opts.migrations?.length) await install(owner, opts);
+    else ownerSchema(owner);
+    const things = Number(first(await admin(AMBERX_WALL_SQL.restore, [owner]), 'things', 0));
+    fast?.add(owner);
+    await told('restore', owner);
+    return things;
+  };
+
+  const run = async (ownerIn: string, text: string, params: unknown[] = []): Promise<Rows> => {
+    const owner = ownerOf(ownerIn);
+    if (typeof text !== 'string' || !RUN_RE.test(text) || text.includes(';')) invalid('one SELECT, INSERT, UPDATE or DELETE at a time, with no ";" in it (values go in as parameters)');
+    if (!Array.isArray(params)) invalid('parameters are a list');
+    return (await under(owner, true, [[text, params]]))?.[0] ?? [];
+  };
+
+  const offer = (ownerIn: string, offered: DbOffer | null): void => {
+    const owner = ownerOf(ownerIn);
+    if (offered === null) { offers.delete(owner); return; }
+    if (!isObj(offered) || !isObj(offered.settings)) invalid('an offer names settings');
+    const who = (what: string, v: unknown): readonly string[] | '*' | undefined => {
+      if (v === undefined || v === '*') return v as undefined | '*';
+      if (!Array.isArray(v)) return invalid(`${what} is a list of owners, or '*'`);
+      return Object.freeze(v.map((x) => ownerOf(x)));
+    };
+    const mine: Record<string, DbOfferedSetting> = {};
+    for (const [key, s] of Object.entries(offered.settings)) {
+      keyOf(key);
+      if (!isObj(s)) invalid(`setting "${key}" is offered with who may read and change it`);
+      const read = who(`who may read "${key}"`, s.read);
+      const write = who(`who may change "${key}"`, s.write);
+      if (write !== undefined && typeof s.check !== 'function') invalid(`setting "${key}" may be changed by others, so its owner must check every value (check)`);
+      mine[key] = Object.freeze({ ...(read !== undefined ? { read } : {}), ...(write !== undefined ? { write, check: s.check as DbOfferedSetting['check'] } : {}) });
+    }
+    offers.set(owner, Object.freeze({ settings: Object.freeze(mine) }));
+  };
+
+  const shared = (askerIn: string, ownerIn: string): DbShared => {
+    const asker = ownerOf(askerIn);
+    const owner = ownerOf(ownerIn);
+    const may = (list: readonly string[] | '*' | undefined) => list === '*' || (Array.isArray(list) && list.includes(asker));
+    const offered = (key: string, how: 'read' | 'write'): DbOfferedSetting => {
+      const s = offers.get(owner)?.settings[keyOf(key)];
+      if (!s || !may(s[how])) throw new AmberxDbError('refused', `"${owner}" does not offer "${key}" to "${asker}" to ${how === 'read' ? 'read' : 'change'}`);
+      return s;
+    };
+    return Object.freeze({
+      get: async (key: string, fallback: unknown = null) => { offered(key, 'read'); return first(await read(owner, 'settingGet', [owner, key]), 'value', fallback); },
+      set: async (key: string, value: unknown) => {
+        const s = offered(key, 'write');
+        const text = saved(`setting "${key}"`, value);
+        let ok = false;
+        try { ok = s.check!(JSON.parse(text), asker) === true; } catch { ok = false; }
+        if (!ok) throw new AmberxDbError('refused', `"${owner}" did not accept that value for "${key}"`);
+        await write(owner, 'sharedSet', [owner, key, text, asker]);
+      },
+      offered: () => {
+        const all = Object.entries(offers.get(owner)?.settings ?? {});
+        return { read: all.filter(([, s]) => may(s.read)).map(([k]) => k).sort(), write: all.filter(([, s]) => may(s.write)).map(([k]) => k).sort() };
+      },
+    });
+  };
+
+  const changes = async (ownerIn: string): Promise<DbChange[]> => {
+    const owner = ownerOf(ownerIn);
+    return (await read(owner, 'changesOf', [])).map((r) => ({
+      id: Number(r.id), at: r.at instanceof Date ? r.at.toISOString() : String(r.at), by: String(r.by), key: String(r.key), old: r.old ?? null, new: r.new ?? null,
+    }));
   };
 
   const store = (ownerIn: string): DbStore => {
@@ -255,20 +1038,20 @@ export function createAmberxDb(o: { sql: AmberxSql }): AmberxDb {
         const at = placeOf(rel);
         if (at.kind === 'settings') { const all = await mine.all(); return Object.keys(all).length ? all : fallback; }
         if (at.kind === 'row') return table(owner, at.tbl).get(at.id, fallback);
-        return first(await q(AMBERX_SQL.docGet, [owner, at.name]), 'data', fallback);
+        return first(await read(owner, 'docGet', [owner, at.name]), 'data', fallback);
       },
       set: async (rel: string, data: unknown) => {
         const at = placeOf(rel);
         if (at.kind === 'settings') await mine.replace(data as Record<string, unknown>);
         else if (at.kind === 'row') await table(owner, at.tbl).put(at.id, data);
-        else await q(AMBERX_SQL.docPut, [owner, at.name, saved(`"${at.name}"`, data)]);
+        else await write(owner, 'docPut', [owner, at.name, saved(`"${at.name}"`, data)]);
         return { ok: true };
       },
       delete: async (rel: string) => {
         const at = placeOf(rel);
         if (at.kind === 'settings') await mine.clear();
         else if (at.kind === 'row') await table(owner, at.tbl).delete(at.id);
-        else await q(AMBERX_SQL.docDelete, [owner, at.name]);
+        else await read(owner, 'docDelete', [owner, at.name]);
         return { ok: true };
       },
       list: async (opts: { prefix?: string; after?: string } = {}) => {
@@ -279,9 +1062,21 @@ export function createAmberxDb(o: { sql: AmberxSql }): AmberxDb {
     });
   };
 
+  const migrate = async (): Promise<void> => {
+    let version = 0;
+    try { version = Number(first(await admin(AMBERX_WALL_SQL.ready), 'version', 0)); } catch (e) {
+      throw new AmberxDbError('failed', `the database has not been set up for ${DB_FRAME} (the installer runs ${DB_SCHEMA_FILE} as a Postgres admin): ${(e as Error).message}`, (e as AmberxDbError).sqlState);
+    }
+    if (version < DB_SCHEMA_VERSION) throw new AmberxDbError('failed', `the database is set up as version ${version} of ${DB_FRAME} and this needs ${DB_SCHEMA_VERSION} (the installer runs ${DB_SCHEMA_FILE})`);
+    await admin(AMBERX_WALL_SQL.expire);
+  };
+
   return Object.freeze({
     frame: DB_FRAME,
-    migrate: async () => { for (const s of AMBERX_DB_SCHEMA) await q(s); },
-    settings, table, store, keys, purge,
+    migrate, settings, table, store, keys, install, uninstall, restore, purge: uninstall, run, offer, shared, changes,
+    owners: async () => (await admin(AMBERX_WALL_SQL.installed)).map((r) => String(r.owner)).sort(),
+    after,
+    /** the stores' file statements, for amberx-files@1 and nobody else: `read` answers nothing for an owner with no schema */
+    files: Object.freeze({ read: (owner: string, name: FileSql, params: unknown[] = []) => read(ownerOf(owner), name, params), write: (owner: string, name: FileSql, params: unknown[] = []) => write(ownerOf(owner), name, params) }),
   });
 }

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-0b7c2a6f-0eb5-4148-8dc7-fc24b43d3b28",
+ "source": "claude-code",
+ "sessionId": "0b7c2a6f-0eb5-4148-8dc7-fc24b43d3b28",
+ "project": "other",
+ "title": "# Lander fallback: combine step branches and land through a fresh PR: step s7 Build lander-fallback (Pipeline 2.0), ste…",
+ "startedAt": "2026-11-29T04:08:30.942Z",
+ "endedAt": "2026-11-29T04:08:52.622Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fallback--s7",
+  "repo": "",
+  "branch": "claude/lander-fallback--s7"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T04:08:31.026Z",
+   "kind": "prompt",
+   "text": "# Lander fallback: combine step branches and land through a fresh PR: step s7 Build lander-fallback (Pipeline 2.0), step s7 of 8. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/lander-fallback--s7 (already cut from main) · branch claude/lander-fallback--s7. ## Your step Show fallback landing attempts on the build in the builds plugin UI (apps/console-web/plugins/builds/, on the framework's existing components). On the build detail view add a 'Landing fallback' section that reads landerFallback from the build record: {attempts:[{n, at, reason, stage, ok, branch, …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1386,
+    "cacheRead": 58565,
+    "cacheWrite": 15181,
+    "thinking": 232
+   },
+   "costUsd": 0.2738,
+   "costEstimated": false,
+   "seconds": 21,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s7 was already finished: the work is committed as `fc1cb8c5b` and pushed to `origin/claude/lander-fallback--s7`, so I changed nothing this session. I re-ran the checks on that commit: - **Plugin test:** `fallback.test.mjs` passes 8 of 8, covering no attempts, a failed attempt, a landed attempt…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1386,
+  "cacheRead": 58565,
+  "cacheWrite": 15181,
+  "thinking": 232,
+  "costUsd": 0.2738,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.3101
+ },
+ "ingestedAt": "2026-11-29T04:08:53.055Z"
+}

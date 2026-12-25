@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-07895056-eb2c-4854-8673-a8f6afe4d021",
+ "source": "claude-code",
+ "sessionId": "07895056-eb2c-4854-8673-a8f6afe4d021",
+ "project": "other",
+ "title": "# Fix: store.json-off-main CI (check-data-migrate rollback + a plugin Python test): step s1 Build fix-store-json-off-ma…",
+ "startedAt": "2026-11-29T19:06:27.597Z",
+ "endedAt": "2026-11-29T20:00:41.728Z",
+ "minutes": 54,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-store-json-off-main-ci-check-data--s1",
+  "repo": "",
+  "branch": "claude/fix-store-json-off-main-ci-check-data--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T19:06:27.640Z",
+   "kind": "prompt",
+   "text": "# Fix: store.json-off-main CI (check-data-migrate rollback + a plugin Python test): step s1 Build fix-store-json-off-main-ci-check-data (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/fix-store-json-off-main-ci-check-data--s1 (already cut from main) · branch claude/fix-store-json-off-main-ci-check-data--s1. ## Your step git merge origin/land/fix-untrack-store-json; in a fresh clone reproduce and fix check-data-migrate.mjs 'roll back … byte for byte' and the failing plugins/*/test.py; run the Build engine sweep + all plugin test.py fi…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 170,
+    "output": 43145,
+    "cacheRead": 6696454,
+    "cacheWrite": 119810,
+    "thinking": 12651
+   },
+   "costUsd": 5.3308,
+   "costEstimated": false,
+   "seconds": 3253,
+   "tools": {
+    "Bash": 98
+   },
+   "commands": 98,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Both CI failures on PR 993 are fixed and pushed on `claude/fix-store-json-off-main-ci-check-data--s1`; step s1 is ticked. One side effect needs your attention: my early local test runs wrote junk into the shared hub builds journal. **What broke** - **`check-data-migrate` roll-back (line 134):** a r…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 170,
+  "output": 43145,
+  "cacheRead": 6696454,
+  "cacheWrite": 119810,
+  "thinking": 12651,
+  "costUsd": 5.3308,
+  "costEstimated": false,
+  "toolCalls": 98,
+  "commands": 98,
+  "filesTouched": 0,
+  "reportedUsd": 4.9834
+ },
+ "ingestedAt": "2026-11-29T20:00:42.157Z"
+}

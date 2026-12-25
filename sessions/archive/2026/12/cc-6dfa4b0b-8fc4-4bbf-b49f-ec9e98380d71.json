@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-6dfa4b0b-8fc4-4bbf-b49f-ec9e98380d71",
+ "source": "claude-code",
+ "sessionId": "6dfa4b0b-8fc4-4bbf-b49f-ec9e98380d71",
+ "project": "other",
+ "title": "# Plans must collapse to one line, and show their steps as steps: step s2 Build plans-must-collapse-to-one-line-show (P…",
+ "startedAt": "2026-12-04T01:22:24.618Z",
+ "endedAt": "2026-12-04T01:24:52.362Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/plans-must-collapse-to-one-line-show--s2",
+  "repo": "",
+  "branch": "claude/plans-must-collapse-to-one-line-show--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T01:22:24.724Z",
+   "kind": "prompt",
+   "text": "# Plans must collapse to one line, and show their steps as steps: step s2 Build plans-must-collapse-to-one-line-show (Pipeline 2.0), step s2 of 5. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/plans-must-collapse-to-one-line-show--s2 (already cut from main) · branch claude/plans-must-collapse-to-one-line-show--s2. ## Your step Fold rules in the plan-tree model, in apps/console-web/plugins/plan-studio-2/tree.mjs only. Fix the existing collapse; do not add a second mechanism. (a) Collapse all sets `collapsed` on every plan, including sent and landed plans and pla…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 28,
+    "output": 12148,
+    "cacheRead": 486353,
+    "cacheWrite": 45342,
+    "thinking": 2883
+   },
+   "costUsd": 1.2961,
+   "costEstimated": false,
+   "seconds": 147,
+   "tools": {
+    "Bash": 14
+   },
+   "commands": 14,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:plan-studio",
+    "plan:plan-studio"
+   ],
+   "output": "Step s2 is done, pushed and ticked. The fold rules are in `tree.mjs` and the new `test/fold-rules.test.mjs` passes (8 tests), along with the plugin's existing suites. - **Collapse all** now folds every plan, including sent, landed and childless ones, and saves it through the existing store write. -…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:plan-studio",
+  "plan:plan-studio"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 28,
+  "output": 12148,
+  "cacheRead": 486353,
+  "cacheWrite": 45342,
+  "thinking": 2883,
+  "costUsd": 1.2961,
+  "costEstimated": false,
+  "toolCalls": 14,
+  "commands": 14,
+  "filesTouched": 0,
+  "reportedUsd": 1.3089
+ },
+ "ingestedAt": "2026-12-04T01:24:52.755Z"
+}

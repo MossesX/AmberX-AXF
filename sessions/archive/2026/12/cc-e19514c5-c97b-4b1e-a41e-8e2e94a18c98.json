@@ -1,0 +1,103 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e19514c5-c97b-4b1e-a41e-8e2e94a18c98",
+ "source": "claude-code",
+ "sessionId": "e19514c5-c97b-4b1e-a41e-8e2e94a18c98",
+ "project": "other",
+ "title": "# CI scope job: shallow or partial clone instead of full history (10-15 min checkout): step s2 Build ci-scope-job-shall…",
+ "startedAt": "2026-12-03T10:39:24.580Z",
+ "endedAt": "2026-12-03T10:43:24.490Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-scope-job-shallow-partial-clone--s2",
+  "repo": "",
+  "branch": "claude/ci-scope-job-shallow-partial-clone--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T10:39:24.634Z",
+   "kind": "prompt",
+   "text": "# CI scope job: shallow or partial clone instead of full history (10-15 min checkout): step s2 Build ci-scope-job-shallow-partial-clone (Pipeline 2.0), step s2 of 4. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-scope-job-shallow-partial-clone--s2 (already cut from main) · branch claude/ci-scope-job-shallow-partial-clone--s2. ## Your step Make check-tracking-files.mjs (find it under framework/spec/ or framework/cli/) correct on a shallow or partial clone: it must never need full history or an unshallow. Read which git commands it runs (merge-base, log, diff …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 16,
+    "output": 8592,
+    "cacheRead": 157749,
+    "cacheWrite": 21187,
+    "thinking": 3510
+   },
+   "costUsd": 0.734,
+   "costEstimated": false,
+   "seconds": 234,
+   "tools": {
+    "Bash": 7
+   },
+   "commands": 7,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s2 is done and pushed: `framework/cli/check-tracking-files.mjs` no longer needs full history or an unshallow, and the step is ticked on the build. An earlier session had already committed the main change on this branch. I tested it on a small synthetic repo and added one fix on top. - **Base r…"
+  },
+  {
+   "i": 2,
+   "at": "2026-12-03T10:43:18.808Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bwframsi3</task-id> <tool-use-id>toolu_01YNRTgG1kENZGXF497JVDcz</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-ci-scope-job-shallow-partial-clone--s2/e19514c5-c97b-4b1e-a41e-8e2e94a18c98/tasks/bwframsi3.output</output-file> <status>completed</status> <summary>Background command \"Run the script here and in a depth-2 shallow clone\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 6,
+    "output": 411,
+    "cacheRead": 65926,
+    "cacheWrite": 1795,
+    "thinking": 87
+   },
+   "costUsd": 0.0595,
+   "costEstimated": false,
+   "seconds": 5,
+   "tools": {
+    "Bash": 1
+   },
+   "commands": 1,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "The slow real-repo test finished and passed, so the one gap in my last report is closed. In a depth-2 shallow clone of this repo, the script (the first commit's version, before my merge-checkout fix) printed `check-tracking-files: ok` and exited 0. With a base ref that doesn't exist it printed `ski…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 2,
+  "input": 22,
+  "output": 9003,
+  "cacheRead": 223675,
+  "cacheWrite": 22982,
+  "thinking": 3597,
+  "costUsd": 0.7935,
+  "costEstimated": false,
+  "toolCalls": 8,
+  "commands": 8,
+  "filesTouched": 0,
+  "reportedUsd": 0.7727
+ },
+ "ingestedAt": "2026-12-03T10:43:24.834Z"
+}

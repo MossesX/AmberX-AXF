@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-0b57eaf8-ca8a-4253-98b8-14a1cb47b6c7",
+ "source": "claude-code",
+ "sessionId": "0b57eaf8-ca8a-4253-98b8-14a1cb47b6c7",
+ "project": "other",
+ "title": "# Fix CI: Watchdog fix: dispatcher:orchestrator.mjs tick started android-app-wizard-plugin-build-android, which belongs…",
+ "startedAt": "2026-12-03T17:40:06.953Z",
+ "endedAt": "2026-12-03T17:42:10.740Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-watchdog-fix-dispatcher-orchestrator",
+  "repo": "",
+  "branch": "fix/watchdog-fix-dispatcher-orchestrator"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T17:40:07.124Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Watchdog fix: dispatcher:orchestrator.mjs tick started android-app-wizard-plugin-build-android, which belongs to no open build (fix attempt 1) Fix build `fix-watchdog-fix-dispatcher-orchestrator` for build `watchdog-fix-dispatcher-orchestrator-mjs` (PR #1085). You run headless on Fable; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and me…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 18,
+    "output": 3234,
+    "cacheRead": 204727,
+    "cacheWrite": 25698,
+    "thinking": 415
+   },
+   "costUsd": 0.5343,
+   "costEstimated": false,
+   "seconds": 123,
+   "tools": {
+    "Bash": 8
+   },
+   "commands": 8,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fix pushed to `fix/watchdog-fix-dispatcher-orchestrator` (`eb32cc577`); the plugin lifecycle check is now clean for every plugin. - **What broke:** the red check was not caused by the build. `_claude/RESTART-PROMPT.md` went onto `main` in `40bd16c00` with `[skip ci]`, and it names the `build-orches…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 18,
+  "output": 3234,
+  "cacheRead": 204727,
+  "cacheWrite": 25698,
+  "thinking": 415,
+  "costUsd": 0.5343,
+  "costEstimated": false,
+  "toolCalls": 8,
+  "commands": 8,
+  "filesTouched": 0,
+  "reportedUsd": 0.5816
+ },
+ "ingestedAt": "2026-12-03T17:42:11.169Z"
+}

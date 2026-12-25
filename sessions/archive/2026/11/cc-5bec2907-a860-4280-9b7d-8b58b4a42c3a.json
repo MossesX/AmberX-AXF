@@ -1,0 +1,97 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-5bec2907-a860-4280-9b7d-8b58b4a42c3a",
+ "source": "claude-code",
+ "sessionId": "5bec2907-a860-4280-9b7d-8b58b4a42c3a",
+ "project": "other",
+ "title": "# Build: voice-listener-use-claude-when-connected ## Brett said (verbatim) At: 2026-11-13T23:42:29.374Z > can we have a…",
+ "startedAt": "2026-11-14T00:46:54.313Z",
+ "endedAt": "2026-11-14T01:12:09.800Z",
+ "minutes": 25,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/voice-listener-use-claude-when-connected",
+  "repo": "",
+  "branch": "claude/voice-listener-use-claude-when-connected"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-14T00:46:54.860Z",
+   "kind": "prompt",
+   "text": "# Build: voice-listener-use-claude-when-connected ## Brett said (verbatim) At: 2026-11-13T23:42:29.374Z > can we have a setting to make it use Claude if Claude's connected ## What to build Continue build \"Voice listener: use Claude when connected (setting)\" (voice-listener-use-claude-when-connected) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-13 23:42): \"can we have a setting to make it use Claude if Claude's connected\" Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no a…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 292,
+    "output": 112097,
+    "cacheRead": 23137806,
+    "cacheWrite": 250700,
+    "thinking": 18387
+   },
+   "costUsd": 8.1246,
+   "costEstimated": false,
+   "seconds": 1515,
+   "tools": {
+    "Bash": 142,
+    "Write": 8
+   },
+   "commands": 142,
+   "files": [
+    "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/claude-mode.md",
+    "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/server/claude_tools.py",
+    "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/test.py",
+    "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/server/claude_intent.py",
+    "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/web/claudeMode.ts",
+    "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/web/History.tsx",
+    "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/cli.mjs",
+    "/root/axf-builds/voice-listener-use-claude-when-connected/_claude/builds/reports/voice-listener-use-claude-when-connected.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Claude mode for the voice listener is built and the PR is open as #666. All 14 steps are done, but UI Review is still waiting: no screenshots were taken or submitted. - **The setting:** \"Understand with Claude when connected\" is on by default, with an 8-second wait. It's in Settings → Plugins → Wak…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/claude-mode.md",
+  "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/server/claude_tools.py",
+  "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/test.py",
+  "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/server/claude_intent.py",
+  "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/web/claudeMode.ts",
+  "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/web/History.tsx",
+  "/root/axf-builds/voice-listener-use-claude-when-connected/apps/console-web/plugins/wake-listener/cli.mjs",
+  "/root/axf-builds/voice-listener-use-claude-when-connected/_claude/builds/reports/voice-listener-use-claude-when-connected.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 292,
+  "output": 112097,
+  "cacheRead": 23137806,
+  "cacheWrite": 250700,
+  "thinking": 18387,
+  "costUsd": 8.1246,
+  "costEstimated": false,
+  "toolCalls": 150,
+  "commands": 142,
+  "filesTouched": 8,
+  "reportedUsd": 8.8763
+ },
+ "ingestedAt": "2026-11-14T01:12:10.257Z"
+}

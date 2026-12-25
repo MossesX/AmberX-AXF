@@ -797,6 +797,22 @@ node framework/cli/axf.mjs validate /tmp/sweep/t-android-compose`,
     what: "the ten preset skins and the skin preview (amberx-skin-preview@1): each skin whole in light and dark with every token of the look filled, every element on one screen, every press a command with words to say, a pick saved only on axHub",
     run: "npx -y tsx framework/core/amberx-skins.test.ts",
     paths: ["framework/assets/skin/","framework/assets/color-theme/","framework/assets/style-theme/","framework/core/amberx-skins.ts","framework/core/amberx-skins.test.ts","framework/core/amberx-look.ts","framework/core/amberx-settings.ts"] },
+  { id: "amberx-db-walls", job: "console",
+    what: "the new console's database (amberx-db@1): every app, every plugin and the shell in a schema of its own with a role of its own, held by a real Postgres 16 (raw SQL across is refused, no role no data, the role never stays on a pooled connection, sharing only through what the owner offers, install / uninstall / backup / restore, the move of the shared tables and a move that fails, the way back); nothing is written to a disk; the shell end to end on the stand-in; the installer dry run",
+    run: `npm --prefix apps/devconsole ci --silent --no-audit --no-fund
+npx -y tsx apps/devconsole/server/db-walls.test.ts
+npx -y tsx framework/core/amberx-no-disk-writes.test.ts
+npx -y tsx framework/core/amberx-e2e.test.ts
+bash deploy/dryrun/devconsole.sh`,
+    paths: ["apps/devconsole/server/db-walls.test.ts","apps/devconsole/server/main.ts","apps/devconsole/package.json","apps/devconsole/package-lock.json","deploy/dryrun/devconsole.sh","deploy/install-devconsole.sh","framework/core/amberx-db.ts","framework/core/amberx-db-standin.ts","framework/core/amberx-db-schema.sql","framework/core/amberx-no-disk-writes.test.ts","framework/core/amberx-e2e.test.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-loader.ts","framework/core/amberx-shell.ts","framework/core/amberx-test-plugin.ts","framework/core/amberx-files.ts","framework/core/amberx-files-service.ts","services/amberx-files/volume.ts","services/amberx-files/Dockerfile"] },
+  { id: "amberx-files", job: "console",
+    what: "the new console's file store (amberx-files@1): one place for photos, videos and files, walled off per app and plugin (another owner is refused by the store and by the file service itself), uploads in pieces that carry on after a lost connection, a full disk and an app over its limit refused with the reason, the trash's 30 days, uninstall and restore with the files, names that never become paths, content that is not its type, nothing sent out as a page; on a real disk with real ffmpeg over HTTP, the backup of records and files together, and through the Dev Console's host by REST and by voice",
+    run: `npm --prefix apps/devconsole ci --silent --no-audit --no-fund
+command -v ffmpeg >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+npx -y tsx framework/core/amberx-files.test.ts
+npx -y tsx services/amberx-files/service.test.ts
+npx -y tsx apps/devconsole/server/files-store.test.ts`,
+    paths: ["apps/devconsole/main.mjs","apps/devconsole/server/files-relay.ts","apps/devconsole/server/files-store.test.ts","apps/devconsole/server/main.ts","deploy/amberx-files-backup.sh","framework/core/amberx-db.ts","framework/core/amberx-db-standin.ts","framework/core/amberx-files.ts","framework/core/amberx-files.test.ts","framework/core/amberx-files-commands.ts","framework/core/amberx-files-service.ts","framework/core/amberx-settings.ts","framework/core/amberx-shell.ts","services/amberx-files/"] },
   { id: "devconsole-host", job: "console",
     what: "the Dev Console host (amberx-host@1): the wall, the page, edit mode and the selection matrix over HTTP, the image",
     run: "npx -y tsx apps/devconsole/server/host.test.ts",

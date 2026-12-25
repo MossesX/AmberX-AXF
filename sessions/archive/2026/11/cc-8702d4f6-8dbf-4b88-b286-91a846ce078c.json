@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-8702d4f6-8dbf-4b88-b286-91a846ce078c",
+ "source": "claude-code",
+ "sessionId": "8702d4f6-8dbf-4b88-b286-91a846ce078c",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s13 Build ci-skip-gate (Pipeline 2.0), step s13 of 13. Model Fab…",
+ "startedAt": "2026-11-28T23:31:47.965Z",
+ "endedAt": "2026-11-28T23:32:53.758Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s13",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s13"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T23:31:48.197Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s13 Build ci-skip-gate (Pipeline 2.0), step s13 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s13 (already cut from main) · branch claude/ci-skip-gate--s13. ## Your step Brett's rule (Nov 28 voice): CI never runs right after a build finishes. The lander's order is: build done -> wait its turn to land -> pull latest main into the branch right before merging -> run CI once -> merge. Remove any CI trigger that fires when a build or step finishes; CI runs only in the lander's pre-merge pass…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1385,
+    "cacheRead": 46971,
+    "cacheWrite": 7814,
+    "thinking": 362
+   },
+   "costUsd": 0.1787,
+   "costEstimated": false,
+   "seconds": 62,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s13 was already finished and pushed when this session started, so I changed nothing: commit `4882e4bfe` is on `origin/claude/ci-skip-gate--s13`, and the lander test suite passes on it (105 of 105). What that commit does: - **No CI on build finish:** `android.yml` no longer has a `pull_request`…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1385,
+  "cacheRead": 46971,
+  "cacheWrite": 7814,
+  "thinking": 362,
+  "costUsd": 0.1787,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1899
+ },
+ "ingestedAt": "2026-11-28T23:32:54.413Z"
+}

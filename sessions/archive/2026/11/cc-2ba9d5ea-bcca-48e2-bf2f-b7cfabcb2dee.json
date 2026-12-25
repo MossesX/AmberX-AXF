@@ -1,0 +1,105 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-2ba9d5ea-bcca-48e2-bf2f-b7cfabcb2dee",
+ "source": "claude-code",
+ "sessionId": "2ba9d5ea-bcca-48e2-bf2f-b7cfabcb2dee",
+ "project": "other",
+ "title": "# Tabs get API control (Brett, urgent) Agents can open a screen but can't switch its tabs (e.g. Build orchestrator > Pi…",
+ "startedAt": "2026-11-08T22:29:31.544Z",
+ "endedAt": "2026-11-08T22:47:40.183Z",
+ "minutes": 18,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/tabs-api-control",
+  "repo": "",
+  "branch": "claude/tabs-api-control"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-08T22:29:36.683Z",
+   "kind": "prompt",
+   "text": "# Tabs get API control (Brett, urgent) Agents can open a screen but can't switch its tabs (e.g. Build orchestrator > Pipeline). Fix in the framework so every tab and tab group in every app is API/voice/MCP controllable: 1. Every tab registers an action (e.g. `tab.open` with screen + tab id/label) and shows in console_list actions; console_open accepts `screen/tab` (\"build-orchestrator/pipeline\") and console_show can target a tab. 2. Also sub-tabs, settings sections and accordions: open/expand by id or label. 3. Deep links for screen/tab. 4. Test on Build orchestrator > Pipeline, Plan Studio, …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 220,
+    "output": 72978,
+    "cacheRead": 17691366,
+    "cacheWrite": 223803,
+    "thinking": 14542
+   },
+   "costUsd": 6.1182,
+   "costEstimated": false,
+   "seconds": 1083,
+   "tools": {
+    "Bash": 100,
+    "Grep": 1,
+    "Read": 6,
+    "Write": 6
+   },
+   "commands": 100,
+   "files": [
+    "/root/axf-builds/tabs-api-control/framework/core/engines/tab-control.mjs",
+    "/root/axf-builds/tabs-api-control/framework/core/engines/tab-control.d.mts",
+    "/root/axf-builds/tabs-api-control/framework/react/tabControl.ts",
+    "/root/axf-builds/tabs-api-control/framework/cli/check-tab-actions.mjs",
+    "/root/axf-builds/tabs-api-control/framework/spec/check-tab-control.mts",
+    "/root/axf-builds/tabs-api-control/.axf-claude/axf-tabs-api-control--joey/projects/-opt-axf/memory/tab-control-traps.md"
+   ],
+   "changeIds": [
+    "chg-20261108-3e6661a585"
+   ],
+   "features": [
+    "plan:tabs-api-control",
+    "pending:build-orchestrator"
+   ],
+   "output": "Tabs can now be switched by agents, voice, MCP and links, kid. Wicked pissah. **PR #398** is in the merge queue. CI has started but hasn't passed yet, so nothing's merged. **What you can do now:** - `console_open \"build-orchestrator/pipeline\"` opens the screen and flips to the Pipeline tab. `Plan S…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/tabs-api-control/framework/core/engines/tab-control.mjs",
+  "/root/axf-builds/tabs-api-control/framework/core/engines/tab-control.d.mts",
+  "/root/axf-builds/tabs-api-control/framework/react/tabControl.ts",
+  "/root/axf-builds/tabs-api-control/framework/cli/check-tab-actions.mjs",
+  "/root/axf-builds/tabs-api-control/framework/spec/check-tab-control.mts",
+  "/root/axf-builds/tabs-api-control/.axf-claude/axf-tabs-api-control--joey/projects/-opt-axf/memory/tab-control-traps.md"
+ ],
+ "changeIds": [
+  "chg-20261108-3e6661a585"
+ ],
+ "features": [
+  "plan:tabs-api-control",
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 220,
+  "output": 72978,
+  "cacheRead": 17691366,
+  "cacheWrite": 223803,
+  "thinking": 14542,
+  "costUsd": 6.1182,
+  "costEstimated": false,
+  "toolCalls": 113,
+  "commands": 100,
+  "filesTouched": 6,
+  "reportedUsd": 6.7891
+ },
+ "ingestedAt": "2026-11-08T22:47:40.517Z"
+}

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b548943e-9346-4d37-8d44-085b9be31634",
+ "source": "claude-code",
+ "sessionId": "b548943e-9346-4d37-8d44-085b9be31634",
+ "project": "amberx-axf",
+ "title": "You are the overnight check-in session for Brett's AmberX-AXF pipeline on this VPS (repo /opt/axf, GitHub MossesX/Amber…",
+ "startedAt": "2026-12-03T23:25:55.174Z",
+ "endedAt": "2026-12-03T23:26:38.336Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T23:25:55.239Z",
+   "kind": "prompt",
+   "text": "You are the overnight check-in session for Brett's AmberX-AXF pipeline on this VPS (repo /opt/axf, GitHub MossesX/AmberX-AXF). A systemd timer starts you on its interval (every 30 minutes unless the setting says otherwise). Nobody is watching: never ask questions, act. First read the memory file at the end of this brief. Do the open tasks, check the state, then UPDATE the memory file (/root/hub/data/amberx-axf/claude-loop/memory.md): rewrite the \"## Now\" section with what is true now (Eastern times), tick or add tasks, and append one dated line to \"## Log\" (keep the log to the last 40 lines).…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 3557,
+    "cacheRead": 197150,
+    "cacheWrite": 44197,
+    "thinking": 368
+   },
+   "costUsd": 0.7797,
+   "costEstimated": false,
+   "seconds": 42,
+   "tools": {
+    "Bash": 5
+   },
+   "commands": 5,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "6:30 PM check-in done: nothing changed since 3:30 PM and nothing is building. - **Wizard:** B-3511 `android-app-wizard-plugin-build--tzxu` is still Archived at 8 of 40 steps, with draft PR #1087 open. No BRETT ORDER names it, so I left it stopped. - **ORDER 5:** the condition (wizard landed and ins…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 3557,
+  "cacheRead": 197150,
+  "cacheWrite": 44197,
+  "thinking": 368,
+  "costUsd": 0.7797,
+  "costEstimated": false,
+  "toolCalls": 5,
+  "commands": 5,
+  "filesTouched": 0,
+  "reportedUsd": 0.8889
+ },
+ "ingestedAt": "2026-12-03T23:26:38.778Z"
+}

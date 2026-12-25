@@ -1,0 +1,89 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-fbce7330-6a6e-4bb5-9e4f-7e6d4f854e1c",
+ "source": "claude-code",
+ "sessionId": "fbce7330-6a6e-4bb5-9e4f-7e6d4f854e1c",
+ "project": "other",
+ "title": "# Build: get-main-green-unblock-lander-land-axf ## Brett said (verbatim) At: 2026-11-16T16:22:57.802Z > We gotta migrat…",
+ "startedAt": "2026-11-16T16:27:22.975Z",
+ "endedAt": "2026-11-16T17:27:10.948Z",
+ "minutes": 60,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/get-main-green-unblock-lander-land-axf",
+  "repo": "",
+  "branch": "claude/get-main-green-unblock-lander-land-axf"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-16T16:27:23.022Z",
+   "kind": "prompt",
+   "text": "# Build: get-main-green-unblock-lander-land-axf ## Brett said (verbatim) At: 2026-11-16T16:22:57.802Z > We gotta migrate to Postgres to get this going, finish the migration for Postgres. Is the auto-lander fixed? ## What to build Continue build \"Get main green, unblock the lander, land axf-data and Postgres\" (get-main-green-unblock-lander-land-axf) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-16 16:22): \"We gotta migrate to Postgres to get this going, finish the migration for Postgres. Is the auto-lan…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 150,
+    "output": 34706,
+    "cacheRead": 4640571,
+    "cacheWrite": 95838,
+    "thinking": 7389
+   },
+   "costUsd": 2.102,
+   "costEstimated": false,
+   "seconds": 3588,
+   "tools": {
+    "Bash": 77,
+    "Write": 1
+   },
+   "commands": 77,
+   "files": [
+    "/root/axf-builds/get-main-green-unblock-lander-land-axf/_claude/builds/reports/get-main-green-unblock-lander-land-axf.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:auto-land",
+    "queue:auto-land"
+   ],
+   "output": "While theme-swap runs, I'll commit the droid bridge. The build passes and includes `tsc --noEmit`."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/get-main-green-unblock-lander-land-axf/_claude/builds/reports/get-main-green-unblock-lander-land-axf.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:auto-land",
+  "queue:auto-land"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 150,
+  "output": 34706,
+  "cacheRead": 4640571,
+  "cacheWrite": 95838,
+  "thinking": 7389,
+  "costUsd": 2.102,
+  "costEstimated": false,
+  "toolCalls": 78,
+  "commands": 77,
+  "filesTouched": 1,
+  "reportedUsd": 2.3895
+ },
+ "ingestedAt": "2026-11-16T17:27:11.655Z"
+}

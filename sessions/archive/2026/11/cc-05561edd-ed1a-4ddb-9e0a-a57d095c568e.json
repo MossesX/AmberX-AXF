@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-05561edd-ed1a-4ddb-9e0a-a57d095c568e",
+ "source": "claude-code",
+ "sessionId": "05561edd-ed1a-4ddb-9e0a-a57d095c568e",
+ "project": "axhub",
+ "title": "# Build: fix-axhub-36-pull-main-in-failed ## Brett said (verbatim) > ## What to build Continue build \"Fix axHub #36: pu…",
+ "startedAt": "2026-11-15T00:02:34.083Z",
+ "endedAt": "2026-11-15T00:18:55.741Z",
+ "minutes": 16,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/fix-axhub-36-pull-main-in-failed",
+  "repo": "",
+  "branch": "claude/fix-axhub-36-pull-main-in-failed"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-15T00:02:34.177Z",
+   "kind": "prompt",
+   "text": "# Build: fix-axhub-36-pull-main-in-failed ## Brett said (verbatim) > ## What to build Continue build \"Fix axHub #36: pull main in failed\" (fix-axhub-36-pull-main-in-failed) — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it is pinned to: raise the step …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 56,
+    "output": 10266,
+    "cacheRead": 818902,
+    "cacheWrite": 34618,
+    "thinking": 1171
+   },
+   "costUsd": 0.5426,
+   "costEstimated": false,
+   "seconds": 981,
+   "tools": {
+    "Bash": 27
+   },
+   "commands": 27,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "axHub #36 is fixed. Main is pulled into all three branches, all pushed, and none of the merges had conflicts. - **`claude/claude-sync-hold` (PR #36):** merged clean. All 593 tests pass and PR #36's CI re-ran green. PR #36's rule that claude-sync leaves alone any checkout with `.claude-sync-hold` is…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 56,
+  "output": 10266,
+  "cacheRead": 818902,
+  "cacheWrite": 34618,
+  "thinking": 1171,
+  "costUsd": 0.5426,
+  "costEstimated": false,
+  "toolCalls": 27,
+  "commands": 27,
+  "filesTouched": 0,
+  "reportedUsd": 0.6463
+ },
+ "ingestedAt": "2026-11-15T00:18:56.440Z"
+}

@@ -1,0 +1,103 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-1d1631e0-cd77-4495-9d90-74ab03bb5b4a",
+ "source": "claude-code",
+ "sessionId": "1d1631e0-cd77-4495-9d90-74ab03bb5b4a",
+ "project": "amberx-axf",
+ "title": "# Fix forward: main is red Fix-forward session 1 of 3, on Fable. You run headless; nobody is watching. Worktree: /root/…",
+ "startedAt": "2026-12-04T10:57:05.747Z",
+ "endedAt": "2026-12-04T10:59:54.566Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-forward-4ed51f192-1",
+  "repo": "",
+  "branch": "claude/fix-forward-4ed51f192-1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T10:57:05.814Z",
+   "kind": "prompt",
+   "text": "# Fix forward: main is red Fix-forward session 1 of 3, on Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/fix-forward-4ed51f192-1 · branch `claude/fix-forward-4ed51f192-1`, cut from main. ## What is red CI on main failed: run 47313512849 (https://github.com/MossesX/AmberX-AXF/actions/runs/47313512849), commit 4ed51f192f96. Failing jobs: Build engine sweep (Node). Read the log: `gh run view 47313512849 --repo MossesX/AmberX-AXF --log-failed` (token: `node framework/cli/github-token.mjs token`). ## The skipped PR No CI skip is on record for this red main. ## What to do F…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 22,
+    "output": 3345,
+    "cacheRead": 219928,
+    "cacheWrite": 24284,
+    "thinking": 363
+   },
+   "costUsd": 0.526,
+   "costEstimated": false,
+   "seconds": 42,
+   "tools": {
+    "Bash": 10
+   },
+   "commands": 10,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Committed. Waiting for the rest of the sweep to finish locally before pushing, since CI never reached those steps."
+  },
+  {
+   "i": 2,
+   "at": "2026-12-04T10:59:52.321Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bfxporps3</task-id> <tool-use-id>toolu_01TV8jEJhDQi8RFu87VJgK3w</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-fix-forward-4ed51f192-1/1d1631e0-cd77-4495-9d90-74ab03bb5b4a/tasks/bfxporps3.output</output-file> <status>completed</status> <summary>Background command \"Run the remaining sweep steps locally\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 4,
+    "output": 158,
+    "cacheRead": 31852,
+    "cacheWrite": 414,
+    "thinking": 0
+   },
+   "costUsd": 0.0211,
+   "costEstimated": false,
+   "seconds": 2,
+   "tools": {
+    "Bash": 1
+   },
+   "commands": 1,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": ""
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 2,
+  "input": 26,
+  "output": 3503,
+  "cacheRead": 251780,
+  "cacheWrite": 24698,
+  "thinking": 363,
+  "costUsd": 0.5471,
+  "costEstimated": false,
+  "toolCalls": 11,
+  "commands": 11,
+  "filesTouched": 0,
+  "reportedUsd": 0.5859
+ },
+ "ingestedAt": "2026-12-04T10:59:55.420Z"
+}

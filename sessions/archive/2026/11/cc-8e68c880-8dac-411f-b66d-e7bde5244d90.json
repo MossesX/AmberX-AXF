@@ -1,0 +1,91 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-8e68c880-8dac-411f-b66d-e7bde5244d90",
+ "source": "claude-code",
+ "sessionId": "8e68c880-8dac-411f-b66d-e7bde5244d90",
+ "project": "other",
+ "title": "# Build: remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for ## Brett said (verbatim) > ## W…",
+ "startedAt": "2026-11-13T06:57:08.611Z",
+ "endedAt": "2026-11-13T07:19:43.826Z",
+ "minutes": 23,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for",
+  "repo": "",
+  "branch": "claude/remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T06:57:08.679Z",
+   "kind": "prompt",
+   "text": "# Build: remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for ## Brett said (verbatim) > ## What to build Continue build \"Remove UI Review as a gate: no screenshots required, PRs never held as draft for UI Review, drop UI Review steps from builds\" (remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for) — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, en…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 328,
+    "output": 103130,
+    "cacheRead": 27869243,
+    "cacheWrite": 271416,
+    "thinking": 17538
+   },
+   "costUsd": 8.9939,
+   "costEstimated": false,
+   "seconds": 1355,
+   "tools": {
+    "Bash": 162,
+    "Write": 3
+   },
+   "commands": 162,
+   "files": [
+    "/root/axf-builds/remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for/_claude/builds/reports/remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for.md",
+    "/root/axf-builds/remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for/apps/console-web/plugins/build-orchestrator/migrate-ui-review-steps.mjs",
+    "/root/axf-builds/remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for/apps/console-web/plugins/ui-review/web/look-settings.tsx"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:ui-review"
+   ],
+   "output": "UI Review is no longer a gate. All 12 steps are done, committed, pushed and ticked, and it's in PR #555 (ready for review, not a draft). The merge queue will land it. - **Merging:** nothing waits on UI Review any more. `review.mjs state --exit-code` always exits 0, and the merge queue, auto-land an…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for/_claude/builds/reports/remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for.md",
+  "/root/axf-builds/remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for/apps/console-web/plugins/build-orchestrator/migrate-ui-review-steps.mjs",
+  "/root/axf-builds/remove-ui-review-as-a-gate-no-screenshots-required-prs-never-held-as-draft-for/apps/console-web/plugins/ui-review/web/look-settings.tsx"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:ui-review"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 328,
+  "output": 103130,
+  "cacheRead": 27869243,
+  "cacheWrite": 271416,
+  "thinking": 17538,
+  "costUsd": 8.9939,
+  "costEstimated": false,
+  "toolCalls": 165,
+  "commands": 162,
+  "filesTouched": 3,
+  "reportedUsd": 9.8091
+ },
+ "ingestedAt": "2026-11-13T07:19:44.372Z"
+}

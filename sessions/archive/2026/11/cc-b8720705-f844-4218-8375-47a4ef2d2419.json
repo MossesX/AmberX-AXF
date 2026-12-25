@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-b8720705-f844-4218-8375-47a4ef2d2419",
+ "source": "claude-code",
+ "sessionId": "b8720705-f844-4218-8375-47a4ef2d2419",
+ "project": "other",
+ "title": "# Hand build psync-a-core (part A of 4, parallel; Brett: split the pipeline repair into 4) Register as a hand build (fr…",
+ "startedAt": "2026-11-24T01:04:26.688Z",
+ "endedAt": "2026-11-24T01:05:40.858Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/psync-a-core",
+  "repo": "",
+  "branch": "claude/psync-a-core"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-24T01:04:26.746Z",
+   "kind": "prompt",
+   "text": "# Hand build psync-a-core (part A of 4, parallel; Brett: split the pipeline repair into 4) Register as a hand build (framework/cli/hand-build.mjs). Requirements live on orchestrator build `pipeline-sync-live-badges` (read its detail, steps AND every note; later notes win). Do NOT let the dispatcher start that build. Three sibling hand builds run in parallel: psync-b-server-lander, psync-c-planstudio, psync-d-orch-ui. Touch ONLY your files below so all four merge cleanly on their own. ## Your part: store contract + pipeline (its steps s1 and s2) Files: framework/core/pipeline-status.mjs, frame…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 16,
+    "output": 3211,
+    "cacheRead": 215476,
+    "cacheWrite": 63097,
+    "thinking": 750
+   },
+   "costUsd": 1.0032,
+   "costEstimated": false,
+   "seconds": 73,
+   "tools": {
+    "Bash": 9,
+    "Read": 2
+   },
+   "commands": 9,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Still reading the ground: the requirements build and the existing status contract are in. Now reading the store's read path and the splitting stage before writing code."
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 16,
+  "output": 3211,
+  "cacheRead": 215476,
+  "cacheWrite": 63097,
+  "thinking": 750,
+  "costUsd": 1.0032,
+  "costEstimated": false,
+  "toolCalls": 11,
+  "commands": 9,
+  "filesTouched": 0,
+  "reportedUsd": 1.1812
+ },
+ "ingestedAt": "2026-11-24T01:05:45.827Z"
+}

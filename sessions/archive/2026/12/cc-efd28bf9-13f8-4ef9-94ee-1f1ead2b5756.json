@@ -1,0 +1,91 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-efd28bf9-13f8-4ef9-94ee-1f1ead2b5756",
+ "source": "claude-code",
+ "sessionId": "efd28bf9-13f8-4ef9-94ee-1f1ead2b5756",
+ "project": "other",
+ "title": "# Build throttle + emergency lane (Brett's voice order, Dec 12 2026) Read CLAUDE.md and its _claude chain first, and fo…",
+ "startedAt": "2026-12-12T14:18:20.776Z",
+ "endedAt": "2026-12-12T14:39:17.618Z",
+ "minutes": 21,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/build-throttle-emergency",
+  "repo": "",
+  "branch": "claude/build-throttle-emergency"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-12T14:18:20.910Z",
+   "kind": "prompt",
+   "text": "# Build throttle + emergency lane (Brett's voice order, Dec 12 2026) Read CLAUDE.md and its _claude chain first, and follow every rule in Build Studio's Rules (every build reads them; 'Every action is a command' applies to all UI here). Context: Pipeline v1 just landed on main (PRs #1183-#1189). Build Studio's pipeline adapter still reports the stub. Build Studio contract has control.cap (regular slots) and fixCap. ## 1. Emergency lane - Today an emergency send only goes to the front of the queue and still waits on a regular slot. Change it: emergency builds run in their own lane OUTSIDE the …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 260,
+    "output": 96440,
+    "cacheRead": 28337367,
+    "cacheWrite": 313980,
+    "thinking": 23108
+   },
+   "costUsd": 9.1674,
+   "costEstimated": false,
+   "seconds": 1189,
+   "tools": {
+    "Bash": 120,
+    "Write": 3,
+    "Read": 3,
+    "ToolSearch": 1,
+    "Monitor": 1,
+    "ScheduleWakeup": 1
+   },
+   "commands": 120,
+   "files": [
+    "/root/axf-builds/build-throttle-emergency/deploy/build-throttle.mjs",
+    "/root/axf-builds/build-throttle-emergency/apps/console-web/plugins/build-studio/server/throttle.py",
+    "/root/axf-builds/build-throttle-emergency/apps/console-web/plugins/build-studio/web/throttle.tsx"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "So far: emergency lane, throttle governor, host service and the Throttle tab are all built. Local tests pass. PR #1191 is open and its CI run is waiting in the queue. I'll merge and deploy once it's green."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/build-throttle-emergency/deploy/build-throttle.mjs",
+  "/root/axf-builds/build-throttle-emergency/apps/console-web/plugins/build-studio/server/throttle.py",
+  "/root/axf-builds/build-throttle-emergency/apps/console-web/plugins/build-studio/web/throttle.tsx"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 260,
+  "output": 96440,
+  "cacheRead": 28337367,
+  "cacheWrite": 313980,
+  "thinking": 23108,
+  "costUsd": 9.1674,
+  "costEstimated": false,
+  "toolCalls": 129,
+  "commands": 120,
+  "filesTouched": 3,
+  "reportedUsd": 10.1092
+ },
+ "ingestedAt": "2026-12-12T14:39:19.880Z"
+}

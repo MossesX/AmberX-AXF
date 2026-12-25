@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-ddd6c32d-00b2-4bd5-8824-9e03e4ce3bda",
+ "source": "claude-code",
+ "sessionId": "ddd6c32d-00b2-4bd5-8824-9e03e4ce3bda",
+ "project": "other",
+ "title": "# Watchdog fix: unknown started axf-switchtest-two, which belongs to no open build: step s1 Build watchdog-fix-unknown-…",
+ "startedAt": "2026-12-06T22:42:59.856Z",
+ "endedAt": "2026-12-06T22:52:51.578Z",
+ "minutes": 10,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/watchdog-fix-unknown-started-axf-15--s1",
+  "repo": "",
+  "branch": "claude/watchdog-fix-unknown-started-axf-15--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T22:42:59.924Z",
+   "kind": "prompt",
+   "text": "# Watchdog fix: unknown started axf-switchtest-two, which belongs to no open build: step s1 Build watchdog-fix-unknown-started-axf-15 (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/watchdog-fix-unknown-started-axf-15--s1 (already cut from main) · branch claude/watchdog-fix-unknown-started-axf-15--s1. ## Your step Root cause from the expected-state watchdog: unknown started session:axf-switchtest-two, which belongs to no open build (a build with a build ID that is not complete), and the watchdog stopped it. Find why this launcher sta…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 30,
+    "output": 13354,
+    "cacheRead": 525241,
+    "cacheWrite": 49843,
+    "thinking": 6577
+   },
+   "costUsd": 1.4223,
+   "costEstimated": false,
+   "seconds": 591,
+   "tools": {
+    "Grep": 1,
+    "Bash": 15
+   },
+   "commands": 15,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "The launcher needed no change: the cause of this stop was already fixed on main, so this step adds only the missing regression tests. The block `unknown-1x47yni` is not cleared yet, because the PR has not merged. - **Cause:** the session `axf-switchtest-two-575638` was stopped on Dec 4 at 21:12 UTC…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 30,
+  "output": 13354,
+  "cacheRead": 525241,
+  "cacheWrite": 49843,
+  "thinking": 6577,
+  "costUsd": 1.4223,
+  "costEstimated": false,
+  "toolCalls": 16,
+  "commands": 15,
+  "filesTouched": 0,
+  "reportedUsd": 1.4369
+ },
+ "ingestedAt": "2026-12-06T22:52:51.987Z"
+}

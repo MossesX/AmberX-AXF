@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-d65b258b-d4f8-4994-aae4-35bbd732cb9f",
+ "source": "claude-code",
+ "sessionId": "d65b258b-d4f8-4994-aae4-35bbd732cb9f",
+ "project": "other",
+ "title": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s1 Build fix-step-exit-lock-jam (Pipeline 2.0)…",
+ "startedAt": "2026-11-28T21:31:03.023Z",
+ "endedAt": "2026-11-28T21:32:21.421Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-step-exit-lock-jam--s1",
+  "repo": "",
+  "branch": "claude/fix-step-exit-lock-jam--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T21:31:03.180Z",
+   "kind": "prompt",
+   "text": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s1 Build fix-step-exit-lock-jam (Pipeline 2.0), step s1 of 5. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/fix-step-exit-lock-jam--s1 (already cut from main) · branch claude/fix-step-exit-lock-jam--s1. ## Your step Split step exit in the orchestrator's pipeline.mjs (locate it; it is the script run on the VPS as `flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit`). Touch only pipeline.mjs. Contract the other steps build against: (a) `node pipeline.mjs exit-record <same args as exi…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 20,
+    "output": 5480,
+    "cacheRead": 232698,
+    "cacheWrite": 25019,
+    "thinking": 662
+   },
+   "costUsd": 0.6452,
+   "costEstimated": false,
+   "seconds": 74,
+   "tools": {
+    "Bash": 9
+   },
+   "commands": 9,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 was already committed and pushed by an earlier session of this same step (`7ac42a9a4`, remote branch matches local), so I made no new changes and only verified it. A scratch-store smoke run confirmed the contract: - **10 concurrent `exit` calls:** all exited 0 and recorded `completed` in 1.…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 20,
+  "output": 5480,
+  "cacheRead": 232698,
+  "cacheWrite": 25019,
+  "thinking": 662,
+  "costUsd": 0.6452,
+  "costEstimated": false,
+  "toolCalls": 9,
+  "commands": 9,
+  "filesTouched": 0,
+  "reportedUsd": 0.6662
+ },
+ "ingestedAt": "2026-11-28T21:32:22.265Z"
+}

@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-360c62e2-9fe5-4d09-ab14-27de34b62c3c",
+ "source": "claude-code",
+ "sessionId": "360c62e2-9fe5-4d09-ab14-27de34b62c3c",
+ "project": "other",
+ "title": "# CI: run only what changed, no second run on main after merge (Gate setting to switch it): step s1 Build ci-run-only-w…",
+ "startedAt": "2026-12-02T15:59:37.450Z",
+ "endedAt": "2026-12-02T16:12:58.190Z",
+ "minutes": 13,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-run-only-what-changed-no-second-run--s1",
+  "repo": "",
+  "branch": "claude/ci-run-only-what-changed-no-second-run--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T15:59:37.510Z",
+   "kind": "prompt",
+   "text": "# CI: run only what changed, no second run on main after merge (Gate setting to switch it): step s1 Build ci-run-only-what-changed-no-second-run (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-run-only-what-changed-no-second-run--s1 (already cut from main) · branch claude/ci-run-only-what-changed-no-second-run--s1. ## Your step - Read the current CI setup and write down the plan: look at .github/workflows/android.yml (jobs, triggers, any existing ci-scope job, the AmberX Capacitor APK job, push-to-main triggers), the Gate plugin's…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 84,
+    "output": 69170,
+    "cacheRead": 5040006,
+    "cacheWrite": 171246,
+    "thinking": 20879
+   },
+   "costUsd": 6.8597,
+   "costEstimated": false,
+   "seconds": 800,
+   "tools": {
+    "Bash": 41,
+    "Read": 1,
+    "Write": 1
+   },
+   "commands": 41,
+   "files": [
+    "/root/axf-builds/ci-run-only-what-changed-no-second-run--s1/_claude/builds/reports/ci-run-only-what-changed-no-second-run.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done and pushed on `claude/ci-run-only-what-changed-no-second-run--s1` (commit `490d3ed3b`), ticked and linked to the build. The workflow itself has not run on GitHub yet; its first real run is the lander's. **What CI does now** - **Only what changed:** the `ci-scope` job maps changed pa…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/ci-run-only-what-changed-no-second-run--s1/_claude/builds/reports/ci-run-only-what-changed-no-second-run.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 84,
+  "output": 69170,
+  "cacheRead": 5040006,
+  "cacheWrite": 171246,
+  "thinking": 20879,
+  "costUsd": 6.8597,
+  "costEstimated": false,
+  "toolCalls": 43,
+  "commands": 41,
+  "filesTouched": 1,
+  "reportedUsd": 6.5154
+ },
+ "ingestedAt": "2026-12-02T16:12:58.601Z"
+}

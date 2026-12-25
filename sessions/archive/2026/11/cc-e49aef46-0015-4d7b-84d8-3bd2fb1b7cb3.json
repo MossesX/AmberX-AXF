@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e49aef46-0015-4d7b-84d8-3bd2fb1b7cb3",
+ "source": "claude-code",
+ "sessionId": "e49aef46-0015-4d7b-84d8-3bd2fb1b7cb3",
+ "project": "other",
+ "title": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s1 Build fix-step-exit-lock-jam (Pipeline 2.0)…",
+ "startedAt": "2026-11-28T21:13:49.172Z",
+ "endedAt": "2026-11-28T21:15:28.872Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-step-exit-lock-jam--s1",
+  "repo": "",
+  "branch": "claude/fix-step-exit-lock-jam--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T21:13:49.241Z",
+   "kind": "prompt",
+   "text": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s1 Build fix-step-exit-lock-jam (Pipeline 2.0), step s1 of 5. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/fix-step-exit-lock-jam--s1 (already cut from main) · branch claude/fix-step-exit-lock-jam--s1. ## Your step Split step exit in the orchestrator's pipeline.mjs (locate it; it is the script run on the VPS as `flock -w 900 /run/axf-pipeline.lock node pipeline.mjs exit`). Touch only pipeline.mjs. Contract the other steps build against: (a) `node pipeline.mjs exit-record <same args as exi…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 16,
+    "output": 2755,
+    "cacheRead": 119473,
+    "cacheWrite": 11966,
+    "thinking": 531
+   },
+   "costUsd": 0.3173,
+   "costEstimated": false,
+   "seconds": 99,
+   "tools": {
+    "Bash": 7
+   },
+   "commands": 7,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s1 is done: the exit split is committed and pushed as `7ac42a9a4` on `claude/fix-step-exit-lock-jam--s1`, and the step is ticked on the build. This session was a relaunch. The commit was already there from an earlier run, so I verified it and made no new changes. - **Tests:** `pipeline.test.mj…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 16,
+  "output": 2755,
+  "cacheRead": 119473,
+  "cacheWrite": 11966,
+  "thinking": 531,
+  "costUsd": 0.3173,
+  "costEstimated": false,
+  "toolCalls": 7,
+  "commands": 7,
+  "filesTouched": 0,
+  "reportedUsd": 0.3257
+ },
+ "ingestedAt": "2026-11-28T21:15:29.516Z"
+}

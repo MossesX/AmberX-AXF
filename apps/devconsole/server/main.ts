@@ -5,6 +5,8 @@
  *                         still runs; anything that would save answers `not_available`.
  *   AMBERX_WALL_SECRET, AMBERX_TRUST_WALL=1   axHub's sign-in wall (see host.ts). Without them nobody is let in.
  *   PORT (7310), AMBERX_SHA (the commit the image was started from; shown by /api/health)
+ *   AMBERX_FILES_URL, AMBERX_FILES_SECRET   the file service on the internal network and the secret shared with it
+ *                         (amberx-files@1). Without them the shell runs with no file store: files answer `not_available`.
  *   AMBERX_DOMAIN, AMBERX_SANDBOX=1   the host name it serves, and whether it is the sandbox (sandbox.amberxai.com, run
  *                         off a test copy of the repo by deploy/install-sandbox.sh); `amberx.host` says both
  *
@@ -18,6 +20,9 @@ import { createAppRegistry } from '../../../framework/core/amberx-apps';
 import { createAppEdit } from '../../../framework/core/amberx-edit';
 import { createEditLand } from '../../../framework/core/amberx-edit-land';
 import { createAppSettings } from '../../../framework/core/amberx-settings';
+import { FILES_MIN_SECRET, createAmberxFiles, type AmberxFiles } from '../../../framework/core/amberx-files';
+import { createFilesCommands, filesFamily } from '../../../framework/core/amberx-files-commands';
+import { createFilesRelay, httpTransport, type FilesRelay } from './files-relay';
 import { createSkinPreview } from '../../../framework/core/amberx-skins';
 import { createAmberxShell } from '../../../framework/core/amberx-shell';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
@@ -38,10 +43,11 @@ async function openDatabase(): Promise<AmberxSql | null> {
   const Pool = (pg.default ?? pg).Pool;
   const pool = new Pool({ connectionString: dsn, max: 5, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 5_000 });
   pool.on('error', (e: Error) => log(`database connection lost: ${e.message}`));
-  const sql: AmberxSql = { query: (text, params) => pool.query(text, params as unknown[]) };
+  // `connect` hands out one connection for one transaction: an owner's role is taken there and nowhere else
+  const sql: AmberxSql = { query: (text, params) => pool.query(text, params as unknown[]), connect: () => pool.connect() };
   let last = '';
   for (let i = 0; i < 30; i++) {
-    try { await createAmberxDb({ sql }).migrate(); log('database ready (amberx-db@1 tables in place)'); return sql; } catch (e) { last = (e as Error).message; await sleep(2000); }
+    try { await createAmberxDb({ sql }).migrate(); log('database ready (amberx-db@1: a schema and a role per app and plugin)'); return sql; } catch (e) { last = (e as Error).message; await sleep(2000); }
   }
   // never the address: it carries the password
   throw new Error(`the database did not answer in 60 s: ${last}`);
@@ -49,7 +55,32 @@ async function openDatabase(): Promise<AmberxSql | null> {
 
 async function main() {
   const sql = await openDatabase();
-  const shell = createAmberxShell({ db: sql ? createAmberxDb({ sql }) : null });
+  const db = sql ? createAmberxDb({ sql }) : null;
+  // The file store (amberx-files@1): records in each owner's schema in Postgres, bytes behind the file service on
+  // the internal network. This process keeps no file: pieces and files pass through as streams.
+  let fileStore: AmberxFiles | null = null;
+  const shell = createAmberxShell({ db, files: () => fileStore });
+  const filesUrl = (env(HOST_ENV.filesUrl) ?? '').trim();
+  const filesSecret = (env(HOST_ENV.filesSecret) ?? '').trim();
+  let relay: FilesRelay | null = null;
+  let filesUi: ReturnType<typeof createFilesCommands> | null = null;
+  if (db && /^https?:\/\/[a-z0-9.-]+(?::\d+)?$/.test(filesUrl) && filesSecret.length >= FILES_MIN_SECRET) {
+    const service = httpTransport(filesUrl);
+    fileStore = createAmberxFiles({
+      db, service, secret: filesSecret, family: filesFamily(shell),
+      // told once when an app or the store passes the warning level; it is also a row in the store's own table
+      warn: (w) => log(`files: ${w.message}`),
+    });
+    relay = createFilesRelay({ files: fileStore, service, env });
+    filesUi = createFilesCommands({ shell, files: fileStore });
+    const added = shell.extend(filesUi.specs);
+    if (!added.ok) log(`the file store's commands could not be added: ${added.message}`);
+    // what time takes away (trash past 30 days, uploads never finished, what an uninstall set aside past 14 days)
+    const sweep = () => { void fileStore!.admin.sweep().then((r) => { if (r.purged || r.stale || r.retired || r.expired || r.warned) log(`files swept: ${JSON.stringify(r)}`); }, (e: Error) => log(`files could not be swept: ${e.message}`)); };
+    setTimeout(sweep, 60_000).unref();
+    setInterval(sweep, 60 * 60_000).unref();
+    log('file store ready (amberx-files@1: records in Postgres, bytes behind the file service)');
+  } else log('no file service address or secret: running without a file store');
   const files = loadHostFiles();
   log(`page, ${files.assetCount} look assets, ${files.apps.length} app manifest(s), ${files.plugins.length} plugin folder(s) and ${files.landed.length} landed tweak asset(s) read`);
   const info = hostInfo(env);
@@ -65,11 +96,11 @@ async function main() {
   // there or is refused is reported as not available and the app installs without it.
   const loader = createPluginLoader({ shell, source: pluginSource(files.plugins) });
   // Every app gets the default settings interface (amberx-app-settings@1): Appearance (a skin dropdown, light or
-  // dark), Notifications from the app's own notification store, About and Reset, saved in Postgres. What an app has
-  // (its notification types, version and build) is read from its manifest every time, so a type added later is there.
-  // Made before the apps are installed, so each app's menu has its Settings entry.
+  // dark), Files when the file store is here, Notifications from the app's own notification store, About and Reset,
+  // saved in Postgres. What an app has (its notification types, version and build) is read from its manifest every
+  // time, so a type added later is there. Made before the apps are installed, so each app's menu has its Settings entry.
   let registry: ReturnType<typeof createAppRegistry> | null = null;
-  const settings = createAppSettings({ shell, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha });
+  const settings = createAppSettings({ shell, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha, ...(filesUi ? { sections: async (app, shown) => [await filesUi!.section(app, shown)] } : {}) });
   const apps = createAppRegistry({ shell, catalog: files.apps, loader });
   registry = apps;
   const restored = await apps.restore();
@@ -89,6 +120,8 @@ async function main() {
   const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets });
 
   const server = createServer((req, res) => {
+    // a file's bytes never go through the shell: straight to the file service and back, as streams
+    if (relay && (req.url ?? '').startsWith('/api/files/')) { void relay.handle(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); return; }
     const chunks: Buffer[] = [];
     let size = 0;
     let tooBig = false;

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-4bfd5274-c346-4a2b-9ef4-08e9551a5310",
+ "source": "claude-code",
+ "sessionId": "4bfd5274-c346-4a2b-9ef4-08e9551a5310",
+ "project": "other",
+ "title": "# Build: molly-sign-in-once ## Brett said (verbatim) At: 2026-11-08T16:59:02.204Z > Standalone apps keep working until …",
+ "startedAt": "2026-11-10T23:12:26.074Z",
+ "endedAt": "2026-11-10T23:12:28.469Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/molly-sign-in-once",
+  "repo": "",
+  "branch": "claude/molly-sign-in-once"
+ },
+ "user": "Brett (root)",
+ "models": [],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-10T23:12:26.175Z",
+   "kind": "prompt",
+   "text": "# Build: molly-sign-in-once ## Brett said (verbatim) At: 2026-11-08T16:59:02.204Z > Standalone apps keep working until Molly covers them; list gaps as pending builds. ## What to build Continue build \"Molly gap: one sign-in reaches every app backend (console token, hub session, Expenses) for native screens\" (molly-sign-in-once) [Molly] — Phase 2, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-08 16:59): \"Standalone apps keep working until Molly covers them; list gaps as pending builds.\" This phase downgrades Fable …",
+   "model": "",
+   "tokens": {
+    "input": 0,
+    "output": 0,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "thinking": 0
+   },
+   "costUsd": 0,
+   "costEstimated": false,
+   "seconds": 2,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:molly-sign-in-once"
+   ],
+   "output": "Failed to authenticate: OAuth session expired and could not be refreshed"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:molly-sign-in-once"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 0,
+  "output": 0,
+  "cacheRead": 0,
+  "cacheWrite": 0,
+  "thinking": 0,
+  "costUsd": 0,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0
+ },
+ "ingestedAt": "2026-11-10T23:12:30.863Z"
+}

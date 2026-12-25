@@ -1,0 +1,88 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-c7a4c512-2760-4b3b-b372-ab8c99ac773a",
+ "source": "claude-code",
+ "sessionId": "c7a4c512-2760-4b3b-b372-ab8c99ac773a",
+ "project": "other",
+ "title": "# Plugin removal, part 1: the safe plugins (no decisions needed): step s1 Build plugin-removal-part-1-safe-plugins-no (…",
+ "startedAt": "2026-11-29T14:49:24.037Z",
+ "endedAt": "2026-11-29T14:52:52.873Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/plugin-removal-part-1-safe-plugins-no--s1",
+  "repo": "",
+  "branch": "claude/plugin-removal-part-1-safe-plugins-no--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T14:49:24.242Z",
+   "kind": "prompt",
+   "text": "# Plugin removal, part 1: the safe plugins (no decisions needed): step s1 Build plugin-removal-part-1-safe-plugins-no (Pipeline 2.0), step s1 of 6. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/plugin-removal-part-1-safe-plugins-no--s1 (already cut from main) · branch claude/plugin-removal-part-1-safe-plugins-no--s1. ## Your step Host step + build-breaker. On the VPS: remove the session-checkin hooks for root (see report row and fragment 02-agents-sessions.md); leave codebase-changes and shipped-features hooks alone. Then remove build-breaker first (its Build m…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 30,
+    "output": 5440,
+    "cacheRead": 547609,
+    "cacheWrite": 44952,
+    "thinking": 732
+   },
+   "costUsd": 0.9712,
+   "costEstimated": false,
+   "seconds": 208,
+   "tools": {
+    "Bash": 14,
+    "Grep": 1,
+    "Read": 1
+   },
+   "commands": 14,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "plugin:session-checkin",
+    "plugin:codebase-changes",
+    "pending:shipped-features"
+   ],
+   "output": "Step s1 is done and pushed: the session-checkin hooks are off root, and build-breaker is removed with the shared clean-up. An earlier run of this step had already done the work and pushed it (commit `0a5727ac3`). This run confirmed that work was in place, re-ran the checks on top of the later merge…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "plugin:session-checkin",
+  "plugin:codebase-changes",
+  "pending:shipped-features"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 30,
+  "output": 5440,
+  "cacheRead": 547609,
+  "cacheWrite": 44952,
+  "thinking": 732,
+  "costUsd": 0.9712,
+  "costEstimated": false,
+  "toolCalls": 16,
+  "commands": 14,
+  "filesTouched": 0,
+  "reportedUsd": 1.0466
+ },
+ "ingestedAt": "2026-11-29T14:52:53.367Z"
+}

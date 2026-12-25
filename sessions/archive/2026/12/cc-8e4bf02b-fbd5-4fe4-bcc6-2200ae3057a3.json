@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-8e4bf02b-fbd5-4fe4-bcc6-2200ae3057a3",
+ "source": "claude-code",
+ "sessionId": "8e4bf02b-fbd5-4fe4-bcc6-2200ae3057a3",
+ "project": "other",
+ "title": "# Fix CI: Check-in follows Brett orders: queue when Brett ordered it, never on its own (fix attempt 1) Fix build `fix-c…",
+ "startedAt": "2026-12-03T08:35:05.429Z",
+ "endedAt": "2026-12-03T08:37:12.290Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-check-follows-brett-orders-queue",
+  "repo": "",
+  "branch": "fix/check-follows-brett-orders-queue"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T08:35:05.491Z",
+   "kind": "prompt",
+   "text": "# Fix CI: Check-in follows Brett orders: queue when Brett ordered it, never on its own (fix attempt 1) Fix build `fix-check-follows-brett-orders-queue` for build `check-follows-brett-orders-queue-when` (PR #1078). You run headless on Fable; nobody is watching. Brett's rule (Nov 30 2026, verbatim): \"a build runs CI once. If that CI fails, the lander does NOT push fixes onto the build own branch and rerun CI there. Instead a fix session makes the fix as its own small PR (its own branch off main, only the fix), runs CI once on that, and merges it by itself. Then the original build lands on top w…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 18,
+    "output": 5275,
+    "cacheRead": 200005,
+    "cacheWrite": 26941,
+    "thinking": 1451
+   },
+   "costUsd": 0.6507,
+   "costEstimated": false,
+   "seconds": 125,
+   "tools": {
+    "Bash": 8
+   },
+   "commands": 8,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fix pushed to `fix/check-follows-brett-orders-queue` (`181cc25fb`). I ran the failing plugin lifecycle step locally, not the whole \"Build engine sweep (Node)\" job. **What broke:** the build's check-in brief and README named two plugin folders by path (`build-orchestrator/pipeline.mjs` and `plan-stu…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 18,
+  "output": 5275,
+  "cacheRead": 200005,
+  "cacheWrite": 26941,
+  "thinking": 1451,
+  "costUsd": 0.6507,
+  "costEstimated": false,
+  "toolCalls": 8,
+  "commands": 8,
+  "filesTouched": 0,
+  "reportedUsd": 0.6822
+ },
+ "ingestedAt": "2026-12-03T08:37:12.643Z"
+}

@@ -25,7 +25,7 @@
  * Pure: no DOM, no React, no file system. It reads text and objects and runs nothing.
  * Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
-import { SHELL_ID, type ShellResult } from './amberx-shell';
+import { SHELL_ID, type OwnerFiles, type ShellResult } from './amberx-shell';
 import type { EngineHost } from './amberx-engines';
 
 export const PLUGIN_FRAME = 'amberx-plugin@1';
@@ -175,6 +175,8 @@ export interface PluginContext {
   readonly settings: PluginSettings;
   /** one of the tables its manifest names; any other is refused */
   table(id: string): PluginTable;
+  /** its own photos, videos and files (amberx-files@1): walled off like its tables, the bytes on axHub's file service */
+  readonly files: OwnerFiles;
   /** run any registered command (its own or another's); one that is not there answers `not_available` */
   run(command: string, args?: Record<string, unknown>): Promise<ShellResult>;
   /** listen to an event; the listener is removed when the plugin is unloaded */
@@ -183,7 +185,7 @@ export interface PluginContext {
   emit(event: string, data?: unknown): void;
 }
 /** The keys of a plugin's context. It gets these and nothing more. */
-export const CONTEXT_KEYS = Object.freeze(['emit', 'engines', 'id', 'on', 'run', 'settings', 'table'] as const);
+export const CONTEXT_KEYS = Object.freeze(['emit', 'engines', 'files', 'id', 'on', 'run', 'settings', 'table'] as const);
 
 export type PluginRun = (args: Record<string, unknown>, ctx: PluginContext) => unknown | Promise<unknown>;
 

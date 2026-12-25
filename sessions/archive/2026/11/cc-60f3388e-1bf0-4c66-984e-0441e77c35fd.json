@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-60f3388e-1bf0-4c66-984e-0441e77c35fd",
+ "source": "claude-code",
+ "sessionId": "60f3388e-1bf0-4c66-984e-0441e77c35fd",
+ "project": "other",
+ "title": "# Watchdog catches lander PRs stuck in CI (running-ci) and gets them landed: step s3 Build watchdog-catches-lander-prs-…",
+ "startedAt": "2026-11-25T05:10:49.956Z",
+ "endedAt": "2026-11-25T05:12:32.448Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/watchdog-catches-lander-prs-stuck-ci--s3",
+  "repo": "",
+  "branch": "claude/watchdog-catches-lander-prs-stuck-ci--s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-25T05:10:50.040Z",
+   "kind": "prompt",
+   "text": "# Watchdog catches lander PRs stuck in CI (running-ci) and gets them landed: step s3 Build watchdog-catches-lander-prs-stuck-ci (Pipeline 2.0), step s3 of 3. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/watchdog-catches-lander-prs-stuck-ci--s3 (already cut from main) · branch claude/watchdog-catches-lander-prs-stuck-ci--s3. ## Your step Tests green, report _claude/builds/reports/watchdog-catches-lander-prs-stuck-ci.md, THREADS row, commit, push, PR Files: _claude/builds/reports/watchdog-catches-lander-prs-stuck-ci.md, _claude/THREADS.md. Other steps of this bu…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 2149,
+    "cacheRead": 73902,
+    "cacheWrite": 15156,
+    "thinking": 312
+   },
+   "costUsd": 0.3155,
+   "costEstimated": false,
+   "seconds": 95,
+   "tools": {
+    "Bash": 4
+   },
+   "commands": 4,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s3 is done and pushed: the report and the THREADS row were already committed on this branch (`2a299fa57`, same as the remote), so I checked the work instead of redoing it. - **Tests:** I merged s1 and s2 onto main `e29231ce0` in a scratch worktree and re-ran every suite the report lists. All p…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 2149,
+  "cacheRead": 73902,
+  "cacheWrite": 15156,
+  "thinking": 312,
+  "costUsd": 0.3155,
+  "costEstimated": false,
+  "toolCalls": 4,
+  "commands": 4,
+  "filesTouched": 0,
+  "reportedUsd": 0.3433
+ },
+ "ingestedAt": "2026-11-25T05:12:33.052Z"
+}

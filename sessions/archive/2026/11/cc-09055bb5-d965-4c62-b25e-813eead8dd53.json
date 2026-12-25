@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-09055bb5-d965-4c62-b25e-813eead8dd53",
+ "source": "claude-code",
+ "sessionId": "09055bb5-d965-4c62-b25e-813eead8dd53",
+ "project": "other",
+ "title": "# Build: one-source-truth-console-shows-only-what ## Brett said (verbatim) > ## What to build Continue build \"One sourc…",
+ "startedAt": "2026-11-14T23:09:56.181Z",
+ "endedAt": "2026-11-14T23:11:21.422Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/one-source-truth-console-shows-only-what",
+  "repo": "",
+  "branch": "claude/one-source-truth-console-shows-only-what"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-14T23:09:56.329Z",
+   "kind": "prompt",
+   "text": "# Build: one-source-truth-console-shows-only-what ## Brett said (verbatim) > ## What to build Continue build \"One source of truth: console shows only what the server says is running\" (one-source-truth-console-shows-only-what) [orchestrator] — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never l…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 20,
+    "output": 3044,
+    "cacheRead": 135795,
+    "cacheWrite": 11577,
+    "thinking": 654
+   },
+   "costUsd": 0.1459,
+   "costEstimated": false,
+   "seconds": 84,
+   "tools": {
+    "Bash": 8,
+    "Grep": 2
+   },
+   "commands": 8,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Phase done. PR #598 is ready and waiting for the merge queue. It isn't live yet. - **Tests:** they were already on the branch. Re-run here, the live-truth check passes all 27 checks. They cover a killed session dropping out of the count and a stale record never showing as active. The pipeline test …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 20,
+  "output": 3044,
+  "cacheRead": 135795,
+  "cacheWrite": 11577,
+  "thinking": 654,
+  "costUsd": 0.1459,
+  "costEstimated": false,
+  "toolCalls": 10,
+  "commands": 8,
+  "filesTouched": 0,
+  "reportedUsd": 0.1807
+ },
+ "ingestedAt": "2026-11-14T23:11:22.458Z"
+}

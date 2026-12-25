@@ -1,0 +1,101 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-5a44fa49-cd35-4419-8eee-a48889670f48",
+ "source": "claude-code",
+ "sessionId": "5a44fa49-cd35-4419-8eee-a48889670f48",
+ "project": "other",
+ "title": "# Build: guided-live-demo-test-watch-orchestrator ## Brett said (verbatim) At: 2026-11-17T19:31:58.777Z > I want to wat…",
+ "startedAt": "2026-11-17T20:17:39.033Z",
+ "endedAt": "2026-11-17T20:29:16.115Z",
+ "minutes": 12,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/guided-live-demo-test-watch-orchestrator",
+  "repo": "",
+  "branch": "claude/guided-live-demo-test-watch-orchestrator"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-17T20:17:39.096Z",
+   "kind": "prompt",
+   "text": "# Build: guided-live-demo-test-watch-orchestrator ## Brett said (verbatim) At: 2026-11-17T19:31:58.777Z > I want to watch these grids in real time. I want to watch it die, fail, and show what failed. I want to see it cross off steps as it goes. Make a test so I can watch it in real time everything it can possibly do. Give it at least 30 seconds between each thing. Give me an overlay before it starts with a button to continue or pause. If I have pause between steps on, bring me to the focus of what I need to see and wait until I click next, then another 30 seconds, and bring me to focus again.…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 132,
+    "output": 64172,
+    "cacheRead": 6175963,
+    "cacheWrite": 166039,
+    "thinking": 9414
+   },
+   "costUsd": 3.349,
+   "costEstimated": false,
+   "seconds": 684,
+   "tools": {
+    "Bash": 63,
+    "Write": 10
+   },
+   "commands": 63,
+   "files": [
+    "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/sandbox.mjs",
+    "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/acts/common.mjs",
+    "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/acts/queue-launch-steps.mjs",
+    "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/fake-session.mjs",
+    "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/acts/crash-watchdog-retry.mjs",
+    "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/dry-lander.mjs",
+    "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/acts/ci-fix-land.mjs",
+    "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/acts/die-cleanup-notify.mjs",
+    "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/runner.mjs",
+    "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/cleanup.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "s11 works (stop, cleanup, summary). Committing; next the server routes (s12)."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/sandbox.mjs",
+  "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/acts/common.mjs",
+  "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/acts/queue-launch-steps.mjs",
+  "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/fake-session.mjs",
+  "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/acts/crash-watchdog-retry.mjs",
+  "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/dry-lander.mjs",
+  "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/acts/ci-fix-land.mjs",
+  "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/acts/die-cleanup-notify.mjs",
+  "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/runner.mjs",
+  "/root/axf-builds/guided-live-demo-test-watch-orchestrator/apps/console-web/plugins/orchestrator-demo/cleanup.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 132,
+  "output": 64172,
+  "cacheRead": 6175963,
+  "cacheWrite": 166039,
+  "thinking": 9414,
+  "costUsd": 3.349,
+  "costEstimated": false,
+  "toolCalls": 73,
+  "commands": 63,
+  "filesTouched": 10,
+  "reportedUsd": 3.8475
+ },
+ "ingestedAt": "2026-11-17T20:29:28.358Z"
+}

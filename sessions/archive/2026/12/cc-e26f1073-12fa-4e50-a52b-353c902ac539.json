@@ -1,0 +1,90 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e26f1073-12fa-4e50-a52b-353c902ac539",
+ "source": "claude-code",
+ "sessionId": "e26f1073-12fa-4e50-a52b-353c902ac539",
+ "project": "other",
+ "title": "# Tester lane + the Tester (Brett's voice order, Dec 12 2026) Read CLAUDE.md and its _claude chain first, and follow ev…",
+ "startedAt": "2026-12-12T14:24:42.028Z",
+ "endedAt": "2026-12-12T14:39:08.915Z",
+ "minutes": 14,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/tester-lane",
+  "repo": "",
+  "branch": "claude/tester-lane"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-12T14:24:42.146Z",
+   "kind": "prompt",
+   "text": "# Tester lane + the Tester (Brett's voice order, Dec 12 2026) Read CLAUDE.md and its _claude chain first, and follow every rule in Build Studio's Rules ('Every action is a command' applies to all UI). Context: Pipeline v1 landed on main (PRs #1183-#1189, plugin `pipeline-v1`, off by default; log `_claude/memory/docs/pipeline-v1-log.md`). Its tests only ran against fakes (scratch repo, stub launcher, stub gh); no real build has ever gone through it. Build Studio still reports the stub adapter. The Pipeline Autofixer stays and becomes **the Tester**. A plan already waits in Build Studio, p-94d3…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 128,
+    "output": 95257,
+    "cacheRead": 13407218,
+    "cacheWrite": 301855,
+    "thinking": 29640
+   },
+   "costUsd": 6.0964,
+   "costEstimated": false,
+   "seconds": 866,
+   "tools": {
+    "Bash": 60,
+    "Read": 4,
+    "Write": 4
+   },
+   "commands": 60,
+   "files": [
+    "/root/axf-builds/tester-lane/apps/console-web/plugins/build-studio/server/tester.py",
+    "/root/axf-builds/tester-lane/apps/console-web/plugins/pipeline-v1/server/guard.py",
+    "/root/axf-builds/tester-lane/apps/console-web/plugins/pipeline-v1/server/tester.py",
+    "/root/axf-builds/tester-lane/apps/console-web/plugins/pipeline-v1/tester-brief.md"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Confirmed: a finished (`built`) Tester build still held the lane's only slot, since built builds wait for a lander that the Tester lane never uses. Fixing that in the contract."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/tester-lane/apps/console-web/plugins/build-studio/server/tester.py",
+  "/root/axf-builds/tester-lane/apps/console-web/plugins/pipeline-v1/server/guard.py",
+  "/root/axf-builds/tester-lane/apps/console-web/plugins/pipeline-v1/server/tester.py",
+  "/root/axf-builds/tester-lane/apps/console-web/plugins/pipeline-v1/tester-brief.md"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 128,
+  "output": 95257,
+  "cacheRead": 13407218,
+  "cacheWrite": 301855,
+  "thinking": 29640,
+  "costUsd": 6.0964,
+  "costEstimated": false,
+  "toolCalls": 68,
+  "commands": 60,
+  "filesTouched": 4,
+  "reportedUsd": 7.0019
+ },
+ "ingestedAt": "2026-12-12T14:39:19.879Z"
+}

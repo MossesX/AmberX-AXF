@@ -32,6 +32,7 @@ import {
   type AmberxShell, type ShellAppSpec, type ShellCommand, type ShellCommandSpec, type ShellResult, type ShellStore, type ShellStoreSource,
 } from './amberx-shell';
 import { DESKTOP_ADDRESS, findApp, windowAddress } from './amberx-desktop';
+import { DB_UNINSTALL_NOTE } from './amberx-db';
 import type { PluginLoader, PluginNavEntry } from './amberx-plugin-loader';
 import { notificationTypeProblems, notificationTypesOf, type NotificationTypeSpec } from './engines/notification-store.mjs';
 
@@ -48,6 +49,8 @@ export const APP_COMMANDS = Object.freeze({ open: 'open', close: 'close', menu: 
 export const REGISTRY_COMMANDS = Object.freeze({ install: 'app.install', available: 'app.available' } as const);
 /** The shell's command that opens an app's settings screen (amberx-app-settings@1), where the host has them. */
 export const SETTINGS_OPEN_COMMAND = 'amberx.settings.open';
+/** An app's own part of Postgres on axHub: a schema of its own (its plugins have theirs under `plugins/<id>`). */
+const appOwner = (id: string) => `apps/${id}`;
 /** Words that confirm an uninstall when they are said in front of it ("confirm uninstall notes"). */
 export const CONFIRM_WORDS = Object.freeze(['confirm', 'yes', 'really'] as const);
 
@@ -329,7 +332,7 @@ export function createAppRegistry(o: { shell: AmberxShell; catalog?: readonly un
           there();
           const confirmed = args.confirm === true || (CONFIRM_WORDS as readonly string[]).includes(cleanPhrase(args.words));
           if (!confirmed) {
-            return { app: m.id, removed: [], needsConfirm: true, message: `Uninstalling ${name} removes its icon, window, menus, commands and everything its plugins saved. Say "confirm uninstall ${name}" to do it.` };
+            return { app: m.id, removed: [], needsConfirm: true, message: `Uninstalling ${name} removes its icon, window, menus, commands and everything it and its plugins saved: ${DB_UNINSTALL_NOTE} Say "confirm uninstall ${name}" to do it.` };
           }
           const r = await uninstall(m.id);
           if (!r.ok) throw new ShellError(r.code, r.message);
@@ -380,6 +383,11 @@ export function createAppRegistry(o: { shell: AmberxShell; catalog?: readonly un
         const pr = await loader!.uninstall(p.id);
         if (!pr.ok && pr.code !== 'not_available') return { r: pr, removed };
         removed.push(p.id);
+      }
+      // the app's own schema and role in Postgres go too, after a backup that can be restored (amberx-db@1); its
+      // plugins' went with them above. Before the shell lets go of it, so the backup holds everything it had.
+      if (!o.store && typeof shell.db?.uninstall === 'function') {
+        try { await shell.db.uninstall(appOwner(id)); } catch (e) { return { r: shellFailure('failed', `what "${id}" saved could not be backed up and removed: ${said(e)}`), removed }; }
       }
       const r = await shell.uninstall(id);
       registered.delete(id);

@@ -1,0 +1,260 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-81b6aeb2-a54a-485e-9f6e-8da27e3186a6",
+ "source": "claude-code",
+ "sessionId": "81b6aeb2-a54a-485e-9f6e-8da27e3186a6",
+ "project": "other",
+ "title": "# Lean headless builds + worktree cleanup Brett's rules (verbatim intent): headless sessions read ONLY the brief the or…",
+ "startedAt": "2026-11-08T02:36:23.573Z",
+ "endedAt": "2026-11-08T03:45:26.992Z",
+ "minutes": 69,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/lean-headless-cleanup",
+  "repo": "",
+  "branch": "claude/lean-headless-cleanup"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-08T02:36:32.304Z",
+   "kind": "prompt",
+   "text": "# Lean headless builds + worktree cleanup Brett's rules (verbatim intent): headless sessions read ONLY the brief the orchestrator writes. They do not read CLAUDE.md, the md chain, rules, memory, THREADS, or progress files. The orchestrator puts everything a step needs into the brief. ## Problems seen on the VPS - Every build folder in /root/axf-builds gets the same ~46 KB `assets.log` (an old ui-all-assets session log) copied in. Find what copies it and stop it. - 202 worktrees in /root/axf-builds use ~77 GB; disk keeps hitting 93-100%. - Headless sessions load a big context chain at start (C…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 182,
+    "output": 44758,
+    "cacheRead": 13051818,
+    "cacheWrite": 190602,
+    "thinking": 13085
+   },
+   "costUsd": 4.4594,
+   "costEstimated": false,
+   "seconds": 727,
+   "tools": {
+    "Bash": 86,
+    "Read": 4,
+    "ToolSearch": 1,
+    "Write": 1
+   },
+   "commands": 86,
+   "files": [
+    "/root/axf-builds/lean-headless-cleanup/deploy/remove-stray-assets-log.sh"
+   ],
+   "changeIds": [
+    "chg-20261108-06eb82d8b3"
+   ],
+   "features": [
+    "pending:lean-headless-cleanup",
+    "pending:ui-all-assets",
+    "plan:ui-all-assets"
+   ],
+   "output": "Both are running in the background; I'll report once they land."
+  },
+  {
+   "i": 2,
+   "at": "2026-11-08T02:58:39.973Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bzvbwmr5p</task-id> <tool-use-id>toolu_01AiBL85CCNXM6PBm2PxYe8U</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-lean-headless-cleanup/81b6aeb2-a54a-485e-9f6e-8da27e3186a6/tasks/bzvbwmr5p.output</output-file> <status>completed</status> <summary>Background command \"Run updated maintenance tests\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 10,
+    "output": 968,
+    "cacheRead": 816773,
+    "cacheWrite": 1978,
+    "thinking": 119
+   },
+   "costUsd": 0.1926,
+   "costEstimated": false,
+   "seconds": 11,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:lean-headless-cleanup"
+   ],
+   "output": "Rerunning the tests; the real dry run is still going. Waiting on both."
+  },
+  {
+   "i": 3,
+   "at": "2026-11-08T03:00:27.213Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bv364hyeo</task-id> <tool-use-id>toolu_01Ans15dkZMvo7KULYs2mj5M</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-lean-headless-cleanup/81b6aeb2-a54a-485e-9f6e-8da27e3186a6/tasks/bv364hyeo.output</output-file> <status>completed</status> <summary>Background command \"Dry-run worktree cleanup on the VPS\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 22,
+    "output": 5157,
+    "cacheRead": 2104925,
+    "cacheWrite": 9811,
+    "thinking": 1586
+   },
+   "costUsd": 0.5733,
+   "costEstimated": false,
+   "seconds": 899,
+   "tools": {
+    "Bash": 8,
+    "Read": 1
+   },
+   "commands": 8,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:lean-headless-cleanup"
+   ],
+   "output": "Tests are running on the final code. Once they're green I'll commit, then run the cleanup."
+  },
+  {
+   "i": 4,
+   "at": "2026-11-08T03:16:53.434Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>b2xuv9dcg</task-id> <tool-use-id>toolu_01TSAbhhpBm143WVNNL767yP</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-lean-headless-cleanup/81b6aeb2-a54a-485e-9f6e-8da27e3186a6/tasks/b2xuv9dcg.output</output-file> <status>completed</status> <summary>Background command \"Rerun maintenance tests\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 6,
+    "output": 182,
+    "cacheRead": 431074,
+    "cacheWrite": 584,
+    "thinking": 0
+   },
+   "costUsd": 0.0928,
+   "costEstimated": false,
+   "seconds": 3,
+   "tools": {
+    "Bash": 1
+   },
+   "commands": 1,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:lean-headless-cleanup"
+   ],
+   "output": "That run (before the idle filter) is 99/99. Waiting for the run on the final code."
+  },
+  {
+   "i": 5,
+   "at": "2026-11-08T03:19:50.508Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bfltbdwxr</task-id> <tool-use-id>toolu_01EwxtF7S6QUrbsEicBdEBap</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-lean-headless-cleanup/81b6aeb2-a54a-485e-9f6e-8da27e3186a6/tasks/bfltbdwxr.output</output-file> <status>completed</status> <summary>Background command \"Show previous run; rerun tests on final code\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 8,
+    "output": 771,
+    "cacheRead": 649088,
+    "cacheWrite": 1461,
+    "thinking": 0
+   },
+   "costUsd": 0.1525,
+   "costEstimated": false,
+   "seconds": 10,
+   "tools": {
+    "Bash": 2
+   },
+   "commands": 2,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:lean-headless-cleanup"
+   ],
+   "output": "Cleanup is running (dry run, then apply). I'll report disk before/after when it finishes."
+  },
+  {
+   "i": 6,
+   "at": "2026-11-08T03:41:36.610Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bcd60yzsg</task-id> <tool-use-id>toolu_01KpUhomhkHucQ32T92kx3FY</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-lean-headless-cleanup/81b6aeb2-a54a-485e-9f6e-8da27e3186a6/tasks/bcd60yzsg.output</output-file> <status>completed</status> <summary>Background command \"Dry run then apply worktree cleanup\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 16,
+    "output": 4234,
+    "cacheRead": 1545924,
+    "cacheWrite": 6843,
+    "thinking": 574
+   },
+   "costUsd": 0.4282,
+   "costEstimated": false,
+   "seconds": 48,
+   "tools": {
+    "Bash": 6
+   },
+   "commands": 6,
+   "files": [],
+   "changeIds": [
+    "chg-20261108-06eb82d8b3"
+   ],
+   "features": [
+    "pending:lean-headless-cleanup"
+   ],
+   "output": "All five items are done, and the cleanup has been run: disk went from **93% (15 GB free) to 85% (31 GB free)**. The work is in PR **#386**, waiting for the merge queue. **1. Headless sessions only see the brief.** The launcher now starts `claude -p` with Claude Code's own switches that turn off CLA…"
+  },
+  {
+   "i": 7,
+   "at": "2026-11-08T03:45:24.803Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bgrlxvrap</task-id> <tool-use-id>toolu_01M7o3BN8ev8ygrNZSFyJaNn</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-lean-headless-cleanup/81b6aeb2-a54a-485e-9f6e-8da27e3186a6/tasks/bgrlxvrap.output</output-file> <status>killed</status> <summary>Background command \"Wait for test run to finish\" was stopped after reaching its background time limit</summary> <note>If the work in progress still needs it, start it again with `run_in_background` and a longer `timeout`. If it already had the longest `timeout` allowed, do not restart it. Either way, report that it wa…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 4,
+    "output": 111,
+    "cacheRead": 224224,
+    "cacheWrite": 1723,
+    "thinking": 27
+   },
+   "costUsd": 0.0557,
+   "costEstimated": false,
+   "seconds": 2,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:lean-headless-cleanup"
+   ],
+   "output": "That background task hit its time limit and was stopped, but it was only a leftover waiter. The test run it was waiting on had already finished, and I'd read its result (maintenance 99/99) before committing. Nothing to rerun, and nothing in the report above changes."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/lean-headless-cleanup/deploy/remove-stray-assets-log.sh"
+ ],
+ "changeIds": [
+  "chg-20261108-06eb82d8b3"
+ ],
+ "features": [
+  "pending:lean-headless-cleanup",
+  "pending:ui-all-assets",
+  "plan:ui-all-assets"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 7,
+  "input": 248,
+  "output": 56181,
+  "cacheRead": 18823826,
+  "cacheWrite": 213002,
+  "thinking": 15391,
+  "costUsd": 5.9545,
+  "costEstimated": false,
+  "toolCalls": 113,
+  "commands": 106,
+  "filesTouched": 1,
+  "reportedUsd": 6.5934
+ },
+ "ingestedAt": "2026-11-08T03:45:27.499Z"
+}

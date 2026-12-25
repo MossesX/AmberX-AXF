@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-5017eadb-3087-4cba-90bf-f13b41554ad8",
+ "source": "claude-code",
+ "sessionId": "5017eadb-3087-4cba-90bf-f13b41554ad8",
+ "project": "other",
+ "title": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s12 Build pipeline-fixes-dro…",
+ "startedAt": "2026-11-28T09:54:56.690Z",
+ "endedAt": "2026-11-28T09:57:07.715Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s12",
+  "repo": "",
+  "branch": "claude/pipeline-fixes-drop-7-mb-status-file--s12"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T09:54:56.748Z",
+   "kind": "prompt",
+   "text": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s12 Build pipeline-fixes-drop-7-mb-status-file (Pipeline 2.0), step s12 of 17. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s12 (already cut from main) · branch claude/pipeline-fixes-drop-7-mb-status-file--s12. ## First: the clash with main main was merged into this branch and conflicts in: _claude/builds/orchestrator.json. The merge is still open in this worktree (`git status`). Resolve every conflicted file (keep what main has and …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 34,
+    "output": 8389,
+    "cacheRead": 688034,
+    "cacheWrite": 57371,
+    "thinking": 1870
+   },
+   "costUsd": 1.309,
+   "costEstimated": false,
+   "seconds": 129,
+   "tools": {
+    "Bash": 17
+   },
+   "commands": 17,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s12 is done and pushed on `claude/pipeline-fixes-drop-7-mb-status-file--s12`: a clean green PR now lands at once in the landing line, with fixtures. `check-landing-line` passes 55 checks, the lander tests pass 97 of 97, and the neighbouring checks (stale rows, gate rules, JSON data writes) pas…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 34,
+  "output": 8389,
+  "cacheRead": 688034,
+  "cacheWrite": 57371,
+  "thinking": 1870,
+  "costUsd": 1.309,
+  "costEstimated": false,
+  "toolCalls": 17,
+  "commands": 17,
+  "filesTouched": 0,
+  "reportedUsd": 1.3914
+ },
+ "ingestedAt": "2026-11-28T09:57:08.150Z"
+}

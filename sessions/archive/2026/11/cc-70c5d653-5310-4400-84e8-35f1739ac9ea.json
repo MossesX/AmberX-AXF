@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-70c5d653-5310-4400-84e8-35f1739ac9ea",
+ "source": "claude-code",
+ "sessionId": "70c5d653-5310-4400-84e8-35f1739ac9ea",
+ "project": "axhub",
+ "title": "# Build: fix-axhub-36-pull-main-in-failed ## Brett said (verbatim) > ## What to build Continue build \"Fix axHub #36: pu…",
+ "startedAt": "2026-11-12T01:51:45.577Z",
+ "endedAt": "2026-11-12T01:53:46.966Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/fix-axhub-36-pull-main-in-failed",
+  "repo": "",
+  "branch": "claude/fix-axhub-36-pull-main-in-failed"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T01:51:45.630Z",
+   "kind": "prompt",
+   "text": "# Build: fix-axhub-36-pull-main-in-failed ## Brett said (verbatim) > ## What to build Continue build \"Fix axHub #36: pull main in failed\" (fix-axhub-36-pull-main-in-failed) — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model than it is pinned to: raise the step …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 30,
+    "output": 5448,
+    "cacheRead": 222467,
+    "cacheWrite": 14400,
+    "thinking": 419
+   },
+   "costUsd": 0.2254,
+   "costEstimated": false,
+   "seconds": 121,
+   "tools": {
+    "Bash": 15
+   },
+   "commands": 15,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "I merged main into both axHub branches. Neither had conflicts, and both are pushed. One gap: the PR for my report isn't open because GitHub's rate limit blocked it. - **#36 (`claude/claude-sync-hold`):** pushed. The PR only changes `claude-sync.mjs`, and that file passes a syntax check. I didn't ru…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 30,
+  "output": 5448,
+  "cacheRead": 222467,
+  "cacheWrite": 14400,
+  "thinking": 419,
+  "costUsd": 0.2254,
+  "costEstimated": false,
+  "toolCalls": 15,
+  "commands": 15,
+  "filesTouched": 0,
+  "reportedUsd": 0.2256
+ },
+ "ingestedAt": "2026-11-12T01:53:47.432Z"
+}

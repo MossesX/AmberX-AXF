@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-d48c369e-11f5-4c68-8ad9-e6509f7adfd1",
+ "source": "claude-code",
+ "sessionId": "d48c369e-11f5-4c68-8ad9-e6509f7adfd1",
+ "project": "other",
+ "title": "# Pipeline 2 only: the old dispatcher can no longer launch a build: step s2 Build pipeline-2-only-old-dispatcher-can-no…",
+ "startedAt": "2026-12-02T06:31:43.158Z",
+ "endedAt": "2026-12-02T06:34:06.011Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s2",
+  "repo": "",
+  "branch": "claude/pipeline-2-only-old-dispatcher-can-no--s2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T06:31:43.292Z",
+   "kind": "prompt",
+   "text": "# Pipeline 2 only: the old dispatcher can no longer launch a build: step s2 Build pipeline-2-only-old-dispatcher-can-no (Pipeline 2.0), step s2 of 4. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s2 (already cut from main) · branch claude/pipeline-2-only-old-dispatcher-can-no--s2. ## Your step Audit every other place that files or queues a build and make each stamp flow:\"pipeline-2\". Do NOT edit apps/console-web/plugins/build-orchestrator/pipeline.mjs (another step owns it). Look in the other files of apps/console-web/plugi…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 52,
+    "output": 9866,
+    "cacheRead": 727470,
+    "cacheWrite": 37054,
+    "thinking": 2215
+   },
+   "costUsd": 0.5282,
+   "costEstimated": false,
+   "seconds": 142,
+   "tools": {
+    "Bash": 26
+   },
+   "commands": 26,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Step s2 is finished and pushed (commit `86f7071cc`), and the step is ticked. One test I didn't touch now fails because of this change. **What changed:** - **New builds:** every way of filing a build ends in `apply()` in `web/orchestrator-core.mjs`. That covers `pipeline.mjs request`, `act add`, the…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 52,
+  "output": 9866,
+  "cacheRead": 727470,
+  "cacheWrite": 37054,
+  "thinking": 2215,
+  "costUsd": 0.5282,
+  "costEstimated": false,
+  "toolCalls": 26,
+  "commands": 26,
+  "filesTouched": 0,
+  "reportedUsd": 0.6395
+ },
+ "ingestedAt": "2026-12-02T06:34:06.446Z"
+}

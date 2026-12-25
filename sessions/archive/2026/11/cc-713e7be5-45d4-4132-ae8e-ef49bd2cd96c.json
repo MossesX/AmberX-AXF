@@ -1,0 +1,121 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-713e7be5-45d4-4132-ae8e-ef49bd2cd96c",
+ "source": "claude-code",
+ "sessionId": "713e7be5-45d4-4132-ae8e-ef49bd2cd96c",
+ "project": "other",
+ "title": "# Build: auto-lander-never-wait-missing-ui-review ## Brett said (verbatim) > If it recorded the test of the pipeline an…",
+ "startedAt": "2026-11-18T00:20:22.579Z",
+ "endedAt": "2026-11-18T01:35:49.475Z",
+ "minutes": 75,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/auto-lander-never-wait-missing-ui-review",
+  "repo": "",
+  "branch": "claude/auto-lander-never-wait-missing-ui-review"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-18T00:20:22.894Z",
+   "kind": "prompt",
+   "text": "# Build: auto-lander-never-wait-missing-ui-review ## Brett said (verbatim) > If it recorded the test of the pipeline and didn't merge it on its own, then the test failed. It should have tested itself before it did the demo. ## What to build Continue build \"Auto-lander: never wait on a missing UI Review, and test the real lander\" (auto-lander-never-wait-missing-ui-review) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said: \"If it recorded the test of the pipeline and didn't merge it on its own, then the test failed.…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 3272,
+    "output": 263096,
+    "cacheRead": 34820225,
+    "cacheWrite": 572505,
+    "thinking": 67254
+   },
+   "costUsd": 29.0488,
+   "costEstimated": false,
+   "seconds": 4525,
+   "tools": {
+    "Bash": 242,
+    "Read": 9,
+    "Edit": 29,
+    "Write": 9
+   },
+   "commands": 242,
+   "files": [
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/framework/core/gate-rules.mjs",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/framework/spec/GATE.md",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/push-banner/land/land-core.mjs",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/framework/core/auto-lander.mjs",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/deploy/auto-lander/auto-lander.mjs",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/lander.mjs",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/server/held_prs_health.py",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/test_held_prs.py",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/web/heldPrs.ts",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/orchestrator-demo/selftest.mjs",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/orchestrator-demo/real-landing.mjs",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/fixers/ui-review-posted.mjs",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/test/test.ui-review-posted.mjs",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/test/test.pr-816-replay.mjs",
+    "/root/axf-builds/auto-lander-never-wait-missing-ui-review/_claude/builds/reports/auto-lander-never-wait-missing-ui-review.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:auto-land",
+    "pending:ui-review",
+    "queue:auto-land"
+   ],
+   "output": "All 17 steps are done, committed, pushed and ticked. PR #831 is open and sits in the merge queue. **What this build fixes.** PR 816 was held on a UI Review whose item was never in the console, and the demo's landing was a dry run that proved nothing. Now a review hold needs an item that exists in t…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/framework/core/gate-rules.mjs",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/framework/spec/GATE.md",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/push-banner/land/land-core.mjs",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/framework/core/auto-lander.mjs",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/deploy/auto-lander/auto-lander.mjs",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/lander.mjs",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/server/held_prs_health.py",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/test_held_prs.py",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/web/heldPrs.ts",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/orchestrator-demo/selftest.mjs",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/orchestrator-demo/real-landing.mjs",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/fixers/ui-review-posted.mjs",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/test/test.ui-review-posted.mjs",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/apps/console-web/plugins/gate/test/test.pr-816-replay.mjs",
+  "/root/axf-builds/auto-lander-never-wait-missing-ui-review/_claude/builds/reports/auto-lander-never-wait-missing-ui-review.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:auto-land",
+  "pending:ui-review",
+  "queue:auto-land"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 3272,
+  "output": 263096,
+  "cacheRead": 34820225,
+  "cacheWrite": 572505,
+  "thinking": 67254,
+  "costUsd": 29.0488,
+  "costEstimated": false,
+  "toolCalls": 289,
+  "commands": 242,
+  "filesTouched": 15,
+  "reportedUsd": 33.3427
+ },
+ "ingestedAt": "2026-11-18T01:35:50.207Z"
+}

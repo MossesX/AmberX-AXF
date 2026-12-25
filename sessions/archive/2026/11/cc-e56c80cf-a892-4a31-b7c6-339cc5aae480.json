@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e56c80cf-a892-4a31-b7c6-339cc5aae480",
+ "source": "claude-code",
+ "sessionId": "e56c80cf-a892-4a31-b7c6-339cc5aae480",
+ "project": "other",
+ "title": "# Hand build: pipeline-sync-hand (URGENT, Brett: \"just put it through, run it by hand\") Hand build because the pipeline…",
+ "startedAt": "2026-11-24T00:03:00.082Z",
+ "endedAt": "2026-11-24T00:03:26.342Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/pipeline-sync-hand",
+  "repo": "",
+  "branch": "claude/pipeline-sync-hand"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-24T00:03:00.148Z",
+   "kind": "prompt",
+   "text": "# Hand build: pipeline-sync-hand (URGENT, Brett: \"just put it through, run it by hand\") Hand build because the pipeline is what's broken. Register it as a hand build (framework/cli/hand-build.mjs). The same work also sits in the orchestrator as build `pipeline-sync-live-badges` (status split, 8 steps designed by Fable) from Plan Studio 2.0 plan `pipeline-sync-vps-fable-split-fe-rvjv`. Read both first (`node framework/cli/builds-store.mjs` / the orchestrator CLI): use its 8 steps as your work list, tick them there as you finish, and when you land, mark that build landed so the dispatcher never…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 1549,
+    "cacheRead": 71956,
+    "cacheWrite": 16208,
+    "thinking": 306
+   },
+   "costUsd": 0.2982,
+   "costEstimated": false,
+   "seconds": 23,
+   "tools": {
+    "Bash": 5
+   },
+   "commands": 5,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": ""
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 1549,
+  "cacheRead": 71956,
+  "cacheWrite": 16208,
+  "thinking": 306,
+  "costUsd": 0.2982,
+  "costEstimated": false,
+  "toolCalls": 5,
+  "commands": 5,
+  "filesTouched": 0,
+  "reportedUsd": 0.3358
+ },
+ "ingestedAt": "2026-11-24T00:03:26.812Z"
+}

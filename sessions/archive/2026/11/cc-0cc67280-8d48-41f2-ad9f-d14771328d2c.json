@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-0cc67280-8d48-41f2-ad9f-d14771328d2c",
+ "source": "claude-code",
+ "sessionId": "0cc67280-8d48-41f2-ad9f-d14771328d2c",
+ "project": "other",
+ "title": "Combine and land two finished watchdog builds, nothing else. Brett: pull in main, rebuild if needed, don't put anything…",
+ "startedAt": "2026-11-18T01:39:43.601Z",
+ "endedAt": "2026-11-18T02:35:44.212Z",
+ "minutes": 56,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/watchdogs-combined-land",
+  "repo": "",
+  "branch": "claude/watchdogs-combined-land"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-18T01:39:43.740Z",
+   "kind": "prompt",
+   "text": "Combine and land two finished watchdog builds, nothing else. Brett: pull in main, rebuild if needed, don't put anything else in main, merge it. 1) From fresh origin/main, merge origin/claude/server-watchdog-orchestrator-auto-recovers-stuck (recovery watchdog: orphan slot reaping, liveness probe, retries failed sessions, keeps slots filled, Watchdog tab, settings, systems check, phone FYI) and origin/claude/orchestrator-stale-row-watchdog-vps (stale-row watchdog every 5 min: cleans dead rows in builds list, merge queue, UI Review; cleanup log, FYI, auto fix). Both are about 1300 commits behind…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 116,
+    "output": 23936,
+    "cacheRead": 3535047,
+    "cacheWrite": 90037,
+    "thinking": 5298
+   },
+   "costUsd": 1.6364,
+   "costEstimated": false,
+   "seconds": 3353,
+   "tools": {
+    "Bash": 57
+   },
+   "commands": 57,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "I didn't merge the 2 watchdog branches, because both were already on main. What I'm landing instead is one fix, in **PR #832**. It's still open, CI is red on checks main is also failing, and there's **no merge commit yet**. - **Already on main:** the stale-row watchdog (#780) and the recovery watch…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 116,
+  "output": 23936,
+  "cacheRead": 3535047,
+  "cacheWrite": 90037,
+  "thinking": 5298,
+  "costUsd": 1.6364,
+  "costEstimated": false,
+  "toolCalls": 57,
+  "commands": 57,
+  "filesTouched": 0,
+  "reportedUsd": 1.9065
+ },
+ "ingestedAt": "2026-11-18T02:35:57.228Z"
+}

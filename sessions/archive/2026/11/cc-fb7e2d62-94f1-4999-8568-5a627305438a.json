@@ -1,0 +1,109 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-fb7e2d62-94f1-4999-8568-5a627305438a",
+ "source": "claude-code",
+ "sessionId": "fb7e2d62-94f1-4999-8568-5a627305438a",
+ "project": "other",
+ "title": "# Pipeline 2.0, part 2 of 4: one-PR lander, size cap, merge queue view Brett, Nov 19 2026 (voice). Pipeline 2.0 is spli…",
+ "startedAt": "2026-11-19T11:52:17.725Z",
+ "endedAt": "2026-11-19T12:42:06.814Z",
+ "minutes": 50,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/p2-lander",
+  "repo": "",
+  "branch": "claude/p2-lander"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-19T11:52:18.119Z",
+   "kind": "prompt",
+   "text": "# Pipeline 2.0, part 2 of 4: one-PR lander, size cap, merge queue view Brett, Nov 19 2026 (voice). Pipeline 2.0 is split into 4 parallel builds: p2-status-core, p2-lander (this), p2-watchdog, p2-ui. Full design: Plan Studio 2.0 plan `pipeline-2-0-fully-autonomous-bu-d8vq` (read every section and note, esp. \"failures-patch-the-existing-auto\", \"merge-queue-read-only-view\", \"one-pr-size-cap\"). Stay inside YOUR files below; the other parts own the rest. When all 4 finish they merge into ONE PR. ## Shared contract (all 4 parts use exactly this) Build statuses, forward-only: `pending` -> `splitting…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 318,
+    "output": 157350,
+    "cacheRead": 33434035,
+    "cacheWrite": 345094,
+    "thinking": 31951
+   },
+   "costUsd": 11.5601,
+   "costEstimated": false,
+   "seconds": 2986,
+   "tools": {
+    "Bash": 147,
+    "Read": 10,
+    "Write": 6,
+    "Edit": 9
+   },
+   "commands": 147,
+   "files": [
+    "/root/axf-builds/p2-lander/deploy/lander/lander-core.mjs",
+    "/root/axf-builds/p2-lander/deploy/lander/test/lander-core.test.mjs",
+    "/root/axf-builds/p2-lander/deploy/lander/git.mjs",
+    "/root/axf-builds/p2-lander/deploy/lander/store.mjs",
+    "/root/axf-builds/p2-lander/deploy/lander/run.mjs",
+    "/root/axf-builds/p2-lander/deploy/lander/test/run.test.mjs",
+    "/root/axf-builds/p2-lander/apps/console-web/plugins/gate/build-rules-runner.mjs",
+    "/root/axf-builds/p2-lander/apps/console-web/plugins/gate/test/test.build-rules.mjs",
+    "/root/axf-builds/p2-lander/apps/console-web/plugins/gate/web/actions.ts",
+    "/root/axf-builds/p2-lander/_claude/builds/reports/p2-lander.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:merge-queue",
+    "queue:merge-queue"
+   ],
+   "output": "Lander is built and pushed to `claude/p2-lander` (7 commits, not merged, no PR of its own). It can't land anything yet: today's builds store drops its statuses until p2-status-core lands. The lander checks every write and stops with an error, so it won't fail silently. **What's in:** - **New lander…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/p2-lander/deploy/lander/lander-core.mjs",
+  "/root/axf-builds/p2-lander/deploy/lander/test/lander-core.test.mjs",
+  "/root/axf-builds/p2-lander/deploy/lander/git.mjs",
+  "/root/axf-builds/p2-lander/deploy/lander/store.mjs",
+  "/root/axf-builds/p2-lander/deploy/lander/run.mjs",
+  "/root/axf-builds/p2-lander/deploy/lander/test/run.test.mjs",
+  "/root/axf-builds/p2-lander/apps/console-web/plugins/gate/build-rules-runner.mjs",
+  "/root/axf-builds/p2-lander/apps/console-web/plugins/gate/test/test.build-rules.mjs",
+  "/root/axf-builds/p2-lander/apps/console-web/plugins/gate/web/actions.ts",
+  "/root/axf-builds/p2-lander/_claude/builds/reports/p2-lander.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:merge-queue",
+  "queue:merge-queue"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 318,
+  "output": 157350,
+  "cacheRead": 33434035,
+  "cacheWrite": 345094,
+  "thinking": 31951,
+  "costUsd": 11.5601,
+  "costEstimated": false,
+  "toolCalls": 172,
+  "commands": 147,
+  "filesTouched": 10,
+  "reportedUsd": 12.5958
+ },
+ "ingestedAt": "2026-11-19T12:42:08.333Z"
+}

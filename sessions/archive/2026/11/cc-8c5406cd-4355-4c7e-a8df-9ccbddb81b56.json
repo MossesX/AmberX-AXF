@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-8c5406cd-4355-4c7e-a8df-9ccbddb81b56",
+ "source": "claude-code",
+ "sessionId": "8c5406cd-4355-4c7e-a8df-9ccbddb81b56",
+ "project": "other",
+ "title": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s8 Build pipeline-fixes-drop…",
+ "startedAt": "2026-11-28T09:52:25.595Z",
+ "endedAt": "2026-11-28T09:53:00.140Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s8",
+  "repo": "",
+  "branch": "claude/pipeline-fixes-drop-7-mb-status-file--s8"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T09:52:25.646Z",
+   "kind": "prompt",
+   "text": "# Pipeline fixes: drop the 7 MB status file, Pending to one Queued, accounts, lander: step s8 Build pipeline-fixes-drop-7-mb-status-file (Pipeline 2.0), step s8 of 17. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-fixes-drop-7-mb-status-file--s8 (already cut from main) · branch claude/pipeline-fixes-drop-7-mb-status-file--s8. ## Your step Make builds-reconcile.mjs and builds-live.mjs read status from the database only (no export-file status), so status is never stale; reconcile must not resurrect held, cancelled or unqueued builds (use s3 rules). Files…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1201,
+    "cacheRead": 45652,
+    "cacheWrite": 8414,
+    "thinking": 168
+   },
+   "costUsd": 0.1767,
+   "costEstimated": false,
+   "seconds": 34,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s8 was already finished and pushed by an earlier session; I confirmed it and made no further changes. - **Pushed:** commit `93cea7ded` is on `origin/claude/pipeline-fixes-drop-7-mb-status-file--s8`, and local and remote heads match. - **Check:** `framework/spec/check-builds-live.mjs` passes, 1…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1201,
+  "cacheRead": 45652,
+  "cacheWrite": 8414,
+  "thinking": 168,
+  "costUsd": 0.1767,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1919
+ },
+ "ingestedAt": "2026-11-28T09:53:00.596Z"
+}

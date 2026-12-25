@@ -1,0 +1,243 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-2fd5397b-cf47-4825-913a-16d21e9c1583",
+ "source": "claude-code",
+ "sessionId": "2fd5397b-cf47-4825-913a-16d21e9c1583",
+ "project": "other",
+ "title": "# Build: pipeline-bring-up-from-main ## Brett said (voice, Nov 23 2026) \"I want to get this pipeline working so we don'…",
+ "startedAt": "2026-11-23T20:16:28.048Z",
+ "endedAt": "2026-11-23T23:06:02.087Z",
+ "minutes": 170,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/pipeline-bring-up-from-main",
+  "repo": "",
+  "branch": "claude/pipeline-bring-up-from-main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-23T20:16:28.103Z",
+   "kind": "prompt",
+   "text": "# Build: pipeline-bring-up-from-main ## Brett said (voice, Nov 23 2026) \"I want to get this pipeline working so we don't have to do these hand builds anymore. I want everything to start going through Plan Studio and through the orchestrator.\" Then, after hearing the findings below: \"Figure out a way to fix all that stuff. Get her done.\" ## Found today (read-only checks, Nov 23 2026) 1. The only dispatcher running is stale. Container `axf-molly` (image built Nov 18, its code is not on main) runs a tick, a lease, a reconcile and a lander job every minute. It launches through the host service `a…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 288,
+    "output": 165497,
+    "cacheRead": 38231936,
+    "cacheWrite": 444925,
+    "thinking": 52235
+   },
+   "costUsd": 23.3976,
+   "costEstimated": false,
+   "seconds": 2463,
+   "tools": {
+    "Bash": 146,
+    "Write": 12,
+    "Edit": 18
+   },
+   "commands": 146,
+   "files": [
+    "/root/axf-builds/pipeline-bring-up-from-main/_claude/builds/reports/pipeline-bring-up-from-main.md",
+    "/root/axf-builds/pipeline-bring-up-from-main/framework/cli/hand-build.mjs",
+    "/root/axf-builds/pipeline-bring-up-from-main/framework/core/build-budget.mjs",
+    "/root/axf-builds/pipeline-bring-up-from-main/framework/cli/build-budget.mjs",
+    "/root/axf-builds/pipeline-bring-up-from-main/apps/console-web/plugins/build-orchestrator/pipeline2.mjs",
+    "/root/axf-builds/pipeline-bring-up-from-main/apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+    "/root/axf-builds/pipeline-bring-up-from-main/apps/console-web/plugins/build-orchestrator/pipeline-core.mjs",
+    "/root/axf-builds/pipeline-bring-up-from-main/apps/console-web/plugins/build-orchestrator/test/p2-hand-budget.test.mjs",
+    "/root/axf-builds/pipeline-bring-up-from-main/framework/spec/check-build-budget.mjs",
+    "/root/axf-builds/pipeline-bring-up-from-main/deploy/watchdog/ended.test.mjs",
+    "/root/axf-builds/pipeline-bring-up-from-main/deploy/lander/test/hand.test.mjs",
+    "/root/axf-builds/pipeline-bring-up-from-main/apps/console-web/plugins/claude-settings/test.mjs",
+    "/tmp/pbu/commit1.txt",
+    "/tmp/pbu/pr-body.md",
+    "/tmp/pbu/watch.sh",
+    "/tmp/pbu/status.mjs",
+    "/root/axf-builds/pipeline-bring-up-from-main/deploy/claude-headless.sh"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "CI for PR #897 is running and the proof plan is waiting its turn behind the build that is landing. A background watcher will wake me when CI finishes or the proof build moves; the report, launcher follow-up and the final alert are queued behind that."
+  },
+  {
+   "i": 2,
+   "at": "2026-11-23T21:31:05.960Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bgl5ghj96</task-id> <tool-use-id>toolu_01JuJ2GSLXf2j1ptKSYFUaas</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-pipeline-bring-up-from-main/2fd5397b-cf47-4825-913a-16d21e9c1583/tasks/bgl5ghj96.output</output-file> <status>completed</status> <summary>Background command \"Wait for CI on PR #897 or for the proof build to move\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 1187,
+    "cacheRead": 1814701,
+    "cacheWrite": 2800,
+    "thinking": 294
+   },
+   "costUsd": 0.5482,
+   "costEstimated": false,
+   "seconds": 22,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "First CI run on PR #897 was green. I pushed a small launcher follow-up plus the report, so CI is running again; the proof plan is still waiting behind the real build, whose landing is on attempt 4 of 5 (a build rule is failing and the lander has a fix session scheduled for 21:44 UTC). The watcher w…"
+  },
+  {
+   "i": 3,
+   "at": "2026-11-23T21:59:57.869Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bwgeg71bi</task-id> <tool-use-id>toolu_012xhcU1nsQX8tQoH9MvVUgY</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-pipeline-bring-up-from-main/2fd5397b-cf47-4825-913a-16d21e9c1583/tasks/bwgeg71bi.output</output-file> <status>completed</status> <summary>Background command \"Wait for the new CI run or for the proof build to move\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 14,
+    "output": 2046,
+    "cacheRead": 2744182,
+    "cacheWrite": 4736,
+    "thinking": 66
+   },
+   "costUsd": 0.8477,
+   "costEstimated": false,
+   "seconds": 42,
+   "tools": {
+    "Bash": 5
+   },
+   "commands": 5,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "The CI failure was a timestamp flake in an existing triage test; fixed and pushed, CI is running again. The real build ahead of the proof plan is now at `running-ci` in the lander (its fix session went through), so the proof plan should get its turn once that lands. Watcher is armed."
+  },
+  {
+   "i": 4,
+   "at": "2026-11-23T22:34:15.875Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>b8pz1vfm8</task-id> <tool-use-id>toolu_01EFQAGodPZLY8zgTjhBRdoz</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-pipeline-bring-up-from-main/2fd5397b-cf47-4825-913a-16d21e9c1583/tasks/b8pz1vfm8.output</output-file> <status>completed</status> <summary>Background command \"Wait for the new CI run or for the proof build to move\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 26,
+    "output": 8160,
+    "cacheRead": 5594642,
+    "cacheWrite": 12380,
+    "thinking": 1952
+   },
+   "costUsd": 1.9617,
+   "costEstimated": false,
+   "seconds": 134,
+   "tools": {
+    "Bash": 11,
+    "Write": 1
+   },
+   "commands": 11,
+   "files": [
+    "/tmp/pbu/alert.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "This hand build is now on record at `build-complete`, with PR #897 linked and green. Waiting to see the lander pick it up."
+  },
+  {
+   "i": 5,
+   "at": "2026-11-23T22:37:16.123Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bqtl70iw6</task-id> <tool-use-id>toolu_01UTarWyE9ufd3QGZj7Gb7SF</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-pipeline-bring-up-from-main/2fd5397b-cf47-4825-913a-16d21e9c1583/tasks/bqtl70iw6.output</output-file> <status>completed</status> <summary>Background command \"Wait for the lander to pick this build up\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 644,
+    "cacheRead": 1418952,
+    "cacheWrite": 1824,
+    "thinking": 112
+   },
+   "costUsd": 0.4098,
+   "costEstimated": false,
+   "seconds": 9,
+   "tools": {
+    "Bash": 2
+   },
+   "commands": 2,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Waiting on the lander's CI run for PR #898 (about 25 minutes)."
+  },
+  {
+   "i": 6,
+   "at": "2026-11-23T23:06:00.992Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>b3mbiv2jl</task-id> <tool-use-id>toolu_01XZAjGAPZaHjW7fGbF9KDJS</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-pipeline-bring-up-from-main/2fd5397b-cf47-4825-913a-16d21e9c1583/tasks/b3mbiv2jl.output</output-file> <status>failed</status> <summary>Background command \"Wait for the lander's CI result on this build\" failed with exit code 1</summary> </task-notification>",
+   "model": "",
+   "tokens": {
+    "input": 0,
+    "output": 0,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "thinking": 0
+   },
+   "costUsd": 0,
+   "costEstimated": false,
+   "seconds": 1,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "You've hit your Fable limit · resets 7am (UTC). Switch to another model, or manage usage credits at https://claude.ai/settings/usage?from=cc_cli_limit_message, to continue."
+  }
+ ],
+ "files": [
+  "/root/axf-builds/pipeline-bring-up-from-main/_claude/builds/reports/pipeline-bring-up-from-main.md",
+  "/root/axf-builds/pipeline-bring-up-from-main/framework/cli/hand-build.mjs",
+  "/root/axf-builds/pipeline-bring-up-from-main/framework/core/build-budget.mjs",
+  "/root/axf-builds/pipeline-bring-up-from-main/framework/cli/build-budget.mjs",
+  "/root/axf-builds/pipeline-bring-up-from-main/apps/console-web/plugins/build-orchestrator/pipeline2.mjs",
+  "/root/axf-builds/pipeline-bring-up-from-main/apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+  "/root/axf-builds/pipeline-bring-up-from-main/apps/console-web/plugins/build-orchestrator/pipeline-core.mjs",
+  "/root/axf-builds/pipeline-bring-up-from-main/apps/console-web/plugins/build-orchestrator/test/p2-hand-budget.test.mjs",
+  "/root/axf-builds/pipeline-bring-up-from-main/framework/spec/check-build-budget.mjs",
+  "/root/axf-builds/pipeline-bring-up-from-main/deploy/watchdog/ended.test.mjs",
+  "/root/axf-builds/pipeline-bring-up-from-main/deploy/lander/test/hand.test.mjs",
+  "/root/axf-builds/pipeline-bring-up-from-main/apps/console-web/plugins/claude-settings/test.mjs",
+  "/tmp/pbu/commit1.txt",
+  "/tmp/pbu/pr-body.md",
+  "/tmp/pbu/watch.sh",
+  "/tmp/pbu/status.mjs",
+  "/root/axf-builds/pipeline-bring-up-from-main/deploy/claude-headless.sh",
+  "/tmp/pbu/alert.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 6,
+  "input": 346,
+  "output": 177534,
+  "cacheRead": 49804413,
+  "cacheWrite": 466665,
+  "thinking": 54659,
+  "costUsd": 27.165,
+  "costEstimated": false,
+  "toolCalls": 198,
+  "commands": 167,
+  "filesTouched": 18,
+  "reportedUsd": 24.5317
+ },
+ "ingestedAt": "2026-11-23T23:06:03.345Z"
+}

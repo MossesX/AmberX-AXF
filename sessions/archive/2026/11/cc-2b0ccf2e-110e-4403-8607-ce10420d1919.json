@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-2b0ccf2e-110e-4403-8607-ce10420d1919",
+ "source": "claude-code",
+ "sessionId": "2b0ccf2e-110e-4403-8607-ce10420d1919",
+ "project": "amberx-axf",
+ "title": "# Build: test gate in vps.build_land (Gizmo/Brett, Nov 11 2026, voice) Problem: vps.build_land merges origin/main into …",
+ "startedAt": "2026-11-12T03:07:26.687Z",
+ "endedAt": "2026-11-12T03:12:49.058Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/land-test-gate",
+  "repo": "",
+  "branch": "claude/land-test-gate"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T03:07:26.848Z",
+   "kind": "prompt",
+   "text": "# Build: test gate in vps.build_land (Gizmo/Brett, Nov 11 2026, voice) Problem: vps.build_land merges origin/main into the build branch, checks JSON parses, then pushes HEAD to main. It never runs tests, so broken code lands on main. Related existing build: main-gate-nothing-reaches-main-without-passing (see AmberX-AXF _claude/builds/origins.json). Align with it. ## Do 1. In axHub, change build_land so that AFTER merging origin/main and BEFORE pushing to main it runs a fixed test gate script, and refuses to push if it fails (branch stays pushed; return the failing output tail). 2. Add the gat…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 64,
+    "output": 14980,
+    "cacheRead": 1751561,
+    "cacheWrite": 77270,
+    "thinking": 8269
+   },
+   "costUsd": 1.0363,
+   "costEstimated": false,
+   "seconds": 322,
+   "tools": {
+    "Bash": 27,
+    "Grep": 3,
+    "Read": 4
+   },
+   "commands": 27,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Failed to authenticate: OAuth session expired and could not be refreshed"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 64,
+  "output": 14980,
+  "cacheRead": 1751561,
+  "cacheWrite": 77270,
+  "thinking": 8269,
+  "costUsd": 1.0363,
+  "costEstimated": false,
+  "toolCalls": 34,
+  "commands": 27,
+  "filesTouched": 0,
+  "reportedUsd": 1.2683
+ },
+ "ingestedAt": "2026-11-12T03:12:49.707Z"
+}

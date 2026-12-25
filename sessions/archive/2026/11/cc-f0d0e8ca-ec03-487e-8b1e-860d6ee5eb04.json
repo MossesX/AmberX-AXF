@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-f0d0e8ca-ec03-487e-8b1e-860d6ee5eb04",
+ "source": "claude-code",
+ "sessionId": "f0d0e8ca-ec03-487e-8b1e-860d6ee5eb04",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s3 Build ci-skip-gate (Pipeline 2.0), step s3 of 13. Model Fable…",
+ "startedAt": "2026-11-28T18:37:35.547Z",
+ "endedAt": "2026-11-28T18:39:17.820Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s3",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T18:37:35.636Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s3 Build ci-skip-gate (Pipeline 2.0), step s3 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s3 (already cut from main) · branch claude/ci-skip-gate--s3. ## Your step Add the Postgres tables for this build to axf-data (no-json-data@1): in services/axf-data/tables.py add a RecordTable `ci_skips` (one row per skip decision, keyed by id) and a DocTable `main_hold` (the single main-hold@1 state document), both under a new registry namespace `ci-skip`. Register the namespace and its paths (`c…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 16,
+    "output": 2806,
+    "cacheRead": 115008,
+    "cacheWrite": 6176,
+    "thinking": 545
+   },
+   "costUsd": 0.2465,
+   "costEstimated": false,
+   "seconds": 100,
+   "tools": {
+    "Bash": 7
+   },
+   "commands": 7,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s3 is done: the work was already committed and pushed on `claude/ci-skip-gate--s3` (commit `9e7052586`), so I added no new commit this session. Checks run this session: - **Postgres table suite:** `test_pg.py` passes in full against a throwaway `postgres:16` container, including the new `test_…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 16,
+  "output": 2806,
+  "cacheRead": 115008,
+  "cacheWrite": 6176,
+  "thinking": 545,
+  "costUsd": 0.2465,
+  "costEstimated": false,
+  "toolCalls": 7,
+  "commands": 7,
+  "filesTouched": 0,
+  "reportedUsd": 0.2342
+ },
+ "ingestedAt": "2026-11-28T18:39:18.664Z"
+}

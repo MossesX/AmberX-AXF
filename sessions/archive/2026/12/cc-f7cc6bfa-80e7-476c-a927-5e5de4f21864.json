@@ -1,0 +1,76 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-f7cc6bfa-80e7-476c-a927-5e5de4f21864",
+ "source": "claude-code",
+ "sessionId": "f7cc6bfa-80e7-476c-a927-5e5de4f21864",
+ "project": "other",
+ "title": "Reply with the single word ok.",
+ "startedAt": "2026-12-02T09:54:44.398Z",
+ "endedAt": "2026-12-02T09:54:46.076Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/tmp",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T09:54:44.525Z",
+   "kind": "prompt",
+   "text": "Reply with the single word ok.",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 2,
+    "output": 4,
+    "cacheRead": 4778,
+    "cacheWrite": 1166,
+    "thinking": 0
+   },
+   "costUsd": 0.016,
+   "costEstimated": false,
+   "seconds": 1,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "ok"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 4,
+  "cacheRead": 4778,
+  "cacheWrite": 1166,
+  "thinking": 0,
+  "costUsd": 0.016,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.0198
+ },
+ "ingestedAt": "2026-12-02T09:54:46.524Z"
+}

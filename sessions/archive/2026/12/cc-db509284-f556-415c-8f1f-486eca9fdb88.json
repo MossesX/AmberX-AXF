@@ -1,0 +1,85 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-db509284-f556-415c-8f1f-486eca9fdb88",
+ "source": "claude-code",
+ "sessionId": "db509284-f556-415c-8f1f-486eca9fdb88",
+ "project": "other",
+ "title": "# Pipeline 2 only: the old dispatcher can no longer launch a build: step s3 Build pipeline-2-only-old-dispatcher-can-no…",
+ "startedAt": "2026-12-02T06:36:17.724Z",
+ "endedAt": "2026-12-02T06:37:36.824Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s3",
+  "repo": "",
+  "branch": "claude/pipeline-2-only-old-dispatcher-can-no--s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T06:36:17.783Z",
+   "kind": "prompt",
+   "text": "# Pipeline 2 only: the old dispatcher can no longer launch a build: step s3 Build pipeline-2-only-old-dispatcher-can-no (Pipeline 2.0), step s3 of 4. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s3 (already cut from main) · branch claude/pipeline-2-only-old-dispatcher-can-no--s3. ## Your step Update spec, expected-state and docs for 'Pipeline 2 only'; no code changes. In framework/spec/ find the build-orchestrator / pipeline spec and expected-state files and record: every new or queued build has flow \"pipeline-2\"; the bui…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 18,
+    "output": 7613,
+    "cacheRead": 211554,
+    "cacheWrite": 37875,
+    "thinking": 804
+   },
+   "costUsd": 0.907,
+   "costEstimated": false,
+   "seconds": 79,
+   "tools": {
+    "Grep": 4,
+    "Bash": 9,
+    "Glob": 1,
+    "Read": 1
+   },
+   "commands": 9,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Step s3 is done and pushed: commit `674a1dd8f` on `claude/pipeline-2-only-old-dispatcher-can-no--s3`. Docs only, no code changes, no PR opened, and no checks were run. - **`framework/spec/PIPELINE-2.md`**: new \"Pipeline 2 only (Dec 2 2026)\" section covering the four points: - every filed build gets…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 18,
+  "output": 7613,
+  "cacheRead": 211554,
+  "cacheWrite": 37875,
+  "thinking": 804,
+  "costUsd": 0.907,
+  "costEstimated": false,
+  "toolCalls": 15,
+  "commands": 9,
+  "filesTouched": 0,
+  "reportedUsd": 0.953
+ },
+ "ingestedAt": "2026-12-02T06:37:37.199Z"
+}

@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-eb1fc0e4-ab8c-450e-b123-a7be9b88e568",
+ "source": "claude-code",
+ "sessionId": "eb1fc0e4-ab8c-450e-b123-a7be9b88e568",
+ "project": "other",
+ "title": "You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does o…",
+ "startedAt": "2026-11-17T20:43:45.157Z",
+ "endedAt": "2026-11-17T20:44:09.290Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-17T20:43:56.381Z",
+   "kind": "prompt",
+   "text": "You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does one after another in one repo checkout. Steps are checkpoints inside ONE session, not separate launches: the session works through them in order, commits and ticks each one as it finishes it, so nothing is lost if it dies; no step gets its own prompt or relaunch. Small steps cost nothing extra, so cut fine. Rules: every step 10 minutes or less, with an estimate; 3 to 40 steps; each step is one concrete piece of work naming the files or folders it touches and ending in somethin…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 2,
+    "output": 1101,
+    "cacheRead": 7641,
+    "cacheWrite": 49647,
+    "thinking": 40
+   },
+   "costUsd": 0.2718,
+   "costEstimated": false,
+   "seconds": 12,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [
+    "chg-20261117-fe043e7d53"
+   ],
+   "features": [],
+   "output": "{\"steps\":[{\"text\":\"Merge main so the page-toolbar foundation from rebuild-every-toolbar-page-specific is in, and check that it is there. Add page-toolbar assets for Chat viewer (refresh/ingest, search, filter by source, open in claude.ai, export) and Codebase changes (refresh, filter state/kind, op…"
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261117-fe043e7d53"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 1101,
+  "cacheRead": 7641,
+  "cacheWrite": 49647,
+  "thinking": 40,
+  "costUsd": 0.2718,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.4207
+ },
+ "ingestedAt": "2026-11-17T20:44:09.790Z"
+}

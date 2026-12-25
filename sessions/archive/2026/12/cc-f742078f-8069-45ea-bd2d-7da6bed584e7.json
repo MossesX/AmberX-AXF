@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-f742078f-8069-45ea-bd2d-7da6bed584e7",
+ "source": "claude-code",
+ "sessionId": "f742078f-8069-45ea-bd2d-7da6bed584e7",
+ "project": "other",
+ "title": "# Fix PR #1064 so it can land: Fix sessions push to their PR's own branch (rebuild on fresh main) Build `fix-sessions-p…",
+ "startedAt": "2026-12-02T06:55:44.593Z",
+ "endedAt": "2026-12-02T06:56:49.252Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fix-fix-sessions-push-to-their-pr-s-own",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T06:55:44.641Z",
+   "kind": "prompt",
+   "text": "# Fix PR #1064 so it can land: Fix sessions push to their PR's own branch (rebuild on fresh main) Build `fix-sessions-push-to-their-pr-s-own`. The lander (deploy/lander/run.mjs) could not land PR #1064. Fix session 1 of 2, on Fable. You run headless; nobody is watching. Branch: `claude/fix-sessions-push-to-their-pr-s-own` (the PR's branch) · worktree: /root/axf-builds/lander-fix-fix-sessions-push-to-their-pr-s-own. ## What failed merging main into claude/fix-sessions-push-to-their-pr-s-own conflicts in code (apps/console-web/plugins/build-orchestrator/pipeline2.mjs) ## What to do Merging main…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 16,
+    "output": 3444,
+    "cacheRead": 146272,
+    "cacheWrite": 22191,
+    "thinking": 693
+   },
+   "costUsd": 0.4863,
+   "costEstimated": false,
+   "seconds": 64,
+   "tools": {
+    "Bash": 7
+   },
+   "commands": 7,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Merge conflict resolved and pushed to `claude/fix-sessions-push-to-their-pr-s-own` (`9e04f21fd`); the lander can pick PR #1064 up from here. The conflict was in `pipeline2.mjs`: main (PR #1063) and this branch had both put a fix build's draft PR on its own fix branch, in different ways. - **Kept fr…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 16,
+  "output": 3444,
+  "cacheRead": 146272,
+  "cacheWrite": 22191,
+  "thinking": 693,
+  "costUsd": 0.4863,
+  "costEstimated": false,
+  "toolCalls": 7,
+  "commands": 7,
+  "filesTouched": 0,
+  "reportedUsd": 0.5222
+ },
+ "ingestedAt": "2026-12-02T06:56:49.579Z"
+}

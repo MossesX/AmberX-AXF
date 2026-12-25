@@ -1,0 +1,89 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-623473ad-0e2f-4204-98f9-0635bb5cf9cd",
+ "source": "claude-code",
+ "sessionId": "623473ad-0e2f-4204-98f9-0635bb5cf9cd",
+ "project": "other",
+ "title": "# EMERGENCY: Remove every leftover JSON data file and everything that uses it: step s6 Build emergency-remove-every-lef…",
+ "startedAt": "2026-11-27T04:35:58.624Z",
+ "endedAt": "2026-11-27T04:56:42.695Z",
+ "minutes": 21,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/emergency-remove-every-leftover-js--s6",
+  "repo": "",
+  "branch": "claude/emergency-remove-every-leftover-js--s6"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-27T04:35:58.680Z",
+   "kind": "prompt",
+   "text": "# EMERGENCY: Remove every leftover JSON data file and everything that uses it: step s6 Build emergency-remove-every-leftover-js (Pipeline 2.0), step s6 of 7. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/emergency-remove-every-leftover-js--s6 (already cut from main) · branch claude/emergency-remove-every-leftover-js--s6. ## Your step deploy/ writers: replace every runtime JSON data write and read in deploy/ (lander state, claude-headless and claude-workers records, console-nightly state, dryrun leftovers) with data-store@1 per-row calls through framework/core/da…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 142,
+    "output": 37689,
+    "cacheRead": 7487266,
+    "cacheWrite": 152475,
+    "thinking": 13133
+   },
+   "costUsd": 3.0145,
+   "costEstimated": false,
+   "seconds": 1242,
+   "tools": {
+    "Bash": 69,
+    "Write": 2
+   },
+   "commands": 69,
+   "files": [
+    "/root/axf-builds/emergency-remove-every-leftover-js--s6/deploy/data-rows.mjs",
+    "/root/axf-builds/emergency-remove-every-leftover-js--s6/deploy/data-rows.test.mjs"
+   ],
+   "changeIds": [],
+   "features": [
+    "orchestrator:leftovers"
+   ],
+   "output": "Step s6 is done and pushed to `claude/emergency-remove-every-leftover-js--s6` (commit 1c014a49f). One part of it isn't moved: the headless session records are still files (details below). **Moved to Postgres, old file writers deleted, no dual write:** - **Worker accounts** (`claude-workers.mjs`): t…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/emergency-remove-every-leftover-js--s6/deploy/data-rows.mjs",
+  "/root/axf-builds/emergency-remove-every-leftover-js--s6/deploy/data-rows.test.mjs"
+ ],
+ "changeIds": [],
+ "features": [
+  "orchestrator:leftovers"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 142,
+  "output": 37689,
+  "cacheRead": 7487266,
+  "cacheWrite": 152475,
+  "thinking": 13133,
+  "costUsd": 3.0145,
+  "costEstimated": false,
+  "toolCalls": 71,
+  "commands": 69,
+  "filesTouched": 2,
+  "reportedUsd": 3.4716
+ },
+ "ingestedAt": "2026-11-27T04:56:44.037Z"
+}

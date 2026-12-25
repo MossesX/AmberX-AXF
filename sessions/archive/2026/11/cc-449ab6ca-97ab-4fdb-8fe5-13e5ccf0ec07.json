@@ -1,0 +1,97 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-449ab6ca-97ab-4fdb-8fe5-13e5ccf0ec07",
+ "source": "claude-code",
+ "sessionId": "449ab6ca-97ab-4fdb-8fe5-13e5ccf0ec07",
+ "project": "other",
+ "title": "# Build: merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me ## Brett said (verbatim) > ## Wha…",
+ "startedAt": "2026-11-13T10:38:00.567Z",
+ "endedAt": "2026-11-13T11:33:35.823Z",
+ "minutes": 56,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me",
+  "repo": "",
+  "branch": "claude/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-13T10:38:00.716Z",
+   "kind": "prompt",
+   "text": "# Build: merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me ## Brett said (verbatim) > ## What to build Continue build \"Merges are only 'merged' once GitHub confirms: every merge path (console auto-merge, auto-land, github client plugin, server gate, scripts) shows 'Pending GitHub confirmation' right after a merge call, then reads the PR back from GitHub (state MERGED and the merge commit on main) before marking it m\" (merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me) — Phase 2, model Opus. This phase downgrades Fable → Opus: fine, no appr…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 330,
+    "output": 81419,
+    "cacheRead": 19534997,
+    "cacheWrite": 211253,
+    "thinking": 16515
+   },
+   "costUsd": 6.5932,
+   "costEstimated": false,
+   "seconds": 3335,
+   "tools": {
+    "Bash": 158,
+    "Edit": 3,
+    "Write": 2,
+    "Read": 14
+   },
+   "commands": 158,
+   "files": [
+    "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/apps/console-web/plugins/push-banner/server/__init__.py",
+    "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/apps/console-web/plugins/console-commands/web/index.tsx",
+    "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/spec/check-merge-confirm-io.mjs",
+    "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/_claude/builds/reports/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:auto-land",
+    "queue:auto-land"
+   ],
+   "output": "Failed to authenticate: OAuth session expired and could not be refreshed"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/apps/console-web/plugins/push-banner/server/__init__.py",
+  "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/apps/console-web/plugins/console-commands/web/index.tsx",
+  "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/framework/spec/check-merge-confirm-io.mjs",
+  "/root/axf-builds/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me/_claude/builds/reports/merges-are-only-merged-once-github-confirms-every-merge-path-console-auto-me.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:auto-land",
+  "queue:auto-land"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 330,
+  "output": 81419,
+  "cacheRead": 19534997,
+  "cacheWrite": 211253,
+  "thinking": 16515,
+  "costUsd": 6.5932,
+  "costEstimated": false,
+  "toolCalls": 177,
+  "commands": 158,
+  "filesTouched": 4,
+  "reportedUsd": 7.2267
+ },
+ "ingestedAt": "2026-11-13T11:33:36.441Z"
+}

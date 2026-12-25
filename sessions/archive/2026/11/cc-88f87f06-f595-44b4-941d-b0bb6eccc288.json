@@ -1,0 +1,80 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-88f87f06-f595-44b4-941d-b0bb6eccc288",
+ "source": "claude-code",
+ "sessionId": "88f87f06-f595-44b4-941d-b0bb6eccc288",
+ "project": "other",
+ "title": "You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does o…",
+ "startedAt": "2026-11-16T22:56:10.365Z",
+ "endedAt": "2026-11-16T22:57:27.327Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-16T22:56:42.399Z",
+   "kind": "prompt",
+   "text": "You are the AmberX AXF build orchestrator. Split the build below into small steps a headless Claude Code session does one after another in one repo checkout. Steps are checkpoints inside ONE session, not separate launches: the session works through them in order, commits and ticks each one as it finishes it, so nothing is lost if it dies; no step gets its own prompt or relaunch. Small steps cost nothing extra, so cut fine. Rules: every step 10 minutes or less, with an estimate; 3 to 40 steps; each step is one concrete piece of work naming the files or folders it touches and ending in somethin…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 2,
+    "output": 4515,
+    "cacheRead": 7619,
+    "cacheWrite": 48274,
+    "thinking": 142
+   },
+   "costUsd": 0.3332,
+   "costEstimated": false,
+   "seconds": 43,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [
+    "chg-20261116-5be202abac"
+   ],
+   "features": [],
+   "output": "{\"steps\":[ {\"text\":\"Archive build icon-map-icon-packs-every-icon-badge-app and close its PR: note it was replaced by icon-pack-studio-fable in the builds store (orchestrator.mjs act status archived + note), close the PR with a comment through github-token.mjs, and record the replacement in the buil…"
+  }
+ ],
+ "files": [],
+ "changeIds": [
+  "chg-20261116-5be202abac"
+ ],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 4515,
+  "cacheRead": 7619,
+  "cacheWrite": 48274,
+  "thinking": 142,
+  "costUsd": 0.3332,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.478
+ },
+ "ingestedAt": "2026-11-16T22:57:27.719Z"
+}

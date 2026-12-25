@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-fd5b4bec-89a4-420b-9704-036d6f5d4ec6",
+ "source": "claude-code",
+ "sessionId": "fd5b4bec-89a4-420b-9704-036d6f5d4ec6",
+ "project": "other",
+ "title": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s4 Build fix-step-exit-lock-jam (Pipeline 2.0)…",
+ "startedAt": "2026-11-28T21:54:46.148Z",
+ "endedAt": "2026-11-28T21:55:10.438Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-step-exit-lock-jam--s4",
+  "repo": "",
+  "branch": "claude/fix-step-exit-lock-jam--s4"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T21:54:46.194Z",
+   "kind": "prompt",
+   "text": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s4 Build fix-step-exit-lock-jam (Pipeline 2.0), step s4 of 5. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/fix-step-exit-lock-jam--s4 (already cut from main) · branch claude/fix-step-exit-lock-jam--s4. ## Your step Add a new standalone script overrun-check.mjs next to pipeline.mjs; create new files only and do not edit pipeline.mjs. It reads the build store read-only, the same way pipeline.mjs does (see _claude/builds/ and data-call.mjs for the access pattern), and takes no pipeline lock.…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1429,
+    "cacheRead": 48133,
+    "cacheWrite": 9912,
+    "thinking": 223
+   },
+   "costUsd": 0.2074,
+   "costEstimated": false,
+   "seconds": 24,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s4 was already finished: an earlier run of this step committed and pushed `overrun-check.mjs` and `overrun-check.test.mjs` (commit `ed8861dac`), and the remote branch matches the local one. I made no new changes this session. I re-checked the committed work: - **Tests:** all 6 `node:test` case…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1429,
+  "cacheRead": 48133,
+  "cacheWrite": 9912,
+  "thinking": 223,
+  "costUsd": 0.2074,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.2254
+ },
+ "ingestedAt": "2026-11-28T21:55:10.895Z"
+}

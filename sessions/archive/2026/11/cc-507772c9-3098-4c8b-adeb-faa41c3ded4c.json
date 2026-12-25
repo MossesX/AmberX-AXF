@@ -1,0 +1,84 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-507772c9-3098-4c8b-adeb-faa41c3ded4c",
+ "source": "claude-code",
+ "sessionId": "507772c9-3098-4c8b-adeb-faa41c3ded4c",
+ "project": "other",
+ "title": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s10 Build emergency-check-can-these-plugins- (…",
+ "startedAt": "2026-11-27T06:32:48.039Z",
+ "endedAt": "2026-11-27T06:33:46.526Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/emergency-check-can-these-plugins---s10",
+  "repo": "",
+  "branch": "claude/emergency-check-can-these-plugins---s10"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-27T06:32:48.249Z",
+   "kind": "prompt",
+   "text": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s10 Build emergency-check-can-these-plugins- (Pipeline 2.0), step s10 of 11. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/emergency-check-can-these-plugins---s10 (already cut from main) · branch claude/emergency-check-can-these-plugins---s10. ## Your step REPORT ONLY, no deletes and no code changes. Audit plugins demonstration-designer, molly-guide, snapshot-manager and project-wizard (apps/console-web/plugins/<plugin>/). For each, read plugin.json (capabilities, dataDir, routes, commands…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 1759,
+    "cacheRead": 71454,
+    "cacheWrite": 12539,
+    "thinking": 155
+   },
+   "costUsd": 0.2626,
+   "costEstimated": false,
+   "seconds": 57,
+   "tools": {
+    "Bash": 4
+   },
+   "commands": 4,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "plugin:project-wizard",
+    "plugin:snapshot-manager"
+   ],
+   "output": "Step s10 is done and pushed: the report is at `_claude/builds/reports/plugin-removal-check/10-designers-wizards.md`, and nothing else was changed. The report was already committed by an earlier run of this step. This session spot-checked its key dependency claims against the current code after the …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "plugin:project-wizard",
+  "plugin:snapshot-manager"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 1759,
+  "cacheRead": 71454,
+  "cacheWrite": 12539,
+  "thinking": 155,
+  "costUsd": 0.2626,
+  "costEstimated": false,
+  "toolCalls": 4,
+  "commands": 4,
+  "filesTouched": 0,
+  "reportedUsd": 0.2854
+ },
+ "ingestedAt": "2026-11-27T06:33:47.078Z"
+}

@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-4cf713e1-a0c2-4929-9a1f-8bc43f90997a",
+ "source": "claude-code",
+ "sessionId": "4cf713e1-a0c2-4929-9a1f-8bc43f90997a",
+ "project": "other",
+ "title": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s5 Build fix-step-exit-lock-jam (Pipeline 2.0)…",
+ "startedAt": "2026-11-28T22:36:02.529Z",
+ "endedAt": "2026-11-28T22:38:14.471Z",
+ "minutes": 2,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/fix-step-exit-lock-jam--s5",
+  "repo": "",
+  "branch": "land/fix-step-exit-lock-jam"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T22:36:02.656Z",
+   "kind": "prompt",
+   "text": "# Fix: step-finish jams the pipeline lock (false failures, reruns): step s5 Build fix-step-exit-lock-jam (Pipeline 2.0), step s5 of 5. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/fix-step-exit-lock-jam--s5 (already cut from main) · branch claude/fix-step-exit-lock-jam--s5. ## Your step Tests and report; create new files only. Write a node:test file step-exit-lock.test.mjs next to pipeline.mjs, against the contract of this build: `pipeline.mjs exit-record` is one small idempotent store write under /run/axf-pipeline.lock; `exit-post` runs unlocked; the step-exi…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 16,
+    "output": 3589,
+    "cacheRead": 137218,
+    "cacheWrite": 18109,
+    "thinking": 1145
+   },
+   "costUsd": 0.4405,
+   "costEstimated": false,
+   "seconds": 130,
+   "tools": {
+    "Bash": 7
+   },
+   "commands": 7,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "plan:k.test"
+   ],
+   "output": "Step s5 was already finished and pushed before this session started, so I made no new commits. This run was a relaunch of a done step. - **Branch:** `claude/fix-step-exit-lock-jam--s5` is at `dae31b62b` on origin, with `step-exit-lock.test.mjs` and the report. The lander has already merged it into …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "plan:k.test"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 16,
+  "output": 3589,
+  "cacheRead": 137218,
+  "cacheWrite": 18109,
+  "thinking": 1145,
+  "costUsd": 0.4405,
+  "costEstimated": false,
+  "toolCalls": 7,
+  "commands": 7,
+  "filesTouched": 0,
+  "reportedUsd": 0.4609
+ },
+ "ingestedAt": "2026-11-28T22:38:14.946Z"
+}

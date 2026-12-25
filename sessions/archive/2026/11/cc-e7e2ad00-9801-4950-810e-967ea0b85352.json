@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-e7e2ad00-9801-4950-810e-967ea0b85352",
+ "source": "claude-code",
+ "sessionId": "e7e2ad00-9801-4950-810e-967ea0b85352",
+ "project": "other",
+ "title": "# Fix PR #1045 so it can land: autofix-canary-drill-20261130-131036 Build `autofix-canary-drill-20261130-131036`. The l…",
+ "startedAt": "2026-11-30T14:09:21.649Z",
+ "endedAt": "2026-11-30T14:09:39.817Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fix-autofix-canary-drill-20261130-131036",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T14:09:21.691Z",
+   "kind": "prompt",
+   "text": "# Fix PR #1045 so it can land: autofix-canary-drill-20261130-131036 Build `autofix-canary-drill-20261130-131036`. The lander (deploy/lander/run.mjs) could not land PR #1045. Fix session 1 of 2, on Fable. You run headless; nobody is watching. Branch: `claude/autofix-canary-drill-20261130-131036` (the PR's branch) · worktree: /root/axf-builds/lander-fix-autofix-canary-drill-20261130-131036. ## What failed CI is red on 9354ae220 (Build engine sweep (Node)) ## What to do CI is red on `claude/autofix-canary-drill-20261130-131036`. Failing checks: Build engine sweep (Node). Find the cause in the lo…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1172,
+    "cacheRead": 48087,
+    "cacheWrite": 6976,
+    "thinking": 50
+   },
+   "costUsd": 0.1578,
+   "costEstimated": false,
+   "seconds": 18,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fixed and pushed: PR #1045 should go green on the theme check. - **Cause:** the drill's planted stylesheet `apps/console-web/plugins/pipeline-autofixer/e2e/autofix-canary-drill-20261130-131036-planted.css` carried a literal colour (`#ff00aa`), which fails `check-theme`. - **Fix:** deleted the file,…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1172,
+  "cacheRead": 48087,
+  "cacheWrite": 6976,
+  "thinking": 50,
+  "costUsd": 0.1578,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1682
+ },
+ "ingestedAt": "2026-11-30T14:09:40.156Z"
+}

@@ -1,0 +1,100 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-d6debd37-1534-49ee-92d5-324180a5c58e",
+ "source": "claude-code",
+ "sessionId": "d6debd37-1534-49ee-92d5-324180a5c58e",
+ "project": "other",
+ "title": "# Build: builds-keep-their-slot-across-phases ## Brett said (verbatim) At: 2026-11-17T03:38:28.564Z > They didn't go ba…",
+ "startedAt": "2026-11-17T03:56:47.031Z",
+ "endedAt": "2026-11-17T04:17:05.422Z",
+ "minutes": 20,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/builds-keep-their-slot-across-phases",
+  "repo": "",
+  "branch": "claude/builds-keep-their-slot-across-phases"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-1"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-17T03:56:47.096Z",
+   "kind": "prompt",
+   "text": "# Build: builds-keep-their-slot-across-phases ## Brett said (verbatim) At: 2026-11-17T03:38:28.564Z > They didn't go back online. They finished. That is retarded. I want the 8 that are running to finish before the rest go. ## What to build Continue build \"Builds keep their slot across phases\" (builds-keep-their-slot-across-phases) — Phase 1, model Fable. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-17 03:38): \"They didn't go back online. They finished. That is retarded. I want the 8 that are running to finish before the res…",
+   "model": "claude-fable-5-1",
+   "tokens": {
+    "input": 1282,
+    "output": 70980,
+    "cacheRead": 4908262,
+    "cacheWrite": 172576,
+    "thinking": 15042
+   },
+   "costUsd": 6.9461,
+   "costEstimated": false,
+   "seconds": 1217,
+   "tools": {
+    "Read": 11,
+    "Bash": 38,
+    "Grep": 12,
+    "Write": 1,
+    "Edit": 30
+   },
+   "commands": 38,
+   "files": [
+    "/root/axf-builds/builds-keep-their-slot-across-phases/framework/spec/BUILD-PIPELINE.md",
+    "/root/axf-builds/builds-keep-their-slot-across-phases/framework/core/build-pipeline.mjs",
+    "/root/axf-builds/builds-keep-their-slot-across-phases/apps/console-web/plugins/build-orchestrator/pipeline-core.mjs",
+    "/root/axf-builds/builds-keep-their-slot-across-phases/apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+    "/root/axf-builds/builds-keep-their-slot-across-phases/framework/spec/check-build-pipeline.mjs",
+    "/root/axf-builds/builds-keep-their-slot-across-phases/framework/core/build-pipeline.d.mts",
+    "/root/axf-builds/builds-keep-their-slot-across-phases/framework/spec/PORTING.md",
+    "/root/axf-builds/builds-keep-their-slot-across-phases/framework/spec/fixtures/build-pipeline-exit.json"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "Phase 1 (Fable) of this build is complete: all four steps are committed, pushed and ticked on `claude/builds-keep-their-slot-across-phases`. The dispatcher starts the Opus phase from here. **What landed** - **Spec** `framework/spec/BUILD-PIPELINE.md`: the slot-hold rule with Brett's words first. A …"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/builds-keep-their-slot-across-phases/framework/spec/BUILD-PIPELINE.md",
+  "/root/axf-builds/builds-keep-their-slot-across-phases/framework/core/build-pipeline.mjs",
+  "/root/axf-builds/builds-keep-their-slot-across-phases/apps/console-web/plugins/build-orchestrator/pipeline-core.mjs",
+  "/root/axf-builds/builds-keep-their-slot-across-phases/apps/console-web/plugins/build-orchestrator/pipeline.mjs",
+  "/root/axf-builds/builds-keep-their-slot-across-phases/framework/spec/check-build-pipeline.mjs",
+  "/root/axf-builds/builds-keep-their-slot-across-phases/framework/core/build-pipeline.d.mts",
+  "/root/axf-builds/builds-keep-their-slot-across-phases/framework/spec/PORTING.md",
+  "/root/axf-builds/builds-keep-their-slot-across-phases/framework/spec/fixtures/build-pipeline-exit.json"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 1282,
+  "output": 70980,
+  "cacheRead": 4908262,
+  "cacheWrite": 172576,
+  "thinking": 15042,
+  "costUsd": 6.9461,
+  "costEstimated": false,
+  "toolCalls": 92,
+  "commands": 38,
+  "filesTouched": 8,
+  "reportedUsd": 8.2404
+ },
+ "ingestedAt": "2026-11-17T04:17:06.656Z"
+}

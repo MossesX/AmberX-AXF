@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-de0b1790-d638-4574-a1e5-8d7e8c2a82b2",
+ "source": "claude-code",
+ "sessionId": "de0b1790-d638-4574-a1e5-8d7e8c2a82b2",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s11 Build ci-skip-gate (Pipeline 2.0), step s11 of 13. Model Fab…",
+ "startedAt": "2026-11-28T23:29:29.448Z",
+ "endedAt": "2026-11-28T23:29:58.220Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s11",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s11"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T23:29:29.525Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s11 Build ci-skip-gate (Pipeline 2.0), step s11 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s11 (already cut from main) · branch claude/ci-skip-gate--s11. ## Your step Write Brett's three Nov 28 2026 rules into the Claude files, with his words quoted: (1) the CI skip gate (docs-only, last-step-only failure, decided case by case, fix forward with a Fable session if main goes red); (2) main has to pass CI before anything else gets built or merged, and after a CI skip nothing new builds …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1374,
+    "cacheRead": 51586,
+    "cacheWrite": 4636,
+    "thinking": 197
+   },
+   "costUsd": 0.1396,
+   "costEstimated": false,
+   "seconds": 26,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s11 was already done before this session started: commit `36ffefc7e` holds the work and is pushed, with the branch level with `origin/claude/ci-skip-gate--s11`. I made no changes this session and did not run the step tick, leaving it to the orchestrator on clean exit. What the commit contains …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1374,
+  "cacheRead": 51586,
+  "cacheWrite": 4636,
+  "thinking": 197,
+  "costUsd": 0.1396,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1395
+ },
+ "ingestedAt": "2026-11-28T23:29:59.541Z"
+}

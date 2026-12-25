@@ -1,0 +1,85 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-546a647f-c14f-495c-b903-b18ab673574b",
+ "source": "claude-code",
+ "sessionId": "546a647f-c14f-495c-b903-b18ab673574b",
+ "project": "other",
+ "title": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s6 Build emergency-check-can-these-plugins- (P…",
+ "startedAt": "2026-11-27T05:33:19.253Z",
+ "endedAt": "2026-11-27T05:34:22.308Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/emergency-check-can-these-plugins---s6",
+  "repo": "",
+  "branch": "claude/emergency-check-can-these-plugins---s6"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-27T05:33:19.563Z",
+   "kind": "prompt",
+   "text": "# EMERGENCY CHECK: Can these plugins go? (report only, no deletes): step s6 Build emergency-check-can-these-plugins- (Pipeline 2.0), step s6 of 11. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/emergency-check-can-these-plugins---s6 (already cut from main) · branch claude/emergency-check-can-these-plugins---s6. ## Your step REPORT ONLY, no deletes and no code changes. Audit plugins notes-browser, notes-tasks, todo-manager, voice-notes and md-studio (apps/console-web/plugins/<plugin>/). For each, read plugin.json (capabilities, dataDir, routes, commands, nav, se…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 1852,
+    "cacheRead": 74943,
+    "cacheWrite": 13541,
+    "thinking": 164
+   },
+   "costUsd": 0.2807,
+   "costEstimated": false,
+   "seconds": 56,
+   "tools": {
+    "Bash": 3,
+    "Read": 1
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:md-studio",
+    "queue:md-studio"
+   ],
+   "output": "Step s6 is done: the report is at `_claude/builds/reports/plugin-removal-check/06-notes.md`, committed, pushed, and the step is ticked. Nothing was deleted or changed. The report was already written and committed by an earlier run of this step. This session spot-checked its file:line references aga…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:md-studio",
+  "queue:md-studio"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 1852,
+  "cacheRead": 74943,
+  "cacheWrite": 13541,
+  "thinking": 164,
+  "costUsd": 0.2807,
+  "costEstimated": false,
+  "toolCalls": 4,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.3058
+ },
+ "ingestedAt": "2026-11-27T05:34:23.240Z"
+}

@@ -1,0 +1,133 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-5f7a99e7-65a2-4926-9c8c-5f76a2741054",
+ "source": "claude-code",
+ "sessionId": "5f7a99e7-65a2-4926-9c8c-5f76a2741054",
+ "project": "other",
+ "title": "# Lander fallback: combine step branches and land through a fresh PR: step s5 Build lander-fallback (Pipeline 2.0), ste…",
+ "startedAt": "2026-11-29T03:29:02.871Z",
+ "endedAt": "2026-11-29T03:36:00.783Z",
+ "minutes": 7,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-fallback--s5",
+  "repo": "",
+  "branch": "claude/lander-fallback--s5"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T03:29:03.479Z",
+   "kind": "prompt",
+   "text": "# Lander fallback: combine step branches and land through a fresh PR: step s5 Build lander-fallback (Pipeline 2.0), step s5 of 8. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/lander-fallback--s5 (already cut from main) · branch claude/lander-fallback--s5. ## Your step Create the fallback orchestration module as a new file beside the existing lander (expected apps/console-web/server/builds/lander-fallback.js). Sibling modules are built in parallel and are not on main yet, so code against these contracts with lazy requires and an injectable deps parameter for te…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 30,
+    "output": 31359,
+    "cacheRead": 650895,
+    "cacheWrite": 73364,
+    "thinking": 6906
+   },
+   "costUsd": 2.6479,
+   "costEstimated": false,
+   "seconds": 408,
+   "tools": {
+    "Bash": 13,
+    "Write": 1
+   },
+   "commands": 13,
+   "files": [
+    "deploy/lander/lander-fallback.mjs"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:handoff-2-addenda-r2",
+    "pending:ai-keys-new-format",
+    "pending:console-approvals-in-place",
+    "pending:token-usage-log-accounts-plan-studio-control",
+    "pending:headless-session-efficiency-shared-chain-control",
+    "pending:plan-studio-backfill-12h",
+    "pending:multi-account-headless-workers",
+    "pending:urgent-rebuild-pipeline-orchestrator-ids-splits-",
+    "pending:account-failover-notify",
+    "plan:github-app",
+    "plan:agent-cap",
+    "orch:kill-patches-pilot",
+    "orch:browser-automation",
+    "orchestrator:model-thinking-audit",
+    "plan:readme-rule-every-build",
+    "pending:shipped-features",
+    "orch:expenses-port",
+    "build:build-own-login",
+    "pending:resume-and-failover",
+    "orchestrator:build-pipeline-v2",
+    "pending:lean-headless-cleanup",
+    "orchestrator:workers-api-routing",
+    "queue:slot-watchdog",
+    "plan:brief-only-headless"
+   ],
+   "output": "Step s5 is done: the fallback orchestration is committed and pushed on `claude/lander-fallback--s5` (60e144498), and the step is ticked. The 16 unit tests pass, and a smoke run against the real s4 log module recorded all six stages. I did not get the whole lander suite to run locally (the glob did …"
+  }
+ ],
+ "files": [
+  "deploy/lander/lander-fallback.mjs"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:handoff-2-addenda-r2",
+  "pending:ai-keys-new-format",
+  "pending:console-approvals-in-place",
+  "pending:token-usage-log-accounts-plan-studio-control",
+  "pending:headless-session-efficiency-shared-chain-control",
+  "pending:plan-studio-backfill-12h",
+  "pending:multi-account-headless-workers",
+  "pending:urgent-rebuild-pipeline-orchestrator-ids-splits-",
+  "pending:account-failover-notify",
+  "plan:github-app",
+  "plan:agent-cap",
+  "orch:kill-patches-pilot",
+  "orch:browser-automation",
+  "orchestrator:model-thinking-audit",
+  "plan:readme-rule-every-build",
+  "pending:shipped-features",
+  "orch:expenses-port",
+  "build:build-own-login",
+  "pending:resume-and-failover",
+  "orchestrator:build-pipeline-v2",
+  "pending:lean-headless-cleanup",
+  "orchestrator:workers-api-routing",
+  "queue:slot-watchdog",
+  "plan:brief-only-headless"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 30,
+  "output": 31359,
+  "cacheRead": 650895,
+  "cacheWrite": 73364,
+  "thinking": 6906,
+  "costUsd": 2.6479,
+  "costEstimated": false,
+  "toolCalls": 14,
+  "commands": 13,
+  "filesTouched": 1,
+  "reportedUsd": 2.5586
+ },
+ "ingestedAt": "2026-11-29T03:36:01.686Z"
+}

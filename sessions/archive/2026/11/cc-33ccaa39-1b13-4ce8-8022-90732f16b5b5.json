@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-33ccaa39-1b13-4ce8-8022-90732f16b5b5",
+ "source": "claude-code",
+ "sessionId": "33ccaa39-1b13-4ce8-8022-90732f16b5b5",
+ "project": "other",
+ "title": "# Build: lander-no-ci-rerun-real-failures ## Brett said (verbatim) > ## What to build Continue build \"Lander: no CI rer…",
+ "startedAt": "2026-11-30T08:50:20.089Z",
+ "endedAt": "2026-11-30T08:54:57.843Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-no-ci-rerun-real-failures",
+  "repo": "",
+  "branch": "claude/lander-no-ci-rerun-real-failures"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T08:50:20.153Z",
+   "kind": "prompt",
+   "text": "# Build: lander-no-ci-rerun-real-failures ## Brett said (verbatim) > ## What to build Continue build \"Lander: no CI rerun on real failures, straight to a fix session\" (lander-no-ci-rerun-real-failures) [Fixes] — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a higher model …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 56,
+    "output": 19783,
+    "cacheRead": 1507521,
+    "cacheWrite": 74907,
+    "thinking": 3521
+   },
+   "costUsd": 1.0719,
+   "costEstimated": false,
+   "seconds": 277,
+   "tools": {
+    "Bash": 26,
+    "Grep": 1
+   },
+   "commands": 26,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "The lander no longer re-runs CI when tests really fail. A red CI now goes straight to a fix session, and only an infra error with no test output gets re-dispatched, once per head. Step s1 is committed, pushed and ticked done, so the build moves on to landing. **What changed** - **Straight to a fix:…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 56,
+  "output": 19783,
+  "cacheRead": 1507521,
+  "cacheWrite": 74907,
+  "thinking": 3521,
+  "costUsd": 1.0719,
+  "costEstimated": false,
+  "toolCalls": 27,
+  "commands": 26,
+  "filesTouched": 0,
+  "reportedUsd": 1.2966
+ },
+ "ingestedAt": "2026-11-30T08:54:58.194Z"
+}

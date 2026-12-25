@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-32c638ec-86f5-4a9c-a87a-b2cdde523e5f",
+ "source": "claude-code",
+ "sessionId": "32c638ec-86f5-4a9c-a87a-b2cdde523e5f",
+ "project": "other",
+ "title": "# Lander: a build's second PR never gets CI after a fix landed (onFix is never recorded for it): step s3 Build lander-b…",
+ "startedAt": "2026-12-06T16:08:31.516Z",
+ "endedAt": "2026-12-06T16:12:25.610Z",
+ "minutes": 4,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/lander-build-s-second-pr-never-gets-ci--s3",
+  "repo": "",
+  "branch": "claude/lander-build-s-second-pr-never-gets-ci--s3"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-06T16:08:31.582Z",
+   "kind": "prompt",
+   "text": "# Lander: a build's second PR never gets CI after a fix landed (onFix is never recorded for it): step s3 Build lander-build-s-second-pr-never-gets-ci (Pipeline 2.0), step s3 of 6. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/lander-build-s-second-pr-never-gets-ci--s3 (already cut from main) · branch claude/lander-build-s-second-pr-never-gets-ci--s3. ## Your step Size cap decision: Brett expects a build to land as one PR (voice, Dec 5 2026 8:50 PM ET: \"The whole shit's supposed to merge as one\"). Change the default of `sizeCapLines` in the gate rule set to 0 = …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 50,
+    "output": 19943,
+    "cacheRead": 1227086,
+    "cacheWrite": 66007,
+    "thinking": 4508
+   },
+   "costUsd": 2.1295,
+   "costEstimated": false,
+   "seconds": 233,
+   "tools": {
+    "Grep": 1,
+    "Bash": 24
+   },
+   "commands": 24,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s3 is done and pushed, but the cap change does not reach the live lander yet. The lander reads `sizeCapLines` from its own config (`deploy/lander/config.json`, 4,000 in the repo, 20,000 on the VPS), not from the gate rule set, which never held the cap before this step. What landed on `claude/l…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 50,
+  "output": 19943,
+  "cacheRead": 1227086,
+  "cacheWrite": 66007,
+  "thinking": 4508,
+  "costUsd": 2.1295,
+  "costEstimated": false,
+  "toolCalls": 25,
+  "commands": 24,
+  "filesTouched": 0,
+  "reportedUsd": 2.0996
+ },
+ "ingestedAt": "2026-12-06T16:12:26.651Z"
+}

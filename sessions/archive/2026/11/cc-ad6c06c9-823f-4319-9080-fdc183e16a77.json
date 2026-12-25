@@ -1,0 +1,89 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-ad6c06c9-823f-4319-9080-fdc183e16a77",
+ "source": "claude-code",
+ "sessionId": "ad6c06c9-823f-4319-9080-fdc183e16a77",
+ "project": "other",
+ "title": "# Build: builds-share-one-claude-login-write ## Brett said (verbatim) > ## What to build Continue build \"Builds share o…",
+ "startedAt": "2026-11-14T16:47:47.986Z",
+ "endedAt": "2026-11-14T17:08:31.725Z",
+ "minutes": 21,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/builds-share-one-claude-login-write",
+  "repo": "",
+  "branch": "claude/builds-share-one-claude-login-write"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-14T16:47:48.036Z",
+   "kind": "prompt",
+   "text": "# Build: builds-share-one-claude-login-write ## Brett said (verbatim) > ## What to build Continue build \"Builds share one Claude login and write refreshed tokens back\" (builds-share-one-claude-login-write) [orchestrator] — Phase 1, model Opus. Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross-app protocols) is set to Fable and runs on Fable; the switch is recorded on the build. Never launch a step on a hi…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 190,
+    "output": 90664,
+    "cacheRead": 11395917,
+    "cacheWrite": 201007,
+    "thinking": 26026
+   },
+   "costUsd": 5.0981,
+   "costEstimated": false,
+   "seconds": 1243,
+   "tools": {
+    "Bash": 79,
+    "Grep": 8,
+    "Read": 7,
+    "Write": 3
+   },
+   "commands": 79,
+   "files": [
+    "/root/axf-builds/builds-share-one-claude-login-write/deploy/claude-shared-login.test.mjs",
+    "/root/axf-builds/builds-share-one-claude-login-write/deploy/claude-login-notify.mjs",
+    "/root/axf-builds/builds-share-one-claude-login-write/deploy/claude-login-notify.test.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "All six steps are done, committed, pushed and ticked. PR #674 is open and linked; the merge queue will land it. **What changed** - **s1 – shared login:** every build on a saved Claude account now uses that account's one config folder (`~/.claude-accounts/.shared/<account>`). Claude Code renews toke…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/builds-share-one-claude-login-write/deploy/claude-shared-login.test.mjs",
+  "/root/axf-builds/builds-share-one-claude-login-write/deploy/claude-login-notify.mjs",
+  "/root/axf-builds/builds-share-one-claude-login-write/deploy/claude-login-notify.test.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 190,
+  "output": 90664,
+  "cacheRead": 11395917,
+  "cacheWrite": 201007,
+  "thinking": 26026,
+  "costUsd": 5.0981,
+  "costEstimated": false,
+  "toolCalls": 97,
+  "commands": 79,
+  "filesTouched": 3,
+  "reportedUsd": 5.7013
+ },
+ "ingestedAt": "2026-11-14T17:08:32.039Z"
+}

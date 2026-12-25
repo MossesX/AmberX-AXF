@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-fdfeea71-bd9a-4355-8392-a1c2d6d5ed87",
+ "source": "claude-code",
+ "sessionId": "fdfeea71-bd9a-4355-8392-a1c2d6d5ed87",
+ "project": "other",
+ "title": "# Build: molly-gap-expenses-cors ## Brett said (verbatim) At: 2026-11-10T22:09:28.380Z > Standalone apps keep working u…",
+ "startedAt": "2026-11-16T16:48:28.922Z",
+ "endedAt": "2026-11-16T16:48:59.916Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/molly-gap-expenses-cors",
+  "repo": "",
+  "branch": "claude/molly-gap-expenses-cors"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-16T16:48:29.030Z",
+   "kind": "prompt",
+   "text": "# Build: molly-gap-expenses-cors ## Brett said (verbatim) At: 2026-11-10T22:09:28.380Z > Standalone apps keep working until Molly covers them; list gaps as pending builds. ## What to build Continue build \"Molly gap: Expenses allows Molly's origin on /api/expenses/v1/* (CORS with credentials) so native screens read the ledger\" (molly-gap-expenses-cors) — Phase 1, model Opus. What Brett asked for (build-origin@1, his words come first; a paraphrase never replaces them): Brett said (2026-11-10 22:09): \"Standalone apps keep working until Molly covers them; list gaps as pending builds.\" Model switc…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 8,
+    "output": 1233,
+    "cacheRead": 57021,
+    "cacheWrite": 12127,
+    "thinking": 81
+   },
+   "costUsd": 0.0967,
+   "costEstimated": false,
+   "seconds": 30,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:molly-gap-expenses-cors"
+   ],
+   "output": "s3 is done and ticked, so this phase is finished. Molly can now read the Expenses ledger API from its own site, signed in with the user's cookie. - **Tests:** I ran the Expenses API tests again and all 40 checks pass. The work was already committed and pushed on the branch. - **PR:** #701 is open: …"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:molly-gap-expenses-cors"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1233,
+  "cacheRead": 57021,
+  "cacheWrite": 12127,
+  "thinking": 81,
+  "costUsd": 0.0967,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1331
+ },
+ "ingestedAt": "2026-11-16T16:49:01.020Z"
+}

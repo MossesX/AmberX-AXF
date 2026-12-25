@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-cbb023ba-e1bc-42f1-9dc2-7d78f9f6cdf9",
+ "source": "claude-code",
+ "sessionId": "cbb023ba-e1bc-42f1-9dc2-7d78f9f6cdf9",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s8 Build ci-skip-gate (Pipeline 2.0), step s8 of 13. Model Fable…",
+ "startedAt": "2026-11-28T19:18:19.908Z",
+ "endedAt": "2026-11-28T19:18:54.701Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s8",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s8"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T19:18:19.994Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s8 Build ci-skip-gate (Pipeline 2.0), step s8 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s8 (already cut from main) · branch claude/ci-skip-gate--s8. ## Your step Re-pull main before a build continues. Add framework/cli/main-repull.mjs (new, with header comment): `check <build>` asks framework/cli/main-hold.mjs `repull-needed <build>` (parallel step; treat a missing module as not needed); `apply <build> [--worktree <dir>]` fetches origin, merges origin/main into the build's branch in…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 10,
+    "output": 1445,
+    "cacheRead": 83005,
+    "cacheWrite": 19129,
+    "thinking": 168
+   },
+   "costUsd": 0.3322,
+   "costEstimated": false,
+   "seconds": 32,
+   "tools": {
+    "Bash": 4
+   },
+   "commands": 4,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s8 was already finished by an earlier session on this branch; I verified it rather than redoing it, and made no new changes. - **State:** the two commits (`22f63e837`, `c5420bbfa`) cover all three files, and the branch is pushed — local and `origin/claude/ci-skip-gate--s8` are both at `c5420bb…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 10,
+  "output": 1445,
+  "cacheRead": 83005,
+  "cacheWrite": 19129,
+  "thinking": 168,
+  "costUsd": 0.3322,
+  "costEstimated": false,
+  "toolCalls": 4,
+  "commands": 4,
+  "filesTouched": 0,
+  "reportedUsd": 0.3805
+ },
+ "ingestedAt": "2026-11-28T19:18:55.633Z"
+}

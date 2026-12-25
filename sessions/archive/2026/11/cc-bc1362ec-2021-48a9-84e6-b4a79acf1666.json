@@ -1,0 +1,82 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-bc1362ec-2021-48a9-84e6-b4a79acf1666",
+ "source": "claude-code",
+ "sessionId": "bc1362ec-2021-48a9-84e6-b4a79acf1666",
+ "project": "amberx-axf",
+ "title": "# Build: land the Merge review build (Gizmo/Brett approved landing, Nov 11 2026, voice) Branch: claude/merge-review-one…",
+ "startedAt": "2026-11-12T04:54:26.413Z",
+ "endedAt": "2026-11-12T04:57:19.248Z",
+ "minutes": 3,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/land-merge-review",
+  "repo": "",
+  "branch": "claude/land-merge-review-2"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T04:54:26.866Z",
+   "kind": "prompt",
+   "text": "# Build: land the Merge review build (Gizmo/Brett approved landing, Nov 11 2026, voice) Branch: claude/merge-review-one-by-one-every-built-but-unmerged (folder /root/axf-builds/merge-review-one-by-one-every-built-but-unmerged). It adds plugins/build-orchestrator/merge-review*.mjs: every built-but-unmerged build checked against main, Brett answers merge / skip / rebuild one by one. Landing failed because that folder has uncommitted changes: _claude/builds sync files (discard them), plus real edits to apps/console-web/src/axf/core/build-hook.mjs and build-pipeline.mjs, and deleted apps/console-…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 32,
+    "output": 6563,
+    "cacheRead": 281689,
+    "cacheWrite": 18427,
+    "thinking": 857
+   },
+   "costUsd": 0.2798,
+   "costEstimated": false,
+   "seconds": 172,
+   "tools": {
+    "Bash": 15
+   },
+   "commands": 15,
+   "files": [],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Merge review is not on main yet. All the checks passed, but the main gate refused the push and GitHub's rate limit blocked opening the PR. - **Branch:** `claude/land-merge-review-2` is pushed. It's current main plus the merge-review commit plus a THREADS row. The merge went in cleanly, with no conf…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 32,
+  "output": 6563,
+  "cacheRead": 281689,
+  "cacheWrite": 18427,
+  "thinking": 857,
+  "costUsd": 0.2798,
+  "costEstimated": false,
+  "toolCalls": 15,
+  "commands": 15,
+  "filesTouched": 0,
+  "reportedUsd": 0.3351
+ },
+ "ingestedAt": "2026-11-12T04:57:19.561Z"
+}

@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-2357b938-04a9-4d93-9bd0-d3902f8f5ff3",
+ "source": "claude-code",
+ "sessionId": "2357b938-04a9-4d93-9bd0-d3902f8f5ff3",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s13 Build ci-skip-gate (Pipeline 2.0), step s13 of 13. Model Fab…",
+ "startedAt": "2026-11-28T20:02:37.146Z",
+ "endedAt": "2026-11-28T20:03:27.455Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s13",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s13"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T20:02:37.199Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s13 Build ci-skip-gate (Pipeline 2.0), step s13 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s13 (already cut from main) · branch claude/ci-skip-gate--s13. ## Your step Brett's rule (Nov 28 voice): CI never runs right after a build finishes. The lander's order is: build done -> wait its turn to land -> pull latest main into the branch right before merging -> run CI once -> merge. Remove any CI trigger that fires when a build or step finishes; CI runs only in the lander's pre-merge pass…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 1321,
+    "cacheRead": 50243,
+    "cacheWrite": 5181,
+    "thinking": 202
+   },
+   "costUsd": 0.1434,
+   "costEstimated": false,
+   "seconds": 44,
+   "tools": {
+    "Bash": 3
+   },
+   "commands": 3,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s13 was already finished by an earlier session; I confirmed it and changed nothing: commit `4882e4bfe` is pushed, with the branch level with origin, and the lander tests pass 105 of 105 on a re-run. - **Trigger removed:** the `pull_request` trigger in `.github/workflows/android.yml` is gone. C…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 1321,
+  "cacheRead": 50243,
+  "cacheWrite": 5181,
+  "thinking": 202,
+  "costUsd": 0.1434,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 3,
+  "filesTouched": 0,
+  "reportedUsd": 0.1458
+ },
+ "ingestedAt": "2026-11-28T20:03:27.907Z"
+}

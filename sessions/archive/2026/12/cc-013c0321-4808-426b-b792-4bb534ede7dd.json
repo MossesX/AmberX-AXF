@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-013c0321-4808-426b-b792-4bb534ede7dd",
+ "source": "claude-code",
+ "sessionId": "013c0321-4808-426b-b792-4bb534ede7dd",
+ "project": "other",
+ "title": "# Watchdog fix: dispatcher:pipeline2.mjs advance started claude -p --model claude-fable-5-2 --output-format json --max-…",
+ "startedAt": "2026-12-03T03:39:42.238Z",
+ "endedAt": "2026-12-03T03:44:53.969Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/watchdog-fix-dispatcher-pipeline2-mjs--s1",
+  "repo": "",
+  "branch": "claude/watchdog-fix-dispatcher-pipeline2-mjs--s1"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T03:39:42.282Z",
+   "kind": "prompt",
+   "text": "# Watchdog fix: dispatcher:pipeline2.mjs advance started claude -p --model claude-fable-5-2 --output-format json --max-turns 1 --tools --strict-mcp-config --settings {\"disableAl, which belongs to no open build: step s1 Build watchdog-fix-dispatcher-pipeline2-mjs (Pipeline 2.0), step s1 of 1. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/watchdog-fix-dispatcher-pipeline2-mjs--s1 (already cut from main) · branch claude/watchdog-fix-dispatcher-pipeline2-mjs--s1. ## Your step Root cause from the expected-state watchdog: dispatcher:pipeline2.mjs advance started proc…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 40,
+    "output": 27262,
+    "cacheRead": 1236493,
+    "cacheWrite": 88581,
+    "thinking": 9792
+   },
+   "costUsd": 2.7797,
+   "costEstimated": false,
+   "seconds": 311,
+   "tools": {
+    "Bash": 19
+   },
+   "commands": 19,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Fixed and pushed. The block is not cleared yet — that waits for the merge. **Root cause:** Pipeline 2.0 asked Fable to design a build's steps without naming the build. The one-shot `claude -p` then ran as a bare child of `pipeline2.mjs advance`, outside every tmux session. The watchdog judges a `cl…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 40,
+  "output": 27262,
+  "cacheRead": 1236493,
+  "cacheWrite": 88581,
+  "thinking": 9792,
+  "costUsd": 2.7797,
+  "costEstimated": false,
+  "toolCalls": 19,
+  "commands": 19,
+  "filesTouched": 0,
+  "reportedUsd": 2.7554
+ },
+ "ingestedAt": "2026-12-03T03:44:54.383Z"
+}

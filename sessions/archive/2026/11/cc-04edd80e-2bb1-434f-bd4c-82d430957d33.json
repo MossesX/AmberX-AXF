@@ -1,0 +1,79 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-04edd80e-2bb1-434f-bd4c-82d430957d33",
+ "source": "claude-code",
+ "sessionId": "04edd80e-2bb1-434f-bd4c-82d430957d33",
+ "project": "other",
+ "title": "# CI skip gate: when a build may land without CI: step s11 Build ci-skip-gate (Pipeline 2.0), step s11 of 13. Model Fab…",
+ "startedAt": "2026-11-28T19:33:26.481Z",
+ "endedAt": "2026-11-28T19:33:43.903Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/ci-skip-gate--s11",
+  "repo": "",
+  "branch": "claude/ci-skip-gate--s11"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-28T19:33:26.601Z",
+   "kind": "prompt",
+   "text": "# CI skip gate: when a build may land without CI: step s11 Build ci-skip-gate (Pipeline 2.0), step s11 of 13. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/ci-skip-gate--s11 (already cut from main) · branch claude/ci-skip-gate--s11. ## Your step Write Brett's three Nov 28 2026 rules into the Claude files, with his words quoted: (1) the CI skip gate (docs-only, last-step-only failure, decided case by case, fix forward with a Fable session if main goes red); (2) main has to pass CI before anything else gets built or merged, and after a CI skip nothing new builds …",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 6,
+    "output": 1124,
+    "cacheRead": 34328,
+    "cacheWrite": 10791,
+    "thinking": 103
+   },
+   "costUsd": 0.1997,
+   "costEstimated": false,
+   "seconds": 16,
+   "tools": {
+    "Bash": 2,
+    "Grep": 1
+   },
+   "commands": 2,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Step s11 is done: the three Nov 28 rules are committed (`36ffefc7e`) and pushed on `claude/ci-skip-gate--s11`, docs only, no PR opened. The commit was already there from an earlier run of this step; I checked it against the brief and changed nothing. - **`_claude/shared/rules/RULES.md`**: the three…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 6,
+  "output": 1124,
+  "cacheRead": 34328,
+  "cacheWrite": 10791,
+  "thinking": 103,
+  "costUsd": 0.1997,
+  "costEstimated": false,
+  "toolCalls": 3,
+  "commands": 2,
+  "filesTouched": 0,
+  "reportedUsd": 0.2245
+ },
+ "ingestedAt": "2026-11-28T19:33:44.634Z"
+}

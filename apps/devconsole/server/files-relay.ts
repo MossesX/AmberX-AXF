@@ -1,0 +1,103 @@
+/**
+ * The host's side of amberx-files@1: the way to the file service, and the one path a page sends and fetches bytes on.
+ *
+ *   httpTransport(url)        how the store asks the service: HTTP on the internal network (`AMBERX_FILES_URL`)
+ *   PUT /api/files/<access>?offset=N   one piece of an upload (the access came from `amberx.files.upload.begin`)
+ *   GET /api/files/<access>[?v=small|large]   a file, or a part of it (`Range`): a link that runs out
+ *
+ * The host keeps nothing: a piece goes straight through to the service and a file straight back, as streams. It lets
+ * in only a signed-in hub admin (the wall, like every other path) and takes a piece only from this site itself. The
+ * access is checked here to refuse early and again by the service, which is the one that holds the wall: the place
+ * of the bytes comes from the access, never from this path.
+ */
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Readable } from 'node:stream';
+import { FILES_CHUNK_BYTES, FILES_LINK_BASE, servicePath, type AmberxFiles, type FilesServiceResponse, type FilesTransport } from '../../../framework/core/amberx-files';
+import { callerOf, sameOrigin, type HostRequest } from './host';
+
+/** The store's way to the service over HTTP. `base` is the service's address on the internal network. */
+export function httpTransport(base: string, timeoutMs = 30_000): FilesTransport {
+  const root = base.replace(/\/+$/, '');
+  return async (req) => {
+    const query = req.query && Object.keys(req.query).length ? `?${new URLSearchParams(req.query).toString()}` : '';
+    const headers: Record<string, string> = {};
+    if (req.token) headers.authorization = `Bearer ${req.token}`;
+    if (req.range) headers.range = req.range;
+    let body: unknown;
+    if (req.json !== undefined) { headers['content-type'] = 'application/json'; body = JSON.stringify(req.json); }
+    else if (req.body instanceof Uint8Array) body = req.body;
+    else if (req.body) body = Readable.toWeb(Readable.from(req.body));
+    // a piece or a file may take as long as it takes; only getting an answer started is timed
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), timeoutMs);
+    let res: Response;
+    try {
+      res = await fetch(`${root}${req.path}${query}`, { method: req.method, headers, body: body as BodyInit | undefined, signal: req.body && !(req.body instanceof Uint8Array) ? undefined : stop.signal, ...(body && typeof body === 'object' && !(body instanceof Uint8Array) ? { duplex: 'half' } : {}) } as RequestInit);
+    } finally { clearTimeout(timer); }
+    const out: FilesServiceResponse = { status: res.status, headers: Object.fromEntries(res.headers.entries()) };
+    if ((res.headers.get('content-type') ?? '').startsWith('application/json')) { try { out.json = await res.json(); } catch { out.json = undefined; } }
+    else if (res.body) out.body = res.body as unknown as AsyncIterable<Uint8Array>;
+    return out;
+  };
+}
+
+const PASS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'content-disposition', 'x-content-type-options', 'content-security-policy', 'cross-origin-resource-policy', 'cache-control'];
+const say = (res: ServerResponse, status: number, code: string, message: string, more: Record<string, unknown> = {}) => {
+  const text = `${JSON.stringify({ $axf: 'amberx-files@1', ok: false, code, message, ...more })}\n`;
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-length': String(Buffer.byteLength(text)) });
+  res.end(text);
+};
+
+export interface FilesRelay { /** true when the request was a file's and was answered here */ handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> }
+
+export function createFilesRelay(o: { files: AmberxFiles; service: FilesTransport; env: (name: string) => string | undefined; now?: () => number }): FilesRelay {
+  const now = o.now ?? (() => Math.floor(Date.now() / 1000));
+  return {
+    async handle(req, res) {
+      const url = new URL(req.url ?? '/', 'http://host');
+      if (!url.pathname.startsWith(`${FILES_LINK_BASE}/`)) return false;
+      const method = String(req.method ?? 'GET').toUpperCase();
+      const headers: Record<string, string | undefined> = {};
+      for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(',') : v;
+      const asHost: HostRequest = { method, url: req.url ?? '/', headers };
+      const done = (status: number, code: string, message: string, more?: Record<string, unknown>) => { req.resume(); say(res, status, code, message, more); return true; };
+      const caller = callerOf(asHost, o.env, now());
+      if (!caller) return done(401, 'not_signed_in', 'Sign in on axHub: files are given only to a signed-in hub admin.');
+      if (caller.role !== 'admin') return done(403, 'not_allowed', 'Only a hub admin may use files here.');
+      const token = url.pathname.slice(FILES_LINK_BASE.length + 1);
+      const access = token.includes('/') ? null : await o.files.access(token);
+      if (!access || access.a === 'adm' || access.a === 'del') return done(403, 'refused', 'This link has run out, or is not a link to a file.');
+      const path = servicePath('files', access.o, access.f);
+      try {
+        if (method === 'PUT') {
+          if (access.a !== 'put') return done(403, 'refused', 'This link cannot upload.');
+          if (!sameOrigin(asHost)) return done(403, 'not_allowed', 'A piece of a file is taken only from this site itself.');
+          if (Number(headers['content-length'] ?? 0) > 2 * FILES_CHUNK_BYTES) return done(413, 'invalid', `A piece is ${FILES_CHUNK_BYTES} bytes at most.`);
+          const r = await o.service({ method: 'PUT', path, query: { offset: url.searchParams.get('offset') ?? '' }, token, body: req as AsyncIterable<Uint8Array> });
+          req.resume();
+          const text = `${JSON.stringify(r.json ?? { ok: false, code: 'failed', message: 'The file service did not answer.' })}\n`;
+          res.writeHead(r.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-length': String(Buffer.byteLength(text)) });
+          res.end(text);
+          return true;
+        }
+        if (method !== 'GET' && method !== 'HEAD') return done(405, 'invalid', 'A file is read with GET; a piece is sent with PUT.');
+        if (access.a !== 'get') return done(403, 'refused', 'This link cannot read.');
+        const v = url.searchParams.get('v');
+        const r = await o.service({ method: 'GET', path, token, ...(v ? { query: { v } } : {}), ...(headers.range ? { range: headers.range } : {}) });
+        if (r.json !== undefined && !r.body) return done(r.status, String(r.json?.code ?? 'failed'), String(r.json?.message ?? 'The file could not be read.'));
+        const out: Record<string, string> = {};
+        for (const h of PASS) if (r.headers[h] !== undefined) out[h] = r.headers[h]!;
+        res.writeHead(r.status, out);
+        if (method === 'HEAD' || !r.body) { res.end(); return true; }
+        const stream = Readable.from(r.body);
+        stream.on('error', () => res.destroy());
+        res.on('close', () => stream.destroy());
+        stream.pipe(res);
+        return true;
+      } catch {
+        if (res.headersSent) { res.destroy(); return true; }
+        return done(502, 'not_available', 'The file service did not answer. Try again in a moment.');
+      }
+    },
+  };
+}

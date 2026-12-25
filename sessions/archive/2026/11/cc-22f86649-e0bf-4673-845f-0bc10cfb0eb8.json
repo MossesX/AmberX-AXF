@@ -1,0 +1,110 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-22f86649-e0bf-4673-845f-0bc10cfb0eb8",
+ "source": "claude-code",
+ "sessionId": "22f86649-e0bf-4673-845f-0bc10cfb0eb8",
+ "project": "other",
+ "title": "Land PR 827 (fix launcher crash and duplicate steps). The branch claude/fix-launcher-crash-duplicate-steps-brief is fin…",
+ "startedAt": "2026-11-18T01:53:04.599Z",
+ "endedAt": "2026-11-18T09:06:49.031Z",
+ "minutes": 434,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/launcher-fix-land",
+  "repo": "",
+  "branch": "claude/launcher-fix-land"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-18T01:53:04.718Z",
+   "kind": "prompt",
+   "text": "Land PR 827 (fix launcher crash and duplicate steps). The branch claude/fix-launcher-crash-duplicate-steps-brief is finished but 279 commits behind main. Steps, without stopping: 1) git fetch origin and merge origin/main; resolve conflicts keeping this fix and main's code; take main's copy of _claude/builds tracking files. 2) Run the build's own checks plus node framework/cli/check-theme.mjs and check-controls.mjs; fix failures at the cause. 3) Push to claude/fix-launcher-crash-duplicate-steps-brief so PR 827 updates, watch CI to green fixing anything red, then merge PR 827 to main. Change no…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 478,
+    "output": 100815,
+    "cacheRead": 32971145,
+    "cacheWrite": 257890,
+    "thinking": 25636
+   },
+   "costUsd": 9.9015,
+   "costEstimated": false,
+   "seconds": 26020,
+   "tools": {
+    "Bash": 250,
+    "Read": 3,
+    "Edit": 1
+   },
+   "commands": 250,
+   "files": [
+    ".github/workflows/android.yml"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:land-merge-queue-first",
+    "orchestrator:ax-notes",
+    "orchestrator:feature-matrix",
+    "orchestrator:fix-apk-signing",
+    "plan:asset-conform",
+    "plan:help-mode",
+    "plan:directory",
+    "orch:kill-patches-pilot",
+    "queue:merge-queue",
+    "plan:readme-rule-every-build",
+    "orch:expenses-port",
+    "orchestrator:console-android-app-tabs"
+   ],
+   "output": "PR 827 is merged. CI was all green on the final head. **Merge commit: `cf08a0b8c20415b3ef20b3f118898b88df3ccfbb`** - **Merge with main:** git merged main in without conflicts each time, but main kept moving during the run, so I merged it about 9 times. The launcher fix is unchanged, and the `_claud…"
+  }
+ ],
+ "files": [
+  ".github/workflows/android.yml"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:land-merge-queue-first",
+  "orchestrator:ax-notes",
+  "orchestrator:feature-matrix",
+  "orchestrator:fix-apk-signing",
+  "plan:asset-conform",
+  "plan:help-mode",
+  "plan:directory",
+  "orch:kill-patches-pilot",
+  "queue:merge-queue",
+  "plan:readme-rule-every-build",
+  "orch:expenses-port",
+  "orchestrator:console-android-app-tabs"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 478,
+  "output": 100815,
+  "cacheRead": 32971145,
+  "cacheWrite": 257890,
+  "thinking": 25636,
+  "costUsd": 9.9015,
+  "costEstimated": false,
+  "toolCalls": 254,
+  "commands": 250,
+  "filesTouched": 1,
+  "reportedUsd": 10.6756
+ },
+ "ingestedAt": "2026-11-18T09:06:53.530Z"
+}

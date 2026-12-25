@@ -1,0 +1,93 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-48471363-1405-4b7d-82d8-f43933f7247c",
+ "source": "claude-code",
+ "sessionId": "48471363-1405-4b7d-82d8-f43933f7247c",
+ "project": "other",
+ "title": "# Build: full-api-control ## Brett said (verbatim) At: 2026-11-07T16:09:37.164Z > The API controls EVERYTHING in the co…",
+ "startedAt": "2026-11-29T23:26:21.077Z",
+ "endedAt": "2026-11-29T23:58:21.865Z",
+ "minutes": 32,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/full-api-control",
+  "repo": "",
+  "branch": "claude/full-api-control"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-29T23:26:21.172Z",
+   "kind": "prompt",
+   "text": "# Build: full-api-control ## Brett said (verbatim) At: 2026-11-07T16:09:37.164Z > The API controls EVERYTHING in the console. Rule: the API (control@1 / MCP / CLI / voice) must be able to do anything Brett can do by hand in the console and every plugin. Today it can't (e.g. it can open a terminal tab but can't type in it). ## Addendum 1 (Brett (console)) > A real, polished API Browser plugin in the console listing EVERY API path (control@1 targets/actions, REST routes, MCP tools, CLI commands, plugin reads/commands) from one generated registry. > - Multiple views: Grid (sort/filter/search), T…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 260,
+    "output": 61799,
+    "cacheRead": 17063068,
+    "cacheWrite": 196289,
+    "thinking": 10117
+   },
+   "costUsd": 5.6312,
+   "costEstimated": false,
+   "seconds": 1920,
+   "tools": {
+    "Bash": 127,
+    "Glob": 1,
+    "Write": 2,
+    "Read": 1
+   },
+   "commands": 127,
+   "files": [
+    "/root/axf-builds/full-api-control/framework/cli/api-registry.mjs",
+    "/root/axf-builds/full-api-control/_claude/builds/reports/full-api-control.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:full-api-control",
+    "orchestrator:full-api-control"
+   ],
+   "output": "I've relanded full-api-control as PR #1013. It isn't merged yet: the lander runs CI and merges when this build's turn comes. **What broke:** PR #393 was closed without merging on Nov 12 and its branch was deleted, so none of the Nov 7 work ever reached main. GitHub still had the commits, and I reco…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/full-api-control/framework/cli/api-registry.mjs",
+  "/root/axf-builds/full-api-control/_claude/builds/reports/full-api-control.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:full-api-control",
+  "orchestrator:full-api-control"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 260,
+  "output": 61799,
+  "cacheRead": 17063068,
+  "cacheWrite": 196289,
+  "thinking": 10117,
+  "costUsd": 5.6312,
+  "costEstimated": false,
+  "toolCalls": 131,
+  "commands": 127,
+  "filesTouched": 2,
+  "reportedUsd": 6.2199
+ },
+ "ingestedAt": "2026-11-29T23:58:22.204Z"
+}

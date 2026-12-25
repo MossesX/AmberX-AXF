@@ -1,0 +1,99 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-113eb281-446a-4875-8a0d-ac178de889ad",
+ "source": "claude-code",
+ "sessionId": "113eb281-446a-4875-8a0d-ac178de889ad",
+ "project": "axhub",
+ "title": "# Fix: owner-only check + dead Build Manager start button Brett (the owner) is signed in to the Dev Console as **admin*…",
+ "startedAt": "2026-11-08T02:34:18.119Z",
+ "endedAt": "2026-11-08T02:49:08.995Z",
+ "minutes": 15,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.319",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/fix-owner-check-start-btn",
+  "repo": "",
+  "branch": "claude/fix-owner-check-start-btn"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-08T02:34:21.776Z",
+   "kind": "prompt",
+   "text": "# Fix: owner-only check + dead Build Manager start button Brett (the owner) is signed in to the Dev Console as **admin**, the only account. In Settings → Plugins → Claude he could raise **Max parallel builds** (owner 'raise'), but **Launch builds without asking** (`builds.launchWithoutAsking`, owner-only) says owner only and will not toggle. ## Do 1. Find the owner check for Claude settings (claude-settings@1, axHub store /projects/_shared/_data/claude/settings.json and the console UI that writes it). Work out why the raise check on `builds.maxParallel` passes for the admin login while the ow…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 198,
+    "output": 37375,
+    "cacheRead": 12870176,
+    "cacheWrite": 170047,
+    "thinking": 11508
+   },
+   "costUsd": 4.1725,
+   "costEstimated": false,
+   "seconds": 887,
+   "tools": {
+    "Bash": 97,
+    "Edit": 4
+   },
+   "commands": 97,
+   "files": [
+    "/root/axf-builds/fix-owner-check-start-btn/apps/console-web/plugins/token-control/server/__init__.py",
+    "/root/axf-builds/fix-owner-check-start-btn/apps/console-web/plugins/build-manager/web/ui.tsx",
+    "/root/axf-builds/fix-owner-check-start-btn/apps/console-web/plugins/build-manager/test.py"
+   ],
+   "changeIds": [
+    "chg-20261108-8243b94974"
+   ],
+   "features": [
+    "pending:fix-owner-check-start-btn",
+    "pending:claude-settings",
+    "orch:claude-settings"
+   ],
+   "output": "Both fixes are committed on `claude/fix-owner-check-start-btn` (`59f9ed44c`). Nothing's pushed and there's no PR, like you asked. The tests pass, but I haven't checked either fix on the live console because it isn't deployed yet. **Owner-only settings** - **Why it broke:** your browser sends the sa…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/fix-owner-check-start-btn/apps/console-web/plugins/token-control/server/__init__.py",
+  "/root/axf-builds/fix-owner-check-start-btn/apps/console-web/plugins/build-manager/web/ui.tsx",
+  "/root/axf-builds/fix-owner-check-start-btn/apps/console-web/plugins/build-manager/test.py"
+ ],
+ "changeIds": [
+  "chg-20261108-8243b94974"
+ ],
+ "features": [
+  "pending:fix-owner-check-start-btn",
+  "pending:claude-settings",
+  "orch:claude-settings"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 198,
+  "output": 37375,
+  "cacheRead": 12870176,
+  "cacheWrite": 170047,
+  "thinking": 11508,
+  "costUsd": 4.1725,
+  "costEstimated": false,
+  "toolCalls": 101,
+  "commands": 97,
+  "filesTouched": 3,
+  "reportedUsd": 4.6827
+ },
+ "ingestedAt": "2026-11-08T02:49:09.417Z"
+}

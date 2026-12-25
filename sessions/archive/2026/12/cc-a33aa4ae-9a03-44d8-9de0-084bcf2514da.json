@@ -1,0 +1,78 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-a33aa4ae-9a03-44d8-9de0-084bcf2514da",
+ "source": "claude-code",
+ "sessionId": "a33aa4ae-9a03-44d8-9de0-084bcf2514da",
+ "project": "amberx-axf",
+ "title": "You are the overnight check-in session for Brett's AmberX-AXF pipeline on this VPS (repo /opt/axf, GitHub MossesX/Amber…",
+ "startedAt": "2026-12-03T22:25:48.704Z",
+ "endedAt": "2026-12-03T22:26:21.305Z",
+ "minutes": 1,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/opt/axf",
+  "repo": "",
+  "branch": "main"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-03T22:25:48.752Z",
+   "kind": "prompt",
+   "text": "You are the overnight check-in session for Brett's AmberX-AXF pipeline on this VPS (repo /opt/axf, GitHub MossesX/AmberX-AXF). A systemd timer starts you on its interval (every 30 minutes unless the setting says otherwise). Nobody is watching: never ask questions, act. First read the memory file at the end of this brief. Do the open tasks, check the state, then UPDATE the memory file (/root/hub/data/amberx-axf/claude-loop/memory.md): rewrite the \"## Now\" section with what is true now (Eastern times), tick or add tasks, and append one dated line to \"## Log\" (keep the log to the last 40 lines).…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 3004,
+    "cacheRead": 143468,
+    "cacheWrite": 41973,
+    "thinking": 219
+   },
+   "costUsd": 0.7108,
+   "costEstimated": false,
+   "seconds": 32,
+   "tools": {
+    "Bash": 5
+   },
+   "commands": 5,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Check-in done, 5:30 PM ET Dec 3: nothing has changed since 3:30 PM and nothing is building. - **Wizard build:** B-3511 `android-app-wizard-plugin-build--tzxu` is still Archived at 8 of 40. No BRETT ORDER names it, so I left it stopped and did not unarchive or queue anything. - **ORDER 5:** `axhub-p…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 8,
+  "output": 3004,
+  "cacheRead": 143468,
+  "cacheWrite": 41973,
+  "thinking": 219,
+  "costUsd": 0.7108,
+  "costEstimated": false,
+  "toolCalls": 5,
+  "commands": 5,
+  "filesTouched": 0,
+  "reportedUsd": 0.8205
+ },
+ "ingestedAt": "2026-12-03T22:26:21.666Z"
+}

@@ -1,0 +1,76 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-9a3eaa19-0299-4a5e-afdb-973f5d54dbca",
+ "source": "claude-code",
+ "sessionId": "9a3eaa19-0299-4a5e-afdb-973f5d54dbca",
+ "project": "other",
+ "title": "Reply with exactly: OK",
+ "startedAt": "2026-11-12T20:43:36.642Z",
+ "endedAt": "2026-11-12T20:43:38.048Z",
+ "minutes": 0,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.322",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/tmp",
+  "repo": "",
+  "branch": ""
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-12T20:43:36.731Z",
+   "kind": "prompt",
+   "text": "Reply with exactly: OK",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 2,
+    "output": 4,
+    "cacheRead": 1901,
+    "cacheWrite": 1235,
+    "thinking": 0
+   },
+   "costUsd": 0.0066,
+   "costEstimated": false,
+   "seconds": 1,
+   "tools": {},
+   "commands": 0,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "OK"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 2,
+  "output": 4,
+  "cacheRead": 1901,
+  "cacheWrite": 1235,
+  "thinking": 0,
+  "costUsd": 0.0066,
+  "costEstimated": false,
+  "toolCalls": 0,
+  "commands": 0,
+  "filesTouched": 0,
+  "reportedUsd": 0.0103
+ },
+ "ingestedAt": "2026-11-12T20:43:38.306Z"
+}

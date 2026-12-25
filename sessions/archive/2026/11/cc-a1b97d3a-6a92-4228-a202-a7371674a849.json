@@ -1,0 +1,92 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-a1b97d3a-6a92-4228-a202-a7371674a849",
+ "source": "claude-code",
+ "sessionId": "a1b97d3a-6a92-4228-a202-a7371674a849",
+ "project": "other",
+ "title": "# Build: expected-state-watchdog-vps-only-what ## Brett said (verbatim) > ## What to build Continue build \"Expected-sta…",
+ "startedAt": "2026-11-30T04:31:14.273Z",
+ "endedAt": "2026-11-30T04:41:31.313Z",
+ "minutes": 10,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "ssh/mosh + tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/expected-state-watchdog-vps-only-what",
+  "repo": "",
+  "branch": "claude/expected-state-watchdog-vps-only-what"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-30T04:31:14.343Z",
+   "kind": "prompt",
+   "text": "# Build: expected-state-watchdog-vps-only-what ## Brett said (verbatim) > ## What to build Continue build \"Expected-state watchdog on the VPS: only what Brett approved may run\" (expected-state-watchdog-vps-only-what) [Pipeline] — Phase 2, model Opus. This phase downgrades Fable → Opus: fine, no approval needed (it is recorded when you tick its first step). Model switches: a downgrade (e.g. Fable → Opus) is fine. Fable upgrades need no approval right now (Brett, Nov 4 2026: \"If it needs Fable, set it to be Fable\"): a step that needs Fable (schemas, asset types, contracts, engines/kernel, cross…",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 114,
+    "output": 51543,
+    "cacheRead": 4643920,
+    "cacheWrite": 122893,
+    "thinking": 9329
+   },
+   "costUsd": 2.575,
+   "costEstimated": false,
+   "seconds": 616,
+   "tools": {
+    "Bash": 51,
+    "Write": 4,
+    "Edit": 4
+   },
+   "commands": 51,
+   "files": [
+    "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/watchdog-core.mjs",
+    "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/watchdog.mjs",
+    "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/install.sh",
+    "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/claude-headless.sh",
+    "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/watchdog.test.mjs"
+   ],
+   "changeIds": [],
+   "features": [],
+   "output": "s2 is done. The watchdog is installed on the VPS, but it's in dry-run mode: it reports what it would stop and doesn't stop anything yet. Committed and pushed as `fefa630b7` on PR #1035, step ticked. That was this phase's last step, so I've stopped here. **Dry run against the real file:** - The Pipe…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/watchdog-core.mjs",
+  "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/watchdog.mjs",
+  "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/install.sh",
+  "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/claude-headless.sh",
+  "/root/axf-builds/expected-state-watchdog-vps-only-what/deploy/expected-state/watchdog.test.mjs"
+ ],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 114,
+  "output": 51543,
+  "cacheRead": 4643920,
+  "cacheWrite": 122893,
+  "thinking": 9329,
+  "costUsd": 2.575,
+  "costEstimated": false,
+  "toolCalls": 59,
+  "commands": 51,
+  "filesTouched": 5,
+  "reportedUsd": 2.9432
+ },
+ "ingestedAt": "2026-11-30T04:41:31.660Z"
+}

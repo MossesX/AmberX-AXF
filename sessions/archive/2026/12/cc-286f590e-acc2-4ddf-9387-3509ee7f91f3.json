@@ -1,0 +1,95 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-286f590e-acc2-4ddf-9387-3509ee7f91f3",
+ "source": "claude-code",
+ "sessionId": "286f590e-acc2-4ddf-9387-3509ee7f91f3",
+ "project": "other",
+ "title": "# Plans must collapse to one line, and show their steps as steps: step s5 Build plans-must-collapse-to-one-line-show (P…",
+ "startedAt": "2026-12-04T01:26:12.980Z",
+ "endedAt": "2026-12-04T01:38:27.126Z",
+ "minutes": 12,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/plans-must-collapse-to-one-line-show--s5",
+  "repo": "",
+  "branch": "claude/plans-must-collapse-to-one-line-show--s5"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-opus-5-5"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-04T01:26:13.097Z",
+   "kind": "prompt",
+   "text": "# Plans must collapse to one line, and show their steps as steps: step s5 Build plans-must-collapse-to-one-line-show (Pipeline 2.0), step s5 of 5. Model Opus. You run headless; nobody is watching. Worktree: /root/axf-builds/plans-must-collapse-to-one-line-show--s5 (already cut from main) · branch claude/plans-must-collapse-to-one-line-show--s5. ## Your step Check and report. Add a new browser test apps/console-web/plugins/plan-studio-2/test/collapse-one-line.test.mjs (Playwright against the built console, hub data mocked) that seeds a landed plan with a build panel and no planning steps plus …",
+   "model": "claude-opus-5-5",
+   "tokens": {
+    "input": 114,
+    "output": 39926,
+    "cacheRead": 4327722,
+    "cacheWrite": 121864,
+    "thinking": 12256
+   },
+   "costUsd": 2.2734,
+   "costEstimated": false,
+   "seconds": 733,
+   "tools": {
+    "Bash": 53,
+    "Write": 2,
+    "Read": 1,
+    "Edit": 3
+   },
+   "commands": 53,
+   "files": [
+    "/root/axf-builds/plans-must-collapse-to-one-line-show--s5/apps/console-web/plugins/plan-studio-2/test/collapse-one-line.test.mjs",
+    "/root/axf-builds/plans-must-collapse-to-one-line-show--s5/.github/workflows/android.yml",
+    "/root/axf-builds/plans-must-collapse-to-one-line-show--s5/_claude/builds/reports/plans-must-collapse-to-one-line-show.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:plan-studio",
+    "plan:plan-studio"
+   ],
+   "output": "The new phone test is written, wired into CI and pushed, but it doesn't pass yet. Even with all four sibling steps merged, 3 of its 23 checks still fail. **What's still broken:** when a sent or landed plan is folded, its build panel header still shows under the row (about 40 px: build number, Lande…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/plans-must-collapse-to-one-line-show--s5/apps/console-web/plugins/plan-studio-2/test/collapse-one-line.test.mjs",
+  "/root/axf-builds/plans-must-collapse-to-one-line-show--s5/.github/workflows/android.yml",
+  "/root/axf-builds/plans-must-collapse-to-one-line-show--s5/_claude/builds/reports/plans-must-collapse-to-one-line-show.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:plan-studio",
+  "plan:plan-studio"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 114,
+  "output": 39926,
+  "cacheRead": 4327722,
+  "cacheWrite": 121864,
+  "thinking": 12256,
+  "costUsd": 2.2734,
+  "costEstimated": false,
+  "toolCalls": 59,
+  "commands": 53,
+  "filesTouched": 3,
+  "reportedUsd": 2.6394
+ },
+ "ingestedAt": "2026-12-04T01:38:27.529Z"
+}

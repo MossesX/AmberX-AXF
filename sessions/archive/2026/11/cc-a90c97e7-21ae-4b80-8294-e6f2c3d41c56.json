@@ -1,0 +1,128 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-a90c97e7-21ae-4b80-8294-e6f2c3d41c56",
+ "source": "claude-code",
+ "sessionId": "a90c97e7-21ae-4b80-8294-e6f2c3d41c56",
+ "project": "other",
+ "title": "# Fix: refreshing the console jumps back instead of staying put: step s12 Build fix-refreshing-console-jumps-back (Pipe…",
+ "startedAt": "2026-11-24T14:01:36.591Z",
+ "endedAt": "2026-11-24T14:36:10.865Z",
+ "minutes": 35,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-147-generic",
+  "cwd": "/root/axf-builds/fix-refreshing-console-jumps-back--s12",
+  "repo": "",
+  "branch": "claude/fix-refreshing-console-jumps-back--s12"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-11-24T14:01:36.679Z",
+   "kind": "prompt",
+   "text": "# Fix: refreshing the console jumps back instead of staying put: step s12 Build fix-refreshing-console-jumps-back (Pipeline 2.0), step s12 of 12. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/fix-refreshing-console-jumps-back--s12 (already cut from main) · branch claude/fix-refreshing-console-jumps-back--s12. ## Your step Land this build (watchdog, attempt 1: fresh-session). It stood still with its PR open (landing for 4 days: PR #825 is still open and nothing moved it). Start from `git status`, `git log origin/main..HEAD` and the tail of the last run log; do n…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 42,
+    "output": 6727,
+    "cacheRead": 666113,
+    "cacheWrite": 42542,
+    "thinking": 1696
+   },
+   "costUsd": 1.0351,
+   "costEstimated": false,
+   "seconds": 1005,
+   "tools": {
+    "Bash": 20
+   },
+   "commands": 20,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "CI scope passed; the three full jobs are still queued or running. Waiting on the background watcher."
+  },
+  {
+   "i": 2,
+   "at": "2026-11-24T14:28:15.931Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>bnhthoscu</task-id> <tool-use-id>toolu_01N9tSNqENiFBc5m13NLgDqo</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-fix-refreshing-console-jumps-back--s12/a90c97e7-21ae-4b80-8294-e6f2c3d41c56/tasks/bnhthoscu.output</output-file> <status>killed</status> <summary>Background command \"Wait for PR 825 CI checks to finish\" was stopped after reaching its background time limit</summary> <note>If the work in progress still needs it, start it again with `run_in_background` and a longer `timeout`. If it already had the longest `timeout` allowed, do not restart it. Eith…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 8,
+    "output": 401,
+    "cacheRead": 151636,
+    "cacheWrite": 1152,
+    "thinking": 0
+   },
+   "costUsd": 0.0725,
+   "costEstimated": false,
+   "seconds": 7,
+   "tools": {
+    "Bash": 2
+   },
+   "commands": 2,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "Gradle and CI scope are green; the Node sweep and Web Console jobs are still running. Watching them."
+  },
+  {
+   "i": 3,
+   "at": "2026-11-24T14:36:01.147Z",
+   "kind": "task-notification",
+   "text": "<task-notification> <task-id>b5lxmhaei</task-id> <tool-use-id>toolu_01Eh1EUgUUHMzuYdBLPiajBk</tool-use-id> <output-file>/tmp/claude-0/-root-axf-builds-fix-refreshing-console-jumps-back--s12/a90c97e7-21ae-4b80-8294-e6f2c3d41c56/tasks/b5lxmhaei.output</output-file> <status>completed</status> <summary>Background command \"Wait for the remaining two CI jobs\" completed (exit code 0)</summary> </task-notification>",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 6,
+    "output": 676,
+    "cacheRead": 102946,
+    "cacheWrite": 725,
+    "thinking": 0
+   },
+   "costUsd": 0.0687,
+   "costEstimated": false,
+   "seconds": 9,
+   "tools": {
+    "Bash": 1
+   },
+   "commands": 1,
+   "files": [],
+   "changeIds": [],
+   "features": [],
+   "output": "PR #825 is green and mergeable again: main is merged into `claude/fix-refreshing-console-jumps-back` (commit `8057ff647`) and every CI job passed. It's ready for the lander; I did not merge it. - **Why it stalled:** the branch was 2,090 commits behind main and clashed in 44 files, nearly all of the…"
+  }
+ ],
+ "files": [],
+ "changeIds": [],
+ "features": [],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 3,
+  "input": 56,
+  "output": 7804,
+  "cacheRead": 920695,
+  "cacheWrite": 44419,
+  "thinking": 1696,
+  "costUsd": 1.1763,
+  "costEstimated": false,
+  "toolCalls": 23,
+  "commands": 23,
+  "filesTouched": 0,
+  "reportedUsd": 1.2075
+ },
+ "ingestedAt": "2026-11-24T14:36:11.252Z"
+}

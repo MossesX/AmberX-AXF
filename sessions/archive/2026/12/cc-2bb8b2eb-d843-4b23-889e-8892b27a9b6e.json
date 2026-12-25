@@ -1,0 +1,91 @@
+{
+ "$axf": "session-archive@1",
+ "id": "cc-2bb8b2eb-d843-4b23-889e-8892b27a9b6e",
+ "source": "claude-code",
+ "sessionId": "2bb8b2eb-d843-4b23-889e-8892b27a9b6e",
+ "project": "other",
+ "title": "# Pipeline 2 only: the old dispatcher can no longer launch a build: step s4 Build pipeline-2-only-old-dispatcher-can-no…",
+ "startedAt": "2026-12-02T06:32:11.930Z",
+ "endedAt": "2026-12-02T06:36:48.925Z",
+ "minutes": 5,
+ "system": {
+  "host": "srv1837178",
+  "container": "",
+  "app": "Claude Code (headless)",
+  "appVersion": "2.1.326",
+  "entrypoint": "sdk-cli",
+  "surface": "headless",
+  "device": "server",
+  "via": "tmux",
+  "os": "linux 6.8.0-151-generic",
+  "cwd": "/root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s4",
+  "repo": "",
+  "branch": "claude/pipeline-2-only-old-dispatcher-can-no--s4"
+ },
+ "user": "Brett (root)",
+ "models": [
+  "claude-fable-5-2"
+ ],
+ "prompts": [
+  {
+   "i": 1,
+   "at": "2026-12-02T06:32:12.006Z",
+   "kind": "prompt",
+   "text": "# Pipeline 2 only: the old dispatcher can no longer launch a build: step s4 Build pipeline-2-only-old-dispatcher-can-no (Pipeline 2.0), step s4 of 4. Model Fable. You run headless; nobody is watching. Worktree: /root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s4 (already cut from main) · branch claude/pipeline-2-only-old-dispatcher-can-no--s4. ## Your step Tests and report. Add a new test file apps/console-web/plugins/build-orchestrator/tests/pipeline-2-only.test.mjs (follow the plugin's existing test location and runner if they differ) that proves the following contract, which the pip…",
+   "model": "claude-fable-5-2",
+   "tokens": {
+    "input": 30,
+    "output": 26640,
+    "cacheRead": 760035,
+    "cacheWrite": 91876,
+    "thinking": 8218
+   },
+   "costUsd": 2.6706,
+   "costEstimated": false,
+   "seconds": 276,
+   "tools": {
+    "Bash": 14,
+    "Write": 3
+   },
+   "commands": 14,
+   "files": [
+    "/root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s4/apps/console-web/plugins/build-orchestrator/test/pipeline-2-only.gates.mjs",
+    "/root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s4/apps/console-web/plugins/build-orchestrator/test/pipeline-2-only.test.mjs",
+    "/root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s4/_claude/builds/reports/pipeline-2-only-old-dispatcher-can-no.md"
+   ],
+   "changeIds": [],
+   "features": [
+    "pending:build-orchestrator"
+   ],
+   "output": "Step s4 is committed, pushed and ticked. The contract test fails here as expected (13 of 29 checks pass), because the `pipeline.mjs` change is in another worktree and wasn't merged when I ran it. The test has not been run against the merged code; that run is still owed. - **Test location:** the plu…"
+  }
+ ],
+ "files": [
+  "/root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s4/apps/console-web/plugins/build-orchestrator/test/pipeline-2-only.gates.mjs",
+  "/root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s4/apps/console-web/plugins/build-orchestrator/test/pipeline-2-only.test.mjs",
+  "/root/axf-builds/pipeline-2-only-old-dispatcher-can-no--s4/_claude/builds/reports/pipeline-2-only-old-dispatcher-can-no.md"
+ ],
+ "changeIds": [],
+ "features": [
+  "pending:build-orchestrator"
+ ],
+ "subagents": 0,
+ "costSource": "transcript",
+ "notes": [],
+ "totals": {
+  "prompts": 1,
+  "turns": 1,
+  "input": 30,
+  "output": 26640,
+  "cacheRead": 760035,
+  "cacheWrite": 91876,
+  "thinking": 8218,
+  "costUsd": 2.6706,
+  "costEstimated": false,
+  "toolCalls": 17,
+  "commands": 14,
+  "filesTouched": 3,
+  "reportedUsd": 2.6879
+ },
+ "ingestedAt": "2026-12-02T06:36:49.324Z"
+}
