@@ -243,7 +243,7 @@ const fetchDoor = async (url: string, init: any = {}) => {
   served.push(url);
   const u = new URL(url);
   const auth = String(init.headers?.authorization ?? '');
-  const res = await api.handle({ method: init.method ?? 'GET', path: u.pathname.slice('/framework/rules'.length) || '/', query: Object.fromEntries(u.searchParams), body: init.body ? JSON.parse(init.body) : undefined,
+  const res = await api.handle({ method: init.method ?? 'GET', path: u.pathname.slice('/framework/rules'.length) || '/', query: Object.fromEntries(u.searchParams as any), body: init.body ? JSON.parse(init.body) : undefined,
     caller: auth === 'Bearer brett' ? BRETT : null });
   return { ok: res.status < 400, status: res.status, json: async () => res.body };
 };
