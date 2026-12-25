@@ -106,7 +106,7 @@ async function main() {
 
   const list = await run('open');
   const fwCount = list.rows.filter((r: any) => r.owner === 'framework').length;
-  check('open answers the screen: the one line, the numbers, the rows, the filters\' counts, the views', list.ok && list.screen === 'rules' && list.source === 'store' && list.rows.length === list.total && fwCount === 26 && list.summary.line === list.said
+  check('open answers the screen: the one line, the numbers, the rows, the filters\' counts, the views', list.ok && list.screen === 'rules' && list.source === 'store' && list.rows.length === list.total && fwCount === 27 && list.summary.line === list.said
     && list.numbers.length === 5 && list.numbers.find((n: any) => n.id === 'on').count === list.rows.filter((r: any) => r.state === 'on').length && list.counts.checked.words > 0 && list.views.some((v: any) => v.id === 'broken') && list.rowHeight === 'compact' && list.undo === null, list.said);
   check('a row says its number, name, what it applies to, its state in a word, checked or words only', list.rows.every((r: any) => r.number > 0 && r.title && r.applies && ['On', 'Watch', 'Off'].includes(r.stateLabel) && ['Checked', 'Words only'].includes(r.checkedLabel)));
   check('every number of the top line opens the list behind it', (await Promise.all(list.numbers.map(async (n: any) => (await run('open', n.filter)).shown === n.count))).every(Boolean));

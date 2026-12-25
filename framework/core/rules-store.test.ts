@@ -57,6 +57,10 @@ const BROUGHT: Array<[string, string, string]> = [
   ['r-0db70d6e', 'on', '24263841'],
 ];
 
+/** The framework rules added after the old table was brought over, in order (they were never in the old table). */
+const ADDED = ['settings-page-from-the-list'];
+const FW = BROUGHT.length + ADDED.length;
+
 async function main() {
 const { readFileSync } = await node('fs');
 const { fileURLToPath } = await node('url');
@@ -82,10 +86,10 @@ const READER: RulesBy = { name: 'a session' };
 /* ------------------------------------------------------------------ the shipped defaults */
 
 const fw = sliceRules(defaults, { owner: 'framework', kind: 'rule', state: 'any' });
-check('the framework list is the 26 rules of the old table', fw.length === BROUGHT.length, fw.length);
-check('same ids, in the same order', eq(fw.map((r) => r.id), BROUGHT.map((b) => b[0])), fw.map((r) => r.id));
-check('same on / off', eq(fw.map((r) => r.state), BROUGHT.map((b) => b[1])));
-const moved = fw.filter((r, i) => hash(`${r.title}\n${r.text}`) !== BROUGHT[i]![2]).map((r) => r.id);
+check('the framework list is the 26 rules of the old table, then the rules added since', fw.length === BROUGHT.length + ADDED.length, fw.length);
+check('same ids, in the same order', eq(fw.map((r) => r.id), [...BROUGHT.map((b) => b[0]), ...ADDED]), fw.map((r) => r.id));
+check('same on / off', eq(fw.slice(0, BROUGHT.length).map((r) => r.state), BROUGHT.map((b) => b[1])) && fw.slice(BROUGHT.length).every((r) => r.state === 'on'));
+const moved = fw.slice(0, BROUGHT.length).filter((r, i) => hash(`${r.title}\n${r.text}`) !== BROUGHT[i]![2]).map((r) => r.id);
 check('same words (title and text)', !moved.length, moved);
 check('the order is 1, 2, 3… in every owner', [...new Set(defaults.map((r) => r.owner))].every((o) => eq(defaults.filter((r) => r.owner === o).map((r) => r.order), defaults.filter((r) => r.owner === o).map((_, i) => i + 1))));
 check('every owner the step names has rows', RULE_OWNERS.every((o) => defaults.some((r) => r.owner === o)));
@@ -108,12 +112,12 @@ for (const q of [{}, { owner: 'framework' }, { owner: 'pipeline', kind: 'gate' }
 }
 check('a UI build gets the rules for everything and for screens, not the plugin-only ones', sliceRules(defaults, { owner: 'framework', appliesTo: 'ui' }).some((r) => r.id === 'token-driven-styling')
   && sliceRules(defaults, { owner: 'framework', appliesTo: 'ui' }).some((r) => r.appliesTo.includes('all')) && !sliceRules(defaults, { owner: 'framework', appliesTo: 'ui' }).some((r) => r.id === 'plugins-live-in-their-own-folder'));
-check('the brief numbers the rules that are on', rulesBrief(fw).includes('\n1. Framework engines only: ') && rulesBrief(fw).includes('\n26. One thing at a time, locked down before the next: ') && !rulesBrief(fw).includes('\n27. ') && rulesBrief([]) === '');
+check('the brief numbers the rules that are on', rulesBrief(fw).includes('\n1. Framework engines only: ') && rulesBrief(fw).includes('\n26. One thing at a time, locked down before the next: ') && rulesBrief(fw).includes('\n27. Every app and plugin has a full settings page, built by the framework from its settings list: ') && !rulesBrief(fw).includes(`\n${FW + 1}. `) && rulesBrief([]) === '');
 
 // the compare the bring-over runs
 const asOld = (r: RuleRow): OldRule => ({ id: r.id, title: r.title, text: r.text, why: r.why, appliesTo: r.appliesTo, on: r.state === 'on', checks: r.checks });
 const cmp0 = compareOldRules(fw.map(asOld), defaults);
-check('the old rows compare clean', cmp0.same.length === 26 && !cmp0.different.length && !cmp0.missing.length, cmp0.different);
+check('the old rows compare clean', cmp0.same.length === FW && !cmp0.different.length && !cmp0.missing.length, cmp0.different);
 const cmp1 = compareOldRules([{ ...asOld(fw[1]!), text: 'other words' }, asOld(fw[0]!), { ...asOld(fw[2]!), id: 'r-unknown' }], defaults);
 check('a changed text, a moved rule and a missing one are each named', cmp1.different.some((d) => d.id === fw[1]!.id && d.field === 'text') && cmp1.different.some((d) => d.field === 'order') && eq(cmp1.missing, ['r-unknown']), cmp1);
 
@@ -129,7 +133,7 @@ const now = () => new Date((clock += 1000));
 const store = createRulesStore({ db, defaults, now, cacheMs: 0 });
 
 const before = await store.slice({ owner: 'framework' });
-check('nothing saved yet: the shipped defaults are in force', before.source === 'defaults' && before.rules.length === 26 && !!before.reason, before.reason);
+check('nothing saved yet: the shipped defaults are in force', before.source === 'defaults' && before.rules.length === FW && !!before.reason, before.reason);
 const seeded = await store.seed();
 check('seeding brings every default in', seeded.added.length === defaults.length && !seeded.updated.length && !seeded.kept.length, seeded);
 const again = await store.seed();
@@ -214,8 +218,8 @@ const bare = createRulesStore({ db: createAmberxDb({ sql: standInWalls(standInDa
 await bare.seed();
 check('only Brett brings the old rules over', await codeOf(() => bare.bringOver(READER, fw.map(asOld), 'the old table')) === 'refused');
 const over = await bare.bringOver(BRETT, fw.map(asOld), 'the old table');
-check('brought over: his rows added, all 26 the same, in the old order', over.added.length === 18 && over.same.length === 26 && !over.different.length && !over.missing.length
-  && eq((await bare.slice({ owner: 'framework', state: 'any' })).rules.map((r) => r.id), BROUGHT.map((b) => b[0])), over.different);
+check('brought over: his rows added, all of them the same, in the old order', over.added.length === FW - 8 && over.same.length === FW && !over.different.length && !over.missing.length
+  && eq((await bare.slice({ owner: 'framework', state: 'any' })).rules.map((r) => r.id), [...BROUGHT.map((b) => b[0]), ...ADDED]), over.different);
 check('bringing over again adds nothing', (await bare.bringOver(BRETT, fw.map(asOld), 'the old table')).added.length === 0);
 
 /* ------------------------------------------------------------------ the door */
@@ -258,17 +262,17 @@ const c2 = await client.changed({ owner: 'splitter' }, c1.version);
 check('Brett\'s change reaches the reader as a new version', c2 !== null && c2.version !== c1.version && c2.rules.find((r) => r.id === 'splitter-model-picks')?.state === 'watch');
 const dead = createRulesClient({ url: 'https://hub.test/framework/rules', fetch: async () => { throw new Error('no route to host'); }, defaults });
 const c3 = await dead.slice({ owner: 'framework' });
-check('the door unreachable: the shipped defaults, never no rules', c3.source === 'defaults' && c3.rules.length === 26 && /no route to host/.test(c3.reason ?? ''));
+check('the door unreachable: the shipped defaults, never no rules', c3.source === 'defaults' && c3.rules.length === FW && /no route to host/.test(c3.reason ?? ''));
 check('a 404 at the door: the defaults too', (await createRulesClient({ url: 'https://hub.test/x', fetch: async () => ({ ok: false, status: 404, json: async () => ({}) }), defaults }).slice({ owner: 'merge-gate' })).rules.length === 3);
 
 const n1 = await FR.rulesThroughDoor({ owner: 'pipeline', kind: 'gate' }, { url: 'https://hub.test/framework/rules', fetch: fetchDoor, doc, env: {} });
 check('framework-rules.mjs reads its slice through the same door', n1.source === 'store' && (n1.rules.find((r: RuleRow) => r.id === 'pipeline-queue-limit')?.value as any)?.default === 10 && served.at(-1)!.includes('owner=pipeline'));
 const n2 = await FR.rulesThroughDoor({ owner: 'framework' }, { url: 'https://hub.test/framework/rules', fetch: async () => { throw new Error('down'); }, doc, env: {} });
-check('and falls back to the defaults', n2.source === 'defaults' && n2.rules.length === 26 && !!n2.reason);
+check('and falls back to the defaults', n2.source === 'defaults' && n2.rules.length === FW && !!n2.reason);
 check('switched off, it asks nobody', (await FR.rulesThroughDoor({}, { fetch: async () => { throw new Error('asked'); }, doc, env: { AXF_RULES_URL: 'off' } })).reason.includes('switched off'));
 check('the door is on axHub unless another is named', FR.doorUrl({}) === 'https://axhub.amberxai.com/framework/rules' && FR.doorUrl({ AXHUB_URL: 'https://hub.test/mcp' }) === 'https://hub.test/framework/rules' && FR.doorUrl({ AXF_RULES_URL: 'https://x.test/r/' }) === 'https://x.test/r');
 const live = await FR.loadRulesLive({ url: 'https://hub.test/framework/rules', fetch: fetchDoor, doc, env: {} });
-check('the gates\' own readers work on what the store holds', live.source === 'store' && live.rules.length === 26 && live.rules.find((r: any) => r.id === 'framework-engines-only').on === false
+check('the gates\' own readers work on what the store holds', live.source === 'store' && live.rules.length === FW && live.rules.find((r: any) => r.id === 'framework-engines-only').on === false
   && live.rules.find((r: any) => r.id === 'framework-engines-only').state === 'watch' && !FR.rulesFor(live, 'ui').some((r: any) => r.id === 'framework-engines-only')
   && FR.rulesFor(live, 'ui').some((r: any) => r.id === 'token-driven-styling') && FR.findRule(live, 'plugins-live-in-their-own-folder').sharedFiles.length >= 4);
 

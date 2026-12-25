@@ -131,7 +131,10 @@ export interface SettingsPageScreen extends AppSettingsScreen {
   opensIn: OpensIn;
   /** why it lists no settings of its own, when it says so */
   none?: string;
+  /** what a right-click on the window offers about settings: its own page, its plugins' pages in a submenu, the Settings place */
+  menu: SettingsMenuItem[];
 }
+export interface SettingsMenuItem { id: string; label: string; command?: string; args?: Record<string, unknown>; address?: string; items?: SettingsMenuItem[] }
 
 export interface SettingsPlaceRow {
   id: string; label: string; icon?: string;
@@ -446,7 +449,7 @@ export function createSettingsPages(o: {
     if (choices.length === 1) {
       const host = ownerOf(ow.app ?? '')?.label ?? ow.app ?? '';
       const item: ListedItem = {
-        ...base, key, setting: OPENS_IN_KEYS.opensIn, kind: 'info', label: sec.label, value: `Inside ${host}`, changed: false, default: `Inside ${host}`,
+        ...base, key, setting: OPENS_IN_KEYS.opensIn, kind: 'info', label: 'Where it opens', value: `Inside ${host}`, changed: false, default: `Inside ${host}`,
         hint: `${ow.label} is a screen of ${host}, reached from its menu. It has no window or desktop icon of its own.`,
         address: settingAddress(win, key), part: settingsPart(id, OPENS_IN_KEYS.opensIn),
       };
@@ -454,7 +457,7 @@ export function createSettingsPages(o: {
     }
     const changed = now !== opensDefault(ow);
     const pick: ListedItem = {
-      ...base, key, setting: OPENS_IN_KEYS.opensIn, kind: 'segmented', label: sec.label, hint: words(now).hint, value: now, changed, default: words(opensDefault(ow)).label,
+      ...base, key, setting: OPENS_IN_KEYS.opensIn, kind: 'segmented', label: 'Where it opens', hint: words(now).hint, value: now, changed, default: words(opensDefault(ow)).label,
       address: settingAddress(win, key), part: settingsPart(id, OPENS_IN_KEYS.opensIn),
       options: choices.map((c) => ({ id: c, label: words(c).label, hint: words(c).hint, on: c === now, command: command(PAGE_COMMANDS.opens), args: { owner: ow.id, in: c }, address: settingsButtonAddress(win, `opens-${c}`) })),
       ...(changed ? { reset: { id: `reset-${dashed(key)}`, label: 'Reset', hint: `Open ${ow.label} in ${words(opensDefault(ow)).label.toLowerCase()} again`, command: command(PAGE_COMMANDS.opens), args: { owner: ow.id, in: opensDefault(ow) }, address: settingsButtonAddress(win, 'reset-opens') } } : {}),
@@ -526,7 +529,7 @@ export function createSettingsPages(o: {
       ...host, open: true, label: `${ow.label} settings`,
       sections: [...listed, ...appearance, ...await opensSection(ow, shown), ...reset],
       close: { id: 'close', label: 'Back', hint: `Back to ${hostLabel}`, command: command(PAGE_COMMANDS.hide), args: { app: win }, address: settingsButtonAddress(win, 'close') },
-      owner: { id: ow.id, label: ow.label, kind: ow.kind, app: win }, opensIn: await opensIn(ow),
+      owner: { id: ow.id, label: ow.label, kind: ow.kind, app: win }, opensIn: await opensIn(ow), menu: [],
       ...(list.settings.length ? {} : { none: list.none || `${ow.label} has no settings of its own.` }),
     };
   };
@@ -535,8 +538,14 @@ export function createSettingsPages(o: {
     const shownPlugin = plugin ? ownerOf(plugin) : undefined;
     if (plugin && !shownPlugin) showing.delete(win);
     const ow = ownerOf(win);
-    const page: SettingsPageScreen = shownPlugin ? await pluginPage(shownPlugin, base) : {
-      ...base, owner: { id: win, label: ow?.label ?? win, kind: ow?.kind ?? 'app' }, opensIn: ow ? await opensIn(ow) : 'window',
+    const mine = owners().filter((x) => x.kind === 'plugin' && x.app === win);
+    const menu: SettingsMenuItem[] = [
+      { id: 'settings', label: `${ow?.label ?? win} settings`, command: 'amberx.settings.open', args: { app: win }, address: settingsButtonAddress(win, 'menu-settings') },
+      ...(mine.length ? [{ id: 'plugins', label: 'Plugin settings', items: mine.map((x) => ({ id: x.id, label: `${x.label} settings`, command: command(PAGE_COMMANDS.show), args: { owner: x.id }, address: settingsButtonAddress(win, `menu-page-${x.id}`) })) }] : []),
+      { id: 'all', label: 'All settings', command: command(PAGE_COMMANDS.all), args: {}, address: settingsButtonAddress(win, 'menu-all') },
+    ];
+    const page: SettingsPageScreen = shownPlugin ? { ...await pluginPage(shownPlugin, base), menu } : {
+      ...base, menu, owner: { id: win, label: ow?.label ?? win, kind: ow?.kind ?? 'app' }, opensIn: ow ? await opensIn(ow) : 'window',
       ...(ow && !listOf(ow).settings.length && listOf(ow).none ? { none: listOf(ow).none } : {}),
     };
     if (!page.open) return page;
@@ -668,9 +677,11 @@ export function createSettingsPages(o: {
         if (asks && !confirmed) return { owner: ow.id, key: spec.key, needsConfirm: true, message: spec.type === 'secret' ? `Remove the key of ${spec.label}? It cannot be brought back. Press it again to do it.` : `Take the file off ${spec.label}? Press it again to do it.`, settings: await pageNow(win) };
         await resetValues(ow, spec);
         if (ow.kind === 'app') ctx.emit(LISTED_EVENT, { owner: ow.id, key: spec.key });
+        const message = `${spec.label} is back on its default (${settingValueWords(spec, spec.default)}).`;
         return {
-          owner: ow.id, key: spec.key, reset: true, message: `${spec.label} is back on its default (${settingValueWords(spec, spec.default)}).`,
-          ...(asks ? {} : { undo: { label: 'Undo', command: command(PAGE_COMMANDS.set), args: { owner: ow.id, key: spec.key, value: was!.value } } }),
+          owner: ow.id, key: spec.key, reset: true, message,
+          // what a port says with its Undo: the shell's own command that puts the value back (`amberx.<undo.command>`)
+          ...(asks ? {} : { said: message, undo: { label: 'Undo', command: PAGE_COMMANDS.set, args: { owner: ow.id, key: spec.key, value: was!.value } } }),
           settings: await pageNow(win),
         };
       },

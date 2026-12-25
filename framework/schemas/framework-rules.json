@@ -274,7 +274,8 @@
       "r-b6a4ea5b",
       "r-2fce2d5c",
       "r-40df8d2f",
-      "r-0db70d6e"
+      "r-0db70d6e",
+      "settings-page-from-the-list"
     ],
     "edits": {
       "landing-and-settings-screens": {
@@ -591,6 +592,20 @@
         "by": "console-token",
         "at": "2026-12-24T09:52:26.416Z",
         "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "settings-page-from-the-list",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Every app and plugin has a full settings page, built by the framework from its settings list",
+        "text": "Every app and every plugin has a full settings page, and nobody builds one by hand: each lists its settings in its manifest (key, plain name, type, default, level), or says in one sentence why it has none, and the framework makes the page. The page has the level toolbar (Simple, Basic, Developer, Administrator), sections, search, the right control for each kind of setting (switch, choice, number, text, color, time, list, file, key kept on axHub), a live preview where it shows, reset of one or all, and what differs from the default. Every page has Appearance; a plugin with a screen also has Opens in (its own window, a tab, a dialog, or inside an app) and its icon on the desktop, on or off. A page opens from the gear in its window, its right-click menu, the one Settings place that lists them all, and by voice. A build fails if an app or plugin lists no settings and does not say why, has a setting without a plain name, a default and a level, or draws a settings page of its own.",
+        "why": "Brett, Dec 24 2026 (voice): a framework rule that defines the settings page new apps get. The new console gave apps a settings screen and plugins none: a plugin's settings were saved and answered to voice, with nothing to tap.",
+        "appliesTo": ["app", "plugin"],
+        "state": "on",
+        "checks": ["settings-check", "settings-check-test", "settings-page-test"],
+        "by": "Brett",
+        "at": "2026-12-25T00:00:00.000Z",
+        "from": "Brett, Dec 24 2026 (voice): the first rule added after the store was made"
       },
       {
         "id": "splitter-model-picks",

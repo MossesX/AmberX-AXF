@@ -156,8 +156,10 @@ check('rule-checks-tied is not tied to a rule a person can switch off', modeOf(C
 
 const table = enforcement(rows, real.ci);
 check('every framework rule is checked by CI or says why it is words only', table.length === rows.length && table.every((r) => (r.checked ? r.checks.every((c) => c.inCi) && !r.wordsOnly : r.wordsOnly.length > 20)), table.filter((r) => !(r.checked ? r.checks.every((c) => c.inCi) : r.wordsOnly)).map((r) => r.id));
+// a rule added after the old table was brought over ships with its checks on its own row: it never was words only
+const CAME_WITH_CHECKS = ['settings-page-from-the-list'];
 const before = Object.keys(RULE_TIES).length;
-check('the rules that had no check: each is now checked or marked words only', before === rows.filter((r) => !doc.rules.some((x) => x.id === r.id)).length && Object.values(RULE_TIES).every((t) => !!t.checks !== !!t.wordsOnly));
+check('the rules that had no check: each is now checked or marked words only', before === rows.filter((r) => !doc.rules.some((x) => x.id === r.id) && !CAME_WITH_CHECKS.includes(r.id)).length && Object.values(RULE_TIES).every((t) => !!t.checks !== !!t.wordsOnly));
 for (const id of ['r-2fce2d5c', 'r-f29653b0', 'r-268b714b', 'r-6e21b2e3', 'r-a63d3f30']) check(`the protecting rule ${id} is checked by a check written for it`, table.find((r) => r.id === id)?.checks.some((c) => c.inCi && CHECKS.some((x) => x.id === c.id)));
 check('tieProblems is empty for what ships', !tieProblems(doc, real.ci).length, tieProblems(doc, real.ci));
 

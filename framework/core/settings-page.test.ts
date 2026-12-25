@@ -226,8 +226,8 @@ await run('amberx.settings.level', { app: 'chimes', level: 'administrator' });
 // reset one (with Undo), a key (asked first), then all
 p = await pageOf('chimes');
 r = await press(item(p, 'chimes.minutes').reset!);
-check('reset one puts it back and offers Undo', r.ok && (r as any).reset === true && (r as any).undo?.args.value === 12 && item(await pageOf('chimes'), 'chimes.minutes').value === 5);
-await press((r as any).undo);
+check('reset one puts it back and offers Undo', r.ok && (r as any).reset === true && typeof (r as any).said === 'string' && (r as any).undo?.args.value === 12 && item(await pageOf('chimes'), 'chimes.minutes').value === 5);
+await run(`amberx.${(r as any).undo.command}`, (r as any).undo.args);
 check('Undo brings it back', item(await pageOf('chimes'), 'chimes.minutes').value === 12);
 r = await press(item(p, 'chimes.apiKey').reset!);
 check('removing a key is asked first', r.ok && (r as any).needsConfirm === true && item(await pageOf('chimes'), 'chimes.apiKey').value === 'Set' && !!item(p, 'chimes.apiKey').reset!.confirm);
@@ -294,6 +294,7 @@ check('Back closes the plugin\'s page', r.ok && !p.open && p.owner.id === 'notes
 r = await shell.voice('helper settings');
 check('"helper settings" opens it by voice', r.ok && (await pageOf('notes')).label === 'Helper settings', JSON.stringify(r).slice(0, 200));
 await run('amberx.settings.open', { app: 'notes' });
+check('a right-click on the window offers its page, its plugins\' pages in a submenu, and all settings', same((await pageOf('notes')).menu.map((m) => [m.id, m.label, (m.items ?? []).map((x) => x.label)]), [['settings', 'Notes settings', []], ['plugins', 'Plugin settings', ['Helper settings', 'Quiet settings']], ['all', 'All settings', []]]));
 check('the app\'s own gear shows the app\'s page again', (await pageOf('notes')).owner.id === 'notes' && (await pageOf('notes')).open);
 r = await shell.voice('quiet settings');
 p = await pageOf('notes');
