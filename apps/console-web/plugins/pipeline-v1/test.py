@@ -629,7 +629,11 @@ ghs.write_text("""#!/usr/bin/env bash
 # stand-in for gh: logs its argv, answers from the environment
 echo "$*" >> "$AXF_HEADLESS_DIR/gh.log"
 case "$1 $2" in
-  "pr create") [ -n "$GH_PR_CREATE_ERR" ] && { echo "$GH_PR_CREATE_ERR" >&2; exit 1; }; echo "${GH_PR_URL:-https://github.com/o/r/pull/77}" ;;
+  "pr create") [ -n "$GH_PR_CREATE_ERR" ] && { echo "$GH_PR_CREATE_ERR" >&2; exit 1; }
+               bf=""; prev=""; for a in "$@"; do [ "$prev" = "--body-file" ] && bf="$a"; prev="$a"; done   # like GitHub: a description over the limit is refused
+               if [ -n "$bf" ] && [ "$(LC_ALL=C.UTF-8 wc -m < "$bf")" -gt "${GH_BODY_MAX:-65536}" ]; then
+                 echo "pull request create failed: GraphQL: Body is too long (maximum is 65536 characters) (createPullRequest)" >&2; exit 1; fi
+               echo "${GH_PR_URL:-https://github.com/o/r/pull/77}" ;;
   "pr list") echo "${GH_PR_LIST:-[]}" ;;
   "workflow run") [ "${GH_DISPATCH_EXIT:-0}" != 0 ] && echo "${GH_DISPATCH_ERR:-HTTP 422: Workflow does not have 'workflow_dispatch' trigger}" >&2; exit "${GH_DISPATCH_EXIT:-0}" ;;
   "pr view") v="GH_PR_VIEW_$3"; m="GH_PR_VIEW_MERGED_$3"
@@ -2139,6 +2143,133 @@ check(run["state"] == "built" and cis[-3:] == ["redispatched 1", "redispatched 2
 check(bs("GET", "state")["testControl"]["active"] == 0, "github drill: built frees the test lane's slot")
 PV.CI_START_S = start_was
 os.environ.update(STUB_HOLD="", STUB_TOUCH="m.py", GH_RUNS="[]", GH_PR_LIST="[]", GH_PR_CREATE_ERR="", GH_DISPATCH_EXIT="0")
+
+# 6s2. the long-description drill (Dec 25 2026): GitHub refuses a PR description over 65536 characters, and the stub gh
+# does the same (GH_BODY_MAX moves its limit, for a GitHub that counts differently from us). A fix that touches 25000
+# files still opens its PR: the description lists the first 100 files and says how many more. Any other description
+# over the limit is cut below it before gh reads it. When GitHub still refuses the body as too long, the create is tried
+# once more in the same call with the short description; a second refusal is raised (2 creates, never a loop), another
+# kind of failure is not retried, and a PR that already exists is kept. Then by the driver alone: a build whose PR
+# description is refused pass after pass fails nothing and re-runs nothing, holds the line under one reason, and three
+# passes with the same error are one alert (not one per pass) that says why, pushed once when it is 15 min old.
+creates = lambda br: (HD / "gh.log").read_text().count(f"pr create --head {br} ")  # noqa: E731
+BW = TMP / "big-fix"
+sh("clone", "-q", str(ORG), str(BW))
+big = {"id": "p-big", "title": "Big fix", "build": {"pr": {"number": 140}}}
+sh("checkout", "-q", "-b", "claude/pv1-p-big", cwd=BW)
+(BW / "seed.py").write_text("seed\n"); sh("add", "-A", cwd=BW); sh("commit", "-qm", "build", cwd=BW)
+sh("push", "-q", "origin", "HEAD:refs/heads/claude/pv1-p-big", cwd=BW)
+bsince = sh("rev-parse", "HEAD", cwd=BW)
+sh("checkout", "-q", "-b", "fix1", cwd=BW)
+for dn in range(250):
+    (BW / "gen" / f"d{dn:03d}").mkdir(parents=True)
+    for fn in range(100):
+        (BW / "gen" / f"d{dn:03d}" / f"f{fn:03d}.py").write_text(f"{dn} {fn}\n")
+every = "\n".join(f"- `gen/d{dn:03d}/f{fn:03d}.py`" for dn in range(250) for fn in range(100)) + "\n"
+raw = TMP / "raw-body.md"
+raw.write_text(every)
+try:
+    PR_._run([PR_.gh(), "pr", "create", "--head", "raw-list", "--base", "main", "--title", "t", "--body-file", str(raw)], BW)
+    check(False, "long description: the stub gh refuses a body over GitHub's limit")
+except PR_.GitHubTrouble as ex:
+    check(len(every) > 65536 and PR_.TOO_LONG_RE.search(str(ex)) and ex.kind == "gh",
+          f"long description: 25000 file lines are {len(every)} characters and GitHub (the stub gh) refuses them as too long ({ex})")
+os.environ["GH_PR_URL"] = "https://github.com/o/r/pull/141"
+bf = TMP / "big-fix-body.md"
+r = PR_.open_fix_pr(big, 1, BW, bsince, bf)
+body = bf.read_text()
+check(r["number"] == 141 and len(r["touches"]) == 25000 and r["committed"] and "25000 files" in r["note"] and "opened" in r["note"]
+      and creates("claude/pv1-p-big-fix1") == 1 and sh("--git-dir", str(ORG), "rev-parse", "refs/heads/claude/pv1-p-big-fix1") == sh("rev-parse", "HEAD", cwd=BW),
+      f"long description: a fix that touches 25000 files opens its PR, in one create, with every file still counted ({r['note']})")
+check(len(body) < 65536 and body.count("\n- `gen/") == PR_.FILES_MAX == 100 and "- … and 24900 more files" in body and "- `gen/d000/f099.py`" in body
+      and "gen/d001/f000.py" not in body and "Fix attempt 1 for build `p-big` (PR #140)" in body and "Generated with" in body,
+      f"long description: the fix PR lists the first 100 files, then says how many more ({len(body)} characters)")
+check(PR_.file_lines(["a", "b"]) == ["- `a`", "- `b`"] and PR_.file_lines(["a", "b", "c"], 2)[-1] == "- … and 1 more file" and PR_.cap_body("short\n") == "short\n",
+      "long description: a short list and a short text are left as they are")
+huge = "\n".join(f"{n}. a step whose result says a lot: " + "words " * 30 for n in range(1, 1200)) + "\n"
+bf.write_text(huge)
+got = PR_.create_pr("claude/pv1-p-huge", "main", "Huge", bf, BW)
+body = bf.read_text()
+check(got == (141, "https://github.com/o/r/pull/141", True) and len(huge) > 65536 and len(body) <= PR_.BODY_MAX < 65536 and body.endswith(PR_.CUT_NOTE)
+      and body.startswith(huge[:5000]) and body[:-len(PR_.CUT_NOTE)].endswith("words") and creates("claude/pv1-p-huge") == 1,
+      f"long description: any description over the limit ({len(huge)} characters) is cut below it at a line end, says so, and the PR opens in one create ({len(body)})")
+# GitHub still says too long (it counts differently): once more with the short description, in the same call
+mid = "\n".join(f"{n}. step {n}: " + "words " * 20 for n in range(1, 120)) + "\n"
+bf.write_text(mid)
+os.environ.update(GH_BODY_MAX="3000", GH_PR_URL="https://github.com/o/r/pull/142")
+got = PR_.create_pr("claude/pv1-p-short", "main", "Short", bf, BW)
+body = bf.read_text()
+check(PR_.SHORT_MAX < 3000 < len(mid) < PR_.BODY_MAX and got == (142, "https://github.com/o/r/pull/142", True) and creates("claude/pv1-p-short") == 2
+      and len(body) <= PR_.SHORT_MAX and body.endswith(PR_.SHORT_NOTE) and body.startswith("1. step 1: words") and body[:-len(PR_.SHORT_NOTE)].endswith("words"),
+      f"long description: a body GitHub still refuses as too long falls back to the short one in the same call (2 creates, {len(body)} characters), and the PR opens")
+bf.write_text(mid)
+os.environ["GH_BODY_MAX"] = "10"
+try:
+    PR_.create_pr("claude/pv1-p-never", "main", "Never", bf, BW)
+    check(False, "long description: a short description refused too is raised")
+except PR_.GitHubTrouble as ex:
+    check(creates("claude/pv1-p-never") == 2 and PR_.TOO_LONG_RE.search(str(ex)) and ex.kind == "gh" and len(bf.read_text()) <= PR_.SHORT_MAX,
+          f"long description: the short one refused as well is raised as it is after 2 creates (once, never a loop) ({ex})")
+bf.write_text(mid)
+os.environ.update(GH_PR_LIST=json.dumps([{"number": 143, "url": "https://github.com/o/r/pull/143"}]))
+got = PR_.create_pr("claude/pv1-p-there", "main", "There", bf, BW)
+check(got == (143, "https://github.com/o/r/pull/143", False) and creates("claude/pv1-p-there") == 1 and bf.read_text() == mid,
+      "long description: a refused create whose PR is already open keeps that PR (no second create, the body is left alone)")
+os.environ.update(GH_PR_LIST="[]", GH_BODY_MAX="", GH_PR_CREATE_ERR="HTTP 502: Bad Gateway")
+try:
+    PR_.create_pr("claude/pv1-p-502", "main", "Down", bf, BW)
+    check(False, "long description: another kind of failure is raised")
+except PR_.GitHubTrouble as ex:
+    check(creates("claude/pv1-p-502") == 1 and ex.kind == "net" and bf.read_text() == mid, f"long description: another kind of failure is not retried and the body is left alone ({ex})")
+os.environ.update(GH_PR_CREATE_ERR="", STUB_HOLD="", STUB_EXIT="0", STUB_TOUCH="k.py", GH_PR_URL="https://github.com/o/r/pull/145", GH_RUNS="[]", GH_BODY_MAX="10")
+# the driver alone: the same error pass after pass
+kb = bs("POST", "add", {"title": "Long description drill", "steps": ["edit k"]})["item"]
+ks = kb["steps"][0]["id"]
+bs("POST", "step-edit", {"id": kb["id"], "step": ks, "patch": {"files": ["k.py"]}})
+bs("POST", "send", {"id": kb["id"], "to": "queued", "lane": "test"})
+kn, kbr, kkey = f"pv1-{kb['id']}-{ks}", f"claude/pv1-{kb['id']}", f"pipeline-v1:stuck:{kb['id']}:github-gh"
+o = DR.drive(PV, lane="test")
+check(any("run-step started" in d for d in o["did"]), f"long description drill: its step runs in the test lane ({o['did']})")
+wait_end(kn)
+DR.drive(PV, lane="test")
+c0 = creates(kbr)
+phone_was = dict(PHONE)
+PHONE.update(online=True, lastSeenAt="")
+T[0] += 100_000
+n_raised, n_hub = len(RAISED), len(HUB)
+for k in (1, 2, 3):
+    o = DR.drive(PV, lane="test")
+    it = item(kb["id"])
+    st = [{f: v for f, v in x.items() if f != "since"} for x in o["stuck"] if x["id"] == kb["id"]]
+    check(it["status"] == "building" and it["steps"][0]["status"] == "done" and not it["build"].get("pr") and len(st) == 1 and st[0]["reason"] == "github-gh"
+          and "open-pr" in st[0]["why"] and "too long" in st[0]["why"] and "tries again every pass" in st[0]["doing"] and creates(kbr) == c0 + 2 * k,
+          f"long description drill: the same refusal (pass {k}): the build holds the line as github-gh and says why; 2 creates a pass, nothing fails ({st})")
+    T[0] += 120
+    DRV.tell({"stuck": st}, T[0])
+al = [x for x in RAISED[n_raised:] if x["key"] == kkey]
+check(len(al) == 1 and al[0]["severity"] == "info" and al[0]["to"] == ["bell"] and "too long" in al[0]["body"] and "tries again every pass" in al[0]["body"]
+      and len([x for x in ITEMS if x["key"] == kkey]) == 1 and (HD / "launches").read_text().split().count(kn) == 1,
+      f"long description drill: the same error 3 passes in a row is one alert with the reason, not one per pass, and no step is re-run ({[(x['severity'], x['to']) for x in al]})")
+T[0] += DRV.STUCK_ALERT_S
+for k in (4, 5):
+    DRV.tell({"stuck": st}, T[0] + 120 * k)
+al = [x for x in RAISED[n_raised:] if x["key"] == kkey]
+loud = [x for x in al if set(x["to"]) - {"bell"}]
+check(len(al) == 2 and len(loud) == 1 and loud[0]["severity"] == "error" and {"ntfy", "webpush"} <= set(loud[0]["to"]) and "too long" in loud[0]["body"]
+      and len(HUB) == n_hub, f"long description drill: still the same error 15 min on = one notification on every channel, once, with the reason ({[(x['severity'], x['to']) for x in al]})")
+os.environ["GH_BODY_MAX"] = ""
+o = DR.drive(PV, lane="test")
+it = item(kb["id"])
+DRV.tell({"stuck": [x for x in o["stuck"] if x["id"] == kb["id"]]}, T[0] + 1000)
+check(it["status"] == "testing" and it["build"]["pr"]["number"] == 145 and creates(kbr) == c0 + 7 and not o["stuck"]
+      and next(x for x in ITEMS if x["key"] == kkey)["resolved"],
+      f"long description drill: once GitHub takes the description the PR opens by itself (#145) and the alert resolves ({it['history'][-1].get('why')})")
+os.environ["GH_RUNS"] = json.dumps([{"databaseId": 146, "status": "completed", "conclusion": "success", "url": "https://ci/146", "headSha": sh("rev-parse", "HEAD", cwd=TMP / "pv1/worktrees" / kb["id"])}])
+o = DR.drive(PV, lane="test")
+check(item(kb["id"])["status"] == "built" and not o["stuck"] and bs("GET", "state")["testControl"]["active"] == 0,
+      f"long description drill: CI goes green and the build ends built; the test lane's slot is free ({o['did']})")
+PHONE.clear(); PHONE.update(phone_was)
+os.environ.update(STUB_HOLD="", STUB_TOUCH="m.py", GH_RUNS="[]", GH_PR_LIST="[]", GH_PR_CREATE_ERR="", GH_DISPATCH_EXIT="0", GH_BODY_MAX="")
 
 # 6t. the pause and queue-full drill (Dec 18 2026): a two-step test build holds the test lane's one slot while two more
 # test builds wait in its queue. At the cap the queue is full: pass after pass nothing is taken, the queued builds never
