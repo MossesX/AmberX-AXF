@@ -15,7 +15,7 @@ fail() { echo "  ✗ $*" >&2; [ ! -f "$T/out.log" ] || sed 's/^/      /' "$T/out
 # A stand-in checkout: the real installer and deploy helpers, placeholders for the shell (the checks only look for files).
 mkdir -p "$T/axf/deploy" "$T/axf/framework/deploy" "$T/axf/framework/core" "$T/axf/apps/devconsole/server" "$T/axf/.axf-console" \
   "$T/stubs" "$T/state" "$T/cron" "$T/fake"
-cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$DIR/deploy/build-studio-copy.mjs" "$DIR/deploy/devconsole-phone.mjs" "$DIR/deploy/devconsole-switch.mjs" "$DIR/deploy/devconsole-prove.mjs" "$T/axf/deploy/"
+cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$DIR/deploy/build-studio-copy.mjs" "$DIR/deploy/devconsole-phone.mjs" "$DIR/deploy/devconsole-switch.mjs" "$DIR/deploy/devconsole-prove.mjs" "$DIR/deploy/devconsole-own.mjs" "$T/axf/deploy/"
 cp "$DIR/framework/deploy/axf-deploy.sh" "$T/axf/framework/deploy/"
 cp "$DIR/framework/core/amberx-db-schema.sql" "$T/axf/framework/core/"
 touch "$T/axf/apps/devconsole/Dockerfile" "$T/axf/apps/devconsole/server/main.ts" "$T/axf/framework/core/amberx-shell.ts"
@@ -40,6 +40,13 @@ case "$1" in
     case "$*" in
       # the walls of the database (amberx-db-schema.sql, with the login named) are kept apart from the SQL that makes
       # the role and the database; the question "are the walls up" answers $FAKE_WALLS
+      # the hand-over to the owner account (deploy/devconsole-own.mjs names each question it asks): whose the database
+      # is answers $FAKE_OWNED, and nothing waits under the console's id
+      *psql*amberx_own=owned*) cat > /dev/null; echo "${FAKE_OWNED:-}"; exit 0 ;;
+      *psql*amberx_own=ready*) cat > /dev/null; echo "${FAKE_WALLS:-}"; exit 0 ;;
+      *psql*amberx_own=accounts*) cat > /dev/null; exit 0 ;;
+      *psql*amberx_own=waiting*|*psql*amberx_own=print*) cat > /dev/null; echo '{"rows":0,"sum":"","tables":{}}'; exit 0 ;;
+      *psql*amberx_own=*) cat >> "$FAKE/own"; exit 0 ;;
       *psql*login=*) echo "=== $*" >> "$FAKE/walls"; cat >> "$FAKE/walls"; exit "${FAKE_WALLS_EXIT:-0}" ;;
       *psql*-At*) cat > /dev/null; echo "${FAKE_WALLS:-}"; exit 0 ;;
       *psql*) cat >> "$FAKE/sql"; exit 0 ;;
@@ -218,8 +225,8 @@ ok "a checkout that predates the walls: the shared tables are put back once, and
 # a checkout whose walls predate the wall between users (version 3 of the set-up) on a database that has it: the
 # version before is put back first, and only then
 cp "$T/axf/framework/core/amberx-db-schema.sql" "$T/schema.v4"
-grep -q "VALUES ('version', to_jsonb(4))" "$T/schema.v4" || fail "the set-up does not say it is version 4 (the installer reads the version from it)"
-sed -i "s/VALUES ('version', to_jsonb(4))/VALUES ('version', to_jsonb(3))/" "$T/axf/framework/core/amberx-db-schema.sql"; : > "$T/fake/sql"
+grep -q "VALUES ('version', to_jsonb(5))" "$T/schema.v4" || fail "the set-up does not say it is version 5 (the installer reads the version from it)"
+sed -i "s/VALUES ('version', to_jsonb(5))/VALUES ('version', to_jsonb(3))/" "$T/axf/framework/core/amberx-db-schema.sql"; : > "$T/fake/sql"
 inst FAKE_WALLS=4 -- || fail "an install of a checkout from before the wall between users exited non-zero"
 grep -q "SELECT amberx_admin.unuser();" "$T/fake/sql" && grep -q "predates the wall between users" "$T/out.log" || fail "a checkout from before the wall between users did not get the version before back"
 : > "$T/fake/sql"; inst FAKE_WALLS=3 -- || fail "that checkout on a database of its own version exited non-zero"
@@ -228,6 +235,33 @@ cp "$T/schema.v4" "$T/axf/framework/core/amberx-db-schema.sql"; : > "$T/fake/sql
 [ ! -s "$T/fake/sql" ] || fail "this checkout took the wall between users down"
 grep -q "every user's rows walled off inside them" "$T/out.log" || fail "the install does not say the users are walled off"
 ok "a checkout from before the wall between users: the version before is put back once, and every user is walled off again with this one"
+# everything the console has belongs to the owner's own account (version 5; deploy/devconsole-own.mjs). A database
+# that is not set up for it yet is not asked anything about it
+: > "$T/update.log"; inst FAKE_WALLS=4 -- || fail "an install on a database from before the owner account exited non-zero"
+! grep -q "owner account" "$T/out.log" "$T/update.log" || fail "the hand-over was tried on a database that is not set up for it"
+# handed over already: the installer says whose it is, and nothing is backed up, tried, stopped twice or changed
+OWNED='{"account":"0f1e2d3c-0000-4000-8000-00000000000a","at":"2026-12-26T16:00:00Z","rows":2135}'
+: > "$T/update.log"; : > "$T/fake/sql"; rm -f "$T/fake/own"
+inst FAKE_WALLS=5 FAKE_OWNED="$OWNED" -- || fail "an install on a database that was handed over exited non-zero"
+grep -q "Everything on this console belongs to the owner account" "$T/out.log" && grep -q "Nothing to prepare" "$T/update.log" && grep -q "Nothing was changed" "$T/update.log" \
+  || fail "an install on a database that was handed over does not say whose it is"
+[ ! -s "$T/fake/sql" ] && [ ! -e "$T/fake/own" ] && ! called "[pg_dump]" && ! called "[run]" || fail "a database that was handed over was backed up, tried or changed again"
+# switched off: the tool is not run at all
+: > "$T/update.log"; inst FAKE_WALLS=5 FAKE_OWNED="$OWNED" DEVCONSOLE_OWN=off -- || fail "an install with the hand-over switched off exited non-zero"
+! grep -q "owner account" "$T/out.log" "$T/update.log" || fail "DEVCONSOLE_OWN=off still ran the hand-over"
+# a checkout that predates the owner account, on a database that was handed over: the console is stopped first, the
+# rows get the console's id back, and only then is that checkout's set-up run
+sed -i "s/VALUES ('version', to_jsonb(5))/VALUES ('version', to_jsonb(4))/" "$T/axf/framework/core/amberx-db-schema.sql"; : > "$T/fake/sql"; : > "$T/update.log"
+inst FAKE_WALLS=5 FAKE_OWNED="$OWNED" -- || fail "an install of a checkout from before the owner account exited non-zero"
+grep -q "SELECT amberx_admin.disown();" "$T/fake/sql" && grep -q "predates the owner account" "$T/out.log" || fail "a checkout from before the owner account did not get the console's id back on the rows"
+! grep -q "SELECT amberx_admin.unuser();" "$T/fake/sql" || fail "a checkout that has the wall between users had it taken down"
+awk '/\[stop\]/ && !s { s = NR } /amberx_own=owned/ && !o { o = NR } END { exit !(s && o && o < s) }' "$T/calls.log" || fail "the console was not stopped for the way back (or before it was asked whose the database is)"
+! grep -q "owner account (" "$T/out.log" || fail "an older checkout handed the database over again"
+: > "$T/fake/sql"; inst FAKE_WALLS=4 -- || fail "that checkout on a database of its own version exited non-zero"
+[ ! -s "$T/fake/sql" ] || fail "a database that was never handed over was asked for the way back"
+cp "$T/schema.v4" "$T/axf/framework/core/amberx-db-schema.sql"; : > "$T/fake/sql"; inst FAKE_WALLS=5 FAKE_OWNED="$OWNED" -- || fail "back on this checkout the install exited non-zero"
+[ ! -s "$T/fake/sql" ] || fail "this checkout took the owner account's rows back"
+ok "the owner account: said when the database was handed over, nothing done twice, off when switched off, and an older checkout gets the console's id back with the console stopped"
 inst -- --check || fail "--check on the running container failed"
 grep -q "gives a signed-in user only the not-ready page" "$T/out.log" || fail "--check does not prove who gets in"
 if inst FAKE_PROBE="200 200 200 200" -- --check; then fail "--check passed a container that lets everybody in"; fi

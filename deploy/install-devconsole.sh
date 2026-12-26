@@ -17,6 +17,8 @@
 #      ($DB, the one axHub's data lives in), with a password made here, and sets up its walls on every install
 #      (framework/core/amberx-db-schema.sql, as the Postgres admin): a schema and a role per app and plugin; the
 #      login can only call the installer's functions. Nothing in the console's database is read or changed.
+#      Once per database it also hands everything the console has to the owner's own account: a backup, a rehearsal
+#      on a copy, then the hand-over while the container is stopped for the swap (deploy/devconsole-own.mjs).
 #   3. keeps the two secrets in $STATE_DIR/env (root only, 0600): the database address and axHub's wall secret
 #   4. runs the container `devconsole` on Coolify's network behind Coolify's Traefik (https://$DOMAIN, http→https
 #      redirect, Let's Encrypt) and behind axHub's sign-in wall (every path; anybody signed in on axHub gets as far
@@ -346,11 +348,22 @@ AXF_WALL_HEADERS="$AXF_WALL_HEADERS,X-Auth-Uid"
 # A checkout that predates the walls (an older branch in the sandbox, a roll back) gets the shared tables back.
 WALLS_SQL="$DIR/framework/core/amberx-db-schema.sql"
 psql_own() { docker exec -i "$DB" psql -q -X --set ON_ERROR_STOP=1 -U "$PG_ADMIN" -d "$PG_DATABASE" "$@"; }
+# Everything the console has belongs to the owner's own account (version 5 of the set-up, deploy/devconsole-own.mjs).
+# A checkout whose set-up is older than that, on a database that was handed over, gets the way back first: the same
+# rows carry the console's id again, compared by Postgres. The running console is stopped for it (it is about to be
+# replaced by this checkout's anyway), so nothing is read or saved in the middle.
+WALLS_VERSION="$(sed -n "s/.*VALUES ('version', to_jsonb(\([0-9][0-9]*\))).*/\1/p" "$WALLS_SQL" 2>/dev/null | head -n1 || true)"
+if [ "${WALLS_VERSION:-0}" -lt 5 ] 2>/dev/null && [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || echo 0)" -ge 5 ] 2>/dev/null \
+  && [ -n "$(printf '%s\n' "SELECT amberx_admin.owned();" | psql_own -At -v amberx_own=owned 2>/dev/null || true)" ]; then
+  docker stop -t 15 "$NAME" >/dev/null 2>&1 || true
+  printf '%s\n' "SELECT amberx_admin.disown();" | psql_own >/dev/null \
+    || die "This checkout predates the owner account and the $PG_DATABASE database could not be put back for it. Nothing in it was changed; the console is stopped: docker start $NAME brings the one before back."
+  say "This checkout predates the owner account: every row carries the console's id again for it, the same count and contents ($PG_DATABASE)."
+fi
 if grep -q "amberx_admin" "$WALLS_SQL" 2>/dev/null; then
   # Inside every schema every user is walled off too (version 4: a user id on every row, row level security forced
   # on). A checkout whose set-up is older than that, on a database that has it, gets the version before back first:
   # the console's rows stay, what other users saved is kept in the backups for 14 days.
-  WALLS_VERSION="$(sed -n "s/.*VALUES ('version', to_jsonb(\([0-9][0-9]*\))).*/\1/p" "$WALLS_SQL" | head -n1)"
   if [ "${WALLS_VERSION:-0}" -lt 4 ] 2>/dev/null && [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || echo 0)" -ge 4 ] 2>/dev/null; then
     printf '%s\n' "SELECT amberx_admin.unuser();" | psql_own >/dev/null \
       || die "This checkout predates the wall between users and the $PG_DATABASE database could not be put back for it. Nothing in it was changed and the running container was left as it is."
@@ -386,7 +399,28 @@ if [ "$FILES" = 1 ] && [ "$FILES_FRESH" != 1 ]; then
   say "File service up ($FILES_NAME on $DATA_NET, files in $FILES_DIR)."
 fi
 
+# Everything on this console becomes the owner's own account (deploy/devconsole-own.mjs; amberx-db@1 version 5): the
+# apps, plugins, settings, file records, plans, queue, history and archive that carry the console's id are given the
+# owner account's id. Before the console is stopped: a backup of the whole database, then the hand-over tried on a
+# copy of that backup in a Postgres of its own (count and contents of every table before and after, a second run,
+# the way back). Only when that passed, and in the moment the console is stopped anyway: the hand-over itself, one
+# transaction that Postgres compares table by table. A rehearsal that does not pass, or a hand-over Postgres stops,
+# leaves every row as it was and the console starts as before. Run again it finds everything handed over and
+# changes nothing. DEVCONSOLE_OWN=off leaves it out. The way back: node deploy/devconsole-own.mjs back --to <target>.
+OWN_GO=0
+OWN_TOOL="$DIR/deploy/devconsole-own.mjs"
+OWN_NODE="$(command -v node 2>/dev/null || true)"
+own_tool() { DEVCONSOLE_OWN_NAME="$NAME" DEVCONSOLE_OWN_DB="$PG_DATABASE" DEVCONSOLE_OWN_SETUP="$WALLS_SQL" "$OWN_NODE" "$OWN_TOOL" "$@" --to "$([ "$SANDBOX" = 1 ] && echo sandbox || echo live)"; }
+if [ "${DEVCONSOLE_OWN:-on}" != off ] && [ -n "$OWN_NODE" ] && [ -f "$OWN_TOOL" ] && [ "${WALLS_VERSION:-0}" -ge 5 ] 2>/dev/null \
+  && [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || echo 0)" -ge 5 ] 2>/dev/null; then
+  if own_tool prepare >> "$LOG" 2>&1; then OWN_GO=1
+  else say "The hand-over to the owner account was not started: its backup or its rehearsal on a copy did not pass (see $LOG). Nothing in $PG_DATABASE was changed; the console runs as before."; fi
+fi
 axf_stop_container "$NAME"
+if [ "$OWN_GO" = 1 ]; then
+  if own_tool move --stopped >> "$LOG" 2>&1; then say "Everything on this console belongs to the owner account ($PG_DATABASE): $(tail -n 1 "$LOG" 2>/dev/null)"
+  else say "The hand-over to the owner account did not happen (see $LOG). Every row in $PG_DATABASE is as it was; the console starts as before."; fi
+fi
 docker create "${RUN[@]}" "$IMAGE" >/dev/null || die "docker create failed. Re-run once the cause is fixed (the old container is already stopped)."
 docker network connect "$DATA_NET" "$NAME" >/dev/null || die "Could not join $NAME to the $DATA_NET network; not started."
 docker start "$NAME" >/dev/null || die "docker start failed: docker logs $NAME"
