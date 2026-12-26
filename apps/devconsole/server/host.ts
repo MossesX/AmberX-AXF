@@ -52,6 +52,11 @@
  * The MCP door is axHub's own (its token, never a session): what comes through it is the hub acting for the owner
  * under the hub's own approvals, and it names no user.
  *
+ * Every path above says who may use it in one table (amberx-access@1, `framework/core/amberx-access.ts` `ROUTES`), and
+ * `handle` looks a path up there before it answers: one that is not listed is "nothing here" for everybody, and one
+ * that is the owner's is refused to a user before anything of it runs. A new route goes into the table first. A
+ * command of the shell runs for a user only where its family says it is for everyone (`SHELL_COMMANDS`).
+ *
  * Nothing here opens a file or keeps anything between requests: what the shell saves goes to Postgres through the
  * database the caller hands in. `handle` is a plain function, so the test runs it without a socket.
  */
