@@ -84,6 +84,7 @@ inst() {  # inst [ENV=VALUE …] -- [installer args…]: output in $T/out.log, d
   env -u AXF_WALL -u AXF_WALL_USERS -u AXF_WALL_SECRET -u AXF_WALL_HUB -u DOMAIN -u NAME -u AXF_DEPLOY_WHO -u AXF_DATA_DB -u AXF_DATA_NET -u AXF_DATA_PG_ADMIN \
     PATH="$T/stubs:$PATH" CALLS="$T/calls.log" FAKE="$T/fake" DEVCONSOLE_DRY=1 AXF_DIR="$T/axf" \
     DEVCONSOLE_STATE_DIR="$T/state/devconsole" DEVCONSOLE_CRON_DIR="$T/cron" DEVCONSOLE_LOG="$T/update.log" DEVCONSOLE_LAND_LOG="$T/land.log" DEVCONSOLE_PIPELINE_LOG="$T/pipeline.log" DEVCONSOLE_PHONE_LOG="$T/phone.log" DEVCONSOLE_HEALTH_WAIT=2 \
+    DEVCONSOLE_OWN_BACKUPS="$T/backups" \
     AXF_DEPLOY_LOG="$T/deploys.jsonl" "${envs[@]}" \
     bash "$T/axf/deploy/install-devconsole.sh" "$@" > "$T/out.log" 2>&1
 }
