@@ -106,6 +106,8 @@ async function main() {
   let accountsOf: () => ReturnType<typeof createAccounts> = () => { throw new Error('the accounts are not ready'); };
   // whether Brett paused an account (amberx-people@1, made further down): a paused account's file links answer nothing
   let pausedOf: (person: Person) => Promise<boolean> = async () => false;
+  // whether Brett has AmberX open to users (amberx-users@1, made further down): until then no file link opens for a user
+  let usersIn: () => Promise<boolean> = async () => false;
   let filesUi: ReturnType<typeof createFilesCommands> | null = null;
   if (db && /^https?:\/\/[a-z0-9.-]+(?::\d+)?$/.test(filesUrl) && filesSecret.length >= FILES_MIN_SECRET) {
     const service = httpTransport(filesUrl);
@@ -116,6 +118,7 @@ async function main() {
     });
     relay = createFilesRelay({
       files: fileStore, service, env,
+      open: () => asking.run(CONSOLE_PERSON, () => usersIn()),
       // who is signed in, as their files carry it: the account is looked up the way the host does for every request
       who: async (caller) => {
         // the role is the hub's signed one whatever the accounts say: with the accounts away the owner is still the
@@ -193,6 +196,7 @@ async function main() {
   // Who may use AmberX besides Brett (amberx-users@1): one row of the console's own, read as the console.
   const people = createUserHost({ db, files: () => fileStore, apps: files.apps, plugins: files.plugins, assets: files.assets, build: () => info.sha, accounts, as: (person, run) => asking.run(person, run) });
   const usersPolicy = people.policy;
+  usersIn = async () => (await usersPolicy.get()).open;
   try { await usersPolicy.get(); } catch { /* read again on every request */ }
   const defaults = createAppSettings({ shell, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha,
     sections: async (app, shown) => [

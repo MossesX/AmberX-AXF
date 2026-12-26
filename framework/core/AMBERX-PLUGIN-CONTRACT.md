@@ -57,6 +57,7 @@ does not name.
 | `app` | no | the id of the app it belongs to. With none it stands as its own app on the desktop. A plugin of an app leaves when the app does |
 | `entry` | no | the code file of its folder it starts in (`index.ts` when not given) |
 | `nav` | no | its navigation entry (rule `nav`) |
+| `audience` | no | who a plugin that stands on its own is for: `owner` or `everyone` (amberx-access@1). A plugin of an app is for whoever its app is for and does not say it. A plugin on its own that does not say is the owner's, and the access check fails until it says |
 | `desktop` | no | a plugin of an app with a screen of its own (a `screen` command): `true` puts its icon on the desktop until it is taken off. None = off until it is put on (Show on desktop) |
 | `commands` | no | its actions (rule `commands`) |
 | `settings` | no | its settings (rule `settings`) |

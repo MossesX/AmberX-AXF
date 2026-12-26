@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Everybody who has an account, for the owner: status, last seen, the apps on their desktop and the room their files take. Add a person (a temporary password, shown once), reset a password, sign somebody out everywhere, pause, set the room for files, install an app for somebody, look at their desktop as they see it, and remove them after offering a copy of their data. The accounts themselves are axHub's; this is the screen on top.",
   "icon": "star",
+  "audience": "owner",
   "commands": [
     { "id": "screen", "label": "The Users page", "effect": "host", "phrases": ["users page", "draw the users page"], "group": "Screen" },
     { "id": "open", "label": "Show the users", "effect": "read", "phrases": ["users", "open users", "show the users", "open the users screen"], "group": "Users" },

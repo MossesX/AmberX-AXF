@@ -4,7 +4,7 @@
  * The owner (Brett, a hub admin) has the console's own shell, made in `main.ts`. Every other signed-in account gets a
  * shell of its own, made here on its first request: the app registry with only the apps a user may have (the shipped
  * apps that say they are for everyone, then the ones Brett shared), their settings screens and pages, and the skin
- * preview. What it saves goes to Postgres under the account's own user id (the database reads who is asking for every
+ * preview, and the files of their own. What it saves goes to Postgres under the account's own user id (the database reads who is asking for every
  * statement), so its apps, tiles, dock, look and settings are its own. Its plugins are only the folders of apps for
  * everyone: none of Brett's tools is ever loaded into a user's shell.
  *
@@ -15,6 +15,7 @@ import { CONSOLE_PERSON, type Accounts, type Person } from '../../../framework/c
 import { APPS_DOC, createAppRegistry, type AppManifest } from '../../../framework/core/amberx-apps';
 import type { AmberxDb } from '../../../framework/core/amberx-db';
 import type { AmberxFiles } from '../../../framework/core/amberx-files';
+import { createFilesCommands } from '../../../framework/core/amberx-files-commands';
 import type { LookAssets } from '../../../framework/core/amberx-look';
 import type { PeopleDesks } from '../../../framework/core/amberx-people';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
@@ -74,12 +75,17 @@ export function createUserHost(o: {
       await policy.get();
       const shell: AmberxShell = createAmberxShell({ db, files: o.files });
       shell.extend(pageErrorCommands());
+      // the files of their own (amberx-files@1): every record and every byte carries their user id, and none of the
+      // store's housekeeping is in a user's shell
+      const store = o.files?.();
+      const filesUi = store ? createFilesCommands({ shell, files: store, mine: true }) : null;
+      if (filesUi) shell.extend(filesUi.specs);
       const loader = createPluginLoader({ shell, source: pluginSource(userPluginFolders()) });
       let apps: ReturnType<typeof createAppRegistry> | null = null;
       let pages: SettingsPages | null = null;
       const defaults = createAppSettings({
         shell, assets: o.assets, info: (id) => apps?.apps().find((a) => a.id === id) ?? null, build: o.build,
-        sections: async (app, shown) => (pages ? pages.sections(app, shown) : []),
+        sections: async (app, shown) => [...(pages ? await pages.sections(app, shown) : []), ...(filesUi ? [await filesUi.section(app, shown)] : [])],
         listed: { changed: async (id) => (pages ? pages.listed.changed(id) : false), reset: async (id) => { await pages?.listed.reset(id); } },
       });
       const reg = createAppRegistry({ shell, catalog: userApps, loader, starter: () => starterOf(policy.last(), userApps()) });

@@ -233,7 +233,7 @@ async function main() {
   check('only callerOf reads the hub\'s headers, and nothing else in the host names a person', (code.match(/'x-auth-[a-z]+'/g) ?? []).length === 6 && code.indexOf("'x-auth-user'") > code.indexOf('export function callerOf') && code.indexOf("'x-auth-uid'") < code.indexOf('export const isOwner') && !/body\.(user|role|account|uid|owner)\b|cookie/i.test(code)
     // the one thing read from a query is the owner's own pass to look at a desktop (amberx-people@1): after the hub's signed headers said it is the owner, and it names nobody by itself
     && (code.match(/searchParams/gi) ?? []).length === 1 && code.indexOf('URLSearchParams') > code.indexOf('if (!isOwner(caller)) return user(req, method, path, person);') && /\.get\('as'\)/.test(code));
-  check('the file path asks the same question', /callerOf\(asHost, o\.env, now\(\)\)/.test(relayText) && /if \(!isOwner\(caller\)\) return done\(403, NOT_READY_CODE/.test(relayText) && relayText.indexOf('isOwner(caller)') < relayText.indexOf('o.files.access('));
+  check('the file path asks the same question', /callerOf\(asHost, o\.env, now\(\)\)/.test(relayText) && /if \(!isOwner\(caller\) && !usersIn\) return done\(403, NOT_READY_CODE/.test(relayText) && relayText.indexOf('isOwner(caller)') < relayText.indexOf('o.files.access('));
   check('the host keeps no live connection a person could be remembered on', !/WebSocket|EventSource|text\/event-stream|\.on\('upgrade'/.test(code + read('apps/devconsole/server/main.ts')));
 
   /* ------------------------------------------------------------------ a user and the files */

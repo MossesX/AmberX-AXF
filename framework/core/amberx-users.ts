@@ -28,6 +28,7 @@
  *
  * Pure apart from what is handed in: no DOM, no Node, no file. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
+import { userMayRunShell } from './amberx-access';
 import { APP_FRAME, appManifestProblems, openToUsers, type AppManifest, type AppRegistry } from './amberx-apps';
 import { DESKTOP_ADDRESS, findApp } from './amberx-desktop';
 import { settingAddress, settingsButtonAddress, settingsPart, type SettingsAction, type SettingsItem, type SettingsSection } from './amberx-settings';
@@ -235,6 +236,12 @@ export function ownerRefusal(s: RefusalSides, commandId: unknown, args: Record<s
   const theirs = s.owner.commands().find((c) => c.id === id);
   const ownerIds = ownerOnlyIds(s);
   const ownerApps = s.owner.apps().filter((a) => ownerIds.has(a.id));
+  // a command of the shell itself runs for a user only where it says it is for everyone (amberx-access@1): one that
+  // is the owner's, or that does not say, is refused whether or not it ever got into a user's shell
+  if (id.startsWith(`${SHELL_ID}.`) && !userMayRunShell(id)) {
+    const known = theirs ?? s.user.commands().find((c) => c.id === id);
+    if (known) return said(`"${known.label}"`);
+  }
   if (theirs && !mine.has(id)) {
     if (theirs.owner === SHELL_ID) return said(`"${theirs.label}"`);
     if (ownerIds.has(theirs.owner)) return said(ownerApps.find((a) => a.id === theirs.owner)?.label ?? theirs.label);

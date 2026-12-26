@@ -70,7 +70,17 @@ export interface FilesCommands {
   section(app: ShellApp, shown: (level: SettingsLevel) => boolean): Promise<SettingsSection>;
 }
 
-export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles; linkBase?: string }): FilesCommands {
+/** The commands a user has for the files of their own (amberx-access@1): the rest is the store's housekeeping, the owner's. */
+export const FILES_USER_COMMANDS: readonly string[] = Object.freeze([
+  FILES_COMMANDS.list, FILES_COMMANDS.trash, FILES_COMMANDS.get, FILES_COMMANDS.link, FILES_COMMANDS.begin, FILES_COMMANDS.resume, FILES_COMMANDS.finish,
+  FILES_COMMANDS.update, FILES_COMMANDS.delete, FILES_COMMANDS.restore, FILES_COMMANDS.purge, FILES_COMMANDS.empty,
+]);
+
+/**
+ * `mine`: the commands and the section of a user's own desktop. Only the files of their own apps, counted against the
+ * room their account has; nothing of the store's housekeeping (limits, the server's room, warnings, orphans).
+ */
+export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles; linkBase?: string; mine?: boolean }): FilesCommands {
   const { shell, files } = o;
   const base = (o.linkBase ?? FILES_LINK_BASE).replace(/\/+$/, '');
   const { cleanPhrase } = shell.engines.get('console-control-voice');
@@ -313,6 +323,9 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
     },
   ];
 
+  // a user's shell gets the commands for the files of their own and none of the store's housekeeping
+  if (o.mine) for (let i = specs.length - 1; i >= 0; i--) if (!FILES_USER_COMMANDS.includes(specs[i]!.id)) specs.splice(i, 1);
+
   /* ---------------- the Files section of an app's settings ---------------- */
 
   const section = async (app: ShellApp, shown: (level: SettingsLevel) => boolean): Promise<SettingsSection> => {
@@ -348,6 +361,12 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
         })),
         ...(trash.length ? { actions: [act('trash-empty', 'Empty the trash', FILES_COMMANDS.empty, { app: app.id }, { confirm: `Emptying the trash of ${app.label} removes ${sayBytes(u.trash)} for good.` })] } : {}),
       });
+      if (o.mine) {
+        // a user's own: what their account takes over every app, against the room Brett gave it
+        const me = await files.mine();
+        out[0] = { ...out[0]!, hint: `${out[0]!.hint} Your account uses ${sayBytes(me.total)} in all.` };
+        return { id: FILES_SECTION, label: 'Files', part: settingsPart(FILES_SECTION), settings: [out[0]!, ...out.slice(2)] };
+      }
       const s = await files.admin.settings();
       out.push({
         ...item('warn', 'Warn me at', 'A warning is told once when an app passes this much of its limit, or files pass this much of the room they may take on the server.', 'select', 'basic', String(s.warnAtPercent)),

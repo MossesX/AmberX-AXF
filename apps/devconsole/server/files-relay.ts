@@ -6,7 +6,8 @@
  *   GET /api/files/<access>[?v=small|large]   a file, or a part of it (`Range`): a link that runs out
  *
  * The host keeps nothing: a piece goes straight through to the service and a file straight back, as streams. It lets
- * in only the owner (a signed-in hub admin: the wall, like every other path; a user gets `not_ready`) and takes a piece only from this site itself. The
+ * in somebody signed in on axHub (the wall, like every other path): the owner, and a user once Brett has AmberX open
+ * to users (until then a user gets `not_ready`; a paused account gets nothing). It takes a piece only from this site itself. The
  * access is checked here to refuse early and again by the service, which is the one that holds the wall: the place
  * of the bytes comes from the access, never from this path.
  *
@@ -17,6 +18,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { FILES_CHUNK_BYTES, FILES_LINK_BASE, servicePath, type AmberxFiles, type FilesServiceResponse, type FilesTransport } from '../../../framework/core/amberx-files';
+import { routeOf, routeTakes } from '../../../framework/core/amberx-access';
 import { NOT_READY_CODE } from '../../../framework/core/amberx-accounts';
 import { DB_CONSOLE_USER } from '../../../framework/core/amberx-db';
 import { callerOf, isOwner, sameOrigin, type HostCaller, type HostRequest } from './host';
@@ -66,6 +68,8 @@ export interface FilesRelayOptions {
    * none. Not given: the owner is the console, and anybody else has no id, so no link is theirs.
    */
   who?: (caller: HostCaller) => Promise<string | null> | string | null;
+  /** whether Brett has AmberX open to users (amberx-users@1), asked for every request of a user; not given = closed */
+  open?: () => Promise<boolean> | boolean;
 }
 
 export function createFilesRelay(o: FilesRelayOptions): FilesRelay {
@@ -75,6 +79,8 @@ export function createFilesRelay(o: FilesRelayOptions): FilesRelay {
     async handle(req, res) {
       const url = new URL(req.url ?? '/', 'http://host');
       if (!url.pathname.startsWith(`${FILES_LINK_BASE}/`)) return false;
+      // the path says who may use it (amberx-access@1): everyone signed in, each for the links of their own
+      const route = routeOf(url.pathname, 'relay');
       const method = String(req.method ?? 'GET').toUpperCase();
       const headers: Record<string, string | undefined> = {};
       for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(',') : v;
@@ -82,8 +88,13 @@ export function createFilesRelay(o: FilesRelayOptions): FilesRelay {
       const done = (status: number, code: string, message: string, more?: Record<string, unknown>) => { req.resume(); say(res, status, code, message, more); return true; };
       const caller = callerOf(asHost, o.env, now());
       if (!caller) return done(401, 'not_signed_in', 'Sign in on axHub: files are given only to somebody signed in there.');
-      // a user gets no file at all until their own part of the file store is walled off (amberx-accounts@1)
-      if (!isOwner(caller)) return done(403, NOT_READY_CODE, 'AmberX is not ready for your account yet. No file here is open to you.');
+      if (!route || route.who !== 'everyone') return done(404, 'not_available', 'Nothing here.');
+      // a user gets no file at all while AmberX is closed to users (amberx-accounts@1); once it is open, only a link
+      // made for that very user opens (below)
+      let usersIn = false;
+      if (!isOwner(caller)) { try { usersIn = !!o.open && (await o.open()) === true; } catch { usersIn = false; } }
+      if (!isOwner(caller) && !usersIn) return done(403, NOT_READY_CODE, 'AmberX is not ready for your account yet. No file here is open to you.');
+      if (!routeTakes(route, method)) return done(405, 'invalid', 'A file is read with GET; a piece is sent with PUT.');
       const token = url.pathname.slice(FILES_LINK_BASE.length + 1);
       const access = token.includes('/') ? null : await o.files.access(token);
       const gone = () => done(403, 'refused', 'This link has run out, or is not a link to a file.');

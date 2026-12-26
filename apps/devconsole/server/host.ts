@@ -56,6 +56,7 @@
  * database the caller hands in. `handle` is a plain function, so the test runs it without a socket.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { routeOf, routeTakes } from '../../../framework/core/amberx-access';
 import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
 import { CONSOLE_PERSON, NOT_READY_CODE, HUB_UID_RE, notReadyPage, roleOf, userIdOf, type Accounts, type Person } from '../../../framework/core/amberx-accounts';
 import { PAUSED_CODE, PEOPLE_COMMANDS, VIEW_ENDED_CODE, VIEW_ONLY_CODE, pausedPage, type People } from '../../../framework/core/amberx-people';
@@ -459,15 +460,19 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     const method = String(req.method || 'GET').toUpperCase();
     const path = String(req.url || '/').split('?')[0].replace(/\/+$/, '') || '/';
 
+    // Every path says who may use it (amberx-access@1): one that is not listed is answered by nobody, and one that
+    // is the owner's is refused to a user before anything of it runs.
+    const route = routeOf(path, 'host');
+
     // open: says nothing but "up", so the container's health check and the installer need no session
-    if (path === '/api/health') {
+    if (route?.who === 'anyone') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'health is read with GET');
       const info = hostInfo(o.env);
       return answer(200, { $axf: HOST_FRAME, ok: true, shell: o.shell.frame, database: database(), sha: info.sha, ...(info.sandbox ? { sandbox: true } : {}) });
     }
 
     // axHub's way in: its own token, never a session (a session's way in is the page and /api/shell)
-    if (path === MCP_PATH) {
+    if (route?.who === 'hub') {
       const tokenSet = (o.env(HOST_ENV.mcpToken) ?? '').trim().length >= MCP_MIN_TOKEN;
       if (!o.mcp || !tokenSet) return refuse(404, 'not_available', 'This console is not connected to axHub as a service (it has no token for it).');
       if (hdr(req, 'origin')) return refuse(403, 'not_allowed', 'This door is axHub\'s, not a browser\'s.');
@@ -561,6 +566,11 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
    * what its empty state says; a user's command or phrase that names anything of the owner's is refused before it runs.
    */
   async function serve(w: HostWorld, req: HostRequest, method: string, path: string, guard?: { sides: RefusalSides; name: string; /** the owner is only looking at this desktop */ viewer?: { until: string } }): Promise<HostResponse> {
+    // a path that does not say who may use it is nothing; one that is the owner's is not a user's to ask
+    const route = routeOf(path, 'host');
+    if (!route || (route.who !== 'everyone' && route.who !== 'owner')) return refuse(404, 'not_available', 'Nothing here.');
+    if (route.who === 'owner' && guard && !guard.viewer) return notAllowed(undefined, 'That is Brett\'s own and is not open to your account.');
+    if (!routeTakes(route, method)) return refuse(405, 'invalid', `${route.path} is asked with ${route.methods.join(' or ')}.`);
 
     const files: Record<string, () => HostResponse | Promise<HostResponse>> = o.page ? {
       '/': () => file('html', o.page!.html),
