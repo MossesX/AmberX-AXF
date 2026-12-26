@@ -7,6 +7,7 @@
  *   note     the one thing that stands in the way, when something does: Build Studio missing, the driver still off
  *            here, the old pipeline still on, the VPS not making passes, the pipeline paused
  *   facts    the switch, who drives, the last pass, the rules a build reads, the step slots
+ *   section  the switch from the old pipeline and back (`switchover.ts`): who is in charge, the one press, its steps
  *   grid     what needs a look: builds that are stuck, fixing themselves, waiting for an account, or waiting for
  *            Brett in the sandbox. Each row says what the pipeline is doing about it; a stuck one can be given up on
  *   grid     what the last pass did, line by line (the live line, then the test lane)
@@ -17,6 +18,7 @@
  */
 import type { PluginContext } from '../../../../framework/core/amberx-plugin-contract';
 import { ARM_MS, BS, PLUGIN, STATE_LABELS, ago, type Rec, type Status } from './shared';
+import { OPEN_STATES, sectionOf, type Held, type Sides } from './switchover';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const PAGE_ADDRESS = `view:amberx-desktop/panel:${PLUGIN}`;
@@ -59,7 +61,7 @@ function notes(st: Status): Rec[] {
     out.push({ kind: 'note', id: 'no-studio', tone: 'warning', title: 'Build Studio is not installed here', text: 'The pipeline builds what Build Studio queues. Without it there is nothing to take. Install the Dev Console app, then switch the pipeline on.' });
   } else if (!st.studio.driverOn) {
     out.push({ kind: 'note', id: 'driver-off', tone: 'warning', title: 'The old pipeline runs the builds',
-      text: 'Build Studio\'s driver is off in this console, so the old Build Studio and its pipeline still move every build. Two pipelines never run at once: switch the driver over in Build Studio first, then switch this pipeline on.',
+      text: 'Build Studio\'s driver is off in this console, so the old Build Studio and its pipeline still move every build. Two pipelines never run at once. To move the builds here, press Switch to this pipeline under The switch: it does every step in order, and puts the old pipeline back in charge if a part fails.',
       actions: [{ id: 'driver', label: 'Who drives the builds', command: `${BS}.driver`, say: true, hint: 'Says who drives now and what stands in the way of the switch' }] });
   }
   if (st.state === 'blocked' && live) out.push({ kind: 'note', id: 'blocked', tone: 'danger', title: 'Held back: the old pipeline is still on', text: cut(live.note, 600) });
@@ -70,7 +72,7 @@ function notes(st: Status): Rec[] {
   return out;
 }
 
-export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: Status): Rec {
+export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: Status, over?: { held: Held; sides: Sides }): Rec {
   const engine = ctx.engines.get('page');
   const narrow = engine.pageNarrow(Number(args.width));
   const at = Date.now();
@@ -80,7 +82,7 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
   const sw = st.on
     ? act('off', 'Switch off', 'off', {}, { confirm: `Switch the pipeline off? Nothing more is taken, started or landed. Press again within ${ARM_MS / 1000} seconds.`, say: true, hint: 'Stops the pipeline taking and moving builds' })
     : act('on', 'Switch on', 'on', {}, { tone: 'primary', confirm: `Switch the pipeline on? It takes the queue from Build Studio within two minutes. Press again within ${ARM_MS / 1000} seconds.`, say: true,
-      ...(!st.studio.there ? { disabled: 'Build Studio is not installed here' } : !st.studio.driverOn ? { disabled: 'Switch the driver over in Build Studio first: the old pipeline still runs the builds' } : {}) });
+      ...(!st.studio.there ? { disabled: 'Build Studio is not installed here' } : !st.studio.driverOn ? { disabled: 'The old pipeline still runs the builds: use Switch to this pipeline, under The switch' } : {}) });
 
   const facts: Rec[] = [
     { label: 'Pipeline', value: st.on ? `On${st.sw.at ? ` since ${ago(at - Date.parse(st.sw.at))}` : ''}${st.sw.by ? `, by ${st.sw.by}` : ''}` : `Off${st.sw.at ? ` since ${ago(at - Date.parse(st.sw.at))}` : ' (it starts off)'}`, chip },
@@ -130,12 +132,13 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
 
   return {
     $axf: engine.PAGE_CONTRACT, kind: engine.PAGE_KIND, screen: PLUGIN, title: 'Pipeline', address: PAGE_ADDRESS, asset: PAGE_ASSET, narrow,
-    refresh: st.on ? REFRESH_ON : REFRESH_OFF,
+    refresh: st.on || (over?.held.run && OPEN_STATES.includes(over.held.run.state)) ? REFRESH_ON : REFRESH_OFF,
     blocks: [
       { kind: 'head', id: 'head', title: 'Pipeline', eyebrow: STATE_LABELS[st.state] ?? st.label, text: cut(headline, 400),
         actions: [sw, { id: 'settings', label: 'Settings', command: `${PLUGIN}.settings`, icon: 'settings', hint: 'The pipeline\'s settings' }, act('help', 'Help', 'help', {}, { say: true, tone: 'quiet', hint: 'What the pipeline is and how to drive it' })] },
       ...notes(st),
       { kind: 'facts', id: 'facts', items: facts },
+      ...(over ? [sectionOf(over.held, over.sides, narrow, at)] : []),
       { kind: 'section', id: 'looks', title: 'What needs a look', ...(rows.length ? { badge: rows.length } : {}), blocks: [lookGrid] },
       { kind: 'section', id: 'did', title: 'What the last pass did', blocks: [didGrid] },
       { kind: 'section', id: 'alerts', title: 'What the pipeline has to tell', ...(st.alerts.length ? { badge: st.alerts.length } : {}),

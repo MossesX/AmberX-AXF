@@ -31,7 +31,9 @@
  *   (/root/hub/data/amberx-axf/backups), BUILD_STUDIO_COPY_CRON_DIR (/etc/cron.d), BUILD_STUDIO_COPY_LOG
  *   (/var/log/build-studio-copy.log), BUILD_STUDIO_COPY_STATE_DIR (the console's state folder: /etc/devconsole or
  *   /etc/devconsole-sandbox; the mark `build-studio-copy.done` is left there after the switch), BUILD_STUDIO_COPY_URL (the new console's address, when it is not its container),
- *   BUILD_STUDIO_COPY_WALL_FILE (the env file that holds its wall secret), BUILD_STUDIO_COPY_RELAY (the relay.ts to run)
+ *   BUILD_STUDIO_COPY_WALL_FILE (the env file that holds its wall secret), BUILD_STUDIO_COPY_RELAY (the relay.ts to run),
+ *   BUILD_STUDIO_COPY_DATA_URL / BUILD_STUDIO_COPY_OLD_URL (a rehearsal's stand-ins for the data service and the old
+ *   console: taken only when they are on this machine, http://127.0.0.1:<port>)
  *
  * Roll back: node deploy/build-studio-copy.mjs uninstall   (the timer goes; rows stay as they are on both sides). The
  * copy in the new console is removed by restoring `new-before.sql.gz` of the backup, or left: while the old Build
@@ -160,19 +162,25 @@ function vps(env = process.env) {
 }
 
 /** Where both sides are, and the relay's environment. The secrets stay in the returned `env` (never logged). */
-function sides(t, env = process.env) {
+export function sides(t, env = process.env) {
   const v = vps(env);
   const wallFile = env.BUILD_STUDIO_COPY_WALL_FILE || join(t.state, 'env');
   const wall = envValue(v.file(wallFile), 'AMBERX_WALL_SECRET');
   const port = envValue(v.file(join(t.state, 'env')), 'PORT') || '7310';
-  const ip = v.ipOf(t.name);
+  const ip = env.BUILD_STUDIO_COPY_URL ? '' : v.ipOf(t.name);
   const to = env.BUILD_STUDIO_COPY_URL || (ip ? `http://${ip}:${port}` : '');
-  const dataUrl = envValue(v.file(join(v.conf, 'env', 'host.env')), 'AXF_DATA_URL');
-  const dataToken = envValue(v.file(join(v.conf, 'env', 'console.env')), 'AXF_DATA_TOKEN');
-  const oldIp = v.ipOf(v.oldConsole);
-  let oldToken = '';
-  try { oldToken = v.docker(['exec', v.oldConsole, 'printenv', 'AXF_TOKEN']).trim(); } catch { /* the old console is stopped: its pipeline reads as unknown */ }
-  const from = oldIp && oldToken ? `http://${oldIp}:7090` : '';
+  // a rehearsal names stand-ins for the old side (a copy of the data service and of the old console, on this machine)
+  const standIn = (u) => (/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(String(u ?? '')) ? String(u) : '');
+  const dataStand = standIn(env.BUILD_STUDIO_COPY_DATA_URL);
+  const oldStand = standIn(env.BUILD_STUDIO_COPY_OLD_URL);
+  const dataUrl = dataStand || envValue(v.file(join(v.conf, 'env', 'host.env')), 'AXF_DATA_URL');
+  const dataToken = dataStand ? 'stand-in' : envValue(v.file(join(v.conf, 'env', 'console.env')), 'AXF_DATA_TOKEN');
+  // BUILD_STUDIO_COPY_NEW_ONLY: only the new console is looked for (the switch's look with nothing asked)
+  const newOnly = env.BUILD_STUDIO_COPY_NEW_ONLY === '1';
+  const oldIp = oldStand || newOnly ? '' : v.ipOf(v.oldConsole);
+  let oldToken = oldStand ? 'stand-in' : '';
+  if (!oldStand && !newOnly) try { oldToken = v.docker(['exec', v.oldConsole, 'printenv', 'AXF_TOKEN']).trim(); } catch { /* the old console is stopped: its pipeline reads as unknown */ }
+  const from = oldStand || (oldIp && oldToken ? `http://${oldIp}:7090` : '');
   const relayDir = [dirname(env.BUILD_STUDIO_COPY_RELAY || ''), t.copy, HERE].filter(Boolean).find((d) => existsSync(env.BUILD_STUDIO_COPY_RELAY && d === dirname(env.BUILD_STUDIO_COPY_RELAY) ? env.BUILD_STUDIO_COPY_RELAY : join(d, RELAY)));
   const relay = env.BUILD_STUDIO_COPY_RELAY && existsSync(env.BUILD_STUDIO_COPY_RELAY) ? env.BUILD_STUDIO_COPY_RELAY : relayDir ? join(relayDir, RELAY) : '';
   const problems = [
@@ -189,7 +197,7 @@ function sides(t, env = process.env) {
 }
 
 /** Run the relay. Its lines go to `log`; returns its exit code. */
-function relay(s, verb, extra, log) {
+export function relay(s, verb, extra, log) {
   const args = ['-y', 'tsx', s.relay, verb, '--from-data', s.dataUrl, ...(s.from ? ['--from', s.from] : []), '--to', s.to, '--as', 'build-studio-copy', '--by', 'build-studio-copy', ...extra];
   const r = spawnSync('npx', args, { encoding: 'utf8', env: { ...process.env, ...s.env }, maxBuffer: 64 * 1024 * 1024, timeout: 45 * 60 * 1000 });
   for (const line of `${r.stdout ?? ''}${r.stderr ?? ''}`.split('\n')) if (line.trim()) log(line);

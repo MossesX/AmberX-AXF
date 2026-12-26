@@ -15,7 +15,7 @@ fail() { echo "  ✗ $*" >&2; [ ! -f "$T/out.log" ] || sed 's/^/      /' "$T/out
 # A stand-in checkout: the real installer and deploy helpers, placeholders for the shell (the checks only look for files).
 mkdir -p "$T/axf/deploy" "$T/axf/framework/deploy" "$T/axf/framework/core" "$T/axf/apps/devconsole/server" "$T/axf/.axf-console" \
   "$T/stubs" "$T/state" "$T/cron" "$T/fake"
-cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$DIR/deploy/build-studio-copy.mjs" "$DIR/deploy/devconsole-phone.mjs" "$T/axf/deploy/"
+cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$DIR/deploy/build-studio-copy.mjs" "$DIR/deploy/devconsole-phone.mjs" "$DIR/deploy/devconsole-switch.mjs" "$T/axf/deploy/"
 cp "$DIR/framework/deploy/axf-deploy.sh" "$T/axf/framework/deploy/"
 cp "$DIR/framework/core/amberx-db-schema.sql" "$T/axf/framework/core/"
 touch "$T/axf/apps/devconsole/Dockerfile" "$T/axf/apps/devconsole/server/main.ts" "$T/axf/framework/core/amberx-shell.ts"
@@ -288,6 +288,13 @@ inst -- || fail "the install after the switch exited non-zero"
 [ ! -e "$BC" ] || fail "the store copy's timer was put back after the switch was made"
 rm -f "$T/state/devconsole/build-studio-copy.done"
 ok "the store copy's timer comes with an install (every 5 minutes, one at a time), and is not put back once the switch was made"
+
+# The switch from the old pipeline and back (deploy/devconsole-switch.mjs): its look comes with a live install, never with a sandbox's.
+SW="$T/cron/devconsole-switch"
+grep -q "^\* \* \* \* \* root if \[ -f $T/axf/deploy/devconsole-switch.mjs \]; then flock -n /run/devconsole-switch.lock timeout 7200 .*deploy/devconsole-switch.mjs tick --to live >> .*; else rm -f $SW; fi$" "$SW" || fail "the switch's cron line: $(cat "$SW" 2>/dev/null)"
+[ "$(stat -c %a "$SW")" = 644 ] && [ ! -e "$T/cron-sbx/devconsole-switch" ] && [ ! -e "$T/cron-sbx/devconsole-sandbox-switch" ] || fail "the switch's cron line has the wrong mode, or a sandbox got one"
+grep -qi "token\|secret\|bearer" "$SW" && fail "the switch's cron line names a secret"
+ok "the switch's look comes with a live install (every minute, one at a time), and a sandbox never gets it"
 
 echo "✓ install-devconsole dry run: $N checks"
 

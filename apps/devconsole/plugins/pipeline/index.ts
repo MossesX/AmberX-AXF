@@ -20,6 +20,8 @@
  *                   `alert` and `alert.resolve` are the host's, `alerts.clear` a person's
  *   give-up         report a build in the pipeline failed, by hand: it frees the line. Asked first
  *   help            what it is, in a few lines
+ *   switchover      the one action that moves the builds here from the old pipeline, and `switchback`, the way back
+ *                   (`switchover.ts`): asked here, twice; carried out by the VPS, which says each step
  *   screen          its page (page@1)
  *
  * It talks to Build Studio only through the shell (`ctx.run('build-studio.…')`): missing, it says so and carries on.
@@ -27,6 +29,7 @@
  */
 import type { PluginContext, PluginModule, PluginRun } from '../../../../framework/core/amberx-plugin-contract';
 import { screenOf } from './screen';
+import * as SW from './switchover';
 import { ARM_MS, BS, PLUGIN, SILENT_MS, STATE_LABELS, ago, type Rec, type Status, type Studio, type Switch } from './shared';
 
 export { ARM_MS, BS, PLUGIN, SILENT_MS, STATE_LABELS } from './shared';
@@ -151,7 +154,7 @@ export async function statusOf(ctx: PluginContext, at = Date.now()): Promise<Sta
     state = 'off';
     said = !studio.there ? `The pipeline is off. Build Studio is not installed here, so there is nothing for it to build.`
       : studio.driverOn ? `The pipeline is off: nothing is taken from the queue (${studio.queued} queued, ${studio.active} in progress). Say "switch the pipeline on" to start it.`
-        : 'The pipeline is off, and Build Studio\'s driver is off here too: the old pipeline runs the builds. Switch the driver over in Build Studio first, then switch the pipeline on.';
+        : 'The pipeline is off, and Build Studio\'s driver is off here too: the old pipeline runs the builds. Say "switch to the new pipeline" to move them here.';
   } else if (!live || Number.isNaN(age)) {
     state = 'starting';
     said = 'The pipeline is on and waits for its first pass from the VPS, within two minutes.';
@@ -191,7 +194,7 @@ const on: PluginRun = async (args, ctx) => {
   const studio = await studioOf(ctx);
   if (!studio.there) throw fail('not_available', 'Build Studio is not installed here, so there is nothing for the pipeline to build. Install the Dev Console app first.');
   // never two pipelines: while the old Build Studio drives, its pipeline runs the builds, and this one stays off
-  if (!studio.driverOn) throw fail('invalid', 'Build Studio\'s driver is off here: the old Build Studio and its pipeline still run the builds, and two pipelines never run at once. Switch the driver over in Build Studio first (say "switch the driver over"), then switch the pipeline on.');
+  if (!studio.driverOn) throw fail('invalid', 'Build Studio\'s driver is off here: the old Build Studio and its pipeline still run the builds, and two pipelines never run at once. Say "switch to the new pipeline": it turns the old one off, takes the driver and switches this one on, in that order.');
   if (!sure('on', args)) {
     return { on: false, switched: false, confirm: true, said: `Switch the pipeline on? Within two minutes it takes the queue from Build Studio: ${studio.active} build${s(studio.active)} in progress carr${studio.active === 1 ? 'ies' : 'y'} on from where ${studio.active === 1 ? 'it is' : 'they are'}, ${studio.queued} queued. The old pipeline must stay off. Say it again within ${ARM_MS / 1000} seconds to switch it on.` };
   }
@@ -297,13 +300,50 @@ export const HELP = [
   'It is off until you switch it on, and only one pipeline ever runs: it starts only once Build Studio\'s driver is switched over to this console, and it holds back while the old pipeline is still on.',
   'A step that crashes is run again by itself (three tries, a fix run, one more run). An account at its limit or signed out costs no try: the run moves to another account or waits.',
   'A step that lists files may change only those. Files that come in with a merged branch are not counted.',
+  'To move the builds here from the old pipeline, say "switch to the new pipeline": the VPS waits for a landing build, turns the old pipeline off, takes and checks a last copy, hands the driver over and turns this one on, and puts the old one back if any part fails. "Switch back to the old pipeline" is the way back; nothing made here is lost.',
   'Say "how is the pipeline", "switch the pipeline on", "switch the pipeline off", "pipeline alerts" or "give up on" and the build\'s name.',
 ];
 
 const help: PluginRun = async () => ({ help: HELP, said: HELP.join(' ') });
 
-const screen: PluginRun = async (args, ctx) => screenOf(args, ctx, await statusOf(ctx));
+/* ------------------------------------------------------------------ the switch from the old pipeline, and back */
+
+const SHELL = 'amberx';
+const PHONE = 'phone-connect';
+
+async function sidesOf(ctx: PluginContext): Promise<SW.Sides> {
+  const host = await ctx.run(`${SHELL}.host`) as Rec;
+  return { studio: await studioOf(ctx), sw: await switchOf(ctx), sandbox: host.ok === true && host.sandbox === true };
+}
+
+const switchOver: PluginRun = async (args, ctx) => SW.ask(ctx, 'new', { ...args, by: who(args) }, await sidesOf(ctx));
+
+const switchBack: PluginRun = async (args, ctx) => SW.ask(ctx, 'old', { ...args, by: who(args) }, await sidesOf(ctx));
+
+const switchStatus: PluginRun = async (_args, ctx) => {
+  const [held, sides] = [await SW.heldOf(ctx), await sidesOf(ctx)];
+  const inCharge = { driverOn: sides.studio.driverOn, pipelineOn: sides.sw.on };
+  return { run: held.run ? SW.view(held.run) : null, past: held.past.map((r) => ({ id: r.id, want: r.want, state: r.state, result: r.result, askedAt: r.askedAt, at: r.at, by: r.by, note: r.note })), inCharge, steps: SW.STEPS, said: SW.saidOf(held.run, inCharge) };
+};
+
+const switchCancel: PluginRun = async (args, ctx) => SW.cancel(ctx, { ...args, by: who(args) });
+
+const switchStep: PluginRun = async (args, ctx) => {
+  const { run, ended } = await SW.step(ctx, args);
+  const sides = await sidesOf(ctx);
+  const said = SW.saidOf(run, { driverOn: sides.studio.driverOn, pipelineOn: sides.sw.on });
+  // how it ended goes to the phone (the Phone Connect plugin, through the shell; missing, nothing breaks). A rehearsal tells nobody
+  if (ended && !run.rehearsal) {
+    const ok = run.state === 'done';
+    const to = run.want === 'new' ? 'to the new pipeline' : 'back to the old pipeline';
+    await ctx.run(`${PHONE}.tell`, { kind: ok ? 'note' : 'failed', key: `switch:${run.id}`, title: ok ? `Switched ${to}` : `The switch ${to} failed`, body: said, by: PLUGIN });
+  }
+  return { run: SW.view(run), ended, said };
+};
+
+const screen: PluginRun = async (args, ctx) => screenOf(args, ctx, await statusOf(ctx), { held: await SW.heldOf(ctx), sides: await sidesOf(ctx) });
 
 export const commands: PluginModule['commands'] = {
   screen, open, status, on, off, switch: switchNow, pass, alerts, alert, 'alert.resolve': alertResolve, 'alerts.clear': alertsClear, 'give-up': giveUp, help,
+  switchover: switchOver, switchback: switchBack, 'switchover.status': switchStatus, 'switchover.cancel': switchCancel, 'switchover.step': switchStep,
 };

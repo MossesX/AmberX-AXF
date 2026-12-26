@@ -1,7 +1,7 @@
 # Pipeline (the new console's own)
 
 The pipeline that runs Build Studio's builds from the new console. A plugin on its own (amberx-plugin@1, it names no
-app): its own icon and window, 13 commands, a settings page, three tables on axHub.
+app): its own icon and window, 18 commands, a settings page, four tables on axHub.
 
 It is Pipeline v1's code, brought over as a copy (the splitter, step launch and finish, the jam fix, PR, CI watch, fix
 runs, the lander, the driver, the test lane, stop), speaking the contract of the Build Studio plugin's `PIPELINE.md`.
@@ -37,23 +37,50 @@ Nothing here imports, asks or needs the old console.
   held, the driver lock in Build Studio is what counts.
 - **Never a pass of each at once.** A pass takes the very lock file the old pipeline's cron line takes
   (`/run/axf-pipeline-v1.lock`).
-- **Handing back.** "Switch the pipeline off", wait for the next pass (two minutes), then `driver.release` in Build
-  Studio.
+- **Handing back** is one press too ("switch back to the old pipeline", below): it carries what was made here to the
+  old Build Studio before the driver goes back.
 
-### Going live (after this is merged and Brett says so)
+### The switch: one press, with a way back
+
+"Switch to the new pipeline" (`pipeline.switchover`, asked twice; the button **Switch to this pipeline** on the page)
+moves the builds here. Nothing switches on its own, and the console itself switches nothing: the ask is kept as one
+row (`switchover/now`), and the VPS carries it out (`deploy/devconsole-switch.mjs`, one look a minute from
+`/etc/cron.d/devconsole-switch`, installed with the live console only) and says each step back, so the page and "how
+is the switch" show how far it is.
+
+| Step | What the VPS does | If it fails |
+| --- | --- | --- |
+| Wait | waits for a build that is landing to finish; nothing is changed, and it can be cancelled ("cancel the switch") | after two hours it gives up, nothing changed |
+| Old pipeline off | turns Pipeline v1 off in the old console and sees it answer as off; from here on it holds the lock both pipelines' passes take, so no pass runs during the switch | the old pipeline stays in charge |
+| Last copy | backs both stores up, then reads the old Build Studio whole | the old pipeline is switched on again |
+| Check | every plan, step, archived row and test run compared with the old store, then counted in Postgres | the same |
+| Driver | one more reading, then `driver.take` | the same |
+| New pipeline on | `pipeline.on`; the first pass comes within two minutes | the driver is handed back, the old pipeline switched on |
+
+A build in progress is not touched: its run goes on in its session on the VPS, and this pipeline is handed it with the
+same status and steps (worktrees, briefs, run names, branches and markers are where Pipeline v1 kept them).
+
+**If any part fails** the old pipeline is put back in charge by itself, by what is found and not by what was meant
+(this pipeline off, the driver handed back, the old pipeline on, the 5-minute copy running again), and the page, "how
+is the switch" and the phone say which part failed and why. A switch cut off half way (the VPS restarted) is put back
+by the next look. If putting it back fails too, a critical alert says exactly how things stand.
+
+**The way back**: "switch back to the old pipeline" (`pipeline.switchback`, asked twice). It waits the same way, turns
+this pipeline off, writes every plan and build made or moved here into the old Build Studio's store (with every row
+archived and every test run made here), reads each one back and compares it, hands the driver back and turns the old
+pipeline on. Nothing here is removed. If a part fails, this pipeline stays in charge. A plan removed here (it is in
+the undo list) is not removed there.
 
 ```bash
-# 1. the old pipeline off: old console → Settings → Plugins → Pipeline v1 → off
-# 2. hand the driver to the new Build Studio (one more reading of the old one, then the switch)
-npx -y tsx apps/devconsole/plugins/build-studio/relay.ts take --from https://console.amberxai.com --to https://devconsole.amberxai.com --yes
-# 3. in the new console: "switch the pipeline on" (twice). Its first pass comes within two minutes
-python3 apps/devconsole/plugins/pipeline/drive.py status        # on the VPS: the switch, who drives, what is running
-tail -f /var/log/devconsole-pipeline.log
+node deploy/devconsole-switch.mjs status          # on the VPS: who is in charge on both sides, and the last switch
+node deploy/devconsole-switch.mjs check           # would a switch find everything it needs (reads only)
+tail -f /var/log/devconsole-switch.log
+node deploy/devconsole-switch.test.mjs            # the whole practice on the real plugins and the real relay (41 checks)
+node deploy/devconsole-switch.drill.mjs rehearse --door http://127.0.0.1:<port> --wall-file <env file>   # on a copy of the real data
 ```
 
-Builds in progress carry on: the worktrees and briefs are where Pipeline v1 kept them (`/root/axf-builds/pv1`), run
-names, branches and markers are the same. Roll back: "switch the pipeline off", then
-`relay.ts release --to https://devconsole.amberxai.com --yes`, then switch Pipeline v1 on again in the old console.
+In the sandbox the press is refused (a test copy switches nothing). The switch can be pressed once this build has
+landed and the live console was deployed: only then is its timer on the VPS.
 
 ## It survives a restart in the middle of a step
 
@@ -106,10 +133,16 @@ the build holds the line with his note. With `GATE_MERGE=off` the pipeline merge
 | "clear the pipeline alerts" | `pipeline.alerts.clear` | clears them; one that is still true comes back |
 | "pipeline help" | `pipeline.help` | what it is |
 | (the host) | `pipeline.pass`, `pipeline.alert`, `pipeline.alert.resolve` | what a pass did, and its alerts |
+| "switch to the new pipeline" | `pipeline.switchover` | asks the VPS to move the builds here (asked twice); see The switch |
+| "switch back to the old pipeline" | `pipeline.switchback` | the way back (asked twice) |
+| "how is the switch" | `pipeline.switchover.status` | who is in charge, and every step of the last switch |
+| "cancel the switch" | `pipeline.switchover.cancel` | takes the ask back while nothing has changed yet |
+| (the host) | `pipeline.switchover.step` | a step of the switch, said by the VPS |
 | (the shell) | `pipeline.screen` | its page (page@1) |
 
 Settings (its settings page is made by the framework): tell me when a build is stuck for (15 min), run the test lane,
-stop a run that has written nothing for (15 min), slow the runs under heavy load.
+stop a run that has written nothing for (15 min), slow the runs under heavy load, the switch waits for a landing
+build at most (120 min).
 
 ## Alerts
 
@@ -143,4 +176,4 @@ PLAYWRIGHT_PKG=<…/package.json> npx -y tsx apps/devconsole/plugins/pipeline/pi
 - **A build Brett denies is not rebuilt by itself.** It holds the line with his note; he re-plans it or gives up.
 - **The old markers on the VPS** (329 `refs/pv1-jam/*` and `refs/pv1/*` in the checkout) are left: they can no longer
   jam anything, since a first try clears its own.
-- **It is not switched on.** That is Brett's: the three steps above.
+- **It is not switched on.** That is Brett's: the one press above.

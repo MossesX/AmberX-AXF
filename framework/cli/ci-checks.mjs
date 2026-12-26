@@ -901,6 +901,10 @@ npx -y tsx apps/devconsole/server/files-store.test.ts`,
     what: "the carrier of the new console's phone notices: a waiting notice reaches the hub's phone tool and is marked sent, one that cannot be delivered is tried again and then shown with why, the hub's token goes nowhere else",
     run: "node deploy/devconsole-phone.test.mjs",
     paths: ["deploy/devconsole-phone.mjs","deploy/devconsole-phone.test.mjs","apps/devconsole/plugins/phone-connect/"] }, // axf-not-plugin:phone-connect (the new console's own plugin folder)
+  { id: "deploy-devconsole-switch-test", job: "console",
+    what: "the switch from the old pipeline to the new console's, and the way back, practised on the real plugins and the real relay: nothing switches without two asks, it waits for a landing build, a build in progress is handed on as it was, a part that fails or a switch cut off half way puts the old pipeline back in charge and says why, and the way back loses no plan made, build moved or plan archived on the new console",
+    run: "node deploy/devconsole-switch.test.mjs",
+    paths: ["deploy/devconsole-switch.mjs","deploy/devconsole-switch.drill.mjs","deploy/devconsole-switch.test.mjs","deploy/build-studio-copy.mjs","apps/devconsole/plugins/pipeline/","apps/devconsole/plugins/build-studio/"] }, // axf-not-plugin:pipeline axf-not-plugin:build-studio (the new console's own plugin folders)
   { id: "devconsole-pipeline-plugin", job: "console",
     what: "the new console's Pipeline plugin: its commands through the shell, Build Studio asked only through the shell, switched off it changes nothing, and uninstalled it leaves nothing behind",
     run: "npx -y tsx apps/devconsole/plugins/pipeline/pipeline.test.ts",

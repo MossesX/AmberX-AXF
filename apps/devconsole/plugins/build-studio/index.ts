@@ -927,6 +927,34 @@ const driverRelease: PluginRun = async (args, ctx) => {
   return { switched: true, confirm: false, ...out, said: `The old Build Studio drives the builds again. Nothing here was removed; it is shown, not changed. ${moved} plan${s(moved)} and build${s(moved)} made or moved here ${moved === 1 ? 'is' : 'are'} in the answer for the old one${moved ? ` (${(out.export.changed as Rec[]).slice(0, 3).map((x) => x.title).join('; ')})` : ''}. Say "switch the driver over" to take it again.` };
 };
 
+/**
+ * What a hand-back carries to the old Build Studio, read only: which plans and builds were made or moved here since
+ * this one took the driver, every plan's id in order, the brake and the app list. With `id`: that one plan as the old
+ * one keeps it (no marks of a copy, nothing the screen adds). The carrier of the switch reads it before the driver is
+ * handed back, so nothing made here is lost on the way.
+ */
+const driverExport: PluginRun = async (args, ctx) => {
+  const doc = await read(ctx);
+  const d = D.driverOf(doc);
+  const since = d.holder === 'new' ? d.at : '';
+  const exported = I.exportDoc(doc, since);
+  const items = exported.state.items as Rec[];
+  const id = str(args.id);
+  if (id) {
+    const item = items.find((it) => it.id === id);
+    if (!item) throw refuse(`No plan or build "${id}" here.`, 'invalid');
+    return { item, said: `${String(item.title)}, as the old Build Studio keeps it.` };
+  }
+  const changed = exported.changed as Rec[];
+  const made = changed.filter((c) => c.change === 'added').length;
+  return {
+    holder: d.holder, since, order: items.map((it) => String(it.id)), changed, control: exported.state.control, laneControl: exported.state.laneControl, apps: exported.state.apps,
+    said: changed.length
+      ? `A hand-back carries ${changed.length} plan${s(changed.length)} and build${s(changed.length)} to the old Build Studio: ${made} made here, ${changed.length - made} moved here${changed.length ? ` (${changed.slice(0, 3).map((c) => String(c.title)).join('; ')})` : ''}.`
+      : 'Nothing was made or moved here: a hand-back carries nothing to the old Build Studio.',
+  };
+};
+
 const statuses: PluginRun = async () => ({
   statuses: CONTRACT.statuses, studio: CONTRACT.studio, pipeline: CONTRACT.pipeline, stepStatuses: CONTRACT.stepStatuses, priorities: CONTRACT.priorities,
   types: CONTRACT.types.list.map((t) => ({ id: t.id, label: t.label, help: t.help })), models: CONTRACT.models, lanes: CONTRACT.lanes.list,
@@ -1015,7 +1043,7 @@ const own: Record<string, PluginRun> = {
   'pipeline.status': pipelineStatus, 'pipeline.hello': pipelineHello, 'pipeline.next': pipelineNext, 'pipeline.running': pipelineRunning, 'pipeline.groups': pipelineGroups,
   'pipeline.slots': pipelineSlots, 'pipeline.waits': pipelineWaits, 'pipeline.kills': pipelineKills, 'pipeline.report': pipelineReport,
   'test-log': testLog, 'test-log.run': testLogRun, statuses, reload,
-  driver, 'driver.sync': driverSync, 'driver.take': driverTake, 'driver.release': driverRelease,
+  driver, 'driver.sync': driverSync, 'driver.take': driverTake, 'driver.release': driverRelease, 'driver.export': driverExport,
   'fix-library': fixLibrary, 'fix.show': fixShow, 'fix.add': fixAdd, 'fix.edit': fixEdit, 'fix.remove': fixRemove, 'fix.undo': fixUndo, 'pipeline.fixes': pipelineFixes,
   ...S.commands,
 };

@@ -38,6 +38,7 @@
     "build-studio_dialog",
     "build-studio_dialog_close",
     "build-studio_driver",
+    "build-studio_driver_export",
     "build-studio_driver_release",
     "build-studio_driver_take",
     "build-studio_emergency",
@@ -137,7 +138,11 @@
     "pipeline_settings_reset",
     "pipeline_settings_set",
     "pipeline_status",
-    "pipeline_switch"
+    "pipeline_switch",
+    "pipeline_switchback",
+    "pipeline_switchover",
+    "pipeline_switchover_cancel",
+    "pipeline_switchover_status"
   ],
   "confirm": {
     "say": "veto",
@@ -216,7 +221,10 @@
     "pipeline_off": "confirm",
     "pipeline_on": "confirm",
     "pipeline_settings_reset": "veto",
-    "pipeline_settings_set": "veto"
+    "pipeline_settings_set": "veto",
+    "pipeline_switchback": "confirm",
+    "pipeline_switchover": "confirm",
+    "pipeline_switchover_cancel": "veto"
   },
   "stores": "nothing: every call is forwarded; the console answers from its own rows in Postgres"
 }

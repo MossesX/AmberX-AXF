@@ -2,7 +2,7 @@
   "$axf": "amberx-plugin@1",
   "id": "pipeline",
   "label": "Pipeline",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "The pipeline that runs Build Studio's builds from the new console: it takes queued builds, runs their steps, opens the PR, watches CI, fixes what goes red and lands what Brett approved in the sandbox. It is off until it is switched on, and only one pipeline ever runs.",
   "icon": "star",
   "commands": [
@@ -16,6 +16,11 @@
     { "id": "alerts", "label": "What the pipeline has to tell", "effect": "read", "takes": "{ open?: true }", "phrases": ["pipeline alerts", "what is the pipeline stuck on", "what does the pipeline need"], "group": "Alerts" },
     { "id": "alerts.clear", "label": "Clear the pipeline's alerts", "effect": "change", "phrases": ["clear the pipeline alerts", "clear the pipeline's alerts"], "group": "Alerts" },
     { "id": "help", "label": "What the pipeline is", "effect": "read", "phrases": ["pipeline help", "what is the pipeline", "how does the pipeline work"], "group": "Pipeline" },
+    { "id": "switchover", "label": "Switch to the new pipeline", "effect": "remove", "takes": "{ confirm: true, why? }", "phrases": ["switch to the new pipeline", "switch the builds over", "switch over to the new pipeline", "make the switch"], "group": "The switch" },
+    { "id": "switchback", "label": "Switch back to the old pipeline", "effect": "remove", "takes": "{ confirm: true, why? }", "phrases": ["switch back to the old pipeline", "go back to the old pipeline", "switch the builds back"], "group": "The switch" },
+    { "id": "switchover.status", "label": "How is the switch", "effect": "read", "phrases": ["how is the switch", "is the switch done", "how far is the switch", "who runs the builds"], "group": "The switch" },
+    { "id": "switchover.cancel", "label": "Cancel the switch", "effect": "change", "phrases": ["cancel the switch", "take the switch back"], "group": "The switch" },
+    { "id": "switchover.step", "label": "Record a step of the switch", "effect": "host", "phrases": ["record a step of the switch"], "group": "Host" },
     { "id": "pass", "label": "Record what a pass did", "effect": "host", "phrases": ["record a pipeline pass"], "group": "Host" },
     { "id": "alert", "label": "Keep a pipeline alert", "effect": "host", "phrases": ["keep a pipeline alert"], "group": "Host" },
     { "id": "alert.resolve", "label": "Close pipeline alerts that are over", "effect": "host", "phrases": ["close the pipeline alerts that are over"], "group": "Host" }
@@ -24,18 +29,21 @@
     { "key": "stuckAlertMinutes", "label": "Tell me when a build is stuck for", "type": "number", "default": 15, "min": 1, "max": 240, "unit": "minutes", "level": "basic", "section": "Alerts", "hint": "A build that cannot move shows on the Pipeline's page at once. After this long it is told once more, loudly." },
     { "key": "testLane", "label": "Run the test lane", "type": "boolean", "default": true, "level": "developer", "section": "Lanes", "hint": "Test builds run beside the live line, in their own queue and slot. Off: only live builds run." },
     { "key": "hangMinutes", "label": "Stop a run that has written nothing for", "type": "number", "default": 15, "min": 5, "max": 240, "unit": "minutes", "level": "developer", "section": "Runs", "hint": "A run that is silent this long is stopped and started again like a crashed one. It is never stopped just for running long." },
+    { "key": "switchWaitMinutes", "label": "The switch waits for a landing build at most", "type": "number", "default": 120, "min": 5, "max": 720, "unit": "minutes", "level": "administrator", "section": "The switch", "hint": "The switch to this pipeline, or back, starts only when no build is landing. After this long it gives up, with nothing changed, and says so." },
     { "key": "throttle", "label": "Slow the runs when the VPS is under heavy load", "type": "boolean", "default": true, "level": "administrator", "section": "Runs", "hint": "Every run is slowed evenly so the console and the apps come first. Nothing is stopped." }
   ],
   "tables": [
     { "id": "state", "label": "The pipeline's switch" },
     { "id": "passes", "label": "What the last pass did" },
-    { "id": "alerts", "label": "What the pipeline has to tell" }
+    { "id": "alerts", "label": "What the pipeline has to tell" },
+    { "id": "switchover", "label": "The switch from the old pipeline, and back" }
   ],
   "events": [
     { "id": "switched", "label": "The pipeline was switched on or off" },
     { "id": "pass", "label": "The pipeline made a pass" },
     { "id": "alert", "label": "The pipeline has something to tell" },
-    { "id": "gave-up", "label": "A build was given up on" }
+    { "id": "gave-up", "label": "A build was given up on" },
+    { "id": "switchover", "label": "The switch from the old pipeline was asked, moved on or ended" }
   ],
   "builtWith": { "model": "claude-fable-5-2", "builtAt": "2026-12-26" }
 }

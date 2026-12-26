@@ -186,6 +186,12 @@ change it guards.
   twice. Nothing here is removed. The answer carries `export`: every plan and build as the old one keeps them, and
   `changed`, the ones made or moved here since the switch, to be told to the old Build Studio before its pipeline is
   switched on again (it reads nothing from here by itself).
+- **What a hand-back carries.** `driver.export` (read only) says which plans and builds were made or moved here since
+  this one took the driver (`changed`), every plan's id in order (`order`), the brake and the app list; with `id` it
+  answers that one plan as the old one keeps it. The switch's way back (`deploy/devconsole-switch.mjs`, asked through
+  the Pipeline plugin's `switchback`) reads it **before** the release, writes those plans into the old store, reads
+  them back, and only then hands the driver back. So a reading from the old one afterwards finds every plan made here
+  there too, and keeps it once.
 - **The epoch** goes up by one with every hand-over, either way. `driver.changed` is told with the new holder.
 - `driver` ("who drives the builds") says who drives, since when, what the last reading held, and what stands in the
   way of a switch now.

@@ -321,7 +321,9 @@ export async function sync(io: RelayIo, by = 'relay', old?: OldReading, opts: { 
   // the archive: what is here, with the mark of each row; a row is sent when it is not here or holds something else
   const here = hereFirst ?? (await listHere());
   const have = new Map(here.map((r) => [String(r.id), typeof r.sum === 'string' ? r.sum : null]));
-  const missing = o.archive.filter((r) => { if (r[NOT_READ]) return false; const sum = have.get(String(r.id)); return sum === undefined || (sum !== null && sum !== sumOf(r)); });
+  // a row archived here and carried to the old archive by a hand-back is in both: it is read as the copy it now is
+  const ownHere = new Set(here.filter((r) => r.mirror !== true).map((r) => String(r.id)));
+  const missing = o.archive.filter((r) => { if (r[NOT_READ]) return false; const sum = have.get(String(r.id)); return sum === undefined || (sum !== null && sum !== sumOf(r)) || ownHere.has(String(r.id)); });
   for (const page of packed(missing, limit)) await send(io, { archive: page }, 'reading the archive', by);
   const full = await send(io, { archiveIds: o.archive.map((r) => String(r.id)) }, 'ending the archive reading', by);
 

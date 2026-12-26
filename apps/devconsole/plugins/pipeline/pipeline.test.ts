@@ -16,6 +16,8 @@
  *   - a pass from the host is not what its page and "how is the pipeline" show, or a host that went quiet is not said
  *   - an alert is kept twice, loses when it began, or is not closed and cleared
  *   - giving up on a build does not go through Build Studio's report with the driver's epoch
+ *   - the switch from the old pipeline (or the way back) changes anything here by itself, is not asked twice, loses a step
+ *     the VPS said, can be cancelled half way, or can be pressed in the sandbox
  *   - Build Studio missing breaks anything
  *   - its page is not a page@1 document in any state or size, or a press on it is not a registered command
  *   - anything is kept outside its own tables and settings on axHub, or one row or command is left after an uninstall
@@ -135,6 +137,32 @@ async function shots(dir: string) {
   const at = new Date().toISOString();
   const states: Record<string, () => Promise<void>> = {
     'off-driver-off': async () => undefined,
+    // the switch from the old pipeline: asked and waiting for a landing build, half way, failed and put back, done
+    'switch-waiting': async () => {
+      const a = await c.run('pipeline.switchover', { confirm: true, by: 'Brett' });
+      await c.run('pipeline.switchover.step', { id: a.run.id, state: 'waiting', note: "'Skins cover every asset type' is landing on main; the switch starts when it has landed" });
+    },
+    'switch-running': async () => {
+      const id = (await c.run('pipeline.switchover.status')).run.id;
+      await c.run('pipeline.switchover.step', { id, state: 'running', step: { id: 'wait', state: 'done', note: 'nothing is landing' } });
+      await c.run('pipeline.switchover.step', { id, step: { id: 'old-off', state: 'done', note: 'off, and it answers as off' } });
+      await c.run('pipeline.switchover.step', { id, step: { id: 'copy', state: 'done', note: 'backed up to /root/hub/data/amberx-axf/backups/build-studio-copy-live-20261226T071500Z' } });
+      await c.run('pipeline.switchover.step', { id, step: { id: 'check', state: 'running' } });
+    },
+    'switch-failed': async () => {
+      const id = (await c.run('pipeline.switchover.status')).run.id;
+      await c.run('pipeline.switchover.step', { id, step: { id: 'check', state: 'failed', note: 'the copy is not the same as the old store (the differences are in /var/log/devconsole-switch.log)' } });
+      await c.run('pipeline.switchover.step', { id, step: { id: 'put-back', label: 'Put the old pipeline back in charge', state: 'done', note: 'the old pipeline switched on' } });
+      await c.run('pipeline.switchover.step', { id, state: 'failed', result: 'put-back', note: 'The check failed: the copy is not the same as the old store (the differences are in /var/log/devconsole-switch.log). Put back: the old pipeline switched on.' });
+    },
+    'switch-done': async () => {
+      const a = await c.run('pipeline.switchover', { confirm: true, by: 'Brett' });
+      const notes: Record<string, string> = { wait: 'nothing is landing', 'old-off': 'off, and it answers as off', copy: 'backed up to /root/hub/data/amberx-axf/backups/build-studio-copy-live-20261226T071500Z', check: 'nothing lost, nothing twice', driver: '1 build in progress carries on, 0 queued', 'new-on': 'on; its first pass comes within two minutes' };
+      for (const [sid, note] of Object.entries(notes)) await c.run('pipeline.switchover.step', { id: a.run.id, state: 'running', step: { id: sid, state: 'done', note } });
+      await c.handOver();
+      await c.run('pipeline.on', { confirm: true, by: 'switch' });
+      await c.run('pipeline.switchover.step', { id: a.run.id, state: 'done', result: 'switched', note: '1 build in progress carries on, 0 queued. To undo it, say "switch back to the old pipeline".' });
+    },
     'off-ready-to-switch': async () => { await c.handOver(); },
     'starting': async () => { await c.run('pipeline.on', { confirm: true, by: 'Brett' }); },
     'ready': async () => { await c.run('pipeline.pass', { lane: 'live', at, host: 'srv1837178', state: 'ready', note: 'idle', did: [], rules: { version: '27-7208ebe0', source: 'store', count: 27 }, stepSlots: { total: 6, used: 0, free: 6 } }); },
@@ -158,8 +186,8 @@ async function shots(dir: string) {
   for (const [name, set] of Object.entries(states)) {
     await set();
     for (const [size, width, height] of sizes) {
-      for (const scheme of name === 'needs-a-look' ? ['light', 'dark'] : ['light']) {
-        if (name !== 'needs-a-look' && size === 'wide') continue;
+      for (const scheme of name === 'needs-a-look' || name === 'switch-running' ? ['light', 'dark'] : ['light']) {
+        if (name !== 'needs-a-look' && name !== 'switch-running' && size === 'wide') continue;
         const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, hasTouch: size === 'phone', isMobile: size === 'phone' });
         const page = await ctx.newPage();
         const errors: string[] = [];
@@ -344,6 +372,71 @@ async function main() {
   const setting = await run('pipeline.settings.set', { key: 'hangMinutes', value: 30 });
   check('a setting changed on its settings page is what the host reads', setting.ok && (await run('pipeline.switch')).settings.hangMinutes === 30, setting);
 
+  /* ---------------------------------------------------------------- the switch from the old pipeline, and back: asked here, carried out by the VPS */
+
+  const told: any[] = [];
+  shell.on('pipeline.switchover', (d) => told.push(d));
+  const phoneLoaded = await c.loader.load('phone-connect'); // the plugin that tells the phone, beside it as on the real console
+  const halfWay = await run('pipeline.switchover', { confirm: true });
+  check('with the driver already here and only the pipeline off, the switch says to switch the pipeline on', halfWay.code === 'invalid' && /switch the pipeline on/.test(halfWay.message), halfWay);
+  const backAsk = await run('pipeline.switchback');
+  check('the way back asks first, and keeps nothing', backAsk.ok && backAsk.confirm === true && backAsk.asked === false && /carries every plan and build made or moved here/.test(backAsk.said) && (await run('pipeline.switchover.status')).run === null, backAsk);
+  const backYes = await shell.voice('switch back to the old pipeline') as any;
+  const kept = await run('pipeline.switchover.status');
+  check('by voice: the second ask is kept for the VPS, and nothing is switched here', backYes.ok && backYes.command === 'pipeline.switchback' && backYes.asked === true && kept.run.state === 'asked' && kept.run.want === 'old' && kept.inCharge.driverOn === true
+    && (await run('build-studio.driver')).driver.on === true && told.length === 1 && told[0].state === 'asked', [backYes, kept.run]);
+  check('the ask is one row of its own table on axHub', (await c.keysOf(OWNER)).includes('tables/switchover/now.json'));
+  check('a second ask while one is under way starts nothing new', (await run('pipeline.switchback', { confirm: true })).asked === false && (await run('pipeline.switchover.status')).run.id === kept.run.id);
+  const how = await shell.voice('how is the switch') as any;
+  check('by voice: "how is the switch" says it is asked and nothing has changed', how.ok && how.command === 'pipeline.switchover.status' && /asked/.test(how.said) && /nothing has changed yet/.test(how.said), how.said);
+  const road = kept.run.steps.map((x: any) => `${x.id}:${x.state}`).join(' ');
+  check('the road back is shown whole before it starts: wait, off, carry, check, driver, on', road === 'wait:todo new-off:todo carry:todo check:todo driver:todo old-on:todo', road);
+  const wrong = await run('pipeline.switchover.step', { id: 'sw-other', state: 'running' });
+  check('a step for another switch is refused', wrong.ok === false && wrong.code === 'invalid' && /no switch/.test(wrong.message), wrong);
+  const s1 = await run('pipeline.switchover.step', { id: kept.run.id, state: 'running', step: { id: 'wait', state: 'done', note: 'nothing is landing' } });
+  const s2 = await run('pipeline.switchover.step', { id: kept.run.id, step: { id: 'new-off', state: 'running' } });
+  check('the VPS says each step, and the run reads as switching', s1.ok && s2.ok && s2.run.state === 'running' && s2.run.steps[0].word === 'Done' && s2.run.steps[1].word === 'Now' && /turn this pipeline off/i.test(s2.said), s2);
+  check('a switch that is being carried out cannot be cancelled half way', (await run('pipeline.switchover.cancel')).code === 'invalid');
+  const swPage = await run('pipeline.screen', { width: 1000 });
+  const swPhone = await run('pipeline.screen', { width: 380 });
+  const sect = swPage.blocks.find((b: any) => b.id === 'switchover');
+  check('the page shows the switch: who is in charge, and every step with a word', pageProblems(swPage).length === 0 && pageProblems(swPhone).length === 0 && !!sect && JSON.stringify(sect).includes('Carry what was made here') === false
+    && sect.blocks.some((b: any) => b.id === 'switch-steps' && b.rows.length === 6 && b.rows[1].cells[1].chip.label === 'Now') && sect.blocks[0].items[0].label === 'In charge of the builds', sect);
+  const s3 = await run('pipeline.switchover.step', { id: kept.run.id, step: { id: 'carry', state: 'failed', note: 'the old store refused the write' } });
+  const s4 = await run('pipeline.switchover.step', { id: kept.run.id, step: { id: 'put-back', label: 'Put the new pipeline back in charge', state: 'done', note: 'the new pipeline switched on' } });
+  const s5 = await run('pipeline.switchover.step', { id: kept.run.id, state: 'failed', result: 'put-back', note: 'Carrying the plans to the old Build Studio failed: the old store refused the write. Put back: the new pipeline switched on.' });
+  check('a switch that failed says why and who is back in charge, and is over', s3.ok && s4.ok && s5.ok && s5.ended === true && s5.run.state === 'failed' && s5.run.result === 'put-back' && /failed/.test(s5.said) && /this pipeline was put back in charge/.test(s5.said) && /refused the write/.test(s5.said)
+    && s5.run.steps.some((x: any) => x.id === 'put-back' && x.word === 'Done') && (await run('pipeline.switchover.step', { id: kept.run.id, state: 'done' })).code === 'invalid', s5);
+  const failedPage = await run('pipeline.screen', { width: 1000 });
+  const failedSect = failedPage.blocks.find((b: any) => b.id === 'switchover');
+  check('the page says the failure in words and offers the way back again, asked first', pageProblems(failedPage).length === 0 && failedSect.blocks.some((b: any) => b.id === 'switch-failed' && /back in charge/.test(b.title)) && pageActions(failedPage).some((p) => p.command === 'pipeline.switchback' && !!p.confirm), failedSect);
+  const phoneTold = await run('phone-connect.notices');
+  check('how it ended is told to the phone through Phone Connect', phoneLoaded.ok && phoneTold.ok && JSON.stringify(phoneTold).includes('The switch back to the old pipeline failed'), phoneTold);
+  check('every press on the page is still a registered command', pageActions(failedPage).every((p) => new Set(shell.commands().map((x: any) => x.id)).has(p.command)), pageActions(failedPage).map((p) => p.command));
+
+  // the other way, on a console where the old pipeline still runs the builds
+  const fresh = await consoleOf();
+  const overAsk = await fresh.run('pipeline.switchover');
+  const overYes = await fresh.shell.voice('switch to the new pipeline') as any;
+  check('the switch over asks first, in words that say what it does and that the old one is put back if a part fails', overAsk.confirm === true && /waits for a landing build/.test(overAsk.said) && /old pipeline is put back in charge/.test(overAsk.said) && overYes.ok && overYes.asked === true, [overAsk, overYes]);
+  check('asking switches nothing: the driver stays with the old Build Studio and the pipeline stays off', (await fresh.run('build-studio.driver')).driver.on === false && (await fresh.run('pipeline.switch')).on === false);
+  const freshPage = await fresh.run('pipeline.screen', { width: 1000 });
+  check('while it waits for the VPS the page offers Cancel', pageProblems(freshPage).length === 0 && pageActions(freshPage).some((p) => p.command === 'pipeline.switchover.cancel'));
+  const cancelled = await fresh.shell.voice('cancel the switch') as any;
+  check('by voice: "cancel the switch" takes the ask back, and the VPS is then refused', cancelled.ok && cancelled.cancelled === true && (await fresh.run('pipeline.switchover.step', { id: overYes.run.id, state: 'running' })).code === 'invalid', cancelled);
+  check('with the old pipeline in charge, "switch back" says so and asks nothing', (await fresh.run('pipeline.switchback', { confirm: true })).asked === false);
+  const idle = await fresh.run('pipeline.screen', { width: 1000 });
+  check('with nothing asked the page offers the one press, asked first', pageActions(idle).some((p) => p.command === 'pipeline.switchover' && !!p.confirm && !p.disabled));
+
+  // the sandbox is a test copy: a press there reaches nothing
+  const { hostCommands, HOST_ENV } = await import('../../server/host');
+  const sbx = await consoleOf();
+  sbx.shell.extend(hostCommands((n: string) => ({ [HOST_ENV.sandbox]: '1' } as Record<string, string>)[n]));
+  const inSbx = await sbx.run('pipeline.switchover', { confirm: true });
+  const sbxPage = await sbx.run('pipeline.screen', { width: 1000 });
+  check('in the sandbox the switch is refused and says where it is pressed; only a rehearsal may ask', inSbx.code === 'invalid' && /live console/.test(inSbx.message) && pageActions(sbxPage).some((p) => p.command === 'pipeline.switchover' && /sandbox/.test(String(p.disabled)))
+    && (await sbx.run('pipeline.switchover', { confirm: true, rehearsal: true })).asked === true, inSbx);
+
   /* ---------------------------------------------------------------- Build Studio missing breaks nothing */
 
   const bare = await consoleOf({ studio: false });
@@ -357,7 +450,7 @@ async function main() {
   /* ---------------------------------------------------------------- only axHub; uninstalling leaves nothing */
 
   const keys = await c.keysOf(OWNER);
-  check('everything it keeps is in its own part of the store on axHub: its settings and its three tables', keys.length > 0 && keys.every((k) => k === 'settings.json' || /^tables\/(state|passes|alerts)\//.test(k)), keys);
+  check('everything it keeps is in its own part of the store on axHub: its settings and its four tables', keys.length > 0 && keys.every((k) => k === 'settings.json' || /^tables\/(state|passes|alerts|switchover)\//.test(k)), keys);
   check('the store was asked for nobody\'s part but the shell\'s, each plugin\'s own and the apps\'', [...c.asked].every((o) => o === 'plugins/amberx-shell' || o.startsWith('plugins/') || o.startsWith('apps/')), [...c.asked]);
   const un = await c.loader.uninstall(ID);
   const left = await c.loader.leftovers(ID);

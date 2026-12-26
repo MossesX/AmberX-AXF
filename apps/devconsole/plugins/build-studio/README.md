@@ -178,7 +178,7 @@ Local ids; the shell registers each as `build-studio.<id>`. `*` in a phrase take
 | Testing | `test-lane.pause`, `test-lane.resume`, `test-log`, `test-log.run`, `fix-library`, `fix.show`, `fix.add`, `fix.edit`, `fix.remove`, `fix.undo` | "send plan X to the test lane", "show the test log", "show the fix library", "find a fix for tracker", "new fix CI red on the tracker", "remove fix X", "undo the fix removal" |
 | Archive | `archive`, `archive.show`, `archive.add`, `archive.restore`, `archive.delete`, `archive.more` | "archive plan X because it is done", "show the archive", "unarchive X", "delete archived X" (twice) |
 | Apps | `apps`, `app.add`, `app.edit`, `app.remove`, `app.show`, `app.open` | "show the app list", "add app expenses", "show app media drop" |
-| Driver | `driver`, `driver.take`, `driver.release`, `driver.sync` | "who drives the builds", "switch the driver over" (twice), "hand the driver back" (twice) |
+| Driver | `driver`, `driver.take`, `driver.release`, `driver.sync`, `driver.export` ("what does a hand back carry") | "who drives the builds", "switch the driver over" (twice), "hand the driver back" (twice) |
 | Pipeline | `pipeline.status`, `pipeline.hello`, `pipeline.next`, `pipeline.running`, `pipeline.groups`, `pipeline.slots`, `pipeline.waits`, `pipeline.kills`, `pipeline.report`, `pipeline.fixes`, `statuses`, `reload` | "pipeline status", "what is in the pipeline", "show the step slots" |
 
 Through axHub (the service `devconsole`) each command is a tool, `build-studio_<id>` with dots as underscores; what it
@@ -210,9 +210,6 @@ pop-up up instead of refusing.
   the brake's numbers are changed on the plugin's settings page, one tap from the nav and from every row's menu.
 - **The Rules tab.** Build Studio keeps no rules any more: they are in the framework's one rules store, and a
   pipeline hands them in when it asks for builds ([PIPELINE.md](PIPELINE.md)).
-- **Telling the old Build Studio what moved here**, after a hand-back: the answer lists it (`export.changed`), and
-  the old console is not changed by this plugin or its relay. Until that is done there, a reading from the old one
-  puts its own copy of those builds back here.
 - **Phone pop-ups are the Phone Connect plugin's** (`../phone-connect/`): it hears `step.overtime`, `step.stuck` and
   `build.status` and sends each to the phone. Build Studio itself only tells the events.
 - **A pipeline.** Pipeline v1 still drives the old console, and the driver here is off. After the switch, queued

@@ -641,6 +641,16 @@ async function pass(browser, base, token, vp, scheme, seen) {
         `status: ${JSON.stringify(how).slice(0, 200)}; kinds: ${JSON.stringify(kinds).slice(0, 140)}`);
     } else console.log(`[${tag}] this host ships no Phone Connect: its step is left out`);
 
+    // 17. the switch from the old pipeline, where the host ships it: by voice, reading only. "How is the switch" says
+    //     who runs the builds and every step of the last switch. The switch itself is Brett's press: a test never asks for it.
+    const switchThere = (await shell()).commands?.some((c) => c.id === 'pipeline.switchover.status'); // axf-not-plugin:pipeline (the new console's own plugin)
+    if (switchThere) {
+      const how = await say('how is the switch');
+      check(`[${tag}] the switch by voice: "how is the switch" says who runs the builds, in plain words, and changes nothing`,
+        how.ok && how.command === 'pipeline.switchover.status' && typeof how.said === 'string' && /runs the builds|drives the builds|switch/i.test(how.said) && typeof how.inCharge?.driverOn === 'boolean', // axf-not-plugin:pipeline
+        JSON.stringify(how).slice(0, 240));
+    } else console.log(`[${tag}] this host ships no pipeline switch: its step is left out`);
+
     // 7. by voice: close it, open it, the way the phone does (POST /api/shell/voice), then leave it as it was
     const closed = await say(`close ${app.label}`);
     const afterClose = await shell();
