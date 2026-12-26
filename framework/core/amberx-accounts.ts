@@ -29,6 +29,15 @@
  * Closing deletes nothing: the row stays, closed, with who closed it and when, so what the account owned can be kept
  * or removed on purpose later and can never be reached by signing in.
  *
+ * The owner account. Everything the console had before there were accounts was handed to one account, the owner's
+ * own (amberx-db@1 version 5, `amberx_admin.own()`; the installer's `deploy/devconsole-own.mjs` does it once, with a
+ * backup and a rehearsal on a copy). Its id is what those rows carry in Postgres, and the database says which it is
+ * (`owner`, handed in here). The hand-over picks the account of the hub admin that is already here; when nobody has
+ * signed in yet it makes the id itself, and the first hub admin to sign in is given that account instead of a new
+ * one. That is how Brett signs in the same way as before and finds everything his. The owner account cannot be
+ * closed, and it is never accepted from somebody the hub calls a user: an admin the hub demotes gets nothing with
+ * it, as before.
+ *
  * WHAT AXHUB HAS TO SEND (its repo, not this one): `/auth/verify` answers with the user's `id` as `X-Auth-Uid` and
  * signs it: `X-Auth-Sig = "v2.<ts>.<hex HMAC-SHA256(secret, "v2|<ts>|<uid>|<user>|<role>|<perms>|<host>")>"`. The
  * host here already takes that form (`apps/devconsole/server/host.ts`) and ties accounts by it from the first
@@ -93,8 +102,10 @@ export interface Accounts {
   /** the account of who the hub named, made on first sight; null when this person cannot be told apart safely */
   person(hub: HubPerson): Promise<Person | null>;
   list(): Promise<Account[]>;
-  /** close the open account of a username: its id is never given out again */
+  /** close the open account of a username: its id is never given out again. The owner account is never closed. */
   close(username: string, by: string, why?: string): Promise<Account | null>;
+  /** the id of the owner account everything the console has belongs to; '' when nothing was handed over yet */
+  owner(): string;
 }
 
 /**
@@ -106,7 +117,8 @@ export const CONSOLE_PERSON: Person = Object.freeze({ account: '', role: 'owner'
 /**
  * The user id a person's rows carry in Postgres (amberx-db@1: `user_id` on every row, held by row level security).
  *
- *   the owner   the console's own id: everything the console has, as it was before rows had a user. Every hub admin
+ *   the owner   the console's own id, which Postgres reads as the owner account once everything was handed to it
+ *               (amberx-db@1 version 5): everything the console has, and the console's own work. Every hub admin
  *               is the owner and works in the same rows.
  *   a user      their account id (never their name). No account id (the accounts could not be read, or the account
  *               is tied to a hub id that was not sent): null, and then nothing at all is read or saved for them.
@@ -139,11 +151,14 @@ export function createAccounts(o: {
   id?: () => string;
   /** how long an answer is reused, in ms (0 = never): one person asks many times a minute */
   cacheMs?: number;
+  /** the owner account of this database (`db.ownerAccount()`), asked every time; nothing = not handed over yet */
+  owner?: () => string | null | undefined;
 }): Accounts {
   const now = o.now ?? (() => new Date());
   const newId = o.id ?? (() => globalThis.crypto.randomUUID());
   const cacheMs = o.cacheMs ?? 30_000;
   const cache = new Map<string, { at: number; person: Person | null }>();
+  const ownerId = (): string => { const id = o.owner?.(); return typeof id === 'string' && DB_USER_RE.test(id) && id !== DB_CONSOLE_USER ? id : ''; };
   // one change at a time: two first requests of one person must not make two accounts
   let queue: Promise<unknown> = Promise.resolve();
   const inTurn = <T>(fn: () => Promise<T>): Promise<T> => { const next = queue.then(fn, fn); queue = next.catch(() => undefined); return next; };
@@ -157,7 +172,9 @@ export function createAccounts(o: {
   const ids = async (s: ShellStore): Promise<string[]> => { const v = (await s.value(INDEX, null)) as { ids?: unknown } | null; return Array.isArray(v?.ids) ? v!.ids.filter((x): x is string => typeof x === 'string') : []; };
 
   async function mint(s: ShellStore, hub: HubPerson): Promise<Account> {
-    const id = newId();
+    // the owner account the rows were handed to before anybody had signed in is the first hub admin's
+    const waiting = hub.role === 'admin' && ownerId() && !(await read(s, ownerId())) ? ownerId() : '';
+    const id = waiting || newId();
     if (typeof id !== 'string' || !DB_USER_RE.test(id) || id === DB_CONSOLE_USER) throw new ShellError('failed', 'An account id must be letters, digits, dashes and underscores (64 at most), and never the console\'s own.');
     const a: Account = { $axf: ACCOUNT_FRAME, id, username: hub.username, uid: hub.uid ?? '', role: roleOf(hub.role), since: now().toISOString() };
     await s.set(row(`a-${a.id}`), a);
@@ -209,6 +226,8 @@ export function createAccounts(o: {
       mine = named ?? (await mint(s, hub));
     }
     if (mine.role !== roleOf(hub.role)) { mine = { ...mine, role: roleOf(hub.role) }; await s.set(row(`a-${mine.id}`), mine); }
+    // the owner account is everything the console has: it is never a user's, whatever the hub calls its holder now
+    if (roleOf(hub.role) === 'user' && mine.id === ownerId()) return null;
     return mine;
   }
 
@@ -236,9 +255,11 @@ export function createAccounts(o: {
         const s = need();
         const a = await pointed(s, nameKey(username));
         cache.clear();
+        if (a && !a.closed && a.id === ownerId()) throw new ShellError('invalid', `${username} has the owner account: everything on this console belongs to it, so it is not closed.`);
         return a && !a.closed ? shut(s, a, by, why) : null;
       });
     },
+    owner: ownerId,
   };
 }
 
@@ -249,7 +270,7 @@ export function createAccounts(o: {
  */
 export function accountsCommands(o: { accounts: Accounts; by: () => string; cleanPhrase?: (text: unknown) => string }): ShellCommandSpec[] {
   const clean = o.cleanPhrase ?? ((t: unknown) => String(t ?? '').toLowerCase().trim());
-  const said = (a: Account) => `${a.username} (${a.role}${a.closed ? ', closed' : ''}, ${a.uid ? 'tied to its axHub id' : 'tied to its username'})`;
+  const said = (a: Account) => `${a.username} (${a.role}${a.id === o.accounts.owner() ? ', the owner account: everything on this console is its own' : ''}${a.closed ? ', closed' : ''}, ${a.uid ? 'tied to its axHub id' : 'tied to its username'})`;
   const close = async (args: Record<string, unknown>, confirmed: boolean) => {
     const words = clean(args.words).split(/\s+/).filter(Boolean);
     const username = (typeof args.username === 'string' ? args.username : words[words.length - 1] ?? '').trim().toLowerCase();
@@ -257,6 +278,7 @@ export function accountsCommands(o: { accounts: Accounts; by: () => string; clea
     if (username === o.by()) throw new ShellError('invalid', 'You cannot close the account you are signed in with.');
     const open = (await o.accounts.list()).find((a) => a.username === username && !a.closed);
     if (!open) throw new ShellError('not_available', `${username} has no open account here.`);
+    if (open.id === o.accounts.owner()) throw new ShellError('invalid', `${username} has the owner account: everything on this console belongs to it, so it is not closed.`);
     if (!confirmed) return { username, closed: false, needsConfirm: true, message: `Closing the account of ${username} cuts it off from everything it owns here for good: if that username signs in again it starts with a new, empty account. Nothing is deleted. Do this when you delete the account on axHub. Say "confirm close the account of ${username}" to do it.` };
     const done = await o.accounts.close(username, o.by() || 'the owner');
     return { username, closed: Boolean(done), account: done?.id ?? open.id, message: `The account of ${username} is closed. That username starts empty if it signs in again.` };
@@ -269,7 +291,7 @@ export function accountsCommands(o: { accounts: Accounts; by: () => string; clea
         const accounts = await o.accounts.list();
         const open = accounts.filter((a) => !a.closed);
         return {
-          $axf: ACCOUNTS_FRAME, accounts,
+          $axf: ACCOUNTS_FRAME, accounts, owner: o.accounts.owner(),
           said: !accounts.length ? 'Nobody has signed in here yet. Accounts are made on axHub.'
             : `${open.length} open account${open.length === 1 ? '' : 's'}: ${open.map(said).join(', ') || 'none'}.${accounts.length > open.length ? ` ${accounts.length - open.length} closed.` : ''}`,
         };

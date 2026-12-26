@@ -102,6 +102,40 @@ async function main() {
   check('a hub account renamed onto a username that had an account here does not get that account', took?.account === hub1Now?.account && (await accounts.list()).some((a) => a.username === 'lee' && a.closed?.by === 'axHub'));
   check('every row is in the shell\'s own accounts table on axHub and nowhere else', db.rows.size > 0 && [...db.rows.keys()].every((k) => k.startsWith(`${SHELL_STORE_OWNER}/tables/${ACCOUNTS_TABLE}/`)), [...db.rows.keys()].filter((k) => !k.startsWith(`${SHELL_STORE_OWNER}/tables/${ACCOUNTS_TABLE}/`)).join(', '));
   check('an account holds no credential: who it is, what it is tied to and since when', [...db.rows.values()].every((v) => !/pass|secret|token|hash|cookie|session/i.test(JSON.stringify(v))) && (await accounts.list()).every((a) => a.$axf === ACCOUNT_FRAME && Object.keys(a).every((k) => ['$axf', 'id', 'username', 'uid', 'role', 'since', 'closed'].includes(k))));
+
+  /* ------------------------------------------------------------------ the owner account: everything the console has is its own */
+  {
+    const odb = fakeDb();
+    let k = 0;
+    let owner = '';
+    const acc = () => createAccounts({ store: () => odb.store(SHELL_STORE_OWNER), id: () => `o-${++k}`, now: () => new Date(clock), cacheMs: 0, owner: () => owner });
+    check('with nothing handed over there is no owner account, and everything is as it was', acc().owner() === '' && (await acc().person({ username: 'early', role: 'admin' }))?.account === 'o-1');
+    // the hand-over made the account's id itself: nobody it could have picked had signed in on this database
+    const odb2 = fakeDb();
+    const acc2 = () => createAccounts({ store: () => odb2.store(SHELL_STORE_OWNER), id: () => `o-${++k}`, now: () => new Date(clock), cacheMs: 0, owner: () => owner });
+    owner = 'owner-account-made-by-the-move';
+    const pat = await acc2().person({ username: 'pat', role: 'user' });
+    check('a user who signs in first never gets the owner account', pat?.account === 'o-2' && pat.role === 'user');
+    const boss = await acc2().person({ username: 'brett', role: 'admin' });
+    check('the first hub admin to sign in is given the owner account instead of a new one', boss?.account === owner && boss.role === 'owner' && k === 2 && acc2().owner() === owner);
+    check('and is the same account on every request after', (await acc2().person({ username: 'brett', role: 'admin' }))?.account === owner && (await acc2().list()).filter((a) => a.id === owner).length === 1 && (await acc2().list()).find((a) => a.id === owner)?.username === 'brett');
+    const second = await acc2().person({ username: 'dana', role: 'admin' });
+    check('a second hub admin gets an account of their own, and works in the owner\'s rows by role as before', second?.account === 'o-3' && userIdOf(second) === DB_CONSOLE_USER && userIdOf(boss) === DB_CONSOLE_USER);
+    check('the owner account is never a user\'s: demoted on the hub, its holder gets nothing with it', (await acc2().person({ username: 'brett', role: 'user' })) === null && (await acc2().person({ username: 'brett', role: 'admin' }))?.account === owner);
+    let refusedClose = '';
+    try { await acc2().close('brett', 'dana'); } catch (e) { refusedClose = (e as Error).message; }
+    const cmds = accountsCommands({ accounts: acc2(), by: () => 'dana' });
+    let refusedCmd = '';
+    try { await cmds.find((c) => c.id === ACCOUNT_COMMANDS.closeNow)!.run({ username: 'brett' }, {} as never); } catch (e) { refusedCmd = (e as Error).message; }
+    check('the owner account cannot be closed, by the engine or by the command', /owner account/.test(refusedClose) && /owner account/.test(refusedCmd) && !(await acc2().list()).find((a) => a.id === owner)?.closed);
+    const listed = (await cmds.find((c) => c.id === ACCOUNT_COMMANDS.list)!.run({}, {} as never)) as { said: string; owner: string };
+    check('the list says which account is the owner account', listed.owner === owner && /brett \(owner, the owner account: everything on this console is its own/.test(listed.said) && !/dana \(owner, the owner account/.test(listed.said), listed.said);
+    check('another user can still be closed', (await acc2().close('pat', 'brett'))?.id === 'o-2');
+    // the hand-over picked the account of the hub admin who was already here
+    owner = 'o-1';
+    check('an admin who was here before the hand-over keeps the account they had: it is the owner account', (await acc().person({ username: 'early', role: 'admin' }))?.account === 'o-1' && acc().owner() === 'o-1' && k === 3);
+    check('an id that is not an account id, or the console\'s own, is no owner account', (owner = 'console', acc().owner() === '') && (owner = 'not an id', acc().owner() === ''));
+  }
   const none = createAccounts({ store: () => null });
   check('with no database nobody has an account, and it says so', await none.person({ username: 'sam', role: 'user' }).then(() => false, (e: Error & { code?: string }) => e.code === 'not_available'));
   // an answer is reused for a moment, and never past a close
@@ -243,7 +277,7 @@ async function main() {
   check('the accounts keep nothing in a file, in the browser or in the environment', !/node:fs|writeFile|localStorage|sessionStorage|indexedDB|document\.cookie|process\.env/.test(libCode) && !/from 'node:/.test(libCode));
   check('and nothing that signs anybody in: no password, hash or session of their own', !/password|bcrypt|scrypt|argon|createHash|set-cookie/i.test(libCode));
   const mainText = read('apps/devconsole/server/main.ts');
-  check('the process keeps the accounts in the shell\'s rows on axHub and carries who asked per request', /createAccounts\(\{ store: \(\) => \(db \? db\.store\(SHELL_STORE_OWNER\) : null\) \}\)/.test(mainText) && /new AsyncLocalStorage<Person>\(\)/.test(mainText) && /accounts, as: \(person, run\) => asking\.run\(person, run\)/.test(mainText));
+  check('the process keeps the accounts in the shell\'s rows on axHub and carries who asked per request', /createAccounts\(\{ store: \(\) => \(db \? db\.store\(SHELL_STORE_OWNER\) : null\), owner: \(\) => ownerAccount \}\)/.test(mainText) && /new AsyncLocalStorage<Person>\(\)/.test(mainText) && /accounts, as: \(person, run\) => asking\.run\(person, run\)/.test(mainText));
 
   /* ------------------------------------------------------------------ every request tells the database who is asking */
   {

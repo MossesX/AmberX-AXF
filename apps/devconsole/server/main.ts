@@ -147,7 +147,17 @@ async function main() {
   // Accounts (amberx-accounts@1): axHub has them; here a person the hub named gets a stable id, kept as rows in the
   // shell's part of Postgres. Who asked is carried per request (`asking`), so the owner's two commands know who
   // closed an account.
-  const accounts = createAccounts({ store: () => (db ? db.store(SHELL_STORE_OWNER) : null) });
+  // The owner account (amberx-db@1 version 5): everything the console had was handed to it by the installer
+  // (deploy/devconsole-own.mjs), and Postgres reads the console's id as that account. The database says which
+  // account it is; asked at the start and every minute, so a hand-over done while this runs is picked up.
+  let ownerAccount = '';
+  const learnOwner = async () => { try { ownerAccount = (await db!.ownerAccount())?.account ?? ''; } catch { /* asked again in a minute */ } };
+  if (db) {
+    await learnOwner();
+    log(ownerAccount ? 'everything on this console belongs to the owner account' : 'nothing was handed to an owner account yet: the rows carry the console\'s own id');
+    setInterval(() => { void learnOwner(); }, 60_000).unref();
+  }
+  const accounts = createAccounts({ store: () => (db ? db.store(SHELL_STORE_OWNER) : null), owner: () => ownerAccount });
   accountsOf = () => accounts;
   const counted = shell.extend(accountsCommands({ accounts, by: () => asking.getStore()?.name ?? '' }));
   if (!counted.ok) log(`the accounts' commands could not be added: ${counted.message}`);
