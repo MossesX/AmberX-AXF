@@ -420,7 +420,9 @@ export function createPeople(o: PeopleOptions): People {
         await note(step.done ? 'let back in' : 'let back in (here)', p.username);
         return {
           $axf: PEOPLE_FRAME, resumed: true, username: p.username, hub: step.done, ...(step.done ? {} : hubWay()),
-          said: step.done ? `${p.name || p.username} can sign in again, with everything as they left it.`
+          // axHub's own list was not read: whether sign-in is stopped there too is not known from here
+          said: step.done && !p.hubId ? `${p.name || p.username} is no longer stopped here, with everything as they left it. If their sign-in was stopped on axHub too, allow it on axHub's users page.`
+            : step.done ? `${p.name || p.username} can sign in again, with everything as they left it.`
             : `${p.name || p.username} is no longer stopped here, but their sign-in on axHub is still stopped (${step.why.replace(/[.\s]+$/, '')}): tap Let back in in Users on the console, or allow it on axHub's users page.`,
         };
       },
