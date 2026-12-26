@@ -181,13 +181,27 @@ async function shots(dir: string) {
       await c.run('pipeline.alert', { key: 'pipeline:limit:w2', severity: 'warning', title: 'Claude account w2 is at its usage limit', body: 'New console database walls: it comes back by itself when the limit resets.' });
       await c.run('pipeline.alert', { key: 'pipeline:landed:p-9a3c1c05', severity: 'success', title: 'Landed on main: Settings pages', body: 'PR 1259 merged into main (5a182fc9)' });
     },
+    // the proof build: on its way (waiting for his approval in the sandbox), then failed
+    'proof-building': async () => {
+      await c.run('pipeline.pass', { lane: 'live', at, host: 'srv1837178', state: 'working', note: '1 of 1 running; 1 waiting for Brett in the sandbox', did: [], rules: { version: '27-7208ebe0', source: 'store', count: 27 }, stepSlots: { total: 6, used: 0, free: 6 } });
+      await c.run('pipeline.alerts.clear');
+      const a = await c.run('pipeline.proof', { confirm: true, by: 'the switch' });
+      const build = { id: 'p-5a7ba684', title: a.run.plan.title, status: 'built', pr: 1302 };
+      await c.run('pipeline.proof.step', { id: a.run.id, state: 'building', build, check: { id: 'made', state: 'done', note: 'plan p-5a7ba684, sent to the queue' } });
+      for (const [cid, state, note] of [['taken', 'done', 'split into 1 step'], ['built', 'done', '1 step done'], ['pr', 'done', 'pull request 1302'], ['ci', 'done', 'the checks are green'], ['landed', 'running', 'waiting for your approval in the sandbox']]) await c.run('pipeline.proof.step', { id: a.run.id, build, check: { id: cid, state, note } });
+    },
+    'proof-failed': async () => {
+      const id = (await c.run('pipeline.proof.status')).run.id;
+      await c.run('pipeline.proof.step', { id, state: 'failed', check: { id: 'landed', state: 'failed', note: 'Brett denied PR 1302 in the sandbox' }, note: 'The build failed: Brett denied PR 1302 in the sandbox: the line has a typo. It is in Build Studio as "Proof build pf-my450lgt: one line in the proof log".' });
+    },
   };
   const sizes = [['phone', 412, 915], ['laptop', 1440, 900], ['wide', 2560, 1200]] as const;
+  const FULL = ['needs-a-look', 'switch-running', 'proof-building'];   // these also in dark and at the very wide size
   for (const [name, set] of Object.entries(states)) {
     await set();
     for (const [size, width, height] of sizes) {
-      for (const scheme of name === 'needs-a-look' || name === 'switch-running' ? ['light', 'dark'] : ['light']) {
-        if (name !== 'needs-a-look' && name !== 'switch-running' && size === 'wide') continue;
+      for (const scheme of FULL.includes(name) ? ['light', 'dark'] : ['light']) {
+        if (!FULL.includes(name) && size === 'wide') continue;
         const ctx = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, hasTouch: size === 'phone', isMobile: size === 'phone' });
         const page = await ctx.newPage();
         const errors: string[] = [];
@@ -196,6 +210,8 @@ async function shots(dir: string) {
         await page.evaluate(async () => { await fetch('/api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: 'amberx.open', args: { app: 'pipeline' } }) }); });
         await page.reload({ waitUntil: 'networkidle' });
         await page.waitForTimeout(700);
+        // the proof is below the switch: bring it up, as a person scrolls to it
+        if (name.startsWith('proof-')) { await page.evaluate(() => [...document.querySelectorAll('h1,h2,h3,h4,.fx-section__title,strong,span,div')].find((e) => e.children.length === 0 && (e.textContent ?? '').trim() === 'The proof')?.scrollIntoView({ block: 'start' })); await page.waitForTimeout(300); }
         const file = `${dir}/${name}-${size}-${scheme}.png`;
         await page.screenshot({ path: file, fullPage: size === 'phone' });
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -473,7 +489,7 @@ async function main() {
   const midPage = await pf.run('pipeline.screen', { width: 390 });
   const midSect = midPage.blocks.find((b: any) => b.id === 'proof');
   check('while it builds the page shows the checks and refreshes often, on a phone too', pageProblems(midPage).length === 0 && midSect.blocks.find((b: any) => b.id === 'proof-checks').rows.length === 7 && midPage.refresh <= 15 && !pageActions(midPage).some((p) => p.command === 'pipeline.proof'), midSect);
-  for (const [cid, note] of [['taken', 'split into 1 step'], ['built', 'done in one run'], ['pr', 'pull request #1300'], ['ci', 'CI green'], ['landed', 'merged'], ['main', 'the line is on main']]) await pf.run('pipeline.proof.step', { id: pid, check: { id: cid, state: 'done', note } });
+  for (const [cid, note] of [['taken', 'split into 1 step'], ['built', 'done in one run'], ['pr', 'pull request 1300'], ['ci', 'CI green'], ['landed', 'merged'], ['main', 'the line is on main']]) await pf.run('pipeline.proof.step', { id: pid, check: { id: cid, state: 'done', note } });
   const pDone = await pf.run('pipeline.proof.step', { id: pid, state: 'passed', build: { id: 'p-proof1', title: auto.run.plan.title, status: 'landed', pr: 1300 }, note: 'a plan went from the queue to main in 14 minutes' });
   const pfAfter = await pf.run('pipeline.proof.status');
   const pfTold = await pf.run('phone-connect.notices');

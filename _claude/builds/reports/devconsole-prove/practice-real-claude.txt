@@ -1,0 +1,38 @@
+The proof, practised: 2026-12-26T08:18:18.919Z
+
+The runs: real headless Claude runs through deploy/claude-headless.sh. Took 3 minutes.
+
+- ok: at the start the new Build Studio does not drive, and its pipeline is off
+- ok: a pass before the switch does nothing at all
+- ok: with the old pipeline off, the driver is handed to the new Build Studio and its pipeline is switched on
+- ok: the first pass says hello: Build Studio shows this pipeline, and the old console did not have to answer
+- ok: builds at once is set to one for the practice (the brake Build Studio keeps)
+- ok: by a tap, in a real browser at a phone's size (Chromium, touch): the New plan field and Add plan, the New step field and Add step, and To the queue make the plan and send it; nothing breaks on the page
+- ok: each of those buttons is at least 44 px to tap on the phone
+- ok: by voice: "new plan …", "add step … to …" and "queue plan …" make the second plan and send it
+- ok: the first plan is taken from the queue and split, and its step starts in a run; the second waits its turn
+- ok: the step's brief carries the rules every build follows, the step and the one file the splitter found in its words
+- ok: a pass is killed half way through its work (SIGKILL, the whole process group)
+- ok: the console itself is killed and started again: the build, its running step, the switch and the driver are all still there (Postgres)
+- ok: the step's run went on while the pipeline was down, and ended
+- ok: the next passes carry on: the ended run is collected, the pull request opened, and the checks pass
+- ok: the check that passed was really run on the pushed commit (the repo's own check, by the stand-in for CI)
+- ok: built, it waits for Brett in the sandbox: parked, not stuck, and nothing is merged
+- ok: shown to him and not answered yet, it stays parked however many passes are made
+- ok: approved: that exact commit is merged, and the build is landed
+- ok: the second plan (the one made by voice) is taken when the first has landed, and its run ends
+- ok: the run did what was said by voice: the voice proof line is in the voice proof file
+- ok: broken on purpose: the check goes red on its pull request, for the bad line, and the build goes to Fix PR
+- ok: the pipeline starts a fix run by itself, and its brief carries the failing log
+- ok: the fix goes out as its own pull request on the build's branch, the check goes green, and the build lands
+- ok: main holds the line said by voice and not the bad line
+- ok: by voice: "run the proof build" asks first; said again, it is asked
+- ok: the VPS makes its plan through Build Studio and sends it: one step, one file
+- ok: a second look makes no second plan
+- ok: the proof build goes from the queue to main, every check is said, and the proof passes
+- ok: with that, this console says its port is proven, with the build and its pull request
+- ok: the Pipeline page shows the proof with its seven checks and the word Proven
+- ok: main, as the three builds left it, passes its own check
+- ok: the old console's address never answered, and nothing but the question "is the old pipeline on" was ever sent there
+- ok: Phone Connect holds a notice for each landing and for the proof's result (kept for the phone; nothing leaves this machine)
+- ok: at the end nothing is stuck and nothing is left running

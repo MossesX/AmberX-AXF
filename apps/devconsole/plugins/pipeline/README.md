@@ -1,7 +1,7 @@
 # Pipeline (the new console's own)
 
 The pipeline that runs Build Studio's builds from the new console. A plugin on its own (amberx-plugin@1, it names no
-app): its own icon and window, 18 commands, a settings page, four tables on axHub.
+app): its own icon and window, 22 commands, a settings page, five tables on axHub.
 
 It is Pipeline v1's code, brought over as a copy (the splitter, step launch and finish, the jam fix, PR, CI watch, fix
 runs, the lander, the driver, the test lane, stop), speaking the contract of the Build Studio plugin's `PIPELINE.md`.
@@ -82,6 +82,45 @@ node deploy/devconsole-switch.drill.mjs rehearse --door http://127.0.0.1:<port> 
 In the sandbox the press is refused (a test copy switches nothing). The switch can be pressed once this build has
 landed and the live console was deployed: only then is its timer on the VPS.
 
+### The proof: the port is not done until one build has landed here
+
+A switch is not the end. Until one tiny real build has gone from a plan to main on this pipeline, the port is not
+called done: the page (section **The proof**), "is the port proven" and "how is the switch" all say so.
+
+The proof build starts by itself when a switch that Brett pressed is done (`proof.ts` keeps the ask as one row,
+`proof/now`; a rehearsal asks for none), and by "run the proof build" (asked twice) whenever this pipeline runs the
+builds. The VPS carries it out (`deploy/devconsole-prove.mjs tick`, one look a minute from the same cron file as the
+switch) and says every check:
+
+| Check | What it reads |
+| --- | --- |
+| A small plan is made and sent | the plan the console hands out (one step: one line in `_claude/builds/proof/devconsole-pipeline.md`), made through Build Studio's own commands and sent; found, never made twice |
+| This pipeline takes it and splits it | the build left the queue |
+| Its step is built in a Claude run | every step done |
+| A pull request is opened | its number |
+| The checks pass | the build is built |
+| It lands on main, after your approval in the sandbox | it is landed (he approves it like every build; nothing is merged for him) |
+| Its line is on main | origin's main is fetched and the exact line is in the file |
+
+The look only reads: it never moves, fixes, approves or merges the build. A build that failed, was removed or has not
+landed after the setting "The proof build may take at most" (48 hours) fails the proof with the reason, and the build
+is left as it is. How it ended goes to his phone (Phone Connect's `tell`). A proof that fails later never takes an
+earlier proof away; a rehearsal never makes the port proven; in the sandbox it is refused.
+
+```bash
+node deploy/devconsole-prove.mjs status           # on the VPS: is the port proven, and every check of the last proof (exit 0 = proven)
+node deploy/devconsole-prove.mjs sandbox --shots <dir> [--claude real]   # the whole practice on this machine (below)
+node deploy/devconsole-prove.test.mjs             # the look against the real plugins, then the whole practice (54 checks; docker)
+```
+
+**The practice** (`deploy/devconsole-prove.drill.mjs`): this checkout's own host on a throwaway Postgres 16 with the
+database walls, behind the sign-in wall; every pass its own process; real git. A plan by real taps in a phone-size
+browser and one by voice go from the queue to main; a pass and then the console itself are killed in the middle of a
+step and the build carries on; a build is broken on purpose, its check goes red, and the pipeline's own fix run
+repairs it; then the proof build. With `--claude real` the runs are real headless Claude runs. Stood in for: GitHub
+(pull requests, CI and the merge are answered on this machine: CI really runs the repo's own check on the pushed
+commit), and Brett's answer at the sandbox gate. The old console's address is a dead port.
+
 ## It survives a restart in the middle of a step
 
 Nothing is kept in the driver's process or in a file of its own. A run is a tmux session of the host launcher, its
@@ -138,11 +177,15 @@ the build holds the line with his note. With `GATE_MERGE=off` the pipeline merge
 | "how is the switch" | `pipeline.switchover.status` | who is in charge, and every step of the last switch |
 | "cancel the switch" | `pipeline.switchover.cancel` | takes the ask back while nothing has changed yet |
 | (the host) | `pipeline.switchover.step` | a step of the switch, said by the VPS |
+| "run the proof build" | `pipeline.proof` | asks the VPS for one tiny real build from a plan to main (asked twice); see The proof |
+| "is the port proven" | `pipeline.proof.status` | proven or not, and every check of the last proof build |
+| "cancel the proof build" | `pipeline.proof.cancel` | takes the ask back before its plan is made |
+| (the host) | `pipeline.proof.step` | a check of the proof build, said by the VPS |
 | (the shell) | `pipeline.screen` | its page (page@1) |
 
 Settings (its settings page is made by the framework): tell me when a build is stuck for (15 min), run the test lane,
 stop a run that has written nothing for (15 min), slow the runs under heavy load, the switch waits for a landing
-build at most (120 min).
+build at most (120 min), the proof build may take at most (48 hours).
 
 ## Alerts
 
@@ -155,7 +198,8 @@ the axHub tool named on the host, when one is set (`AXF_PIPELINE_ALERT_TOOL`, `A
 ## Tests
 
 ```bash
-npx -y tsx apps/devconsole/plugins/pipeline/pipeline.test.ts     # the plugin, with the real Build Studio beside it (71 checks)
+npx -y tsx apps/devconsole/plugins/pipeline/pipeline.test.ts     # the plugin, with the real Build Studio beside it (122 checks)
+node deploy/devconsole-prove.test.mjs                            # the proof: its look, and the whole practice (docker for a throwaway Postgres)
 python3 apps/devconsole/plugins/pipeline/test.py                 # the real host code against that Build Studio (80 checks)
 bash deploy/dryrun/devconsole.sh                                 # the installer's dry run: the cron line, then both of the above
 node deploy/rules-brief.test.mjs                                 # the rules door's reader, `list` included

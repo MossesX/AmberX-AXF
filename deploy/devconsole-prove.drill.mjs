@@ -48,6 +48,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tick as proveTick } from './devconsole-prove.mjs';
+import { OLD_PIPELINE } from './devconsole-switch.mjs';
 
 const HERE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PIPELINE = join(HERE, 'apps/devconsole/plugins/pipeline');
@@ -194,7 +195,7 @@ for (const m of brief.matchAll(/FAILED (proof\\/[\\w.-]+) line \\d+ is not a pro
 writeFileSync(opt('log'), name + ' said: ' + (said.join('; ') || 'nothing to do') + '\\n');
 const wait = async () => { while (existsSync(join(HD, 'hold')) && !existsSync(join(HD, 'go-' + name))) await new Promise((r) => setTimeout(r, 50)); };
 await wait();
-appendFileSync(join(HD, 'events.jsonl'), JSON.stringify({ event: 'session-end', name, exit: 0, at: new Date().toISOString().replace(/\\.\\d+Z$/, 'Z') }) + '\\n');
+appendFileSync(join(HD, 'events.jsonl'), JSON.stringify({ event: 'session-end', name, exit: 0, at: new Date().toISOString().replace(/\\.\\d+Z$/, 'Z') }) + '\\n'); // axf-data: not data (the stand-in writes the launcher's own end line, in a scratch folder that is removed)
 `;
 
 /* ================================================================== the stage */
@@ -613,7 +614,7 @@ export async function drill(o) {
   let clean = { status: 1, stdout: '' };
   try { must('bash', ['-c', 'git --git-dir "$0" archive main | tar -x -C "$1"', s.origin, dir]); clean = sh('node', ['check.mjs'], { cwd: dir }); } finally { rmSync(dir, { recursive: true, force: true }); }
   check('main, as the three builds left it, passes its own check', clean.status === 0, clean.stdout);
-  check('the old console\'s address never answered, and nothing but the question "is the old pipeline on" was ever sent there', s.old.hits.every((h) => h === 'GET /api/plugins/pipeline-v1/status'), [...new Set(s.old.hits)]);
+  check('the old console\'s address never answered, and nothing but the question "is the old pipeline on" was ever sent there', s.old.hits.every((h) => h === `GET /api/plugins/${OLD_PIPELINE}/status`), [...new Set(s.old.hits)]);
   const told = await s.run('phone-connect.notices', { by: 'proof' });
   const titles = (told.notices ?? []).map((n) => String(n.title));
   check('Phone Connect holds a notice for each landing and for the proof\'s result (kept for the phone; nothing leaves this machine)', told.ok && titles.filter((t) => /^Landed: /.test(t)).length === 3 && titles.some((t) => /The proof build landed/.test(t)), titles);

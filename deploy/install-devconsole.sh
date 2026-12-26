@@ -33,6 +33,8 @@
 #      the old one into this console (deploy/build-studio-copy.mjs; it only reads the old rows, and removes itself)
 #      and /etc/cron.d/devconsole-switch: every minute, one look of the switch from the old pipeline and back
 #      (deploy/devconsole-switch.mjs tick). It acts only when Brett asked for the switch in the console
+#      and, in the same file, one look of the proof build that follows a switch (deploy/devconsole-prove.mjs tick):
+#      it only reads the build and says how far it is
 #      (apps/devconsole/plugins/pipeline/drive.py pass: git worktrees, gh and the headless Claude runs are the
 #      host's, the container has none). The driver does nothing until the Pipeline plugin is switched on in the
 #      console, and nothing while Build Studio's driver is off there or the old pipeline is still on: only one

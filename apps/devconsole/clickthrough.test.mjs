@@ -651,6 +651,16 @@ async function pass(browser, base, token, vp, scheme, seen) {
         JSON.stringify(how).slice(0, 240));
     } else console.log(`[${tag}] this host ships no pipeline switch: its step is left out`);
 
+    // 18. the proof build, where the host ships it: by voice, reading only. "Is the port proven" says whether a proof
+    //     build has landed and every check of the last one. The proof build itself is a real build: a test never asks for it.
+    const proofThere = (await shell()).commands?.some((c) => c.id === 'pipeline.proof.status'); // axf-not-plugin:pipeline (the new console's own plugin)
+    if (proofThere) {
+      const proven = await say('is the port proven');
+      check(`[${tag}] the proof by voice: "is the port proven" says whether the port is proven, in plain words, and changes nothing`,
+        proven.ok && proven.command === 'pipeline.proof.status' && typeof proven.done === 'boolean' && typeof proven.said === 'string' && /port is (proven|not done)|proof build/i.test(proven.said) && Array.isArray(proven.checks) && proven.checks.length === 7, // axf-not-plugin:pipeline
+        JSON.stringify(proven).slice(0, 240));
+    } else console.log(`[${tag}] this host ships no proof build: its step is left out`);
+
     // 7. by voice: close it, open it, the way the phone does (POST /api/shell/voice), then leave it as it was
     const closed = await say(`close ${app.label}`);
     const afterClose = await shell();

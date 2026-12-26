@@ -905,6 +905,11 @@ npx -y tsx apps/devconsole/server/files-store.test.ts`,
     what: "the switch from the old pipeline to the new console's, and the way back, practised on the real plugins and the real relay: nothing switches without two asks, it waits for a landing build, a build in progress is handed on as it was, a part that fails or a switch cut off half way puts the old pipeline back in charge and says why, and the way back loses no plan made, build moved or plan archived on the new console",
     run: "node deploy/devconsole-switch.test.mjs",
     paths: ["deploy/devconsole-switch.mjs","deploy/devconsole-switch.drill.mjs","deploy/devconsole-switch.test.mjs","deploy/build-studio-copy.mjs","apps/devconsole/plugins/pipeline/","apps/devconsole/plugins/build-studio/"] }, // axf-not-plugin:pipeline axf-not-plugin:build-studio (the new console's own plugin folders)
+  { id: "deploy-devconsole-prove-test", job: "console",
+    what: "the proof of the new console's pipeline: the proof build's look against the real plugins (made once, every check said, proven only when its line is on main, a failed, late or removed build fails it), and the whole practice on the real host, a real Postgres and real passes: a plan by a tap and one by voice go from the queue to main, the pipeline is killed in the middle of a step and carries on, a build broken on purpose is fixed by itself",
+    run: `npm --prefix apps/devconsole ci --silent --no-audit --no-fund
+node deploy/devconsole-prove.test.mjs`,
+    paths: ["deploy/devconsole-prove.mjs","deploy/devconsole-prove.drill.mjs","deploy/devconsole-prove.test.mjs","deploy/devconsole-switch.mjs","apps/devconsole/plugins/pipeline/","apps/devconsole/plugins/build-studio/","apps/devconsole/plugins/phone-connect/","apps/devconsole/server/main.ts","apps/devconsole/server/host.ts","framework/core/amberx-db-schema.sql","framework/core/amberx-shell.ts","framework/core/engines/page.ts"] }, // axf-not-plugin:pipeline axf-not-plugin:build-studio axf-not-plugin:phone-connect (the new console's own plugin folders)
   { id: "devconsole-pipeline-plugin", job: "console",
     what: "the new console's Pipeline plugin: its commands through the shell, Build Studio asked only through the shell, switched off it changes nothing, and uninstalled it leaves nothing behind",
     run: "npx -y tsx apps/devconsole/plugins/pipeline/pipeline.test.ts",

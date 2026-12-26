@@ -15,7 +15,7 @@ fail() { echo "  ✗ $*" >&2; [ ! -f "$T/out.log" ] || sed 's/^/      /' "$T/out
 # A stand-in checkout: the real installer and deploy helpers, placeholders for the shell (the checks only look for files).
 mkdir -p "$T/axf/deploy" "$T/axf/framework/deploy" "$T/axf/framework/core" "$T/axf/apps/devconsole/server" "$T/axf/.axf-console" \
   "$T/stubs" "$T/state" "$T/cron" "$T/fake"
-cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$DIR/deploy/build-studio-copy.mjs" "$DIR/deploy/devconsole-phone.mjs" "$DIR/deploy/devconsole-switch.mjs" "$T/axf/deploy/"
+cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$DIR/deploy/build-studio-copy.mjs" "$DIR/deploy/devconsole-phone.mjs" "$DIR/deploy/devconsole-switch.mjs" "$DIR/deploy/devconsole-prove.mjs" "$T/axf/deploy/"
 cp "$DIR/framework/deploy/axf-deploy.sh" "$T/axf/framework/deploy/"
 cp "$DIR/framework/core/amberx-db-schema.sql" "$T/axf/framework/core/"
 touch "$T/axf/apps/devconsole/Dockerfile" "$T/axf/apps/devconsole/server/main.ts" "$T/axf/framework/core/amberx-shell.ts"
@@ -295,6 +295,10 @@ grep -q "^\* \* \* \* \* root if \[ -f $T/axf/deploy/devconsole-switch.mjs \]; t
 [ "$(stat -c %a "$SW")" = 644 ] && [ ! -e "$T/cron-sbx/devconsole-switch" ] && [ ! -e "$T/cron-sbx/devconsole-sandbox-switch" ] || fail "the switch's cron line has the wrong mode, or a sandbox got one"
 grep -qi "token\|secret\|bearer" "$SW" && fail "the switch's cron line names a secret"
 ok "the switch's look comes with a live install (every minute, one at a time), and a sandbox never gets it"
+# The proof build that follows a switch (deploy/devconsole-prove.mjs): its look is in the same file, live only.
+grep -q "^\* \* \* \* \* root if \[ -f $T/axf/deploy/devconsole-prove.mjs \]; then flock -n /run/devconsole-prove.lock timeout 600 .*deploy/devconsole-prove.mjs tick --to live >> .*; fi$" "$SW" \
+  || fail "the proof build's look is not in the switch's cron file"
+ok "the proof build's look comes with a live install (every minute, one at a time)"
 
 echo "✓ install-devconsole dry run: $N checks"
 
