@@ -6,6 +6,7 @@
   "description": "Plans, the orchestrator and the pipeline hook in one plugin: plan it, queue it, watch it build in the step slots, test it (with the Fix Library), and keep what is done in the archive. Its page is a nav bar with drop-downs; every action is a command, by a tap, by voice and by REST.",
   "icon": "layers",
   "app": "devconsole",
+  "desktop": true,
   "nav": {
     "label": "Build Studio",
     "command": "open",

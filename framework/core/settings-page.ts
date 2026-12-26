@@ -11,7 +11,8 @@
  *                  window (it has no window), with the app's level toolbar.
  *   sections       the list's own (`section` on a setting; General when it names none), then on every page
  *                  Appearance, and for a plugin with a screen Opens in: its own window, a tab, a dialog or inside an
- *                  app (what the plugin can do), and its icon on the desktop, on or off. An app's page also lists its
+ *                  app (what the plugin can do), and Show on desktop: its icon on the desktop, on or off (a plugin of an
+ *                  app has it when it has a screen of its own; the icon opens it in its own window). An app's page also lists its
  *                  plugins, each with the way to its page.
  *   controls       by kind: switch, choice, number, text, color, time, list, file, key kept on axHub. A key is never
  *                  sent to a screen: the page says Set or Not set.
@@ -407,7 +408,32 @@ export function createSettingsPages(o: {
   };
   const iconShown = async (ow: SettingsOwner): Promise<boolean> => {
     const desk = await shell.desktop();
-    return !desk.hidden.some((h) => h.id === ow.id);
+    return desk.tiles.some((t) => t.id === ow.id);
+  };
+  /** A plugin of an app with a screen of its own (it answers `<id>.screen`): it may have an icon on the desktop. */
+  const ownWindow = (ow: SettingsOwner) => ow.kind === 'plugin' && !!ow.app && shell.apps().some((a) => a.id === ow.id && a.screen === true);
+  /** Whether an owner is offered Show on desktop: a plugin on its own, or a plugin of an app with a screen of its own. */
+  const iconOffered = (ow: SettingsOwner) => hasScreen(ow) && (!ow.app || ownWindow(ow));
+  /** Its icon is on unless it was taken off: a plugin on its own, or one whose manifest says `desktop`. */
+  const iconDefault = (ow: SettingsOwner) => !ow.app || shell.apps().some((a) => a.id === ow.id && a.desktop === true);
+  /** The Show on desktop switch of an owner. */
+  const iconItem = async (ow: SettingsOwner, base: { level: SettingsLevel; shown: boolean; owner: string }, id: string): Promise<ListedItem> => {
+    const win = pageWindow(ow);
+    const on = await iconShown(ow);
+    const def = iconDefault(ow);
+    const iconKey = `${ow.id}.${OPENS_IN_KEYS.icon}`;
+    const host = ow.app ? ownerOf(ow.app)?.label ?? ow.app : '';
+    return {
+      ...base, key: iconKey, setting: OPENS_IN_KEYS.icon, kind: 'switch', label: 'Show on desktop', value: on, changed: on !== def, default: def ? 'On' : 'Off',
+      hint: on
+        ? `${ow.label} has its icon on the desktop${host ? `: it opens in its own window, and stays in the nav of ${host}` : ''}.`
+        : host
+          ? `${ow.label} has no icon on the desktop. It still opens from the nav of ${host} and by voice.`
+          : `${ow.label} has no icon on the desktop. It still opens by voice, from the dock when it is pinned, and from Settings.`,
+      address: settingAddress(win, iconKey), part: settingsPart(id, OPENS_IN_KEYS.icon),
+      flip: { id: `icon-${ow.id}`, label: on ? `Take ${ow.label} off the desktop` : `Put ${ow.label} on the desktop`, command: command(PAGE_COMMANDS.icon), args: { owner: ow.id, on: !on }, address: settingAddress(win, iconKey) },
+      ...(on !== def ? { reset: { id: `reset-${dashed(iconKey)}`, label: 'Reset', hint: def ? `Put ${ow.label} back on the desktop` : `Take ${ow.label} off the desktop again`, command: command(PAGE_COMMANDS.icon), args: { owner: ow.id, on: def }, address: settingsButtonAddress(win, 'reset-icon') } } : {}),
+    };
   };
 
   /* ---------------- sections ---------------- */
@@ -448,12 +474,16 @@ export function createSettingsPages(o: {
     const base = { level: 'simple' as SettingsLevel, shown: shown('simple'), owner: ow.id };
     if (choices.length === 1) {
       const host = ownerOf(ow.app ?? '')?.label ?? ow.app ?? '';
+      const own = iconOffered(ow);
       const item: ListedItem = {
         ...base, key, setting: OPENS_IN_KEYS.placement, kind: 'info', label: 'Where it opens', value: `Inside ${host}`, changed: false, default: `Inside ${host}`,
-        hint: `${ow.label} is a screen of ${host}, reached from its menu. It has no window or desktop icon of its own.`,
+        hint: own
+          ? `${ow.label} is a screen of ${host}, reached from its nav. With Show on desktop on, its icon opens it in a window of its own too.`
+          : `${ow.label} is a screen of ${host}, reached from its menu. It has no window or desktop icon of its own.`,
         address: settingAddress(win, key), part: settingsPart(id, OPENS_IN_KEYS.placement),
       };
-      return [{ id, label: sec.label, part: settingsPart(id), settings: [item as unknown as SettingsItem] }];
+      const list: ListedItem[] = own ? [item, await iconItem(ow, base, id)] : [item];
+      return [{ id, label: sec.label, part: settingsPart(id), settings: list as unknown as SettingsItem[] }];
     }
     const changed = now !== opensDefault(ow);
     const pick: ListedItem = {
@@ -462,14 +492,7 @@ export function createSettingsPages(o: {
       options: choices.map((c) => ({ id: c, label: words(c).label, hint: words(c).hint, on: c === now, command: command(PAGE_COMMANDS.opens), args: { owner: ow.id, in: c }, address: settingsButtonAddress(win, `opens-${c}`) })),
       ...(changed ? { reset: { id: `reset-${dashed(key)}`, label: 'Reset', hint: `Open ${ow.label} in ${words(opensDefault(ow)).label.toLowerCase()} again`, command: command(PAGE_COMMANDS.opens), args: { owner: ow.id, in: opensDefault(ow) }, address: settingsButtonAddress(win, 'reset-opens') } } : {}),
     };
-    const on = await iconShown(ow);
-    const iconKey = `${ow.id}.${OPENS_IN_KEYS.icon}`;
-    const icon: ListedItem = {
-      ...base, key: iconKey, setting: OPENS_IN_KEYS.icon, kind: 'switch', label: 'Icon on the desktop', value: on, changed: !on, default: 'On',
-      hint: on ? `${ow.label} has its icon on the desktop.` : `${ow.label} has no icon on the desktop. It still opens by voice, from the dock when it is pinned, and from Settings.`,
-      address: settingAddress(win, iconKey), part: settingsPart(id, OPENS_IN_KEYS.icon),
-      flip: { id: `icon-${ow.id}`, label: on ? `Take ${ow.label} off the desktop` : `Put ${ow.label} on the desktop`, command: command(PAGE_COMMANDS.icon), args: { owner: ow.id, on: !on }, address: settingAddress(win, iconKey) },
-    };
+    const icon = await iconItem(ow, base, id);
     return [{ id, label: sec.label, part: settingsPart(id), settings: [pick, icon] as unknown as SettingsItem[] }];
   };
   /** An app's page lists its plugins, each with the way to its own page. */
@@ -739,11 +762,20 @@ export function createSettingsPages(o: {
       phrases: ['* the desktop icon', 'desktop icon *'],
       run: async (args) => {
         const ow = target(args.owner);
-        if (pageWindow(ow) !== ow.id) throw new ShellError('not_available', `${ow.label} is a screen of ${ownerOf(ow.app ?? '')?.label ?? ow.app}: it has no icon of its own on the desktop.`);
+        if (!iconOffered(ow)) {
+          throw new ShellError('not_available', ow.app
+            ? `${ow.label} is a screen of ${ownerOf(ow.app)?.label ?? ow.app} with no screen of its own: it has no icon of its own on the desktop.`
+            : `${ow.label} has no screen: it has no icon on the desktop.`);
+        }
         const on = yes(args.on ?? args.words, !(await iconShown(ow)));
         const r = await shell.run(on ? 'amberx.tile.show' : 'amberx.tile.hide', { app: ow.id });
         if (!r.ok) throw new ShellError(r.code, r.message);
-        return { owner: ow.id, icon: on, message: on ? `${ow.label} is on the desktop.` : `${ow.label} is off the desktop. Say "open ${ow.label.toLowerCase()}" or use Settings to reach it.`, settings: await pageNow(ow.id) };
+        const host = ow.app ? ownerOf(ow.app)?.label ?? ow.app : '';
+        return {
+          owner: ow.id, icon: on,
+          message: on ? `${ow.label} is on the desktop.` : host ? `${ow.label} is off the desktop. It is still in the nav of ${host}.` : `${ow.label} is off the desktop. Say "open ${ow.label.toLowerCase()}" or use Settings to reach it.`,
+          settings: await pageNow(pageWindow(ow)),
+        };
       },
     },
     {

@@ -57,6 +57,7 @@ does not name.
 | `app` | no | the id of the app it belongs to. With none it stands as its own app on the desktop. A plugin of an app leaves when the app does |
 | `entry` | no | the code file of its folder it starts in (`index.ts` when not given) |
 | `nav` | no | its navigation entry (rule `nav`) |
+| `desktop` | no | a plugin of an app with a screen of its own (a `screen` command): `true` puts its icon on the desktop until it is taken off. None = off until it is put on (Show on desktop) |
 | `commands` | no | its actions (rule `commands`) |
 | `settings` | no | its settings (rule `settings`) |
 | `noSettings` | no | one plain sentence saying why it has no settings of its own; a plugin has `settings` or this |
@@ -97,6 +98,14 @@ Optional `start(ctx)` and `stop()` run when the plugin is loaded and when it lea
 (`engines/page.ts`, taken from `ctx.engines.get('page')`): the shell runs `<plugin id>.screen` with the size of the
 window and the port draws the answer. A plugin ships no code that runs in a browser; every press of its page is one
 of its commands. The page of the plugin whose nav entry was run last is the one showing in its app's window.
+
+**Its icon on the desktop** (Brett, Dec 25 2026). A plugin of an app with a page of its own may also have an icon on the
+desktop: the icon opens the plugin in a window of its own (brought to the front when it is already open, and in the
+dock), and the plugin stays in its app's nav. The switch is **Show on desktop**, per plugin: in the Opens in section
+of its settings page, on a right-click (or hold-down) of its nav entry and of its icon, and by voice ("put build studio
+on the desktop", "take build studio off the desktop"). `"desktop": true` in the manifest has it on until it is taken
+off. Turning it off takes away the icon and nothing else; the icon's place is kept for when it comes back. A plugin
+with no `screen` command is not offered the switch.
 
 ### `settings`: settings
 

@@ -650,6 +650,19 @@ function placeMenu(node, x, y) {
   for (const [side, value] of [['left', x], ['top', y]]) node.style.setProperty(side, `${Math.max(0, Math.round(Number(value) || 0))}px`);
 }
 
+/**
+ * What the desktop says of each installed app and plugin, as of the last draw: whether it is a plugin with a screen of
+ * its own (it may have an icon) and whether its icon is on. The right-click menus of a nav entry and of an icon read it.
+ */
+let onDesktop = { apps: new Map(), tiles: new Set() };
+/** Show on desktop for a plugin of an app that has a screen of its own: the item a right-click menu offers (none for one with no screen). */
+function desktopItem(plugin, label) {
+  const a = onDesktop.apps.get(plugin);
+  if (!a || a.kind !== 'plugin' || !a.screen) return [];
+  const on = onDesktop.tiles.has(plugin);
+  return [{ id: 'desktop', label: on ? `Take ${label} off the desktop` : `Show ${label} on the desktop`, command: 'amberx.settings.icon', args: { owner: plugin, on: !on } }];
+}
+
 /** The menu that is open: where, what it is about, and its items (`{ id, label, command, args }`, or `{ id, label, items }` for a submenu). Gone at the next command. */
 let ctxMenu = null;
 function openCtx(e, label, base, items, commands, at = null) {
@@ -738,11 +751,15 @@ function drawIcons(view, commands) {
   const apps = el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps' });
   for (const t of tiles) {
     const tile = rowButton(open, { app: t.id }, 'amberx-tile', { address: t.address, title: `Open ${t.label}`, label: t.label }, art(t.icon, toneOf(t.id)), words(t.label, 'amberx-tile__label'));
-    // right-click (or hold down): open it, its settings page, every settings page
+    // right-click (or hold down): open it, its settings page, every settings page; a plugin's icon can come off
+    const plugin = onDesktop.apps.get(t.id)?.kind === 'plugin';
     tile.addEventListener('contextmenu', (e) => openCtx(e, t.label, t.address, [
       { id: 'open', label: `Open ${t.label}`, command: 'amberx.open', args: { app: t.id } },
-      { id: 'settings', label: `${t.label} settings`, command: 'amberx.settings.open', args: { app: t.id } },
+      plugin
+        ? { id: 'settings', label: `${t.label} settings`, command: 'amberx.settings.show', args: { owner: t.id } }
+        : { id: 'settings', label: `${t.label} settings`, command: 'amberx.settings.open', args: { app: t.id } },
       { id: 'all-settings', label: 'All settings', command: 'amberx.settings.all', args: {} },
+      ...(plugin ? [{ separator: true }, ...desktopItem(t.id, t.label)] : []),
     ], commands));
     apps.append(el('div', 'amberx-icons__cell', { role: 'listitem' }, tile));
   }
@@ -865,6 +882,7 @@ function drawAppNav(w, nav, commands, editing, side) {
         if (!editing && item.plugin) entry.addEventListener('contextmenu', (e) => openCtx(e, item.label, item.address, [
           { id: 'open', label: `Open ${item.label}`, command: item.command, args: {} },
           { id: 'settings', label: `${item.label} settings`, command: 'amberx.settings.show', args: { owner: item.plugin } },
+          ...desktopItem(item.plugin, item.label),
         ], commands));
         box.append(asPiece(entry, editing, item.piece, commands));
       }
@@ -2804,7 +2822,10 @@ function drawWindow(view, commands, w, tabbed = []) {
     ? [settings.open
       ? actionButton(settings.close, commands, 'fx-iconbtn is-active', { label: `Close ${settings.label}`, title: 'Close settings', pressed: true }, ...parts(icon('settings')))
       : commandButton(commands.get('amberx.settings.open'), { app: w.app }, 'fx-iconbtn', { address: address('settings'), label: `Open ${settings.label}`, title: 'Settings', pressed: false }, ...parts(icon('settings')))]
-    : [];
+    // a plugin of an app in a window of its own (its desktop icon): its settings page shows in its app's window
+    : onDesktop.apps.get(w.app)?.kind === 'plugin'
+      ? [actionButton({ command: 'amberx.settings.show', args: { owner: w.app }, address: address('settings'), label: `Open ${w.label} settings` }, commands, 'fx-iconbtn', { label: `Open ${w.label} settings`, title: 'Settings', pressed: false }, ...parts(icon('settings')))]
+      : [];
   // the title bar: the window lights (close, minimize, maximize), the app's tile and name, then Settings and Pin as icons
   // a window that fills the screen covers the desktop: its title bar leads with the way back to it (the dock's Desktop
   // button can be scrolled out of sight on a phone; this one cannot)
@@ -2858,6 +2879,11 @@ function drawWindow(view, commands, w, tabbed = []) {
   const titleBar = el('header', 'fx-window__title', {}, lights, el('span', 'amberx-titlebar', {}, art(tileOf?.icon ?? DEFAULT_ICON, toneOf(w.app)), el('span', 'fx-window__name', {}, w.label)), controls);
   // right-click (or hold down) on the title bar: its settings page, its plugins' pages, every settings page
   if (settings?.menu?.length) titleBar.addEventListener('contextmenu', (e) => openCtx(e, `${w.label}: settings`, w.address, settings.menu, commands));
+  else if (onDesktop.apps.get(w.app)?.kind === 'plugin') titleBar.addEventListener('contextmenu', (e) => openCtx(e, w.label, w.address, [
+    { id: 'settings', label: `${w.label} settings`, command: 'amberx.settings.show', args: { owner: w.app } },
+    { id: 'all', label: 'All settings', command: 'amberx.settings.all', args: {} },
+    ...desktopItem(w.app, w.label),
+  ], commands));
   // the screens opened as tabs: a tab each, the one on top marked; a press brings that one to the top
   const tabStrip = placement === 'tab'
     ? [el('div', 'fx-tabs', { role: 'tablist', 'aria-label': 'Screens opened as tabs', 'data-axf-tab-group': 'desktop-tabs', 'data-fx-ctx-target': 'tab-group' }, ...tabbed.map((t) => {
@@ -3148,6 +3174,7 @@ function paintView() {
   applyLook(view.look);
   refreshLook(view.lookKey);
   const commands = new Map(view.commands.map((c) => [c.id, c]));
+  onDesktop = { apps: new Map((view.apps ?? []).map((a) => [a.id, a])), tiles: new Set(view.desktop.tiles.map((t) => t.id)) };
   // the desktop's icons, or, while it is open, the skin preview in their place
   const icons = drawIcons(view, commands);
   skinOverlay = null;

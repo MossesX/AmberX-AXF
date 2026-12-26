@@ -22,6 +22,7 @@
 import { createAppSettings } from './amberx-settings';
 import { createAmberxShell, type ShellStore } from './amberx-shell';
 import { createPluginLoader, type PluginFolder, type PluginModule } from './amberx-plugin-loader';
+import { pluginManifestFindings } from './amberx-plugin-contract';
 import {
   LISTED_DOC, PAGE_COMMANDS, PAGE_DOC, SETTINGS_PAGE_FRAME, createSettingsPages, hasScreen, itemMatches, opensChoices, pageWindow,
   type ListedItem, type SettingsOwner, type SettingsPageScreen,
@@ -330,6 +331,91 @@ check('an uninstalled app leaves no listed value, and its plugins no page', (awa
 await loader.uninstall('chimes');
 check('an uninstalled plugin leaves nothing', !keys().some((k) => k.startsWith('plugins/chimes|')) && pages.owners().length === 0, keys().join(' '));
 check('the Opens in choices are the four of the list', same(OPENS_IN.map((c) => c.id), ['window', 'tab', 'dialog', 'app']));
+
+/* ------------------------------------------------------------------ Show on desktop: a plugin of an app with a screen of its own */
+
+{
+  const data2 = new Map<string, unknown>();
+  const store2 = (owner: string): ShellStore => ({
+    value: async (rel, fallback = null) => (data2.has(`${owner}|${rel}`) ? JSON.parse(JSON.stringify(data2.get(`${owner}|${rel}`))) : fallback),
+    set: async (rel, v) => { data2.set(`${owner}|${rel}`, JSON.parse(JSON.stringify(v))); },
+    delete: async (rel) => { data2.delete(`${owner}|${rel}`); },
+  });
+  const page = (label: string) => ({ kind: 'page', label });
+  const folder = (m: Record<string, unknown>, screen: boolean): PluginFolder => ({
+    folder: m.id as string,
+    manifest: manifestOf({ app: 'studio', nav: { label: m.label, command: 'open' }, noSettings: 'It only shows a board and has nothing to choose.', ...m,
+      commands: [{ id: 'open', label: `Open ${m.label}`, phrases: [`open the ${String(m.label).toLowerCase()} page`] }, ...(screen ? [{ id: 'screen', label: `The ${m.label} page` }] : [])] }),
+    files: { 'index.ts': 'export const commands = {};\n' },
+    load: (): PluginModule => ({ commands: { open: () => ({}), ...(screen ? { screen: () => page(String(m.label)) } : {}) } }),
+  });
+  // Board: on the desktop by default (like Build Studio). Pad: a screen, off until it is put on. Plain: no screen of its own.
+  const folders2 = [folder({ id: 'board', label: 'Board', icon: 'layers', desktop: true }, true), folder({ id: 'pad', label: 'Pad' }, true), folder({ id: 'plain', label: 'Plain' }, false)];
+  const sh = createAmberxShell({ store: store2 });
+  sh.install({ id: 'studio', label: 'Studio', kind: 'app' });
+  const ld = createPluginLoader({ shell: sh, source: () => folders2, store: store2 });
+  let late: ReturnType<typeof createSettingsPages> | null = null;
+  const as2 = createAppSettings({ shell: sh, store: store2, sections: async (app, shown) => (late ? late.sections(app, shown) : []), listed: { changed: async () => false, reset: async () => {} } });
+  const owners2 = (): SettingsOwner[] => [
+    { id: 'studio', label: 'Studio', kind: 'app', manifest: { id: 'studio', name: 'Studio', noSettings: 'Its screens are plugins.' } },
+    ...folders2.map((f): SettingsOwner => { const m = f.manifest as any; return { id: m.id, label: m.label, kind: 'plugin', app: 'studio', manifest: m }; }),
+  ];
+  const pg = createSettingsPages({ shell: sh, settings: as2, owners: owners2, store: store2 });
+  late = pg;
+  const l2 = await ld.loadAll();
+  check('desktop: the plugins of the app load', l2.ok, JSON.stringify(l2));
+  const tiles = async () => (await sh.desktop()).tiles.map((t) => t.id);
+  const ws = async () => sh.workspace();
+  check('desktop: the shell says which plugins have a screen of their own, and which are on by default', same(sh.apps().filter((x) => x.kind === 'plugin').map((x) => [x.id, x.screen === true, x.desktop === true]), [['board', true, true], ['pad', true, false], ['plain', false, false]]));
+  check('desktop: a plugin on by default has its icon; one put on by hand and one with no screen do not', same(await tiles(), ['board', 'studio']) && (await sh.desktop()).hidden.some((h) => h.id === 'pad') && !(await sh.desktop()).hidden.some((h) => h.id === 'plain'));
+  let q = await sh.run('amberx.open', { app: 'board' });
+  let w = await ws();
+  check('desktop: its icon opens it in a window of its own, in the dock', q.ok && same(w.windows.map((x) => x.app), ['board']) && w.focused === 'board' && w.dock.some((d) => d.id === 'board' && d.open), JSON.stringify(q).slice(0, 200));
+  await sh.run('amberx.open', { app: 'studio' });
+  q = await sh.run('amberx.open', { app: 'board' });
+  w = await ws();
+  check('desktop: open again, it comes to the front instead of opening twice', q.ok && w.windows.filter((x) => x.app === 'board').length === 1 && w.focused === 'board' && w.windows.length === 2);
+  check('desktop: it stays in its app\'s nav', ld.nav('studio').some((n) => n.plugin === 'board'));
+  check('desktop: a plugin with no screen of its own cannot be opened in a window', !(await sh.run('amberx.open', { app: 'plain' })).ok);
+
+  // its settings page: the switch is in Opens in, on for Board, off for Pad, and not there for Plain
+  const pageOf2 = async (win: string) => (await pg.views((await ws()).windows.map((x) => ({ app: x.app }))))[win] as SettingsPageScreen;
+  const settingOf = async (owner: string, key: string) => { await sh.run('amberx.settings.show', { owner }); return items(await pageOf2('studio')).find((i) => i.key === `${owner}.${key}`); };
+  const sw = await settingOf('board', 'desktopIcon');
+  check('settings: Board has Show on desktop, on, on its default', !!sw && sw.kind === 'switch' && sw.label === 'Show on desktop' && sw.value === true && sw.default === 'On' && !sw.changed && /own window/.test(sw.hint ?? ''), JSON.stringify(sw).slice(0, 300));
+  const swPad = await settingOf('pad', 'desktopIcon');
+  check('settings: Pad has it too, off by default', !!swPad && swPad.value === false && swPad.default === 'Off' && !swPad.changed);
+  check('settings: a plugin with no screen of its own is not offered the switch', !(await settingOf('plain', 'desktopIcon')) && (await sh.run('amberx.settings.icon', { owner: 'plain', on: true })).code === 'not_available');
+
+  // turning it off takes the icon away and nothing else; its place is kept
+  await sh.run('amberx.tile.first', { app: 'board' });
+  check('desktop: a moved icon keeps its place', (await sh.desktop()).tiles.find((t) => t.id === 'board')?.index === 0);
+  const flip = (await settingOf('board', 'desktopIcon'))!.flip!;
+  q = await sh.run(flip.command, flip.args);
+  w = await ws();
+  const after = await settingOf('board', 'desktopIcon');
+  check('off: the icon goes, and nothing else (its window, its nav, its commands stay)', q.ok && (q as any).icon === false && !(await tiles()).includes('board') && w.windows.some((x) => x.app === 'board') && ld.nav('studio').some((n) => n.plugin === 'board') && sh.commands('board').length > 0
+    && !!after && after.value === false && after.changed && !!after.reset, JSON.stringify(q).slice(0, 200));
+  q = await sh.voice('put board on the desktop');
+  check('"put board on the desktop" puts it back by voice, in the place it had', q.ok && (await sh.desktop()).tiles.find((t) => t.id === 'board')?.index === 0, JSON.stringify(q).slice(0, 200));
+  q = await sh.voice('put pad on the desktop');
+  check('"put pad on the desktop" gives a plugin that was off its icon, and it is saved on axHub', q.ok && (q as any).command === 'amberx.tile.show' && (await tiles()).includes('pad') && same((data2.get('plugins/amberx-shell|desktop.json') as any)?.shown, ['pad']) && (await settingOf('pad', 'desktopIcon'))!.changed, `${JSON.stringify(q).slice(0, 200)} ${JSON.stringify(data2.get('plugins/amberx-shell|desktop.json'))} ${await tiles()}`);
+  q = await sh.voice('take pad off the desktop');
+  check('"take pad off the desktop" takes it off again', q.ok && !(await tiles()).includes('pad') && !((data2.get('plugins/amberx-shell|desktop.json') as any)?.shown ?? []).includes('pad'));
+  q = await sh.run('amberx.window.close', { app: 'board' });
+  check('its window closes like any other', q.ok && !(await ws()).windows.some((x) => x.app === 'board'));
+
+  // contract: desktop is for a plugin of an app with a screen of its own
+  const finds = (m: Record<string, unknown>) => pluginManifestFindings(manifestOf({ id: 'x', label: 'X', commands: [{ id: 'open', label: 'Open' }], noSettings: 'It has nothing to choose at all.', ...m }), 'x').map((f) => f.message).join('; ');
+  check('contract: desktop needs a screen command, an app, and is true or false', /screen of its own/.test(finds({ app: 'studio', desktop: true })) && /plugin of an app/.test(finds({ desktop: true })) && /true or false/.test(finds({ app: 'studio', desktop: 'yes' }))
+    && !/desktop/.test(finds({ app: 'studio', desktop: true, commands: [{ id: 'open', label: 'Open' }, { id: 'screen', label: 'Page' }] })));
+
+  // uninstalling the app leaves nothing of the icons behind
+  await sh.run('amberx.open', { app: 'board' });
+  await sh.uninstall('studio');
+  const arr = data2.get('plugins/amberx-shell|desktop.json') as any;
+  check('uninstalled: no icon, window or saved place of its plugins is left', (await sh.desktop()).tiles.length === 0 && (await ws()).windows.length === 0 && !JSON.stringify(arr ?? {}).match(/board|pad/), JSON.stringify(arr));
+}
 
 console.log(`settings-page: ${passed} passed, ${failed} failed`);
 if (failed) (globalThis as any).process.exit(1);

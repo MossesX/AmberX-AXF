@@ -103,6 +103,11 @@ export interface ShellAppSpec {
   kind?: 'app' | 'plugin';
   /** a plugin's app */
   app?: string;
+  /**
+   * a plugin of an app with a screen of its own (it answers `<id>.screen`): its tile shows on the desktop until it is
+   * taken off. Without it such a plugin's tile shows once it is put on (Show on desktop).
+   */
+  desktop?: boolean;
   commands?: ShellCommandSpec[];
   /** called once the app is installed, with everything it may use */
   start?(ctx: ShellContext): void;
@@ -110,7 +115,15 @@ export interface ShellAppSpec {
   stop?(): void;
 }
 
-export interface ShellApp { id: string; label: string; icon?: string; kind: 'app' | 'plugin'; app?: string }
+export interface ShellApp {
+  id: string; label: string; icon?: string; kind: 'app' | 'plugin'; app?: string;
+  /** a plugin of an app that answers `<id>.screen`: it may have a desktop tile and opens in a window of its own */
+  screen?: boolean;
+  /** such a plugin's tile is on unless it was taken off */
+  desktop?: boolean;
+}
+/** The command a plugin of an app answers with its own screen; one that has it may be on the desktop (`<id>.screen`). */
+export const OWN_SCREEN_COMMAND = 'screen';
 
 /** Everything an app or plugin gets from the shell. It has no other way in. */
 export interface ShellContext {
@@ -204,6 +217,8 @@ export function appSpecProblems(spec: unknown): string[] {
   if (kind !== 'app' && kind !== 'plugin') out.push('kind is "app" or "plugin"');
   if (kind === 'plugin' && (typeof s.app !== 'string' || !s.app)) out.push('a plugin names the app it belongs to');
   if (kind === 'app' && s.app !== undefined) out.push('only a plugin names an app');
+  if (s.desktop !== undefined && typeof s.desktop !== 'boolean') out.push('desktop is true or false');
+  if (s.desktop !== undefined && kind !== 'plugin') out.push('only a plugin of an app says whether it is on the desktop: an app always has its tile');
   const seen = new Set<string>();
   for (const c of Array.isArray(s.commands) ? s.commands : []) {
     const cid = typeof c?.id === 'string' ? c.id : '';
@@ -312,9 +327,13 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     commands.set(fullId, { id: fullId, owner, label: spec.label.trim(), address, phrases, ...(spec.group ? { group: spec.group } : {}), run: spec.run });
   };
 
-  const installed = (): ShellApp[] => [...apps.values()].map((a) => ({
-    id: a.id, label: a.label, ...(a.icon ? { icon: a.icon } : {}), kind: a.kind ?? 'app', ...(a.app ? { app: a.app } : {}),
-  }));
+  const installed = (): ShellApp[] => [...apps.values()].map((a) => {
+    const screen = a.kind === 'plugin' && commands.has(`${a.id}.${OWN_SCREEN_COMMAND}`);
+    return {
+      id: a.id, label: a.label, ...(a.icon ? { icon: a.icon } : {}), kind: a.kind ?? 'app', ...(a.app ? { app: a.app } : {}),
+      ...(screen ? { screen: true, ...(a.desktop ? { desktop: true } : {}) } : {}),
+    };
+  });
 
   const arrangement = async (): Promise<DesktopArrangement> => {
     try { return normalizeArrangement(await mine.value(DESKTOP_DOC, null)); } catch (e) {
@@ -472,7 +491,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     'amberx.unpin': async (args) => repin(unpinApp(await pins(), appArg(args).id)),
     'amberx.apps': () => ({ apps: installed().filter((a) => a.kind === 'app') }),
     'amberx.tile.hide': async (args) => rearrange(hideTile(await arrangement(), appArg(args).id)),
-    'amberx.tile.show': async (args) => rearrange(showTile(await arrangement(), appArg(args).id)),
+    'amberx.tile.show': async (args) => { const app = appArg(args); return rearrange(showTile(await arrangement(), app.id, app.kind === 'plugin' && !app.desktop)); },
     'amberx.tile.first': async (args) => rearrange(moveTile(installed(), await arrangement(), appArg(args).id, 0)),
     'amberx.tile.last': async (args) => rearrange(moveTile(installed(), await arrangement(), appArg(args).id, Number.MAX_SAFE_INTEGER)),
     'amberx.tiles.reset': () => rearrange(emptyArrangement()),

@@ -306,7 +306,7 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
     const ctxOf = (sctx: ShellContext) => contextOf(m, sctx);
     const spec: ShellAppSpec = {
       id: m.id, label: m.label, ...(m.icon ? { icon: m.icon } : {}),
-      ...(m.app ? { kind: 'plugin' as const, app: m.app } : { kind: 'app' as const }),
+      ...(m.app ? { kind: 'plugin' as const, app: m.app, ...(m.desktop !== undefined ? { desktop: m.desktop } : {}) } : { kind: 'app' as const }),
       commands: [
         ...(m.commands ?? []).map((c): ShellCommandSpec => {
           const runIt = (mod.commands ?? {})[c.id] as PluginRun;

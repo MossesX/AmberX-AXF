@@ -216,9 +216,10 @@ async function pass(browser, base, token, vp, scheme, seen) {
       `content-type "${type}", ${count} app icon(s); the page says: ${(await page.locator('body').innerText().catch(() => '')).slice(0, 160)}`);
     if (!count) { await shot('1-desktop'); return; }
     const before = await shell();
-    const tile = tiles.first();
-    const address = await tile.getAttribute('data-axf-target');
-    const app = before.desktop.tiles.find((t) => t.address === address) ?? before.desktop.tiles[0];
+    // the first app's icon: a plugin's own icon (Show on desktop, e.g. Build Studio) opens a window with no app nav or app settings
+    const kindOf = new Map((before.apps ?? []).map((a) => [a.id, a.kind]));
+    const app = before.desktop.tiles.find((t) => kindOf.get(t.id) !== 'plugin') ?? before.desktop.tiles[0];
+    const tile = page.locator(`#amberx-view [data-axf-target="${app.address}"]`).first();
     const wasOpen = before.workspace.windows.some((w) => w.app === app.id);
     seen.app = app;
     await shot('1-desktop');

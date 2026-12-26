@@ -89,6 +89,21 @@ bottom lists the pinned apps first, then the open ones.
 
 Not here yet: dragging or resizing a window by hand (a window is cascaded, maximized or restored).
 
+**A plugin's own icon** (Brett, Dec 25 2026). A plugin of an app that has a page of its own (it answers
+`<plugin>.screen`) can have an icon on the desktop too: **Show on desktop**, per plugin. Its icon opens the plugin in a
+window of its own (brought to the front when it is already open, and in the dock), and the plugin stays in its app's nav.
+Build Studio's is on (`"desktop": true` in its `plugin.json`); a plugin without it starts off. Turning it off takes the
+icon away and nothing else (an open window stays open); the icon keeps its place for when it comes back. The switch is
+in the Opens in section of the plugin's settings page, on a right-click (or hold-down) of its nav entry, of its icon and
+of its window's title bar, and by voice. A plugin with no page of its own is not offered it. Which plugins are on is in
+the desktop's arrangement on axHub (`desktop.json`: `hidden`, and `shown` for the ones put on by hand).
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "put build studio on the desktop" | `amberx.tile.show` | Show on desktop (settings, right-click on the nav entry) |
+| "take build studio off the desktop" | `amberx.tile.hide` | Take off the desktop (right-click on the icon, the nav entry or the window) |
+| "open build studio" from the icon | `amberx.open` `{ app: "build-studio" }` | its icon, its dock button |
+
 ## Apps
 
 An app is a manifest and nothing else (`app.manifest.json`, amberx-app@1):
@@ -541,8 +556,8 @@ administrator). Optional: `hint`, `section` (General when it names none), `optio
 - **Live preview.** A skin, light or dark and a color apply as they are picked; a setting with `preview` says under
   it what the value typed would do, before it is saved.
 - **Opens in** (a plugin with a screen): its own window, a tab (it fills the desktop, with a tab for each screen
-  opened that way) or a dialog (in the middle, over whatever is open, which is dimmed; a press beside it or Escape closes it), and **Icon on the desktop**,
-  on or off. A plugin of an app opens inside its app and says so. On a screen its window fills (a phone) all three look
+  opened that way) or a dialog (in the middle, over whatever is open, which is dimmed; a press beside it or Escape closes it), and **Show on desktop**,
+  on or off (a plugin of an app with a page of its own has it too; see The desktop). A plugin of an app opens inside its app and says so. On a screen its window fills (a phone) all three look
   the same. Brought over from the old console's placement@1 (`framework/core/engines/placement.ts`); a plugin on its
   own cannot be placed inside an app yet, so that choice is not offered to it.
 
@@ -560,7 +575,7 @@ its plugins' pages in a submenu, all settings), on a desktop icon, and on a plug
 | "search the settings for row" / "clear the settings search" | `amberx.settings.find` | the search field |
 | "show only changed settings" / "show every setting" | `amberx.settings.changed` | Changed only |
 | "opens in a dialog" / "opens in a tab" / "opens in its own window" | `amberx.settings.opens` | Where it opens |
-| "hide the desktop icon" / "show the desktop icon" | `amberx.settings.icon` | Icon on the desktop |
+| "hide the desktop icon" / "show the desktop icon" | `amberx.settings.icon` | Show on desktop |
 | (a file is picked on the page) | `amberx.settings.file` | Choose a file |
 | "close the plugin settings" | `amberx.settings.hide` | Back, on a plugin's page |
 
