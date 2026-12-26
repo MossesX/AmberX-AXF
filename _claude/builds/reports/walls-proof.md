@@ -172,6 +172,14 @@ without `audience` still loads; the access check is what asks for it. No stored 
 - Still passing: `accounts.test.ts` 103, `host.test.ts` 245, `users-desktop.test.ts` 65, `files-store.test.ts` 53,
   `users.test.ts` 90, `hub-service.test.ts` 70, `amberx-files.test.ts` 168, `amberx-e2e` 59, no-disk-writes 147,
   plugin contract 118, plugin loader 125.
+- `node framework/cli/ci-scope.mjs tests --run` on the build VPS (the whole sweep, because the CI list changed):
+  272 of 333 passed on the first run; 2 of the 61 failures were this step's own (rule 14's check found the test
+  stage writing its log to a file; the log is now kept in memory, and both checks pass). Every new-console and
+  framework-core entry passes, `amberx-walls-proof` among them (67 s). The other 59 are this machine, the same ones
+  the steps before recorded: `python` is not installed (only `python3`), Node 20 cannot run a `test.mts`, `react` /
+  `jsdom` are missing from this checkout's `node_modules`, `pip` refuses a system install, a `/tmp/sweep` folder left
+  by another run, the old console's token-control test reading the live store's grants, and the untracked local
+  copies below. CI on GitHub is the judge for those.
 - `node framework/cli/framework-rules.mjs check`: 24 of 25; rule 8's finding is only in gitignored local
   `apps/*/_claude/shared/` copies (not tracked, not in CI), as in the steps before.
 
