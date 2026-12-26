@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS amberx_admin.backups (
 );
 ALTER TABLE amberx_admin.backups ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT 'console';
 ALTER TABLE amberx_admin.backups ADD COLUMN IF NOT EXISTS whole BOOLEAN NOT NULL DEFAULT true;
+UPDATE amberx_admin.backups SET owner = split_part(owner, ' user ', 1) WHERE owner LIKE '% user %';
 DROP INDEX IF EXISTS amberx_admin.backups_owner;
 CREATE INDEX IF NOT EXISTS backups_user_owner ON amberx_admin.backups (user_id, owner, id DESC);
 DROP FUNCTION IF EXISTS amberx_admin.run(text, text, boolean, text, text, text, text);
@@ -130,19 +131,19 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     SELECT i.schema_name INTO s FROM amberx_admin.install(w ->> 'owner') i;
     EXECUTE format('INSERT INTO %I.%I SELECT * FROM jsonb_populate_record(NULL::%I.%I, $1) ON CONFLICT DO NOTHING', s, TG_TABLE_NAME, s, TG_TABLE_NAME)
-      USING w || jsonb_build_object('updated_at', coalesce(nullif(w -> 'updated_at', 'null'::jsonb), to_jsonb(now())), 'user_id', coalesce(w ->> 'user_id', 'console'));
+      USING w || jsonb_build_object('updated_at', coalesce(nullif(w -> 'updated_at', 'null'::jsonb), to_jsonb(now())), 'user_id', 'console');
     RETURN NEW;
   END IF;
   SELECT l.schema_name INTO STRICT s FROM amberx_admin.lookup(o ->> 'owner') l;
   IF TG_OP = 'DELETE' THEN
-    EXECUTE format('DELETE FROM %I.%I WHERE user_id = $4 AND %I = $1 AND ($2 OR tbl = $3)', s, TG_TABLE_NAME, k[1]) USING o ->> k[1], TG_TABLE_NAME <> 'amberx_rows', o ->> 'tbl', o ->> 'user_id';
+    EXECUTE format('DELETE FROM %I.%I WHERE user_id = ''console'' AND %I = $1 AND ($2 OR tbl = $3)', s, TG_TABLE_NAME, k[1]) USING o ->> k[1], TG_TABLE_NAME <> 'amberx_rows', o ->> 'tbl';
     RETURN OLD;
   END IF;
-  IF w ->> 'owner' <> o ->> 'owner' OR w ->> k[1] <> o ->> k[1] OR coalesce(w ->> 'tbl', '') <> coalesce(o ->> 'tbl', '') OR w ->> 'user_id' IS DISTINCT FROM o ->> 'user_id' THEN
-    RAISE EXCEPTION 'amberx-db: a row keeps its owner, its user and its key';
+  IF w ->> 'owner' <> o ->> 'owner' OR w ->> k[1] <> o ->> k[1] OR coalesce(w ->> 'tbl', '') <> coalesce(o ->> 'tbl', '') THEN
+    RAISE EXCEPTION 'amberx-db: a row keeps its owner and its key';
   END IF;
-  EXECUTE format('UPDATE %I.%I SET %I = $1, updated_at = $2 WHERE user_id = $6 AND %I = $3 AND ($4 OR tbl = $5)', s, TG_TABLE_NAME, k[2], k[1])
-    USING w -> k[2], (w ->> 'updated_at')::timestamptz, o ->> k[1], TG_TABLE_NAME <> 'amberx_rows', o ->> 'tbl', o ->> 'user_id';
+  EXECUTE format('UPDATE %I.%I SET %I = $1, updated_at = $2 WHERE user_id = ''console'' AND %I = $3 AND ($4 OR tbl = $5)', s, TG_TABLE_NAME, k[2], k[1])
+    USING w -> k[2], (w ->> 'updated_at')::timestamptz, o ->> k[1], TG_TABLE_NAME <> 'amberx_rows', o ->> 'tbl';
   RETURN NEW;
 END $fn$;
 
@@ -152,7 +153,7 @@ DECLARE o record;
 BEGIN
   IF p_table NOT IN ('amberx_settings', 'amberx_rows', 'amberx_docs') THEN RAISE EXCEPTION 'amberx-db: "%" is not a table every owner has', p_table; END IF;
   FOR o IN SELECT w.schema_name FROM amberx_admin.owners w ORDER BY w.id LOOP
-    RETURN QUERY EXECUTE format('SELECT to_jsonb(x) FROM %I.%I x', o.schema_name, p_table);
+    RETURN QUERY EXECUTE format('SELECT to_jsonb(x) FROM %I.%I x WHERE x.user_id = ''console''', o.schema_name, p_table);
   END LOOP;
 END $fn$;
 
@@ -310,13 +311,14 @@ END $fn$;
 
 CREATE OR REPLACE FUNCTION amberx_admin.unwalled() RETURNS SETOF text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
-  SELECT o.schema_name || '.' || c.relname
-  FROM amberx_admin.owners o JOIN pg_namespace n ON n.nspname = o.schema_name JOIN pg_class c ON c.relnamespace = n.oid AND c.relkind = 'r' AND c.relname <> 'amberx_migrations'
-  WHERE NOT (c.relrowsecurity AND c.relforcerowsecurity)
-    OR NOT EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'user_id' AND a.attnotnull AND NOT a.attisdropped)
-    OR NOT EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = 'amberx_user')
-    OR EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname NOT IN ('amberx_user', 'amberx_installer'))
-    OR EXISTS (SELECT FROM pg_index x WHERE x.indrelid = c.oid AND NOT coalesce((SELECT a.attnum FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'user_id' AND NOT a.attisdropped) = ANY (x.indkey::smallint[]), false))
+  SELECT n.nspname || '.' || c.relname
+  FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    LEFT JOIN pg_attribute u ON u.attrelid = c.oid AND u.attname = 'user_id' AND NOT u.attisdropped
+  WHERE c.relkind = 'r' AND c.relname <> 'amberx_migrations' AND n.nspname IN (SELECT o.schema_name FROM amberx_admin.owners o)
+    AND (NOT (c.relrowsecurity AND c.relforcerowsecurity) OR u.attnum IS NULL OR NOT u.attnotnull
+      OR NOT EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname = 'amberx_user')
+      OR EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = c.oid AND p.polname NOT IN ('amberx_user', 'amberx_installer'))
+      OR EXISTS (SELECT FROM pg_index x WHERE x.indrelid = c.oid AND NOT (u.attnum = ANY (x.indkey::smallint[]))))
   ORDER BY 1
 $fn$;
 
@@ -501,6 +503,48 @@ BEGIN
   RETURN counts || jsonb_build_object('otherUsers', others);
 END $fn$;
 
+CREATE OR REPLACE FUNCTION amberx_admin.unuser() RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE o record; t record; i record; u text; q text; redo text[]; tables integer := 0; others integer := 0;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owners'));
+  FOR o IN SELECT w.owner, w.schema_name FROM amberx_admin.owners w ORDER BY w.id LOOP
+    FOR u IN SELECT x FROM amberx_admin.users(o.owner) x WHERE x <> 'console' LOOP
+      others := others + amberx_admin.take(o.owner, o.schema_name, u, true);
+    END LOOP;
+    EXECUTE format('DROP FUNCTION IF EXISTS %I.amberx_do(text, text, text, text, text, text)', o.schema_name);
+    EXECUTE format('ALTER TABLE IF EXISTS %I.amberx_file_grants DROP CONSTRAINT IF EXISTS amberx_file_grants_file_fkey', o.schema_name);
+    FOR t IN SELECT c.oid, c.relname FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'user_id' AND NOT a.attisdropped
+      WHERE ns.nspname = o.schema_name AND c.relkind = 'r' ORDER BY c.relname LOOP
+      redo := '{}';
+      FOR i IN SELECT ic.relname AS name, x.indisprimary, x.indisunique, c.conname,
+          (SELECT string_agg(quote_ident(a.attname), ', ' ORDER BY k.n) FROM unnest(x.indkey::smallint[]) WITH ORDINALITY AS k(attnum, n) JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum WHERE a.attname <> 'user_id') AS cols
+        FROM pg_index x JOIN pg_class ic ON ic.oid = x.indexrelid LEFT JOIN pg_constraint c ON c.conindid = x.indexrelid AND c.conrelid = t.oid AND c.contype IN ('p', 'u')
+        WHERE x.indrelid = t.oid ORDER BY 1 LOOP
+        CONTINUE WHEN i.cols IS NULL;
+        redo := array_append(redo, CASE WHEN i.conname IS NOT NULL
+          THEN format('ALTER TABLE %I.%I ADD CONSTRAINT %I %s (%s)', o.schema_name, t.relname, i.conname, CASE WHEN i.indisprimary THEN 'PRIMARY KEY' ELSE 'UNIQUE' END, i.cols)
+          ELSE format('CREATE %s INDEX %I ON %I.%I (%s)', CASE WHEN i.indisunique THEN 'UNIQUE' ELSE '' END, i.name, o.schema_name, t.relname, i.cols) END);
+      END LOOP;
+      EXECUTE format('DROP POLICY IF EXISTS amberx_user ON %I.%I', o.schema_name, t.relname);
+      EXECUTE format('DROP POLICY IF EXISTS amberx_installer ON %I.%I', o.schema_name, t.relname);
+      EXECUTE format('ALTER TABLE %I.%I NO FORCE ROW LEVEL SECURITY, DISABLE ROW LEVEL SECURITY', o.schema_name, t.relname);
+      EXECUTE format('ALTER TABLE %I.%I DROP COLUMN user_id CASCADE', o.schema_name, t.relname);
+      FOREACH q IN ARRAY redo LOOP EXECUTE q; END LOOP;
+      tables := tables + 1;
+    END LOOP;
+    IF to_regclass(format('%I.amberx_file_grants', o.schema_name)) IS NOT NULL THEN
+      EXECUTE format('ALTER TABLE %I.amberx_file_grants ADD CONSTRAINT amberx_file_grants_file_fkey FOREIGN KEY (file) REFERENCES %I.amberx_files (id) ON DELETE CASCADE', o.schema_name, o.schema_name);
+    END IF;
+  END LOOP;
+  UPDATE amberx_admin.backups SET owner = owner || ' user ' || user_id WHERE user_id <> 'console' AND owner NOT LIKE '% user %';
+  DROP FUNCTION IF EXISTS amberx_admin.run(text, text, boolean, text, text, text, text, text);
+  DROP FUNCTION IF EXISTS amberx_admin.uninstall(text, text);
+  DROP FUNCTION IF EXISTS amberx_admin.restore(text, text);
+  UPDATE amberx_admin.meta SET value = to_jsonb(3), at = now() WHERE key = 'version';
+  RETURN jsonb_build_object('tables', tables, 'otherUsers', others);
+END $fn$;
+
 DO $boot$
 DECLARE login text := current_setting('amberx.login'); f text; o record;
 BEGIN
@@ -529,7 +573,7 @@ DECLARE t text; cols text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['amberx_settings', 'amberx_rows', 'amberx_docs'] LOOP
     cols := CASE t WHEN 'amberx_settings' THEN 'j ->> ''key'' AS key, j -> ''value'' AS value' WHEN 'amberx_rows' THEN 'j ->> ''tbl'' AS tbl, j ->> ''id'' AS id, j -> ''data'' AS data' ELSE 'j ->> ''name'' AS name, j -> ''data'' AS data' END;
-    EXECUTE format('CREATE OR REPLACE VIEW public.%I AS SELECT j ->> ''owner'' AS owner, %s, (j ->> ''updated_at'')::timestamptz AS updated_at, j ->> ''user_id'' AS user_id FROM amberx_admin.everything(%L) AS j', t, cols, t);
+    EXECUTE format('CREATE OR REPLACE VIEW public.%I AS SELECT j ->> ''owner'' AS owner, %s, (j ->> ''updated_at'')::timestamptz AS updated_at FROM amberx_admin.everything(%L) AS j', t, cols, t);
     EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
     EXECUTE format('CREATE OR REPLACE TRIGGER amberx_route INSTEAD OF INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION amberx_admin.route()', t);
   END LOOP;

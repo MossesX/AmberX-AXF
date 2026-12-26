@@ -215,6 +215,19 @@ grep -q "SELECT amberx_admin.unwall();" "$T/fake/sql" && grep -q "predates the d
 [ ! -s "$T/fake/sql" ] || fail "an older checkout on a database without walls sent SQL"
 mv "$T/schema.away" "$T/axf/framework/core/amberx-db-schema.sql"; inst -- || fail "back on this checkout the install exited non-zero"
 ok "a checkout that predates the walls: the shared tables are put back once, and the walls return with this one"
+# a checkout whose walls predate the wall between users (version 3 of the set-up) on a database that has it: the
+# version before is put back first, and only then
+cp "$T/axf/framework/core/amberx-db-schema.sql" "$T/schema.v4"
+grep -q "VALUES ('version', to_jsonb(4))" "$T/schema.v4" || fail "the set-up does not say it is version 4 (the installer reads the version from it)"
+sed -i "s/VALUES ('version', to_jsonb(4))/VALUES ('version', to_jsonb(3))/" "$T/axf/framework/core/amberx-db-schema.sql"; : > "$T/fake/sql"
+inst FAKE_WALLS=4 -- || fail "an install of a checkout from before the wall between users exited non-zero"
+grep -q "SELECT amberx_admin.unuser();" "$T/fake/sql" && grep -q "predates the wall between users" "$T/out.log" || fail "a checkout from before the wall between users did not get the version before back"
+: > "$T/fake/sql"; inst FAKE_WALLS=3 -- || fail "that checkout on a database of its own version exited non-zero"
+[ ! -s "$T/fake/sql" ] || fail "a database that has no wall between users was asked to take it down"
+cp "$T/schema.v4" "$T/axf/framework/core/amberx-db-schema.sql"; : > "$T/fake/sql"; inst FAKE_WALLS=4 -- || fail "back on this checkout the install exited non-zero"
+[ ! -s "$T/fake/sql" ] || fail "this checkout took the wall between users down"
+grep -q "every user's rows walled off inside them" "$T/out.log" || fail "the install does not say the users are walled off"
+ok "a checkout from before the wall between users: the version before is put back once, and every user is walled off again with this one"
 inst -- --check || fail "--check on the running container failed"
 grep -q "gives a signed-in user only the not-ready page" "$T/out.log" || fail "--check does not prove who gets in"
 if inst FAKE_PROBE="200 200 200 200" -- --check; then fail "--check passed a container that lets everybody in"; fi

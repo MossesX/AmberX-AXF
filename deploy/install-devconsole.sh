@@ -347,9 +347,18 @@ AXF_WALL_HEADERS="$AXF_WALL_HEADERS,X-Auth-Uid"
 WALLS_SQL="$DIR/framework/core/amberx-db-schema.sql"
 psql_own() { docker exec -i "$DB" psql -q -X --set ON_ERROR_STOP=1 -U "$PG_ADMIN" -d "$PG_DATABASE" "$@"; }
 if grep -q "amberx_admin" "$WALLS_SQL" 2>/dev/null; then
+  # Inside every schema every user is walled off too (version 4: a user id on every row, row level security forced
+  # on). A checkout whose set-up is older than that, on a database that has it, gets the version before back first:
+  # the console's rows stay, what other users saved is kept in the backups for 14 days.
+  WALLS_VERSION="$(sed -n "s/.*VALUES ('version', to_jsonb(\([0-9][0-9]*\))).*/\1/p" "$WALLS_SQL" | head -n1)"
+  if [ "${WALLS_VERSION:-0}" -lt 4 ] 2>/dev/null && [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || echo 0)" -ge 4 ] 2>/dev/null; then
+    printf '%s\n' "SELECT amberx_admin.unuser();" | psql_own >/dev/null \
+      || die "This checkout predates the wall between users and the $PG_DATABASE database could not be put back for it. Nothing in it was changed and the running container was left as it is."
+    say "This checkout predates the wall between users: the database was put back for it, the console's rows as they are and other users' in the backups ($PG_DATABASE)."
+  fi
   psql_own -v "login=$PG_ROLE" >/dev/null < "$WALLS_SQL" \
     || die "Could not set up the schemas of the $PG_DATABASE database ($WALLS_SQL). Nothing in it was changed and the running container was left as it is."
-  say "Database walls in place: every app and plugin in its own schema with its own role ($PG_DATABASE)."
+  say "Database walls in place: every app and plugin in its own schema with its own role, and every user's rows walled off inside them ($PG_DATABASE)."
 elif [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || echo 0)" -ge 2 ] 2>/dev/null; then
   printf '%s\n' "SELECT amberx_admin.unwall();" | psql_own >/dev/null \
     || die "This checkout predates the database walls and the shared tables could not be put back in $PG_DATABASE. Nothing in it was changed and the running container was left as it is."

@@ -932,7 +932,16 @@ installer role; the installer runs the set-up as the Postgres admin on every ins
 data only through what the owner offers (`db.offer`, `db.shared`), checked and logged. Uninstalling removes the
 schema and the role after a backup kept 14 days. The VPS's own tooling (a Postgres admin) still reads every owner's
 rows through `amberx_rows`, `amberx_settings` and `amberx_docs`, now views over the schemas. Report:
-`_claude/builds/reports/db-walls.md`. The container has no volume and a read-only file system. The
+`_claude/builds/reports/db-walls.md`.
+
+Inside every schema every user is walled off from every other user, by Postgres too (version 4 of the set-up). It
+is one store for everyone: every row of every table carries `user_id` (an account id, never a name; `console` for
+what belongs to the console itself and the owner), row level security is on and forced on every table with the one
+rule that a row is its user's, and the user id is first in every key and index. The host says who is asking for
+every statement from the hub's signed answer (`main.ts`: `user: () => userIdOf(asking.getStore())`); a statement
+that names nobody reads and saves nothing. Uninstalling for one user removes and backs up that user's rows only.
+The views the VPS's tooling reads show the console's rows only. A checkout from before this gets the version before
+back from the installer (`amberx_admin.unuser()`). Report: `_claude/builds/reports/db-users.md`. The container has no volume and a read-only file system. The
 database address and the wall secret are in a root-only env file on the VPS (`/etc/devconsole/env`), never in the
 repo or the image.
 
@@ -945,6 +954,7 @@ in this container. The secret the two share is in the same root-only env files.
 ```bash
 npx -y tsx apps/devconsole/server/host.test.ts        # the host: who gets in, what it answers, the page and the look, nothing stored
 npx -y tsx apps/devconsole/server/db-walls.test.ts    # the database walls against a real Postgres 16 (docker, or AMBERX_WALLS_PG; needs `npm ci` here)
+npx -y tsx apps/devconsole/server/db-users.test.ts    # every user walled off from every other, against the same real Postgres 16
 npx -y tsx framework/core/amberx-apps.test.ts         # app registration: a manifest in, everything of it out again
 npx -y tsx framework/core/amberx-edit.test.ts         # edit mode: pick a piece, change it, saved as asset changes on axHub
 npx -y tsx framework/core/amberx-skins.test.ts        # the ten preset skins, and the preview that tries them on

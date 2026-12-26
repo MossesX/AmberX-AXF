@@ -257,11 +257,16 @@ async function main() {
 
     /* ---------------- the admin's views (the VPS's own tools) ---------------- */
     await d.rows("INSERT INTO public.amberx_rows (owner, tbl, id, data) VALUES ('plugins/landing', 'state', 'tick', '{\"n\":1}')");
-    const viewed = await d.rows(`SELECT ${DB_USER_COLUMN}, count(*)::int AS n FROM public.amberx_rows WHERE owner = $1 AND tbl = 'burst' GROUP BY 1 ORDER BY 1`, [P]);
-    check('the admin\'s views show whose each row is, and a row put through them without a user is the console\'s', viewed.length === 5 && viewed.every((r) => r.n === 30) && same(await console_.table('plugins/landing', 'state').get('tick'), { n: 1 }) && await u1.table('plugins/landing', 'state').get('tick', null) === null);
+    await u1.table('plugins/landing', 'state').put('tick', { n: 'a user wrote this' });
+    const viewed = await d.rows("SELECT owner, id, data FROM public.amberx_rows WHERE owner = 'plugins/landing' OR (owner = $1 AND tbl = 'burst') ORDER BY owner, id", [P]);
+    check('the admin\'s views (what the VPS\'s own tools read) show the console\'s rows only: a row a user saved is never acted on as the owner\'s', viewed.length === 31 && same(viewed[0], { owner: 'plugins/landing', id: 'tick', data: { n: 1 } }) && (await d.rows('SELECT count(*)::int AS n FROM public.amberx_settings'))[0].n === (await d.rows(`SELECT count(*)::int AS n FROM "${ownerSchema(P)}".amberx_settings WHERE ${DB_USER_COLUMN} = 'console'`))[0].n);
+    check('a row put through them is the console\'s', same(await console_.table('plugins/landing', 'state').get('tick'), { n: 1 }));
     await d.rows("UPDATE public.amberx_rows SET data = '{\"n\":2}' WHERE owner = 'plugins/landing' AND id = 'tick'");
-    await d.rows(`DELETE FROM public.amberx_rows WHERE owner = $1 AND tbl = 'burst' AND ${DB_USER_COLUMN} = $2`, [P, U2]);
-    check('a change or a delete through them reaches exactly the row of the user it names', same(await console_.table('plugins/landing', 'state').get('tick'), { n: 2 }) && same(await u2.table(P, 'burst').ids(), []) && (await u1.table(P, 'burst').ids()).length === 30);
+    await d.rows('DELETE FROM public.amberx_rows WHERE owner = $1 AND tbl = $2', [P, 'burst']);
+    check('a change or a delete through them reaches the console\'s row and no user\'s', same(await console_.table('plugins/landing', 'state').get('tick'), { n: 2 }) && same(await u1.table('plugins/landing', 'state').get('tick'), { n: 'a user wrote this' }) && same(await console_.table(P, 'burst').ids(), []) && (await u1.table(P, 'burst').ids()).length === 30 && (await u2.table(P, 'burst').ids()).length === 30);
+    for (let i = 0; i < 30; i++) await console_.table(P, 'burst').put(`r${i}`, { i });
+    await u2.run(P, "DELETE FROM amberx_rows WHERE tbl = 'burst'");
+    await u1.table('plugins/landing', 'state').delete('tick');
 
     /* ---------------- a host does not start on a table that lost the wall ---------------- */
     const sP = ownerSchema(P);
@@ -325,6 +330,18 @@ async function main() {
     check('after it a user keeps the same ids beside the console\'s', same(await up.for(U1).run('apps/notes', 'SELECT room FROM messages'), [{ room: 'mine' }]) && same(await up.run('apps/notes', 'SELECT count(*)::int AS n FROM messages'), [{ n: 2 }]) && same((await up.files.read('apps/notes', 'filesAll', [])).map((r) => r.name), ['old.jpg']));
     await old.bootstrap();
     check('the set-up is safe to run again', await codeOf(() => up.migrate()) === 'ok' && await stamp() !== was /* one more message and file now */ && (await up.table('apps/notes', 'plans').ids()).length === 25 && (await old.rows(AMBERX_WALL_SQL.unwalled)).length === 0);
+
+    /* ---------------- the way back to the version before (a checkout whose set-up predates the users' wall) ---------------- */
+    const consoleWas = await stamp();
+    const backDown = (await old.rows(`SELECT ${DB_ADMIN.schema}.unuser() AS r`))[0].r;
+    check('the way back to the version before: no user id left on any table, the version says 3, the user\'s rows are counted', backDown.otherUsers === 1 && backDown.tables === 19 && (await old.rows(`SELECT ${DB_ADMIN.schema}.ready() AS v`))[0].v === 3 && (await old.rows("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema LIKE 'ax\\_%' AND column_name = 'user_id'"))[0].n === 0 && (await old.rows("SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname LIKE 'ax\\_%' AND c.relkind = 'r' AND (c.relrowsecurity OR c.relforcerowsecurity)"))[0].n === 0, JSON.stringify(backDown));
+    await old.admin.query(v3);
+    check('the set-up of the version before runs on it, and its own calls read and save the console\'s rows as they were', same((await call3('apps/notes', 'rowGet', 'apps/notes', 'plans', 'p7')).rows.map((r: any) => r.j.data), [{ o: 'apps/notes', i: 7 }]) && (await call3('apps/notes', 'rowPut', 'apps/notes', 'plans', 'p7', JSON.stringify({ o: 'apps/notes', i: 7 }))).rows.length === 0 && same((await old.rows(`SELECT indexdef FROM pg_indexes WHERE schemaname = $1 AND tablename = 'messages' ORDER BY indexname`, [sN])).map((r) => /\(([^)]*)\)/.exec(r.indexdef)![1]), ['id', 'room, id', 'room']) && same(await old.rows(`SELECT id FROM "${sN}".messages ORDER BY id`), [{ id: 'm1' }, { id: 'm2' }]));
+    check('the version before cannot restore a user\'s backup as if it were the console\'s', await codeOf(() => old.pool.query(`SELECT ${DB_ADMIN.schema}.restore('apps/notes')`)) === 'threw:02000' && (await old.rows(`SELECT owner FROM ${DB_ADMIN.schema}.backups WHERE user_id = $1`, [U1]))[0].owner === `apps/notes user ${U1}`);
+    await old.bootstrap();
+    const again = createAmberxDb({ sql: old.sql });
+    const sameAgain = await (async () => { await again.table('apps/notes', 'plans').put('p7', { o: 'apps/notes', i: 7 }); return (await again.table('apps/notes', 'plans').ids()).length === 25 && same((await again.files.read('apps/notes', 'filesAll', [])).map((r) => r.name), ['old.jpg']) && same(await again.run('apps/notes', 'SELECT id FROM messages ORDER BY id'), [{ id: 'm1' }, { id: 'm2' }]); })();
+    check('and forward again: the console\'s rows are all there, walled, and the user gets its own back out of the backup', await codeOf(() => again.migrate()) === 'ok' && sameAgain && consoleWas.length > 0 && same(await again.for(U1).keys('apps/notes'), []) && await again.for(U1).restore('apps/notes') === 1 && same(await again.for(U1).run('apps/notes', 'SELECT room FROM messages'), [{ room: 'mine' }]) && same((await again.for(U1).files.read('apps/notes', 'filesAll', [])).map((r) => r.name), ['mine.jpg']) && same(await again.run('apps/notes', 'SELECT count(*)::int AS n FROM messages'), [{ n: 2 }]));
   } finally {
     for (const p of opened.reverse()) await p.end().catch(() => {});
     stop();
