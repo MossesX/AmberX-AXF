@@ -28,6 +28,11 @@
  * another) and an upload that would break either is refused with the reason. A warning is told once when an owner or
  * the whole store passes the level he sets (80 % until he sets another).
  *
+ * Whose a file is: a record carries the user id of the person it belongs to, like every row (amberx-db@1), and
+ * Postgres shows a person only their own. Everything `of(owner)` does is for whoever is asking. The store's own
+ * settings, limits and warnings are the console's. Only the housekeeping (the sweep, the list of bytes with no
+ * record) looks at every user's records, user by user, and never answers them to anybody but the owner.
+ *
  * Leaving: an uninstall takes the owner's files with it, after the backup its uninstall makes (the records are in
  * that backup; the bytes are set aside for the same 14 days and come back with `db.restore`). Bytes with no record
  * are listed (`admin.orphans`), never silently deleted.
@@ -37,7 +42,7 @@
  *
  * Pure: no DOM, no React, no Node. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
-import type { AmberxDb } from './amberx-db';
+import { DB_CONSOLE_USER, type AmberxDb } from './amberx-db';
 
 export const FILES_FRAME = 'amberx-files@1';
 /** The owner that holds the store's own settings (limits, the warning level, the room kept free) and its warnings. */
@@ -484,10 +489,15 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
     created_at: f.at, trashed_at: f.trashedAt ?? null,
   });
   const dbFail = (e: unknown): never => fail((e as { code?: string })?.code === 'not_available' ? 'not_available' : 'failed', `the file's record could not be read or saved: ${e instanceof Error ? e.message : String(e)}`);
-  const readRow = async (owner: string, id: string): Promise<Record<string, unknown> | null> => { try { return (await db.files.read(owner, 'fileGet', [id]))[0] ?? null; } catch (e) { return dbFail(e); } };
-  const save = async (f: FileRecord, extra?: Record<string, unknown>): Promise<void> => { try { await db.files.write(f.owner, 'filePut', [rowOf(f, extra), '']); } catch (e) { dbFail(e); } };
-  const drop = async (owner: string, id: string): Promise<void> => { try { await db.files.read(owner, 'fileDelete', [id]); } catch (e) { dbFail(e); } };
-  const all = async (owner: string): Promise<FileRecord[]> => { try { return (await db.files.read(owner, 'filesAll', [])).map((r) => recordOf(owner, r)); } catch (e) { return dbFail(e); } };
+  // `via` is whose records: the asking user's (the default), or one named user's for the store's own housekeeping
+  const readRow = async (owner: string, id: string, via: AmberxDb = db): Promise<Record<string, unknown> | null> => { try { return (await via.files.read(owner, 'fileGet', [id]))[0] ?? null; } catch (e) { return dbFail(e); } };
+  const save = async (f: FileRecord, extra?: Record<string, unknown>, via: AmberxDb = db): Promise<void> => { try { await via.files.write(f.owner, 'filePut', [rowOf(f, extra), '']); } catch (e) { dbFail(e); } };
+  const drop = async (owner: string, id: string, via: AmberxDb = db): Promise<void> => { try { await via.files.read(owner, 'fileDelete', [id]); } catch (e) { dbFail(e); } };
+  const all = async (owner: string, via: AmberxDb = db): Promise<FileRecord[]> => { try { return (await via.files.read(owner, 'filesAll', [])).map((r) => recordOf(owner, r)); } catch (e) { return dbFail(e); } };
+  /** the store's own rows (settings, limits, warnings) are the console's, whoever is asking */
+  const house = db.for(DB_CONSOLE_USER);
+  /** every user's records of an owner, user by user: for the housekeeping only */
+  const everyUser = async (owner: string): Promise<AmberxDb[]> => (await db.users(owner)).map((u) => db.for(u));
   const must = async (owner: string, id: string): Promise<FileRecord> => {
     const r = await readRow(owner, idOf(id));
     // a file that is being removed for good is as gone as one that is
@@ -497,7 +507,7 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
 
   /* ---------------- settings, room and warnings ---------------- */
 
-  const conf = db.settings(FILES_OWNER);
+  const conf = house.settings(FILES_OWNER);
   const num = (v: unknown, fallback: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? Math.floor(v) : fallback);
   const settings = async (): Promise<FilesSettings> => {
     let saved: Record<string, unknown> = {};
@@ -546,7 +556,7 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
     return { free: Number(r.free) || 0, total: Number(r.total) || 0, reserve: (s ?? await settings()).reserveBytes, used: sum(r.areas), retired: sum(r.retired), hold: r.hold === true };
   };
 
-  const warnings = db.table(FILES_OWNER, 'warnings');
+  const warnings = house.table(FILES_OWNER, 'warnings');
   /** Tell once when a level is passed; forget it when use is back under, so the next time is told again. */
   const warnAt = async (key: string, owner: string, over: boolean, message: string): Promise<boolean> => {
     const flag = `warned.${key}`;
@@ -598,14 +608,14 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
     return { type: r.headers['content-type'] ?? 'application/octet-stream', status: r.status, headers: r.headers, body: r.body ?? (async function* () { /* nothing */ })() };
   };
   /** Bytes gone for good, then the record. A record marked `gone` is never served, so nothing is ever a record without bytes. */
-  const purgeNow = async (f: FileRecord): Promise<void> => {
-    await save({ ...f, state: 'uploading' }, { gone: true });
+  const purgeNow = async (f: FileRecord, via: AmberxDb = db): Promise<void> => {
+    await save({ ...f, state: 'uploading' }, { gone: true }, via);
     try { await ask({ method: 'DELETE', path: servicePath('files', f.owner, f.id), token: await access(f.owner, f.id, 'del', FILES_ACCESS.service) }, [404]); } catch (e) {
       // the service is taking a backup, or away: the file is as it was, and the sweep tries again
-      await save(f);
+      await save(f, undefined, via);
       throw e;
     }
-    await drop(f.owner, f.id);
+    await drop(f.owner, f.id, via);
   };
 
   const of = (ownerIn: string): OwnerFiles => {
@@ -757,6 +767,8 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
       return out.sort((a, b) => b.total - a.total || a.owner.localeCompare(b.owner));
     },
     orphans: async () => {
+      // a file of any user has a record: bytes are an orphan only when nobody at all has one for them
+      const allUsers = async (owner: string): Promise<FileRecord[]> => { const out: FileRecord[] = []; for (const via of await everyUser(owner)) out.push(...await all(owner, via)); return out; };
       const r = (await adminAsk('GET', servicePath('admin', 'space'))).json ?? {};
       const have = new Set(await fileOwners());
       const orphans: FileOrphan[] = [];
@@ -767,19 +779,19 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
         if (!isFileOwner(owner)) continue;
         seen.add(owner);
         const onDisk = await areaOf(owner);
-        const records = have.has(owner) ? await all(owner) : [];
+        const records = have.has(owner) ? await allUsers(owner) : [];
         const ids = new Set(records.map((f) => f.id));
         for (const x of onDisk) if (!ids.has(x.id)) orphans.push({ owner, id: x.id, bytes: x.bytes, why: have.has(owner) ? 'no record' : 'the owner is gone' });
         const there = new Set(onDisk.filter((x) => !x.part).map((x) => x.id));
         for (const f of records) if (f.state !== 'uploading' && !there.has(f.id)) missing.push({ owner, id: f.id, name: f.name });
       }
-      for (const owner of have) if (!seen.has(owner)) for (const f of await all(owner)) if (f.state !== 'uploading') missing.push({ owner, id: f.id, name: f.name });
+      for (const owner of have) if (!seen.has(owner)) for (const f of await allUsers(owner)) if (f.state !== 'uploading') missing.push({ owner, id: f.id, name: f.name });
       return { orphans, missing };
     },
     removeOrphan: async (ownerIn: string, idIn: string) => {
       const owner = ownerOf(ownerIn);
       const id = idOf(idIn);
-      if ((await db.owners()).includes(owner) && (await readRow(owner, id))) return fail('refused', 'that file has a record: it is not an orphan (delete it, then empty the trash)');
+      if ((await db.owners()).includes(owner)) for (const via of await everyUser(owner)) if (await readRow(owner, id, via)) return fail('refused', 'that file has a record: it is not an orphan (delete it, then empty the trash)');
       await ask({ method: 'DELETE', path: servicePath('files', owner, id), token: await access(owner, id, 'del', FILES_ACCESS.service) }, [404]);
     },
     warnings: async () => {
@@ -794,15 +806,20 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
       const trashEnd = nowMs() - FILES_TRASH_DAYS * 86_400_000;
       const staleEnd = nowMs() - FILES_STALE_UPLOAD_HOURS * 3_600_000;
       for (const owner of owners) {
-        let rows: Array<Record<string, unknown>> = [];
-        try { rows = await db.files.read(owner, 'filesAll', []); } catch { continue; }
-        for (const row of rows) {
-          const f = recordOf(owner, row);
-          const gone = isObj(row.meta) && row.meta.gone === true;
-          try {
-            if (f.state === 'trashed' && Date.parse(f.trashedAt ?? '') < trashEnd) { await purgeNow(f); done.purged++; }
-            else if (f.state === 'uploading' && (gone || Date.parse(f.at) < staleEnd)) { await purgeNow(f); done.stale++; }
-          } catch { /* the service is away or taking a backup: the next sweep does it */ }
+        // time takes away every user's trash and unfinished uploads, each under its own user
+        let views: AmberxDb[] = [];
+        try { views = await everyUser(owner); } catch { continue; }
+        for (const via of views) {
+          let rows: Array<Record<string, unknown>> = [];
+          try { rows = await via.files.read(owner, 'filesAll', []); } catch { continue; }
+          for (const row of rows) {
+            const f = recordOf(owner, row);
+            const gone = isObj(row.meta) && row.meta.gone === true;
+            try {
+              if (f.state === 'trashed' && Date.parse(f.trashedAt ?? '') < trashEnd) { await purgeNow(f, via); done.purged++; }
+              else if (f.state === 'uploading' && (gone || Date.parse(f.at) < staleEnd)) { await purgeNow(f, via); done.stale++; }
+            } catch { /* the service is away or taking a backup: the next sweep does it */ }
+          }
         }
       }
       // bytes of an owner that was uninstalled while the service was away: set aside now, like the uninstall would have
@@ -822,8 +839,10 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
 
   // an owner that leaves takes its files with it, after its backup; one that is restored gets them back
   const offs = [
-    db.after('uninstall', async (owner) => { if (isFileOwner(owner)) await adminAsk('POST', servicePath('admin', 'retire', owner)); }),
-    db.after('restore', async (owner) => { if (isFileOwner(owner)) await adminAsk('POST', servicePath('admin', 'revive', owner)); }),
+    // only when the whole schema went or came back: one user's uninstall in a schema that stays puts that user's
+    // files in its trash (their records stay, so the sweep removes the bytes with them, or a restore brings them back)
+    db.after('uninstall', async (owner, info) => { if (info.whole && isFileOwner(owner)) await adminAsk('POST', servicePath('admin', 'retire', owner)); }),
+    db.after('restore', async (owner, info) => { if (info.whole && isFileOwner(owner)) await adminAsk('POST', servicePath('admin', 'revive', owner)); }),
   ];
 
   return Object.freeze({

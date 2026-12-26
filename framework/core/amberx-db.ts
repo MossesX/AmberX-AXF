@@ -36,6 +36,29 @@
  * statements, `COMMIT`). A statement sent without a role is refused by Postgres. An owner's own SQL cannot swap its
  * role for another's: the database gives nobody but the installer a language to write functions in, or `set_config`.
  *
+ * Inside every schema every user is walled off from every other user, and Postgres holds that wall too (version 4;
+ * Brett, Dec 25 2026: "it stays the same store with a field for whose it is"). It is one store for everyone:
+ *
+ *   user_id             on every row of every table of every schema (never a name: an account id of amberx-accounts@1,
+ *                       or `console` for what belongs to the console itself and the owner). Postgres fills it in from
+ *                       who is asking; a statement never has to name it.
+ *   row level security  on and FORCED on every one of those tables, with one rule: a row is shown, changed, deleted
+ *                       and saved only when its user_id is the user the statement was sent for (`amberx.user_id`, set
+ *                       for one call or one transaction and gone with it). A statement that names nobody gets no
+ *                       rows and saves none, instead of everybody's. Forced means the table's own owner is held too.
+ *   every key and index starts with user_id: two users keep the same row id, and one user's lookups never walk
+ *                       another's rows.
+ *
+ * The schema's own function (`amberx_do`) takes the user as its second argument and tells Postgres for that call; a
+ * transaction for raw statements opens with it (`wallOpen`). `createAmberxDb({ sql, user })` asks the host who is
+ * asking on every call: the host answers from the hub's signed answer for the request it is serving, and nobody
+ * (null) means nothing is sent at all. `db.for(user)` is the same database for one named user, for the server's own
+ * housekeeping. The owner's real tables get the same column, keys and rule from `migrationSql`.
+ * Uninstalling for one user (`db.uninstall(owner)` as that user) backs up and removes that user's rows and nobody
+ * else's; the schema and its role go only with the console's own uninstall when no other user has anything in it.
+ * `amberx_admin.unwalled()` lists any table that lost the wall; `migrate()` refuses to start when there is one.
+ * A database of version 3 is taken through by the same set-up: every row that was there becomes the console's.
+ *
  * Nothing here opens a connection, reads a credential or touches a disk. The host (axHub's side) hands in `sql`, a
  * Postgres pool (`query(text, params)` and `connect()`); the connection and its credentials stay on axHub. Every
  * statement this file sends for the stores is in `AMBERX_WALL_SQL` (which names one of `AMBERX_SQL`, kept by the
@@ -89,7 +112,7 @@ export const DB_TABLES_DIR = 'tables';
 export const DB_CODES = Object.freeze(['not_available', 'invalid', 'failed', 'refused'] as const);
 export type DbCode = (typeof DB_CODES)[number];
 /** What a confirm before an uninstall says about the data (the end of a sentence that names what is removed). */
-export const DB_UNINSTALL_NOTE = `their schemas and roles in the database, and their files, are removed after a backup that can be restored for ${DB_BACKUP_DAYS} days.`;
+export const DB_UNINSTALL_NOTE = `their schemas and roles in the database, and their files, are removed after a backup that can be restored for ${DB_BACKUP_DAYS} days. Nothing another user saved in them is touched: while somebody else still has data there, only yours goes.`;
 
 /** Every statement that reads or writes an owner's data. Values are always parameters ($1…), never part of the text. */
 export const AMBERX_SQL = Object.freeze({

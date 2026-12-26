@@ -17,11 +17,14 @@
  *   - the wall in front of the live console does not pass signed-in users on, the sandbox's does, or the installer's
  *     check no longer proves what a user gets
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { ACCOUNTS_FRAME, ACCOUNTS_TABLE, ACCOUNT_COMMANDS, ACCOUNT_FRAME, NOT_READY_CODE, NOT_READY_TITLE, accountsCommands, createAccounts, notReadyPage, roleOf, type Account, type Person } from '../../../framework/core/amberx-accounts';
+import { ACCOUNTS_FRAME, ACCOUNTS_TABLE, ACCOUNT_COMMANDS, ACCOUNT_FRAME, CONSOLE_PERSON, NOT_READY_CODE, NOT_READY_TITLE, accountsCommands, createAccounts, notReadyPage, roleOf, userIdOf, type Account, type Person } from '../../../framework/core/amberx-accounts';
+import { DB_CONSOLE_USER, createAmberxDb } from '../../../framework/core/amberx-db';
+import { standInData, standInWalls } from '../../../framework/core/amberx-db-standin';
 import { LOOK_DOC, STARTER_SKIN, lookCss, shellLook } from '../../../framework/core/amberx-look';
 import { pageActions, pageProblems } from '../../../framework/core/engines/page';
 import { PRESET_SKINS } from '../../../framework/core/amberx-settings';
@@ -162,7 +165,7 @@ async function main() {
     const r = await call(method, path, user(method === 'POST' ? origin : {}), body);
     check(`a user gets nothing from ${method} ${path}${body ? ` ${JSON.stringify(body)}` : ''}`, r.status === 403 && r.data?.code === NOT_READY_CODE && r.data.ok === false && Object.keys(r.data).sort().join() === '$axf,code,message,ok', `${r.status} ${r.body.slice(0, 120)}`);
   }
-  check('no command of a user\'s ran', ran === 0 && asked.length === 0);
+  check('no command of a user\'s ran, and nothing of a user\'s request ran as the owner: only the look-up of who they are runs as the console, the rest as the user', ran === 0 && asked.length > 0 && asked.every((p) => p === CONSOLE_PERSON || (p.role === 'user' && p.name === 'sam')) && asked.some((p) => p.role === 'user'));
   const mcp = await call('POST', '/mcp', user(), { jsonrpc: '2.0', id: 1, method: 'tools/list' });
   check('a user\'s session opens nothing at axHub\'s door', mcp.status !== 200 && mcp.status !== 202);
 
@@ -239,6 +242,54 @@ async function main() {
   check('and nothing that signs anybody in: no password, hash or session of their own', !/password|bcrypt|scrypt|argon|createHash|set-cookie/i.test(libCode));
   const mainText = read('apps/devconsole/server/main.ts');
   check('the process keeps the accounts in the shell\'s rows on axHub and carries who asked per request', /createAccounts\(\{ store: \(\) => \(db \? db\.store\(SHELL_STORE_OWNER\) : null\) \}\)/.test(mainText) && /new AsyncLocalStorage<Person>\(\)/.test(mainText) && /accounts, as: \(person, run\) => asking\.run\(person, run\)/.test(mainText));
+
+  /* ------------------------------------------------------------------ every request tells the database who is asking */
+  {
+    // the real layer (amberx-db@1) over the tests' stand-in Postgres, wired the way main.ts wires it
+    const who = new AsyncLocalStorage<Person>();
+    const walls = standInWalls(standInData());
+    const db = createAmberxDb({ sql: walls, user: () => userIdOf(who.getStore()) });
+    const NOTES = 'apps/notes';
+    const saved: string[] = [];
+    const made = await who.run(CONSOLE_PERSON, async () => {
+      const sh = createAmberxShell({ db });
+      sh.install({ id: 'notes', label: 'Notes', kind: 'app', commands: [
+        { id: 'save', label: 'Save a note', run: async (args: Record<string, unknown>) => { await db.table(NOTES, 'notes').put('n1', { text: String(args.text) }); saved.push(db.user()); return { saved: true }; } },
+        { id: 'read', label: 'Read the note', effect: 'read', run: async () => ({ note: await db.table(NOTES, 'notes').get('n1', null), mine: await db.table(NOTES, 'notes').ids() }) },
+      ] } as never);
+      const acc = createAccounts({ store: () => db.store(SHELL_STORE_OWNER), cacheMs: 0 });
+      return { sh, acc, host: createHost({ shell: sh, env: (k) => env[k], now: () => NOW, page: files.page, assets: files.assets, accounts: acc, as: (person, run) => who.run(person, run) }) };
+    });
+    // a request arrives with nobody asking, the way main.ts hands it over (`asking.exit`)
+    const ask = async (headers: Record<string, string>, command: string, args: Record<string, unknown> = {}) => {
+      const r = await who.exit(() => made.host.handle({ method: 'POST', url: '/api/shell/run', headers: { ...headers, ...origin }, body: JSON.stringify({ command, args }) } as HostRequest));
+      let data: any = null; try { data = JSON.parse(r.body); } catch { data = null; }
+      return { status: r.status, data };
+    };
+    const put = await ask(session(), 'notes.save', { text: 'the owner\'s' });
+    const got = await ask(session(), 'notes.read');
+    check('the owner\'s request reads and saves the console\'s rows', put.status === 200 && saved.join() === DB_CONSOLE_USER && JSON.stringify(got.data?.result?.note ?? got.data?.note ?? got.data) .includes('the owner\'s'), JSON.stringify(got.data).slice(0, 200));
+    const sam = await who.run(CONSOLE_PERSON, () => made.acc.person({ username: 'sam', role: 'user' }));
+    const samPerson: Person = { account: sam!.account, role: 'user', name: 'sam', by: 'username' };
+    check('a user\'s rows are kept under their account id, never their name, and never the console\'s id', userIdOf(samPerson) === sam!.account && sam!.account !== 'sam' && sam!.account !== DB_CONSOLE_USER && userIdOf({ ...samPerson, account: DB_CONSOLE_USER }) === null && userIdOf({ ...samPerson, account: '' }) === null && userIdOf({ ...samPerson, account: 'sam; DROP' }) === null && userIdOf(null) === null && userIdOf({ ...samPerson, role: 'owner' }) === DB_CONSOLE_USER);
+    // what the next steps will let a user do, run the way the host runs a user's part of a request: as that user
+    const asSam = await who.run(samPerson, async () => ({ note: await db.table(NOTES, 'notes').get('n1', null), ids: await db.table(NOTES, 'notes').ids(), look: await db.store(SHELL_STORE_OWNER).value('tables/accounts/index.json', null) }));
+    check('as a user, the same code finds nothing of the owner\'s: not the note, not the list, not the accounts', asSam.note === null && asSam.ids.length === 0 && asSam.look === null);
+    await who.run(samPerson, () => db.table(NOTES, 'notes').put('n1', { text: 'sam\'s' }));
+    const after = await ask(session(), 'notes.read');
+    check('what a user saves under the same row id is theirs, and the owner\'s stays the owner\'s', JSON.stringify(after.data).includes('the owner\'s') && !JSON.stringify(after.data).includes('sam\'s') && JSON.stringify(await who.run(samPerson, () => db.table(NOTES, 'notes').get('n1'))) === JSON.stringify({ text: 'sam\'s' }));
+    const nobody = await who.exit(async () => { try { await db.table(NOTES, 'notes').get('n1'); return 'answered'; } catch (e) { return String((e as { code?: string }).code); } });
+    const noAccount = await who.run({ account: '', role: 'user', name: 'pat', by: 'none' }, async () => { try { await db.table(NOTES, 'notes').ids(); return 'answered'; } catch (e) { return String((e as { code?: string }).code); } });
+    check('a part of a request that says nobody is asking gets nothing, and so does a user with no account id', nobody === 'refused' && noAccount === 'refused');
+    const samTries = await ask(user(), 'notes.read');
+    check('a user\'s own request still runs no command', samTries.status === 403 && samTries.data?.code === NOT_READY_CODE);
+    await who.run(samPerson, () => db.uninstall(NOTES));
+    const kept = await ask(session(), 'notes.read');
+    check('uninstalling for a user removes only that user\'s rows: the owner\'s note is still there', JSON.stringify(kept.data).includes('the owner\'s') && (await who.run(samPerson, () => db.table(NOTES, 'notes').get('n1', null))) === null && walls.installed().includes(NOTES));
+  }
+  check('main.ts asks who is asking for every statement: start-up and timers as the console, a request as nobody until the host has said who', /createAmberxDb\(\{ sql, user: \(\) => userIdOf\(asking\.getStore\(\)\) \}\)/.test(mainText) && /asking\.exit\(\(\) => host\.handle\(request\)\)/.test(mainText) && /asking\.run\(CONSOLE_PERSON, main\)/.test(mainText));
+  const hostText = read('apps/devconsole/server/host.ts');
+  check('the host runs the look-up of who somebody is and axHub\'s own door as the console, and everything else as the person', /as\(CONSOLE_PERSON, \(\) => accounts\.person\(/.test(hostText) && /as\(CONSOLE_PERSON, \(\) => o\.mcp!\.handle\(message\)\)/.test(hostText) && /return as\(person, \(\) => \(isOwner\(caller\) \? owner\(req, method, path\) : user\(req, method, path, person\)\)\);/.test(hostText));
 
   /* ------------------------------------------------------------------ the wall in front */
   const inst = read('deploy/install-devconsole.sh');

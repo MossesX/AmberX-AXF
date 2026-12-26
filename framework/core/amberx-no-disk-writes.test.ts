@@ -87,18 +87,25 @@ check('every owner\'s schema holds its seven tables and no other', same([...tabl
 check('the set-up is one transaction and may run again', AMBERX_DB_SCHEMA.length === 1 && AMBERX_DB_SCHEMA[0]!.startsWith('BEGIN;') && AMBERX_DB_SCHEMA[0]!.trimEnd().endsWith('COMMIT;') && !/^CREATE (?!OR REPLACE |SCHEMA IF NOT EXISTS |TABLE IF NOT EXISTS |INDEX IF NOT EXISTS )/m.test(schemaFile), /^CREATE (?!OR REPLACE |SCHEMA IF NOT EXISTS |TABLE IF NOT EXISTS |INDEX IF NOT EXISTS ).*$/m.exec(schemaFile)?.[0] ?? '');
 for (const t of [DB_TABLES.settings, DB_TABLES.rows, DB_TABLES.docs]) {
   const ddl = schemaFile.split('\n').find((l) => l.includes(`CREATE TABLE %I.${t} (`)) ?? '';
-  check(`${t}: every row is under its owner, and only its schema's owner`, /\bowner TEXT NOT NULL CHECK \(owner = %L\)/.test(ddl) && /PRIMARY KEY \(owner, /.test(ddl), ddl);
+  check(`${t}: every row is under its owner, and only its schema's owner`, /\bowner TEXT NOT NULL CHECK \(owner = %L\)/.test(ddl) && /PRIMARY KEY \(user_id, owner, /.test(ddl), ddl);
 }
+// every table an owner's schema holds carries whose each row is, first in its key, and the set-up forces row level
+// security on every one of them (the migration numbers are the schema's own, not anybody's data)
+for (const t of Object.values(DB_TABLES).filter((x) => x !== DB_TABLES.migrations)) {
+  const ddl = schemaFile.split('\n').find((l) => l.includes(`%I.${t} (`) && l.includes('CREATE TABLE')) ?? '';
+  check(`${t}: every row carries its user id, first in the key`, /user_id TEXT NOT NULL DEFAULT current_setting\(''amberx\.user_id'', true\)/.test(ddl) && /PRIMARY KEY \(user_id, /.test(ddl), ddl);
+}
+check('the set-up forces row level security on every table of every schema, with the one rule that a row is its user\'s', /ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY/.test(schemaFile) && /CREATE POLICY amberx_user ON %I\.%I USING \(user_id = current_setting\(''amberx\.user_id'', true\)\) WITH CHECK \(user_id = current_setting\(''amberx\.user_id'', true\)\)/.test(schemaFile) && /PERFORM amberx_admin\.make_walls\(s\);/.test(schemaFile) && /PERFORM amberx_admin\.make_walls\(o\.schema_name\);/.test(schemaFile) && !/BYPASSRLS/i.test(schemaFile));
 // the change log and the migration numbers have no owner column: the schema they sit in is the owner
 // (the file records and their grants too: amberx-files@1 keeps a file's record in its owner's schema, never its bytes)
 const OWNERLESS: string[] = [DB_TABLES.changes, DB_TABLES.migrations, DB_TABLES.files, DB_TABLES.grants];
-check('a file\'s record has no column for its bytes: they are never in Postgres', !/bytea/i.test(schemaFile) && /amberx_files \(id TEXT PRIMARY KEY/.test(schemaFile));
+check('a file\'s record has no column for its bytes: they are never in Postgres', !/bytea/i.test(schemaFile) && /amberx_files \(id TEXT NOT NULL CHECK/.test(schemaFile));
 for (const [name, text] of Object.entries(AMBERX_SQL)) {
   check(`statement ${name}: its own tables only, by owner, values as parameters`, Object.values(DB_TABLES).some((t) => text.includes(` ${t} `)) && (/\bowner = \$1\b|VALUES \(\$1, /.test(text) || OWNERLESS.some((t) => text.includes(` ${t} `))) && !/'/.test(text) && !/\b\w+\.amberx_/.test(text), text);
 }
 // six grants name the login: to connect, the installer's schema and its functions, each schema and its own function,
 // and public again when the walls are taken down (unwall)
-check('the login is given the installer\'s functions and each schema\'s own function, and nothing else', /REVOKE ALL ON SCHEMA public FROM PUBLIC/.test(schemaFile) && /GRANT EXECUTE ON FUNCTION amberx_admin\.ready\(\), amberx_admin\.lookup\(text\), amberx_admin\.install\(text\), amberx_admin\.uninstall\(text\), amberx_admin\.restore\(text\), amberx_admin\.expire\(\), amberx_admin\.statement\(text\), amberx_admin\.installed\(\), amberx_admin\.run\(text, text, boolean, text, text, text, text\) TO %I/.test(schemaFile) && (schemaFile.match(/GRANT [^;]* TO %I', [^;]*login\)/g) ?? []).length === 6, String((schemaFile.match(/GRANT [^;]* TO %I', [^;]*login\)/g) ?? []).length));
+check('the login is given the installer\'s functions and each schema\'s own function, and nothing else', /REVOKE ALL ON SCHEMA public FROM PUBLIC/.test(schemaFile) && /GRANT EXECUTE ON FUNCTION amberx_admin\.ready\(\), amberx_admin\.lookup\(text\), amberx_admin\.install\(text\), amberx_admin\.uninstall\(text, text\), amberx_admin\.restore\(text, text\), amberx_admin\.expire\(\), amberx_admin\.statement\(text\), amberx_admin\.installed\(\), amberx_admin\.users\(text\), amberx_admin\.unwalled\(\), amberx_admin\.run\(text, text, boolean, text, text, text, text, text\) TO %I/.test(schemaFile) && (schemaFile.match(/GRANT [^;]* TO %I', [^;]*login\)/g) ?? []).length === 6, String((schemaFile.match(/GRANT [^;]* TO %I', [^;]*login\)/g) ?? []).length));
 check('the paths the loader and the shell use are the database\'s', DB_SETTINGS_PATH === PLUGIN_SETTINGS_DOC && DB_TABLES_DIR === PLUGIN_TABLES_DIR
   && same(placeOf(PLUGIN_SETTINGS_DOC), { kind: 'settings' }) && same(placeOf(`${PLUGIN_TABLES_DIR}/timers/t1.json`), { kind: 'row', tbl: 'timers', id: 't1' }) && same(placeOf(DESKTOP_DOC), { kind: 'doc', name: DESKTOP_DOC }));
 
@@ -171,7 +178,7 @@ check('every statement of the database is one the stand-in knows', await (async 
   check('before the installer set the database up a save fails (and says so)', await codeOf(() => notSetUp.settings('plugins/a').set('x', 1)) === 'failed' && await codeOf(() => notSetUp.migrate()) === 'failed');
   await db.migrate();
   await db.migrate();
-  check('migrate checks the set-up, makes nothing itself and may run again', pg.sent.length === 0 && DB_SCHEMA_VERSION === 3);
+  check('migrate checks the set-up, makes nothing itself and may run again', pg.sent.length === 0 && DB_SCHEMA_VERSION === 4);
   check('a statement sent without an owner\'s role is refused', await codeOf(() => pg.sql.query(AMBERX_SQL.settingsAll, ['plugins/a'])) !== 'ok' && await codeOf(() => pg.sql.query(AMBERX_SQL.rowPut, ['plugins/a', 't', 'i', '{}'])) !== 'ok' && pg.sent.length === 0);
 
   const a = db.settings('plugins/a');
