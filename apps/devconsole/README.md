@@ -999,7 +999,23 @@ rule that a row is its user's, and the user id is first in every key and index. 
 every statement from the hub's signed answer (`main.ts`: `user: () => userIdOf(asking.getStore())`); a statement
 that names nobody reads and saves nothing. Uninstalling for one user removes and backs up that user's rows only.
 The views the VPS's tooling reads show the console's rows only. A checkout from before this gets the version before
-back from the installer (`amberx_admin.unuser()`). Report: `_claude/builds/reports/db-users.md`. The container has no volume and a read-only file system. The
+back from the installer (`amberx_admin.unuser()`). Report: `_claude/builds/reports/db-users.md`.
+
+**Everything on the console belongs to the owner's own account** (amberx-db@1 version 5). The rows saved before
+there were accounts carried the id `console`. The installer hands them to the owner account once per database
+(`deploy/devconsole-own.mjs`): a backup of the whole database, the hand-over tried on a copy of that backup in a
+Postgres of its own (count and contents of every table before and after, a second run, the way back), and then,
+while the container is stopped for the swap, a last backup and the hand-over itself: one transaction in which
+Postgres gives every such row the owner account's id and compares every table before and after
+(`amberx_admin.own()`). Only the user id changes. From then on Postgres reads `console` as that account, so the
+console's own work, the pipeline's tools and Brett's sign-in carry on with the same rows, and code above the database
+layer still says `console` (`userIdOf`, `db.for(DB_CONSOLE_USER)`). The owner account is the account of the hub admin
+who has signed in (the first admin to sign in is given it when nobody had); it cannot be closed and is never a user's.
+Run again it changes nothing. The way back: `node deploy/devconsole-own.mjs back --to live` (`amberx_admin.disown()`);
+an older checkout gets it from the installer by itself. `node deploy/devconsole-own.mjs check --to live` says whose
+the database is. Report: `_claude/builds/reports/owner-account-move.md`.
+
+The container has no volume and a read-only file system. The
 database address and the wall secret are in a root-only env file on the VPS (`/etc/devconsole/env`), never in the
 repo or the image.
 
@@ -1013,6 +1029,8 @@ in this container. The secret the two share is in the same root-only env files.
 npx -y tsx apps/devconsole/server/host.test.ts        # the host: who gets in, what it answers, the page and the look, nothing stored
 npx -y tsx apps/devconsole/server/db-walls.test.ts    # the database walls against a real Postgres 16 (docker, or AMBERX_WALLS_PG; needs `npm ci` here)
 npx -y tsx apps/devconsole/server/db-users.test.ts    # every user walled off from every other, against the same real Postgres 16
+npx -y tsx apps/devconsole/server/db-own.test.ts      # everything handed to the owner's own account, nothing lost, and the way back (same real Postgres 16)
+node deploy/devconsole-own.test.mjs                   # the VPS's tool for it: backup, rehearsal on a copy, the hand-over, the way back (docker)
 npx -y tsx framework/core/amberx-apps.test.ts         # app registration: a manifest in, everything of it out again
 npx -y tsx framework/core/amberx-edit.test.ts         # edit mode: pick a piece, change it, saved as asset changes on axHub
 npx -y tsx framework/core/amberx-skins.test.ts        # the ten preset skins, and the preview that tries them on

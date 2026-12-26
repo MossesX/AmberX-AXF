@@ -41,11 +41,11 @@ check('a user\'s account, a closed one and one that is not there are refused', !
 check('a row that is not an account, and the console\'s own id, are never picked', pickAccount([{ id: 'console', role: 'owner', username: 'x' }, { id: 'has space', role: 'owner' }, null, 'x']).account === '' && ACCOUNT_ID_RE.test(randomUUID()) && !ACCOUNT_ID_RE.test('console!'));
 
 const fp = (tables) => ({ rows: Object.values(tables).reduce((n, t) => n + t.rows, 0), sum: JSON.stringify(tables), tables });
-const one = fp({ 'plugins/build-studio amberx_rows': { rows: 2100, sum: 'aa' }, 'plugins/amberx-shell amberx_settings': { rows: 4, sum: 'bb' } });
+const one = fp({ 'plugins/planner amberx_rows': { rows: 2100, sum: 'aa' }, 'plugins/amberx-shell amberx_settings': { rows: 4, sum: 'bb' } });
 check('the same count and contents in every table read as the same', sameRows(one, JSON.parse(JSON.stringify(one))).ok && sameRows(one, one).rows === 2104 && sameRows(one, one).tables === 2);
-check('one row lost is said, with the table', !sameRows(one, fp({ ...one.tables, 'plugins/build-studio amberx_rows': { rows: 2099, sum: 'aa' } })).ok && /build-studio amberx_rows: 2100 rows before, 2099 after/.test(sameRows(one, fp({ ...one.tables, 'plugins/build-studio amberx_rows': { rows: 2099, sum: 'aa' } })).lines.join()));
+check('one row lost is said, with the table', !sameRows(one, fp({ ...one.tables, 'plugins/planner amberx_rows': { rows: 2099, sum: 'aa' } })).ok && /planner amberx_rows: 2100 rows before, 2099 after/.test(sameRows(one, fp({ ...one.tables, 'plugins/planner amberx_rows': { rows: 2099, sum: 'aa' } })).lines.join()));
 check('one row changed is said, though the count is the same', !sameRows(one, fp({ ...one.tables, 'plugins/amberx-shell amberx_settings': { rows: 4, sum: 'cc' } })).ok && /do not read the same/.test(sameRows(one, fp({ ...one.tables, 'plugins/amberx-shell amberx_settings': { rows: 4, sum: 'cc' } })).lines.join()));
-check('a table that is gone, a table that is new, and nothing at all are not the same', !sameRows(one, fp({ 'plugins/build-studio amberx_rows': one.tables['plugins/build-studio amberx_rows'] })).ok && !sameRows(fp({}), one).ok && !sameRows(null, null).ok && !sameRows(one, null).ok);
+check('a table that is gone, a table that is new, and nothing at all are not the same', !sameRows(one, fp({ 'plugins/planner amberx_rows': one.tables['plugins/planner amberx_rows'] })).ok && !sameRows(fp({}), one).ok && !sameRows(null, null).ok && !sameRows(one, null).ok);
 const note = readme({ id: 'live', name: 'devconsole', db: 'amberx' }, { at: '2026-12-26T16:00:00Z', db: 'axf-data-db', admin: 'axf' });
 check('the backup says what is in it and both ways back', /database\.dump/.test(note) && /database-at-the-move\.dump/.test(note) && /devconsole-own\.mjs back --to live/.test(note) && /pg_restore -U axf -d amberx --clean --if-exists < database-at-the-move\.dump/.test(note) && /docker stop devconsole/.test(note) && !/password|secret|token/i.test(note.replace('no passwords', '')));
 check('the hand-over comes with version 5 of the set-up, and a rehearsal counts for half an hour', OWN_VERSION === 5 && new RegExp(`VALUES \\('version', to_jsonb\\(${OWN_VERSION}\\)\\)`).test(read('framework/core/amberx-db-schema.sql')) && PREPARED_MS === 30 * 60_000);
@@ -97,7 +97,7 @@ try {
   // what a console has: through the same views the VPS's tools use, as the console's rows
   const BRETT = randomUUID();
   const SAM = randomUUID();
-  const BS = 'plugins/build-studio';
+  const BS = 'plugins/planner';
   const put = (owner, tbl, id, data) => `INSERT INTO public.amberx_rows (owner, tbl, id, data) VALUES ('${owner}', '${tbl}', '${id}', '${JSON.stringify(data).replace(/'/g, "''")}'::jsonb);`;
   sql([
     put(SHELL_OWNER, ACCOUNTS_TABLE, `a-${BRETT}`, acct(BRETT, 'brett', 'owner', '2026-12-26T09:00:00Z')),
@@ -110,7 +110,7 @@ try {
     `INSERT INTO public.amberx_docs (owner, name, data) VALUES ('${SHELL_OWNER}', 'desktop.json', '{"tiles":["build-studio","users"]}');`,
     // what a user saved beside it, under the same ids
     `INSERT INTO "ax_plugins$amberx_shell".amberx_docs (owner, name, data, user_id) VALUES ('${SHELL_OWNER}', 'desktop.json', '{"tiles":["sam"]}', '${SAM}');`,
-    `INSERT INTO "ax_plugins$build_studio".amberx_rows (owner, tbl, id, data, user_id) VALUES ('${BS}', 'items', 'p0', '{"of":"sam"}', '${SAM}');`,
+    `INSERT INTO "ax_plugins$planner".amberx_rows (owner, tbl, id, data, user_id) VALUES ('${BS}', 'items', 'p0', '{"of":"sam"}', '${SAM}');`,
   ].join('\n'));
   const before = j(`SELECT amberx_admin.fingerprint('console');`);
   const samBefore = j(`SELECT amberx_admin.fingerprint('${SAM}');`);
@@ -124,13 +124,13 @@ try {
   check('a user\'s account, or nobody\'s, is refused before anything is backed up or stopped', wrong.code === 1 && /a user on axHub/.test(wrong.out) && nobody.code === 1 && folders().length === 0 && j(`SELECT amberx_admin.fingerprint('console');`).sum === before.sum);
 
   /* ---------------- a rehearsal that fails stops everything ---------------- */
-  sql(`CREATE FUNCTION public.spoil() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.id = 'p7' THEN NEW.data := '{"spoiled":true}'::jsonb; END IF; RETURN NEW; END $$; CREATE TRIGGER spoil BEFORE UPDATE ON "ax_plugins$build_studio".amberx_rows FOR EACH ROW EXECUTE FUNCTION public.spoil();`);
+  sql(`CREATE FUNCTION public.spoil() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.id = 'p7' THEN NEW.data := '{"spoiled":true}'::jsonb; END IF; RETURN NEW; END $$; CREATE TRIGGER spoil BEFORE UPDATE ON "ax_plugins$planner".amberx_rows FOR EACH ROW EXECUTE FUNCTION public.spoil();`);
   const consoleWas = startedAt(CONSOLE);
   const spoiled = await run('move', '--to', 'live');
   check('a row that would change on the way is caught on the copy: nothing is handed over', spoiled.code === 1 && /the rehearsal failed\. The real database was not touched/.test(spoiled.out) && j(`SELECT amberx_admin.fingerprint('console');`).sum === before.sum && sql('SELECT amberx_admin.owned() IS NULL;') === 't', spoiled.out);
   check('and the console was never stopped for it', startedAt(CONSOLE) === consoleWas);
-  check('the failed try left its backup and says why', folders().length === 1 && /^failed /.test(readFileSync(join(backups, folders()[0], 'rehearsal.txt'), 'utf8')) && /amberx_rows of "plugins\/build-studio" does not read the same/.test(readFileSync(join(backups, folders()[0], 'rehearsal.txt'), 'utf8')));
-  sql(`DROP TRIGGER spoil ON "ax_plugins$build_studio".amberx_rows; DROP FUNCTION public.spoil();`);
+  check('the failed try left its backup and says why', folders().length === 1 && /^failed /.test(readFileSync(join(backups, folders()[0], 'rehearsal.txt'), 'utf8')) && /amberx_rows of "plugins\/planner" does not read the same/.test(readFileSync(join(backups, folders()[0], 'rehearsal.txt'), 'utf8')));
+  sql(`DROP TRIGGER spoil ON "ax_plugins$planner".amberx_rows; DROP FUNCTION public.spoil();`);
   rmSync(join(backups, folders()[0]), { recursive: true });
 
   /* ---------------- a console that is still connected ---------------- */
@@ -160,8 +160,8 @@ try {
 
   /* ---------------- a build in progress carries on ---------------- */
   sql(`UPDATE public.amberx_rows SET data = jsonb_set(data, '{steps,0,state}', '"done"') WHERE owner = '${BS}' AND tbl = 'items' AND id = 'p0'; ${put(BS, 'runs', 'r1', { step: 's1' })}`);
-  check('a build that was running: the pipeline\'s next writes land on the same rows, now the owner account\'s', j(`SELECT data FROM "ax_plugins$build_studio".amberx_rows WHERE user_id = '${BRETT}' AND tbl = 'items' AND id = 'p0';`).steps[0].state === 'done' && sql(`SELECT user_id FROM "ax_plugins$build_studio".amberx_rows WHERE tbl = 'runs';`) === BRETT && j(`SELECT amberx_admin.fingerprint('console');`).rows === 0 && j(`SELECT data FROM "ax_plugins$build_studio".amberx_rows WHERE user_id = '${SAM}' AND id = 'p0';`).of === 'sam');
-  check('the console\'s own call, still saying console, reads and saves the same rows', j(`SELECT * FROM "ax_plugins$build_studio".amberx_do('rowGet', 'console', '${BS}', 'state', 'queue');`).data.running === 'p0' && sql(`SELECT count(*) FROM "ax_plugins$build_studio".amberx_do('rowPut', 'console', '${BS}', 'state', 'queue', '{"order":[],"running":null}');`) === '0' && sql(`SELECT user_id FROM "ax_plugins$build_studio".amberx_rows WHERE tbl = 'state' AND id = 'queue';`) === BRETT);
+  check('a build that was running: the pipeline\'s next writes land on the same rows, now the owner account\'s', j(`SELECT data FROM "ax_plugins$planner".amberx_rows WHERE user_id = '${BRETT}' AND tbl = 'items' AND id = 'p0';`).steps[0].state === 'done' && sql(`SELECT user_id FROM "ax_plugins$planner".amberx_rows WHERE tbl = 'runs';`) === BRETT && j(`SELECT amberx_admin.fingerprint('console');`).rows === 0 && j(`SELECT data FROM "ax_plugins$planner".amberx_rows WHERE user_id = '${SAM}' AND id = 'p0';`).of === 'sam');
+  check('the console\'s own call, still saying console, reads and saves the same rows', j(`SELECT * FROM "ax_plugins$planner".amberx_do('rowGet', 'console', '${BS}', 'state', 'queue');`).data.running === 'p0' && sql(`SELECT count(*) FROM "ax_plugins$planner".amberx_do('rowPut', 'console', '${BS}', 'state', 'queue', '{"order":[],"running":null}');`) === '0' && sql(`SELECT user_id FROM "ax_plugins$planner".amberx_rows WHERE tbl = 'state' AND id = 'queue';`) === BRETT);
 
   /* ---------------- run again ---------------- */
   const startedBefore = startedAt(CONSOLE);
@@ -176,13 +176,13 @@ try {
   check('check says whose it is, since when and that nothing is under the console\'s id', shown.code === 0 && /everything belongs to the owner account \(brett on axHub\)/.test(shown.out) && /handed over then: 77 rows/.test(shown.out) && /Nothing is under the console's id/.test(shown.out), shown.out);
 
   /* ---------------- a row saved under the console's id afterwards ---------------- */
-  sql(`INSERT INTO "ax_plugins$build_studio".amberx_rows (owner, tbl, id, data, user_id) VALUES ('${BS}', 'items', 'p-late', '{"late":true}', 'console');`);
+  sql(`INSERT INTO "ax_plugins$planner".amberx_rows (owner, tbl, id, data, user_id) VALUES ('${BS}', 'items', 'p-late', '{"late":true}', 'console');`);
   const waits = await run('check', '--to', 'live');
   check('a row saved under the console\'s id since is counted', /1 row\(s\) were saved under the console's id since/.test(waits.out));
   const backRefused = await run('back', '--to', 'live');
   check('the way back is not taken while such a row waits: it would be lost from view', backRefused.code === 1 && /run "move" first/.test(backRefused.out) && j('SELECT amberx_admin.owned();').account === BRETT, backRefused.out);
   const swept = await run('move', '--to', 'live');
-  check('the next run sweeps it in, after a backup and a try on a copy of its own (the one from before the hand-over is not used again)', swept.code === 0 && /Done: 1 rows in 1 tables/.test(swept.out) && !/Using the backup/.test(swept.out) && /are swept into the owner account/.test(swept.out) && folders().length === 2 && j(`SELECT amberx_admin.fingerprint('console');`).rows === 0 && sql(`SELECT user_id FROM "ax_plugins$build_studio".amberx_rows WHERE id = 'p-late';`) === BRETT, swept.out);
+  check('the next run sweeps it in, after a backup and a try on a copy of its own (the one from before the hand-over is not used again)', swept.code === 0 && /Done: 1 rows in 1 tables/.test(swept.out) && !/Using the backup/.test(swept.out) && /are swept into the owner account/.test(swept.out) && folders().length === 2 && j(`SELECT amberx_admin.fingerprint('console');`).rows === 0 && sql(`SELECT user_id FROM "ax_plugins$planner".amberx_rows WHERE id = 'p-late';`) === BRETT, swept.out);
 
   /* ---------------- the way back ---------------- */
   const owned = j(`SELECT amberx_admin.fingerprint('${BRETT}');`);
