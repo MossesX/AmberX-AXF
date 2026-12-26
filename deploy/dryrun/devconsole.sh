@@ -15,7 +15,7 @@ fail() { echo "  ✗ $*" >&2; [ ! -f "$T/out.log" ] || sed 's/^/      /' "$T/out
 # A stand-in checkout: the real installer and deploy helpers, placeholders for the shell (the checks only look for files).
 mkdir -p "$T/axf/deploy" "$T/axf/framework/deploy" "$T/axf/framework/core" "$T/axf/apps/devconsole/server" "$T/axf/.axf-console" \
   "$T/stubs" "$T/state" "$T/cron" "$T/fake"
-cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$DIR/deploy/build-studio-copy.mjs" "$DIR/deploy/devconsole-phone.mjs" "$DIR/deploy/devconsole-switch.mjs" "$DIR/deploy/devconsole-prove.mjs" "$T/axf/deploy/"
+cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$DIR/deploy/build-studio-copy.mjs" "$DIR/deploy/devconsole-phone.mjs" "$DIR/deploy/devconsole-switch.mjs" "$DIR/deploy/devconsole-prove.mjs" "$DIR/deploy/devconsole-own.mjs" "$T/axf/deploy/"
 cp "$DIR/framework/deploy/axf-deploy.sh" "$T/axf/framework/deploy/"
 cp "$DIR/framework/core/amberx-db-schema.sql" "$T/axf/framework/core/"
 touch "$T/axf/apps/devconsole/Dockerfile" "$T/axf/apps/devconsole/server/main.ts" "$T/axf/framework/core/amberx-shell.ts"
@@ -40,10 +40,17 @@ case "$1" in
     case "$*" in
       # the walls of the database (amberx-db-schema.sql, with the login named) are kept apart from the SQL that makes
       # the role and the database; the question "are the walls up" answers $FAKE_WALLS
+      # the hand-over to the owner account (deploy/devconsole-own.mjs names each question it asks): whose the database
+      # is answers $FAKE_OWNED, and nothing waits under the console's id
+      *psql*amberx_own=owned*) cat > /dev/null; echo "${FAKE_OWNED:-}"; exit 0 ;;
+      *psql*amberx_own=ready*) cat > /dev/null; echo "${FAKE_WALLS:-}"; exit 0 ;;
+      *psql*amberx_own=accounts*) cat > /dev/null; exit 0 ;;
+      *psql*amberx_own=waiting*|*psql*amberx_own=print*) cat > /dev/null; echo '{"rows":0,"sum":"","tables":{}}'; exit 0 ;;
+      *psql*amberx_own=*) cat >> "$FAKE/own"; exit 0 ;;
       *psql*login=*) echo "=== $*" >> "$FAKE/walls"; cat >> "$FAKE/walls"; exit "${FAKE_WALLS_EXIT:-0}" ;;
       *psql*-At*) cat > /dev/null; echo "${FAKE_WALLS:-}"; exit 0 ;;
       *psql*) cat >> "$FAKE/sql"; exit 0 ;;
-      *createHmac*) echo "${FAKE_PROBE:-200 401 403}"; exit 0 ;;
+      *createHmac*) echo "${FAKE_PROBE:-200 401 403 page}"; exit 0 ;;
       *api/health*) exit "${FAKE_HEALTH:-0}" ;;
     esac; exit 0 ;;
   inspect)
@@ -74,7 +81,7 @@ chmod +x "$T/stubs/"*
 inst() {  # inst [ENV=VALUE …] -- [installer args…]: output in $T/out.log, docker/curl calls in $T/calls.log
   local -a envs=(); while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do envs+=("$1"); shift; done; [ "$#" -eq 0 ] || shift
   : > "$T/calls.log"
-  env -u AXF_WALL -u AXF_WALL_SECRET -u AXF_WALL_HUB -u DOMAIN -u NAME -u AXF_DEPLOY_WHO -u AXF_DATA_DB -u AXF_DATA_NET -u AXF_DATA_PG_ADMIN \
+  env -u AXF_WALL -u AXF_WALL_USERS -u AXF_WALL_SECRET -u AXF_WALL_HUB -u DOMAIN -u NAME -u AXF_DEPLOY_WHO -u AXF_DATA_DB -u AXF_DATA_NET -u AXF_DATA_PG_ADMIN \
     PATH="$T/stubs:$PATH" CALLS="$T/calls.log" FAKE="$T/fake" DEVCONSOLE_DRY=1 AXF_DIR="$T/axf" \
     DEVCONSOLE_STATE_DIR="$T/state/devconsole" DEVCONSOLE_CRON_DIR="$T/cron" DEVCONSOLE_LOG="$T/update.log" DEVCONSOLE_LAND_LOG="$T/land.log" DEVCONSOLE_PIPELINE_LOG="$T/pipeline.log" DEVCONSOLE_PHONE_LOG="$T/phone.log" DEVCONSOLE_HEALTH_WAIT=2 \
     AXF_DEPLOY_LOG="$T/deploys.jsonl" "${envs[@]}" \
@@ -127,15 +134,23 @@ for a in "[create]" "[--env-file]" "[$E]" "[--network]" "[coolify]" "[--restart]
   "[traefik.enable=true]" "[traefik.http.routers.devconsole.rule=Host(\`devconsole.amberxai.com\`)]" \
   "[traefik.http.routers.devconsole.tls.certresolver=letsencrypt]" "[traefik.http.services.devconsole.loadbalancer.server.port=7310]" \
   "[traefik.http.routers.devconsole-http.middlewares=devconsole-https]" \
-  "[traefik.http.middlewares.devconsole-wall.forwardauth.address=https://axhub.amberxai.com/auth/verify]" \
+  "[traefik.http.middlewares.devconsole-wall.forwardauth.address=https://axhub.amberxai.com/auth/verify?user_paths=/]" \
+  "[traefik.http.middlewares.devconsole-strip.headers.customrequestheaders.X-Auth-Uid=]" \
   "[traefik.http.routers.devconsole.middlewares=devconsole-strip,devconsole-wall]" "[traefik.http.middlewares.devconsole-strip.headers.customrequestheaders.X-Auth-Sig=]" \
   "[axf.sha=0123456789abcdef0123456789abcdef01234567]"; do
   called "$a" || fail "docker create: missing $a"
 done
 awk '/^=== docker/{n=0} /^  \[/{n++; if (n==1) c=($0=="  [create]")} c' "$T/calls.log" > "$T/create.log"
 grep -qx '  \[-p\]\|  \[--publish\]\|  \[-v\]\|  \[--volume\]\|  \[--mount\]\|  \[--tmpfs\]\|  \[-e\]\|  \[--env\]' "$T/create.log" && fail "docker create publishes a port, mounts something or passes -e"
-grep -q 'user_paths' "$T/calls.log" && fail "the wall lets signed-in non-admins through"
-ok "container: Coolify network, https router + redirect, port 7310, the wall on every path (admins only), read-only, no port, no volume"
+# Who the wall passes on (amberx-accounts@1): every signed-in hub account, on every path and by one address only, so
+# the host is the one place that decides; the headers it trusts are all stripped from what a client sends, the hub's
+# user id included.
+[ "$(grep -c 'forwardauth.address=' "$T/create.log")" = 1 ] || fail "the wall has more than one address (or none)"
+grep -q 'authResponseHeaders=X-Auth-User,X-Auth-Role,X-Auth-Perms,X-Auth-Via,X-Auth-Sig,X-Auth-Uid\]' "$T/create.log" || fail "the wall does not pass on exactly the hub's signed headers"
+for h in X-Auth-User X-Auth-Role X-Auth-Perms X-Auth-Via X-Auth-Sig X-Auth-Uid; do
+  grep -q "devconsole-strip.headers.customrequestheaders.$h=\]" "$T/create.log" || fail "a client could send its own $h"
+done
+ok "container: Coolify network, https router + redirect, port 7310, the wall on every path (every signed-in hub account reaches the host, which decides), read-only, no port, no volume"
 for s in "$PW" "$HUB_SECRET"; do
   grep -qF -- "$s" "$T/calls.log" "$T/out.log" && fail "a secret value is in a docker argument or the output"
 done
@@ -207,23 +222,87 @@ grep -q "SELECT amberx_admin.unwall();" "$T/fake/sql" && grep -q "predates the d
 [ ! -s "$T/fake/sql" ] || fail "an older checkout on a database without walls sent SQL"
 mv "$T/schema.away" "$T/axf/framework/core/amberx-db-schema.sql"; inst -- || fail "back on this checkout the install exited non-zero"
 ok "a checkout that predates the walls: the shared tables are put back once, and the walls return with this one"
+# a checkout whose walls predate the wall between users (version 3 of the set-up) on a database that has it: the
+# version before is put back first, and only then
+cp "$T/axf/framework/core/amberx-db-schema.sql" "$T/schema.v4"
+grep -q "VALUES ('version', to_jsonb(5))" "$T/schema.v4" || fail "the set-up does not say it is version 5 (the installer reads the version from it)"
+sed -i "s/VALUES ('version', to_jsonb(5))/VALUES ('version', to_jsonb(3))/" "$T/axf/framework/core/amberx-db-schema.sql"; : > "$T/fake/sql"
+inst FAKE_WALLS=4 -- || fail "an install of a checkout from before the wall between users exited non-zero"
+grep -q "SELECT amberx_admin.unuser();" "$T/fake/sql" && grep -q "predates the wall between users" "$T/out.log" || fail "a checkout from before the wall between users did not get the version before back"
+: > "$T/fake/sql"; inst FAKE_WALLS=3 -- || fail "that checkout on a database of its own version exited non-zero"
+[ ! -s "$T/fake/sql" ] || fail "a database that has no wall between users was asked to take it down"
+cp "$T/schema.v4" "$T/axf/framework/core/amberx-db-schema.sql"; : > "$T/fake/sql"; inst FAKE_WALLS=4 -- || fail "back on this checkout the install exited non-zero"
+[ ! -s "$T/fake/sql" ] || fail "this checkout took the wall between users down"
+grep -q "every user's rows walled off inside them" "$T/out.log" || fail "the install does not say the users are walled off"
+ok "a checkout from before the wall between users: the version before is put back once, and every user is walled off again with this one"
+# everything the console has belongs to the owner's own account (version 5; deploy/devconsole-own.mjs). A new
+# database has nothing to hand over. One that has rows is backed up and the hand-over is tried on a copy first; here
+# the copy's Postgres cannot start (docker is a stand-in), so it is said, nothing is handed over, and the install goes on
+: > "$T/update.log"; inst -- || fail "an install on a new database exited non-zero"
+! grep -q "owner account" "$T/out.log" "$T/update.log" || fail "the hand-over was tried on a database that is new"
+: > "$T/update.log"; rm -f "$T/fake/own"; inst FAKE_WALLS=4 -- || fail "an install whose rehearsal could not run exited non-zero"
+grep -q "The hand-over to the owner account was not started" "$T/out.log" && grep -q "Rehearsal FAILED. The real database was not touched" "$T/update.log" || fail "a rehearsal that did not pass is not said"
+called "[pg_dump]" && called "[create]" && called "[start]" && ! grep -q "amberx_admin.own(" "$T/fake/own" 2>/dev/null || fail "a rehearsal that did not pass: no backup was taken, the console was not started, or the hand-over was sent anyway"
+awk '/\[pg_dump\]/ && !d { d = NR } /login=amberx/ && !w { w = NR } /\[stop\]/ && !s { s = NR } END { exit !(d && w && s && d < w && w < s) }' "$T/calls.log" || fail "the backup and the rehearsal do not come before the set-up, or the set-up not before the console is stopped"
+# handed over already: the installer says whose it is, and nothing is backed up, tried, stopped twice or changed
+OWNED='{"account":"0f1e2d3c-0000-4000-8000-00000000000a","at":"2026-12-26T16:00:00Z","rows":2135}'
+: > "$T/update.log"; : > "$T/fake/sql"; rm -f "$T/fake/own"
+inst FAKE_WALLS=5 FAKE_OWNED="$OWNED" -- || fail "an install on a database that was handed over exited non-zero"
+grep -q "Everything on this console belongs to the owner account" "$T/out.log" && grep -q "Nothing to prepare" "$T/update.log" && grep -q "Nothing was changed" "$T/update.log" \
+  || fail "an install on a database that was handed over does not say whose it is"
+[ ! -s "$T/fake/sql" ] && [ ! -e "$T/fake/own" ] && ! called "[pg_dump]" && ! called "[run]" || fail "a database that was handed over was backed up, tried or changed again"
+# switched off: the tool is not run at all
+: > "$T/update.log"; inst FAKE_WALLS=5 FAKE_OWNED="$OWNED" DEVCONSOLE_OWN=off -- || fail "an install with the hand-over switched off exited non-zero"
+! grep -q "owner account" "$T/out.log" "$T/update.log" || fail "DEVCONSOLE_OWN=off still ran the hand-over"
+# a checkout that predates the owner account, on a database that was handed over: the console is stopped first, the
+# rows get the console's id back, and only then is that checkout's set-up run
+sed -i "s/VALUES ('version', to_jsonb(5))/VALUES ('version', to_jsonb(4))/" "$T/axf/framework/core/amberx-db-schema.sql"; : > "$T/fake/sql"; : > "$T/update.log"
+inst FAKE_WALLS=5 FAKE_OWNED="$OWNED" -- || fail "an install of a checkout from before the owner account exited non-zero"
+grep -q "SELECT amberx_admin.disown();" "$T/fake/sql" && grep -q "predates the owner account" "$T/out.log" || fail "a checkout from before the owner account did not get the console's id back on the rows"
+! grep -q "SELECT amberx_admin.unuser();" "$T/fake/sql" || fail "a checkout that has the wall between users had it taken down"
+awk '/\[stop\]/ && !s { s = NR } /amberx_own=owned/ && !o { o = NR } END { exit !(s && o && o < s) }' "$T/calls.log" || fail "the console was not stopped for the way back (or before it was asked whose the database is)"
+! grep -q "owner account (" "$T/out.log" || fail "an older checkout handed the database over again"
+: > "$T/fake/sql"; inst FAKE_WALLS=4 -- || fail "that checkout on a database of its own version exited non-zero"
+[ ! -s "$T/fake/sql" ] || fail "a database that was never handed over was asked for the way back"
+cp "$T/schema.v4" "$T/axf/framework/core/amberx-db-schema.sql"; : > "$T/fake/sql"; inst FAKE_WALLS=5 FAKE_OWNED="$OWNED" -- || fail "back on this checkout the install exited non-zero"
+[ ! -s "$T/fake/sql" ] || fail "this checkout took the owner account's rows back"
+ok "the owner account: said when the database was handed over, nothing done twice, off when switched off, and an older checkout gets the console's id back with the console stopped"
 inst -- --check || fail "--check on the running container failed"
-grep -q "lets a signed hub admin in and nobody else" "$T/out.log" || fail "--check does not prove who gets in"
-if inst FAKE_PROBE="200 200 200" -- --check; then fail "--check passed a container that lets everybody in"; fi
-ok "--check: proves a signed admin gets in and nobody else; fails when anyone else does"
+grep -q "gives a signed-in user only the not-ready page" "$T/out.log" || fail "--check does not prove who gets in"
+if inst FAKE_PROBE="200 200 200 200" -- --check; then fail "--check passed a container that lets everybody in"; fi
+# the new rule: a signed-in user reaches the host and must get nothing but the "not ready" page
+if inst FAKE_PROBE="200 401 200 page" -- --check; then fail "--check passed a container that hands a signed-in user the shell"; fi
+if inst FAKE_PROBE="200 401 open page" -- --check; then fail "--check passed a container that runs a signed-in user's command"; fi
+if inst FAKE_PROBE="200 401 403 open" -- --check; then fail "--check passed a container whose page for a user is not the not-ready page"; fi
+if inst FAKE_PROBE="200 401 403 200" -- --check; then fail "--check passed a container that serves a user a page of its own"; fi
+if inst FAKE_PROBE="200 401 403 403" -- --check; then fail "--check passed a container with no not-ready page while users are let through"; fi
+if inst FAKE_PROBE="200 401 403" -- --check; then fail "--check passed without asking what a user's page is"; fi
+if inst FAKE_PROBE="403 401 403 page" -- --check; then fail "--check passed a container that keeps the owner out"; fi
+ok "--check: proves a signed admin gets in, nobody signed out does, and a signed-in user gets only the not-ready page; fails on anything else"
+# AXF_WALL_USERS=off (the sandbox): hub admins only at the wall, as before
+inst AXF_WALL_USERS=off -- || fail "AXF_WALL_USERS=off exited non-zero"
+grep -q 'user_paths' "$T/calls.log" && fail "AXF_WALL_USERS=off still lets signed-in users through the wall"
+called "[traefik.http.middlewares.devconsole-wall.forwardauth.address=https://axhub.amberxai.com/auth/verify]" || fail "AXF_WALL_USERS=off: the wall is not admins only"
+inst AXF_WALL_USERS=off FAKE_PROBE="200 401 403 403" -- --check || fail "AXF_WALL_USERS=off refused a checkout that predates the not-ready page"
+if inst AXF_WALL_USERS=off FAKE_PROBE="200 401 200 page" -- --check; then fail "AXF_WALL_USERS=off passed a container that hands a user the shell"; fi
+inst -- || fail "back to the default the install exited non-zero"
+called "[traefik.http.middlewares.devconsole-wall.forwardauth.address=https://axhub.amberxai.com/auth/verify?user_paths=/]" || fail "the default does not let signed-in users reach the host"
+ok "AXF_WALL_USERS=off: hub admins only at the wall (the sandbox); the default passes every signed-in hub account on"
 
 # 4. A container that lets the wrong people in, or has no database, is a failed deploy.
-if inst FAKE_PROBE="200 200 200" --; then fail "an open container counted as installed"; fi
+if inst FAKE_PROBE="200 200 200 200" --; then fail "an open container counted as installed"; fi
+if inst FAKE_PROBE="200 401 200 page" --; then fail "a container that hands a signed-in user the shell counted as installed"; fi
+if inst FAKE_PROBE="200 401 403 open" --; then fail "a container whose page for a user is not the not-ready page counted as installed"; fi
 grep -q '"state":"failed"' "$T/deploys.jsonl" || fail "an open container was not logged as failed"
 if inst FAKE_HEALTH=1 --; then fail "a container without its database counted as installed"; fi
 inst -- || fail "install after the failures exited non-zero"
 ok "failed deploys: everybody let in, or no database → non-zero and logged as failed"
 
 # 5. The wall switched off: no forwardAuth, the host trusts nobody; the choice is kept until switched back.
-inst AXF_WALL=off FAKE_PROBE="401 401 401" -- || fail "AXF_WALL=off exited non-zero"
+inst AXF_WALL=off FAKE_PROBE="401 401 401 401" -- || fail "AXF_WALL=off exited non-zero"
 grep -q 'forwardauth' "$T/calls.log" && fail "AXF_WALL=off still put the wall in front"
 grep -qx 'AMBERX_TRUST_WALL=0' "$E" || fail "AXF_WALL=off: the host still trusts wall headers"
-inst FAKE_PROBE="401 401 401" -- || fail "re-run with the wall off exited non-zero"
+inst FAKE_PROBE="401 401 401 401" -- || fail "re-run with the wall off exited non-zero"
 grep -qx 'AMBERX_TRUST_WALL=0' "$E" || fail "the wall choice was not kept"
 inst AXF_WALL=on -- || fail "AXF_WALL=on exited non-zero"
 grep -qx 'AMBERX_TRUST_WALL=1' "$E" && called "forwardauth" || fail "AXF_WALL=on did not bring the wall back"

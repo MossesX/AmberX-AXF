@@ -4,11 +4,18 @@
  *   AMBERX_DATABASE_URL   Postgres (the `amberx` database in the data container's Postgres). Without it the shell
  *                         still runs; anything that would save answers `not_available`.
  *   AMBERX_WALL_SECRET, AMBERX_TRUST_WALL=1   axHub's sign-in wall (see host.ts). Without them nobody is let in.
+ *                         Who is signed in is the hub's word on every request (amberx-accounts@1): a hub admin is the
+ *                         owner, every other hub account a user. While Brett keeps AmberX closed to users (the
+ *                         default) a user gets only the "not ready" page; once it is open each one gets a desktop of
+ *                         their own (amberx-users@1) with none of his tools in it.
  *   PORT (7310), AMBERX_SHA (the commit the image was started from; shown by /api/health)
  *   AMBERX_FILES_URL, AMBERX_FILES_SECRET   the file service on the internal network and the secret shared with it
  *                         (amberx-files@1). Without them the shell runs with no file store: files answer `not_available`.
  *   AMBERX_MCP_TOKEN      axHub's token for the MCP door at /mcp (amberx-mcp@1, hub-service.ts). Made by the installer,
  *                         kept by axHub. Without it (the sandbox) the door answers "not connected".
+ *   AMBERX_HUB_URL        the hub the accounts are on (https://axhub.amberxai.com when not set). The owner's presses
+ *                         that add, pause or delete an account call its users API with the hub session of his own
+ *                         request (hub-users.ts); no hub password or token is kept here.
  *   AMBERX_DOMAIN, AMBERX_SANDBOX=1   the host name it serves, and whether it is the sandbox (sandbox.amberxai.com, run
  *                         off a test copy of the repo by deploy/install-sandbox.sh); `amberx.host` says both
  *
@@ -16,10 +23,17 @@
  * writes no file: the container's file system is read-only and it has no volume. The page and the assets its look is
  * compiled from ship in the image and are read once at start (`files.ts`).
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createServer } from 'node:http';
 import { gzip } from 'node:zlib';
+import { CONSOLE_PERSON, accountsCommands, createAccounts, roleOf, userIdOf, type Person } from '../../../framework/core/amberx-accounts';
 import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
 import { createAppRegistry } from '../../../framework/core/amberx-apps';
+import { usersSection } from '../../../framework/core/amberx-users';
+import { createUserHost } from './user-desks';
+import { createPeople } from '../../../framework/core/amberx-people';
+import { createHubUsers, hubBase, hubCookieOf, tempPassword } from './hub-users';
+import { randomBytes } from 'node:crypto';
 import { createAppEdit } from '../../../framework/core/amberx-edit';
 import { createEditLand, landedLive, type EditLanding } from '../../../framework/core/amberx-edit-land';
 import { createAppSettings } from '../../../framework/core/amberx-settings';
@@ -28,7 +42,7 @@ import { FILES_MIN_SECRET, createAmberxFiles, type AmberxFiles } from '../../../
 import { createFilesCommands, filesFamily } from '../../../framework/core/amberx-files-commands';
 import { createFilesRelay, httpTransport, type FilesRelay } from './files-relay';
 import { createSkinPreview } from '../../../framework/core/amberx-skins';
-import { createAmberxShell } from '../../../framework/core/amberx-shell';
+import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
 import { createRulesStore, rulesDefaults, type RulesDb } from '../../../framework/core/rules-store';
 import { createRulesBook } from '../../../framework/core/rules-book';
@@ -65,9 +79,22 @@ async function openDatabase(): Promise<AmberxSql | null> {
 /** Answers at least this long go out gzipped where the browser takes it. */
 const PACK_FROM_BYTES = 2048;
 
+/**
+ * Who is asking, carried per request and per piece of the console's own work (never a variable two requests share).
+ * The database reads it for every statement: a person's rows carry their user id and Postgres shows nobody another's.
+ * Starting up and the console's timers run as the console itself; a request runs as nobody until the host has worked
+ * out from the hub's signed answer who it is, so a part of a request that forgets to say who it is for gets nothing.
+ */
+const asking = new AsyncLocalStorage<Person>();
+/**
+ * The hub session cookie the browser sent with the request being served, for that request only (hub-users.ts): the
+ * owner's presses that change accounts on axHub are made with his own sign-in. Never kept past the request, never logged.
+ */
+const hubSession = new AsyncLocalStorage<string>();
+
 async function main() {
   const sql = await openDatabase();
-  const db = sql ? createAmberxDb({ sql }) : null;
+  const db = sql ? createAmberxDb({ sql, user: () => userIdOf(asking.getStore()) }) : null;
   // The file store (amberx-files@1): records in each owner's schema in Postgres, bytes behind the file service on
   // the internal network. This process keeps no file: pieces and files pass through as streams.
   let fileStore: AmberxFiles | null = null;
@@ -75,6 +102,12 @@ async function main() {
   const filesUrl = (env(HOST_ENV.filesUrl) ?? '').trim();
   const filesSecret = (env(HOST_ENV.filesSecret) ?? '').trim();
   let relay: FilesRelay | null = null;
+  // made further down (the accounts are the shell's own rows); asked only once a request is being served
+  let accountsOf: () => ReturnType<typeof createAccounts> = () => { throw new Error('the accounts are not ready'); };
+  // whether Brett paused an account (amberx-people@1, made further down): a paused account's file links answer nothing
+  let pausedOf: (person: Person) => Promise<boolean> = async () => false;
+  // whether Brett has AmberX open to users (amberx-users@1, made further down): until then no file link opens for a user
+  let usersIn: () => Promise<boolean> = async () => false;
   let filesUi: ReturnType<typeof createFilesCommands> | null = null;
   if (db && /^https?:\/\/[a-z0-9.-]+(?::\d+)?$/.test(filesUrl) && filesSecret.length >= FILES_MIN_SECRET) {
     const service = httpTransport(filesUrl);
@@ -83,7 +116,19 @@ async function main() {
       // told once when an app or the store passes the warning level; it is also a row in the store's own table
       warn: (w) => log(`files: ${w.message}`),
     });
-    relay = createFilesRelay({ files: fileStore, service, env });
+    relay = createFilesRelay({
+      files: fileStore, service, env,
+      open: () => asking.run(CONSOLE_PERSON, () => usersIn()),
+      // who is signed in, as their files carry it: the account is looked up the way the host does for every request
+      who: async (caller) => {
+        // the role is the hub's signed one whatever the accounts say: with the accounts away the owner is still the
+        // console, and a user has no id, so no link is theirs
+        let person: Person = { account: '', role: roleOf(caller.role), name: caller.name, by: 'none' };
+        try { const p = await asking.run(CONSOLE_PERSON, () => accountsOf().person({ username: caller.name, role: caller.role, ...(caller.uid !== undefined ? { uid: caller.uid } : {}) })); if (p) person = { ...p, role: roleOf(caller.role) }; } catch { /* the accounts are away */ }
+        if (person.role === 'user' && (await asking.run(CONSOLE_PERSON, () => pausedOf(person)).catch(() => false))) return null;
+        return userIdOf(person);
+      },
+    });
     filesUi = createFilesCommands({ shell, files: fileStore });
     const added = shell.extend(filesUi.specs);
     if (!added.ok) log(`the file store's commands could not be added: ${added.message}`);
@@ -102,10 +147,27 @@ async function main() {
   // What goes wrong on the page is logged on axHub (amberx-page-errors@1): a row per error in the shell's own rows.
   const logging = shell.extend(pageErrorCommands());
   if (!logging.ok) log(`the page error log could not be added: ${logging.message}`);
+  // Accounts (amberx-accounts@1): axHub has them; here a person the hub named gets a stable id, kept as rows in the
+  // shell's part of Postgres. Who asked is carried per request (`asking`), so the owner's two commands know who
+  // closed an account.
+  // The owner account (amberx-db@1 version 5): everything the console had was handed to it by the installer
+  // (deploy/devconsole-own.mjs), and Postgres reads the console's id as that account. The database says which
+  // account it is; asked at the start and every minute, so a hand-over done while this runs is picked up.
+  let ownerAccount = '';
+  const learnOwner = async () => { try { ownerAccount = (await db!.ownerAccount())?.account ?? ''; } catch { /* asked again in a minute */ } };
+  if (db) {
+    await learnOwner();
+    log(ownerAccount ? 'everything on this console belongs to the owner account' : 'nothing was handed to an owner account yet: the rows carry the console\'s own id');
+    setInterval(() => { void learnOwner(); }, 60_000).unref();
+  }
+  const accounts = createAccounts({ store: () => (db ? db.store(SHELL_STORE_OWNER) : null), owner: () => ownerAccount });
+  accountsOf = () => accounts;
+  const counted = shell.extend(accountsCommands({ accounts, by: () => asking.getStore()?.name ?? '' }));
+  if (!counted.ok) log(`the accounts' commands could not be added: ${counted.message}`);
   // The rules store (rules-store@1) and what is kept about the rules (rules-book@1: history, results, proposals,
   // parked plans): rows in Postgres, the framework as owner. They are opened to plugins as commands of the shell
-  // (`amberx.rules.*`); the Rules plugin is the screen on top. Every request that reaches this shell came through
-  // axHub's sign-in wall as a signed-in hub admin (host.ts lets nobody else in), so who asks here is Brett himself;
+  // (`amberx.rules.*`); the Rules plugin is the screen on top. Every command that reaches this shell came through
+  // axHub's sign-in wall as the owner, a signed-in hub admin (host.ts runs nothing for a user), so who asks here is Brett himself;
   // a build never gets here, and what it may send (a proposal, a result) changes no rule.
   // With no database the store is still there and answers what the framework ships (never no rules); a change says
   // it cannot be made.
@@ -131,8 +193,17 @@ async function main() {
   // settings-page@1): its own sections, search, reset, Opens in for a plugin with a screen, and one Settings place
   // that lists them all. The pages are made on top of the default interface, so they are handed to it late.
   let pages: SettingsPages | null = null;
+  // Who may use AmberX besides Brett (amberx-users@1): one row of the console's own, read as the console.
+  const people = createUserHost({ db, files: () => fileStore, apps: files.apps, plugins: files.plugins, assets: files.assets, build: () => info.sha, accounts, as: (person, run) => asking.run(person, run) });
+  const usersPolicy = people.policy;
+  usersIn = async () => (await usersPolicy.get()).open;
+  try { await usersPolicy.get(); } catch { /* read again on every request */ }
   const defaults = createAppSettings({ shell, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha,
-    sections: async (app, shown) => [...(pages ? await pages.sections(app, shown) : []), ...(filesUi ? [await filesUi.section(app, shown)] : [])],
+    sections: async (app, shown) => [
+      ...(pages ? await pages.sections(app, shown) : []), ...(filesUi ? [await filesUi.section(app, shown)] : []),
+      // the Dev Console is Brett's: its settings hold who else may use AmberX and what they start with
+      ...(app.id === 'devconsole' ? [await usersSection({ app, policy: usersPolicy, catalog: () => files.apps, shown })] : []),
+    ],
     listed: { changed: async (id) => (pages ? pages.listed.changed(id) : false), reset: async (id) => { await pages?.listed.reset(id); } },
   });
   const apps = createAppRegistry({ shell, catalog: files.apps, loader });
@@ -192,11 +263,38 @@ async function main() {
   log((env(HOST_ENV.mcpToken) ?? '').trim()
     ? `axHub service "${HUB_SERVICE}": ${mcp.tools().length} tools offered (${offeredOwners(shell).join(', ') || 'no plugin offers itself'})`
     : 'no axHub token for the MCP door: this console is not offered to axHub as a service');
-  const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets, mcp });
+  // Every user's own desktop (amberx-users@1): a shell of their own with the apps a user may have and nothing of
+  // Brett's, made on their first request and let go of when idle (`user-desks.ts`); Brett's say over it is commands
+  // of the console's own shell, in no user's.
+  const peopled = shell.extend(people.commands);
+  if (!peopled.ok) log(`the users' commands could not be added: ${peopled.message}`);
+  // The owner's hands on accounts (amberx-people@1): add, pause, limit, remove, look at a desktop. What needs axHub is
+  // done with the hub session of the owner's own request; the Users plugin is the screen on top.
+  const hands = createPeople({
+    store: () => (db ? db.store(SHELL_STORE_OWNER) : null), accounts, desks: people.peopleDesks,
+    hub: createHubUsers({
+      hub: () => hubBase(env(HOST_ENV.hub)), cookie: () => hubSession.getStore() ?? '',
+      // the sandbox is a test copy: it shows the real accounts and changes none of them
+      readOnly: () => (hostInfo(env).sandbox ? 'This is the sandbox, a test copy of the console: it does not add, change or delete accounts on axHub. Do this on the live console.' : ''),
+    }),
+    files: () => (fileStore ? {
+      usage: async () => (await fileStore!.admin.users()).map((u) => ({ user: u.user, total: u.total })),
+      limits: async () => { const s = await fileStore!.admin.settings(); return { userLimitBytes: s.userLimitBytes, userLimits: s.userLimits }; },
+      limit: async (user, bytes) => { await fileStore!.admin.userLimit(user, bytes); },
+      setDefault: async (bytes) => { await fileStore!.admin.set({ userLimitBytes: bytes }); },
+    } : null),
+    by: () => asking.getStore()?.name ?? '',
+    password: () => tempPassword((n) => randomBytes(n)),
+    token: () => randomBytes(24).toString('base64url'),
+  });
+  pausedOf = async (person) => (await hands.gate(person)).paused;
+  const handed = shell.extend(hands.commands);
+  if (!handed.ok) log(`the accounts' own commands could not be added: ${handed.message}`);
+  const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets, mcp, accounts, users: people.users, people: hands, as: (person, run) => asking.run(person, run) });
 
   const server = createServer((req, res) => {
     // a file's bytes never go through the shell: straight to the file service and back, as streams
-    if (relay && (req.url ?? '').startsWith('/api/files/')) { void relay.handle(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); return; }
+    if (relay && (req.url ?? '').startsWith('/api/files/')) { void asking.exit(() => relay!.handle(req, res)).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); return; }
     const chunks: Buffer[] = [];
     let size = 0;
     let tooBig = false;
@@ -206,7 +304,8 @@ async function main() {
       const headers: Record<string, string | undefined> = {};
       for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(',') : v;
       const request: HostRequest = { method: req.method ?? 'GET', url: req.url ?? '/', headers, body: tooBig ? 'x'.repeat(MAX_BODY_BYTES + 1) : Buffer.concat(chunks).toString('utf8') };
-      void host.handle(request).then((r) => {
+      // nobody is asking yet: the host says who, from the hub's signed answer, before anything is read or saved
+      void hubSession.run(hubCookieOf(headers.cookie), () => asking.exit(() => host.handle(request))).then((r) => {
         // a long answer (the shell's view with a list of hundreds of rows, the stylesheet, the page's script) goes
         // out packed where the browser takes it: a phone gets a tenth of the bytes
         const packed = req.method !== 'HEAD' && typeof r.body === 'string' && r.body.length >= PACK_FROM_BYTES && /\bgzip\b/.test(headers['accept-encoding'] ?? '') && !Object.keys(r.headers).some((k) => k.toLowerCase() === 'content-encoding');
@@ -225,4 +324,4 @@ async function main() {
   for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { log(`${sig}: stopping`); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 10_000).unref(); });
 }
 
-main().catch((e: Error) => { log(`could not start: ${e.message}`); process.exit(1); });
+asking.run(CONSOLE_PERSON, main).catch((e: Error) => { log(`could not start: ${e.message}`); process.exit(1); });

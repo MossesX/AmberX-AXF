@@ -31,16 +31,41 @@
  *                           (`AMBERX_MCP_TOKEN`, a bearer), which the installer makes and axHub keeps. No token set
  *                           (the sandbox) = nothing is offered here.
  *
- * Who may call: only a hub admin signed in on axHub. Traefik asks the hub before every request and passes its answer
- * on as X-Auth-* headers; they count only with the hub's signature (the scheme of `framework/python/axf_server/wall.py`,
- * pinned by `framework/spec/fixtures/wall-signature.json`). No password, token or session is kept here: every sign-in
- * is the hub's. Writes are taken only from this site's own Origin.
+ * Who may call (amberx-accounts@1, `framework/core/amberx-accounts.ts`): somebody signed in on axHub. Traefik asks the
+ * hub before every request and passes its answer on as X-Auth-* headers; they count only with the hub's signature
+ * (the scheme of `framework/python/axf_server/wall.py`, pinned by `framework/spec/fixtures/wall-signature.json`).
+ * Who it is, and whether it is the owner (a hub admin) or a user (every other hub account), is worked out from those
+ * signed headers on every request and from nothing else: a name, a role or an id in a body, a query or any other
+ * header is never read. No password, token or session is kept here: every sign-in is the hub's. Writes are taken
+ * only from this site's own Origin.
+ *
+ *   the owner   everything below, on the console's own desktop.
+ *   a user      while Brett has AmberX closed to users (the default): nothing but a plain page that says AmberX is
+ *               not ready for their account (`notReadyPage`), with the framework's stylesheet and the starter look.
+ *               Every other path, every command, spoken or sent, and every file answers 403 `not_ready`. Nothing of
+ *               the owner's is read for that answer.
+ *               While it is open (amberx-users@1, `users`): the same page and paths as the owner, drawn from a desktop
+ *               of their own (their own shell, apps, dock, windows, look and settings, saved in their own rows), with
+ *               none of Brett's tools in it. A command, a phrase, an app or an address of the owner's is answered
+ *               403 `not_allowed`, never run.
+ *
+ * The MCP door is axHub's own (its token, never a session): what comes through it is the hub acting for the owner
+ * under the hub's own approvals, and it names no user.
+ *
+ * Every path above says who may use it in one table (amberx-access@1, `framework/core/amberx-access.ts` `ROUTES`), and
+ * `handle` looks a path up there before it answers: one that is not listed is "nothing here" for everybody, and one
+ * that is the owner's is refused to a user before anything of it runs. A new route goes into the table first. A
+ * command of the shell runs for a user only where its family says it is for everyone (`SHELL_COMMANDS`).
  *
  * Nothing here opens a file or keeps anything between requests: what the shell saves goes to Postgres through the
  * database the caller hands in. `handle` is a plain function, so the test runs it without a socket.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { routeOf, routeTakes } from '../../../framework/core/amberx-access';
 import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
+import { CONSOLE_PERSON, NOT_READY_CODE, HUB_UID_RE, notReadyPage, roleOf, userIdOf, type Accounts, type Person } from '../../../framework/core/amberx-accounts';
+import { PAUSED_CODE, PEOPLE_COMMANDS, VIEW_ENDED_CODE, VIEW_ONLY_CODE, pausedPage, type People } from '../../../framework/core/amberx-people';
+import { NOT_ALLOWED_CODE, ownerRefusal, ownerVoiceRefusal, userDeskEmpty, type RefusalSides } from '../../../framework/core/amberx-users';
 import type { AppEdit } from '../../../framework/core/amberx-edit';
 import type { EditLand } from '../../../framework/core/amberx-edit-land';
 import { LOOK_DOC, lookCss, lookSummary, previewLook, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
@@ -48,18 +73,20 @@ import type { AppSettings } from '../../../framework/core/amberx-settings';
 import type { SkinPreview } from '../../../framework/core/amberx-skins';
 import { PAGE_KIND, pageProblems } from '../../../framework/core/engines/page';
 import type { ShellMcp } from '../../../framework/core/amberx-mcp';
-import { SHELL_STORE_OWNER, type AmberxShell, type ShellCommandSpec, type ShellResult } from '../../../framework/core/amberx-shell';
+import { SHELL_ID, SHELL_STORE_OWNER, type AmberxShell, type ShellCommandSpec, type ShellResult } from '../../../framework/core/amberx-shell';
 
 export const HOST_FRAME = 'amberx-host@1';
 export const HOST_DOMAIN = 'devconsole.amberxai.com';
 export const HOST_PORT = 7310;
 /** The env names this host reads (values come from the installer's root-only env file, never from the image). */
-export const HOST_ENV = Object.freeze({ secret: 'AMBERX_WALL_SECRET', trust: 'AMBERX_TRUST_WALL', database: 'AMBERX_DATABASE_URL', sha: 'AMBERX_SHA', port: 'PORT', domain: 'AMBERX_DOMAIN', sandbox: 'AMBERX_SANDBOX', filesUrl: 'AMBERX_FILES_URL', filesSecret: 'AMBERX_FILES_SECRET', mcpToken: 'AMBERX_MCP_TOKEN' } as const);
+export const HOST_ENV = Object.freeze({ secret: 'AMBERX_WALL_SECRET', trust: 'AMBERX_TRUST_WALL', database: 'AMBERX_DATABASE_URL', sha: 'AMBERX_SHA', port: 'PORT', domain: 'AMBERX_DOMAIN', sandbox: 'AMBERX_SANDBOX', filesUrl: 'AMBERX_FILES_URL', filesSecret: 'AMBERX_FILES_SECRET', mcpToken: 'AMBERX_MCP_TOKEN', hub: 'AMBERX_HUB_URL' } as const);
 /** The sandbox's host name: the same image, run off a test copy of the repo (`deploy/install-sandbox.sh`). */
 export const SANDBOX_DOMAIN = 'sandbox.amberxai.com';
 /** The shell command that says which Dev Console this is (registered as `amberx.host`). */
 export const HOST_COMMAND = 'host';
 export const WALL_SIG_VERSION = 'v1';
+/** The form that also signs the hub's own user id (`X-Auth-Uid`); taken as soon as axHub sends it. */
+export const WALL_SIG_VERSION_UID = 'v2';
 export const WALL_MAX_AGE_S = 120;
 export const WALL_MIN_SECRET = 32;
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -79,14 +106,28 @@ export function wallSign(secret: string, user: string, role: string, perms: stri
   return `${WALL_SIG_VERSION}.${ts}.${createHmac('sha256', secret).update(wallMessage(ts, user, role, perms, host)).digest('hex')}`;
 }
 
-/** `v1.<ts>.<64 hex>`: recent, for this host, user / role / perms untouched. A short secret verifies nothing. */
-export function wallVerify(secret: string, sig: string, user: string, role: string, perms: string, host: string, now: number, maxAge = WALL_MAX_AGE_S): boolean {
+/** The message of the form that signs the hub's user id too. */
+export const wallMessageUid = (ts: number, uid: string, user: string, role: string, perms: string, host: string): string =>
+  `${WALL_SIG_VERSION_UID}|${ts}|${uid}|${user}|${role}|${perms}|${host.toLowerCase()}`;
+
+/** What axHub sends once it signs the user id (for the test and the installer's check). */
+export function wallSignUid(secret: string, uid: string, user: string, role: string, perms: string, host: string, ts: number): string {
+  return `${WALL_SIG_VERSION_UID}.${ts}.${createHmac('sha256', secret).update(wallMessageUid(ts, uid, user, role, perms, host)).digest('hex')}`;
+}
+
+/**
+ * `v1.<ts>.<64 hex>`: recent, for this host, user / role / perms untouched. A short secret verifies nothing.
+ * With `uid` given the signature must be the `v2` form, which covers the id as well; a `v1` signature never vouches
+ * for an id, and a `v2` one is never taken without one.
+ */
+export function wallVerify(secret: string, sig: string, user: string, role: string, perms: string, host: string, now: number, maxAge = WALL_MAX_AGE_S, uid?: string): boolean {
   if (typeof secret !== 'string' || secret.length < WALL_MIN_SECRET || typeof sig !== 'string') return false;
   const parts = sig.split('.');
-  if (parts.length !== 3 || parts[0] !== WALL_SIG_VERSION || !/^[0-9]{1,12}$/.test(parts[1]) || !/^[0-9a-f]{64}$/.test(parts[2])) return false;
+  const version = uid === undefined ? WALL_SIG_VERSION : WALL_SIG_VERSION_UID;
+  if (parts.length !== 3 || parts[0] !== version || !/^[0-9]{1,12}$/.test(parts[1]) || !/^[0-9a-f]{64}$/.test(parts[2])) return false;
   const ts = Number(parts[1]);
   if (Math.abs(now - ts) > maxAge) return false;
-  const want = createHmac('sha256', secret).update(wallMessage(ts, user, role, perms, host)).digest();
+  const want = createHmac('sha256', secret).update(uid === undefined ? wallMessage(ts, user, role, perms, host) : wallMessageUid(ts, uid, user, role, perms, host)).digest();
   return timingSafeEqual(want, Buffer.from(parts[2], 'hex'));
 }
 
@@ -125,10 +166,31 @@ export interface HostRequest {
   body?: string;
 }
 export interface HostResponse { status: number; headers: Record<string, string>; body: string }
-export interface HostCaller { name: string; role: 'admin' | 'user' }
+/** Who the hub's signed headers name: the hub username, the hub role, and the hub's own user id when it signs one. */
+export interface HostCaller { name: string; role: 'admin' | 'user'; uid?: string }
 
 /** The page, as text (read from the image when the process starts; the host itself opens no file). */
 export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string }
+
+/** What one desktop is drawn from: the owner's (the options below), or one account's own (amberx-users@1). */
+export interface HostWorld {
+  shell: AmberxShell;
+  apps?: AppRegistry;
+  settings?: HostOptions['settings'];
+  edit?: AppEdit;
+  land?: EditLand;
+  skins?: SkinPreview;
+}
+
+/** Users' own desktops (amberx-users@1): whether users may come in, and the desktop of each. */
+export interface HostUsers {
+  /** whether Brett has AmberX open to users (read as the console, every request) */
+  open(): Promise<boolean>;
+  /** the desktop of one account, made on its first request */
+  world(account: string): Promise<HostWorld>;
+  /** the ids of the apps a user may have: anything else the owner's shell has is the owner's */
+  openApps(): ReadonlySet<string>;
+}
 
 export interface HostOptions {
   shell: AmberxShell;
@@ -145,8 +207,24 @@ export interface HostOptions {
   land?: EditLand;
   /** the skin preview (amberx-skin-preview@1): the preset skins tried on, one at a time, with every element on one screen */
   skins?: SkinPreview;
+  /** the accounts (amberx-accounts@1): the stable id of who the hub named; none = people have a role and no id */
+  accounts?: Pick<Accounts, 'person'>;
+  /**
+   * Runs a part of a request as somebody: the person the hub named on it (so a command knows who asked, and the
+   * database reads and saves that person's rows and nobody else's), or the console itself (`CONSOLE_PERSON`) for the
+   * two things done before or without a person: looking up who somebody is, and what axHub sends through its own
+   * door. Nothing of a request touches the database outside one of these.
+   */
+  as?: <T>(person: Person, run: () => Promise<T>) => Promise<T>;
   /** axHub's way in (amberx-mcp@1): the offered commands as MCP tools; none = this host has no such door */
   mcp?: ShellMcp;
+  /** every user's own desktop (amberx-users@1); none = a user only ever gets the "not ready" page */
+  users?: HostUsers;
+  /**
+   * The owner's hands on accounts (amberx-people@1): a paused account gets the "paused" page and nothing else, and the
+   * owner may look at a user's desktop as they see it (`/?as=<pass>`: read only, marked, written down).
+   */
+  people?: Pick<People, 'gate' | 'viewing'>;
   /** the page to serve at `/`; none = the host answers data only */
   page?: HostPage;
   /** the assets a look is compiled from (skins, themes, scale and control assets); none = no look */
@@ -179,6 +257,7 @@ const file = (kind: keyof typeof FILE_TYPES, body: string): HostResponse => ({
 const answer = (status: number, data: unknown): HostResponse => ({ status, headers: { ...JSON_HEADERS }, body: `${JSON.stringify(data)}\n` });
 const refuse = (status: number, code: string, message: string): HostResponse => answer(status, { $axf: HOST_FRAME, ok: false, code, message });
 const statusOf = (r: ShellResult): number => (r.ok ? 200 : r.code === 'not_available' ? 404 : r.code === 'invalid' ? 400 : 500);
+const notAllowed = (command: string | undefined, message: string): HostResponse => answer(403, { $axf: HOST_FRAME, ok: false, code: NOT_ALLOWED_CODE, message, ...(command ? { command } : {}) });
 const hdr = (req: HostRequest, name: string): string => String(req.headers[name] ?? '');
 
 /** The signed-in person the wall's headers name, or null (wall not trusted, not a session, bad signature, bad name). */
@@ -187,10 +266,58 @@ export function callerOf(req: HostRequest, env: HostOptions['env'], now: number)
   if ((env(HOST_ENV.trust) ?? '').trim() !== '1' || secret.length < WALL_MIN_SECRET) return null;
   if (hdr(req, 'x-auth-via') !== 'session') return null;
   const user = hdr(req, 'x-auth-user'); const role = hdr(req, 'x-auth-role'); const perms = hdr(req, 'x-auth-perms');
-  if (!wallVerify(secret, hdr(req, 'x-auth-sig'), user, role, perms, hdr(req, 'host'), now)) return null;
+  const sig = hdr(req, 'x-auth-sig');
+  // the hub's user id counts only when the signature is the form that covers it; an id beside a v1 signature is
+  // nobody's word and is not read
+  const signsUid = sig.startsWith(`${WALL_SIG_VERSION_UID}.`);
+  const uid = signsUid ? hdr(req, 'x-auth-uid') : undefined;
+  if (uid !== undefined && !HUB_UID_RE.test(uid)) return null;
+  if (!wallVerify(secret, sig, user, role, perms, hdr(req, 'host'), now, WALL_MAX_AGE_S, uid)) return null;
   const name = user.trim().toLowerCase(); const r = role.trim().toLowerCase();
   if (!NAME_RE.test(name) || (r !== 'admin' && r !== 'user')) return null;
-  return { name, role: r };
+  return { name, role: r, ...(uid !== undefined ? { uid } : {}) };
+}
+
+/** Whether the hub's signed headers name the owner: a hub admin. Everyone else signed in is a user. */
+export const isOwner = (caller: HostCaller | null): boolean => !!caller && roleOf(caller.role) === 'owner';
+
+const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/**
+ * The page a user gets (page@1's one `state` block, drawn as plain HTML): the framework's stylesheet and the starter
+ * look, no script, no press, nothing of the owner's.
+ */
+export function notReadyHtml(name: string): string { return statePageHtml(notReadyPage(name)); }
+
+/** The page a paused account gets (amberx-people@1), drawn the same plain way. */
+export function pausedHtml(name: string): string { return statePageHtml(pausedPage(name)); }
+
+/** The owner's command that ends a look at somebody's desktop: the one press that works while looking. */
+export const VIEW_STOP_COMMAND = `${SHELL_ID}.${PEOPLE_COMMANDS.viewStop}`;
+
+function statePageHtml(page: { title: string; address: string; asset: string; blocks: Array<{ state: string; title: string; text: string }> }): string {
+  const state = page.blocks[0];
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="robots" content="noindex, nofollow">
+    <title>${escapeHtml(page.title)}</title>
+    <link rel="stylesheet" href="/axf.css">
+    <link rel="stylesheet" href="/look.css">
+  </head>
+  <body>
+    <main id="root" class="fx-frame" data-axf-target="${escapeHtml(page.address)}" data-axf-asset="${escapeHtml(page.asset)}">
+      <div class="fx-state" role="status" data-state="${escapeHtml(state.state)}">
+        <h1 class="fx-state__title">${escapeHtml(state.title)}</h1>
+        <p class="fx-state__text">${escapeHtml(state.text)}</p>
+      </div>
+    </main>
+  </body>
+</html>
+`;
 }
 
 /**
@@ -292,15 +419,18 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
    * While the skin preview is open the page wears the skin being tried on instead, as it ships, on the side picked
    * there; closing the preview puts this look back. Signed out nothing is tried on.
    */
-  async function look(): Promise<ShellLook | null> {
+  const ownerWorld: HostWorld = { shell: o.shell, apps: o.apps, settings: o.settings, edit: o.edit, land: o.land, skins: o.skins };
+
+  async function look(w: HostWorld = ownerWorld): Promise<ShellLook | null> {
     if (!o.assets) return null;
-    const trying = o.skins?.trying();
-    if (trying && (!o.shell.auth || (await o.shell.auth.check()).signedIn)) {
+    const trying = w.skins?.trying();
+    if (trying && (!w.shell.auth || (await w.shell.auth.check()).signedIn)) {
       const tried = previewLook(o.assets, trying.skin, trying.mode);
       if (tried) return tried;
     }
     let appearance: unknown = null;
-    try { appearance = o.shell.db ? await o.shell.db.store(SHELL_STORE_OWNER).value(LOOK_DOC, null) : null; } catch { appearance = null; }
+    // (read as whoever is asking: the owner's look, or the user's own)
+    try { appearance = w.shell.db ? await w.shell.db.store(SHELL_STORE_OWNER).value(LOOK_DOC, null) : null; } catch { appearance = null; }
     return shellLook(o.assets, appearance);
   }
 
@@ -310,38 +440,44 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
    * device). An app with no pick is not here: it is drawn with the look above. Signed out, or with settings that do
    * not answer, no app has a look of its own.
    */
-  async function appLooks(): Promise<Record<string, ShellLook>> {
+  async function appLooks(w: HostWorld = ownerWorld): Promise<Record<string, ShellLook>> {
     const out: Record<string, ShellLook> = {};
-    if (!o.assets || !o.settings) return out;
-    if (o.shell.auth && !(await o.shell.auth.check()).signedIn) return out;
+    if (!o.assets || !w.settings) return out;
+    if (w.shell.auth && !(await w.shell.auth.check()).signedIn) return out;
     let picks: Awaited<ReturnType<AppSettings['looks']>> = {};
-    try { picks = await o.settings.looks(); } catch { picks = {}; }
+    try { picks = await w.settings.looks(); } catch { picks = {}; }
     let hub: ShellLook | null = null;
     for (const [app, pick] of Object.entries(picks)) {
       let l = pick.skin ? shellLook(o.assets, null, pick.skin) : null;
       // a skin the host no longer ships counts as no pick: the app wears what axHub names
       if (l && l.source !== 'app') l = null;
       if (!l && !pick.mode) continue;
-      l ??= hub ??= await look();
+      l ??= hub ??= await look(w);
       if (!l) continue;
       out[app] = pick.mode ? { ...l, mode: pick.mode } : l;
     }
     return out;
   }
 
+  const as = <T>(person: Person, run: () => Promise<T>): Promise<T> => (o.as ? o.as(person, run) : run());
+
   async function handle(req: HostRequest): Promise<HostResponse> {
     const method = String(req.method || 'GET').toUpperCase();
     const path = String(req.url || '/').split('?')[0].replace(/\/+$/, '') || '/';
 
+    // Every path says who may use it (amberx-access@1): one that is not listed is answered by nobody, and one that
+    // is the owner's is refused to a user before anything of it runs.
+    const route = routeOf(path, 'host');
+
     // open: says nothing but "up", so the container's health check and the installer need no session
-    if (path === '/api/health') {
+    if (route?.who === 'anyone') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'health is read with GET');
       const info = hostInfo(o.env);
       return answer(200, { $axf: HOST_FRAME, ok: true, shell: o.shell.frame, database: database(), sha: info.sha, ...(info.sandbox ? { sandbox: true } : {}) });
     }
 
     // axHub's way in: its own token, never a session (a session's way in is the page and /api/shell)
-    if (path === MCP_PATH) {
+    if (route?.who === 'hub') {
       const tokenSet = (o.env(HOST_ENV.mcpToken) ?? '').trim().length >= MCP_MIN_TOKEN;
       if (!o.mcp || !tokenSet) return refuse(404, 'not_available', 'This console is not connected to axHub as a service (it has no token for it).');
       if (hdr(req, 'origin')) return refuse(403, 'not_allowed', 'This door is axHub\'s, not a browser\'s.');
@@ -349,15 +485,97 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       if (method !== 'POST') return { status: 405, headers: { ...JSON_HEADERS, allow: 'POST' }, body: `${JSON.stringify({ $axf: HOST_FRAME, ok: false, code: 'invalid', message: 'The MCP door is asked with POST (no stream is kept open).' })}\n` };
       let message: unknown;
       try { message = JSON.parse(req.body ?? ''); } catch { return answer(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body is not JSON (64 KB at most).' } }); }
-      const out = await o.mcp.handle(message);
+      // axHub's own door names no person: what comes through it is the hub acting for the owner, in the console's rows
+      const out = await as(CONSOLE_PERSON, () => o.mcp!.handle(message));
       // a notification has nothing to answer
       if (out === null) return { status: 202, headers: { ...JSON_HEADERS }, body: '' };
       return answer(200, out);
     }
 
     const caller = callerOf(req, o.env, now());
-    if (!caller) return refuse(401, 'not_signed_in', 'Sign in on axHub: this host answers only a signed-in hub admin.');
-    if (caller.role !== 'admin') return refuse(403, 'not_allowed', 'Only a hub admin may use the AmberX shell here.');
+    if (!caller) return refuse(401, 'not_signed_in', 'Sign in on axHub: this host answers only somebody signed in there.');
+    // Who this is, from the hub's signed headers alone. The account id is looked up (and made on first sight); the
+    // role is the hub's signed one whatever the accounts say, so a database that is away never makes anybody the owner.
+    let person: Person = { account: '', role: roleOf(caller.role), name: caller.name, by: 'none' };
+    if (o.accounts) {
+      // no account id (no database, or an account tied to a hub id that was named without one): the role still
+      // stands and nothing is owned, so nothing kept under an account can be reached
+      // the accounts are the console's own rows: they are read as the console, before anybody is anybody
+      const accounts = o.accounts;
+      try { const p = await as(CONSOLE_PERSON, () => accounts.person({ username: caller.name, role: caller.role, ...(caller.uid !== undefined ? { uid: caller.uid } : {}) })); if (p) person = { ...p, role: roleOf(caller.role) }; } catch { /* the accounts are away */ }
+    }
+    // from here on everything runs as the person the hub named on this very request: whatever is read or saved is
+    // that person's rows, held by Postgres, and a user can never be handed the console's
+    return as(person, () => {
+      if (!isOwner(caller)) return user(req, method, path, person);
+      // the owner looking at a user's desktop as they see it: the page was opened with a pass (`/?as=<pass>`)
+      const pass = o.people && o.users && (path.startsWith('/api/shell') || path === '/look.css') ? new URLSearchParams(String(req.url || '').split('?')[1] ?? '').get('as') : null;
+      return pass !== null ? viewAs(req, method, path, pass) : serve(ownerWorld, req, method, path);
+    });
+  }
+
+  /**
+   * The owner looking at one user's desktop the way they see it. The pass was made by the owner's own command, which
+   * wrote down who looked at whom; it ends by itself. Everything is read as that user, from that user's own desktop,
+   * and nothing can be run: the one press that works is the owner's own "stop looking".
+   */
+  async function viewAs(req: HostRequest, method: string, path: string, pass: string): Promise<HostResponse> {
+    if (path === '/api/shell/run' && method === 'POST' && sameOrigin(req) && bodyOf(req)?.command === VIEW_STOP_COMMAND) {
+      const r = await o.shell.run(VIEW_STOP_COMMAND, { token: pass });
+      return answer(statusOf(r), r);
+    }
+    let v: Awaited<ReturnType<People['viewing']>> = null;
+    try { v = await as(CONSOLE_PERSON, () => o.people!.viewing(pass)); } catch { v = null; }
+    if (!v) return refuse(403, VIEW_ENDED_CODE, 'This look at somebody\'s desktop has ended. Go back to your own desktop.');
+    const seen = v;
+    return as({ account: seen.account, role: 'user', name: seen.username, by: 'username' }, async () => {
+      let w: HostWorld;
+      try { w = await o.users!.world(seen.account); } catch { return refuse(503, 'not_available', `The desktop of ${seen.username} could not be made just now. Try again in a moment.`); }
+      return serve(w, req, method, path, { sides: { owner: o.shell, user: w.shell, open: o.users!.openApps() }, name: seen.username, viewer: { until: seen.until } });
+    });
+  }
+
+  /** A user who gets one plain page and nothing else: its two stylesheets, the page, and a refusal for every other path. */
+  function plain(req: HostRequest, method: string, path: string, html: string, code: string, message: string): HostResponse {
+    // The look is the starter one the framework ships, never the one the owner picked; nothing is read from the database for it.
+    const reads = method === 'GET' || method === 'HEAD';
+    if (reads && o.page && path === '/axf.css') return file('css', o.page.baseCss);
+    if (reads && o.assets && path === '/look.css') { const l = shellLook(o.assets, null); if (l) return file('css', lookCss(l)); }
+    if (reads && !path.startsWith('/api/') && path !== MCP_PATH && /text\/html/.test(hdr(req, 'accept'))) return { ...file('html', html), status: 403 };
+    return refuse(403, code, message);
+  }
+
+  /** A signed-in person who is not the owner. */
+  async function user(req: HostRequest, method: string, path: string, person: Person): Promise<HostResponse> {
+    // an account Brett paused gets the "paused" page whether AmberX is open to users or not; what it has is kept
+    if (o.people) {
+      let paused = false;
+      try { const people = o.people; paused = (await as(CONSOLE_PERSON, () => people.gate(person))).paused; } catch { paused = false; }
+      if (paused) return plain(req, method, path, pausedHtml(person.name), PAUSED_CODE, `${pausedPage(person.name).title}. Everything you have here is kept; ask Brett to let you back in.`);
+    }
+    // AmberX open to users, and an account to keep a desktop under: their own desktop, and nothing of the owner's
+    let open = false;
+    try { open = !!o.users && !!userIdOf(person) && (await o.users.open()); } catch { open = false; }
+    if (open && o.users) {
+      let w: HostWorld;
+      try { w = await o.users.world(person.account); } catch { return refuse(503, 'not_available', 'Your desktop could not be made just now. Load the page again in a moment.'); }
+      const sides: RefusalSides = { owner: o.shell, user: w.shell, open: o.users.openApps() };
+      return serve(w, req, method, path, { sides, name: person.name });
+    }
+    // A user while AmberX is closed to users: the plain page, the two stylesheets it is drawn with, and nothing else.
+    return plain(req, method, path, notReadyHtml(person.name), NOT_READY_CODE, `${notReadyPage(person.name).title}. Nothing here is open to you yet.`);
+  }
+
+  /**
+   * One desktop's page and API: the owner's, or a user's own (`guard` set). A user's view says whose desktop it is and
+   * what its empty state says; a user's command or phrase that names anything of the owner's is refused before it runs.
+   */
+  async function serve(w: HostWorld, req: HostRequest, method: string, path: string, guard?: { sides: RefusalSides; name: string; /** the owner is only looking at this desktop */ viewer?: { until: string } }): Promise<HostResponse> {
+    // a path that does not say who may use it is nothing; one that is the owner's is not a user's to ask
+    const route = routeOf(path, 'host');
+    if (!route || (route.who !== 'everyone' && route.who !== 'owner')) return refuse(404, 'not_available', 'Nothing here.');
+    if (route.who === 'owner' && guard && !guard.viewer) return notAllowed(undefined, 'That is Brett\'s own and is not open to your account.');
+    if (!routeTakes(route, method)) return refuse(405, 'invalid', `${route.path} is asked with ${route.methods.join(' or ')}.`);
 
     const files: Record<string, () => HostResponse | Promise<HostResponse>> = o.page ? {
       '/': () => file('html', o.page!.html),
@@ -366,10 +584,10 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       '/axf.css': () => file('css', o.page!.baseCss),
       '/desktop.css': () => file('css', o.page!.desktopCss ?? ''),
       '/look.css': async () => {
-        const l = await look();
+        const l = await look(w);
         if (!l) return refuse(404, 'not_available', 'This host has no look.');
         // the look in force, then each overriding app's own, for its window only
-        return file('css', [lookCss(l), ...Object.entries(await appLooks()).map(([app, own]) => lookCss(own, { scope: windowScope(app) }))].join(''));
+        return file('css', [lookCss(l), ...Object.entries(await appLooks(w)).map(([app, own]) => lookCss(own, { scope: windowScope(app) }))].join(''));
       },
     } : {};
     if (Object.hasOwn(files, path)) {
@@ -379,11 +597,13 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
 
     if (path === '/' || path === '/api/shell') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'the shell is read with GET');
-      const l = await look();
-      const view = await shellView(o.shell, o.apps);
-      if (o.edit) {
+      const l = await look(w);
+      const view = await shellView(w.shell, w.apps);
+      // a user's own desktop says whose it is, and what its empty state says to them
+      if (guard) Object.assign(view, { desk: { for: guard.viewer ? 'viewing' : 'user', name: guard.name, empty: userDeskEmpty(((view.available ?? []) as unknown[]).length), ...(guard.viewer ? { viewing: { until: guard.viewer.until, stop: VIEW_STOP_COMMAND, text: `You are looking at the desktop of ${guard.name} as they see it. Nothing can be changed from here, and it is written down that you looked.` } } : {}) } });
+      if (w.edit) {
         // an app's nav and app menu are drawn as they were edited: the asset changes saved on axHub, applied here
-        const edit = await o.edit.views((view.workspace as { windows: Array<{ app: string; pinned?: boolean; maximized?: boolean }> }).windows);
+        const edit = await w.edit.views((view.workspace as { windows: Array<{ app: string; pinned?: boolean; maximized?: boolean }> }).windows);
         const views = { ...((view.appViews ?? {}) as Record<string, { nav: unknown; menu: unknown; page?: { plugin: string } }>) };
         for (const [app, e] of Object.entries(edit.apps)) {
           if (!views[app]) continue;
@@ -396,16 +616,16 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         Object.assign(view, { edit, ...(view.appViews ? { appViews: views } : {}) });
       }
       // the selection matrix: each open app's Changes button and, where it is showing, every logged tweak with its checkbox
-      if (o.land) Object.assign(view, { landing: await o.land.views((view.workspace as { windows: Array<{ app: string }> }).windows) });
+      if (w.land) Object.assign(view, { landing: await w.land.views((view.workspace as { windows: Array<{ app: string }> }).windows) });
       // the skin preview: the dock's Skins button, the skin in force and, while it is open, the skin tried on
-      if (o.skins) Object.assign(view, { skins: await o.skins.view() });
-      if (!o.settings) return answer(200, { ...view, ...(l ? { look: lookSummary(l) } : {}) });
-      const own = await appLooks();
+      if (w.skins) Object.assign(view, { skins: await w.skins.view() });
+      if (!w.settings) return answer(200, { ...view, ...(l ? { look: lookSummary(l) } : {}) });
+      const own = await appLooks(w);
       return answer(200, {
         ...view,
-        appSettings: await o.settings.views((view.workspace as { windows: Array<{ app: string }> }).windows),
+        appSettings: await w.settings.views((view.workspace as { windows: Array<{ app: string }> }).windows),
         // (the skin preview is drawn on the desktop too: while it shows, the place is closed)
-        ...(o.settings.place ? { settingsPlace: await o.settings.place({ covered: Boolean((view as { skins?: { screen?: unknown } }).skins?.screen) }) } : {}),
+        ...(w.settings.place ? { settingsPlace: await w.settings.place({ covered: Boolean((view as { skins?: { screen?: unknown } }).skins?.screen) }) } : {}),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
         ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),
@@ -415,16 +635,23 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     if (path === '/api/shell/run' || path === '/api/shell/voice') {
       if (method !== 'POST') return refuse(405, 'invalid', 'commands are run with POST');
       if (!sameOrigin(req)) return refuse(403, 'not_allowed', 'A command is taken only from this site itself.');
+      // the owner looking at somebody's desktop changes nothing on it, by a press or by voice
+      if (guard?.viewer) return refuse(403, VIEW_ONLY_CODE, `You are looking at the desktop of ${guard.name}. Nothing can be changed from here: stop looking to go back to your own.`);
       const body = bodyOf(req);
       if (!body) return refuse(400, 'invalid', 'The body must be a JSON object (64 KB at most).');
       if (path === '/api/shell/voice') {
         if (typeof body.text !== 'string' || !body.text.trim()) return refuse(400, 'invalid', 'Say something: { "text": "…" }.');
-        const r = await o.shell.voice(body.text);
+        // what a user says that means one of the owner's tools is refused, whatever their own shell would make of it
+        const no = guard ? ownerVoiceRefusal(guard.sides, body.text) : null;
+        if (no) return notAllowed(undefined, no);
+        const r = await w.shell.voice(body.text);
         return answer(statusOf(r), r);
       }
       if (typeof body.command !== 'string' || !body.command) return refuse(400, 'invalid', 'Name the command: { "command": "…", "args": {…} }.');
       const args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? (body.args as Record<string, unknown>) : {};
-      const r = await o.shell.run(body.command, args);
+      const no = guard ? ownerRefusal(guard.sides, body.command, args) : null;
+      if (no) return notAllowed(body.command, no);
+      const r = await w.shell.run(body.command, args);
       return answer(statusOf(r), r);
     }
 

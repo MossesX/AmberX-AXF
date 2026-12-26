@@ -49,7 +49,7 @@ case "$1" in
         case "$sql" in *"SELECT coalesce"*) [ -f "$FAKE/asked.$db" ] && cat "$FAKE/asked.$db"; exit 0 ;; esac
         case "$sql" in *"UPDATE amberx_rows"*) [ -f "$FAKE/asked.$db" ] && rm -f "$FAKE/asked.$db"; exit 0 ;; esac
         exit 0 ;;
-      *createHmac*) echo "200 401 403"; exit 0 ;;
+      *createHmac*) echo "200 401 403 page"; exit 0 ;;
       *api/health*) exit 0 ;;
     esac; exit 0 ;;
   inspect)
@@ -108,7 +108,9 @@ for a in "[create]" "[--name]" "[devconsole-sandbox]" "[--read-only]" "[traefik.
   "[traefik.http.routers.devconsole-sandbox.middlewares=devconsole-sandbox-strip,devconsole-sandbox-wall]" "[$E]"; do
   called "$a" || fail "docker create: missing $a"
 done
-ok "container: devconsole-sandbox at sandbox.amberxai.com, its own router, behind the wall, read-only"
+# the sandbox shows what is not merged yet: only hub admins get past its wall (amberx-accounts@1 lets users reach the live one only)
+grep -q 'user_paths' "$T/calls.log" && fail "the sandbox's wall lets signed-in hub users through"
+ok "container: devconsole-sandbox at sandbox.amberxai.com, its own router, behind the wall (hub admins only), read-only"
 grep -q "CREATE ROLE amberx_sandbox LOGIN" "$T/fake/sql.postgres" && grep -q "CREATE DATABASE amberx_sandbox OWNER amberx_sandbox" "$T/fake/sql.postgres" || fail "the sandbox's database SQL"
 grep -Eq '^AMBERX_DATABASE_URL=postgresql://amberx_sandbox:[0-9a-f]{48}@axf-data-db:5432/amberx_sandbox$' "$E" || fail "the sandbox env file has no database of its own"
 grep -qx 'AMBERX_SANDBOX=1' "$E" && grep -qx 'AMBERX_DOMAIN=sandbox.amberxai.com' "$E" && grep -qxF "AMBERX_WALL_SECRET=$HUB_SECRET" "$E" || fail "sandbox env lines"

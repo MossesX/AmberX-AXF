@@ -256,3 +256,11 @@
   .amberx-winbtns .fx-iconbtn { width: var(--amberx-tap); height: var(--amberx-tap); }
   .amberx-winbtns .fx-icon { width: 50%; height: 50%; }
 }
+
+/* The mark on somebody's desktop while the owner looks at it as they see it (amberx-people@1): one line over
+   everything, so it is in sight on a phone too, where a window fills the screen. The icons start under it. */
+.amberx-viewing { position: fixed; z-index: 80; inset-block-start: calc(var(--fx-safe-top) + var(--fx-dens-gap-lg)); inset-inline: var(--fx-dens-gap-xl); margin-inline: auto; max-width: var(--fx-dialog-w); display: flex; align-items: center; justify-content: space-between; gap: var(--fx-dens-gap-xl); padding: var(--fx-dens-gap-lg) var(--fx-dens-gap-xl); background: var(--fx-surface); color: var(--fx-text); border: var(--fx-border-w) solid var(--fx-warning); border-radius: var(--fx-radius-md); box-shadow: var(--fx-shadow-lg); }
+.amberx-viewing__text { margin: 0; }
+.amberx-viewing > .fx-btn { flex: none; }
+.amberx-screen:has(> .amberx-viewing) { padding-block-start: calc(var(--fx-size-button-height) * 2.5); }
+@media (pointer: coarse) { .amberx-viewing .fx-btn { min-height: calc(var(--fx-size-button-height) * 1.7); } }

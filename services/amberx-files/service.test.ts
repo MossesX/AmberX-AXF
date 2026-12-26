@@ -71,6 +71,36 @@ async function main() {
   check('a place outside the volume is refused', await codeOf(() => volume.size(['..', 'etc', 'passwd'])) === 'threw' && await codeOf(() => volume.size(['areas/../../etc'])) === 'threw' && await codeOf(() => volume.append(['a\u0000b'], 0, Buffer.from('x'), 10)) === 'threw' && await codeOf(() => volume.remove([])) === 'threw' && await codeOf(() => volume.list(['.'])) === 'threw');
   check('health needs no access; everything else does', (await fetch(`${base}/health`)).status === 200 && (await fetch(`${base}/v1/admin/space`)).status === 401);
 
+  /* ---------------- a user's files on the real disk: a place of their own ---------------- */
+  {
+    const U1 = 'c0ffee00-0000-4000-8000-000000000001';
+    const U2 = 'c0ffee00-0000-4000-8000-000000000002';
+    const mine = await files.of(B).put({ name: 'console.jpg', bytes: photo });
+    const one = await db.for(U1).files.read(B, 'filesAll', []);
+    const asU1 = createAmberxFiles({ db: db.for(U1), service: httpTransport(base), secret: SECRET });
+    const asU2 = createAmberxFiles({ db: db.for(U2), service: httpTransport(base), secret: SECRET });
+    const f1 = await asU1.of(B).put({ name: 'one.jpg', type: 'image/jpeg', bytes: photo });
+    const at1 = join(root, 'areas', areaOf(B), `u-${U1}`, f1.id);
+    check('a user\'s file is on the disk under the owner, the user and the id, with its small versions; the console\'s is straight under the owner', one.length === 0 && sha(readFileSync(join(at1, 'orig'))) === sha(photo) && readdirSync(at1).sort().join() === 'large,orig,small' && existsSync(join(root, 'areas', areaOf(B), mine.id, 'orig')) && readdirSync(join(root, 'areas', areaOf(B))).sort().join() === [mine.id, `u-${U1}`].sort().join());
+    const link = await asU1.of(B).link(f1.id);
+    const over = (token: string, id = f1.id, q = '') => fetch(`${base}${servicePath('files', B, id)}${q}`, { headers: { authorization: `Bearer ${token}` } });
+    check('over HTTP the user\'s link opens the file and its small version', (await over(link.token)).status === 200 && (await over((await asU1.of(B).preview(f1.id))!.token, f1.id, '?v=small')).headers.get('content-type') === 'image/jpeg');
+    const u2 = await signAccess(SECRET, { o: B, u: U2, f: f1.id, a: 'get', x: now() + 60 });
+    const con = await signAccess(SECRET, { o: B, u: 'console', f: f1.id, a: 'get', x: now() + 60 });
+    const none = await signAccess(SECRET, { o: B, f: f1.id, a: 'get', x: now() + 60 });
+    check('another user, the console, or nobody with that id gets nothing', (await over(u2)).status === 404 && (await over(con)).status === 404 && (await over(none)).status === 401 && (await over(u2, f1.id, '?v=small')).status === 404);
+    check('the user\'s link opens no other file, and a path cannot name a user\'s place', (await over(link.token, mine.id)).status === 403 && (await fetch(`${base}/v1/files/${encodeURIComponent(B)}/u-${U1}/${f1.id}`, { headers: { authorization: `Bearer ${con}` } })).status >= 400 && (await fetch(`${base}/v1/files/${encodeURIComponent(B)}/${encodeURIComponent(`u-${U1}/${f1.id}`)}`, { headers: { authorization: `Bearer ${con}` } })).status === 400);
+    check('another user finds no such file in the store either', await asU2.of(B).get(f1.id) === null && await codeOf(() => asU2.of(B).link(f1.id)) === 'not_found' && (await asU2.of(B).list()).length === 0);
+    check('the room is counted by user', (await asU1.mine()).total === photo.length && (await asU2.mine()).total === 0 && (await files.admin.users()).map((u) => `${u.user}:${u.total}`).join() === `${U1}:${photo.length},console:${photo.length}`);
+    check('the list of bytes with no record sees each user\'s place', JSON.stringify(await files.admin.orphans()) === '{"orphans":[],"missing":[]}');
+    await asU1.of(B).delete(f1.id);
+    await asU1.of(B).purge(f1.id);
+    await files.of(B).delete(mine.id);
+    await files.of(B).purge(mine.id);
+    check('removed for good, the user\'s bytes are gone from the disk', !existsSync(at1) && !existsSync(join(root, 'areas', areaOf(B), mine.id)));
+    rmSync(join(root, 'areas', areaOf(B)), { recursive: true, force: true });
+  }
+
   /* ---------------- a photo: stored as sent, made small once ---------------- */
   const p = await a.put({ name: '../../IMG 0001.jpg', type: 'image/jpeg', bytes: photo, by: 'brett' });
   const dir = join(root, 'areas', areaOf(A), p.id);
@@ -82,7 +112,7 @@ async function main() {
   const large = probe(join(dir, 'large'));
   check('the small versions are JPEGs within their sides, in proportion', small.codec_name === 'mjpeg' && small.width === 320 && small.height === 240 && large.width === 1600 && large.height === 1200, { small, large });
   const made = statSync(join(dir, 'small')).mtimeMs;
-  const again = await service.handle({ method: 'POST', path: servicePath('files', A, p.id, 'finish'), token: await signAccess(SECRET, { o: A, f: p.id, a: 'put', x: now() + 60, n: photo.length }), json: { name: 'x.jpg' } });
+  const again = await service.handle({ method: 'POST', path: servicePath('files', A, p.id, 'finish'), token: await signAccess(SECRET, { o: A, u: 'console', f: p.id, a: 'put', x: now() + 60, n: photo.length }), json: { name: 'x.jpg' } });
   check('they are made once and kept', again.status === 200 && statSync(join(dir, 'small')).mtimeMs === made && again.json.versions.join() === 'small,large');
   check('the original is never changed', sha(readFileSync(join(dir, 'orig'))) === sha(photo));
   const link = await a.preview(p.id, 'small');

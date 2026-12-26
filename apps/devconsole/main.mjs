@@ -58,10 +58,17 @@ const AWAY = Object.freeze({ ok: false, code: 'failed', away: true, message: 'Th
  * answer is `AWAY`. A phone does all three, and a tab of the Android console app has no reload button to get out of
  * a page that stopped there.
  */
+/**
+ * The owner looking at somebody's desktop as they see it (amberx-people@1): the page was opened with a pass
+ * (`/?as=<pass>`), and everything it asks the host carries it. The host answers from that person's desktop, read only.
+ */
+const VIEW_PASS = (() => { try { const pass = new URLSearchParams(window.location?.search ?? '').get('as') ?? ''; return /^[A-Za-z0-9_-]{24,96}$/.test(pass) ? pass : ''; } catch { return ''; } })();
+const viaPass = (path) => (VIEW_PASS ? `${path}${path.includes('?') ? '&' : '?'}as=${VIEW_PASS}` : path);
+
 async function ask(path, body) {
   let res;
   try {
-    res = await fetch(path, {
+    res = await fetch(viaPass(path), {
       method: body ? 'POST' : 'GET',
       headers: body ? { 'content-type': 'application/json', accept: 'application/json' } : { accept: 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
@@ -112,7 +119,7 @@ let lookKey = null;
 let lookTurn = 0;
 function refreshLook(key) {
   if (typeof key !== 'string') return;
-  if (lookKey !== null && key !== lookKey) $('amberx-look').setAttribute('href', `look.css?turn=${++lookTurn}`);
+  if (lookKey !== null && key !== lookKey) $('amberx-look').setAttribute('href', viaPass(`look.css?turn=${++lookTurn}`));
   lookKey = key;
 }
 dark.addEventListener('change', stamp);
@@ -215,6 +222,9 @@ async function run(command, args = {}, quiet = false, say = false, after = null)
       toast(r.undo ? r.said.replace(/ Say "undo[^"]*" to [a-z ]+\.$/, '') : r.said, 'success', undo ? { label: r.undo.label ?? 'Undo', title: 'Take this change back', command: undo, address: `view:${command.split('.')[0]}/button:toast-undo`, press: () => { void run(undo, r.undo.args ?? {}, false, true); } } : null);
     }
     // an answer that hands over words to copy (`copy`) puts them on the clipboard: the press was the person's own
+    // an answer that hands over a file (`file`, `name`) is saved by the browser; one that names a page (`openUrl`) opens it
+    if (r.ok && r.file && typeof r.file === 'object' && typeof r.name === 'string' && !quiet) downloadFile(r);
+    if (r.ok && typeof r.openUrl === 'string' && r.openUrl && !quiet) openAnswered(r.openUrl);
     if (r.ok && typeof r.copy === 'string' && r.copy) { try { await navigator.clipboard.writeText(r.copy); } catch { toast('This browser did not let the page copy that. The words are in the answer.', 'warning'); } }
     // what the press itself wants done once the shell took it (the words typed into a form are let go)
     if (r.ok && after) { try { after(r); } catch { /* the press's own trouble */ } }
@@ -744,8 +754,9 @@ function drawIcons(view, commands) {
   const install = commands.get('amberx.app.install');
   const offers = view.available ?? [];
   if (!tiles.length && !offers.length) {
-    const said = hidden.length ? 'Every app is hidden from the desktop.' : 'No apps are installed yet. Apps and plugins show up here when they plug into the shell.';
-    return [el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, said))))];
+    // a user's own desktop (amberx-users@1) says what is theirs and where apps come from, in the host's words
+    const said = hidden.length ? 'Every app is hidden from the desktop.' : view.desk?.empty || 'No apps are installed yet. Apps and plugins show up here when they plug into the shell.';
+    return [el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', { role: 'status', 'data-axf-target': 'view:amberx-desktop/part:empty' }, said))))];
   }
   // one even grid: the installed apps, then the ones on offer (each list lays its tiles straight into the grid)
   const apps = el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps' });
@@ -1348,14 +1359,33 @@ function pickFile(action) {
 async function saveFile(action) {
   const r = await ask('api/shell/run', { command: action.command, args: action.args ?? {} });
   if (!r.ok || !r.file) { toast(r.away ? 'The shell did not answer, so nothing was exported. Try it again in a moment.' : r.message || 'That could not be exported.'); return; }
-  const name = typeof r.name === 'string' && r.name ? r.name : 'export.json';
+  toast(`${r.said ?? 'Exported.'} Saved as ${downloadFile(r)}.`, 'success');
+}
+/** Hand the file a command answered (`file`, `name`) to the browser as a download; answers the name it was saved under. */
+function downloadFile(r) {
+  const name = typeof r.name === 'string' && /^[A-Za-z0-9][A-Za-z0-9._ -]{0,119}$/.test(r.name) ? r.name : 'export.json';
   const url = URL.createObjectURL(new Blob([`${JSON.stringify(r.file, null, 2)}\n`], { type: 'application/json' }));
   const a = el('a', '', { href: url, download: name, hidden: '' });
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
-  toast(`${r.said ?? 'Exported.'} Saved as ${name}.`, 'success');
+  return name;
+}
+/**
+ * Open an address a command answered (`openUrl`) in a new tab: a path of this console (somebody's desktop as they see
+ * it), or an https page of the same family of sites as this one (axHub's own users page). Anything else is not opened.
+ */
+function openAnswered(address) {
+  let u = null;
+  try { u = new URL(address, window.location.origin); } catch { return false; }
+  const family = (h) => h.split('.').slice(-2).join('.');
+  if (u.protocol !== 'https:' && u.origin !== window.location.origin) return false;
+  if (u.origin !== window.location.origin && family(u.hostname) !== family(window.location.hostname)) return false;
+  const w = window.open(u.href, '_blank', 'noopener');
+  // a browser that holds a new tab back still gets there: the way is said, with a press of the person's own
+  if (!w) toast('This browser held the new tab back.', 'warning', { label: 'Open it', title: u.href, command: '', address: 'view:amberx-desktop/link:open-answered', press: () => { window.open(u.href, '_blank', 'noopener'); } });
+  return true;
 }
 
 /** Long lists of the opened item that were unfolded ("Show all"), until the page goes (not data). */
@@ -3164,6 +3194,7 @@ function paintView() {
     retry.addEventListener('click', () => { retry.disabled = true; void draw(); });
     const block = view.away ? stateBlock('away', navigator.onLine === false ? 'You are offline' : 'The shell did not answer', `${navigator.onLine === false ? 'This device has no connection.' : 'It may be restarting.'} It is asked again by itself, and the desktop comes back as soon as it answers.`, [retry])
       : view.code === 'not_signed_in' ? stateBlock('denied', 'You are signed out', 'Your sign-in on axHub has ended. Sign in again and the desktop comes back as you left it: nothing was lost.', [reload('Sign in on axHub')])
+        : view.code === 'view_ended' ? stateBlock('away', 'This look has ended', 'Looking at somebody\'s desktop ends by itself after half an hour, or when you stop it. Nothing was changed on it.', [reload('Back to my desktop')])
         : view.code === 'not_allowed' ? stateBlock('denied', 'Not allowed', `${view.message || 'This account may not use the AmberX shell.'} Sign in on axHub as an admin, then load this page again.`, [reload('Load the page again')])
           : stateBlock('error', 'The desktop could not be shown', `${view.message || 'The shell did not answer.'} Load the page again; if it stays like this, it needs a fix.`, [reload('Load the page again')]);
     area.replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, block))));
@@ -3180,7 +3211,7 @@ function paintView() {
   skinOverlay = null;
   skinBack = null;
   pageOverlays = [];
-  area.replaceChildren(...(view.settingsPlace?.screen ? drawPlace(view.settingsPlace.screen, commands) : view.skins?.screen ? drawSkins(view.skins.screen, commands) : icons));
+  area.replaceChildren(...viewingNote(view), ...(view.settingsPlace?.screen ? drawPlace(view.settingsPlace.screen, commands) : view.skins?.screen ? drawSkins(view.skins.screen, commands) : icons));
   $('amberx-dock').replaceChildren(...drawDock(view, commands));
   // the app on top is in sight in the dock, however many are open
   $('amberx-dock').querySelector('.is-top')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -3196,6 +3227,25 @@ function paintView() {
   fit(view, commands);
   syncAddress(view);
   schedulePageRefresh(view);
+}
+
+/**
+ * The mark on somebody's desktop while the owner looks at it as they see it: whose it is, that nothing can be changed,
+ * and the press that goes back. It is the owner's own command (the one press that works while looking).
+ */
+function viewingNote(view) {
+  const v = view.desk?.for === 'viewing' ? view.desk.viewing : null;
+  if (!v) return [];
+  const stop = el('button', 'fx-btn fx-btn--primary', { type: 'button', 'data-axf-target': 'view:amberx-desktop/button:stop-viewing', 'data-axf-command': v.stop, title: 'Go back to your own desktop' }, words('Stop viewing'));
+  stop.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    stop.disabled = true;
+    await ask('api/shell/run', { command: v.stop, args: {} });
+    window.location.assign('./');
+  });
+  // axf-asset: banner:amberx.viewing-as
+  return [el('div', 'amberx-viewing', { role: 'status', title: v.text, 'data-axf-target': 'view:amberx-desktop/part:viewing', 'data-axf-asset': 'banner:amberx.viewing-as' },
+    el('p', 'fx-text amberx-viewing__text', {}, el('strong', 'fx-text--strong', {}, `Viewing as ${view.desk.name}`), ' Nothing can be changed here.'), stop)];
 }
 
 /** Before the shell's first answer: grey shapes where the desktop's icons will be, so the page is never blank. */

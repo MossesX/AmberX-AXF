@@ -6,7 +6,8 @@
  * Fails when:
  *   - the wall signature here and the fixture every port shares (`framework/spec/fixtures/wall-signature.json`) differ
  *   - anyone but a hub admin signed in on axHub gets past /api/health (no session, headers a client made up, a stale
- *     or foreign-host signature, a signed-in non-admin, the wall switched off)
+ *     or foreign-host signature, the wall switched off), or a signed-in user gets anything but "not ready"
+ *     (`accounts.test.ts` holds the rest of who is who)
  *   - a command sent from another site is run
  *   - the desktop, the commands and the engines are not what the shell itself says, or a command or spoken phrase
  *     does not reach the shell
@@ -123,7 +124,7 @@ async function main() {
   check('a role changed after signing is refused', (await call('GET', '/api/shell', { ...session('conrad', 'user', ''), 'x-auth-role': 'admin' })).status === 401);
   check('a token-style caller (not a session) is refused', (await call('GET', '/api/shell', { ...session(), 'x-auth-via': 'token' })).status === 401);
   const user = await call('GET', '/api/shell', session('conrad', 'user', 'console.themes'));
-  check('a signed-in non-admin is refused', user.status === 403 && user.data.code === 'not_allowed');
+  check('a signed-in user is told AmberX is not ready for them, and gets nothing', user.status === 403 && user.data.code === 'not_ready' && Object.keys(user.data).sort().join() === '$axf,code,message,ok');
   envNow = { ...envNow, [HOST_ENV.trust]: '0' };
   check('wall switched off: nobody gets in', (await call('GET', '/api/shell', session())).status === 401);
   envNow = { ...envNow, [HOST_ENV.trust]: '1', [HOST_ENV.secret]: 'short' };
@@ -192,7 +193,8 @@ async function main() {
   check('/page-errors.mjs is what the script imports to log the page\'s errors', errorsFile.status === 200 && /^text\/javascript/.test(errorsFile.headers['content-type']) && errorsFile.body === read('apps/devconsole/page-errors.mjs') && read('apps/devconsole/main.mjs').includes("from './page-errors.mjs'"));
   for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/axf.css', '/look.css', '/desktop.css']) {
     check(`signed out: ${path} is refused`, (await get(path, { host: HOST_DOMAIN })).status === 401);
-    check(`a non-admin does not get ${path}`, (await get(path, session('conrad', 'user', ''))).status === 403);
+    // a user's "not ready" page is drawn with the framework's stylesheet and the starter look: those two and nothing else
+    check(`a user does not get ${path}`, (await get(path, session('conrad', 'user', ''))).status === (path === '/axf.css' || path === '/look.css' ? 200 : 403));
     check(`${path} is only read`, (await pageHost.handle({ method: 'POST', url: path, headers: session(), body: '{}' } as HostRequest)).status === 405);
   }
   const html = read('apps/devconsole/index.html');

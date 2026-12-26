@@ -47,6 +47,7 @@ import {
 let failed = 0;
 let passed = 0;
 function check(name: string, ok: unknown, detail = '') {
+  if (process.env.WALLS_TRACE) console.error(`. ${name.slice(0, 90)}`);
   if (ok) { passed++; return; }
   failed++;
   console.error(`FAIL ${name}${detail ? `\n     ${detail}` : ''}`);
@@ -232,10 +233,10 @@ async function main() {
       // exactly what a host of the first version sends, as the login, with no role
       for (const ddl of V1_TABLES.slice(0, 4)) await old.query(ddl.replace('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS'));
       const oldRows = (await old.query('SELECT owner, tbl, id, data FROM amberx_rows ORDER BY owner, tbl, id')).rows;
-      await old.query(AMBERX_SQL.settingSet, ['plugins/ok', 'c', '3']);
+      await old.query(AMBERX_SQL.settingSet.replace('(user_id, owner, key)', '(owner, key)'), ['plugins/ok', 'c', '3']);
       const oldSettings = (await old.query(AMBERX_SQL.settingsAll, ['plugins/ok'])).rows;
       await old.end();
-      check('the walls can be taken down again: every row back in the three shared tables, the first version runs, no schema and no role left', same(down, { amberx_settings: 3, amberx_rows: 2, amberx_docs: 0 }) && same(oldRows, [{ owner: 'apps/notes', tbl: 't', id: 'r1', data: {} }, { owner: 'plugins/new', tbl: 'made', id: 'after', data: { walls: true } }]) && same(oldSettings, [{ key: 'a', value: 1 }, { key: 'b', value: 2 }, { key: 'c', value: 3 }]) && same(await schemas(bad), []) && rolesBefore === 3 && (await root.query("SELECT count(*)::int AS n FROM pg_roles WHERE rolname LIKE 'axr\\_' || (SELECT oid FROM pg_database WHERE datname = $1) || '\\_%'", [bad.name])).rows[0].n === 0, JSON.stringify({ down, oldRows, oldSettings, rolesBefore }));
+      check('the walls can be taken down again: every row back in the three shared tables, the first version runs, no schema and no role left', same(down, { amberx_settings: 3, amberx_rows: 2, amberx_docs: 0, otherUsers: 0 }) && same(oldRows, [{ owner: 'apps/notes', tbl: 't', id: 'r1', data: {} }, { owner: 'plugins/new', tbl: 'made', id: 'after', data: { walls: true } }]) && same(oldSettings, [{ key: 'a', value: 1 }, { key: 'b', value: 2 }, { key: 'c', value: 3 }]) && same(await schemas(bad), []) && rolesBefore === 3 && (await root.query("SELECT count(*)::int AS n FROM pg_roles WHERE rolname LIKE 'axr\\_' || (SELECT oid FROM pg_database WHERE datname = $1) || '\\_%'", [bad.name])).rows[0].n === 0, JSON.stringify({ down, oldRows, oldSettings, rolesBefore }));
       check('a host of this version refuses a database whose walls are down', await codeOf(() => createAmberxDb({ sql: bad.sql }).migrate()) === 'failed');
       await bad.bootstrap();
       const up = createAmberxDb({ sql: bad.sql });
@@ -259,15 +260,15 @@ async function main() {
     check('an app asked for its plugin\'s data: refused by Postgres', await raw(A, PA) === DENIED);
     check('nobody reaches the shell\'s schema, and the shell reaches nobody\'s', await raw(A, 'plugins/amberx-shell', DB_TABLES.docs) === DENIED && await raw('plugins/amberx-shell', A) === DENIED);
     check('writes across are refused the same way', await codeOf(() => db.run(A, `INSERT INTO "${ownerSchema(B)}".amberx_rows (owner, tbl, id, data) VALUES ($1, 't', 'x', '{}')`, [B])) === DENIED && await codeOf(() => db.run(A, `DELETE FROM "${ownerSchema(B)}".amberx_rows`)) === DENIED && await codeOf(() => db.run(A, `UPDATE "${ownerSchema(B)}".amberx_settings SET value = '1'`)) === DENIED);
-    check('the installer\'s list, the backups and public are closed to every owner', await codeOf(() => db.run(A, `SELECT * FROM ${DB_ADMIN.schema}.owners`)) === DENIED && await codeOf(() => db.run(A, `SELECT * FROM ${DB_ADMIN.schema}.backups`)) === DENIED && await codeOf(() => db.run(A, `SELECT * FROM ${DB_ADMIN.backup}.amberx_rows`)) === DENIED && await codeOf(() => db.run(A, 'SELECT * FROM public.amberx_rows')) === DENIED && await codeOf(() => db.run(A, `SELECT ${DB_ADMIN.schema}.uninstall($1)`, [B])) === DENIED && await codeOf(() => db.run(A, `SELECT * FROM ${DB_ADMIN.schema}.install($1)`, ['apps/mine'])) === DENIED);
+    check('the installer\'s list, the backups and public are closed to every owner', await codeOf(() => db.run(A, `SELECT * FROM ${DB_ADMIN.schema}.owners`)) === DENIED && await codeOf(() => db.run(A, `SELECT * FROM ${DB_ADMIN.schema}.backups`)) === DENIED && await codeOf(() => db.run(A, `SELECT * FROM ${DB_ADMIN.backup}.amberx_rows`)) === DENIED && await codeOf(() => db.run(A, 'SELECT * FROM public.amberx_rows')) === DENIED && await codeOf(() => db.run(A, `SELECT ${DB_ADMIN.schema}.uninstall($1, 'console')`, [B])) === DENIED && await codeOf(() => db.run(A, `SELECT * FROM ${DB_ADMIN.schema}.install($1)`, ['apps/mine'])) === DENIED);
     check('each schema\'s own function belongs to its role, runs as it, and is closed to every other owner', await (async () => {
       const fn = (await live.rows("SELECT pg_get_userbyid(p.proowner) AS owner, p.prosecdef AS definer, p.proconfig::text AS config, coalesce(p.proacl::text, '') AS acl FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = $1 AND p.proname = 'amberx_do'", [ownerSchema(B)]))[0];
-      const args = "('rowsOf', $1)";
+      const args = "('rowsOf', 'console', $1)";
       return fn.owner === await roleOf(live, B) && fn.definer === true && /search_path=pg_catalog/.test(fn.config) && !/(^|[{,])=X/.test(fn.acl)
         && (await codeOf(() => db.run(A, `SELECT * FROM "${ownerSchema(B)}".amberx_do${args}`, [B]))) === DENIED
         && (await codeOf(() => db.run(PA, `SELECT * FROM "${ownerSchema(A)}".amberx_do${args}`, [A]))) === DENIED
-        && (await codeOf(() => live.pool.query(`SELECT * FROM "${ownerSchema(B)}".amberx_do('rowPut', $1, 't', 'x', '{}')`, [A]))) === 'threw:23514'
-        && (await codeOf(() => live.pool.query(`SELECT * FROM "${ownerSchema(B)}".amberx_do('dropEverything')`))) === 'threw:22023';
+        && (await codeOf(() => live.pool.query(`SELECT * FROM "${ownerSchema(B)}".amberx_do('rowPut', 'console', $1, 't', 'x', '{}')`, [A]))) === 'threw:23514'
+        && (await codeOf(() => live.pool.query(`SELECT * FROM "${ownerSchema(B)}".amberx_do('dropEverything', 'console')`))) === 'threw:22023';
     })());
     check('an owner reads and writes its own with the same raw SQL', same(await db.run(B, 'SELECT id, data FROM amberx_rows WHERE tbl = $1', ['messages']), [{ id: 'm1', data: { text: 'for chat only' } }]) && same(await db.run(B, `SELECT count(*)::int AS n FROM "${ownerSchema(B)}".amberx_rows`), [{ n: 1 }]));
     check('a row cannot be put under another owner\'s name, even in one\'s own schema', await codeOf(() => db.run(A, 'INSERT INTO amberx_rows (owner, tbl, id, data) VALUES ($1, $2, $3, $4::jsonb)', [B, 't', 'x', '{}'])) === 'failed:23514');
@@ -313,7 +314,7 @@ async function main() {
       // what an owner could try from inside its own transaction, sent the way the layer opens one
       const c = await live.pool.connect();
       const roleA = await roleOf(live, A); const roleB = await roleOf(live, B);
-      const inside = async (text: string) => { await c.query(wallOpen(ownerSchema(A), roleA)); try { await c.query(text); return 'ok'; } catch (e) { return String((e as any).code); } finally { await c.query('ROLLBACK'); } };
+      const inside = async (text: string) => { await c.query(wallOpen(ownerSchema(A), roleA, 'console')); try { await c.query(text); return 'ok'; } catch (e) { return String((e as any).code); } finally { await c.query('ROLLBACK'); } };
       check('swapping to another owner\'s role from inside a statement is refused by Postgres', await inside(`SELECT set_config('role', '${roleB}', true)`) === '42501' && await inside(`DO $$ BEGIN SET LOCAL ROLE "${roleB}"; END $$`) === '42501' && await inside(`CREATE FUNCTION hop() RETURNS void LANGUAGE sql AS 'SET LOCAL ROLE "${roleB}"'`) === '42501' && await inside(`CREATE FUNCTION hop() RETURNS void LANGUAGE plpgsql AS 'BEGIN END'`) === '42501');
       check('an owner cannot drop or rewrite the tables it was given, or its change log', await inside('DROP TABLE amberx_rows') === '42501' && await inside('ALTER TABLE amberx_settings DROP CONSTRAINT amberx_settings_owner_check') === '42501' && await inside("UPDATE amberx_changes SET by = 'someone-else'") === '42501' && await inside('DELETE FROM amberx_changes') === '42501' && await inside('TRUNCATE amberx_changes') === '42501');
       c.release();
@@ -367,7 +368,7 @@ async function main() {
     const again = await db.install(B, { migrations });
     const third = await db.install(B, { migrations });
     const shape = await live.rows("SELECT (SELECT string_agg(column_name || ':' || data_type, ',' ORDER BY ordinal_position) FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'messages') AS cols, (SELECT count(*)::int FROM pg_indexes WHERE schemaname = $1 AND tablename = 'messages') AS idx, (SELECT pg_get_userbyid(c.relowner) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relname = 'messages') AS owner", [ownerSchema(B)]);
-    check('declared tables, columns and indexes are made in the owner\'s own schema, under its own role, once', same(made.applied, [1]) && made.schema === ownerSchema(B) && same(again.applied, [2]) && same(third.applied, []) && shape[0].cols === 'id:text,room:text,body:jsonb,sent_at:timestamp with time zone,pinned:boolean' && shape[0].idx === 3 && shape[0].owner === await roleOf(live, B), JSON.stringify(shape[0]));
+    check('declared tables, columns and indexes are made in the owner\'s own schema, under its own role, once', same(made.applied, [1]) && made.schema === ownerSchema(B) && same(again.applied, [2]) && same(third.applied, []) && shape[0].cols === 'id:text,room:text,body:jsonb,sent_at:timestamp with time zone,user_id:text,pinned:boolean' && shape[0].idx === 3 && shape[0].owner === await roleOf(live, B), JSON.stringify(shape[0]));
     check('the owner reads and writes them; the row made before the second migration is still there', same(await db.run(B, 'SELECT id, room, body, pinned FROM messages ORDER BY id'), [{ id: 'm1', room: 'general', body: { text: 'hi' }, pinned: false }]));
     check('nobody else does: refused by Postgres', await codeOf(() => db.run(A, `SELECT * FROM "${ownerSchema(B)}".messages`)) === DENIED && await codeOf(() => db.run(PA, `INSERT INTO "${ownerSchema(B)}".messages (id, room, body) VALUES ('x', 'y', '{}')`)) === DENIED);
     check('a migration that fails half way makes nothing and is not counted', await codeOf(() => db.install(PB, { migrations: [{ version: 1, tables: [{ name: 'laps', columns: [{ name: 'id', type: 'text' }] }], indexes: [{ table: 'laps', columns: ['nope'] }] }] })) === 'failed:42703' && (await live.rows("SELECT count(*)::int AS n FROM pg_tables WHERE schemaname = $1 AND tablename = 'laps'", [ownerSchema(PB)]))[0].n === 0 && same(await db.run(PB, 'SELECT version FROM amberx_migrations'), []));
@@ -452,7 +453,7 @@ async function main() {
     await live.admin.query("INSERT INTO amberx_rows (owner, tbl, id, data) VALUES ('plugins/made-by-admin', 'reviews', 'v1', '{\"by\":\"admin\"}')");
     check('an owner an admin made behind this process is found, with its own schema', same(await db.table('plugins/made-by-admin', 'reviews').get('v1'), { by: 'admin' }) && (await schemas(live)).includes('ax_plugins$made_by_admin'));
     await db.table('plugins/dropped-by-admin', 't').put('a', { n: 1 });
-    await live.admin.query(`SELECT ${DB_ADMIN.schema}.uninstall('plugins/dropped-by-admin')`);
+    await live.admin.query(`SELECT ${DB_ADMIN.schema}.uninstall('plugins/dropped-by-admin', 'console')`);
     check('a schema an admin removed behind this process simply has nothing, and the next save makes it again', (await db.table('plugins/dropped-by-admin', 't').get('a')) === null && same(await db.keys('plugins/dropped-by-admin'), []) && (await db.table('plugins/dropped-by-admin', 't').put('b', { n: 2 }), same(await db.table('plugins/dropped-by-admin', 't').ids(), ['b'])));
 
     /* ---------------- backups end after their time ---------------- */

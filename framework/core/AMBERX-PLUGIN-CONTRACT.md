@@ -57,6 +57,7 @@ does not name.
 | `app` | no | the id of the app it belongs to. With none it stands as its own app on the desktop. A plugin of an app leaves when the app does |
 | `entry` | no | the code file of its folder it starts in (`index.ts` when not given) |
 | `nav` | no | its navigation entry (rule `nav`) |
+| `audience` | no | who a plugin that stands on its own is for: `owner` or `everyone` (amberx-access@1). A plugin of an app is for whoever its app is for and does not say it. A plugin on its own that does not say is the owner's, and the access check fails until it says |
 | `desktop` | no | a plugin of an app with a screen of its own (a `screen` command): `true` puts its icon on the desktop until it is taken off. None = off until it is put on (Show on desktop) |
 | `commands` | no | its actions (rule `commands`) |
 | `settings` | no | its settings (rule `settings`) |
@@ -194,7 +195,7 @@ A plugin gets one thing, its context, and it is the whole of what it can reach:
 | `ctx.engines` | the shell's engines |
 | `ctx.settings` | its settings |
 | `ctx.table(id)` | one of its tables |
-| `ctx.files` | Its own photos, videos and files (amberx-files@1): `put`, `begin` / `send` / `finish` for big ones, `get`, `list`, `link` (runs out), `preview`, `delete` (to the trash), `restore`, `grant` / `shared`. Walled off like its tables; the bytes are on axHub's file service, never in the plugin. |
+| `ctx.files` | Its own photos, videos and files (amberx-files@1): `put`, `begin` / `send` / `finish` for big ones, `get`, `list`, `link` (runs out), `preview`, `delete` (to the trash), `restore`, `grant` / `shared`. Walled off like its tables, by owner and by user: what a plugin reads, lists, links or deletes is the asking user's files only. The bytes are on axHub's file service, never in the plugin. |
 | `ctx.run(command, args)` | run a registered command, its own or another's, by its full id |
 | `ctx.on(event, fn)` | listen to an event by its full name |
 | `ctx.emit(event, data)` | send one of its own events |
