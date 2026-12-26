@@ -26,6 +26,10 @@
  *                           `appViews.<app>.page` says which plugin's page shows)
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
+ *   POST /mcp               axHub's way in (amberx-mcp@1): the commands of the plugins that offer themselves, as MCP
+ *                           tools. Not for a browser and not behind a session: it takes only axHub's own token
+ *                           (`AMBERX_MCP_TOKEN`, a bearer), which the installer makes and axHub keeps. No token set
+ *                           (the sandbox) = nothing is offered here.
  *
  * Who may call: only a hub admin signed in on axHub. Traefik asks the hub before every request and passes its answer
  * on as X-Auth-* headers; they count only with the hub's signature (the scheme of `framework/python/axf_server/wall.py`,
@@ -43,13 +47,14 @@ import { LOOK_DOC, lookCss, lookSummary, previewLook, shellLook, windowScope, ty
 import type { AppSettings } from '../../../framework/core/amberx-settings';
 import type { SkinPreview } from '../../../framework/core/amberx-skins';
 import { PAGE_KIND, pageProblems } from '../../../framework/core/engines/page';
+import type { ShellMcp } from '../../../framework/core/amberx-mcp';
 import { SHELL_STORE_OWNER, type AmberxShell, type ShellCommandSpec, type ShellResult } from '../../../framework/core/amberx-shell';
 
 export const HOST_FRAME = 'amberx-host@1';
 export const HOST_DOMAIN = 'devconsole.amberxai.com';
 export const HOST_PORT = 7310;
 /** The env names this host reads (values come from the installer's root-only env file, never from the image). */
-export const HOST_ENV = Object.freeze({ secret: 'AMBERX_WALL_SECRET', trust: 'AMBERX_TRUST_WALL', database: 'AMBERX_DATABASE_URL', sha: 'AMBERX_SHA', port: 'PORT', domain: 'AMBERX_DOMAIN', sandbox: 'AMBERX_SANDBOX', filesUrl: 'AMBERX_FILES_URL', filesSecret: 'AMBERX_FILES_SECRET' } as const);
+export const HOST_ENV = Object.freeze({ secret: 'AMBERX_WALL_SECRET', trust: 'AMBERX_TRUST_WALL', database: 'AMBERX_DATABASE_URL', sha: 'AMBERX_SHA', port: 'PORT', domain: 'AMBERX_DOMAIN', sandbox: 'AMBERX_SANDBOX', filesUrl: 'AMBERX_FILES_URL', filesSecret: 'AMBERX_FILES_SECRET', mcpToken: 'AMBERX_MCP_TOKEN' } as const);
 /** The sandbox's host name: the same image, run off a test copy of the repo (`deploy/install-sandbox.sh`). */
 export const SANDBOX_DOMAIN = 'sandbox.amberxai.com';
 /** The shell command that says which Dev Console this is (registered as `amberx.host`). */
@@ -58,6 +63,9 @@ export const WALL_SIG_VERSION = 'v1';
 export const WALL_MAX_AGE_S = 120;
 export const WALL_MIN_SECRET = 32;
 export const MAX_BODY_BYTES = 64 * 1024;
+/** axHub's token for the MCP door is at least this long; a shorter one opens nothing. */
+export const MCP_MIN_TOKEN = 32;
+export const MCP_PATH = '/mcp';
 
 const NAME_RE = /^[a-z0-9][a-z0-9._-]{1,31}$/;
 
@@ -137,6 +145,8 @@ export interface HostOptions {
   land?: EditLand;
   /** the skin preview (amberx-skin-preview@1): the preset skins tried on, one at a time, with every element on one screen */
   skins?: SkinPreview;
+  /** axHub's way in (amberx-mcp@1): the offered commands as MCP tools; none = this host has no such door */
+  mcp?: ShellMcp;
   /** the page to serve at `/`; none = the host answers data only */
   page?: HostPage;
   /** the assets a look is compiled from (skins, themes, scale and control assets); none = no look */
@@ -181,6 +191,21 @@ export function callerOf(req: HostRequest, env: HostOptions['env'], now: number)
   const name = user.trim().toLowerCase(); const r = role.trim().toLowerCase();
   if (!NAME_RE.test(name) || (r !== 'admin' && r !== 'user')) return null;
   return { name, role: r };
+}
+
+/**
+ * Whether the call carries axHub's own token for the MCP door (`Authorization: Bearer …`). Compared in constant time;
+ * with no token set here, or a short one, nothing matches.
+ */
+export function hubTokenOk(req: HostRequest, env: HostOptions['env']): boolean {
+  const want = (env(HOST_ENV.mcpToken) ?? '').trim();
+  if (want.length < MCP_MIN_TOKEN) return false;
+  const m = /^Bearer\s+(\S+)$/i.exec(hdr(req, 'authorization').trim());
+  if (!m) return false;
+  // hashed first, so the comparison takes the same time whatever was sent
+  const a = createHmac('sha256', 'amberx-mcp').update(m[1]).digest();
+  const b = createHmac('sha256', 'amberx-mcp').update(want).digest();
+  return timingSafeEqual(a, b);
 }
 
 /** A write comes from this site itself: no Origin (not a browser), or this host's own https origin. */
@@ -313,6 +338,21 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'health is read with GET');
       const info = hostInfo(o.env);
       return answer(200, { $axf: HOST_FRAME, ok: true, shell: o.shell.frame, database: database(), sha: info.sha, ...(info.sandbox ? { sandbox: true } : {}) });
+    }
+
+    // axHub's way in: its own token, never a session (a session's way in is the page and /api/shell)
+    if (path === MCP_PATH) {
+      const tokenSet = (o.env(HOST_ENV.mcpToken) ?? '').trim().length >= MCP_MIN_TOKEN;
+      if (!o.mcp || !tokenSet) return refuse(404, 'not_available', 'This console is not connected to axHub as a service (it has no token for it).');
+      if (hdr(req, 'origin')) return refuse(403, 'not_allowed', 'This door is axHub\'s, not a browser\'s.');
+      if (!hubTokenOk(req, o.env)) return refuse(401, 'not_signed_in', 'This door takes only axHub\'s own token.');
+      if (method !== 'POST') return { status: 405, headers: { ...JSON_HEADERS, allow: 'POST' }, body: `${JSON.stringify({ $axf: HOST_FRAME, ok: false, code: 'invalid', message: 'The MCP door is asked with POST (no stream is kept open).' })}\n` };
+      let message: unknown;
+      try { message = JSON.parse(req.body ?? ''); } catch { return answer(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body is not JSON (64 KB at most).' } }); }
+      const out = await o.mcp.handle(message);
+      // a notification has nothing to answer
+      if (out === null) return { status: 202, headers: { ...JSON_HEADERS }, body: '' };
+      return answer(200, out);
     }
 
     const caller = callerOf(req, o.env, now());

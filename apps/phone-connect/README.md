@@ -18,6 +18,11 @@ it replaces the AmberX app.
 - **A refused key is never retried.** When the console no longer accepts the device token (revoked, forgotten, replaced)
   the link stops, and the app says "Disconnected: tap to re-pair" in a notification and on its screen.
 
+- **The new console's notices** (a build waiting for an answer, a step over its time cap, a stuck step, a failure,
+  a landing) arrive as ordinary `notify` commands through axHub's phone service
+  (`framework/spec/PHONE-CONNECT.md` → The new console). The app needed no change for them: a tap opens the page
+  at devconsole.amberxai.com or the sandbox in the browser.
+
 Initialized by the **AmberX AXF 0.2.0** build engine (`android-compose` template).
 
 Open this folder in Android Studio, or:

@@ -181,6 +181,12 @@ Local ids; the shell registers each as `build-studio.<id>`. `*` in a phrase take
 | Driver | `driver`, `driver.take`, `driver.release`, `driver.sync` | "who drives the builds", "switch the driver over" (twice), "hand the driver back" (twice) |
 | Pipeline | `pipeline.status`, `pipeline.hello`, `pipeline.next`, `pipeline.running`, `pipeline.groups`, `pipeline.slots`, `pipeline.waits`, `pipeline.kills`, `pipeline.report`, `pipeline.fixes`, `statuses`, `reload` | "pipeline status", "what is in the pipeline", "show the step slots" |
 
+Through axHub (the service `devconsole`) each command is a tool, `build-studio_<id>` with dots as underscores; what it
+does (`effect`) and what it takes (`takes`) are in `plugin.json`. Reads run at once, changes are veto calls,
+`archive.delete`, `driver.take` and `driver.release` are approved one by one; `pipeline.hello`, `pipeline.report`,
+`driver.sync` and `screen` are the host's and are never tools. While the old Build Studio drives, every answer says so
+(`inCharge`) and a change names the service to use instead (`../../README.md` → Reached through axHub).
+
 A command that needs words (a plan's name) is run by voice or with arguments; the app's menu lists only the ones a
 press can run. Every answer carries `said`: what happened, in plain words.
 
@@ -207,7 +213,7 @@ pop-up up instead of refusing.
 - **Telling the old Build Studio what moved here**, after a hand-back: the answer lists it (`export.changed`), and
   the old console is not changed by this plugin or its relay. Until that is done there, a reading from the old one
   puts its own copy of those builds back here.
-- **Phone pop-ups** for a step over its time cap or stuck in a loop: the new console has no notification channel
-  yet, so these are events (`step.overtime`, `step.stuck`) and answers to "check the step times".
+- **Phone pop-ups are the Phone Connect plugin's** (`../phone-connect/`): it hears `step.overtime`, `step.stuck` and
+  `build.status` and sends each to the phone. Build Studio itself only tells the events.
 - **A pipeline.** Pipeline v1 still drives the old console, and the driver here is off. After the switch, queued
   builds wait until a pipeline says hello here.

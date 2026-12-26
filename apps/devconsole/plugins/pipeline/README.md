@@ -114,8 +114,9 @@ stop a run that has written nothing for (15 min), slow the runs under heavy load
 ## Alerts
 
 One per build and reason, kept in the plugin's own table and shown on its page; quiet at first, loud once the reason
-is as old as the setting says. Loud ones, a build given up on and an account that needs a sign-in also go out through
-the axHub tool named on the host (`AXF_PIPELINE_ALERT_TOOL`, `AXF_PIPELINE_ALERT_ARGS`, `AXHUB_TOKEN` in
+is as old as the setting says. A loud one and a build given up on go to the phone through the Phone Connect plugin,
+which hears them. Loud ones, a build given up on and an account that needs a sign-in also go out through
+the axHub tool named on the host, when one is set (`AXF_PIPELINE_ALERT_TOOL`, `AXF_PIPELINE_ALERT_ARGS`, `AXHUB_TOKEN` in
 `/etc/devconsole/pipeline.env`, root only), once each.
 
 ## Tests
@@ -137,9 +138,8 @@ PLAYWRIGHT_PKG=<…/package.json> npx -y tsx apps/devconsole/plugins/pipeline/pi
   that touch the same files never run side by side."
 - **`framework/cli/ci-checks.mjs` does not list the two tests.** Outside this step's list too. CI reaches them through
   the installer's dry run (`deploy/dryrun/devconsole.sh`), which it already runs.
-- **No push to the phone from the new console.** The new console has no notification channel yet; the axHub tool
-  above is the way out, and with none set one alert says so. Phone Connect's own app was not changed (it reads the
-  shell's commands live, so every command here is reachable by voice from the phone).
+- **The push to the phone is the Phone Connect plugin's** (`../phone-connect/`): it hears a loud `pipeline.alert` and
+  `pipeline.gave-up` and sends them to the phone. The axHub tool above is a second road, used only when one is set.
 - **A build Brett denies is not rebuilt by itself.** It holds the line with his note; he re-plans it or gives up.
 - **The old markers on the VPS** (329 `refs/pv1-jam/*` and `refs/pv1/*` in the checkout) are left: they can no longer
   jam anything, since a first try clears its own.

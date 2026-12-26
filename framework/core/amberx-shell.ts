@@ -83,6 +83,10 @@ export interface ShellCommandSpec {
   address?: string;
   /** the submenu it sits in, where a menu lists it */
   group?: string;
+  /** what running it does: `read`, `change` (when not said), `remove` or `host` (amberx-plugin@1, COMMAND_EFFECTS) */
+  effect?: string;
+  /** what it takes, in one line */
+  takes?: string;
   run(args: Record<string, unknown>, ctx: ShellContext): unknown | Promise<unknown>;
 }
 
@@ -93,6 +97,10 @@ export interface ShellCommand {
   address: string;
   phrases: string[];
   group?: string;
+  /** what running it does, where its owner said so */
+  effect?: string;
+  /** what it takes, in one line, where its owner said so */
+  takes?: string;
 }
 
 export interface ShellAppSpec {
@@ -324,7 +332,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     parseAddress(address); // throws on an address console-control@1 would refuse
     const phrases = [...new Set((spec.phrases?.length ? spec.phrases : [spec.label]).map((p) => cleanPhrase(p)).filter(Boolean))];
     if (!phrases.length) throw new ShellError('invalid', `command "${fullId}" has no words to say`);
-    commands.set(fullId, { id: fullId, owner, label: spec.label.trim(), address, phrases, ...(spec.group ? { group: spec.group } : {}), run: spec.run });
+    commands.set(fullId, { id: fullId, owner, label: spec.label.trim(), address, phrases, ...(spec.group ? { group: spec.group } : {}), ...(spec.effect ? { effect: spec.effect } : {}), ...(spec.takes ? { takes: spec.takes } : {}), run: spec.run });
   };
 
   const installed = (): ShellApp[] => [...apps.values()].map((a) => {

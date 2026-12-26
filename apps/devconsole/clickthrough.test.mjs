@@ -630,6 +630,17 @@ async function pass(browser, base, token, vp, scheme, seen) {
       }
     } else console.log(`[${tag}] this host ships no Build Studio: its step is left out`);
 
+    // 16. Phone Connect, where the host ships it: by voice the way the phone does. Reading only (how it is, which
+    //     notices go to the phone): no test notice is sent, so a run never buzzes his phone.
+    const phoneConnect = (await shell()).commands?.some((c) => c.id === 'phone-connect.status'); // axf-not-plugin:phone-connect (the new console's own plugin)
+    if (phoneConnect) {
+      const how = await say('is my phone getting notices');
+      const kinds = await say('which notices go to my phone');
+      check(`[${tag}] Phone Connect by voice: "is my phone getting notices" and "which notices go to my phone" each answer in plain words`,
+        how.ok && how.command === 'phone-connect.status' && typeof how.state === 'string' && typeof how.said === 'string' && kinds.ok && Array.isArray(kinds.kinds) && kinds.kinds.length >= 5 && typeof kinds.said === 'string', // axf-not-plugin:phone-connect
+        `status: ${JSON.stringify(how).slice(0, 200)}; kinds: ${JSON.stringify(kinds).slice(0, 140)}`);
+    } else console.log(`[${tag}] this host ships no Phone Connect: its step is left out`);
+
     // 7. by voice: close it, open it, the way the phone does (POST /api/shell/voice), then leave it as it was
     const closed = await say(`close ${app.label}`);
     const afterClose = await shell();

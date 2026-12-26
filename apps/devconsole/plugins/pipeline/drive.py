@@ -37,8 +37,9 @@ and re-run, an ended run is collected.
 Alerts (`tell`): one per build and reason, kept in the plugin's own table on axHub (`pipeline.alert`), shown on its
 screen. A reason that is STUCK_ALERT_S old turns loud once; loud alerts, a build given up on and an account that needs
 a sign-in also go out through the axHub tool named in AXF_PIPELINE_ALERT_TOOL (a text or mail sender, `service.tool`,
-with AXF_PIPELINE_ALERT_ARGS), once each. The new console has no push to the phone of its own yet: with no tool set,
-one alert says so.
+with AXF_PIPELINE_ALERT_ARGS), once each, as a second road. The first road is the console's own: its Phone Connect
+plugin hears a loud alert and sends it to the phone (deploy/devconsole-phone.mjs carries it). With no tool set
+that is the only road; a tool that is set and fails is told once, as an alert.
 
 Env (names only; each from the environment, else AXF_PIPELINE_ENV, default /etc/devconsole/pipeline.env, never
 printed): AXF_PIPELINE_DOOR, AXF_DEVCONSOLE_CONTAINER, AXF_DEVCONSOLE_DOMAIN (host/door.py), AXF_PIPELINE_V1_DIR
@@ -202,20 +203,23 @@ class Teller:
             pass
 
     def other_way(self, title: str, body: str) -> str:
-        """A loud alert by the axHub tool set on this host: 'sent by <tool>', or 'no way: …' (told once, as an alert)."""
+        """A loud alert by a second road, when one is set on this host (an axHub text or mail tool): 'sent by <tool>'.
+        The first road needs nothing here: a loud alert kept in the console is told to the phone by the console's Phone
+        Connect plugin, which hears it. With no second road set that is all there is, and it is enough. A second road
+        that is set and does not work is told once, as an alert."""
         tool = setting("AXF_PIPELINE_ALERT_TOOL")
         if tool:
             try:
                 args = json.loads(setting("AXF_PIPELINE_ALERT_ARGS") or '{"title": "{title}", "body": "{body}"}')
                 hub_call(tool, _fill(args, title, body), {"title": f"Pipeline alert by {tool}: {title}"[:120],
-                                                          "description": f"The new console cannot push to the phone itself, so the pipeline's alert goes out through {tool}. It only sends this one message."})
+                                                          "description": f"A second road for the pipeline's loud alerts, beside the phone notice the console sends itself: this one goes out through {tool}. It only sends this one message."})
                 return f"sent by {tool}"
             except (HubRefused, ValueError) as e:
                 why = f"{tool} did not send it ({getattr(e, 'detail', '') or e})"
         else:
-            why = "no axHub text or mail tool is set on the host (AXF_PIPELINE_ALERT_TOOL in /etc/devconsole/pipeline.env: an axHub service that can send a text or a mail)"
-        self.alert("warning", f"{SOURCE}:unreachable", "Pipeline alerts stay in the console",
-                   f"The new console cannot push to the phone yet, and {why}. The alert is on the Pipeline's screen: {title}")
+            return "by Phone Connect"
+        self.alert("warning", f"{SOURCE}:unreachable", "The second road for pipeline alerts did not work",
+                   f"{why}. The alert is on the Pipeline's screen and goes to the phone through Phone Connect: {title}")
         return f"no way: {why}"[:200]
 
 

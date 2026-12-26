@@ -253,8 +253,8 @@ st = run("pipeline.status")
 al = run("pipeline.alerts", {"open": True})["alerts"]
 check(st["state"] == "blocked" and "old pipeline" in st["said"] and plan_of(p0)["status"] == "queued" and not launches() and bs("pipeline.status")["pipeline"]["state"] == "off",
       "the old pipeline still on: this one holds back, says why, takes nothing and says no hello", st.get("said"))
-check(any(a["key"] == "pipeline:two-pipelines" and a["severity"] == "error" for a in al) and any(a["key"] == "pipeline:unreachable" for a in al),
-      "Brett is told once (and that no way to the phone is set)", [a["key"] for a in al])
+check(any(a["key"] == "pipeline:two-pipelines" and a["severity"] == "error" for a in al) and not any(a["key"] == "pipeline:unreachable" for a in al),
+      "Brett is told once (the loud alert goes to the phone through Phone Connect; no second road is needed)", [a["key"] for a in al])
 a_pass()
 check(len([a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == "pipeline:two-pipelines"]) == 1, "the same alert is not raised twice")
 http("POST", "/test/old-pipeline", {"on": False})
@@ -542,8 +542,8 @@ check(len(a0) == 1 and a0[0]["severity"] == "info", "one quiet alert for it", a0
 t = D.Teller(ST.Door(), ST.Refused)
 D.tell(t, {"stuck": [{"id": pd, "title": "Jammed", "reason": "sandbox-denied", "why": mine[0]["why"], "doing": mine[0]["doing"]}]}, now=time.time() + 16 * 60, back=None)
 a1 = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
-check(len(a1) == 1 and a1[0]["severity"] == "error" and "Stuck for 1" in a1[0]["body"] and a1[0]["firstAt"] == a0[0]["firstAt"] and a1[0]["meta"]["otherWay"].startswith("no way"),
-      "after 15 minutes the same alert turns loud, once, and says no way to the phone is set on the host", a1)
+check(len(a1) == 1 and a1[0]["severity"] == "error" and "Stuck for 1" in a1[0]["body"] and a1[0]["firstAt"] == a0[0]["firstAt"] and a1[0]["meta"]["otherWay"] == "by Phone Connect",
+      "after 15 minutes the same alert turns loud, once, and says it goes to the phone through Phone Connect", a1)
 g = run("pipeline.give-up", {"id": pd, "confirm": True, "by": "Brett", "why": "denied"})
 (HD / "gh-statuses").unlink()
 a_pass()

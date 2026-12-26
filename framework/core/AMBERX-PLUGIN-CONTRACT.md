@@ -77,7 +77,13 @@ loaded and drops it when the plugin leaves. A plugin never adds itself to a menu
 
 Every action of a plugin is a command in its manifest: `id` (lower case letters, digits, dots and dashes), `label`,
 and optionally `phrases` (what is said to run it; the label when none is given; ` *` takes the words that follow),
-`address` (its console-control@1 address; `function:<plugin id>.<id>` when not given) and `group`.
+`address` (its console-control@1 address; `function:<plugin id>.<id>` when not given), `group`, `effect` and `takes`.
+
+`effect` says what running the command does, for whoever offers it outside the console (the MCP door axHub reaches,
+`amberx-mcp.ts`): `read` changes nothing and may be run freely; `change` changes something that can be changed back
+(what a command is when it says nothing); `remove` destroys something or hands something over, and is asked first
+every time; `host` is run only by the console's own host parts (a pipeline's report, a carrier) and is never offered
+outside. `takes` says in one line what the command is given (`{ title, notes?, steps? }`).
 
 The shell registers each as `<plugin id>.<id>`. A registered command runs the same way by a tap, by voice from the
 phone, by REST and by MCP. The plugin's code exports what each command runs, and only that:

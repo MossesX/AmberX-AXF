@@ -89,6 +89,20 @@ const STORAGE_RE = new RegExp(`\\b(${STORAGE_WORDS.join('|')})\\b|document\\s*\\
 
 /** A plugin id: lower case letters, digits and dashes. */
 export const isPluginId = (v: unknown): v is string => typeof v === 'string' && ID_RE.test(v) && v !== SHELL_ID;
+/**
+ * What running a command does. Whoever offers the commands outside the console (the MCP door axHub reaches) reads it:
+ *
+ *   read     changes nothing: it may be run freely
+ *   change   changes something that can be changed back (the default when a command says nothing)
+ *   remove   destroys something or hands something over: asked first, every time
+ *   host     run only by the console's own host parts (a pipeline's report, the carrier of a phone's link): never
+ *            offered outside
+ */
+export const COMMAND_EFFECTS = Object.freeze(['read', 'change', 'remove', 'host'] as const);
+export type CommandEffect = (typeof COMMAND_EFFECTS)[number];
+export const DEFAULT_EFFECT: CommandEffect = 'change';
+export const TAKES_MAX = 400;
+
 /** A local command or event id: lower case letters, digits, dots and dashes. */
 export const isLocalId = (v: unknown): v is string => typeof v === 'string' && COMMAND_RE.test(v);
 
@@ -104,6 +118,10 @@ export interface PluginCommandManifest {
   address?: string;
   /** the submenu it sits in */
   group?: string;
+  /** what running it does (COMMAND_EFFECTS); none given = `change` */
+  effect?: CommandEffect;
+  /** what it takes, in one line (`{ title, notes?, steps? }`): shown to whoever runs it by REST or MCP */
+  takes?: string;
 }
 
 export interface PluginNavManifest {
@@ -283,6 +301,8 @@ export function pluginManifestFindings(manifest: unknown, folder?: string): Cont
     if (c.phrases !== undefined && (!Array.isArray(c.phrases) || c.phrases.some((p) => !isWords(p)))) add('commands', `command "${cid}" has a phrase that is not words`);
     if (c.address !== undefined && !isWords(c.address)) add('commands', `command "${cid}" has an address that is not one`);
     if (c.group !== undefined && !isWords(c.group)) add('commands', `command "${cid}" has a group that is not a name`);
+    if (c.effect !== undefined && !(COMMAND_EFFECTS as readonly unknown[]).includes(c.effect)) add('commands', `command "${cid}": effect is one of ${COMMAND_EFFECTS.join(', ')}`);
+    if (c.takes !== undefined && (!isWords(c.takes) || (c.takes as string).length > TAKES_MAX)) add('commands', `command "${cid}": takes is one line saying what it is given (${TAKES_MAX} characters at most)`);
   }
 
   if (m.desktop !== undefined) {

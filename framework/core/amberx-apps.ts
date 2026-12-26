@@ -530,8 +530,10 @@ export function createAppRegistry(o: { shell: AmberxShell; catalog?: readonly un
 
   // A plugin's nav entry was run (a tap on it, "build studio" said, REST): its page is the one showing in its app's
   // window from now on, and the window comes up, so asking for a page shows it whoever asked.
-  const offRan = shell.ran(async (command) => {
+  const offRan = shell.ran(async (command, args) => {
     if (!loader) return;
+    // a command that names who asked (`by`: a pipeline, axHub, an agent over REST) never moves the screen
+    if (typeof args?.by === 'string' && args.by.trim()) return;
     const e = loader.nav().find((x) => x.command === command && x.app && registered.has(x.app));
     if (!e?.app) return;
     pageOf.set(e.app, e.plugin);

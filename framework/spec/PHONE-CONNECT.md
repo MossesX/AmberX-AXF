@@ -279,6 +279,22 @@ Tool names stay, so no caller changes. What changed on the console side, and wha
 Decisions are never relayed this way: an approval on the phone opens the hub's own page; a tap that does reach the
 console goes through approvals-relay@1 (the approvals banner) with the console's owner sign-in, never as a command.
 
+## The new console (devconsole.amberxai.com; Dec 26 2026, build pv1 / plan `p-4143c48d`)
+
+The new console is not a second server for the phone: the link stays one server (the console plugin above), and the
+phone app is unchanged. What the new console has to tell the phone goes the hub's way:
+
+- Its own plugin (`apps/devconsole/plugins/phone-connect`, amberx-plugin@1) keeps each notice as a row: a build
+  waiting for an answer in the sandbox, a step over its time cap, a stuck step, a failure, a landing, a note.
+- A carrier on the VPS host (`deploy/devconsole-phone.mjs`, every 15 seconds) takes what waits and calls the hub
+  tool `phone.notify` with `{ kind, title, body, url, priority, notifyId: "devconsole.<kind>" }`; the hub's `phone`
+  service relays it to the paired phone as a `notify` command. `kind` is `alert` (priority `high`) for all but a
+  landing and a note (`fyi`, `normal`); `url` is always an https page of amberxai.com, so the default url policy
+  (`own`) lets it open.
+- A notice the hub or the phone could not take (`offline`, `unavailable`, `timeout`) is tried again; any other
+  refusal shows in the new console as not sent, with the hub's words.
+- No decision travels this way: the notice of a waiting build opens the sandbox, where the answer is given.
+
 ## Deferred
 
 - Kotlin twin (`ai.amberx.axf.phoneconnect`, `PhoneConnectEngine.kt`): still deferred (PORTING.md). The companion app

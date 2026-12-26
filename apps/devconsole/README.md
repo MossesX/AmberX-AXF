@@ -27,7 +27,9 @@ here changes the old one.
 | A plugin's own page (page@1: the page of any plugin as data, drawn by the port; its nav bar with drop-downs, grids, forms, status badges, dialogs) | `framework/core/engines/page.ts`, drawn by `main.mjs` (`drawPage`) with `fx-page*` in `framework/ui/axf.css` |
 | Build Studio (plans, the orchestrator with the step slots, testing with the Fix Library, the archive; a plugin of this app) | `plugins/build-studio/` (its page: `screen.ts`) |
 | Rules (every rule and gate a build follows; a plugin on its own, with its own icon and window) | `plugins/rules/`, `framework/core/rules-store.ts`, `rules-book.ts`, `rules-commands.ts`; its screen: `framework/core/engines/panes.ts` |
-| Tests | `plugins/build-studio/screen.test.ts`, `framework/core/engines/page.test.ts`, `server/host.test.ts`, `framework/core/settings-page.test.ts`, `framework/core/settings-check.test.mjs`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
+| The console as its own service on axHub (amberx-mcp@1: what Claude reaches, by text or by voice) | `framework/core/amberx-mcp.ts`, `server/hub-service.ts`, `deploy/axhub/devconsole.downstream.json` |
+| Phone Connect (what the console tells the phone; a plugin on its own) | `plugins/phone-connect/`, its carrier on the host: `deploy/devconsole-phone.mjs` |
+| Tests | `server/hub-service.test.ts`, `plugins/phone-connect/phone-connect.test.ts`, `deploy/devconsole-phone.test.mjs`, `plugins/build-studio/screen.test.ts`, `framework/core/engines/page.test.ts`, `server/host.test.ts`, `framework/core/settings-page.test.ts`, `framework/core/settings-check.test.mjs`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
 ## What it answers
 
@@ -45,6 +47,34 @@ here changes the old one.
   `appViews.<app>.page` names the plugin)
 - `POST /api/shell/run` `{ "command": "…", "args": {…} }`: run a command
 - `POST /api/shell/voice` `{ "text": "…" }`: run what was said
+- `POST /mcp`: axHub's way in (below). Not for a browser and not behind a session: it takes only axHub's own token
+
+## Reached through axHub
+
+Claude (a chat, a voice session, Claude Code) reaches the old console through axHub's service `axf-console`. This
+console is its own service there, `devconsole`: the hub proxies `POST /mcp` to `http://devconsole:7310/mcp` inside
+Coolify's network with a token the installer makes (`AMBERX_MCP_TOKEN`; root only, in `/etc/devconsole/env` for the
+container and `/etc/devconsole/axhub.env` for axHub). The sandbox gets no token and is offered nothing.
+
+- **Every offered command is a tool.** A plugin offers itself by saying what its commands do: `effect` on a command
+  in its `plugin.json` (`read`, `change`, `remove` or `host`; amberx-plugin@1). The tool is `<plugin>_<command>` with
+  dots as underscores (`build-studio.plan.add` → `build-studio_plan_add`); its description is the command's label,
+  what it `takes` and how it is said. Build Studio, the Pipeline and Phone Connect offer themselves. A plugin that
+  says nothing has no tool: the Sandbox's approve and deny stay a person's.
+- **The same approvals as the old one.** A `read` runs at once, a `change` is a veto call (held for the hub's
+  countdown), a `remove` is approved call by call (deleting from the archive, handing the driver over or back, the
+  pipeline's switch, giving up on a build). `host` commands (a pipeline's report, the carrier's two) are never
+  tools. `deploy/axhub/devconsole.downstream.json` lists every tool and which are held or asked about; it is written
+  from the door itself (`npx -y tsx server/hub-service.test.ts write`) and the test fails when they differ.
+- **Who is in charge.** Until the driver is switched over the old Build Studio is in charge and this one shows a copy.
+  Every answer about plans and builds carries `inCharge` (`here`, the `service` to use, and why); a change here is
+  refused and names `axf-console`; the tool `in_charge` says it in one call. After the switch the answers say this
+  one is in charge and that nothing changed in the old one is built. The old console is not changed by any of this,
+  so what it answers after the switch is still its own words.
+- **By voice.** `say` `{ text }` runs what was said, as his own voice does in the console (the screen follows). It
+  runs only offered commands, and never one that is asked first: those are run by their own tool. `commands` lists
+  every tool with what it takes and how it is said; `plan_park` is "put it in a plan for later".
+- **A call from outside never moves the screen**: it carries who asked (`by`), and an app's window opens only for him.
 
 ## When something goes wrong
 

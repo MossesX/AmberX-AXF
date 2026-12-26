@@ -235,6 +235,7 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
     return [
       {
         id: SETTINGS_COMMANDS.show, label: `${name} settings`, group: 'Settings', phrases: [`${name} settings`, `show ${name} settings`, `open ${name} settings`],
+        effect: 'read', takes: '{ quiet?: true } (quiet: answer the list without opening the settings page)',
         run: async (args, sctx) => {
           const values = await ctxOf(sctx).settings.all();
           // its settings page (settings-page@1) opens where the shell makes one; a shell without it answers the list alone
@@ -249,6 +250,7 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
       },
       {
         id: SETTINGS_COMMANDS.set, label: `Change a ${name} setting`, group: 'Settings', phrases: [`set ${name} *`, `change ${name} *`],
+        effect: 'change', takes: '{ key, value }',
         run: async (args, sctx) => {
           let key = args.key, value = args.value;
           if (key === undefined && typeof args.words === 'string') {
@@ -264,6 +266,7 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
       },
       {
         id: SETTINGS_COMMANDS.reset, label: `Reset ${name} settings`, group: 'Settings', phrases: [`reset ${name} settings`],
+        effect: 'change', takes: '{ key? } (no key: every setting of it goes back to its default)',
         run: async (args, sctx) => {
           const s = args.key === undefined ? undefined : find(args.key);
           if (args.key !== undefined && !s) throw new ShellError('not_available', `"${m.id}" has no setting "${String(args.key)}"`);
@@ -310,7 +313,7 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
       commands: [
         ...(m.commands ?? []).map((c): ShellCommandSpec => {
           const runIt = (mod.commands ?? {})[c.id] as PluginRun;
-          return { id: c.id, label: c.label, ...(c.phrases ? { phrases: c.phrases } : {}), ...(c.address ? { address: c.address } : {}), ...(c.group ? { group: c.group } : {}), run: (args, sctx) => runIt(args, ctxOf(sctx)) };
+          return { id: c.id, label: c.label, ...(c.phrases ? { phrases: c.phrases } : {}), ...(c.address ? { address: c.address } : {}), ...(c.group ? { group: c.group } : {}), ...(c.effect ? { effect: c.effect } : {}), ...(c.takes ? { takes: c.takes } : {}), run: (args, sctx) => runIt(args, ctxOf(sctx)) };
         }),
         ...settingsCommands(m, ctxOf),
       ],
