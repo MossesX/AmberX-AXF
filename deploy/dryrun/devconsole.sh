@@ -235,10 +235,15 @@ cp "$T/schema.v4" "$T/axf/framework/core/amberx-db-schema.sql"; : > "$T/fake/sql
 [ ! -s "$T/fake/sql" ] || fail "this checkout took the wall between users down"
 grep -q "every user's rows walled off inside them" "$T/out.log" || fail "the install does not say the users are walled off"
 ok "a checkout from before the wall between users: the version before is put back once, and every user is walled off again with this one"
-# everything the console has belongs to the owner's own account (version 5; deploy/devconsole-own.mjs). A database
-# that is not set up for it yet is not asked anything about it
-: > "$T/update.log"; inst FAKE_WALLS=4 -- || fail "an install on a database from before the owner account exited non-zero"
-! grep -q "owner account" "$T/out.log" "$T/update.log" || fail "the hand-over was tried on a database that is not set up for it"
+# everything the console has belongs to the owner's own account (version 5; deploy/devconsole-own.mjs). A new
+# database has nothing to hand over. One that has rows is backed up and the hand-over is tried on a copy first; here
+# the copy's Postgres cannot start (docker is a stand-in), so it is said, nothing is handed over, and the install goes on
+: > "$T/update.log"; inst -- || fail "an install on a new database exited non-zero"
+! grep -q "owner account" "$T/out.log" "$T/update.log" || fail "the hand-over was tried on a database that is new"
+: > "$T/update.log"; rm -f "$T/fake/own"; inst FAKE_WALLS=4 -- || fail "an install whose rehearsal could not run exited non-zero"
+grep -q "The hand-over to the owner account was not started" "$T/out.log" && grep -q "Rehearsal FAILED. The real database was not touched" "$T/update.log" || fail "a rehearsal that did not pass is not said"
+called "[pg_dump]" && called "[create]" && called "[start]" && ! grep -q "amberx_admin.own(" "$T/fake/own" 2>/dev/null || fail "a rehearsal that did not pass: no backup was taken, the console was not started, or the hand-over was sent anyway"
+awk '/\[pg_dump\]/ && !d { d = NR } /login=amberx/ && !w { w = NR } /\[stop\]/ && !s { s = NR } END { exit !(d && w && s && d < w && w < s) }' "$T/calls.log" || fail "the backup and the rehearsal do not come before the set-up, or the set-up not before the console is stopped"
 # handed over already: the installer says whose it is, and nothing is backed up, tried, stopped twice or changed
 OWNED='{"account":"0f1e2d3c-0000-4000-8000-00000000000a","at":"2026-12-26T16:00:00Z","rows":2135}'
 : > "$T/update.log"; : > "$T/fake/sql"; rm -f "$T/fake/own"

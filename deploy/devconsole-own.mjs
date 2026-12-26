@@ -207,7 +207,8 @@ export function rehearse(t, v, dir, account, log = console.log, state = 'first')
   let before = null;
   let ms = 0;
   try {
-    v.docker(['run', '-d', '--rm', '--name', name, '--network', 'none', '-e', `POSTGRES_PASSWORD=${randomBytes(18).toString('hex')}`, '-e', `POSTGRES_USER=${v.admin}`, '-e', 'POSTGRES_DB=postgres', image]);
+    const id = v.docker(['run', '-d', '--rm', '--name', name, '--network', 'none', '-e', `POSTGRES_PASSWORD=${randomBytes(18).toString('hex')}`, '-e', `POSTGRES_USER=${v.admin}`, '-e', 'POSTGRES_DB=postgres', image]).trim();
+    if (!/^[0-9a-f]{12,}$/.test(id)) throw new Error(`the rehearsal's Postgres (${image}) could not be started`);
     // the image sets itself up with a first Postgres and then starts the real one: wait for the second
     let up = false;
     for (let i = 0; i < 240 && !up; i++) {

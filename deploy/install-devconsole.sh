@@ -360,6 +360,25 @@ if [ "${WALLS_VERSION:-0}" -lt 5 ] 2>/dev/null && [ "$(printf '%s\n' "SELECT amb
     || die "This checkout predates the owner account and the $PG_DATABASE database could not be put back for it. Nothing in it was changed; the console is stopped: docker start $NAME brings the one before back."
   say "This checkout predates the owner account: every row carries the console's id again for it, the same count and contents ($PG_DATABASE)."
 fi
+# Everything on this console becomes the owner's own account (deploy/devconsole-own.mjs; amberx-db@1 version 5): the
+# apps, plugins, settings, file records, plans, queue, history and archive that carry the console's id are given the
+# owner account's id. Here, before the set-up below changes anything and while the console still runs: a backup of
+# the whole database, then the hand-over tried on a copy of that backup in a Postgres of its own (this checkout's
+# set-up run on the copy, count and contents of every table before and after, a second run, the way back). Only
+# when that passed, and in the moment the console is stopped for the swap anyway: a last backup and the hand-over itself, one
+# transaction that Postgres compares table by table. A rehearsal that does not pass, or a hand-over Postgres stops,
+# leaves every row as it was and the console starts as before. Run again it finds everything handed over and
+# changes nothing. A database that is new with this install has nothing to hand over yet; the next install does it.
+# DEVCONSOLE_OWN=off leaves it out. The way back: node deploy/devconsole-own.mjs back --to <target>.
+OWN_GO=0
+OWN_TOOL="$DIR/deploy/devconsole-own.mjs"
+OWN_NODE="$(command -v node 2>/dev/null || true)"
+own_tool() { DEVCONSOLE_OWN_NAME="$NAME" DEVCONSOLE_OWN_DB="$PG_DATABASE" DEVCONSOLE_OWN_SETUP="$WALLS_SQL" "$OWN_NODE" "$OWN_TOOL" "$@" --to "$([ "$SANDBOX" = 1 ] && echo sandbox || echo live)"; }
+if [ "${DEVCONSOLE_OWN:-on}" != off ] && [ -n "$OWN_NODE" ] && [ -f "$OWN_TOOL" ] && [ "${WALLS_VERSION:-0}" -ge 5 ] 2>/dev/null \
+  && [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || echo 0)" -ge 2 ] 2>/dev/null; then
+  if own_tool prepare >> "$LOG" 2>&1; then OWN_GO=1
+  else say "The hand-over to the owner account was not started: its backup or its rehearsal on a copy did not pass (see $LOG). Nothing in $PG_DATABASE was changed; the console runs as before."; fi
+fi
 if grep -q "amberx_admin" "$WALLS_SQL" 2>/dev/null; then
   # Inside every schema every user is walled off too (version 4: a user id on every row, row level security forced
   # on). A checkout whose set-up is older than that, on a database that has it, gets the version before back first:
@@ -399,23 +418,6 @@ if [ "$FILES" = 1 ] && [ "$FILES_FRESH" != 1 ]; then
   say "File service up ($FILES_NAME on $DATA_NET, files in $FILES_DIR)."
 fi
 
-# Everything on this console becomes the owner's own account (deploy/devconsole-own.mjs; amberx-db@1 version 5): the
-# apps, plugins, settings, file records, plans, queue, history and archive that carry the console's id are given the
-# owner account's id. Before the console is stopped: a backup of the whole database, then the hand-over tried on a
-# copy of that backup in a Postgres of its own (count and contents of every table before and after, a second run,
-# the way back). Only when that passed, and in the moment the console is stopped anyway: the hand-over itself, one
-# transaction that Postgres compares table by table. A rehearsal that does not pass, or a hand-over Postgres stops,
-# leaves every row as it was and the console starts as before. Run again it finds everything handed over and
-# changes nothing. DEVCONSOLE_OWN=off leaves it out. The way back: node deploy/devconsole-own.mjs back --to <target>.
-OWN_GO=0
-OWN_TOOL="$DIR/deploy/devconsole-own.mjs"
-OWN_NODE="$(command -v node 2>/dev/null || true)"
-own_tool() { DEVCONSOLE_OWN_NAME="$NAME" DEVCONSOLE_OWN_DB="$PG_DATABASE" DEVCONSOLE_OWN_SETUP="$WALLS_SQL" "$OWN_NODE" "$OWN_TOOL" "$@" --to "$([ "$SANDBOX" = 1 ] && echo sandbox || echo live)"; }
-if [ "${DEVCONSOLE_OWN:-on}" != off ] && [ -n "$OWN_NODE" ] && [ -f "$OWN_TOOL" ] && [ "${WALLS_VERSION:-0}" -ge 5 ] 2>/dev/null \
-  && [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || echo 0)" -ge 5 ] 2>/dev/null; then
-  if own_tool prepare >> "$LOG" 2>&1; then OWN_GO=1
-  else say "The hand-over to the owner account was not started: its backup or its rehearsal on a copy did not pass (see $LOG). Nothing in $PG_DATABASE was changed; the console runs as before."; fi
-fi
 axf_stop_container "$NAME"
 if [ "$OWN_GO" = 1 ]; then
   if own_tool move --stopped >> "$LOG" 2>&1; then say "Everything on this console belongs to the owner account ($PG_DATABASE): $(tail -n 1 "$LOG" 2>/dev/null)"

@@ -13,6 +13,7 @@
  *     saved is the same to the byte
  *   - the console's own work, the owner's requests, raw statements, the admin's views (the VPS's tools) and a host
  *     that still says `console` all read and save the same rows as before
+ *   - the first hub admin to sign in is given the owner account and sees the same desktop; a user sees none of it
  *   - a build in progress carries on: the row a step was on is the row the pipeline and the console keep changing
  *   - run again it hands over nothing and changes nothing; another account is refused
  *   - a row saved under the console's id afterwards is swept in by the next run, and one that clashes stops it
@@ -24,6 +25,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
+import { createAccounts, userIdOf, type Person } from '../../../framework/core/amberx-accounts';
 import {
   AMBERX_WALL_SQL, AmberxDbError, DB_CONSOLE_USER, DB_SCHEMA_VERSION, bootstrapSql, createAmberxDb, ownerSchema,
   type AmberxDb, type AmberxSql, type DbMigration,
@@ -203,6 +205,17 @@ async function main() {
     await d.admin.query(`DELETE FROM public.amberx_rows WHERE owner = $1 AND tbl = 'runs' AND id = 'r1'`, [BS]);
     check('and it finishes: the step is done, the queue moved on, the run is cleared, for the views and the console alike', (await d.rows(`SELECT data FROM public.amberx_rows WHERE owner = $1 AND tbl = 'plans' AND id = 'p0'`, [BS]))[0].data.state === 'done' && same(await now.table(BS, 'queue').get('q'), { order: ['p1', 'p2'], running: 'p1' }) && await now.table(BS, 'runs').get('r1', 'gone') === 'gone');
     check('the user\'s plan of the same id was never touched by any of it', same(await now.for(U1).table(BS, 'plans').get('p0'), { of: 'one' }));
+
+    /* ---------------- Brett signs in the same way as before ---------------- */
+    const accounts = createAccounts({ store: () => now.store(SHELL), owner: () => owned?.account ?? '', cacheMs: 0 });
+    const sam = await accounts.person({ username: 'sam', role: 'user' });
+    const brett = await accounts.person({ username: 'brett', role: 'admin' });
+    check('the first hub admin to sign in is given the account everything was handed to, not a new one', brett?.account === OWNER && brett.role === 'owner' && sam !== null && sam.account !== OWNER);
+    check('the accounts themselves are rows of the owner account', (await d.rows(`SELECT DISTINCT user_id FROM "${ownerSchema(SHELL)}".amberx_rows WHERE tbl = 'accounts'`)).map((r) => r.user_id).join() === OWNER);
+    const asPerson = async <T>(p: Person | null, fn: () => Promise<T>): Promise<T> => { const was = who; who = userIdOf(p); try { return await fn(); } finally { who = was; } };
+    check('signed in, he sees the same desktop, settings, plans and archive as before', await asPerson(brett, async () => same(await now.store(SHELL).value('desktop.json'), { tiles: ['build-studio', 'rules', 'users'], dock: ['settings'] }) && await now.settings(SHELL).get('skin') === 'soft-studio' && (await now.table(BS, 'plans').ids()).length === 41 && (await now.table(BS, 'archive').ids()).length === 60));
+    check('a user who signs in sees none of it', await asPerson(sam, async () => await now.store(SHELL).value('desktop.json', 'nothing') === 'nothing' && (await now.table(BS, 'plans').ids()).length === 0 && (await now.table(SHELL, 'accounts').ids()).length === 0));
+    check('demoted on the hub, the holder of the owner account gets nothing: not a user\'s view of it, not the rows', (await accounts.person({ username: 'brett', role: 'user' })) === null && await asPerson(null, () => codeOf(() => now.table(BS, 'plans').ids())) === 'refused');
 
     /* ---------------- run again: nothing changes ---------------- */
     const steady = await print(OWNER);
