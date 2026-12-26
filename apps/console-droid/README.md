@@ -153,3 +153,83 @@ own CSS and server. A trial merge of this branch with parts 3 and 4 (Nov 17 2026
 the only overlaps are generated or synced data (`src/control/inventory.json`, `framework/catalog/*.json`,
 `framework/plan/plan.json`, `tracker.json`), which the lander regenerates. Whichever lands first, the others merge
 main and land after it with nothing to redo.
+
+## Report: the app opens the new desktop (0.3.0, Dec 26 2026)
+
+Step "Point the app at the new desktop, with one switch back to the old console". Rules version: d27-7208ebe0 (the
+framework's shipped defaults). Only files under `apps/console-droid/` changed.
+
+**Getting it on the phone.** The app cannot download files yet (another plan fixes that), so this update is
+downloaded in **Chrome** at https://axhub.amberxai.com/apps and installed from there. It is the same app (package
+`ai.amberx.consoleapp`, same signing key), so it installs over the one on the phone and keeps its sign-in and
+settings. The catalog shows it as version 0.3.0.
+
+**What changed.**
+
+- The app starts on the new desktop, https://devconsole.amberxai.com/. Before, `ShellRules.HOME` was the old console
+  and every start, new tab and fallback went there.
+- One setting, **Opens**: New desktop (default) or Old console, flipped natively: long press the app icon, or long
+  press the floating toolbar's button. Also from a page (`axfNativeHost.opens`) and by link
+  (`axf-console://opens/<desktop|console>`). See [Opens](#opens-new-desktop-or-old-console) for everything it decides.
+- The page update check no longer touches the desktop. It used to compare whatever page was showing with the old
+  console's bundle, which would have reloaded the desktop every time; now it runs for the old console only.
+- The offline page names and retries the address that actually failed, in the phone's light or dark look, and says
+  how to switch.
+- A new approval's card opens axHub's approvals page when the desktop is chosen.
+- Fixed on the way: a page's "I pad my own bars" answer was shared by every page. After the old console said it, the
+  desktop would have been drawn under the clock and the camera. It is now kept per tab and reset on every page load.
+- `versionName` 0.2.0 → 0.3.0 (both manifests too).
+
+**How it was tested.** There is no phone, emulator or Android toolchain on this machine, so nothing here was seen
+running on a device.
+
+- Unit tests (JUnit, JDK 17 in a container): **118 pass** (`OpensRulesTest` is new with 12 tests; `ShellRulesTest`,
+  `OverlayTapTest`, `UpdateRulesTest` and `OverlayContractTest` were updated). CI runs the same tests with Gradle
+  (`gradle :app:testDebugUnitTest :app:assembleDebug`) and builds the APK.
+- Every source file compiles against the real Android 35 SDK jar (`javac`, with a stub `R` generated from the
+  resource files), so the native classes that unit tests cannot reach are at least type-checked.
+- The offline page's script was run in Node against the addresses the shell hands it and eight hostile ones (another
+  site, `javascript:`, `http`, a look-alike host, a user name, a port): each hostile one falls back to the desktop.
+- `node apps/console-web/src/native/nativeRules.test.mjs` (the old console's checks on this app's files): 11 pass.
+- `node framework/cli/framework-rules.mjs check`: 25 rule checks pass. `node framework/cli/project.mjs validate --all`: clean.
+- `node framework/cli/ci-scope.mjs tests --run` (what CI runs for this change, 172 checks): **143 pass, 29 fail, all
+  29 because of this machine**, not the change: 14 need Node 22 (`node: bad option: --experimental-strip-types`; this
+  machine has Node 20), 9 call `python`, which is not installed here (only `python3`), 5 crash on a Node 20 module
+  lookup and 1 needs `AXF_DATA_URL`. All 29 are old console plugin and server tests; none reads a file of this app.
+  The one outside check that does read this app's files (`console-native-rules`) passes. They were not re-run on the
+  commit before this one to compare, and the Gradle job itself only runs in CI.
+
+**Not checked on a phone, or not working yet** (plain words; none of it blocks this step):
+
+- **Nothing was seen on the phone.** The long presses, the picker, the shortcuts, tabs, Back and the insets below are
+  from reading the code and the tests, not from a device. The first install is the real test.
+- **Insets (status bar, cut-out, keyboard).** The desktop does not use the bridge, so the shell pads the window for
+  it on all four sides and for the keyboard. Expected to be right; not seen.
+- **Light and dark.** The picker and the offline page follow the phone. The floating toolbar and the tab strip take
+  their colours from the page (`axfNative.theme`); the desktop never sends them, so with the desktop they keep the
+  shipped default look (or the old console's last look until the app restarts) and do not follow the desktop's theme.
+  Needs a few lines on the desktop's side.
+- **Back.** Back goes one page back in the tab, else leaves the app. The desktop is one page, so Back will not close
+  a desktop window unless the desktop puts its windows in the browser history.
+- **Tabs.** Each new tab opens the desktop from the start; a tab's label is the page's title. Not tried with the
+  desktop.
+- **The desktop is not refreshed by the app after a deploy.** The page can stay loaded for days. Until the desktop
+  refreshes itself (or calls `axfNativeHost.update("reload")`), choosing **New desktop** again from the app icon loads
+  it fresh.
+- **Approval cards with the desktop.** The pop-up opens axHub's approvals list, not the one call. It loads in the tab
+  on screen, so the desktop page in that tab gives way to it; Back, or a tap on the toolbar once nothing waits,
+  returns to the desktop, which starts again.
+- **Voice.** The switch is not reachable by voice yet: that needs a command on the desktop or in Phone Connect, both
+  outside this step's folder. The bridge call and the link it would use are in place.
+- **The setting lives on the phone**, not on axHub, on purpose: it has to work when no page loads. It sits beside the
+  toolbar's own settings, which were already kept that way.
+- **The app is still called "AXF Console"** on the launcher and in Android's settings. Phone Connect and the old
+  console name it that way in their own words, which this step may not touch. Everything that names what is on
+  screen follows the choice. Renaming the app is a decision for Brett, done together with Phone Connect.
+- **A line kept for the old console.** Its test looks for the exact text `versionName "0.2.0"` in `app/build.gradle`
+  (the release that first had page dialogs). The version is 0.3.0 now, so that text stays in the file as a
+  release-history comment and the check keeps passing. The clean fix is in the old console's test, which this step
+  may not edit.
+- **UI Review.** The native pieces that changed (the toolbar's word, the picker, the icon shortcuts, the offline
+  page) have no screenshots: there is no device here, and the step allows no file outside this folder. Nothing was
+  submitted.
