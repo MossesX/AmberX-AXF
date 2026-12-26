@@ -979,6 +979,35 @@ user's files are already their own.
 
 `npx -y tsx apps/devconsole/server/users-desktop.test.ts` holds all of this.
 
+### Who may use what, and the proof
+
+Every route and every command says who may use it (amberx-access@1, `framework/core/amberx-access.ts`):
+
+- `ROUTES` lists every path the host, the file relay and the file service answer, with who it is for (anyone, axHub,
+  the internal network, everyone on their own things, the owner). The host and the relay look a path up there
+  before they answer: a path that is not listed is "nothing here", for the owner too. **A new route goes in the
+  table first.**
+- A command of the shell (`amberx.*`) says it by its family in `SHELL_COMMANDS` (or by its own id where it differs
+  from its family). A family that is not listed is the owner's: the host refuses it to a user, and the check fails.
+- A command of an app or a plugin is for whoever the app is for: `audience` in the app's manifest; a plugin that
+  stands on its own says `"audience": "owner"` or `"everyone"` in its `plugin.json`.
+
+A user has the files of their own (the `amberx.files.*` commands that say everyone, and a Files section in every
+app's settings on their desktop), only for apps on their own desktop; the store's housekeeping is the owner's.
+
+The proof (`server/walls-proof.test.ts`, CI check `amberx-walls-proof`) runs two test users and the owner against
+the real console process, a real Postgres 16 and the real file service (`server/walls-stage.ts`), and fails when a
+user gets anything of another's or the owner's by REST, voice, a link, a claim to be somebody else, axHub's door, a
+live connection or the file service itself, or when a route or a command does not say who may use it:
+
+```bash
+npx -y tsx framework/core/amberx-access.test.ts
+npx -y tsx apps/devconsole/server/walls-proof.test.ts      # needs docker (a throwaway Postgres 16) or AMBERX_WALLS_PG
+npx -y tsx deploy/devconsole-walls.drill.ts --shots <dir>  # the live run: a real browser behind a scratch copy of axHub (VPS only)
+```
+
+Report: `_claude/builds/reports/walls-proof.md`.
+
 ## Where things are stored
 
 In Postgres, and nowhere else: database `amberx` (its own login role) in the data container's Postgres, set up by
