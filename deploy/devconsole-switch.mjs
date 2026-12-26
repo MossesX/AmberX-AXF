@@ -11,6 +11,8 @@
  *   node deploy/devconsole-switch.mjs status  [--to …]              who is in charge on both sides, and the last switch; reads only
  *   node deploy/devconsole-switch.mjs check   [--to …]              would a switch find everything it needs; reads only
  *   node deploy/devconsole-switch.mjs install | uninstall           /etc/cron.d/devconsole-switch (the live console only)
+ *                                                                   (the same file also runs the look of the proof build
+ *                                                                   that follows a switch: deploy/devconsole-prove.mjs)
  *
  * Switch over (`want: new`), in order. Each step is checked before the next starts:
  *
@@ -77,6 +79,7 @@ const errText = (e) => (e instanceof Error ? e.message : String(e)).replace(/\s+
 export const canon = (v) => JSON.stringify(v, (_k, x) => (isObj(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x));
 
 export const cronFile = (dir = '/etc/cron.d') => join(dir, 'devconsole-switch');
+const proveScript = (script) => join(dirname(script), 'devconsole-prove.mjs');
 /** The timer: one look a minute, one at a time. The line removes its own file when the script is gone. Pure. */
 export function cronText(o) {
   return [
@@ -85,6 +88,8 @@ export function cronText(o) {
     'PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
     'HOME=/root',
     `* * * * * root if [ -f ${o.script} ]; then flock -n /run/devconsole-switch.lock timeout 7200 ${o.node} ${o.script} tick --to live >> ${o.log} 2>&1; else rm -f ${o.file}; fi`,
+    '# The proof build that follows a switch (deploy/devconsole-prove.mjs): it only reads the build and says how far it is.',
+    `* * * * * root if [ -f ${proveScript(o.script)} ]; then flock -n /run/devconsole-prove.lock timeout 600 ${o.node} ${proveScript(o.script)} tick --to live >> ${o.log} 2>&1; fi`,
     '',
   ].join('\n');
 }
