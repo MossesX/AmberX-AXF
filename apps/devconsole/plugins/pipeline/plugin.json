@@ -5,6 +5,7 @@
   "version": "1.2.0",
   "description": "The pipeline that runs Build Studio's builds from the new console: it takes queued builds, runs their steps, opens the PR, watches CI, fixes what goes red and lands what Brett approved in the sandbox. It is off until it is switched on, and only one pipeline ever runs.",
   "icon": "star",
+  "audience": "owner",
   "commands": [
     { "id": "screen", "label": "The Pipeline page", "effect": "host", "phrases": ["pipeline page", "draw the pipeline page"], "group": "Pipeline" },
     { "id": "open", "label": "Show the pipeline", "effect": "read", "phrases": ["pipeline", "open the pipeline", "show the pipeline"], "group": "Pipeline" },

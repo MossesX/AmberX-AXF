@@ -16,6 +16,9 @@
  *   - a name from outside reaches the volume as a path
  *   - a file that is not what it says is kept, or anything goes out as a page or a script
  *   - bytes with no record are removed without being asked, or a backup's hold is ignored
+ *   - a user gets at another user's file: its record, its bytes, a small version, an upload, or through a link
+ *   - a file id that was guessed, or another user's that is known, opens anything
+ *   - the room each user takes is counted wrong
  */
 import { createAmberxDb } from './amberx-db';
 import { standInData, standInWalls } from './amberx-db-standin';
@@ -51,6 +54,7 @@ const read = async (body: AsyncIterable<Uint8Array> | undefined): Promise<Uint8A
 };
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((x, i) => x === b[i]);
 const utf8 = (s: string) => new TextEncoder().encode(s);
+const same2 = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /* ------------------------------------------------------------------ what is uploaded */
 
@@ -115,7 +119,7 @@ const A = 'apps/notes';
 const B = 'apps/gallery';
 const P = 'plugins/notes-list';
 
-function world(o: { previewer?: FilePreviewer | null; family?: (owner: string) => string[] } = {}) {
+function world(o: { previewer?: FilePreviewer | null; family?: (owner: string) => string[]; user?: () => string | null } = {}) {
   const vol = memoryVolume();
   const clock = { ms: Date.parse('2026-12-24T12:00:00Z') };
   vol.state.now = () => clock.ms;
@@ -129,7 +133,7 @@ function world(o: { previewer?: FilePreviewer | null; family?: (owner: string) =
   const down = { is: false };
   const transport: FilesTransport = async (req) => { if (down.is) throw new Error('connect ECONNREFUSED'); sent.push(req); return service.handle(req); };
   const sql = postgres();
-  const db = createAmberxDb({ sql });
+  const db = createAmberxDb({ sql, ...(o.user ? { user: o.user } : {}) });
   const warned: FilesWarning[] = [];
   const files = createAmberxFiles({ db, service: transport, secret: SECRET, now: () => clock.ms, warn: (w) => warned.push(w), ...(o.family ? { family: o.family } : {}) });
   return { vol, clock, service, transport, sent, down, db, sql, files, warned, previews };
@@ -159,7 +163,7 @@ check('a folder that climbs is refused, not cleaned', await codeOf(() => cleanFo
   check('no name, folder or tag ever reached the service', w.sent.every((r) => !/evil|cron|Trips/.test(`${r.path} ${JSON.stringify(r.query ?? {})}`)));
   check('a bad owner or id is refused before anything is asked', await codeOf(() => w.files.of('../etc')) === 'invalid' && await codeOf(() => w.files.of('Apps/Notes')) === 'invalid' && await codeOf(() => w.files.of(A).get('../../x')) === 'invalid' && await codeOf(() => w.files.of(FILES_OWNER)) === 'invalid');
   const admin = await signAccess(SECRET, { o: '*', f: '*', a: 'adm', x: Math.floor(w.clock.ms / 1000) + 60 });
-  const tok = await signAccess(SECRET, { o: A, f: f.id, a: 'get', x: Math.floor(w.clock.ms / 1000) + 60 });
+  const tok = await signAccess(SECRET, { o: A, u: 'console', f: f.id, a: 'get', x: Math.floor(w.clock.ms / 1000) + 60 });
   const climb = await w.service.handle({ method: 'GET', path: `/v1/files/${encodeURIComponent('../..')}/${f.id}`, token: tok });
   const climb2 = await w.service.handle({ method: 'GET', path: `/v1/admin/area/${encodeURIComponent('../../etc')}`, token: admin });
   check('the service refuses a path that is not an owner and an id', climb.status === 400 && climb2.status === 404, [climb.status, climb2.status]);
@@ -188,9 +192,9 @@ check('a folder that climbs is refused, not cleaned', await codeOf(() => cleanFo
   check('the service refuses an app\'s access on another app\'s file (403), whatever the page let through', r1.status === 403 && r1.json?.code === 'refused' && !r1.body, r1.json);
   const r2 = await ask({ method: 'GET', path: servicePath('files', B, mine.id), token: bGet });
   check('and on another file of its own than the one the access names', r2.status === 403);
-  const forged = `${bGet.split('.')[0]}.${btoa(JSON.stringify({ o: A, f: mine.id, a: 'get', x: now + 600 })).replace(/=+$/, '')}.${bGet.split('.')[2]}`;
+  const forged = `${bGet.split('.')[0]}.${btoa(JSON.stringify({ o: A, u: 'console', f: mine.id, a: 'get', x: now + 600 })).replace(/=+$/, '')}.${bGet.split('.')[2]}`;
   check('an access changed to name another owner is not an access', (await ask({ method: 'GET', path: servicePath('files', A, mine.id), token: forged })).status === 401);
-  const bKeyForA = await signAccess('another-secret-that-is-long-enough-000000', { o: A, f: mine.id, a: 'get', x: now + 600 });
+  const bKeyForA = await signAccess('another-secret-that-is-long-enough-000000', { o: A, u: 'console', f: mine.id, a: 'get', x: now + 600 });
   check('an access signed with another secret is not an access', (await ask({ method: 'GET', path: servicePath('files', A, mine.id), token: bKeyForA })).status === 401);
   check('no access at all is refused', (await ask({ method: 'GET', path: servicePath('files', A, mine.id) })).status === 401);
   check('an access to read cannot upload or remove', (await ask({ method: 'PUT', path: servicePath('files', B, theirs.id), query: { offset: '0' }, token: bGet, body: jpeg() })).status === 403 && (await ask({ method: 'DELETE', path: servicePath('files', B, theirs.id), token: bGet })).status === 403);
@@ -479,8 +483,139 @@ check('a folder that climbs is refused, not cleaned', await codeOf(() => cleanFo
   const w2 = world({ previewer: async () => { throw new Error('ffmpeg died'); } });
   check('and when making them fails', (await w2.files.of(A).put({ name: 'a.jpg', bytes: jpeg() })).state === 'ready');
   check('the store needs its database, its service and a real secret', await codeOf(() => createAmberxFiles({ db: null as any, service: w.transport, secret: SECRET })) === 'not_available' && await codeOf(() => createAmberxFiles({ db: w.db, service: null as any, secret: SECRET })) === 'not_available' && await codeOf(() => createAmberxFiles({ db: w.db, service: w.transport, secret: 'short' })) === 'not_available');
-  check('a short secret signs and reads nothing', await codeOf(() => signAccess('short', { o: A, f: f.id, a: 'get', x: 9e9 })) === 'not_available' && await readAccess('short', 'v1.x.y', 0) === null);
+  check('a short secret signs and reads nothing', await codeOf(() => signAccess('short', { o: A, u: 'console', f: f.id, a: 'get', x: 9e9 })) === 'not_available' && await readAccess('short', 'v1.x.y', 0) === null);
   check('errors are the store\'s own, with a code', (await (async () => { try { await w.files.of(A).link('abcdefghijklmnopqrstuvwxyz'); } catch (e) { return e; } return null; })()) instanceof AmberxFilesError && w.files.frame === FILES_FRAME);
+}
+
+/* ================================================================== whose a file is (amberx-db@1: a user id on every record) */
+{
+  let who: string | null = 'console';
+  const w = world({ user: () => who });
+  const as = async <T>(user: string | null, fn: () => Promise<T>): Promise<T> => { const was = who; who = user; try { return await fn(); } finally { who = was; } };
+  const U1 = 'c0ffee00-0000-4000-8000-000000000001';
+  const U2 = 'c0ffee00-0000-4000-8000-000000000002';
+  const f1 = await as(U1, () => w.files.of(A).put({ name: 'one.jpg', bytes: jpeg(3000, 1) }));
+  const f2 = await as(U2, () => w.files.of(A).put({ name: 'two.jpg', bytes: jpeg(3000, 2) }));
+  const fc = await w.files.of(A).put({ name: 'console.jpg', bytes: jpeg(3000, 3) });
+  const names = async (user: string, opts?: { trash?: boolean }) => (await as(user, () => w.files.of(A).list(opts))).map((f) => f.name);
+  check('each user lists only their own files of the same app', same2(await names(U1), ['one.jpg']) && same2(await names(U2), ['two.jpg']) && same2(await names('console'), ['console.jpg']));
+  check('another user\'s file is not there to get, link, read or delete', await as(U2, () => w.files.of(A).get(f1.id)) === null && await codeOf(() => as(U2, () => w.files.of(A).link(f1.id))) === 'not_found' && await codeOf(() => as(U2, () => w.files.of(A).bytes(f1.id))) === 'not_found' && await codeOf(() => as(U2, () => w.files.of(A).delete(f1.id))) === 'not_found' && (await as(U1, () => w.files.of(A).get(f1.id)))?.state === 'ready');
+  check('nobody asking gets no file', await codeOf(() => as(null, () => w.files.of(A).list())) !== 'ok');
+  check('to the housekeeping no user\'s bytes are an orphan: every user\'s records count', JSON.stringify(await w.files.admin.orphans()) === '{"orphans":[],"missing":[]}');
+  check('a file with a record under its user cannot be removed as an orphan, and naming it under another user removes nothing', await codeOf(() => w.files.admin.removeOrphan(A, f1.id, U1)) === 'refused' && await codeOf(() => w.files.admin.removeOrphan(A, f1.id)) === 'ok' && await codeOf(() => w.files.admin.removeOrphan(A, f1.id, U2)) === 'ok' && same(await read((await as(U1, () => w.files.of(A).bytes(f1.id))).body), jpeg(3000, 1)));
+  await as(U1, () => w.files.of(A).delete(f1.id));
+  w.clock.ms += 31 * 86_400_000;
+  const swept = await w.files.admin.sweep();
+  check('the sweep empties every user\'s trash, each under its own user: that record and its bytes go, nobody else\'s file is touched', swept.purged === 1 && await as(U1, () => w.files.of(A).get(f1.id)) === null && !w.vol.paths().some((p) => p.includes(f1.id)) && (await as(U2, () => w.files.of(A).get(f2.id)))?.state === 'ready' && w.vol.paths().some((p) => p.includes(f2.id)) && w.vol.paths().some((p) => p.includes(fc.id)));
+  await as(U2, () => w.db.uninstall(A));
+  check('uninstalling for one user puts that user\'s files in their own trash; nobody\'s bytes are set aside and the others keep their files', same2(await names(U2), []) && same2(await names(U2, { trash: true }), ['two.jpg']) && same2(await names('console'), ['console.jpg']) && w.vol.paths().some((p) => p.includes(f2.id)) && w.vol.paths().some((p) => p.includes(fc.id)) && !w.vol.paths().some((p) => p.startsWith('retired/')));
+  await as(U2, () => w.db.restore(A));
+  check('a restore brings that user\'s files back out of the trash', same2(await names(U2), ['two.jpg']) && same2(await names(U2, { trash: true }), []) && same(await read((await as(U2, () => w.files.of(A).bytes(f2.id))).body), jpeg(3000, 2)));
+  check('the store\'s own settings are the console\'s, whoever asks', (await as(U1, () => w.files.admin.settings())).limitBytes === (await w.files.admin.settings()).limitBytes && (await w.db.for(U1).keys('shared/files')).length === 0);
+}
+
+/* ================================================================== every user's bytes walled off: accesses, links, places, room */
+{
+  let who: string | null = 'console';
+  const w = world({ user: () => who });
+  const as = async <T>(user: string | null, fn: () => Promise<T>): Promise<T> => { const was = who; who = user; try { return await fn(); } finally { who = was; } };
+  const U1 = 'c0ffee00-0000-4000-8000-000000000001';
+  const U2 = 'c0ffee00-0000-4000-8000-000000000002';
+  const now = Math.floor(w.clock.ms / 1000);
+  const ask = (req: FilesServiceRequest) => w.service.handle(req);
+  const f1 = await as(U1, () => w.files.of(A).put({ name: 'one.jpg', bytes: jpeg(3000, 1) }));
+  const f2 = await as(U2, () => w.files.of(A).put({ name: 'two.jpg', bytes: jpeg(4000, 2) }));
+  const fc = await w.files.of(A).put({ name: 'console.jpg', bytes: jpeg(5000, 3) });
+  const g2 = await as(U2, () => w.files.of(B).put({ name: 'pic.jpg', bytes: jpeg(7000, 4) }));
+  const place = (user: string, id: string) => `areas/${areaOf(A)}/${user === 'console' ? '' : `u-${user}/`}${id}/`;
+  check('each user\'s bytes are in a place of their own under the app; the console\'s are where they always were',
+    w.vol.paths().some((p) => p === `${place(U1, f1.id)}orig`) && w.vol.paths().some((p) => p === `${place(U2, f2.id)}orig`) && w.vol.paths().some((p) => p === `${place('console', fc.id)}orig`)
+    && !w.vol.paths().some((p) => p.startsWith(place('console', f1.id)) || p.startsWith(place(U2, f1.id))), w.vol.paths());
+  check('no user id is ever in what is asked of the service: the place comes from the access', w.sent.every((r) => !r.path.includes(U1) && !r.path.includes(U2) && !JSON.stringify(r.query ?? {}).includes('c0ffee')));
+
+  // a link is one user's
+  const link1 = await as(U1, () => w.files.of(A).link(f1.id, { seconds: 600 }));
+  const acc1 = await w.files.access(link1.token);
+  check('a link names the user it was made for, signed', acc1?.u === U1 && acc1.o === A && acc1.f === f1.id && acc1.a === 'get');
+  check('and opens that user\'s file', same(await read((await ask({ method: 'GET', path: servicePath('files', A, f1.id), token: link1.token })).body), jpeg(3000, 1)));
+  check('it opens nothing else: not another file of the same user\'s app, not another user\'s, not the console\'s', (await ask({ method: 'GET', path: servicePath('files', A, f2.id), token: link1.token })).status === 403 && (await ask({ method: 'GET', path: servicePath('files', A, fc.id), token: link1.token })).status === 403 && (await ask({ method: 'GET', path: servicePath('files', B, g2.id), token: link1.token })).status === 403);
+  const [v, body, sig] = link1.token.split('.') as [string, string, string];
+  const reuse = (change: Record<string, unknown>) => `${v}.${btoa(JSON.stringify({ ...acc1, ...change })).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.${sig}`;
+  check('a link changed to name another user, another file or no user is not a link', (await ask({ method: 'GET', path: servicePath('files', A, f1.id), token: reuse({ u: U2 }) })).status === 401 && (await ask({ method: 'GET', path: servicePath('files', A, f2.id), token: reuse({ f: f2.id }) })).status === 401 && (await ask({ method: 'GET', path: servicePath('files', A, f1.id), token: reuse({ u: undefined }) })).status === 401 && body.length > 0);
+  check('an access that names nobody, or somebody that is not a user id, is not an access', await readAccess(SECRET, await signAccess(SECRET, { o: A, f: f1.id, a: 'get', x: now + 600 }), now) === null && await readAccess(SECRET, await signAccess(SECRET, { o: A, u: '../console', f: f1.id, a: 'get', x: now + 600 }), now) === null && await readAccess(SECRET, await signAccess(SECRET, { o: '*', u: U1, f: '*', a: 'adm', x: now + 600 }), now) === null);
+  // even with a real access of their own, another user's id finds nothing: there are no such bytes in their place
+  const u2OnF1 = await signAccess(SECRET, { o: A, u: U2, f: f1.id, a: 'get', x: now + 600 });
+  const conOnF1 = await signAccess(SECRET, { o: A, u: 'console', f: f1.id, a: 'get', x: now + 600 });
+  check('another user\'s file id that is known gets nothing, whoever asks with it', (await ask({ method: 'GET', path: servicePath('files', A, f1.id), token: u2OnF1 })).status === 404 && (await ask({ method: 'GET', path: servicePath('files', A, f1.id), token: conOnF1 })).status === 404);
+  check('a path that tries to name a user\'s place is not a file', (await ask({ method: 'GET', path: `/v1/files/${encodeURIComponent(A)}/${encodeURIComponent(`u-${U1}`)}/${f1.id}`, token: u2OnF1 })).status >= 400 && (await ask({ method: 'GET', path: servicePath('files', A, `u-${U1}`), token: u2OnF1 })).status === 400 && (await ask({ method: 'GET', path: servicePath('files', `${A}/u-${U1}`, f1.id), token: u2OnF1 })).status === 403);
+  const guess = 'abcdefghijklmnopqrstuvwxyz';
+  check('a guessed id gets nothing through the store', await as(U2, () => w.files.of(A).get(guess)) === null && await codeOf(() => as(U2, () => w.files.of(A).link(guess))) === 'not_found' && await codeOf(() => as(U2, () => w.files.of(A).preview(guess))) === 'not_found' && await codeOf(() => as(U2, () => w.files.of(A).bytes(guess))) === 'not_found' && await codeOf(() => as(U2, () => w.files.of(A).purge(guess))) === 'not_found');
+
+  // every way in, as another user
+  const other = (fn: (o: ReturnType<typeof w.files.of>) => unknown) => codeOf(() => as(U2, async () => fn(w.files.of(A))));
+  check('another user cannot get, list, link, preview, read, rename, delete, restore, purge or share it',
+    await as(U2, () => w.files.of(A).get(f1.id)) === null && !(await as(U2, () => w.files.of(A).list())).some((f) => f.id === f1.id)
+    && await other((o) => o.link(f1.id)) === 'not_found' && await other((o) => o.preview(f1.id)) === 'not_found' && await other((o) => o.preview(f1.id, 'large')) === 'not_found' && await other((o) => o.bytes(f1.id)) === 'not_found' && await other((o) => o.bytes(f1.id, { version: 'small' })) === 'not_found'
+    && await other((o) => o.update(f1.id, { name: 'mine.jpg' })) === 'not_found' && await other((o) => o.delete(f1.id)) === 'not_found' && await other((o) => o.restore(f1.id)) === 'not_found' && await other((o) => o.purge(f1.id)) === 'not_found' && await other((o) => o.grant(f1.id, B)) === 'not_found');
+  check('nor does the console get a user\'s file by its id', await w.files.of(A).get(f1.id) === null && await codeOf(() => w.files.of(A).link(f1.id)) === 'not_found');
+  const pre1 = await as(U1, () => w.files.of(A).preview(f1.id));
+  check('a small version is the user\'s too: its link names them and opens only theirs', pre1 !== null && (await w.files.access(pre1!.token))?.u === U1 && (await ask({ method: 'GET', path: servicePath('files', A, f1.id), query: { v: 'small' }, token: pre1!.token })).status === 200 && (await ask({ method: 'GET', path: servicePath('files', A, f1.id), query: { v: 'small' }, token: u2OnF1 })).status === 404);
+  check('a file shared with another app is still read only by the user who shared it', await (async () => {
+    await as(U1, () => w.files.of(A).grant(f1.id, B));
+    const mine = await as(U1, () => w.files.of(B).shared(A).link(f1.id));
+    return (await w.files.access(mine.token))?.u === U1 && await codeOf(() => as(U2, () => w.files.of(B).shared(A).get(f1.id))) === 'refused' && await codeOf(() => w.files.of(B).shared(A).get(f1.id)) === 'refused';
+  })());
+
+  // an upload under way is its user's
+  const up = await as(U1, () => w.files.of(A).begin({ name: 'big.jpg', size: 9000 }));
+  await as(U1, () => w.files.of(A).send(up.id, 0, jpeg(9000, 5).subarray(0, 4000)));
+  check('another user cannot carry on, add to or finish an upload', await other((o) => o.resume(up.id)) === 'not_found' && await other((o) => o.send(up.id, 4000, jpeg(9000, 5).subarray(4000))) === 'not_found' && await other((o) => o.finish(up.id)) === 'not_found');
+  const u2Put = await signAccess(SECRET, { o: A, u: U2, f: up.id, a: 'put', x: now + 600, n: 9000 });
+  const wrote = await ask({ method: 'PUT', path: servicePath('files', A, up.id), query: { offset: '0' }, token: u2Put, body: jpeg(9000, 6) });
+  check('the same id under two users is two files: what one sends never lands in the other\'s', wrote.status === 200 && (await as(U1, () => w.files.of(A).resume(up.id))).received === 4000 && w.vol.paths().includes(`${place(U2, up.id)}part`) && w.vol.paths().includes(`${place(U1, up.id)}part`));
+  await as(U1, () => w.files.of(A).send(up.id, 4000, jpeg(9000, 5).subarray(4000)));
+  const big = await as(U1, () => w.files.of(A).finish(up.id));
+  check('and the upload ends up exactly what its user sent', big.state === 'ready' && same(await read((await as(U1, () => w.files.of(A).bytes(up.id))).body), jpeg(9000, 5)));
+
+  // bytes with no record are listed under the user whose place they are in
+  const lost = await w.files.admin.orphans();
+  check('bytes in a user\'s place with no record of that user are listed with the user, even when another user has that id', lost.orphans.length === 1 && lost.orphans[0]!.user === U2 && lost.orphans[0]!.id === up.id && lost.orphans[0]!.owner === A && lost.missing.length === 0, lost);
+  await w.files.admin.removeOrphan(A, up.id, U2);
+  check('removing them takes those bytes and not the other user\'s file of the same id', !w.vol.paths().some((p) => p.startsWith(place(U2, up.id))) && w.vol.paths().includes(`${place(U1, up.id)}orig`) && (await w.files.admin.orphans()).orphans.length === 0);
+  check('an orphan is named with a real user id', await codeOf(() => w.files.admin.removeOrphan(A, guess, '../x')) === 'invalid');
+
+  // the room each user takes
+  await as(U2, () => w.files.of(A).delete(f2.id));
+  const half = await as(U2, () => w.files.of(B).begin({ name: 'later.jpg', size: 1234 }));
+  const m1 = await as(U1, () => w.files.mine());
+  const m2 = await as(U2, () => w.files.mine());
+  const mc = await w.files.mine();
+  check('each user\'s room is their own files, over every app', m1.user === U1 && m1.files === 2 && m1.bytes === 12000 && m1.total === 12000 && same2(m1.owners, [{ owner: A, total: 12000 }]), m1);
+  check('the trash and uploads under way count, each said apart', m2.user === U2 && m2.files === 1 && m2.bytes === 7000 && m2.trashFiles === 1 && m2.trashBytes === 4000 && m2.uploadingBytes === 1234 && m2.total === 12234 && same2(m2.owners, [{ owner: B, total: 8234 }, { owner: A, total: 4000 }]), m2);
+  check('the console\'s room is the console\'s files', mc.user === 'console' && mc.total === 5000 && mc.files === 1, mc);
+  const every = await w.files.admin.users();
+  check('every user\'s room is listed, the biggest first, and adds up to what the records hold', every.map((u) => `${u.user}:${u.total}`).join() === `${U2}:12234,${U1}:12000,console:5000`, every);
+  const perApp = await w.files.admin.usage();
+  check('an app\'s room is all its users\' together, and says how many', same2(perApp.map((u) => ({ owner: u.owner, total: u.total, users: u.users })), [{ owner: A, total: 21000, users: 3 }, { owner: B, total: 8234, users: 1 }]), perApp);
+  check('what an app answers a user is that user\'s room only', (await as(U1, () => w.files.of(A).usage())).total === 12000 && (await as(U2, () => w.files.of(A).usage())).total === 4000 && (await w.files.of(A).usage()).total === 5000);
+  check('a user with no files takes no room', same2(await as('c0ffee00-0000-4000-8000-000000000003', () => w.files.mine()), { user: 'c0ffee00-0000-4000-8000-000000000003', files: 0, bytes: 0, trashFiles: 0, trashBytes: 0, uploadingBytes: 0, total: 0, owners: [] }));
+  check('nobody asking has no room and no link', await codeOf(() => as(null, () => w.files.mine())) === 'refused' && await codeOf(() => as(null, () => w.files.of(A).link(fc.id))) !== 'ok');
+  // a user's own limit, over every app and plugin (amberx-people@1 sets it; the console's own files have none)
+  const taken1 = (await as(U1, () => w.files.mine())).total;
+  const defaults = await w.files.admin.settings();
+  await w.files.admin.userLimit(U1, taken1 + 500);
+  const overMine = await as(U1, async () => { try { await w.files.of(A).begin({ name: 'big.jpg', size: 600 }); return ''; } catch (e) { return String((e as Error).message); } });
+  check('a user is held to the room Brett gave them, over every app and plugin, and told so in plain words', /does not fit: your files use .* your account has/.test(overMine) && await codeOf(() => as(U1, () => w.files.of(B).begin({ name: 'big.jpg', size: 600 }))) === 'over_limit');
+  check('every account starts with the usual room, and a limit is one user\'s only', defaults.userLimitBytes === 2 * 1024 ** 3 && Object.keys(defaults.userLimits).length === 0 && (await w.files.admin.settings()).userLimits[U1] === taken1 + 500 && (await w.files.admin.settings()).userLimits[U2] === undefined);
+  check('the console itself has no such limit, and a limit that is not a size is refused', await codeOf(() => w.files.admin.userLimit('console', 5)) === 'invalid' && await codeOf(() => w.files.admin.userLimit(U1, -1)) === 'invalid');
+  await w.files.admin.userLimit(U1, null);
+  check('taking the limit away gives the usual room back', (await w.files.admin.settings()).userLimits[U1] === undefined);
+  await as(U2, () => w.files.of(B).purge(half.id));
+
+  // time takes each user's own
+  w.clock.ms += 31 * 86_400_000;
+  const swept = await w.files.admin.sweep();
+  check('the sweep removes a user\'s trash from that user\'s place and leaves every other file', swept.purged === 1 && !w.vol.paths().some((p) => p.startsWith(place(U2, f2.id))) && w.vol.paths().includes(`${place(U1, f1.id)}orig`) && w.vol.paths().includes(`${place('console', fc.id)}orig`) && (await w.files.admin.users()).map((u) => `${u.user}:${u.total}`).join() === `${U1}:12000,${U2}:7000,console:5000`);
 }
 
 console.log(`${failed ? 'FAILED' : 'ok'}: ${passed} passed, ${failed} failed (amberx-files@1)`);

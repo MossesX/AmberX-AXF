@@ -22,7 +22,7 @@ Run a second time at 23:42 UTC (rows 1 to 4, 9 and the browser redirect of rows 
 | 6 | Signed out, browser, desktop (1440 × 900) | same | same |
 | 7 | Every path is behind the wall | `curl` on `/api/health`, `/api/shell`, `/index.html`, `/assets/` | all refused signed out (401 / 302 to the hub) |
 | 8 | Made-up sign-in headers | `curl` with hand-written `X-Auth-*` headers | 401: the router strips them before the wall |
-| 9 | Who the host lets in | `sudo bash deploy/install-devconsole.sh --check` (asks inside the container) | signed hub admin 200, signed out 401, signed-in non-admin 403 |
+| 9 | Who the host lets in | `sudo bash deploy/install-devconsole.sh --check` (asks inside the container) | signed hub admin 200, signed out 401, signed-in non-admin 403 (since Dec 26 2026, amberx-accounts@1, four answers: `200 401 403 page`; the last is the signed-in user's page, which must be the "not ready" page and nothing else) |
 | 10 | The desktop, as a signed hub admin | `GET /` inside the container with a hub-signed session | 200 `amberx-host@1`: screen `amberx-desktop`, desktop `amberx-desktop@1` (no tiles yet: no app is installed), 8 commands with their spoken phrases, 79 engines |
 | 11 | Health and database | `GET /api/health` inside the container | `ok: true`, shell `amberx-shell@1`, `database: ready`, sha `f772020e3` |
 

@@ -17,12 +17,17 @@
 #      ($DB, the one axHub's data lives in), with a password made here, and sets up its walls on every install
 #      (framework/core/amberx-db-schema.sql, as the Postgres admin): a schema and a role per app and plugin; the
 #      login can only call the installer's functions. Nothing in the console's database is read or changed.
+#      Once per database it also hands everything the console has to the owner's own account: a backup, a rehearsal
+#      on a copy, then the hand-over while the container is stopped for the swap (deploy/devconsole-own.mjs).
 #   3. keeps the two secrets in $STATE_DIR/env (root only, 0600): the database address and axHub's wall secret
 #   4. runs the container `devconsole` on Coolify's network behind Coolify's Traefik (https://$DOMAIN, http→https
-#      redirect, Let's Encrypt) and behind axHub's sign-in wall (every path; hub admins only), joined to the internal
+#      redirect, Let's Encrypt) and behind axHub's sign-in wall (every path; anybody signed in on axHub gets as far
+#      as the host, which works out who it is: a hub admin is the owner, every other hub account a user who gets
+#      nothing but a page saying AmberX is not ready for them; amberx-accounts@1), joined to the internal
 #      `axf-data` network for Postgres. No published port, no volume, a read-only file system, no capabilities: the
 #      container cannot store anything, so everything the shell saves is a row in Postgres.
-#   5. waits for /api/health, proves a signed hub admin gets in and nobody else does, then appends one deploy-log@1
+#   5. waits for /api/health, proves a signed hub admin gets in, a signed-out caller does not and a signed-in user
+#      gets only the "not ready" page, then appends one deploy-log@1
 #      record (target devconsole)
 #   6. installs /etc/cron.d/devconsole: every 5 minutes, re-run with --if-changed (the checkout itself is kept current
 #      by the console's update script; this never pulls)
@@ -63,6 +68,8 @@
 # Environment (names only; no value is ever written to the repo, the log, the image or the container's labels):
 #   AXF_WALL=off|on        off = no sign-in wall in front (saved). The host then lets nobody in: it trusts only the
 #                          hub's signed headers, so only /api/health answers. on = back to the wall (the default).
+#   AXF_WALL_USERS=on|off  on (the default) = the wall passes every signed-in hub account on to the host. off = hub
+#                          admins only, as before (the sandbox runs with off: nothing unmerged is shown to a user).
 #   AXF_WALL_HUB           the hub that signs people in (https://axhub.amberxai.com)
 #   AXF_WALL_SECRET        replaces the saved wall secret. Not given: the hub's secret is read from the copy the old
 #                          console keeps ($DIR/.axf-console/wall-secret, read only), else what was saved before.
@@ -166,14 +173,19 @@ if [ "$MODE" = changed ]; then
   say "$(date -u +%Y-%m-%dT%H:%M:%SZ) the shell changed (or the container is not running): updating"
 fi
 
-# Asked inside the running container: a hub admin's signed session gets the shell, a signed-out caller and a signed-in
-# non-admin do not. The secret is read from the container's own environment, never passed as an argument.
+# Asked inside the running container, four answers: a hub admin's signed session gets the shell (200); a signed-out
+# caller does not (401); a signed-in user gets no data and runs no command (403, else "open"); and that user's page is
+# the "not ready" page and nothing else ("page"; "403" from a checkout that predates it; else "open").
+# The secret is read from the container's own environment, never passed as an argument.
 PROBE='
 const { createHmac } = require("node:crypto"); const http = require("node:http");
 const secret = (process.env.AMBERX_WALL_SECRET || "").trim(); const host = process.argv[1]; const port = process.env.PORT || 7310;
-const ask = (headers) => new Promise((done) => { const r = http.request({ host: "127.0.0.1", port, path: "/api/shell", headers: { host, ...headers } }, (res) => { res.resume(); res.on("end", () => done(res.statusCode)); }); r.on("error", () => done(0)); r.end(); });
+const get = (path, headers, method, body) => new Promise((done) => { const r = http.request({ host: "127.0.0.1", port, path, method: method || "GET", headers: { host, ...headers } }, (res) => { let text = ""; res.setEncoding("utf8"); res.on("data", (c) => { if (text.length < 200000) text += c; }); res.on("end", () => done({ status: res.statusCode, text })); }); r.on("error", () => done({ status: 0, text: "" })); r.end(body); });
+const ask = async (headers) => (await get("/api/shell", headers)).status;
+const user = async () => { const who = () => session("someone", "user", ""); const read = await ask(who()); const run = (await get("/api/shell/run", { ...who(), "content-type": "application/json" }, "POST", JSON.stringify({ command: "amberx.apps", user: "admin", role: "admin" }))).status; return read === run && (read === 403 || read === 401) ? read : "open"; };
+const page = async () => { const r = await get("/", { ...session("someone", "user", ""), accept: "text/html" }); if (r.status === 401) return 401; if (r.status !== 403 || /<script|amberx-desk|amberx-shell@1/.test(r.text)) return "open"; return /not ready for your account/.test(r.text) ? "page" : 403; };
 const session = (user, role, perms) => { const ts = Math.floor(Date.now() / 1000); const sig = "v1." + ts + "." + createHmac("sha256", secret).update(["v1", ts, user, role, perms, host.toLowerCase()].join("|")).digest("hex"); return { "x-auth-via": "session", "x-auth-user": user, "x-auth-role": role, "x-auth-perms": perms, "x-auth-sig": sig }; };
-(async () => { console.log([await ask(session("admin", "admin", "*")), await ask({}), await ask(session("someone", "user", ""))].join(" ")); })();
+(async () => { console.log([await ask(session("admin", "admin", "*")), await ask({}), await user(), await page()].join(" ")); })();
 '
 probe() { docker exec "$NAME" node -e "$PROBE" "$DOMAIN" 2>/dev/null || true; }
 
@@ -199,11 +211,20 @@ DB_URL="$(axf_env_value "$ENV_FILE" AMBERX_DATABASE_URL)"
 
 # 4. The wall: on unless switched off; its secret is the hub's (given now, else the old console's copy, else kept).
 WALL="${AXF_WALL:-$(cat "$WALL_FILE" 2>/dev/null || echo on)}"; [ "$WALL" = off ] || WALL=on
+# Whether the wall passes signed-in hub users on to the host (which gives them only the "not ready" page for now).
+WALL_USERS="${AXF_WALL_USERS:-on}"; [ "$WALL_USERS" = off ] || WALL_USERS=on
+# who_ok ANSWER → 0 when the four answers of the probe are the ones this install must give
+who_ok() {
+  case "$WALL:$WALL_USERS:$1" in
+    "on:"*":200 401 403 page"|"on:off:200 401 403 403"|"off:"*":401 401 401 401") return 0 ;;
+  esac; return 1
+}
+WHO_WANT="200 401 403 page"
 WALL_SECRET="${AXF_WALL_SECRET:-}"
 [ -n "$WALL_SECRET" ] || { [ ! -s "$CONSOLE_WSEC" ] || WALL_SECRET="$(head -n1 "$CONSOLE_WSEC" | tr -d '\r\n')"; }
 [ -n "$WALL_SECRET" ] || WALL_SECRET="$(axf_env_value "$ENV_FILE" AMBERX_WALL_SECRET)"
 if [ "$WALL" = off ]; then say "Sign-in wall: switched off (AXF_WALL=off). Nobody is let in; only /api/health answers."
-elif [ "${#WALL_SECRET}" -ge 32 ]; then say "Sign-in wall: on ($WALL_HUB, hub admins only; secret found)."
+elif [ "${#WALL_SECRET}" -ge 32 ]; then say "Sign-in wall: on ($WALL_HUB, $([ "$WALL_USERS" = on ] && echo "every signed-in hub account reaches the host and only a hub admin gets the console" || echo "hub admins only"); secret found)."
 else fail "No wall secret (32 characters or more): pass the hub's AXHUB_WALL_SECRET once as AXF_WALL_SECRET='…', or switch the wall off with AXF_WALL=off."; fi
 
 # 5. DNS: reported, never changed here (the record was made once; see the header).
@@ -216,11 +237,9 @@ if [ "$problems" -gt 0 ]; then die "Not installing ($problems check(s) failed). 
 if [ "$MODE" = check ]; then
   if [ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null || true)" = true ]; then
     got="$(probe)"
-    case "$WALL:$got" in
-      "on:200 401 403") say "The container lets a signed hub admin in and nobody else (200 / 401 / 403)." ;;
-      "off:401 401 401") say "The container lets nobody in (the wall is off)." ;;
-      *) die "The running container answered '${got:-nothing}' to a signed admin / signed-out / signed-in non-admin (expected 200 401 403). Re-run without --check." ;;
-    esac
+    if ! who_ok "$got"; then die "The running container answered '${got:-nothing}' to a signed admin / signed-out / signed-in user / that user's page (expected $WHO_WANT). Re-run without --check."
+    elif [ "$WALL" = off ]; then say "The container lets nobody in (the wall is off)."
+    else say "The container lets a signed hub admin in, nobody signed out, and gives a signed-in user only the not-ready page ($got)."; fi
   else say "The container $NAME is not running yet."; fi
   say "Checks pass. Run without --check to install."
   exit 0
@@ -317,7 +336,10 @@ RUN=(
   -l "axf.service=$NAME" -l "axf.sha=$SHA" -l "axf.devconsole.key=$KEY"
 )
 axf_router_labels RUN "$R" "$DOMAIN" "$PORT" "$NET"
-[ "$WALL" = off ] || axf_wall_labels RUN "$R" "$(axf_wall_verify_url "$WALL_HUB")"
+# The hub's own user id is stripped like every other X-Auth-* header a client could send, and passed on once the hub
+# answers with it (the host takes it only inside the hub's signature).
+AXF_WALL_HEADERS="$AXF_WALL_HEADERS,X-Auth-Uid"
+[ "$WALL" = off ] || axf_wall_labels RUN "$R" "$(axf_wall_verify_url "$WALL_HUB" "$([ "$WALL_USERS" = on ] && echo / || true)")"
 # The walls of the database (amberx-db@1, framework/core/amberx-db-schema.sql): a schema and a role for every app,
 # every plugin and the shell, made by functions that belong to Postgres's installer role; the shell's login can only
 # call them. Run as the Postgres admin on every install, before the running container is touched: one transaction,
@@ -326,10 +348,49 @@ axf_router_labels RUN "$R" "$DOMAIN" "$PORT" "$NET"
 # A checkout that predates the walls (an older branch in the sandbox, a roll back) gets the shared tables back.
 WALLS_SQL="$DIR/framework/core/amberx-db-schema.sql"
 psql_own() { docker exec -i "$DB" psql -q -X --set ON_ERROR_STOP=1 -U "$PG_ADMIN" -d "$PG_DATABASE" "$@"; }
+# Everything the console has belongs to the owner's own account (version 5 of the set-up, deploy/devconsole-own.mjs).
+# A checkout whose set-up is older than that, on a database that was handed over, gets the way back first: the same
+# rows carry the console's id again, compared by Postgres. The running console is stopped for it (it is about to be
+# replaced by this checkout's anyway), so nothing is read or saved in the middle.
+WALLS_VERSION="$(sed -n "s/.*VALUES ('version', to_jsonb(\([0-9][0-9]*\))).*/\1/p" "$WALLS_SQL" 2>/dev/null | head -n1 || true)"
+if [ "${WALLS_VERSION:-0}" -lt 5 ] 2>/dev/null && [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || echo 0)" -ge 5 ] 2>/dev/null \
+  && [ -n "$(printf '%s\n' "SELECT amberx_admin.owned();" | psql_own -At -v amberx_own=owned 2>/dev/null || true)" ]; then
+  docker stop -t 15 "$NAME" >/dev/null 2>&1 || true
+  printf '%s\n' "SELECT amberx_admin.disown();" | psql_own >/dev/null \
+    || die "This checkout predates the owner account and the $PG_DATABASE database could not be put back for it. Nothing in it was changed; the console is stopped: docker start $NAME brings the one before back."
+  say "This checkout predates the owner account: every row carries the console's id again for it, the same count and contents ($PG_DATABASE)."
+fi
+# Everything on this console becomes the owner's own account (deploy/devconsole-own.mjs; amberx-db@1 version 5): the
+# apps, plugins, settings, file records, plans, queue, history and archive that carry the console's id are given the
+# owner account's id. Here, before the set-up below changes anything and while the console still runs: a backup of
+# the whole database, then the hand-over tried on a copy of that backup in a Postgres of its own (this checkout's
+# set-up run on the copy, count and contents of every table before and after, a second run, the way back). Only
+# when that passed, and in the moment the console is stopped for the swap anyway: a last backup and the hand-over itself, one
+# transaction that Postgres compares table by table. A rehearsal that does not pass, or a hand-over Postgres stops,
+# leaves every row as it was and the console starts as before. Run again it finds everything handed over and
+# changes nothing. A database that is new with this install has nothing to hand over yet; the next install does it.
+# DEVCONSOLE_OWN=off leaves it out. The way back: node deploy/devconsole-own.mjs back --to <target>.
+OWN_GO=0
+OWN_TOOL="$DIR/deploy/devconsole-own.mjs"
+OWN_NODE="$(command -v node 2>/dev/null || true)"
+own_tool() { DEVCONSOLE_OWN_NAME="$NAME" DEVCONSOLE_OWN_DB="$PG_DATABASE" DEVCONSOLE_OWN_SETUP="$WALLS_SQL" "$OWN_NODE" "$OWN_TOOL" "$@" --to "$([ "$SANDBOX" = 1 ] && echo sandbox || echo live)"; }
+if [ "${DEVCONSOLE_OWN:-on}" != off ] && [ -n "$OWN_NODE" ] && [ -f "$OWN_TOOL" ] && [ "${WALLS_VERSION:-0}" -ge 5 ] 2>/dev/null \
+  && [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || echo 0)" -ge 2 ] 2>/dev/null; then
+  if own_tool prepare >> "$LOG" 2>&1; then OWN_GO=1
+  else say "The hand-over to the owner account was not started: its backup or its rehearsal on a copy did not pass (see $LOG). Nothing in $PG_DATABASE was changed; the console runs as before."; fi
+fi
 if grep -q "amberx_admin" "$WALLS_SQL" 2>/dev/null; then
+  # Inside every schema every user is walled off too (version 4: a user id on every row, row level security forced
+  # on). A checkout whose set-up is older than that, on a database that has it, gets the version before back first:
+  # the console's rows stay, what other users saved is kept in the backups for 14 days.
+  if [ "${WALLS_VERSION:-0}" -lt 4 ] 2>/dev/null && [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || echo 0)" -ge 4 ] 2>/dev/null; then
+    printf '%s\n' "SELECT amberx_admin.unuser();" | psql_own >/dev/null \
+      || die "This checkout predates the wall between users and the $PG_DATABASE database could not be put back for it. Nothing in it was changed and the running container was left as it is."
+    say "This checkout predates the wall between users: the database was put back for it, the console's rows as they are and other users' in the backups ($PG_DATABASE)."
+  fi
   psql_own -v "login=$PG_ROLE" >/dev/null < "$WALLS_SQL" \
     || die "Could not set up the schemas of the $PG_DATABASE database ($WALLS_SQL). Nothing in it was changed and the running container was left as it is."
-  say "Database walls in place: every app and plugin in its own schema with its own role ($PG_DATABASE)."
+  say "Database walls in place: every app and plugin in its own schema with its own role, and every user's rows walled off inside them ($PG_DATABASE)."
 elif [ "$(printf '%s\n' "SELECT amberx_admin.ready();" | psql_own -At 2>/dev/null || echo 0)" -ge 2 ] 2>/dev/null; then
   printf '%s\n' "SELECT amberx_admin.unwall();" | psql_own >/dev/null \
     || die "This checkout predates the database walls and the shared tables could not be put back in $PG_DATABASE. Nothing in it was changed and the running container was left as it is."
@@ -358,6 +419,10 @@ if [ "$FILES" = 1 ] && [ "$FILES_FRESH" != 1 ]; then
 fi
 
 axf_stop_container "$NAME"
+if [ "$OWN_GO" = 1 ]; then
+  if own_tool move --stopped >> "$LOG" 2>&1; then say "Everything on this console belongs to the owner account ($PG_DATABASE): $(tail -n 1 "$LOG" 2>/dev/null)"
+  else say "The hand-over to the owner account did not happen (see $LOG). Every row in $PG_DATABASE is as it was; the console starts as before."; fi
+fi
 docker create "${RUN[@]}" "$IMAGE" >/dev/null || die "docker create failed. Re-run once the cause is fixed (the old container is already stopped)."
 docker network connect "$DATA_NET" "$NAME" >/dev/null || die "Could not join $NAME to the $DATA_NET network; not started."
 docker start "$NAME" >/dev/null || die "docker start failed: docker logs $NAME"
@@ -429,12 +494,12 @@ done
 WHO_IN=""
 if [ "$STATE" = "done" ]; then
   WHO_IN="$(probe)"
-  case "$WALL:$WHO_IN" in "on:200 401 403"|"off:401 401 401") ;; *) STATE=failed ;; esac
+  who_ok "$WHO_IN" || STATE=failed
 fi
 [ -z "$SHA" ] || axf_deploy_log "$DEPLOY_LOG" "$TARGET" "$SHA" "" "$STATE" "$FROM_SHA"
 [ -n "$WHO_IN" ] || die "$NAME did not answer /api/health with its database in ${HEALTH_WAIT}s: docker logs $NAME"
-[ "$STATE" = "done" ] || die "$NAME answered '$WHO_IN' to a signed admin / signed-out / signed-in non-admin (expected 200 401 403 with the wall on): docker logs $NAME"
-say "Up: the shell with its database; a signed hub admin gets in, nobody else does."
+[ "$STATE" = "done" ] || die "$NAME answered '$WHO_IN' to a signed admin / signed-out / signed-in user / that user's page (expected $WHO_WANT with the wall on): docker logs $NAME"
+say "Up: the shell with its database; a signed hub admin gets in, a signed-in user gets only the not-ready page, nobody else gets anything."
 if [ -n "$MCP_TOKEN" ]; then
   # asked of the door itself, with no token: 401 = it is there and wants the hub's token; anything else = not there
   if docker exec "$NAME" node -e "fetch('http://127.0.0.1:$PORT/mcp', { method: 'POST' }).then((r) => process.exit(r.status === 401 ? 0 : 1), () => process.exit(1))" >/dev/null 2>&1; then

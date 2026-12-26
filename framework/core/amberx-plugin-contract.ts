@@ -57,7 +57,7 @@ export const SETTINGS_COMMANDS = Object.freeze({ show: 'settings', set: 'setting
 /** The event the shell emits for a plugin when one of its settings changes (`<plugin id>.settings.changed`). */
 export const SETTINGS_EVENT = 'settings.changed';
 /** Every key a manifest may hold. Anything else is refused: what a plugin adds is what the contract names. */
-export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'entry', 'nav', 'desktop', 'commands', 'settings', 'noSettings', 'tables', 'events', 'builtWith'] as const);
+export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'audience', 'entry', 'nav', 'desktop', 'commands', 'settings', 'noSettings', 'tables', 'events', 'builtWith'] as const);
 
 /** The written rules, in the order of the document. Every finding names one. */
 export const CONTRACT_RULES = Object.freeze([
@@ -150,6 +150,12 @@ export interface PluginManifest {
   icon?: string;
   /** the app it belongs to; none = it stands as its own app */
   app?: string;
+  /**
+   * who a plugin that stands on its own is for (amberx-access@1): `owner` or `everyone`. A plugin of an app is for
+   * whoever its app is for and does not say it. None said on a plugin on its own = the owner's, and the access check
+   * asks for it to be said.
+   */
+  audience?: 'owner' | 'everyone';
   /** the file of its folder its code starts in; none = index.ts */
   entry?: string;
   nav?: PluginNavManifest;
@@ -281,6 +287,8 @@ export function pluginManifestFindings(manifest: unknown, folder?: string): Cont
   if (m.icon !== undefined && !isWords(m.icon)) add('manifest', 'icon is a name');
   if (m.app !== undefined && (typeof m.app !== 'string' || !ID_RE.test(m.app))) add('manifest', 'app is the id of the app it belongs to');
   else if (m.app !== undefined && m.app === m.id) add('manifest', 'a plugin cannot belong to itself');
+  if (m.audience !== undefined && m.audience !== 'owner' && m.audience !== 'everyone') add('manifest', 'audience is "owner" or "everyone"');
+  else if (m.audience !== undefined && m.app !== undefined) add('manifest', 'a plugin of an app is for whoever its app is for: audience is said by a plugin that stands on its own');
   if (m.entry !== undefined && (!isWords(m.entry) || insideFolder('', m.entry) === null || !CODE_RE.test(m.entry))) add('folder', 'entry is a code file inside the plugin\'s folder');
   if (m.builtWith !== undefined && !isObj(m.builtWith)) add('manifest', 'builtWith says which model built it and when');
   for (const k of DEPENDENCY_KEYS) if (m[k] !== undefined) add('alone', `"${k}": a plugin runs on its own and may not need another plugin`);

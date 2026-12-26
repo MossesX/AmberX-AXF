@@ -72,9 +72,12 @@ async function main() {
   shell.install({ id: 'gallery', label: 'Gallery' });
   const host = createHost({ shell, settings, env });
   const relay = createFilesRelay({ files: store, service: transport, env });
+  // the same relay as it is once a signed-in person is a user (the test says which with a header of its own)
+  const U1 = 'c0ffee00-0000-4000-8000-000000000001';
+  const relayAs: Record<string, ReturnType<typeof createFilesRelay>> = { u1: createFilesRelay({ files: store, service: transport, env, who: () => U1 }), nobody: createFilesRelay({ files: store, service: transport, env, who: () => null }) };
   const web = await listen((req, res) => {
     void (async () => {
-      if (await relay.handle(req, res)) return;
+      if (await (relayAs[String(req.headers['x-test-who'] ?? '')] ?? relay).handle(req, res)) return;
       const chunks: Buffer[] = [];
       for await (const c of req) chunks.push(c as Buffer);
       const headers: Record<string, string | undefined> = {};
@@ -128,6 +131,19 @@ async function main() {
     const part = await fetch(`${base}${link.url}`, { headers: { ...session(), range: 'bytes=10-109' } });
     check('a part of it can be asked through the host (a video plays this way)', part.status === 206 && part.headers.get('content-range') === `bytes 10-109/${photo.length}` && Buffer.from(await part.arrayBuffer()).equals(photo.subarray(10, 110)));
     check('nobody else gets it: signed out, or signed in and not an admin', (await fetch(`${base}${link.url}`, { headers: {} })).status === 401 && (await fetch(`${base}${link.url}`, { headers: session('conrad', 'user') })).status === 403);
+    // a link is for the user it was made for: the host hands it on only to that user
+    const theirs = await createAmberxFiles({ db: db.for(U1), service: transport, secret: SECRET }).of('apps/notes').put({ name: 'theirs.jpg', bytes: jpeg(4000, 9) });
+    const theirLink = await createAmberxFiles({ db: db.for(U1), service: transport, secret: SECRET }).of('apps/notes').link(theirs.id, { seconds: 60 });
+    const asOther = await fetch(`${base}${theirLink.url}`, { headers: session() });
+    const ranOut = await fetch(`${base}/api/files/v1.e30.${'A'.repeat(43)}`, { headers: session() });
+    check('a link made for another user opens nothing for the owner, and says only what a link that ran out says', asOther.status === 403 && ranOut.status === 403 && JSON.stringify(await asOther.json()) === JSON.stringify(await ranOut.json()));
+    check('the same id asked as the owner finds no file', (await rest('amberx.files.get', { owner: 'apps/notes', id: theirs.id })).ok === false && (await rest('amberx.files.link', { owner: 'apps/notes', id: theirs.id })).ok === false && !(await rest('amberx.files.list', { app: 'notes' })).files.some((f: any) => f.id === theirs.id));
+    // the relay as it is when the signed-in person is that user: their own link opens, the owner's does not
+    const own = await fetch(`${base}${theirLink.url}`, { headers: { ...session(), 'x-test-who': 'u1' } });
+    check('the user it was made for gets it, and not the owner\'s link', own.status === 200 && sha(Buffer.from(await own.arrayBuffer())) === sha(jpeg(4000, 9)) && (await fetch(`${base}${link.url}`, { headers: { ...session(), 'x-test-who': 'u1' } })).status === 403);
+    check('somebody with no user id gets no file at all', (await fetch(`${base}${link.url}`, { headers: { ...session(), 'x-test-who': 'nobody' } })).status === 403);
+    const byUser = await rest('amberx.files.usage', {});
+    check('the room is counted by user, for the limits', byUser.ok && byUser.users.some((u: any) => u.user === U1 && u.total === 4000 && u.owners[0].owner === 'apps/notes') && byUser.users.some((u: any) => u.user === 'console' && u.total >= photo.length));
     check('a link that is not one opens nothing', (await fetch(`${base}/api/files/v1.e30.${'A'.repeat(43)}`, { headers: session() })).status === 403 && (await fetch(`${base}/api/files/nope`, { headers: session() })).status === 403);
     check('a link to read cannot upload, and an upload\'s access cannot read', (await put(link.url, 0, photo.subarray(0, 10))).status === 403 && (await fetch(`${base}${resumed.upload.url}`, { headers: session() })).status === 403);
     const page = await store.of('apps/notes').put({ name: 'page.html', bytes: Buffer.from('<!doctype html><script>alert(1)</script>') });

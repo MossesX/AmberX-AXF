@@ -28,6 +28,7 @@ here changes the old one.
 | Build Studio (plans, the orchestrator with the step slots, testing with the Fix Library, the archive; a plugin of this app) | `plugins/build-studio/` (its page: `screen.ts`) |
 | Rules (every rule and gate a build follows; a plugin on its own, with its own icon and window) | `plugins/rules/`, `framework/core/rules-store.ts`, `rules-book.ts`, `rules-commands.ts`; its screen: `framework/core/engines/panes.ts` |
 | The console as its own service on axHub (amberx-mcp@1: what Claude reaches, by text or by voice) | `framework/core/amberx-mcp.ts`, `server/hub-service.ts`, `deploy/axhub/devconsole.downstream.json` |
+| Users (the owner's screen for every account: add, pause, room, remove, view as; a plugin on its own) | `plugins/users/`, `framework/core/amberx-people.ts`, `server/hub-users.ts` |
 | Phone Connect (what the console tells the phone; a plugin on its own) | `plugins/phone-connect/`, its carrier on the host: `deploy/devconsole-phone.mjs` |
 | Tests | `server/hub-service.test.ts`, `plugins/phone-connect/phone-connect.test.ts`, `deploy/devconsole-phone.test.mjs`, `plugins/build-studio/screen.test.ts`, `framework/core/engines/page.test.ts`, `server/host.test.ts`, `framework/core/settings-page.test.ts`, `framework/core/settings-check.test.mjs`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
@@ -636,6 +637,13 @@ container still has no volume: pieces and files pass through it as streams.
   (`ctx.files`) and cannot name another owner. Every request to the service carries an access signed for one owner,
   one file and one use; the service works out where the bytes are from that access and refuses anything else (403).
   Sharing is a grant for one file to one owner (`grant` / `shared` / `revoke`).
+- **Every user's files are their own.** A file belongs to a user as well as to an app or plugin. Its record carries
+  the user id and Postgres shows it to nobody else (amberx-db@1), so getting, listing, deleting, previews and links
+  find only the asking user's files. Every access names the user it was made for; the service keeps each user's
+  bytes in a place of their own that it works out from the access, and the host hands a link only to the user it
+  was made for. Somebody else's link, another user's file id and a guessed one all get the answer a link that ran
+  out gets. The room each user takes is counted (`files.mine()`, `admin.users()`, and `users` in the answer of
+  `amberx.files.usage`), ready for the limits.
 - **Big files.** An upload goes up in 4 MB pieces (`amberx.files.upload.begin` answers where; `PUT
   /api/files/<access>?offset=N`). A piece that did not arrive is asked about (`amberx.files.upload.resume` says how
   much is there) and the upload carries on. A file is read whole or in parts (`Range`), so a video plays without
@@ -893,8 +901,112 @@ skin today. The specimen fields can be typed in, and keep nothing.
 
 ## Who gets in
 
-Only a hub admin signed in on axHub. Traefik asks the hub before every request (the sign-in wall); the host checks
-the hub's signature on the answer again itself and keeps no password, token or session of its own.
+Somebody signed in on axHub, and what they get depends on who the hub says they are (amberx-accounts@1,
+`framework/core/amberx-accounts.ts`). Traefik asks the hub before every request (the sign-in wall); the host checks
+the hub's signature on the answer again itself and keeps no password, token or session of its own. Accounts are
+axHub's and only axHub's: they are made, disabled and deleted there by its admin (invite only; there is no sign-up
+here and no second set of accounts).
+
+| Who | What the hub says | What they get |
+| --- | --- | --- |
+| The owner | a hub admin (Brett) | the console: every screen, command, file and setting. Approvals, vetoes, VPS commands, GitHub, Hostinger and server settings are his alone. |
+| A user | any other hub account | while AmberX is closed to users (the default): one plain page, "AmberX is not ready for your account yet", drawn with the framework's stylesheet and the starter look. Every other path, every command (sent or spoken) and every file answers 403 `not_ready`. Nothing of the owner's is read for that answer. Once Brett opens it: a desktop of their own (below). |
+| Signed out | nothing | 401 (a browser is sent to the hub to sign in) |
+
+Who it is comes from the hub's signed headers on every request and from nothing else: a name, a role or an id in a
+body, a query or any other header is never read. The MCP door takes only axHub's own token and names no user.
+
+What a person owns here is never kept under their username but under an account id made here (a row in the shell's
+`accounts` table on axHub, made the first time the hub names them). Today the hub's wall sends the username only, so a
+username deleted on the hub and made again would look the same from here: when you delete an account on axHub, close
+it here too ("close the account of <name>", then "confirm close the account of <name>"; `amberx.accounts.close`).
+A closed account's id is never given out again, so that username starts empty. "Who has an account"
+(`amberx.accounts.list`) lists them. Once axHub signs its own user id (`X-Auth-Uid`, signature form `v2`; the host
+already takes it) this happens by itself: a username that comes back under another hub id gets a new account and the
+old one is closed.
+
+The sandbox stays hub admins only (`AXF_WALL_USERS=off`): nothing unmerged is ever shown to a user.
+
+`npx -y tsx apps/devconsole/server/accounts.test.ts` holds all of this.
+
+### The Users screen
+
+(amberx-people@1, `framework/core/amberx-people.ts`; the screen is the plugin `plugins/users/`, see its README.)
+Brett's hands on every account, each a command (`amberx.people.*` in his shell only, `users.*` on the screen):
+add a person (axHub makes the account with a temporary password, shown once and kept nowhere), reset a password,
+sign out everywhere, pause (the account gets the "paused" page and nothing else, here at once and on axHub when his
+own hub sign-in came with the request; everything it has is kept), the room its files may take, an app put on its
+desktop, a look at its desktop as it sees it (`/?as=<pass>`: read only, marked, written down, over in half an hour),
+a copy of what it saved, and remove (asked first; the hub's account first, and if the hub refuses nothing here is
+touched). What needs axHub is called with the hub session of his own request (`server/hub-users.ts`); no hub
+password or token is kept. `npx -y tsx apps/devconsole/plugins/users/users.test.ts` holds all of this.
+
+### Each user's own desktop
+
+(amberx-users@1, `framework/core/amberx-users.ts`, wired in `server/user-desks.ts`.) Closed until Brett opens it:
+"open amberx to users" (`amberx.users.open`), or the **Open to users** switch in the Dev Console's settings
+(section **Users**). "close amberx to users" puts the "not ready" page back; every desktop is kept as it was.
+
+While it is open every user account gets a desktop of its own, and only of its own:
+
+- **Its own shell.** Each account has a shell of its own (made on its first request, let go of after 30 minutes idle
+  or past 200 held): its windows, dock, tiles, the page showing in a window, an open settings screen or skin preview
+  are that account's alone.
+- **Its own rows.** What it saves is kept in Postgres under its account id (amberx-db@1 version 4): the installed
+  apps, the arrangement, the pins, the skin and side it picked, every app's settings. Installing or removing an app
+  changes that account's desktop and nobody else's, Brett's included, and removing one removes that account's data of
+  it only.
+- **A clean start.** A new account starts with no app but the **starter set** Brett chose (eight at most; "add notes
+  to the starter set", `amberx.users.starter.add`; "take notes out of the starter set"). A later change to the starter
+  set only changes what new accounts start with.
+- **What it builds is its own.** An app a user installs from a manifest of their own shows on their desktop only.
+  "what apps have users built" (`amberx.users.apps`) lists them; "share my diary with everyone" (`amberx.users.share`,
+  with `{ "user": "…" }` when two users built one by that name) offers it to every user; "stop sharing my diary" stops
+  that (who installed it keeps it).
+- **Never Brett's tools.** An app is the owner's unless its manifest says `"audience": "everyone"` (amberx-app@1). The
+  Dev Console and its plugins (Build Studio, Sandbox), Rules, the Pipeline, Phone Connect, the shell's own owner
+  commands (accounts, rules, users, edit mode, the selection matrix, which host this is, the file store's
+  housekeeping) are never in a user's shell and never offered to one. A user who names one anyway, by command, by a
+  phrase, by app, by address or with a manifest that takes its id, is answered 403 `not_allowed` before anything runs.
+  The starter set and sharing refuse them too.
+
+The desktop, its windows and dock, the settings screens and the skins are the same page and the same framework
+assets and tokens as Brett's, in light and dark, on a phone and a computer. An empty desktop says what to do next.
+
+Not yet for users: plugins that stand on their own (no app) are Brett's until their manifest can say who they are
+for; the Files section of an app's settings (it holds the server's housekeeping) waits for the limits step, though a
+user's files are already their own.
+
+`npx -y tsx apps/devconsole/server/users-desktop.test.ts` holds all of this.
+
+### Who may use what, and the proof
+
+Every route and every command says who may use it (amberx-access@1, `framework/core/amberx-access.ts`):
+
+- `ROUTES` lists every path the host, the file relay and the file service answer, with who it is for (anyone, axHub,
+  the internal network, everyone on their own things, the owner). The host and the relay look a path up there
+  before they answer: a path that is not listed is "nothing here", for the owner too. **A new route goes in the
+  table first.**
+- A command of the shell (`amberx.*`) says it by its family in `SHELL_COMMANDS` (or by its own id where it differs
+  from its family). A family that is not listed is the owner's: the host refuses it to a user, and the check fails.
+- A command of an app or a plugin is for whoever the app is for: `audience` in the app's manifest; a plugin that
+  stands on its own says `"audience": "owner"` or `"everyone"` in its `plugin.json`.
+
+A user has the files of their own (the `amberx.files.*` commands that say everyone, and a Files section in every
+app's settings on their desktop), only for apps on their own desktop; the store's housekeeping is the owner's.
+
+The proof (`server/walls-proof.test.ts`, CI check `amberx-walls-proof`) runs two test users and the owner against
+the real console process, a real Postgres 16 and the real file service (`server/walls-stage.ts`), and fails when a
+user gets anything of another's or the owner's by REST, voice, a link, a claim to be somebody else, axHub's door, a
+live connection or the file service itself, or when a route or a command does not say who may use it:
+
+```bash
+npx -y tsx framework/core/amberx-access.test.ts
+npx -y tsx apps/devconsole/server/walls-proof.test.ts      # needs docker (a throwaway Postgres 16) or AMBERX_WALLS_PG
+npx -y tsx deploy/devconsole-walls.drill.ts --shots <dir>  # the live run: a real browser behind a scratch copy of axHub (VPS only)
+```
+
+Report: `_claude/builds/reports/walls-proof.md`.
 
 ## Where things are stored
 
@@ -907,7 +1019,32 @@ installer role; the installer runs the set-up as the Postgres admin on every ins
 data only through what the owner offers (`db.offer`, `db.shared`), checked and logged. Uninstalling removes the
 schema and the role after a backup kept 14 days. The VPS's own tooling (a Postgres admin) still reads every owner's
 rows through `amberx_rows`, `amberx_settings` and `amberx_docs`, now views over the schemas. Report:
-`_claude/builds/reports/db-walls.md`. The container has no volume and a read-only file system. The
+`_claude/builds/reports/db-walls.md`.
+
+Inside every schema every user is walled off from every other user, by Postgres too (version 4 of the set-up). It
+is one store for everyone: every row of every table carries `user_id` (an account id, never a name; `console` for
+what belongs to the console itself and the owner), row level security is on and forced on every table with the one
+rule that a row is its user's, and the user id is first in every key and index. The host says who is asking for
+every statement from the hub's signed answer (`main.ts`: `user: () => userIdOf(asking.getStore())`); a statement
+that names nobody reads and saves nothing. Uninstalling for one user removes and backs up that user's rows only.
+The views the VPS's tooling reads show the console's rows only. A checkout from before this gets the version before
+back from the installer (`amberx_admin.unuser()`). Report: `_claude/builds/reports/db-users.md`.
+
+**Everything on the console belongs to the owner's own account** (amberx-db@1 version 5). The rows saved before
+there were accounts carried the id `console`. The installer hands them to the owner account once per database
+(`deploy/devconsole-own.mjs`): a backup of the whole database, the hand-over tried on a copy of that backup in a
+Postgres of its own (count and contents of every table before and after, a second run, the way back), and then,
+while the container is stopped for the swap, a last backup and the hand-over itself: one transaction in which
+Postgres gives every such row the owner account's id and compares every table before and after
+(`amberx_admin.own()`). Only the user id changes. From then on Postgres reads `console` as that account, so the
+console's own work, the pipeline's tools and Brett's sign-in carry on with the same rows, and code above the database
+layer still says `console` (`userIdOf`, `db.for(DB_CONSOLE_USER)`). The owner account is the account of the hub admin
+who has signed in (the first admin to sign in is given it when nobody had); it cannot be closed and is never a user's.
+Run again it changes nothing. The way back: `node deploy/devconsole-own.mjs back --to live` (`amberx_admin.disown()`);
+an older checkout gets it from the installer by itself. `node deploy/devconsole-own.mjs check --to live` says whose
+the database is. Report: `_claude/builds/reports/owner-account-move.md`.
+
+The container has no volume and a read-only file system. The
 database address and the wall secret are in a root-only env file on the VPS (`/etc/devconsole/env`), never in the
 repo or the image.
 
@@ -920,6 +1057,9 @@ in this container. The secret the two share is in the same root-only env files.
 ```bash
 npx -y tsx apps/devconsole/server/host.test.ts        # the host: who gets in, what it answers, the page and the look, nothing stored
 npx -y tsx apps/devconsole/server/db-walls.test.ts    # the database walls against a real Postgres 16 (docker, or AMBERX_WALLS_PG; needs `npm ci` here)
+npx -y tsx apps/devconsole/server/db-users.test.ts    # every user walled off from every other, against the same real Postgres 16
+npx -y tsx apps/devconsole/server/db-own.test.ts      # everything handed to the owner's own account, nothing lost, and the way back (same real Postgres 16)
+node deploy/devconsole-own.test.mjs                   # the VPS's tool for it: backup, rehearsal on a copy, the hand-over, the way back (docker)
 npx -y tsx framework/core/amberx-apps.test.ts         # app registration: a manifest in, everything of it out again
 npx -y tsx framework/core/amberx-edit.test.ts         # edit mode: pick a piece, change it, saved as asset changes on axHub
 npx -y tsx framework/core/amberx-skins.test.ts        # the ten preset skins, and the preview that tries them on

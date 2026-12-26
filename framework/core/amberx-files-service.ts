@@ -9,12 +9,18 @@
  *   areas/<owner>/<id>/orig     the file as it was sent, never changed afterwards
  *   areas/<owner>/<id>/small    made once from a photo, or a still of a video (`FILES_VERSION_SIDE`), and kept
  *   areas/<owner>/<id>/large
+ *   areas/<owner>/u-<user>/<id>/…   the same for a user's file: every user's bytes are in a place of their own under
+ *                               the owner. The console's own (and everything from before files had a user) stay
+ *                               straight under the owner, so no bytes had to move. An id never holds a "-", so a
+ *                               user's place can never be taken for a file.
  *   retired/<owner>@<when>/…    the area of an owner that was uninstalled, set aside for 14 days (it comes back with a restore)
  *   hold                        put there by the backup while it copies: nothing is removed or moved until it is gone
  *
- * The wall: every request carries an access signed for one owner, one file and one use (`readAccess`). The place on
- * the volume is worked out from that access. A request that names another owner or another file than its access is
- * refused here (403), whatever the console's page or host let through. Nothing from outside is ever a path: an owner
+ * The wall: every request carries an access signed for one owner, one user, one file and one use (`readAccess`). The
+ * place on the volume is worked out from that access: the path of a request names no user at all, so there is no way
+ * to ask for another user's bytes, and an id that was guessed finds nothing in the asker's own place. A request that
+ * names another owner or another file than its access is refused here (403), whatever the console's page or host let
+ * through. Nothing from outside is ever a path: an owner
  * is checked against the pattern of an owner, an id against the pattern of an id, and a file's name never reaches
  * this service at all except as words in a download's header.
  *
@@ -28,7 +34,7 @@
  * both is `services/amberx-files/`. No DOM, no React, no Node here. Kotlin twin deferred.
  */
 import {
-  FILES_ADMIN, FILES_FRAME, FILES_VERSIONS, FILES_VERSION_SIDE, isFileId, isFileOwner, readAccess, servedType, sniffType, typeProblem,
+  FILES_ADMIN, FILES_FRAME, FILES_VERSIONS, FILES_VERSION_SIDE, isFileId, isFileOwner, isFileUser, readAccess, servedType, sniffType, typeProblem,
   type FileAccess, type FileVersion, type FilesServiceRequest, type FilesServiceResponse,
 } from './amberx-files';
 
@@ -80,6 +86,11 @@ const refuse = (status: number, code: string, message: string, more: Record<stri
 /** An owner's folder on the volume: the owner itself with "/" written as "$" (an owner holds only a-z, 0-9, "-" and "/"). */
 export const areaOf = (owner: string): string => owner.replace(/\//g, '$');
 const ownerOfArea = (area: string): string => area.replace(/\$/g, '/');
+/** The user whose files are straight under the owner's area: the console's own id (amberx-db@1 `DB_CONSOLE_USER`). */
+export const FILES_AREA_USER = 'console';
+const USER_DIR = 'u-';
+/** A user's place under an owner's area: none for the console, `u-<user id>` for anybody else. */
+export const userDirOf = (user: string): string[] => (user === FILES_AREA_USER ? [] : [`${USER_DIR}${user}`]);
 const RETIRED_RE = /^([a-z0-9$-]+)@([0-9]{10,16})$/;
 
 async function collect(data: Uint8Array | AsyncIterable<Uint8Array>, max: number): Promise<Uint8Array> {
@@ -108,7 +119,7 @@ export function createFilesService(o: FilesServiceOptions): FilesService {
   const { volume, secret } = o;
   const nowMs = o.now ?? (() => Date.now());
   const floor = o.floorBytes ?? FILES_FLOOR_BYTES;
-  const dir = (owner: string, id: string) => ['areas', areaOf(owner), id];
+  const dir = (owner: string, user: string, id: string) => ['areas', areaOf(owner), ...userDirOf(user), id];
 
   const held = async (): Promise<boolean> => (await volume.list([])).some((e) => e.name === FILES_HOLD_NAME && nowMs() - e.at < FILES_HOLD_MS);
   const busy = () => refuse(423, 'busy', 'A backup is being taken: nothing is removed or moved until it is done. Ask again in a little while.');
@@ -120,8 +131,8 @@ export function createFilesService(o: FilesServiceOptions): FilesService {
   async function put(a: FileAccess, owner: string, id: string, req: FilesServiceRequest): Promise<FilesServiceResponse> {
     const total = Number(a.n);
     if (!Number.isInteger(total) || total < 1) return refuse(403, 'refused', 'This access names no size to upload.');
-    const part = [...dir(owner, id), 'part'];
-    if ((await volume.size([...dir(owner, id), 'orig'])) !== null) return refuse(409, 'invalid', 'That file is already whole.', { received: total });
+    const part = [...dir(owner, a.u!, id), 'part'];
+    if ((await volume.size([...dir(owner, a.u!, id), 'orig'])) !== null) return refuse(409, 'invalid', 'That file is already whole.', { received: total });
     const have = (await volume.size(part)) ?? 0;
     const offset = Number(req.query?.offset ?? '');
     // a piece goes exactly where the last one ended; anything else is told how much is there, so the sender carries on from it
@@ -138,7 +149,7 @@ export function createFilesService(o: FilesServiceOptions): FilesService {
   }
 
   async function finish(a: FileAccess, owner: string, id: string, req: FilesServiceRequest): Promise<FilesServiceResponse> {
-    const at = dir(owner, id);
+    const at = dir(owner, a.u!, id);
     const part = [...at, 'part'];
     const orig = [...at, 'orig'];
     const body = (req.json && typeof req.json === 'object' ? req.json : {}) as { size?: unknown; name?: unknown; type?: unknown; sha256?: unknown };
@@ -185,7 +196,7 @@ export function createFilesService(o: FilesServiceOptions): FilesService {
   async function get(a: FileAccess, owner: string, id: string, req: FilesServiceRequest): Promise<FilesServiceResponse> {
     const v = req.query?.v;
     if (v !== undefined && !(FILES_VERSIONS as readonly string[]).includes(v)) return refuse(400, 'invalid', 'A version is small or large.');
-    const path = [...dir(owner, id), v ?? 'orig'];
+    const path = [...dir(owner, a.u!, id), v ?? 'orig'];
     const size = await volume.size(path);
     if (size === null) return refuse(404, 'not_found', 'That file is not here.');
     // what it is sent as comes from its content, every time; a small version is always a JPEG this service made
@@ -234,11 +245,19 @@ export function createFilesService(o: FilesServiceOptions): FilesService {
     if (parts.length !== 2 || !isFileOwner(owner)) return refuse(404, 'not_found', 'Nothing here.');
     const area = areaOf(owner);
     if (what === 'area' && method === 'GET') {
-      const files = [];
+      // every file of every user, each named with the user whose place it is in
+      const files: Array<{ id: string; user: string; bytes: number; part: boolean }> = [];
+      const under = async (at: string[], user: string) => {
+        for (const e of await volume.list(at)) {
+          if (!e.dir || !isFileId(e.name)) continue;
+          const inside = await volume.list([...at, e.name]);
+          files.push({ id: e.name, user, bytes: e.bytes, part: !inside.some((x) => x.name === 'orig') });
+        }
+      };
+      await under(['areas', area], FILES_AREA_USER);
       for (const e of await volume.list(['areas', area])) {
-        if (!e.dir || !isFileId(e.name)) continue;
-        const inside = await volume.list(['areas', area, e.name]);
-        files.push({ id: e.name, bytes: e.bytes, part: !inside.some((x) => x.name === 'orig') });
+        const user = e.dir && e.name.startsWith(USER_DIR) ? e.name.slice(USER_DIR.length) : '';
+        if (isFileUser(user) && user !== FILES_AREA_USER) await under(['areas', area, e.name], user);
       }
       return json(200, { ok: true, owner, files });
     }
@@ -281,11 +300,13 @@ export function createFilesService(o: FilesServiceOptions): FilesService {
     // the wall: an access opens its own owner's own file and nothing else
     if (a.a === 'adm' || a.o !== owner) return refuse(403, 'refused', `This access is ${a.a === 'adm' ? "the store's own" : `"${a.o}"'s`}; the files of "${owner}" are not its to ask for.`);
     if (a.f !== id) return refuse(403, 'refused', 'This access is for another file.');
+    // whose file it is comes from the access and nowhere else (`readAccess` lets no file's access through without one)
+    if (!isFileUser(a.u)) return refuse(403, 'refused', 'This access names nobody the file is for.');
 
     if (verb === 'state' && method === 'GET') {
       if (a.a !== 'put') return refuse(403, 'refused', 'This access cannot upload.');
-      const whole = await volume.size([...dir(owner, id), 'orig']);
-      return json(200, { ok: true, received: whole ?? (await volume.size([...dir(owner, id), 'part'])) ?? 0, done: whole !== null });
+      const whole = await volume.size([...dir(owner, a.u!, id), 'orig']);
+      return json(200, { ok: true, received: whole ?? (await volume.size([...dir(owner, a.u!, id), 'part'])) ?? 0, done: whole !== null });
     }
     if (verb === 'finish' && method === 'POST') return a.a === 'put' ? finish(a, owner, id, req) : refuse(403, 'refused', 'This access cannot upload.');
     if (verb !== undefined) return refuse(404, 'not_found', 'Nothing here.');
@@ -294,8 +315,8 @@ export function createFilesService(o: FilesServiceOptions): FilesService {
     if (method === 'DELETE') {
       if (a.a !== 'del') return refuse(403, 'refused', 'This access cannot remove.');
       if (await held()) return busy();
-      const there = (await volume.list(dir(owner, id))).length > 0;
-      await volume.remove(dir(owner, id));
+      const there = (await volume.list(dir(owner, a.u!, id))).length > 0;
+      await volume.remove(dir(owner, a.u!, id));
       return there ? json(200, { ok: true }) : refuse(404, 'not_found', 'That file is not here.');
     }
     return refuse(405, 'invalid', 'Not a way to ask for a file.');
