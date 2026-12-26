@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A long press on the app icon: what the app opens (the Opens setting, OpensRules). Native, so it works when no page
+     loads. Each shortcut makes the choice and shows that place's start page (Opens.pickOf / Opens.choose). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="opens-desktop"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/opens_desktop"
+        android:shortcutLongLabel="@string/opens_desktop_long">
+        <intent
+            android:action="ai.amberx.consoleapp.OPENS"
+            android:targetPackage="ai.amberx.consoleapp"
+            android:targetClass="ai.amberx.consoleapp.ConsoleActivity">
+            <extra android:name="opens" android:value="desktop" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="opens-console"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/opens_console"
+        android:shortcutLongLabel="@string/opens_console_long">
+        <intent
+            android:action="ai.amberx.consoleapp.OPENS"
+            android:targetPackage="ai.amberx.consoleapp"
+            android:targetClass="ai.amberx.consoleapp.ConsoleActivity">
+            <extra android:name="opens" android:value="console" />
+        </intent>
+    </shortcut>
+</shortcuts>

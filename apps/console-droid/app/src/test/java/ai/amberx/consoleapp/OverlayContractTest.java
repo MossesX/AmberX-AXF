@@ -82,7 +82,7 @@ public class OverlayContractTest {
         assertEquals("approvals.view", OverlayContract.APPROVALS_TARGET);
         assertEquals(OverlayContract.APPROVALS_TARGET, OverlayRules.APPROVALS_PAGE);
         assertEquals("axf-console://open/approvals.view", OverlayContract.approvalsLink());
-        assertEquals(ShellRules.HOME + "?axf-open=approvals.view", ShellRules.deepLink(OverlayContract.approvalsLink()));
+        assertEquals(ShellRules.CONSOLE + "?axf-open=approvals.view", ShellRules.deepLink(OverlayContract.approvalsLink()));
         assertEquals("overlay", OverlayContract.PERMISSION);
         assertEquals("android.permission.SYSTEM_ALERT_WINDOW", OverlayContract.ANDROID_PERMISSION);
         assertEquals("ai.amberx.consoleapp.OVERLAY", OverlayContract.INTENT_ACTION);

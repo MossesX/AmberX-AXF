@@ -26,13 +26,13 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The console pages of the app. They belong to the process, not to a screen: the app's activity shows them, and the
- * overlay's full-screen window shows the same ones when the floating toolbar expands, so there is one login and the
- * same pages whatever is on screen. Built on a {@link MutableContextWrapper} so they can move between the activity and
- * the overlay window; their timers are never paused, so the console keeps listening while the phone shows another app
- * (the overlay service keeps the process alive).
+ * The app's pages (the desktop, or the old console when the Opens setting says so: {@link OpensRules}). They belong to
+ * the process, not to a screen: the app's activity shows them, and the overlay's full-screen window shows the same
+ * ones when the floating toolbar expands, so there is one login and the same pages whatever is on screen. Built on a
+ * {@link MutableContextWrapper} so they can move between the activity and the overlay window; their timers are never
+ * paused, so a page keeps listening while the phone shows another app (the overlay service keeps the process alive).
  *
- * Tabs ({@link TabRules}): each tab is its own console WebView, so it keeps its own screen and scroll. One is on screen
+ * Tabs ({@link TabRules}): each tab is its own WebView, so it keeps its own screen and scroll. One is on screen
  * ({@link #current}); everything that talks to "the page" (the bridge's events, the safe area, deep links, back, the
  * content update) talks to that one. What moves between windows is the host view: the page on screen with the tab
  * strip ({@link TabStrip}) under it.
@@ -50,6 +50,8 @@ final class WebHost {
         final WebView view;
         String url = "";
         String title = "";
+        /** This tab's page pads its own bars ({@code insetsHandled(true)}); a page that never says so is padded by the shell. */
+        boolean padsItself;
 
         Tab(String id, WebView view) { this.id = id; this.view = view; }
     }
@@ -67,19 +69,20 @@ final class WebHost {
     /** Set by the activity: who can start the file chooser and permission prompts. */
     static ConsoleActivity activity;
 
-    /** The WebView on screen; the first tab is created (and the console loaded at {@code firstUrl}) on first use. */
+    /** The WebView on screen; the first tab is created (and {@code firstUrl}, else the start page, loaded) on first use. */
     static WebView get(Context c, String firstUrl) {
         if (web != null) return web;
         ctx = new MutableContextWrapper(c.getApplicationContext());
         ShellTheme.init(c);
+        Opens.load(c); // the saved choice, before the first page: the overlay or Phone Connect may start the process
         tabs = TabRules.first();
-        web = page(tabs.active, firstUrl == null ? ShellRules.HOME : firstUrl).view;
+        web = page(tabs.active, firstUrl == null ? ShellRules.home() : firstUrl).view;
         ContentUpdate.start();
         DeviceLink.ensure(c); // axHub's amberx device service (amberx.open_url) answers from here
         return web;
     }
 
-    /** A tab's own console WebView, loading {@code url}. Every tab is set up the same way. */
+    /** A tab's own WebView, loading {@code url}. Every tab is set up the same way. */
     @SuppressLint("SetJavaScriptEnabled")
     private static Tab page(String id, String url) {
         WebView w = new WebView(ctx);
@@ -178,7 +181,7 @@ final class WebHost {
     static String openTab(String url) {
         if (web == null || tabs == null || TabRules.full(tabs)) return null;
         tabs = TabRules.open(tabs);
-        Tab t = page(tabs.active, url == null ? ShellRules.HOME : url);
+        Tab t = page(tabs.active, url == null ? ShellRules.home() : url);
         activate(t);
         return t.id;
     }
@@ -197,7 +200,7 @@ final class WebHost {
         Tab gone = pages.remove(id);
         tabs = TabRules.close(tabs, id);
         Tab next = pages.get(tabs.active);
-        if (next == null) next = page(tabs.active, ShellRules.HOME);
+        if (next == null) next = page(tabs.active, ShellRules.home());
         activate(next);
         if (gone != null) {
             WebView dead = gone.view;
@@ -213,9 +216,21 @@ final class WebHost {
         boolean changed = web != t.view;
         web = t.view;
         NativeBridge.currentUrl = t.url == null ? "" : t.url;
+        Insets.pageHandles(t.padsItself); // the shell pads for a page that doesn't (the desktop, the hub's pages)
         showActive();
         if (changed) Insets.push(); // the page now on screen gets the safe area as it is now
         NativeBridge.emit("tabs", tabsJson());
+    }
+
+    /**
+     * A page said whether it pads its own bars. Kept per tab, and dropped when the tab loads another page: the old
+     * console pads itself, the desktop and the hub's pages don't, and each must be clear of the clock and the camera
+     * whichever was showing before it.
+     */
+    static void padsItself(WebView view, boolean handled) {
+        Tab t = tabOf(view);
+        if (t != null) t.padsItself = handled;
+        if (view == web) Insets.pageHandles(handled);
     }
 
     /** Moves the pages into {@code parent} (the activity's root or the overlay window), using its context for popups. */
@@ -239,13 +254,21 @@ final class WebHost {
     }
 
     /**
-     * Opens a deep link or console URL (see {@link ShellRules#deepLink}). A console that is already loaded opens it
-     * itself, with no reload ({@link ShellRules#inPage}): the page keeps its state and goes straight to the screen.
-     * Anything else, and a page that doesn't take the link within {@link ShellRules#HAND_OFF_MS}, is loaded.
-     * A tab link ({@code axf-console://tab/new}, {@code axf-console://tab/<id>}) opens a tab or shows one instead.
-     * Main thread only.
+     * Opens a deep link or an address on Brett's sites (see {@link ShellRules#deepLink}). An old console that is
+     * already loaded opens its own links itself, with no reload ({@link ShellRules#inPage}): the page keeps its state
+     * and goes straight to the screen. Anything else, and a page that doesn't take the link within
+     * {@link ShellRules#HAND_OFF_MS}, is loaded. A tab link ({@code axf-console://tab/new},
+     * {@code axf-console://tab/<id>}) opens a tab or shows one instead; an Opens link
+     * ({@code axf-console://opens/<desktop|console>}) makes that choice. Main thread only.
      */
     static void open(Context c, String link) {
+        String opens = OpensRules.linkTarget(link);
+        if (opens != null) {
+            Opens.choose(c, opens); // a running page goes to that start page
+            get(c, null); // no page yet: the first one starts there
+            return;
+        }
+        say(c, link);
         String tab = TabRules.linkTarget(link);
         if (tab != null) {
             get(c, null);
@@ -265,6 +288,12 @@ final class WebHost {
         });
     }
 
+    /** A link only the old console understands went there although the desktop is chosen: say so, once per link. */
+    static void say(Context c, String link) {
+        String notice = ShellRules.notice(OpensRules.current, link);
+        if (notice != null) android.widget.Toast.makeText(c.getApplicationContext(), notice, android.widget.Toast.LENGTH_LONG).show();
+    }
+
     /** Runs JavaScript in the page on screen (events to window.axfNative listeners). */
     static void js(String script) {
         WebView w = web;
@@ -280,7 +309,13 @@ final class WebHost {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
             String url = req.getUrl().toString();
-            if (url.startsWith(ShellRules.SCHEME + "://")) { view.loadUrl(ShellRules.deepLink(url)); return true; }
+            if (url.startsWith(ShellRules.SCHEME + "://")) {
+                String opens = OpensRules.linkTarget(url);
+                if (opens != null) { Opens.choose(view.getContext(), opens); return true; }
+                say(view.getContext(), url);
+                view.loadUrl(ShellRules.deepLink(url));
+                return true;
+            }
             if (ShellRules.staysInside(url)) return false;
             openOutside(view.getContext(), req.getUrl());
             return true;
@@ -288,8 +323,9 @@ final class WebHost {
 
         @Override
         public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-            // The console is unreachable (offline, deploy in progress): a local page that retries, never a blank screen.
-            if (req.isForMainFrame()) view.loadUrl("file:///android_asset/offline.html");
+            // The page is unreachable (offline, deploy in progress): a local page that names the address that failed
+            // and retries that one, never a blank screen and never the other place's address.
+            if (req.isForMainFrame()) view.loadUrl(OpensRules.offlinePage(req.getUrl().toString()));
         }
 
         /** Where a tab's page is now; the bridge follows the tab on screen. */
@@ -303,6 +339,7 @@ final class WebHost {
         @Override
         public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
             at(view, url);
+            padsItself(view, false); // a new page: the shell pads the window until this page says it does
         }
 
         @Override
@@ -355,7 +392,7 @@ final class WebHost {
             return true;
         }
 
-        /** The console's mic (talk mode, dictation): granted to Brett's own pages once Android's mic permission is given. */
+        /** The page's mic (talk mode, dictation): granted to Brett's own pages once Android's mic permission is given. */
         @Override
         public void onPermissionRequest(PermissionRequest req) {
             String origin = req.getOrigin() == null ? "" : req.getOrigin().toString();

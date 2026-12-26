@@ -18,9 +18,9 @@ final class OverlayPermission {
     /** After coming back from Android's page. */
     static final String GRANTED = "granted", STILL_OFF = "still-off", UNCHANGED = "unchanged";
 
-    static final String TITLE = "Let the console float over other apps";
-    static final String BODY = "The console's toolbar sits on top of whatever app is open, so approvals reach you and the "
-        + "console is one tap away. Android asks for \"Display over other apps\": on the next screen, find AXF Console "
+    static final String TITLE = "Let the toolbar float over other apps";
+    static final String BODY = "The floating toolbar sits on top of whatever app is open, so approvals reach you and the "
+        + "app is one tap away. Android asks for \"Display over other apps\": on the next screen, find AXF Console "
         + "and switch it on.";
     static final String ALLOW = "Open settings";
     static final String NOT_NOW = "Not now";

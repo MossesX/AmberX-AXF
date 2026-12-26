@@ -1,20 +1,44 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Console offline</title>
+<meta name="color-scheme" content="light dark">
+<title>Can't connect</title>
 <style>
-  /* The shell's only local page. It carries no console theme (the asset system lives in the web console it can't reach),
-     so it uses the system's own colours and fonts. */
+  /* The shell's only local page. It carries no theme (the asset system lives in the web pages it can't reach), so it
+     uses the system's own colours and fonts, light or dark with the phone. */
   body { margin: 0; padding: max(24px, env(safe-area-inset-top)) 24px 24px; font: menu; font-size: 1rem; color: CanvasText; background: Canvas; }
   h1 { font-size: 1.25rem; }
+  button { font: inherit; min-height: 3rem; padding: 0 1.5rem; }
 </style>
 </head>
 <body>
-<h1>The console can't be reached</h1>
-<p>No connection to console.amberxai.com. Trying again every 10 seconds.</p>
-<p><button onclick="location.replace('https://console.amberxai.com/')">Try now</button></p>
-<script>setTimeout(function () { location.replace('https://console.amberxai.com/'); }, 10000);</script>
+<h1 id="title">Can't reach the desktop</h1>
+<p id="why">No connection. Trying again every 10 seconds.</p>
+<p><button id="retry" type="button">Try now</button></p>
+<p>To switch between the new desktop and the old console, press and hold the app's icon or its floating button.</p>
+<script>
+// The shell says which address failed (OpensRules.offlinePage: #to=<address>&name=<its place>); this page names that
+// place and retries that address. Only Brett's own sites are ever retried; anything else falls back to the desktop.
+(function () {
+  var to = '', name = '';
+  try { var p = new URLSearchParams(location.hash.slice(1)); to = p.get('to') || ''; name = p.get('name') || ''; } catch (e) {}
+  var host = '';
+  try {
+    var u = new URL(to);
+    var own = u.hostname === 'amberxai.com' || u.hostname.slice(-13) === '.amberxai.com';
+    if (u.protocol === 'https:' && own && !u.username && !u.password && (!u.port || u.port === '443')) host = u.hostname;
+  } catch (e) {}
+  if (!host) { to = 'https://devconsole.amberxai.com/'; host = 'devconsole.amberxai.com'; name = 'the desktop'; }
+  if (!name) name = host;
+  document.title = "Can't reach " + name;
+  document.getElementById('title').textContent = "Can't reach " + name;
+  document.getElementById('why').textContent = 'No connection to ' + host + '. Trying again every 10 seconds.';
+  function retry() { location.replace(to); }
+  document.getElementById('retry').addEventListener('click', retry);
+  setTimeout(retry, 10000);
+})();
+</script>
 </body>
 </html>

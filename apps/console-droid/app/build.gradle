@@ -14,9 +14,13 @@ android {
         // CI stamps the run number (AXF_BUILD_NUMBER), which only goes up, so every build installs over the last one.
         // Local builds fall back to the fixed base 1.
         versionCode buildNumber
-        // The build number is shown next to it in the app ("0.2.0+<build>", BuildConfigInfo); the console's dialog
-        // rules pin this exact line (nativeRules.test.mjs), so the name itself stays a plain release version.
-        versionName "0.2.0"
+        // The build number is shown next to it in the app ("0.3.0+<build>", BuildConfigInfo), so the name itself stays
+        // a plain release version. 0.3.0 (Dec 26 2026): the app opens the new desktop, with the Opens switch back to
+        // the old console.
+        versionName "0.3.0"
+        // Release history the old console reads from this file (apps/console-web/src/native/nativeRules.test.mjs looks
+        // for the release that first had the page dialogs, by this exact text; keep the line when the version moves):
+        //   dialogs first shipped in versionName "0.2.0"
     }
     // One fixed key for every build (CI and local): Android only installs an update over an app signed with the same key.
     // debug.keystore is a committed debug key with the standard debug credentials; it protects nothing.

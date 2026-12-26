@@ -182,11 +182,30 @@ final class OverlayRules {
     }
 
     /**
-     * The page a tap loads when nothing waits: the console when an earlier tap left the approvals page showing, else
-     * null (whatever page shows stays).
+     * The page a tap loads when nothing waits: the way back from the approvals page an earlier tap left showing, to
+     * the start page of the Opens choice (the desktop, or the old console); else null (whatever page shows stays).
      */
-    static String consolePage(String currentUrl) {
-        return onApprovalsPage(currentUrl) ? ShellRules.HOME : null;
+    static String homePage(String currentUrl) {
+        return onApprovalsPage(currentUrl) ? ShellRules.home() : null;
+    }
+
+    // ---- where a card the overlay pops by itself opens --------------------------------------------------------------
+
+    /** The old console shows: its own approval card opens in place, with no reload. */
+    static final String CARD_EVENT = "event";
+    /** The old console is chosen but not showing: its approvals link loads it on the card. */
+    static final String CARD_CONSOLE = "console";
+    /** The desktop is chosen: axHub's own approvals page (the toolbar reads the hub's list, so nothing depends on the page). */
+    static final String CARD_HUB = "hub";
+
+    /**
+     * Where a new approval's card opens. The desktop has no approval card of its own, and the toolbar's list is the
+     * hub's ({@code ApprovalFeed}), so with the desktop chosen the card is the hub's approvals page, the same page a
+     * tap on the toolbar opens. The old console keeps its own card.
+     */
+    static String cardOpens(String opens, String currentUrl) {
+        if (ShellRules.onConsole(currentUrl)) return CARD_EVENT;
+        return OpensRules.CONSOLE.equals(opens) ? CARD_CONSOLE : CARD_HUB;
     }
 
     // ---- items: what waits, one by one (ported from AmberX's ApprovalOverlayRules, overlay-toolbar-v2) ------------

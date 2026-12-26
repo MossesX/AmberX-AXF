@@ -2,10 +2,10 @@
   "$manifest": "project-manifest@1",
   "name": "console-droid",
   "displayName": "AXF Console",
-  "description": "AXF Console for Android: a thin native shell around the live web console, with a floating toolbar over every app. Replaces AmberX.",
+  "description": "AXF Console for Android: a thin native shell that opens the new desktop (or the old web console, one switch), with a floating toolbar over every app. Replaces AmberX.",
   "kind": "app",
   "status": "active",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "platforms": [
     "android"
   ],
