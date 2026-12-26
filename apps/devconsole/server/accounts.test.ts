@@ -196,7 +196,9 @@ async function main() {
   const text = read('apps/devconsole/server/host.ts');
   const relayText = read('apps/devconsole/server/files-relay.ts');
   const code = text.split('\n').filter((l) => !/^\s*(\*|\/\/|\/\*)/.test(l)).join('\n');
-  check('only callerOf reads the hub\'s headers, and nothing else in the host names a person', (code.match(/'x-auth-[a-z]+'/g) ?? []).length === 6 && code.indexOf("'x-auth-user'") > code.indexOf('export function callerOf') && code.indexOf("'x-auth-uid'") < code.indexOf('export const isOwner') && !/body\.(user|role|account|uid|owner)\b|searchParams|cookie/i.test(code));
+  check('only callerOf reads the hub\'s headers, and nothing else in the host names a person', (code.match(/'x-auth-[a-z]+'/g) ?? []).length === 6 && code.indexOf("'x-auth-user'") > code.indexOf('export function callerOf') && code.indexOf("'x-auth-uid'") < code.indexOf('export const isOwner') && !/body\.(user|role|account|uid|owner)\b|cookie/i.test(code)
+    // the one thing read from a query is the owner's own pass to look at a desktop (amberx-people@1): after the hub's signed headers said it is the owner, and it names nobody by itself
+    && (code.match(/searchParams/gi) ?? []).length === 1 && code.indexOf('URLSearchParams') > code.indexOf('if (!isOwner(caller)) return user(req, method, path, person);') && /\.get\('as'\)/.test(code));
   check('the file path asks the same question', /callerOf\(asHost, o\.env, now\(\)\)/.test(relayText) && /if \(!isOwner\(caller\)\) return done\(403, NOT_READY_CODE/.test(relayText) && relayText.indexOf('isOwner(caller)') < relayText.indexOf('o.files.access('));
   check('the host keeps no live connection a person could be remembered on', !/WebSocket|EventSource|text\/event-stream|\.on\('upgrade'/.test(code + read('apps/devconsole/server/main.ts')));
 
@@ -289,7 +291,7 @@ async function main() {
   }
   check('main.ts asks who is asking for every statement: start-up and timers as the console, a request as nobody until the host has said who', /createAmberxDb\(\{ sql, user: \(\) => userIdOf\(asking\.getStore\(\)\) \}\)/.test(mainText) && /asking\.exit\(\(\) => host\.handle\(request\)\)/.test(mainText) && /asking\.run\(CONSOLE_PERSON, main\)/.test(mainText));
   const hostText = read('apps/devconsole/server/host.ts');
-  check('the host runs the look-up of who somebody is and axHub\'s own door as the console, and everything else as the person', /as\(CONSOLE_PERSON, \(\) => accounts\.person\(/.test(hostText) && /as\(CONSOLE_PERSON, \(\) => o\.mcp!\.handle\(message\)\)/.test(hostText) && /return as\(person, \(\) => \(isOwner\(caller\) \? serve\(ownerWorld, req, method, path\) : user\(req, method, path, person\)\)\);/.test(hostText));
+  check('the host runs the look-up of who somebody is and axHub\'s own door as the console, and everything else as the person', /as\(CONSOLE_PERSON, \(\) => accounts\.person\(/.test(hostText) && /as\(CONSOLE_PERSON, \(\) => o\.mcp!\.handle\(message\)\)/.test(hostText) && /return as\(person, \(\) => \{\n\s+if \(!isOwner\(caller\)\) return user\(req, method, path, person\);/.test(hostText) && /return pass !== null \? viewAs\(req, method, path, pass\) : serve\(ownerWorld, req, method, path\);/.test(hostText));
 
   /* ------------------------------------------------------------------ the wall in front */
   const inst = read('deploy/install-devconsole.sh');

@@ -600,6 +600,16 @@ check('a folder that climbs is refused, not cleaned', await codeOf(() => cleanFo
   check('what an app answers a user is that user\'s room only', (await as(U1, () => w.files.of(A).usage())).total === 12000 && (await as(U2, () => w.files.of(A).usage())).total === 4000 && (await w.files.of(A).usage()).total === 5000);
   check('a user with no files takes no room', same2(await as('c0ffee00-0000-4000-8000-000000000003', () => w.files.mine()), { user: 'c0ffee00-0000-4000-8000-000000000003', files: 0, bytes: 0, trashFiles: 0, trashBytes: 0, uploadingBytes: 0, total: 0, owners: [] }));
   check('nobody asking has no room and no link', await codeOf(() => as(null, () => w.files.mine())) === 'refused' && await codeOf(() => as(null, () => w.files.of(A).link(fc.id))) !== 'ok');
+  // a user's own limit, over every app and plugin (amberx-people@1 sets it; the console's own files have none)
+  const taken1 = (await as(U1, () => w.files.mine())).total;
+  const defaults = await w.files.admin.settings();
+  await w.files.admin.userLimit(U1, taken1 + 500);
+  const overMine = await as(U1, async () => { try { await w.files.of(A).begin({ name: 'big.jpg', size: 600 }); return ''; } catch (e) { return String((e as Error).message); } });
+  check('a user is held to the room Brett gave them, over every app and plugin, and told so in plain words', /does not fit: your files use .* your account has/.test(overMine) && await codeOf(() => as(U1, () => w.files.of(B).begin({ name: 'big.jpg', size: 600 }))) === 'over_limit');
+  check('every account starts with the usual room, and a limit is one user\'s only', defaults.userLimitBytes === 2 * 1024 ** 3 && Object.keys(defaults.userLimits).length === 0 && (await w.files.admin.settings()).userLimits[U1] === taken1 + 500 && (await w.files.admin.settings()).userLimits[U2] === undefined);
+  check('the console itself has no such limit, and a limit that is not a size is refused', await codeOf(() => w.files.admin.userLimit('console', 5)) === 'invalid' && await codeOf(() => w.files.admin.userLimit(U1, -1)) === 'invalid');
+  await w.files.admin.userLimit(U1, null);
+  check('taking the limit away gives the usual room back', (await w.files.admin.settings()).userLimits[U1] === undefined);
   await as(U2, () => w.files.of(B).purge(half.id));
 
   // time takes each user's own

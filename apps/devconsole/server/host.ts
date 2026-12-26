@@ -58,6 +58,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
 import { CONSOLE_PERSON, NOT_READY_CODE, HUB_UID_RE, notReadyPage, roleOf, userIdOf, type Accounts, type Person } from '../../../framework/core/amberx-accounts';
+import { PAUSED_CODE, PEOPLE_COMMANDS, VIEW_ENDED_CODE, VIEW_ONLY_CODE, pausedPage, type People } from '../../../framework/core/amberx-people';
 import { NOT_ALLOWED_CODE, ownerRefusal, ownerVoiceRefusal, userDeskEmpty, type RefusalSides } from '../../../framework/core/amberx-users';
 import type { AppEdit } from '../../../framework/core/amberx-edit';
 import type { EditLand } from '../../../framework/core/amberx-edit-land';
@@ -66,13 +67,13 @@ import type { AppSettings } from '../../../framework/core/amberx-settings';
 import type { SkinPreview } from '../../../framework/core/amberx-skins';
 import { PAGE_KIND, pageProblems } from '../../../framework/core/engines/page';
 import type { ShellMcp } from '../../../framework/core/amberx-mcp';
-import { SHELL_STORE_OWNER, type AmberxShell, type ShellCommandSpec, type ShellResult } from '../../../framework/core/amberx-shell';
+import { SHELL_ID, SHELL_STORE_OWNER, type AmberxShell, type ShellCommandSpec, type ShellResult } from '../../../framework/core/amberx-shell';
 
 export const HOST_FRAME = 'amberx-host@1';
 export const HOST_DOMAIN = 'devconsole.amberxai.com';
 export const HOST_PORT = 7310;
 /** The env names this host reads (values come from the installer's root-only env file, never from the image). */
-export const HOST_ENV = Object.freeze({ secret: 'AMBERX_WALL_SECRET', trust: 'AMBERX_TRUST_WALL', database: 'AMBERX_DATABASE_URL', sha: 'AMBERX_SHA', port: 'PORT', domain: 'AMBERX_DOMAIN', sandbox: 'AMBERX_SANDBOX', filesUrl: 'AMBERX_FILES_URL', filesSecret: 'AMBERX_FILES_SECRET', mcpToken: 'AMBERX_MCP_TOKEN' } as const);
+export const HOST_ENV = Object.freeze({ secret: 'AMBERX_WALL_SECRET', trust: 'AMBERX_TRUST_WALL', database: 'AMBERX_DATABASE_URL', sha: 'AMBERX_SHA', port: 'PORT', domain: 'AMBERX_DOMAIN', sandbox: 'AMBERX_SANDBOX', filesUrl: 'AMBERX_FILES_URL', filesSecret: 'AMBERX_FILES_SECRET', mcpToken: 'AMBERX_MCP_TOKEN', hub: 'AMBERX_HUB_URL' } as const);
 /** The sandbox's host name: the same image, run off a test copy of the repo (`deploy/install-sandbox.sh`). */
 export const SANDBOX_DOMAIN = 'sandbox.amberxai.com';
 /** The shell command that says which Dev Console this is (registered as `amberx.host`). */
@@ -213,6 +214,11 @@ export interface HostOptions {
   mcp?: ShellMcp;
   /** every user's own desktop (amberx-users@1); none = a user only ever gets the "not ready" page */
   users?: HostUsers;
+  /**
+   * The owner's hands on accounts (amberx-people@1): a paused account gets the "paused" page and nothing else, and the
+   * owner may look at a user's desktop as they see it (`/?as=<pass>`: read only, marked, written down).
+   */
+  people?: Pick<People, 'gate' | 'viewing'>;
   /** the page to serve at `/`; none = the host answers data only */
   page?: HostPage;
   /** the assets a look is compiled from (skins, themes, scale and control assets); none = no look */
@@ -275,8 +281,15 @@ const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#
  * The page a user gets (page@1's one `state` block, drawn as plain HTML): the framework's stylesheet and the starter
  * look, no script, no press, nothing of the owner's.
  */
-export function notReadyHtml(name: string): string {
-  const page = notReadyPage(name);
+export function notReadyHtml(name: string): string { return statePageHtml(notReadyPage(name)); }
+
+/** The page a paused account gets (amberx-people@1), drawn the same plain way. */
+export function pausedHtml(name: string): string { return statePageHtml(pausedPage(name)); }
+
+/** The owner's command that ends a look at somebody's desktop: the one press that works while looking. */
+export const VIEW_STOP_COMMAND = `${SHELL_ID}.${PEOPLE_COMMANDS.viewStop}`;
+
+function statePageHtml(page: { title: string; address: string; asset: string; blocks: Array<{ state: string; title: string; text: string }> }): string {
   const state = page.blocks[0];
   return `<!doctype html>
 <html lang="en">
@@ -483,11 +496,53 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     }
     // from here on everything runs as the person the hub named on this very request: whatever is read or saved is
     // that person's rows, held by Postgres, and a user can never be handed the console's
-    return as(person, () => (isOwner(caller) ? serve(ownerWorld, req, method, path) : user(req, method, path, person)));
+    return as(person, () => {
+      if (!isOwner(caller)) return user(req, method, path, person);
+      // the owner looking at a user's desktop as they see it: the page was opened with a pass (`/?as=<pass>`)
+      const pass = o.people && o.users && (path.startsWith('/api/shell') || path === '/look.css') ? new URLSearchParams(String(req.url || '').split('?')[1] ?? '').get('as') : null;
+      return pass !== null ? viewAs(req, method, path, pass) : serve(ownerWorld, req, method, path);
+    });
+  }
+
+  /**
+   * The owner looking at one user's desktop the way they see it. The pass was made by the owner's own command, which
+   * wrote down who looked at whom; it ends by itself. Everything is read as that user, from that user's own desktop,
+   * and nothing can be run: the one press that works is the owner's own "stop looking".
+   */
+  async function viewAs(req: HostRequest, method: string, path: string, pass: string): Promise<HostResponse> {
+    if (path === '/api/shell/run' && method === 'POST' && sameOrigin(req) && bodyOf(req)?.command === VIEW_STOP_COMMAND) {
+      const r = await o.shell.run(VIEW_STOP_COMMAND, { token: pass });
+      return answer(statusOf(r), r);
+    }
+    let v: Awaited<ReturnType<People['viewing']>> = null;
+    try { v = await as(CONSOLE_PERSON, () => o.people!.viewing(pass)); } catch { v = null; }
+    if (!v) return refuse(403, VIEW_ENDED_CODE, 'This look at somebody\'s desktop has ended. Go back to your own desktop.');
+    const seen = v;
+    return as({ account: seen.account, role: 'user', name: seen.username, by: 'username' }, async () => {
+      let w: HostWorld;
+      try { w = await o.users!.world(seen.account); } catch { return refuse(503, 'not_available', `The desktop of ${seen.username} could not be made just now. Try again in a moment.`); }
+      return serve(w, req, method, path, { sides: { owner: o.shell, user: w.shell, open: o.users!.openApps() }, name: seen.username, viewer: { until: seen.until } });
+    });
+  }
+
+  /** A user who gets one plain page and nothing else: its two stylesheets, the page, and a refusal for every other path. */
+  function plain(req: HostRequest, method: string, path: string, html: string, code: string, message: string): HostResponse {
+    // The look is the starter one the framework ships, never the one the owner picked; nothing is read from the database for it.
+    const reads = method === 'GET' || method === 'HEAD';
+    if (reads && o.page && path === '/axf.css') return file('css', o.page.baseCss);
+    if (reads && o.assets && path === '/look.css') { const l = shellLook(o.assets, null); if (l) return file('css', lookCss(l)); }
+    if (reads && !path.startsWith('/api/') && path !== MCP_PATH && /text\/html/.test(hdr(req, 'accept'))) return { ...file('html', html), status: 403 };
+    return refuse(403, code, message);
   }
 
   /** A signed-in person who is not the owner. */
   async function user(req: HostRequest, method: string, path: string, person: Person): Promise<HostResponse> {
+    // an account Brett paused gets the "paused" page whether AmberX is open to users or not; what it has is kept
+    if (o.people) {
+      let paused = false;
+      try { const people = o.people; paused = (await as(CONSOLE_PERSON, () => people.gate(person))).paused; } catch { paused = false; }
+      if (paused) return plain(req, method, path, pausedHtml(person.name), PAUSED_CODE, `${pausedPage(person.name).title}. Everything you have here is kept; ask Brett to let you back in.`);
+    }
     // AmberX open to users, and an account to keep a desktop under: their own desktop, and nothing of the owner's
     let open = false;
     try { open = !!o.users && !!userIdOf(person) && (await o.users.open()); } catch { open = false; }
@@ -497,22 +552,15 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       const sides: RefusalSides = { owner: o.shell, user: w.shell, open: o.users.openApps() };
       return serve(w, req, method, path, { sides, name: person.name });
     }
-    {
-      // A user: the plain page, the two stylesheets it is drawn with, and nothing else. The look is the starter one
-      // the framework ships, never the one the owner picked; nothing is read from the database for it.
-      const reads = method === 'GET' || method === 'HEAD';
-      if (reads && o.page && path === '/axf.css') return file('css', o.page.baseCss);
-      if (reads && o.assets && path === '/look.css') { const l = shellLook(o.assets, null); if (l) return file('css', lookCss(l)); }
-      if (reads && !path.startsWith('/api/') && path !== MCP_PATH && /text\/html/.test(hdr(req, 'accept'))) return { ...file('html', notReadyHtml(person.name)), status: 403 };
-      return refuse(403, NOT_READY_CODE, `${notReadyPage(person.name).title}. Nothing here is open to you yet.`);
-    }
+    // A user while AmberX is closed to users: the plain page, the two stylesheets it is drawn with, and nothing else.
+    return plain(req, method, path, notReadyHtml(person.name), NOT_READY_CODE, `${notReadyPage(person.name).title}. Nothing here is open to you yet.`);
   }
 
   /**
    * One desktop's page and API: the owner's, or a user's own (`guard` set). A user's view says whose desktop it is and
    * what its empty state says; a user's command or phrase that names anything of the owner's is refused before it runs.
    */
-  async function serve(w: HostWorld, req: HostRequest, method: string, path: string, guard?: { sides: RefusalSides; name: string }): Promise<HostResponse> {
+  async function serve(w: HostWorld, req: HostRequest, method: string, path: string, guard?: { sides: RefusalSides; name: string; /** the owner is only looking at this desktop */ viewer?: { until: string } }): Promise<HostResponse> {
 
     const files: Record<string, () => HostResponse | Promise<HostResponse>> = o.page ? {
       '/': () => file('html', o.page!.html),
@@ -537,7 +585,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       const l = await look(w);
       const view = await shellView(w.shell, w.apps);
       // a user's own desktop says whose it is, and what its empty state says to them
-      if (guard) Object.assign(view, { desk: { for: 'user', name: guard.name, empty: userDeskEmpty(((view.available ?? []) as unknown[]).length) } });
+      if (guard) Object.assign(view, { desk: { for: guard.viewer ? 'viewing' : 'user', name: guard.name, empty: userDeskEmpty(((view.available ?? []) as unknown[]).length), ...(guard.viewer ? { viewing: { until: guard.viewer.until, stop: VIEW_STOP_COMMAND, text: `You are looking at the desktop of ${guard.name} as they see it. Nothing can be changed from here, and it is written down that you looked.` } } : {}) } });
       if (w.edit) {
         // an app's nav and app menu are drawn as they were edited: the asset changes saved on axHub, applied here
         const edit = await w.edit.views((view.workspace as { windows: Array<{ app: string; pinned?: boolean; maximized?: boolean }> }).windows);
@@ -572,6 +620,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     if (path === '/api/shell/run' || path === '/api/shell/voice') {
       if (method !== 'POST') return refuse(405, 'invalid', 'commands are run with POST');
       if (!sameOrigin(req)) return refuse(403, 'not_allowed', 'A command is taken only from this site itself.');
+      // the owner looking at somebody's desktop changes nothing on it, by a press or by voice
+      if (guard?.viewer) return refuse(403, VIEW_ONLY_CODE, `You are looking at the desktop of ${guard.name}. Nothing can be changed from here: stop looking to go back to your own.`);
       const body = bodyOf(req);
       if (!body) return refuse(400, 'invalid', 'The body must be a JSON object (64 KB at most).');
       if (path === '/api/shell/voice') {

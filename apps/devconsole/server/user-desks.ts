@@ -16,6 +16,7 @@ import { APPS_DOC, createAppRegistry, type AppManifest } from '../../../framewor
 import type { AmberxDb } from '../../../framework/core/amberx-db';
 import type { AmberxFiles } from '../../../framework/core/amberx-files';
 import type { LookAssets } from '../../../framework/core/amberx-look';
+import type { PeopleDesks } from '../../../framework/core/amberx-people';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
 import { createAppSettings } from '../../../framework/core/amberx-settings';
 import { SHELL_STORE_OWNER, createAmberxShell, type AmberxShell, type ShellCommandSpec } from '../../../framework/core/amberx-shell';
@@ -36,6 +37,8 @@ export interface UserHost {
   commands: ShellCommandSpec[];
   /** the apps a user may have, as of the last read of Brett's decision */
   userApps(): AppManifest[];
+  /** one account's desktop and rows, for the owner's work on it (amberx-people@1) */
+  peopleDesks: PeopleDesks;
 }
 
 export function createUserHost(o: {
@@ -100,27 +103,69 @@ export function createUserHost(o: {
     },
   });
 
+  /** the apps on one account's desktop, read from that account's own rows */
+  const appsOf = async (account: string): Promise<AppManifest[]> => {
+    if (!db) return [];
+    let doc: unknown = null;
+    try { doc = await db.for(account).store(SHELL_STORE_OWNER).value(APPS_DOC, null); } catch { doc = null; }
+    const list = doc && typeof doc === 'object' && Array.isArray((doc as { apps?: unknown }).apps) ? (doc as { apps: AppManifest[] }).apps : [];
+    return list.filter((m) => !!m && typeof m.id === 'string' && typeof m.name === 'string');
+  };
+
   const commands = usersCommands({
     policy, catalog: () => o.apps, desks,
     // every open user account and the apps on its desktop, read from that account's own rows
     accounts: () => asConsole(async (): Promise<AccountApps[]> => {
-      if (!db) return [];
       const out: AccountApps[] = [];
-      for (const a of await o.accounts.list()) {
+      for (const a of db ? await o.accounts.list() : []) {
         if (a.closed || a.role !== 'user') continue;
-        let doc: unknown = null;
-        try { doc = await db.for(a.id).store(SHELL_STORE_OWNER).value(APPS_DOC, null); } catch { doc = null; }
-        const list = doc && typeof doc === 'object' && Array.isArray((doc as { apps?: unknown }).apps) ? (doc as { apps: AppManifest[] }).apps : [];
-        out.push({ account: a.id, name: a.username, apps: list.filter((m) => !!m && typeof m.id === 'string' && typeof m.name === 'string') });
+        out.push({ account: a.id, name: a.username, apps: await appsOf(a.id) });
       }
       return out;
     }),
   });
+
+  // The owner's work on one account (amberx-people@1). What changes a desktop runs as that account, on its own
+  // shell, so it lands in its own rows and its open page shows it; what reads or removes its rows names the account.
+  const onDesk = (person: Person, what: 'install' | 'uninstall', app: string) => o.as(person, async () => {
+    await policy.get();
+    const w = await desks.world(person.account);
+    const m = userApps().find((x) => x.id === app);
+    if (!m) return { ok: false, message: 'that app is not one a user may have' };
+    const r = what === 'install' ? await w.apps.install(m) : await w.apps.uninstall(app);
+    await w.apps.idle();
+    return r.ok ? { ok: true } : { ok: false, message: r.message };
+  });
+  const peopleDesks: PeopleDesks = {
+    apps: appsOf,
+    install: (person, app) => onDesk(person, 'install', app),
+    uninstall: (person, app) => onDesk(person, 'uninstall', app),
+    offered: userApps,
+    drop: (account) => desks.drop(account),
+    async export(account) {
+      const out: Record<string, Record<string, unknown>> = {};
+      if (!db) return out;
+      const theirs = db.for(account);
+      for (const owner of await db.owners()) {
+        const rows: Record<string, unknown> = {};
+        try { for (const { path } of (await theirs.store(owner).list()).items) rows[path] = await theirs.store(owner).value(path, null); } catch { continue; }
+        if (Object.keys(rows).length) out[owner] = rows;
+      }
+      return out;
+    },
+    async wipe(account) {
+      if (!db) return 0;
+      let n = 0;
+      // owner by owner: the database backs each up before it goes, and the file store takes the files with it
+      for (const owner of await db.owners()) { try { n += await db.for(account).uninstall(owner); } catch { /* nothing of theirs under this owner */ } }
+      return n;
+    },
+  };
 
   const users: HostUsers = {
     open: async () => (await policy.get()).open,
     world: (account) => desks.world(account) as Promise<HostWorld & UserWorld>,
     openApps: () => new Set(userApps().map((m) => m.id)),
   };
-  return { policy, desks, users, commands, userApps };
+  return { policy, desks, users, commands, userApps, peopleDesks };
 }

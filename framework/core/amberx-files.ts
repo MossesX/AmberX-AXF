@@ -67,7 +67,7 @@ export const FILES_CHUNK_BYTES = 4 * 1024 * 1024;
 /** The biggest file the store takes. */
 export const FILES_MAX_BYTES = 20 * 1024 * 1024 * 1024;
 const GB = 1024 * 1024 * 1024;
-export const FILES_DEFAULTS = Object.freeze({ limitBytes: 10 * GB, reserveBytes: 20 * GB, warnAtPercent: 80 } as const);
+export const FILES_DEFAULTS = Object.freeze({ limitBytes: 10 * GB, reserveBytes: 20 * GB, warnAtPercent: 80, userLimitBytes: 2 * GB } as const);
 /** How long an access is good for, in seconds. */
 export const FILES_ACCESS = Object.freeze({ upload: 60 * 60, link: 5 * 60, linkMax: 7 * 24 * 60 * 60, service: 2 * 60 } as const);
 export const FILES_VERSIONS = Object.freeze(['small', 'large'] as const);
@@ -76,6 +76,8 @@ export type FileVersion = (typeof FILES_VERSIONS)[number];
 export const FILES_VERSION_SIDE: Readonly<Record<FileVersion, number>> = Object.freeze({ small: 320, large: 1600 });
 export const FILES_KINDS = Object.freeze(['image', 'video', 'audio', 'document', 'text', 'other'] as const);
 export type FileKind = (typeof FILES_KINDS)[number];
+/** The setting a user's own limit is kept under, before the user id. */
+const USER_LIMIT_KEY = 'userLimit.';
 export const FILES_CODES = Object.freeze(['not_available', 'invalid', 'refused', 'not_found', 'over_limit', 'no_room', 'wrong_type', 'corrupt', 'busy', 'failed'] as const);
 export type FilesCode = (typeof FILES_CODES)[number];
 /** Where the console's host serves a link (`<base>/<access>`). */
@@ -353,7 +355,11 @@ export interface FileUpload { id: string; /** the access each piece is sent with
 export interface FileLink { url: string; token: string; expires: number }
 /** What an owner's files take up: the asking user's (`of(owner).usage()`), or every user's together (`admin.usage()`, which says how many users). */
 export interface FileUsage { users?: number; owner: string; files: number; bytes: number; trashFiles: number; trashBytes: number; uploadingBytes: number; /** everything it takes up */ total: number; limit: number; percent: number }
-export interface FilesSettings { limitBytes: number; reserveBytes: number; warnAtPercent: number; limits: Record<string, number> }
+export interface FilesSettings {
+  limitBytes: number; reserveBytes: number; warnAtPercent: number; limits: Record<string, number>;
+  /** what one user's files may take over every app and plugin, unless Brett gave that user a limit of their own (`userLimits`, by user id); the console's own files have no such limit */
+  userLimitBytes: number; userLimits: Record<string, number>;
+}
 export interface FilesSpace { free: number; total: number; /** kept free: an upload may not go below it */ reserve: number; used: number; /** set aside after an uninstall */ retired: number; hold: boolean }
 export interface FilesWarning { id: string; at: string; owner: string; message: string }
 /** The room one user takes, over every app and plugin. `total` is everything: files, the trash and uploads under way. */
@@ -405,7 +411,9 @@ export interface FilesAdmin {
   settings(): Promise<FilesSettings>;
   /** an owner's limit in bytes; null = the default again */
   limit(owner: string, bytes: number | null): Promise<FilesSettings>;
-  set(patch: { limitBytes?: number; reserveBytes?: number; warnAtPercent?: number }): Promise<FilesSettings>;
+  /** one user's limit in bytes over every app and plugin; null = the default for users again */
+  userLimit(user: string, bytes: number | null): Promise<FilesSettings>;
+  set(patch: { limitBytes?: number; reserveBytes?: number; warnAtPercent?: number; userLimitBytes?: number }): Promise<FilesSettings>;
   space(): Promise<FilesSpace>;
   /** every owner that keeps files, the biggest first: what all its users take together */
   usage(): Promise<FileUsage[]>;
@@ -539,7 +547,10 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
     try { saved = await conf.all(); } catch (e) { dbFail(e); }
     const limits: Record<string, number> = {};
     for (const [k, v] of Object.entries(saved)) if (k.startsWith('limit.') && typeof v === 'number' && v >= 0) limits[k.slice(6)] = Math.floor(v);
+    const userLimits: Record<string, number> = {};
+    for (const [k, v] of Object.entries(saved)) if (k.startsWith(USER_LIMIT_KEY) && typeof v === 'number' && v >= 0) userLimits[k.slice(USER_LIMIT_KEY.length)] = Math.floor(v);
     return {
+      userLimitBytes: num(saved.userLimitBytes, FILES_DEFAULTS.userLimitBytes, 0, Number.MAX_SAFE_INTEGER), userLimits,
       limitBytes: num(saved.limitBytes, FILES_DEFAULTS.limitBytes, 0, Number.MAX_SAFE_INTEGER), reserveBytes: num(saved.reserveBytes, FILES_DEFAULTS.reserveBytes, 0, Number.MAX_SAFE_INTEGER),
       warnAtPercent: num(saved.warnAtPercent, FILES_DEFAULTS.warnAtPercent, 1, 100), limits,
     };
@@ -680,6 +691,13 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
       if (u.total + size > u.limit) {
         return fail('over_limit', `"${name}" (${sayBytes(size)}) does not fit: ${u.head} uses ${sayBytes(u.total)} of its ${sayBytes(u.limit)} limit${u.trash ? `, ${sayBytes(u.trash)} of it in the trash` : ''}. Raise its limit in Settings, Files, or make room.`);
       }
+      // a user's own limit, over every app and plugin (the console's own files have none)
+      const asking = userOf(db);
+      if (asking !== DB_CONSOLE_USER) {
+        const taken = (await userUse(asking))[0]?.total ?? 0;
+        const mine = s.userLimits[asking] ?? s.userLimitBytes;
+        if (taken + size > mine) return fail('over_limit', `"${name}" (${sayBytes(size)}) does not fit: your files use ${sayBytes(taken)} of the ${sayBytes(mine)} your account has. Make room, or ask Brett for more.`);
+      }
       const sp = await space(s);
       if (sp.free - size < sp.reserve) {
         return fail('no_room', `"${name}" (${sayBytes(size)}) was not taken: the server has ${sayBytes(sp.free)} free and ${sayBytes(sp.reserve)} of that is kept free, which leaves ${sayBytes(Math.max(0, sp.free - sp.reserve))} for files.`);
@@ -798,7 +816,13 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
   const admin: FilesAdmin = Object.freeze({
     settings,
     limit: async (owner: string, bytes: number | null) => { await setNum(`limit.${keyOf(ownerOf(owner))}`, bytes, 0, Number.MAX_SAFE_INTEGER, 'a limit is a number of bytes'); return settings(); },
-    set: async (patch: { limitBytes?: number; reserveBytes?: number; warnAtPercent?: number }) => {
+    userLimit: async (user: string, bytes: number | null) => {
+      if (typeof user !== 'string' || !DB_USER_RE.test(user) || user === DB_CONSOLE_USER) return fail('invalid', 'a user limit is for one user account (the console itself has none)');
+      await setNum(`${USER_LIMIT_KEY}${user}`, bytes, 0, Number.MAX_SAFE_INTEGER, 'a limit is a number of bytes');
+      return settings();
+    },
+    set: async (patch: { limitBytes?: number; reserveBytes?: number; warnAtPercent?: number; userLimitBytes?: number }) => {
+      await setNum('userLimitBytes', patch?.userLimitBytes, 0, Number.MAX_SAFE_INTEGER, 'a limit is a number of bytes');
       await setNum('limitBytes', patch?.limitBytes, 0, Number.MAX_SAFE_INTEGER, 'a limit is a number of bytes');
       await setNum('reserveBytes', patch?.reserveBytes, 0, Number.MAX_SAFE_INTEGER, 'the room kept free is a number of bytes');
       await setNum('warnAtPercent', patch?.warnAtPercent, 1, 100, 'the warning level is 1 to 100 percent');

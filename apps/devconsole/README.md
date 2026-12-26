@@ -28,6 +28,7 @@ here changes the old one.
 | Build Studio (plans, the orchestrator with the step slots, testing with the Fix Library, the archive; a plugin of this app) | `plugins/build-studio/` (its page: `screen.ts`) |
 | Rules (every rule and gate a build follows; a plugin on its own, with its own icon and window) | `plugins/rules/`, `framework/core/rules-store.ts`, `rules-book.ts`, `rules-commands.ts`; its screen: `framework/core/engines/panes.ts` |
 | The console as its own service on axHub (amberx-mcp@1: what Claude reaches, by text or by voice) | `framework/core/amberx-mcp.ts`, `server/hub-service.ts`, `deploy/axhub/devconsole.downstream.json` |
+| Users (the owner's screen for every account: add, pause, room, remove, view as; a plugin on its own) | `plugins/users/`, `framework/core/amberx-people.ts`, `server/hub-users.ts` |
 | Phone Connect (what the console tells the phone; a plugin on its own) | `plugins/phone-connect/`, its carrier on the host: `deploy/devconsole-phone.mjs` |
 | Tests | `server/hub-service.test.ts`, `plugins/phone-connect/phone-connect.test.ts`, `deploy/devconsole-phone.test.mjs`, `plugins/build-studio/screen.test.ts`, `framework/core/engines/page.test.ts`, `server/host.test.ts`, `framework/core/settings-page.test.ts`, `framework/core/settings-check.test.mjs`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
@@ -927,6 +928,18 @@ old one is closed.
 The sandbox stays hub admins only (`AXF_WALL_USERS=off`): nothing unmerged is ever shown to a user.
 
 `npx -y tsx apps/devconsole/server/accounts.test.ts` holds all of this.
+
+### The Users screen
+
+(amberx-people@1, `framework/core/amberx-people.ts`; the screen is the plugin `plugins/users/`, see its README.)
+Brett's hands on every account, each a command (`amberx.people.*` in his shell only, `users.*` on the screen):
+add a person (axHub makes the account with a temporary password, shown once and kept nowhere), reset a password,
+sign out everywhere, pause (the account gets the "paused" page and nothing else, here at once and on axHub when his
+own hub sign-in came with the request; everything it has is kept), the room its files may take, an app put on its
+desktop, a look at its desktop as it sees it (`/?as=<pass>`: read only, marked, written down, over in half an hour),
+a copy of what it saved, and remove (asked first; the hub's account first, and if the hub refuses nothing here is
+touched). What needs axHub is called with the hub session of his own request (`server/hub-users.ts`); no hub
+password or token is kept. `npx -y tsx apps/devconsole/plugins/users/users.test.ts` holds all of this.
 
 ### Each user's own desktop
 

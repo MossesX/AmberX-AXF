@@ -2601,5 +2601,7 @@ a.fx-btn { text-decoration: none; }
 @media (pointer: coarse) {
   :is(.fx-page, .fx-dialog[data-axf-page-dialog]) :is(.fx-btn, .fx-statusbadge, .fx-pagegrid__open, .fx-pagegrid__sort, .fx-input, .fx-checkrow) { min-height: max(var(--fx-row-h), 2.75rem); }
   :is(.fx-page, .fx-dialog[data-axf-page-dialog]) .fx-iconbtn { min-width: max(var(--fx-row-h), 2.75rem); min-height: max(var(--fx-row-h), 2.75rem); }
+  /* a press with a short word (Add, Copy, Done) is still wide enough for a finger */
+  :is(.fx-page, .fx-dialog[data-axf-page-dialog]) .fx-btn { min-width: max(var(--fx-row-h), 2.75rem); }
   .fx-ctx .fx-menu__item { min-height: max(var(--fx-row-h), 2.75rem); }
 }
