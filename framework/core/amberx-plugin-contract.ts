@@ -7,6 +7,7 @@
  *   folder     a plugin is one folder; the folder's name is the plugin's id; every file it needs is in it
  *   manifest   `plugin.json` says everything it adds, and holds nothing the contract does not name
  *   nav        one navigation entry at most: a label and the command of its own that opens it
+ *   desktop    a plugin of an app with a screen of its own (`screen`) may say its icon is on the desktop by default
  *   commands   every action is a command of the manifest; the code only supplies what each one runs
  *   settings   every setting is in the manifest; the shell stores them and makes their commands
  *   tables     every data table is in the manifest; it can reach no other
@@ -56,7 +57,7 @@ export const SETTINGS_COMMANDS = Object.freeze({ show: 'settings', set: 'setting
 /** The event the shell emits for a plugin when one of its settings changes (`<plugin id>.settings.changed`). */
 export const SETTINGS_EVENT = 'settings.changed';
 /** Every key a manifest may hold. Anything else is refused: what a plugin adds is what the contract names. */
-export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'entry', 'nav', 'commands', 'settings', 'noSettings', 'tables', 'events', 'builtWith'] as const);
+export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'entry', 'nav', 'desktop', 'commands', 'settings', 'noSettings', 'tables', 'events', 'builtWith'] as const);
 
 /** The written rules, in the order of the document. Every finding names one. */
 export const CONTRACT_RULES = Object.freeze([
@@ -88,6 +89,20 @@ const STORAGE_RE = new RegExp(`\\b(${STORAGE_WORDS.join('|')})\\b|document\\s*\\
 
 /** A plugin id: lower case letters, digits and dashes. */
 export const isPluginId = (v: unknown): v is string => typeof v === 'string' && ID_RE.test(v) && v !== SHELL_ID;
+/**
+ * What running a command does. Whoever offers the commands outside the console (the MCP door axHub reaches) reads it:
+ *
+ *   read     changes nothing: it may be run freely
+ *   change   changes something that can be changed back (the default when a command says nothing)
+ *   remove   destroys something or hands something over: asked first, every time
+ *   host     run only by the console's own host parts (a pipeline's report, the carrier of a phone's link): never
+ *            offered outside
+ */
+export const COMMAND_EFFECTS = Object.freeze(['read', 'change', 'remove', 'host'] as const);
+export type CommandEffect = (typeof COMMAND_EFFECTS)[number];
+export const DEFAULT_EFFECT: CommandEffect = 'change';
+export const TAKES_MAX = 400;
+
 /** A local command or event id: lower case letters, digits, dots and dashes. */
 export const isLocalId = (v: unknown): v is string => typeof v === 'string' && COMMAND_RE.test(v);
 
@@ -103,6 +118,10 @@ export interface PluginCommandManifest {
   address?: string;
   /** the submenu it sits in */
   group?: string;
+  /** what running it does (COMMAND_EFFECTS); none given = `change` */
+  effect?: CommandEffect;
+  /** what it takes, in one line (`{ title, notes?, steps? }`): shown to whoever runs it by REST or MCP */
+  takes?: string;
 }
 
 export interface PluginNavManifest {
@@ -134,6 +153,11 @@ export interface PluginManifest {
   /** the file of its folder its code starts in; none = index.ts */
   entry?: string;
   nav?: PluginNavManifest;
+  /**
+   * a plugin of an app with a screen of its own (a `screen` command): true = its icon is on the desktop until it is
+   * taken off (Show on desktop), and opens it in a window of its own. None = off until it is put on.
+   */
+  desktop?: boolean;
   commands?: PluginCommandManifest[];
   settings?: PluginSettingManifest[];
   /** one plain sentence saying why it has no settings of its own (settings-list@1) */
@@ -277,6 +301,14 @@ export function pluginManifestFindings(manifest: unknown, folder?: string): Cont
     if (c.phrases !== undefined && (!Array.isArray(c.phrases) || c.phrases.some((p) => !isWords(p)))) add('commands', `command "${cid}" has a phrase that is not words`);
     if (c.address !== undefined && !isWords(c.address)) add('commands', `command "${cid}" has an address that is not one`);
     if (c.group !== undefined && !isWords(c.group)) add('commands', `command "${cid}" has a group that is not a name`);
+    if (c.effect !== undefined && !(COMMAND_EFFECTS as readonly unknown[]).includes(c.effect)) add('commands', `command "${cid}": effect is one of ${COMMAND_EFFECTS.join(', ')}`);
+    if (c.takes !== undefined && (!isWords(c.takes) || (c.takes as string).length > TAKES_MAX)) add('commands', `command "${cid}": takes is one line saying what it is given (${TAKES_MAX} characters at most)`);
+  }
+
+  if (m.desktop !== undefined) {
+    if (typeof m.desktop !== 'boolean') add('manifest', 'desktop is true or false');
+    else if (m.app === undefined) add('manifest', 'desktop is for a plugin of an app: a plugin on its own always has its icon');
+    else if (m.desktop && !commands.has('screen')) add('manifest', 'desktop: only a plugin with a screen of its own (a "screen" command) can have an icon on the desktop');
   }
 
   if (m.nav !== undefined) {

@@ -817,6 +817,10 @@ node framework/cli/axf.mjs validate /tmp/sweep/t-android-compose`,
     what: "the shape of a list screen with filters and an opened item (panes@1): opening an item narrows the list and never covers it; widths stay inside their limits and widths and folds are kept, what is open is not; a short window gives up room in order (opened item, filters, filters folded for now); a phone is pages: the list full width, an item its own page with a way back, the filters in a sheet",
     run: "npx -y tsx framework/core/engines/panes.test.ts",
     paths: ["framework/core/engines/panes.ts","framework/core/engines/panes.test.ts"] },
+  { id: "page", job: "console",
+    what: "a plugin's or an app's own page as data (page@1): a page a port could not draw is refused in plain words (no title, an unknown block, a press with no command, a row with the wrong cells, a chip that is a colour with no word); every press of a page is listed (rows, menus, opened rows, the dialog); addresses are console-control@1 addresses; a phone is drawn as a phone; a refresh stays inside what a port allows",
+    run: "npx -y tsx framework/core/engines/page.test.ts",
+    paths: ["framework/core/engines/page.ts","framework/core/engines/page.test.ts","framework/core/engines/console-control.ts"] },
   { id: "amberx-db-walls", job: "console",
     what: "the new console's database (amberx-db@1): every app, every plugin and the shell in a schema of its own with a role of its own, held by a real Postgres 16 (raw SQL across is refused, no role no data, the role never stays on a pooled connection, sharing only through what the owner offers, install / uninstall / backup / restore, the move of the shared tables and a move that fails, the way back); nothing is written to a disk; the shell end to end on the stand-in; the installer dry run",
     run: `npm --prefix apps/devconsole ci --silent --no-audit --no-fund
@@ -841,6 +845,10 @@ npx -y tsx apps/devconsole/server/files-store.test.ts`,
     what: "the landing tick: only a landing's own asset files, a branch off a fresh main and a pull request, never a merge",
     run: "node deploy/devconsole-land.test.mjs",
     paths: ["deploy/devconsole-land.mjs","deploy/devconsole-land.test.mjs"] },
+  { id: "deploy-build-studio-copy-test", job: "engine",
+    what: "Build Studio's store copy on the VPS: which console, the timer's line, what is counted on both sides and what must be the same",
+    run: "node deploy/build-studio-copy.test.mjs",
+    paths: ["deploy/build-studio-copy.mjs","deploy/build-studio-copy.test.mjs"] },
   { id: "deploy-sandbox-gate-test", job: "engine",
     what: "the sandbox gate (sandbox-gate@1): every pull request is put in the sandbox and parked, only the exact commit Brett approved merges, GitHub records only an answer the VPS signed",
     run: "node deploy/sandbox-gate.test.mjs",
@@ -877,6 +885,35 @@ npx -y tsx apps/devconsole/server/files-store.test.ts`,
     what: "only one pipeline ever drives: Build Studio in the new console starts with its driver off and shows what the old one holds (no plan, queue place, line of history, archived row or test run lost or twice), nothing is changed or handed to a pipeline here until the switch, the driver only moves while the side giving it up is off, never two drivers in 300 random runs, a build in progress carries on across the switch and the hand-back, nothing is ever written to the old console",
     run: "npx -y tsx apps/devconsole/plugins/build-studio/driver.test.ts", // axf-not-plugin:build-studio (the new console's own plugin folder)
     paths: ["apps/devconsole/plugins/build-studio/","apps/devconsole/app.manifest.json","apps/devconsole/server/files.ts","apps/devconsole/server/plugins.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/amberx-shell.ts"] }, // axf-not-plugin:build-studio (the new console's own plugin folder)
+  { id: "devconsole-build-studio-screen", job: "console",
+    what: "Build Studio's screen in the new console, and the shell drawing a plugin's own page: the page of the plugin whose nav entry was run last shows in its app's window (a page that is not page@1 is refused in plain words); the screen is a page@1 document in every section, wide and on a phone; its navigation is a bar with drop-downs, not tabs; a plan is made, edited, sorted, filtered, sent, recalled and archived by a tap; the step slots are one badge each (free, or scrolling what runs there, animated as its build's status) and a tap opens the dialog with every slot, the tapped row open and flashing; building, CI, merging and landing each animate; builds at once is in settings, not on the screen; Testing has the Fix Library; no feature of the old screen is missing; a command that names who asked never moves his screen; nothing is left after an uninstall",
+    run: "npx -y tsx apps/devconsole/plugins/build-studio/screen.test.ts", // axf-not-plugin:build-studio (the new console's own plugin folder)
+    paths: ["apps/devconsole/plugins/build-studio/","apps/devconsole/app.manifest.json","apps/devconsole/server/host.ts","apps/devconsole/server/files.ts","apps/devconsole/server/plugins.ts","framework/core/engines/page.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/amberx-shell.ts"] }, // axf-not-plugin:build-studio (the new console's own plugin folder)
+  { id: "devconsole-hub-service", job: "console",
+    what: "the new console as its own axHub service (amberx-mcp@1): only the hub's token opens the door, every offered command is a tool with the approval its effect asks for, the downstream document lists exactly those, the Build Studio that is not in charge says where to go, and every command runs by what is said",
+    run: "npx -y tsx apps/devconsole/server/hub-service.test.ts",
+    paths: ["apps/devconsole/server/","apps/devconsole/plugins/","apps/devconsole/app.manifest.json","deploy/axhub/devconsole.downstream.json","framework/core/amberx-mcp.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/amberx-shell.ts"] },
+  { id: "devconsole-phone-connect-plugin", job: "console",
+    what: "the new console's Phone Connect plugin: a build waiting for an answer, a step over its time cap, a stuck step, a failure and a landing each become one notice for the phone; switched off, or in the sandbox, nothing is sent; what was not sent says why; uninstalled it leaves nothing behind",
+    run: "npx -y tsx apps/devconsole/plugins/phone-connect/phone-connect.test.ts", // axf-not-plugin:phone-connect (the new console's own plugin folder)
+    paths: ["apps/devconsole/plugins/phone-connect/","apps/devconsole/plugins/build-studio/","apps/devconsole/plugins/pipeline/","apps/devconsole/plugins/sandbox/","apps/devconsole/server/host.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/engines/page.ts"] }, // axf-not-plugin:phone-connect (the new console's own plugin folder) axf-not-plugin:build-studio
+  { id: "deploy-devconsole-phone-test", job: "console",
+    what: "the carrier of the new console's phone notices: a waiting notice reaches the hub's phone tool and is marked sent, one that cannot be delivered is tried again and then shown with why, the hub's token goes nowhere else",
+    run: "node deploy/devconsole-phone.test.mjs",
+    paths: ["deploy/devconsole-phone.mjs","deploy/devconsole-phone.test.mjs","apps/devconsole/plugins/phone-connect/"] }, // axf-not-plugin:phone-connect (the new console's own plugin folder)
+  { id: "deploy-devconsole-switch-test", job: "console",
+    what: "the switch from the old pipeline to the new console's, and the way back, practised on the real plugins and the real relay: nothing switches without two asks, it waits for a landing build, a build in progress is handed on as it was, a part that fails or a switch cut off half way puts the old pipeline back in charge and says why, and the way back loses no plan made, build moved or plan archived on the new console",
+    run: "node deploy/devconsole-switch.test.mjs",
+    paths: ["deploy/devconsole-switch.mjs","deploy/devconsole-switch.drill.mjs","deploy/devconsole-switch.test.mjs","deploy/build-studio-copy.mjs","apps/devconsole/plugins/pipeline/","apps/devconsole/plugins/build-studio/"] }, // axf-not-plugin:pipeline axf-not-plugin:build-studio (the new console's own plugin folders)
+  { id: "deploy-devconsole-prove-test", job: "console",
+    what: "the proof of the new console's pipeline: the proof build's look against the real plugins (made once, every check said, proven only when its line is on main, a failed, late or removed build fails it), and the whole practice on the real host, a real Postgres and real passes: a plan by a tap and one by voice go from the queue to main, the pipeline is killed in the middle of a step and carries on, a build broken on purpose is fixed by itself",
+    run: `npm --prefix apps/devconsole ci --silent --no-audit --no-fund
+node deploy/devconsole-prove.test.mjs`,
+    paths: ["deploy/devconsole-prove.mjs","deploy/devconsole-prove.drill.mjs","deploy/devconsole-prove.test.mjs","deploy/devconsole-switch.mjs","apps/devconsole/plugins/pipeline/","apps/devconsole/plugins/build-studio/","apps/devconsole/plugins/phone-connect/","apps/devconsole/server/main.ts","apps/devconsole/server/host.ts","framework/core/amberx-db-schema.sql","framework/core/amberx-shell.ts","framework/core/engines/page.ts"] }, // axf-not-plugin:pipeline axf-not-plugin:build-studio axf-not-plugin:phone-connect (the new console's own plugin folders)
+  { id: "devconsole-pipeline-plugin", job: "console",
+    what: "the new console's Pipeline plugin: its commands through the shell, Build Studio asked only through the shell, switched off it changes nothing, and uninstalled it leaves nothing behind",
+    run: "npx -y tsx apps/devconsole/plugins/pipeline/pipeline.test.ts",
+    paths: ["apps/devconsole/plugins/pipeline/","apps/devconsole/plugins/build-studio/","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts"] }, // axf-not-plugin:build-studio (the new console's own plugin folder)
   { id: "asset-map-rules-test", job: "engine",
     what: "asset-map-rules@1 (build rule: every interface is an asset, in the skins' asset map): the new console draws no app, page, settings page, dialog, pop-up, menu, logo, icon, banner or badge in code instead of as a mapped asset, and every asset type has its map in the map of maps; what is still drawn in code is listed in the test and only comes down",
     run: "node framework/core/engines/asset-map-rules.test.mjs",

@@ -2428,3 +2428,178 @@ a.fx-btn { text-decoration: none; }
 }
 [data-fx-motion='reduced'] :is(.fx-panes__sheet, .fx-panes__scrim) { animation: none; }
 @media (prefers-reduced-motion: reduce) { :is(.fx-panes__sheet, .fx-panes__scrim) { animation: none; } }
+
+/* ------------------------------------------------------------------ page@1: a plugin's or an app's own page
+   (core/engines/page.ts). The plugin says what is on the page; these draw it: its own navigation as a bar with
+   drop-downs, toolbars, a row of status badges, grids whose rows open in place, forms, facts, and a dialog over the
+   screen. Layout and status only: every control inside is the framework's own, and every value is a token. */
+.fx-page { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; color: var(--fx-text); }
+.fx-page__body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: calc(var(--fx-font-size) * 1.25) calc(var(--fx-font-size) * 1.5) calc(var(--fx-font-size) * 2); }
+.fx-page__blocks { gap: calc(var(--fx-font-size) * 1.1); width: 100%; max-width: calc(var(--fx-font-size) * 100); margin: 0 auto; box-sizing: border-box; }
+.fx-page[data-narrow] .fx-page__body { padding: calc(var(--fx-font-size) * 0.9) calc(var(--fx-font-size) * 0.75) calc(var(--fx-font-size) * 1.5); }
+.fx-page .fx-pagehead { align-items: flex-start; }
+.fx-page .fx-pagehead > :first-child { flex: 1 1 calc(var(--fx-font-size) * 18); min-width: 0; }
+.fx-page .fx-pagehead .fx-heading { margin: 0; font-size: var(--fx-type-scale-xl); line-height: var(--fx-type-line-tight); letter-spacing: var(--fx-tracking); }
+.fx-page .fx-pagehead .fx-text { margin: var(--fx-dens-gap-sm) 0 0; max-width: 78ch; }
+.fx-page .fx-pagehead .fx-eyebrow { margin: 0 0 var(--fx-dens-gap-sm); }
+.fx-page .fx-note .fx-text, .fx-page .fx-card .fx-text { margin: 0; overflow-wrap: anywhere; }
+.fx-pagetext--pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fx-sr { position: absolute; width: var(--fx-border-w); height: var(--fx-border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* a press that cannot be made now stays pressable so it can say why; it looks the way a disabled one does */
+.fx-btn[aria-disabled='true'], .fx-statusbadge[aria-disabled='true'] { opacity: max(var(--fx-opacity-disabled), 0.45); cursor: not-allowed; }
+/* a press that is on (a filter in force, a view picked): tinted, and `aria-pressed` says it */
+:is(.fx-page, .fx-dialog) .fx-toolbar .fx-btn[aria-pressed='true'] { --b-bg: var(--fx-accent-soft); --b-fg: var(--fx-text); --b-ring: var(--fx-accent); background: var(--fx-accent-soft); }
+/* the entry of an app's nav whose page is showing */
+.fx-nav .fx-btn[aria-current='page'] { --b-fg: var(--fx-text); background: var(--fx-surface3); font-weight: var(--fx-type-weights-strong); }
+
+/* the page's own navigation: a bar of entries; one with more under it drops them down. It scrolls sideways (snapping)
+   where it does not fit, and never wraps or covers what is under it */
+.fx-pagenav { flex: none; min-width: 0; border-bottom: var(--fx-border-w) solid var(--fx-border); background: var(--fx-surface); }
+.fx-pagenav__bar { display: flex; align-items: center; gap: var(--fx-dens-gap-xs); padding: var(--fx-dens-gap-md) var(--fx-dens-gap-xl); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.fx-pagenav__btn { flex: none; scroll-snap-align: start; white-space: nowrap; --b-ring: transparent; }
+.fx-pagenav__btn.is-current { --b-fg: var(--fx-text); font-weight: var(--fx-type-weights-strong); box-shadow: inset 0 calc(var(--fx-border-w) * -2) 0 var(--fx-accent); }
+.fx-pagenav__btn.is-open { --b-fg: var(--fx-text); background: var(--fx-surface3); }
+.fx-pagenav__chev { font-size: var(--fx-type-root-xs); color: var(--fx-muted); }
+.fx-pagetool__search { min-width: calc(var(--fx-font-size) * 12); }
+.fx-pagetool__search > .fx-input { width: 100%; box-sizing: border-box; }
+.fx-pagetool__caption { align-self: center; padding-inline-end: var(--fx-dens-gap-sm); color: var(--fx-muted); font-size: var(--fx-type-root-xs); font-weight: var(--fx-type-weights-strong); text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+:is(.fx-page, .fx-dialog) .fx-toolbar { flex-wrap: wrap; row-gap: var(--fx-dens-gap-lg); border-radius: var(--fx-radius-md); }
+:is(.fx-page, .fx-dialog) .fx-toolbar__group { flex-wrap: wrap; align-items: center; row-gap: var(--fx-dens-gap-sm); }
+/* a phone: a toolbar is one row that scrolls sideways (snapping), never a stack of rows that pushes the list off the screen */
+.fx-page[data-narrow] .fx-toolbar { flex-wrap: nowrap; }
+.fx-page[data-narrow] .fx-toolbar__group { flex-wrap: nowrap; flex: none; }
+.fx-page[data-narrow] .fx-pagetool__search { flex: none; width: calc(var(--fx-font-size) * 14); }
+/* a press that is on or off (a filter): a pill with its edge; on, it is filled and ticked (never a colour alone) */
+:is(.fx-page, .fx-dialog) .fx-toolbar .fx-btn[aria-pressed='false'] { --b-ring: var(--fx-border); }
+:is(.fx-page, .fx-dialog) .fx-toolbar .fx-btn[aria-pressed] { border-radius: 999px; padding-inline: var(--fx-dens-gap-2xl); }
+:is(.fx-page, .fx-dialog) .fx-toolbar .fx-btn[aria-pressed='true']::before { content: '✓'; font-size: var(--fx-type-root-xs); }
+
+/* a word in a pill, with its tone: the word is always there, the colour only helps */
+.fx-chip[data-tone], .fx-chip[data-fx-anim] { cursor: default; white-space: nowrap; }
+/* (the word is in the text colour on a tint, so it reads in every skin, light and dark; the tone is the edge and the tint) */
+.fx-chip[data-tone='accent'] { background: var(--fx-accent-soft); color: var(--fx-text); border-color: var(--fx-accent); }
+.fx-chip[data-tone='success'] { background: color-mix(in srgb, var(--fx-success) calc(var(--fx-opacity-tint) * 100%), transparent); color: var(--fx-text); border-color: var(--fx-success); }
+.fx-chip[data-tone='warning'] { background: color-mix(in srgb, var(--fx-warning) calc(var(--fx-opacity-tint) * 100%), transparent); color: var(--fx-text); border-color: var(--fx-warning); }
+.fx-chip[data-tone='danger'] { background: color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-tint) * 100%), transparent); color: var(--fx-text); border-color: var(--fx-danger); }
+.fx-chip[data-tone='muted'] { color: var(--fx-muted); }
+
+/* a row of status badges (the step slots): one row across, each as wide as the next so nothing jumps; it scrolls
+   sideways, snapping, where they do not all fit */
+.fx-statusbadges { display: flex; gap: var(--fx-dens-gap-md); min-width: 0; padding: calc(var(--fx-border-w) * 2); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.fx-statusbadge {
+  all: unset; box-sizing: border-box; position: relative; display: flex; align-items: center; gap: var(--fx-dens-gap-md);
+  flex: 1 1 0; min-width: calc(var(--fx-font-size) * 8); max-width: calc(var(--fx-font-size) * 24); min-height: var(--fx-size-button-height);
+  padding: 0 var(--fx-dens-gap-xl); border: var(--fx-border-w) solid var(--fx-border); border-radius: 999px; overflow: hidden;
+  background: var(--fx-surface2); color: var(--fx-muted); font-size: var(--fx-type-root-sm); cursor: pointer; scroll-snap-align: start;
+  transition: border-color var(--fx-motion) var(--fx-ease), background var(--fx-motion) var(--fx-ease);
+}
+.fx-statusbadge:hover { border-color: var(--fx-accent); }
+.fx-statusbadge:focus-visible { outline: calc(var(--fx-border-w) * 2) solid var(--fx-focus); outline-offset: var(--fx-border-w); }
+.fx-statusbadge__name { flex: none; font-weight: var(--fx-type-weights-strong); color: var(--fx-text); font-variant-numeric: tabular-nums; }
+.fx-statusbadge__text { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+.fx-statusbadge[data-tone='accent'] { border-color: var(--fx-accent); background: var(--fx-accent-soft); color: var(--fx-text); }
+.fx-statusbadge[data-tone='success'] { border-color: var(--fx-success); background: color-mix(in srgb, var(--fx-success) calc(var(--fx-opacity-tint) * 100%), transparent); color: var(--fx-text); }
+.fx-statusbadge[data-tone='warning'] { border-color: var(--fx-warning); background: color-mix(in srgb, var(--fx-warning) calc(var(--fx-opacity-tint) * 100%), transparent); color: var(--fx-text); }
+.fx-statusbadge[data-tone='danger'] { border-color: var(--fx-danger); background: color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-tint) * 100%), transparent); color: var(--fx-text); }
+/* what a busy badge is doing scrolls across it: the words twice in a row, moved by half, so it never runs empty */
+.fx-ticker { display: inline-flex; white-space: nowrap; animation: fx-ticker calc(var(--fx-motion) * 90) linear infinite; }
+.fx-ticker__run { flex: none; padding-inline-end: calc(var(--fx-space) * 4); }
+.fx-ticker.is-still { display: block; overflow: hidden; text-overflow: ellipsis; animation: none; }
+.fx-statusbadge:hover .fx-ticker, .fx-statusbadge:focus-visible .fx-ticker { animation-play-state: paused; }
+@keyframes fx-ticker { to { transform: translateX(-50%); } }
+
+/* status animations (page@1 PAGE_ANIMS): what is going on, on a badge, a chip or a row. Each has a still look of its
+   own (an edge, a tint) so it reads without motion; the motion stops under reduced motion and the word always stays */
+[data-fx-anim='splitting'], [data-fx-anim='building'], [data-fx-anim='running'] { --anim-c: var(--fx-accent); }
+[data-fx-anim='ci'] { --anim-c: var(--fx-info); }
+[data-fx-anim='fixing'] { --anim-c: var(--fx-warning); }
+[data-fx-anim='merging'], [data-fx-anim='landed'] { --anim-c: var(--fx-success); }
+[data-fx-anim='failed'] { --anim-c: var(--fx-danger); }
+[data-fx-anim='waiting'] { --anim-c: var(--fx-muted); }
+:is(.fx-chip, .fx-statusbadge)[data-fx-anim]:not([data-fx-anim='waiting']) { border-color: var(--anim-c); background-color: color-mix(in srgb, var(--anim-c) calc(var(--fx-opacity-tint) * 100%), transparent); background-repeat: no-repeat; }
+:is(.fx-chip, .fx-statusbadge)[data-fx-anim]:not([data-fx-anim='waiting']) { color: var(--fx-text); }
+/* building: a slow sweep of light across; splitting: the same, softer and slower */
+:is(.fx-chip, .fx-statusbadge):is([data-fx-anim='building'], [data-fx-anim='splitting'], [data-fx-anim='merging']) {
+  background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--anim-c) calc(var(--fx-opacity-muted) * 60%), transparent) 50%, transparent 70%);
+  background-size: 220% 100%; background-repeat: no-repeat; animation: fx-anim-sweep calc(var(--fx-motion) * 14) linear infinite;
+}
+:is(.fx-chip, .fx-statusbadge)[data-fx-anim='splitting'] { animation-duration: calc(var(--fx-motion) * 24); }
+/* merging: the sweep in green, with a glow that breathes */
+:is(.fx-chip, .fx-statusbadge)[data-fx-anim='merging'] { animation: fx-anim-sweep calc(var(--fx-motion) * 10) linear infinite, fx-anim-glow calc(var(--fx-motion) * 12) ease-in-out infinite; }
+/* CI: stripes that run; a fix: the same in amber, running backwards */
+:is(.fx-chip, .fx-statusbadge):is([data-fx-anim='ci'], [data-fx-anim='fixing']) {
+  background-image: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--anim-c) calc(var(--fx-opacity-tint) * 140%), transparent) 0 calc(var(--fx-space) * 0.75), transparent calc(var(--fx-space) * 0.75) calc(var(--fx-space) * 1.5));
+  background-size: calc(var(--fx-space) * 2.12) 100%; background-repeat: repeat; animation: fx-anim-stripes calc(var(--fx-motion) * 6) linear infinite;
+}
+:is(.fx-chip, .fx-statusbadge)[data-fx-anim='fixing'] { animation-direction: reverse; }
+/* landed: it lights up once and settles; a running step: its edge pulses; failed: a ring that stays */
+:is(.fx-chip, .fx-statusbadge)[data-fx-anim='landed'] { animation: fx-anim-glow calc(var(--fx-motion) * 8) ease-out 2; }
+:is(.fx-chip, .fx-statusbadge)[data-fx-anim='running'] { animation: fx-anim-pulse calc(var(--fx-motion) * 10) ease-in-out infinite; }
+:is(.fx-chip, .fx-statusbadge)[data-fx-anim='failed'] { box-shadow: 0 0 0 calc(var(--fx-border-w) * 2) color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-muted) * 100%), transparent); font-weight: var(--fx-type-weights-strong); }
+/* a row says it with an edge in the same colour: no motion in a grid */
+.fx-table tr[data-fx-anim]:not([data-fx-anim='waiting']) > td:first-child { box-shadow: inset calc(var(--fx-border-w) * 3) 0 0 var(--anim-c); }
+@keyframes fx-anim-sweep { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+@keyframes fx-anim-stripes { to { background-position: calc(var(--fx-space) * 2.12) 0; } }
+@keyframes fx-anim-glow { 50% { box-shadow: 0 0 calc(var(--fx-space) * 1.25) color-mix(in srgb, var(--anim-c) calc(var(--fx-opacity-muted) * 100%), transparent); } }
+@keyframes fx-anim-pulse { 50% { border-color: color-mix(in srgb, var(--anim-c) calc(var(--fx-opacity-muted) * 60%), transparent); background-color: color-mix(in srgb, var(--anim-c) calc(var(--fx-opacity-tint) * 200%), transparent); } }
+@keyframes fx-flash { 50% { background: var(--fx-grid-selected-bg); box-shadow: inset 0 0 0 var(--fx-border-w) var(--fx-grid-selected-border); } }
+[data-fx-motion='reduced'] :is(.fx-ticker, [data-fx-anim], .fx-flash > td) { animation: none !important; }
+[data-fx-motion='reduced'] .fx-ticker { display: block; overflow: hidden; text-overflow: ellipsis; }
+[data-fx-motion='reduced'] .fx-ticker__run + .fx-ticker__run { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .fx-ticker, [data-fx-anim], .fx-flash > td { animation: none !important; }
+  .fx-ticker { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .fx-ticker__run + .fx-ticker__run { display: none; }
+}
+
+/* a grid of a page: rows in columns (the table's own tokens), a row that opens in place, its menu at its end */
+.fx-pagegrid td { vertical-align: middle; }
+.fx-pagegrid :is(th, td) { padding-block: max(var(--fx-grid-cell-pad-y), calc(var(--fx-font-size) * 0.45)); padding-inline: max(var(--fx-grid-cell-pad-x), calc(var(--fx-font-size) * 0.7)); }
+.fx-pagegrid tbody tr[data-press] { cursor: pointer; }
+.fx-pagegrid tbody tr[data-press]:hover > td { background: var(--fx-grid-hover-bg); color: var(--fx-grid-hover-text); }
+.fx-pagegrid :is(th, td)[data-size='main'] { width: 100%; min-width: calc(var(--fx-font-size) * 10); }
+.fx-pagegrid :is(th, td):is([data-size='narrow'], [data-size='wide']) { white-space: nowrap; }
+.fx-pagegrid :is(th, td)[data-align='end'] { text-align: end; }
+.fx-pagegrid__text { display: block; overflow-wrap: anywhere; }
+.fx-pagegrid td[data-size='main'] .fx-pagegrid__text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fx-pagegrid__sub { display: block; margin-top: var(--fx-dens-gap-2xs); color: var(--fx-grid-header-text); font-size: var(--fx-type-root-xs); overflow-wrap: anywhere; }
+.fx-pagegrid td > .fx-chip + .fx-chip { margin-inline-start: var(--fx-dens-gap-sm); }
+.fx-pagegrid__open { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; width: 100%; min-height: var(--fx-row-h); }
+.fx-pagegrid__open .fx-pagegrid__text { font-weight: var(--fx-type-weights-strong); color: var(--fx-grid-row-text); }
+.fx-pagegrid__sort { display: inline-flex; gap: var(--fx-dens-gap-sm); font-weight: inherit; }
+.fx-pagegrid__arrow { font-size: var(--fx-type-root-xs); color: var(--fx-grid-sort-arrow); min-width: 1em; }
+.fx-pagegrid :is(th, td).fx-pagegrid__more { width: 1%; text-align: end; padding-inline-start: 0; }
+.fx-pagegrid tr[data-open] > td { border-bottom-color: transparent; }
+.fx-pagegrid tr[data-axf-waiting] > td { background: var(--fx-grid-selected-bg); }
+.fx-pagegrid__detail > td, .fx-table tbody tr.fx-pagegrid__detail:nth-child(even) > td { padding: calc(var(--fx-font-size) * 0.9) calc(var(--fx-font-size) * 1.1) calc(var(--fx-font-size) * 1.1) calc(var(--fx-font-size) * 1.3); background: var(--fx-grid-expanded-bg); box-shadow: inset calc(var(--fx-border-w) * 3) 0 0 var(--fx-grid-selected-border); }
+/* a grid inside an opened row is the same size as the one it sits in (a table's own type scale is not applied twice) */
+.fx-pagegrid .fx-pagegrid { font-size: 1em; }
+.fx-pagegrid__detail .fx-stack { gap: calc(var(--fx-font-size) * 0.8); }
+.fx-pagegrid__meter { height: calc(var(--fx-space) * 0.75); min-width: calc(var(--fx-space) * 7); max-width: calc(var(--fx-space) * 16); border: 0; background: transparent; margin-top: var(--fx-dens-gap-sm); }
+.fx-pagegrid__meter .fx-meter__cell { border-radius: 999px; }
+.fx-flash > td { animation: fx-flash calc(var(--fx-motion) * 5) ease 3; }
+
+/* names and what they say; fields side by side where there is room */
+.fx-facts { display: grid; grid-template-columns: minmax(calc(var(--fx-font-size) * 6), max-content) minmax(0, 1fr); gap: var(--fx-dens-gap-md) var(--fx-dens-gap-2xl); margin: 0; }
+.fx-facts__label { color: var(--fx-muted); font-size: var(--fx-type-root-sm); }
+.fx-facts__value { margin: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--fx-dens-gap-md); overflow-wrap: anywhere; }
+.fx-pageform { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); min-width: 0; }
+.fx-pageform__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--fx-font-size) * 11)), 1fr)); gap: var(--fx-dens-gap-xl); align-items: start; }
+.fx-pageform__fields > .fx-field[data-wide] { grid-column: 1 / -1; }
+/* one line: the fields side by side (the wide one takes the room), the presses at its end, level with the fields */
+.fx-pageform[data-inline] { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+.fx-pageform[data-inline] > .fx-pageform__fields { flex: 1 1 calc(var(--fx-font-size) * 24); display: flex; flex-wrap: wrap; align-items: flex-end; }
+.fx-pageform[data-inline] .fx-field { flex: 1 1 calc(var(--fx-font-size) * 10); }
+.fx-pageform[data-inline] .fx-field[data-wide] { flex: 4 1 calc(var(--fx-font-size) * 18); }
+.fx-pageform[data-inline] > .fx-pageform__acts { flex: none; }
+.fx-pageform textarea.fx-input { resize: vertical; line-height: var(--fx-type-line-normal); }
+.fx-page .fx-card__head { flex-wrap: wrap; }
+.fx-dialog[data-size='small'] { width: min(calc(var(--fx-dialog-w) * 0.8), 100%); }
+.fx-dialog[data-size='wide'] { width: min(calc(var(--fx-dialog-w) * 2.2), 100%); }
+.fx-dialog__head > .fx-iconbtn { flex: none; margin-inline-start: auto; }
+/* a finger needs 44 px, whatever the skin's scale (the same floor the panes use) */
+@media (pointer: coarse) {
+  :is(.fx-page, .fx-dialog[data-axf-page-dialog]) :is(.fx-btn, .fx-statusbadge, .fx-pagegrid__open, .fx-pagegrid__sort, .fx-input, .fx-checkrow) { min-height: max(var(--fx-row-h), 2.75rem); }
+  :is(.fx-page, .fx-dialog[data-axf-page-dialog]) .fx-iconbtn { min-width: max(var(--fx-row-h), 2.75rem); min-height: max(var(--fx-row-h), 2.75rem); }
+  .fx-ctx .fx-menu__item { min-height: max(var(--fx-row-h), 2.75rem); }
+}

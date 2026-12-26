@@ -14,6 +14,9 @@
  *   driver        who drives the builds: the old Build Studio (the start: this one shows, changes nothing) or this
  *                 one; one switch hands it over and back, and every write checks it (`driver.ts`, `importer.ts`)
  *
+ *   screen        its page (page@1, `screen.ts`): the nav bar with drop-downs, the plans, the orchestrator with the
+ *                 step slots as badges, testing with the Fix Library (`fixes.ts`), the archive and the settings
+ *
  * This file is the commands and nothing else: what a plan, a build and a step are is `model.ts` (the app list
  * `apps.ts`, the pipeline's side `pipeline.ts`), and where they are kept is `store.ts` (rows in Postgres on axHub,
  * through the tables and settings the shell hands the plugin). It stores nothing by itself and imports nothing from
@@ -23,11 +26,13 @@ import type { PluginContext, PluginModule, PluginRun } from '../../../../framewo
 import * as A from './apps';
 import { CONTRACT } from './contract';
 import * as D from './driver';
+import * as F from './fixes';
 import * as I from './importer';
 import * as M from './model';
 import { defaultOrder, queuedAt, shortStamp } from './orchorder';
 import * as P from './pipeline';
 import { ARCHIVE_LIGHT, KNOBS, knobOf, light, type Row } from './rows';
+import { createScreen, planText } from './screen';
 import { createStore, type BuildStudioStore } from './store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -106,16 +111,17 @@ function tell(ctx: PluginContext, notes: Rec[]): void {
  * Read, change, write, as one turn. What the change wants others to hear is told once the write is done.
  *
  * `whose` is whose change it is: a person's or the pipeline's are refused while the old Build Studio drives, checked
- * on the document the write is made from, so nothing can get in between; `driver` is the hand-over itself.
+ * on the document the write is made from, so nothing can get in between; `driver` is the hand-over itself; `own` is
+ * what only this Build Studio holds (the screen's filters, the Fix Library), changed whoever drives.
  */
-async function change<T>(ctx: PluginContext, fn: (doc: M.Doc) => T, whose: 'person' | 'pipeline' | 'driver' = 'person'): Promise<T> {
+async function change<T>(ctx: PluginContext, fn: (doc: M.Doc) => T, whose: 'person' | 'pipeline' | 'driver' | 'own' = 'person'): Promise<T> {
   const st = storeOf(ctx);
   let notes: Rec[] = [];
   const out = await answered(async () => {
     const knobs = await st.knobs();
     return st.change((doc) => {
       M.openDoc(doc, knobs);
-      if (whose !== 'driver') D.mustDrive(doc, whose);
+      if (whose === 'person' || whose === 'pipeline') D.mustDrive(doc, whose);
       const r = plain(fn(doc));
       A.sync(doc);
       notes = plain(doc._notify ?? []);
@@ -218,6 +224,14 @@ const plan: PluginRun = async (args, ctx) => {
   return { plan: full(it), said: `${it.title} is ${label(it.status).toLowerCase()} with ${steps.length} step${s(steps.length)}${steps.length ? `: ${steps.slice(0, 5).map((x, i) => `${i + 1}, ${x.title}`).join('; ')}` : ''}.` };
 };
 
+/** A plan as words: its name, notes and steps. A tap copies them. */
+const planTextOf: PluginRun = async (args, ctx) => {
+  const doc = await read(ctx);
+  const it = M.find(doc, ref(args));
+  const words = planText(it);
+  return { id: it.id, text: words, copy: words, said: `Copied ${it.title} as text.` };
+};
+
 const planAdd: PluginRun = async (args, ctx) => {
   const title = str(args.title, 600) || titled(str(args.words, 600));
   const out = await change(ctx, (doc) => {
@@ -265,7 +279,7 @@ const setField = (field: 'type' | 'app' | 'priority'): PluginRun => async (args,
 const planRemove: PluginRun = async (args, ctx) => {
   const out = await change(ctx, (doc) => row(M.removePlan(doc, ref(args), who(args))));
   ctx.emit('plan.removed', { id: out.id, title: out.title });
-  return { removed: out, said: `Removed ${out.title}. Say "undo the last removal" to bring it back.` };
+  return { removed: out, undo: { command: 'undo', label: 'Undo' }, said: `Removed ${out.title}. Say "undo the last removal" to bring it back.` };
 };
 
 const planDuplicate: PluginRun = async (args, ctx) => {
@@ -331,6 +345,8 @@ const stepEdit: PluginRun = async (args, ctx) => {
   let patch: Rec = args.patch && typeof args.patch === 'object' ? (args.patch as Rec) : {};
   if (r.rest) patch = { title: titled(r.rest) }; // "rename step 2 of <plan> to <title>"
   for (const k of ['title', 'text', 'model', 'files', 'checks']) if (k in args && !(k in patch) && !(k === 'title' && r.rest)) patch[k] = args[k];
+  // files and checks typed into a field: one on a line
+  for (const k of ['files', 'checks']) if (typeof patch[k] === 'string') patch[k] = (patch[k] as string).split('\n').map((x) => x.trim()).filter(Boolean);
   const out = await change(ctx, (doc) => { const [it, st] = M.editStep(doc, r.plan, r.step, patch); return { plan: full(it), step: { id: st.id, title: st.title } }; });
   ctx.emit('plan.changed', { id: out.plan.id, fields: ['steps'] });
   return { ...out, said: `Changed the step ${out.step.title} of ${out.plan.title}.` };
@@ -340,7 +356,7 @@ const stepRemove: PluginRun = async (args, ctx) => {
   const r = stepRef(args);
   const out = await change(ctx, (doc) => { const [it, st] = M.removeStep(doc, r.plan, r.step, who(args)); return { plan: full(it), step: { id: st.id, title: st.title } }; });
   ctx.emit('plan.changed', { id: out.plan.id, fields: ['steps'] });
-  return { ...out, said: `Removed the step ${out.step.title} from ${out.plan.title}. Say "undo the last removal" to bring it back.` };
+  return { ...out, undo: { command: 'undo', label: 'Undo' }, said: `Removed the step ${out.step.title} from ${out.plan.title}. Say "undo the last removal" to bring it back.` };
 };
 
 const stepMove: PluginRun = async (args, ctx) => {
@@ -385,11 +401,22 @@ const sendTo = (to: 'pending' | 'queued', fixed: { emergency?: boolean; lane?: s
     await answered(() => storeOf(ctx).setKnob('queueLimit', args.limit, by, `raised to queue ${target}`));
     ctx.emit('limit.changed', { key: 'queueLimit' });
   }
-  const out = await change(ctx, (doc) => {
-    const it = M.send(doc, target, to, o);
-    if (to === 'queued') P.handOver(it, 'accept', pipeNow(doc));
-    return { plan: full(it), place: to === 'queued' ? M.queuePlaces(doc, it.id) : null };
-  });
+  let out: { plan: Rec; place: ReturnType<typeof M.queuePlaces> | null };
+  try {
+    out = await change(ctx, (doc) => {
+      const it = M.send(doc, target, to, o);
+      if (to === 'queued') P.handOver(it, 'accept', pipeNow(doc));
+      return { plan: full(it), place: to === 'queued' ? M.queuePlaces(doc, it.id) : null };
+    });
+  } catch (e) {
+    // a tap that finds the queue full gets the little pop-up (raise the limit and queue, or cancel) instead of a refusal
+    if (args.ask !== true || !(e instanceof M.Refused) || !e.message.startsWith(M.QUEUE_FULL)) throw e;
+    const doc = await read(ctx);
+    const it = M.find(doc, target);
+    S.queueFull(ctx, it.id, o.emergency);
+    const limit = M.queueLimit(doc);
+    return { queued: false, full: true, asked: true, limit: { limit: limit.limit, count: limit.count }, said: `The queue is full (${limit.count} of ${limit.limit}), so ${it.title} was not queued. Raise the limit to queue it.` };
+  }
   if (to === 'queued') ctx.emit('build.queued', { id: out.plan.id, title: out.plan.title, lane: out.plan.lane, emergency: !!out.plan.emergency });
   const where = out.plan.lane === 'test' ? "the test lane's queue" : 'the queue';
   return { ...out, said: to === 'pending' ? `${out.plan.title} is pending: ready for you to queue it.` : `${out.plan.title} is number ${out.place?.place} of ${out.place?.size} in ${where}${o.emergency ? ', as an emergency' : ''}. ${out.plan.build?.pipeline?.note ?? ''}`.trim() };
@@ -539,6 +566,8 @@ const modelSet: PluginRun = async (args, ctx) => {
   let target = str(args.id ?? args.plan ?? args.build);
   let build: unknown = args.model ?? args.build_model;
   let steps: unknown = args.steps;
+  // one step's pick, as its own field sends it: { id, step, model } ("" = let the splitter pick)
+  if (target && args.step !== undefined && args.step !== null && steps === undefined) { steps = { [str(args.step)]: str(args.model).toLowerCase() || 'auto' }; build = undefined; }
   if (!target) { // "set the model of <plan> to opus" / "set the model of step 3 of <plan> to fable"
     const [left, right] = splitTo(str(args.words));
     if (!right) throw refuse('say the plan and the model: "set the model of the port to opus" (fable, opus or auto)');
@@ -560,6 +589,7 @@ const archive: PluginRun = async (args, ctx) => {
 
 const archiveShow: PluginRun = async (args, ctx) => {
   const found = await findArchived(ctx, str(args.id ?? args.words));
+  if (args.copy === true) { const words = planText(found.item && typeof found.item === 'object' ? { title: found.title, ...(found.item as Rec) } : { title: found.title }); return { row: light(found, ARCHIVE_LIGHT), text: words, copy: words, said: `Copied ${String(found.title)} as text.` }; }
   return { row: found, said: `${String(found.title)}: archived ${shortStamp(String(found.archivedAt))} by ${String(found.archivedBy)}${found.reason ? `, because ${String(found.reason)}` : ''}.` };
 };
 
@@ -628,15 +658,23 @@ const archiveAdd: PluginRun = async (args, ctx) => {
 
 const archiveRestore: PluginRun = async (args, ctx) => {
   const found = await findArchived(ctx, str(args.id ?? args.words));
+  // `to`: brought back and sent on in the same write (pending, or queued; an emergency send too)
+  const to = str(args.to).toLowerCase();
+  if (to && to !== 'pending' && to !== 'queued') throw refuse('an archived plan comes back as a plan, pending or queued');
   const out = await moved<Rec>(ctx, (doc) => {
     const it = M.fromArchive(found, who(args));
     if (doc.items.some((x) => x.id === it.id)) it.id = M.newId('p');
     doc.items.unshift(it);
+    if (to) {
+      M.send(doc, it.id, to, { emergency: args.emergency === true, by: who(args), why: 'sent from the archive' });
+      if (to === 'queued') P.handOver(it, 'accept', pipeNow(doc));
+    }
     return { out: full(it), remove: [String(found.id)] };
   });
   ctx.emit('archive.changed', { id: String(found.id), op: 'restored' });
   ctx.emit('plan.added', { id: out.id, title: out.title });
-  return { plan: out, said: `${out.title} is back as a plan.` };
+  if (to === 'queued') ctx.emit('build.queued', { id: out.id, title: out.title, lane: out.lane, emergency: !!out.emergency });
+  return { plan: out, said: to ? `${out.title} is back and ${to === 'queued' ? 'queued' : 'pending'}.` : `${out.title} is back as a plan.` };
 };
 
 const archiveDelete: PluginRun = async (args, ctx) => {
@@ -795,7 +833,7 @@ function driverSaid(doc: M.Doc): string {
 
 const driver: PluginRun = async (_args, ctx) => {
   const doc = await read(ctx);
-  return { driver: D.view(doc), said: driverSaid(doc) };
+  return { driver: D.view(doc), reads: [...I.READS], said: driverSaid(doc) };
 };
 
 /** Every archived row this Build Studio holds, without its item. */
@@ -816,6 +854,8 @@ async function mirrored(ctx: PluginContext, imp: I.Imported, by: string): Promis
       try {
         const doc = M.openDoc(await st.load(), await st.knobs());
         const counts = I.mirror(doc, imp, { by }); // refused when this Build Studio drives
+        // a reading by name that this Build Studio cannot make whole yet: nothing was changed, the answer says which plans to send
+        if (counts.want?.length) return { ...counts, archived: 0, archiveRemoved: 0, testRuns: 0 };
         const gone = I.archiveGone(imp, imp.archiveIds ? await archivedAll(st) : []);
         A.normalizeApps(doc);
         M.closeDoc(doc);
@@ -828,17 +868,21 @@ async function mirrored(ctx: PluginContext, imp: I.Imported, by: string): Promis
     }
   });
   // the brake's numbers are settings: set to what the old one has, each logged
+  if (!imp.live || imp.more || out.want?.length || out.piece) return out;
   const now = await st.knobs();
   for (const [key, v] of Object.entries(imp.knobs)) if (now[key] !== v) await answered(() => st.setKnob(key, v, by, 'read from the old Build Studio'));
   return out;
 }
 
-const snapshotOf = (args: Args): unknown => args.snapshot ?? (['state', 'archive', 'archiveIds', 'testLog'].some((k) => args[k] !== undefined) ? args : null);
+const snapshotOf = (args: Args): unknown => args.snapshot ?? (['state', 'archive', 'archiveIds', 'testLog', 'piece'].some((k) => args[k] !== undefined) ? args : null);
 
 const driverSync: PluginRun = async (args, ctx) => {
   const imp = I.read(snapshotOf(args));
   const got = await mirrored(ctx, imp, who(args));
+  if (got.piece) return { read: got, said: `Piece ${got.piece.n} of ${got.piece.of} of a reading is kept. It is read when the last one is in.` };
+  if (got.want?.length) return { read: got, said: `Nothing was changed: ${got.want.length} plan${s(got.want.length)} of the old Build Studio ${got.want.length === 1 ? 'is' : 'are'} not here as the old one has ${got.want.length === 1 ? 'it' : 'them'}. Send ${got.want.length === 1 ? 'it' : 'them'} first, then name every plan again.` };
   const doc = await read(ctx);
+  if (imp.more) return { read: got, said: `Kept ${got.plans} plan${s(got.plans)} of the old Build Studio (${got.added} new, ${got.changed} changed). Nothing was changed there.` };
   const state = imp.live ? `${got.plans} plan${s(got.plans)} and build${s(got.plans)} (${got.added} new, ${got.changed} changed, ${got.removed} gone, ${got.building} building, ${got.queued} queued)` : '';
   const rest = [got.archived || got.archiveRemoved ? `${got.archived} archived row${s(got.archived)}${got.archiveRemoved ? `, ${got.archiveRemoved} no longer there removed` : ''}` : '', got.testRuns ? `${got.testRuns} test run${s(got.testRuns)}` : ''].filter(Boolean);
   return { read: got, driver: D.view(doc), said: `Read from the old Build Studio: ${[state, ...rest].filter(Boolean).join('; ') || 'nothing new'}. Nothing was changed there.` };
@@ -883,6 +927,34 @@ const driverRelease: PluginRun = async (args, ctx) => {
   return { switched: true, confirm: false, ...out, said: `The old Build Studio drives the builds again. Nothing here was removed; it is shown, not changed. ${moved} plan${s(moved)} and build${s(moved)} made or moved here ${moved === 1 ? 'is' : 'are'} in the answer for the old one${moved ? ` (${(out.export.changed as Rec[]).slice(0, 3).map((x) => x.title).join('; ')})` : ''}. Say "switch the driver over" to take it again.` };
 };
 
+/**
+ * What a hand-back carries to the old Build Studio, read only: which plans and builds were made or moved here since
+ * this one took the driver, every plan's id in order, the brake and the app list. With `id`: that one plan as the old
+ * one keeps it (no marks of a copy, nothing the screen adds). The carrier of the switch reads it before the driver is
+ * handed back, so nothing made here is lost on the way.
+ */
+const driverExport: PluginRun = async (args, ctx) => {
+  const doc = await read(ctx);
+  const d = D.driverOf(doc);
+  const since = d.holder === 'new' ? d.at : '';
+  const exported = I.exportDoc(doc, since);
+  const items = exported.state.items as Rec[];
+  const id = str(args.id);
+  if (id) {
+    const item = items.find((it) => it.id === id);
+    if (!item) throw refuse(`No plan or build "${id}" here.`, 'invalid');
+    return { item, said: `${String(item.title)}, as the old Build Studio keeps it.` };
+  }
+  const changed = exported.changed as Rec[];
+  const made = changed.filter((c) => c.change === 'added').length;
+  return {
+    holder: d.holder, since, order: items.map((it) => String(it.id)), changed, control: exported.state.control, laneControl: exported.state.laneControl, apps: exported.state.apps,
+    said: changed.length
+      ? `A hand-back carries ${changed.length} plan${s(changed.length)} and build${s(changed.length)} to the old Build Studio: ${made} made here, ${changed.length - made} moved here${changed.length ? ` (${changed.slice(0, 3).map((c) => String(c.title)).join('; ')})` : ''}.`
+      : 'Nothing was made or moved here: a hand-back carries nothing to the old Build Studio.',
+  };
+};
+
 const statuses: PluginRun = async () => ({
   statuses: CONTRACT.statuses, studio: CONTRACT.studio, pipeline: CONTRACT.pipeline, stepStatuses: CONTRACT.stepStatuses, priorities: CONTRACT.priorities,
   types: CONTRACT.types.list.map((t) => ({ id: t.id, label: t.label, help: t.help })), models: CONTRACT.models, lanes: CONTRACT.lanes.list,
@@ -895,8 +967,67 @@ const reload: PluginRun = async (_args, ctx) => {
   return { plans: doc.items.length, said: `Read again from axHub: ${doc.items.length} plan${s(doc.items.length)} and build${s(doc.items.length)}.` };
 };
 
-export const commands: PluginModule['commands'] = {
-  open, plans, plan, 'plan.add': planAdd, 'plan.edit': planEdit, 'plan.type': setField('type'), 'plan.app': setField('app'), 'plan.priority': setField('priority'),
+/* ------------------------------------------------------------------ the Fix Library (fixes.ts) */
+
+const fixLibrary: PluginRun = async (args, ctx) => {
+  const doc = await read(ctx);
+  const all = F.fixes(doc);
+  const q = str(args.q ?? args.words, 200);
+  const hits = F.searchFixes(doc, q, args.app);
+  return {
+    fixes: hits, total: all.length,
+    said: !all.length ? 'The Fix Library is empty. Say "new fix" and what goes wrong to add one.'
+      : q ? (hits.length ? `${hits.length} fix${hits.length === 1 ? '' : 'es'} for "${q}". The first is ${hits[0]!.title}${hits[0]!.fix ? `: ${hits[0]!.fix.split('\n')[0]}` : ''}.` : `No fix in the library holds "${q}".`)
+        : `${all.length} fix${all.length === 1 ? '' : 'es'} in the library. The newest is ${all[0]!.title}.`,
+  };
+};
+
+const fixShow: PluginRun = async (args, ctx) => {
+  const f = F.findFix(await read(ctx), args.id ?? args.words);
+  const words = [`# ${f.title}`, f.fails ? `What fails:\n${f.fails}` : '', f.fix ? `What fixes it:\n${f.fix}` : ''].filter(Boolean).join('\n\n');
+  if (args.copy === true) return { fix: f, text: words, copy: words, said: `Copied ${f.title} as text.` };
+  return { fix: f, said: `${f.title}.${f.fails ? ` It fails with: ${f.fails.split('\n')[0]}.` : ''}${f.fix ? ` The fix: ${f.fix.split('\n')[0]}.` : ' No fix is written yet.'}` };
+};
+
+const fixAdd: PluginRun = async (args, ctx) => {
+  const out = await change(ctx, (doc) => F.addFix(doc, { title: args.title ?? titled(str(args.words, 200)), fails: args.fails, fix: args.fix, app: args.app, by: who(args) }), 'own');
+  return { fix: out, said: `${out.title} is in the Fix Library.${out.fix ? '' : ' Write what fixes it next.'}` };
+};
+
+const fixEdit: PluginRun = async (args, ctx) => {
+  let target = str(args.id ?? args.fix_id);
+  let patch: Rec = args.patch && typeof args.patch === 'object' ? (args.patch as Rec) : {};
+  if (!target && args.words !== undefined) { const [left, right] = splitTo(str(args.words)); target = left; if (right) patch = { title: titled(right) }; }
+  for (const k of ['title', 'fails', 'fix', 'app']) if (k in args && !(k in patch)) patch[k] = args[k];
+  const out = await change(ctx, (doc) => F.editFix(doc, target, patch, who(args)), 'own');
+  return { fix: out, said: `Changed ${Object.keys(patch).join(', ') || 'nothing'} of ${out.title}.` };
+};
+
+const fixRemove: PluginRun = async (args, ctx) => {
+  const out = await change(ctx, (doc) => F.removeFix(doc, args.id ?? args.words), 'own');
+  return { removed: out, undo: { command: 'fix.undo', label: 'Undo' }, said: `Removed ${out.title} from the Fix Library. Say "undo the fix removal" to bring it back.` };
+};
+
+const fixUndo: PluginRun = async (_args, ctx) => {
+  const out = await change(ctx, (doc) => F.undoFix(doc), 'own');
+  return { fix: out, said: `${out.title} is back in the Fix Library.` };
+};
+
+/** The library as a fix run reads it (PIPELINE.md §7): the entries of the build's app first. */
+const pipelineFixes: PluginRun = async (args, ctx) => {
+  const doc = await read(ctx);
+  const target = ref(args);
+  const app = target ? M.find(doc, target).app : str(args.app);
+  const all = F.fixes(doc);
+  return { fixes: all, brief: F.fixesBrief(doc, app), said: all.length ? `${all.length} fix${all.length === 1 ? '' : 'es'} in the library.` : 'The Fix Library is empty.' };
+};
+
+/* ------------------------------------------------------------------ the screen (screen.ts) */
+
+const S = createScreen({ read, change, store: storeOf, driverSaid });
+
+const own: Record<string, PluginRun> = {
+  open, plans, plan, 'plan.text': planTextOf, 'plan.add': planAdd, 'plan.edit': planEdit, 'plan.type': setField('type'), 'plan.app': setField('app'), 'plan.priority': setField('priority'),
   'plan.remove': planRemove, 'plan.duplicate': planDuplicate, 'plan.move': planMove, undo, 'by-app': byApp,
   'step.add': stepAdd, 'step.edit': stepEdit, 'step.remove': stepRemove, 'step.move': stepMove, 'step.done': stepDone,
   queue: sendTo('queued'), pend: sendTo('pending'), emergency: sendTo('queued', { emergency: true }), 'test-lane': sendTo('queued', { lane: 'test' }), recall,
@@ -912,8 +1043,20 @@ export const commands: PluginModule['commands'] = {
   'pipeline.status': pipelineStatus, 'pipeline.hello': pipelineHello, 'pipeline.next': pipelineNext, 'pipeline.running': pipelineRunning, 'pipeline.groups': pipelineGroups,
   'pipeline.slots': pipelineSlots, 'pipeline.waits': pipelineWaits, 'pipeline.kills': pipelineKills, 'pipeline.report': pipelineReport,
   'test-log': testLog, 'test-log.run': testLogRun, statuses, reload,
-  driver, 'driver.sync': driverSync, 'driver.take': driverTake, 'driver.release': driverRelease,
+  driver, 'driver.sync': driverSync, 'driver.take': driverTake, 'driver.release': driverRelease, 'driver.export': driverExport,
+  'fix-library': fixLibrary, 'fix.show': fixShow, 'fix.add': fixAdd, 'fix.edit': fixEdit, 'fix.remove': fixRemove, 'fix.undo': fixUndo, 'pipeline.fixes': pipelineFixes,
+  ...S.commands,
 };
+
+/**
+ * Every command, with what it does to the screen once it ran (`screen.ts` → `after`): a person's command shows what
+ * it is about, a dialog whose press went through closes. What a command answers is never changed by it.
+ */
+export const commands: PluginModule['commands'] = Object.fromEntries(Object.entries(own).map(([id, run]): [string, PluginRun] => [id, async (args, ctx) => {
+  const out = await run(args, ctx);
+  try { if (out && typeof out === 'object') S.after(ctx, id, args, out as Rec); } catch { /* the screen's own trouble: the command stands */ }
+  return out;
+}]));
 
 /** The clock: once a minute, steps over their time cap are asked about and a step stuck in a loop is stopped. */
 export function start(ctx: PluginContext): void {

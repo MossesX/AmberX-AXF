@@ -83,6 +83,10 @@ export interface ShellCommandSpec {
   address?: string;
   /** the submenu it sits in, where a menu lists it */
   group?: string;
+  /** what running it does: `read`, `change` (when not said), `remove` or `host` (amberx-plugin@1, COMMAND_EFFECTS) */
+  effect?: string;
+  /** what it takes, in one line */
+  takes?: string;
   run(args: Record<string, unknown>, ctx: ShellContext): unknown | Promise<unknown>;
 }
 
@@ -93,6 +97,10 @@ export interface ShellCommand {
   address: string;
   phrases: string[];
   group?: string;
+  /** what running it does, where its owner said so */
+  effect?: string;
+  /** what it takes, in one line, where its owner said so */
+  takes?: string;
 }
 
 export interface ShellAppSpec {
@@ -103,6 +111,11 @@ export interface ShellAppSpec {
   kind?: 'app' | 'plugin';
   /** a plugin's app */
   app?: string;
+  /**
+   * a plugin of an app with a screen of its own (it answers `<id>.screen`): its tile shows on the desktop until it is
+   * taken off. Without it such a plugin's tile shows once it is put on (Show on desktop).
+   */
+  desktop?: boolean;
   commands?: ShellCommandSpec[];
   /** called once the app is installed, with everything it may use */
   start?(ctx: ShellContext): void;
@@ -110,7 +123,15 @@ export interface ShellAppSpec {
   stop?(): void;
 }
 
-export interface ShellApp { id: string; label: string; icon?: string; kind: 'app' | 'plugin'; app?: string }
+export interface ShellApp {
+  id: string; label: string; icon?: string; kind: 'app' | 'plugin'; app?: string;
+  /** a plugin of an app that answers `<id>.screen`: it may have a desktop tile and opens in a window of its own */
+  screen?: boolean;
+  /** such a plugin's tile is on unless it was taken off */
+  desktop?: boolean;
+}
+/** The command a plugin of an app answers with its own screen; one that has it may be on the desktop (`<id>.screen`). */
+export const OWN_SCREEN_COMMAND = 'screen';
 
 /** Everything an app or plugin gets from the shell. It has no other way in. */
 export interface ShellContext {
@@ -165,6 +186,13 @@ export interface AmberxShell {
   /** run what was said */
   voice(text: unknown): Promise<ShellResult>;
   on(event: string, fn: (data: unknown) => void): () => void;
+  /**
+   * Hear every command that ran and answered ok, whoever ran it (a tap, voice, REST, MCP, another plugin), before its
+   * answer goes out: the host's own parts follow what happened (the app registry shows the page of the plugin that
+   * was opened). It is waited for, so what it does is done when the answer is read; what it throws is its own
+   * trouble. Only the host holds the shell, so no app or plugin can reach this. Returns the way to stop hearing.
+   */
+  ran(fn: (command: string, args: Record<string, unknown>, result: ShellSuccess) => void | Promise<void>): () => void;
   desktop(): Promise<DesktopModel>;
   /** the open windows and the dock (pinned and open apps), as a port draws them */
   workspace(): Promise<WorkspaceModel>;
@@ -197,6 +225,8 @@ export function appSpecProblems(spec: unknown): string[] {
   if (kind !== 'app' && kind !== 'plugin') out.push('kind is "app" or "plugin"');
   if (kind === 'plugin' && (typeof s.app !== 'string' || !s.app)) out.push('a plugin names the app it belongs to');
   if (kind === 'app' && s.app !== undefined) out.push('only a plugin names an app');
+  if (s.desktop !== undefined && typeof s.desktop !== 'boolean') out.push('desktop is true or false');
+  if (s.desktop !== undefined && kind !== 'plugin') out.push('only a plugin of an app says whether it is on the desktop: an app always has its tile');
   const seen = new Set<string>();
   for (const c of Array.isArray(s.commands) ? s.commands : []) {
     const cid = typeof c?.id === 'string' ? c.id : '';
@@ -235,6 +265,8 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
   const apps = new Map<string, ShellAppSpec>();
   const commands = new Map<string, ShellCommand & { run: ShellCommandSpec['run'] }>();
   const listeners = new Map<string, Set<{ owner: string; fn: (data: unknown) => void }>>();
+  /** the host's parts that hear every command that ran (`shell.ran`) */
+  const afterRun = new Set<(command: string, args: Record<string, unknown>, result: ShellSuccess) => void | Promise<void>>();
   const wm = new WindowManager(DESKTOP_SCREEN);
   wm.chromeTop = () => wm.workArea?.y ?? 0;
   /** app id → the id of its window, in the order they were opened */
@@ -300,12 +332,16 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     parseAddress(address); // throws on an address console-control@1 would refuse
     const phrases = [...new Set((spec.phrases?.length ? spec.phrases : [spec.label]).map((p) => cleanPhrase(p)).filter(Boolean))];
     if (!phrases.length) throw new ShellError('invalid', `command "${fullId}" has no words to say`);
-    commands.set(fullId, { id: fullId, owner, label: spec.label.trim(), address, phrases, ...(spec.group ? { group: spec.group } : {}), run: spec.run });
+    commands.set(fullId, { id: fullId, owner, label: spec.label.trim(), address, phrases, ...(spec.group ? { group: spec.group } : {}), ...(spec.effect ? { effect: spec.effect } : {}), ...(spec.takes ? { takes: spec.takes } : {}), run: spec.run });
   };
 
-  const installed = (): ShellApp[] => [...apps.values()].map((a) => ({
-    id: a.id, label: a.label, ...(a.icon ? { icon: a.icon } : {}), kind: a.kind ?? 'app', ...(a.app ? { app: a.app } : {}),
-  }));
+  const installed = (): ShellApp[] => [...apps.values()].map((a) => {
+    const screen = a.kind === 'plugin' && commands.has(`${a.id}.${OWN_SCREEN_COMMAND}`);
+    return {
+      id: a.id, label: a.label, ...(a.icon ? { icon: a.icon } : {}), kind: a.kind ?? 'app', ...(a.app ? { app: a.app } : {}),
+      ...(screen ? { screen: true, ...(a.desktop ? { desktop: true } : {}) } : {}),
+    };
+  });
 
   const arrangement = async (): Promise<DesktopArrangement> => {
     try { return normalizeArrangement(await mine.value(DESKTOP_DOC, null)); } catch (e) {
@@ -463,7 +499,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     'amberx.unpin': async (args) => repin(unpinApp(await pins(), appArg(args).id)),
     'amberx.apps': () => ({ apps: installed().filter((a) => a.kind === 'app') }),
     'amberx.tile.hide': async (args) => rearrange(hideTile(await arrangement(), appArg(args).id)),
-    'amberx.tile.show': async (args) => rearrange(showTile(await arrangement(), appArg(args).id)),
+    'amberx.tile.show': async (args) => { const app = appArg(args); return rearrange(showTile(await arrangement(), app.id, app.kind === 'plugin' && !app.desktop)); },
     'amberx.tile.first': async (args) => rearrange(moveTile(installed(), await arrangement(), appArg(args).id, 0)),
     'amberx.tile.last': async (args) => rearrange(moveTile(installed(), await arrangement(), appArg(args).id, Number.MAX_SAFE_INTEGER)),
     'amberx.tiles.reset': () => rearrange(emptyArrangement()),
@@ -586,7 +622,10 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     // axHub is asked before anything runs: signed out there is signed out here, for the shell and every app
     if (auth && !openCommands.has(command) && !(await auth.check()).signedIn) return signedOut(command);
     try {
-      return success(command, await c.run(args ?? {}, contextOf(c.owner)));
+      const result = success(command, await c.run(args ?? {}, contextOf(c.owner)));
+      // the host's parts hear it before the answer goes out; one that fails changes nothing of the answer
+      for (const fn of [...afterRun]) { try { await fn(command, args ?? {}, result); } catch { /* its own trouble */ } }
+      return result;
     } catch (e) {
       // the database and the store say why themselves (`invalid`, `not_available` / `unavailable`)
       const said = (e as { code?: unknown } | null)?.code;
@@ -643,6 +682,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     commands: (owner?: string) => [...commands.values()].filter((c) => !owner || c.owner === owner).map(({ run: _run, ...c }) => c).sort((a, b) => a.id.localeCompare(b.id)),
     run, match, voice,
     on: (event: string, fn: (data: unknown) => void) => on('', event, fn),
+    ran: (fn: Parameters<AmberxShell['ran']>[0]) => { afterRun.add(fn); return () => { afterRun.delete(fn); }; },
     // signed out, the desktop has nothing on it: no app is shown to somebody axHub does not know
     desktop: async () => (auth && !(await auth.check()).signedIn ? desktopModel([], emptyArrangement()) : desktopModel(installed(), await arrangement())),
     // and no window or dock either

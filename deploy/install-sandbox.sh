@@ -34,7 +34,7 @@
 # DNS: an A record `sandbox` → the VPS (31.97.13.252) in the amberxai.com zone, made once like devconsole's (see the
 # header of install-devconsole.sh); this script only reads DNS.
 #
-# Roll back: docker rm -f devconsole-sandbox; rm -f /etc/cron.d/devconsole-sandbox   (the copy, the state and the
+# Roll back: docker rm -f devconsole-sandbox; rm -f /etc/cron.d/devconsole-sandbox /etc/cron.d/devconsole-sandbox-build-studio-copy   (the copy, the state and the
 # amberx_sandbox database are kept; rm -rf $SANDBOX_HOME and DROP DATABASE amberx_sandbox remove them by hand)
 set -euo pipefail
 
@@ -119,6 +119,11 @@ install_cron() {
   [ -d "$CRON_DIR" ] || return 0
   printf '%s\n' "*/5 * * * * root bash $LIVE/deploy/install-sandbox.sh --tick >> $LOG 2>&1" > "$CRON_DIR/$NAME"
   chmod 644 "$CRON_DIR/$NAME"
+  # Build Studio's store, kept fresh in the sandbox's own database from the old one until the switch: the same quick
+  # reading as the live console's (deploy/build-studio-copy.mjs). It only reads the old rows.
+  if COPY_NODE="$(command -v node 2>/dev/null)" && [ -f "$LIVE/deploy/build-studio-copy.mjs" ]; then
+    BUILD_STUDIO_COPY_CRON_DIR="$CRON_DIR" BUILD_STUDIO_COPY_STATE_DIR="$STATE_DIR" "$COPY_NODE" "$LIVE/deploy/build-studio-copy.mjs" install --to sandbox >> "$LOG" 2>&1 || true
+  fi
 }
 
 # ---------------------------------------------------------------------------------------------------- the resets asked

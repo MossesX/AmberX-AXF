@@ -1,0 +1,594 @@
+#!/usr/bin/env python3
+"""The new console's pipeline, end to end: the real host code (drive.py, host/) against the real Build Studio.
+
+    python3 apps/devconsole/plugins/pipeline/test.py
+
+What is real: Build Studio and the Pipeline plugin, loaded by the shell's own plugin loader in a console started for
+this test (`pipeline.test.ts serve`, the store in memory), asked only through `POST /api/shell/run`; the host's
+passes (`drive.one_pass`); git (a scratch repo with its own origin); the rules door's reader (deploy/rules-brief.mjs,
+the framework's shipped defaults). What is stood in for: the headless launcher (a script that changes files and writes
+the launcher's own end line) and `gh` (a script that answers from the environment). Nothing of the old console, of
+axHub or of GitHub is asked, and no run of this host is touched.
+
+Fails when:
+- it does anything before it is switched on, with the driver off here, or while the old pipeline is still on
+- it does not say hello on every pass, a report goes out without the driver's epoch, or one with an older epoch gets in
+- the rules are not handed to Build Studio, or a step's brief does not carry them and the fence
+- a build does not go queued → splitting → building → testing → built → landed by itself, or lands before Brett
+  approved its commit in the sandbox
+- THE JAM OF DEC 25 2026: a step retried twice, the build stopped, sent again, and its finished run is not picked up;
+  retry markers survive a stop or a first try; a run with no brief, no log and no session is waited on
+- files that came only with a merged branch are counted against a step's list, or a real stray file is not
+- a step asked to stop is not stopped and reported failed
+- a restart in the middle of a step loses the step, or a launch that was cut off holds the line
+- a console that does not answer, or a second pass at the same time, breaks anything
+- switching it off does not tell Build Studio, or the driver cannot be handed back afterwards
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[3]
+TMP = Path(tempfile.mkdtemp(prefix="axf-devconsole-pipeline-test-"))
+fails = 0
+passed = 0
+
+
+def check(ok, name: str, detail="") -> None:
+    global fails, passed
+    if ok:
+        passed += 1
+        return
+    fails += 1
+    print(f"  ✗ {name}" + (f"\n      {str(detail)[:900]}" if detail != "" else ""))
+
+
+# ── the console (the real shell, Build Studio and the Pipeline plugin) ─────────────────────────────────────────────
+console = subprocess.Popen(["npx", "-y", "tsx", str(HERE / "pipeline.test.ts"), "serve", "0"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=str(REPO),
+                           start_new_session=True)   # its own process group: all of it is ended with the test, however the test ends
+
+
+def _end_console() -> None:
+    import signal
+    try:
+        os.killpg(console.pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+import atexit  # noqa: E402
+
+atexit.register(_end_console)
+line = ""
+for _ in range(600):
+    line = console.stdout.readline()
+    if "pipeline test console:" in line or console.poll() is not None:
+        break
+m = re.search(r"http://127\.0\.0\.1:(\d+)", line)
+if not m:
+    print(f"the test console did not start: {line}{console.stdout.read() if console.poll() is not None else ''}")
+    sys.exit(1)
+URL = f"http://127.0.0.1:{m.group(1)}"
+
+
+def http(method: str, path: str, body: dict | None = None) -> dict:
+    req = urllib.request.Request(f"{URL}{path}", method=method, data=json.dumps(body).encode() if body is not None else None, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return json.loads(e.read() or b"{}")
+
+
+def run(command: str, args: dict | None = None) -> dict:
+    return http("POST", "/api/shell/run", {"command": command, "args": args or {}})
+
+
+def bs(command: str, args: dict | None = None) -> dict:
+    return run(f"build-studio.{command}", args)
+
+
+def plan_of(i: str) -> dict:
+    return bs("plan", {"id": i}).get("plan") or {}
+
+
+def step_of(i: str, n: int = 0) -> dict:
+    return plan_of(i)["steps"][n]
+
+
+# ── the host: a scratch repo with an origin, a stand-in launcher and a stand-in gh ─────────────────────────────────
+sh = lambda *xs, cwd=None: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *xs], cwd=cwd, capture_output=True, text=True, check=True).stdout.strip()  # noqa: E731
+ORIGIN, SCR, HD, PV1 = TMP / "origin.git", TMP / "scratch", TMP / "headless", TMP / "pv1"
+sh("init", "-q", "--bare", "-b", "main", str(ORIGIN))
+sh("clone", "-q", str(ORIGIN), str(SCR))
+for f in ("m.py", "n.py", "o.py", "a.py", "b.py", "c.py", "d.py", "e.py", "f.py"):
+    (SCR / f).write_text(f"{f}\n")
+sh("add", "-A", cwd=SCR); sh("commit", "-qm", "base", cwd=SCR); sh("push", "-q", "origin", "HEAD:main", cwd=SCR)
+HD.mkdir()
+stub = HD / "stub.sh"
+stub.write_text("""#!/usr/bin/env bash
+# stand-in for deploy/claude-headless.sh: records its argv and brief, changes $STUB_TOUCH, runs $STUB_CMD, writes the end line.
+# exit: the first line of $AXF_HEADLESS_DIR/exits when there is one (one line per launch), else $STUB_EXIT
+name="$2"; printf '%s\\n' "$@" > "$AXF_HEADLESS_DIR/$name.argv"; cp "$4" "$AXF_HEADLESS_DIR/$name.brief"
+q="$AXF_HEADLESS_DIR/exits"; ex="${STUB_EXIT:-0}"; if [ -s "$q" ]; then ex="$(head -1 "$q")"; sed -i 1d "$q"; fi
+for f in $STUB_TOUCH; do echo "changed by $name" > "$f"; done
+[ -n "$STUB_CMD" ] && eval "$STUB_CMD" >/dev/null 2>&1
+echo "$name" >> "$AXF_HEADLESS_DIR/launches"
+if [ "$ex" = 0 ]; then echo "$name said: all fine" > "$6"; else echo "$name said: boom, exit $ex" > "$6"; fi
+while [ -n "$STUB_HOLD" ] && [ ! -f "$AXF_HEADLESS_DIR/go-$name" ]; do sleep 0.05; done   # held until the test lets it end
+printf '{"event":"session-end","name":"%s","exit":%s,"at":"%s"}\\n' "$name" "$ex" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$AXF_HEADLESS_DIR/events.jsonl"
+""")
+ghs = HD / "gh.sh"
+ghs.write_text("""#!/usr/bin/env bash
+# stand-in for gh: logs its argv, answers from files the test writes ($AXF_HEADLESS_DIR/gh-*) or the environment
+echo "$*" >> "$AXF_HEADLESS_DIR/gh.log"
+f() { cat "$AXF_HEADLESS_DIR/gh-$1" 2>/dev/null || echo "$2"; }
+case "$1 $2" in
+  "pr create") n="$(cat "$AXF_HEADLESS_DIR/gh-pr-n" 2>/dev/null || echo 76)"; n=$((n + 1)); echo "$n" > "$AXF_HEADLESS_DIR/gh-pr-n"; echo "https://github.com/o/r/pull/$n" ;;   # every PR its own number
+  "pr list") f pr-list "[]" ;;
+  "workflow run") exit 0 ;;
+  "pr view") if [ -f "$AXF_HEADLESS_DIR/landed-$3" ]; then f "pr-view-merged-$3" '{"state":"MERGED"}'; else f "pr-view-$3" '{}'; fi ;;
+  "pr merge") touch "$AXF_HEADLESS_DIR/landed-$3"; exit 0 ;;
+  "pr close") exit 0 ;;
+  "run list") f runs "[]" ;;
+  "run view") case "$*" in *--log-failed*) printf 'console\\tbuild\\tError: a check failed\\n' ;; *) echo '{"jobs":[{"name":"console","conclusion":"failure"}]}' ;; esac ;;
+  "api "*) f statuses "[]" ;;
+  *) exit 2 ;;
+esac
+""")
+stub.chmod(0o755); ghs.chmod(0o755)
+os.environ.update(
+    AXF_PIPELINE_DOOR=URL, AXF_PIPELINE_OLD=URL, AXF_PIPELINE_ENV=str(TMP / "no.env"), AXF_PIPELINE_LOCK=str(TMP / "pass.lock"),
+    AXF_PIPELINE_V1_DIR=str(PV1), AXF_PIPELINE_REPO=str(SCR), AXF_PIPELINE_HEADLESS=str(stub), AXF_HEADLESS_DIR=str(HD), AXF_PIPELINE_GH=str(ghs),
+    AXF_PIPELINE_SPLITTER="off", AXF_PIPELINE_WORKERS="off", AXF_RULES_URL="off", AXF_PIPELINE_ALERT_TOOL="", AXHUB_TOKEN="",
+    STUB_TOUCH="m.py", STUB_EXIT="0", STUB_HOLD="", STUB_CMD="",
+    GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+
+
+def load_drive():
+    """drive.py and the pieces, loaded afresh: what a new process on the host has (nothing is carried over)."""
+    for k in [k for k in sys.modules if k.startswith("axf_devconsole_pipeline") or k == "pipeline_drive"]:
+        del sys.modules[k]
+    spec = importlib.util.spec_from_file_location("pipeline_drive", HERE / "drive.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["pipeline_drive"] = mod
+    spec.loader.exec_module(mod)
+    pv, driver, studio = mod.load_pipeline()
+    pv.throttle.check = lambda *a, **k: {"on": False, "runs": 0, "note": "load normal (test)"}   # never renice this host's real runs
+    return mod, pv, driver, studio
+
+
+D, PV, DRV, ST = load_drive()
+
+
+def a_pass() -> int:
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        return D.one_pass()
+
+
+def ended(name: str, n: int = 1) -> bool:
+    for _ in range(200):
+        f = HD / "events.jsonl"
+        if f.exists() and f.read_text().count(f'"name":"{name}"') >= n:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def launches() -> list[str]:
+    f = HD / "launches"
+    return f.read_text().split() if f.exists() else []
+
+
+def passes_until(cond, n: int = 12) -> bool:
+    for _ in range(n):
+        a_pass()
+        if cond():
+            return True
+        time.sleep(0.15)
+    return False
+
+
+def refs(prefix: str = "refs/pv1") -> list[str]:
+    return sh("for-each-ref", "--format=%(refname)", prefix, cwd=SCR).split()
+
+
+def new_plan(title: str, steps: list) -> tuple[str, list[str]]:
+    p = bs("plan.add", {"title": title, "steps": steps, "by": "test"})["plan"]
+    return p["id"], [s["id"] for s in p["steps"]]
+
+
+def gh_set(name: str, value) -> None:
+    (HD / f"gh-{name}").write_text(value if isinstance(value, str) else json.dumps(value))
+
+
+def head_of(bid: str) -> str:
+    return sh("rev-parse", "HEAD", cwd=PV1 / "worktrees" / bid)
+
+
+def pr_view(n: int, bid: str, state: str = "OPEN") -> None:
+    wt = PV1 / "worktrees" / bid
+    head = head_of(bid) if wt.is_dir() else "0" * 40
+    doc = {"state": state, "baseRefName": "main", "headRefName": f"claude/pv1-{bid}", "headRefOid": head, "mergeable": "MERGEABLE", "mergeCommit": {"oid": "f" * 40} if state == "MERGED" else None}
+    gh_set(f"pr-view-{n}", doc)
+    gh_set(f"pr-view-merged-{n}", {**doc, "state": "MERGED", "mergeCommit": {"oid": "f" * 40}})
+
+
+def green(bid: str) -> None:
+    gh_set("runs", [{"databaseId": 1, "status": "completed", "conclusion": "success", "headSha": head_of(bid), "url": "https://github.com/o/r/actions/runs/1", "createdAt": "2026-12-26T00:00:00Z"}])
+
+
+print("\nThe pipeline of the new console (real Build Studio, real host code, scratch repo)")
+
+# 1. it stays off until the switch ────────────────────────────────────────────────────────────────────────────────────
+check(bs("plan.add", {"title": "Too early"}).get("ok") is False, "before the hand-over Build Studio changes nothing here (the old one drives)")
+check(a_pass() == 0 and not launches() and run("pipeline.status").get("passes", {}).get("live") is None, "off: a pass does nothing, posts nothing, starts nothing")
+over = http("POST", "/test/hand-over")
+check(over["took"].get("switched") is True, "the driver is handed to this Build Studio", over)
+check(a_pass() == 0 and bs("pipeline.status")["pipeline"]["state"] == "off", "driver here but the pipeline still off: no hello, Build Studio says no pipeline")
+check(bs("builds-at-once", {"value": 5}).get("ok") is True, "(builds at once is raised for this test: several builds stay in the pipeline)")
+p0, _ = new_plan("First build", [{"title": "edit m", "files": ["m.py"]}])
+check(bs("queue", {"id": p0}).get("ok") is True, "a plan is queued")
+a_pass()
+check(plan_of(p0)["status"] == "queued" and not launches(), "queued, and the pipeline off: nothing is taken")
+
+# 2. never two pipelines ──────────────────────────────────────────────────────────────────────────────────────────────
+check(run("pipeline.on", {"confirm": True, "by": "Brett"}).get("switched") is True, "the pipeline is switched on")
+http("POST", "/test/old-pipeline", {"on": True})
+a_pass()
+st = run("pipeline.status")
+al = run("pipeline.alerts", {"open": True})["alerts"]
+check(st["state"] == "blocked" and "old pipeline" in st["said"] and plan_of(p0)["status"] == "queued" and not launches() and bs("pipeline.status")["pipeline"]["state"] == "off",
+      "the old pipeline still on: this one holds back, says why, takes nothing and says no hello", st.get("said"))
+check(any(a["key"] == "pipeline:two-pipelines" and a["severity"] == "error" for a in al) and not any(a["key"] == "pipeline:unreachable" for a in al),
+      "Brett is told once (the loud alert goes to the phone through Phone Connect; no second road is needed)", [a["key"] for a in al])
+a_pass()
+check(len([a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == "pipeline:two-pipelines"]) == 1, "the same alert is not raised twice")
+http("POST", "/test/old-pipeline", {"on": False})
+
+# 3. a build from the queue to main ─────────────────────────────────────────────────────────────────────────────────────
+os.environ["STUB_HOLD"] = "1"
+a_pass()
+pipe = bs("pipeline.status")
+check(pipe["pipeline"]["id"] == "pipeline" and pipe["pipeline"]["state"] in ("working", "ready") and not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == "pipeline:two-pipelines"],
+      "the old one off: the pass says hello, Build Studio shows the pipeline, the alert closes", pipe.get("pipeline"))
+name0 = f"pv1-{p0}-{plan_of(p0)['steps'][0]['id']}"[:48]
+check(plan_of(p0)["status"] == "building" and step_of(p0)["status"] in ("running", "done") and launches() == [name0], "the queued build is split and its step started", [plan_of(p0)["status"], launches()])
+brief = (HD / f"{name0}.brief").read_text()
+check("Rules every build follows" in brief and "Framework engines only" in brief and "Files this step may touch:\n- m.py" in brief and "Done means:" in brief,
+      "the step's brief carries the rules of the rules store (handed to Build Studio), its files and Done means", brief[:300])
+check(PV.launcher.FENCE in brief and brief.index(PV.launcher.FENCE) > brief.index("Done means:"), "and says its file list is a hard fence, and that a merged branch's files are not counted")
+live = run("pipeline.status")["passes"]["live"]
+check(live["rules"]["count"] == 27 and live["rules"]["source"] == "defaults" and live["rules"]["version"].startswith("d27-") and live["epoch"] == pipe["driver"]["epoch"],
+      "the pass says which rules it handed in and the driver's epoch it reports under", live.get("rules"))
+(HD / f"go-{name0}").write_text("")
+os.environ["STUB_HOLD"] = ""
+check(ended(name0), "the run ends")
+a_pass()
+p = plan_of(p0)
+check(p["status"] == "testing" and p["steps"][0]["status"] == "done" and p["steps"][0]["files"] == ["m.py"] and p["build"]["pr"]["number"] == 77,
+      "the ended run is collected (done, its files) and the PR opened: testing", [p["status"], p["steps"][0].get("result")])
+green(p0); pr_view(77, p0)
+os.environ["AXF_PIPELINE_GATE"] = "on"   # the sandbox gate runs on this host, and has not shown this build yet (no status at all)
+a_pass(); a_pass()
+st = run("pipeline.status")
+check(plan_of(p0)["status"] == "built" and "pr merge" not in (HD / "gh.log").read_text() and st["passes"]["live"]["parked"][0]["gate"] == "queued" and not st["passes"]["live"]["stuck"],
+      "CI green: built. In line for the sandbox (the gate shows one build at a time): parked, no merge is even tried", st["passes"]["live"])
+os.environ["AXF_PIPELINE_GATE"] = ""
+gh_set("statuses", [{"context": "Sandbox approval (Brett)", "state": "pending", "description": "Waiting for Brett in the sandbox (parked, no time cap)"}])
+a_pass()
+st = run("pipeline.status")
+check(plan_of(p0)["status"] == "built" and "pr merge" not in (HD / "gh.log").read_text() and st["passes"]["live"]["parked"] and not st["passes"]["live"]["stuck"]
+      and "waiting for Brett in the sandbox" in st["passes"]["live"]["note"],
+      "shown in the sandbox: it waits for Brett's answer, parked, not stuck, and nothing is merged", st["passes"]["live"])
+gh_set("statuses", [{"context": "Sandbox approval (Brett)", "state": "success", "description": "Brett approved this exact commit in the sandbox"}])
+a_pass()
+check(plan_of(p0)["status"] == "built" and "pr merge" not in (HD / "gh.log").read_text() and run("pipeline.status")["passes"]["live"]["parked"][0]["gate"] == "approved",
+      "approved: the sandbox gate merges that commit; the pipeline still merges nothing itself")
+(HD / "landed-77").write_text("")   # the gate merged it
+a_pass()
+p = plan_of(p0)
+check(p["status"] == "landed" and not (PV1 / "worktrees" / p0).exists() and not refs() and any(a["key"] == f"pipeline:landed:{p0}" for a in run("pipeline.alerts")["alerts"]),
+      "merged by the gate: the next pass reports it landed, removes its worktree and every marker, and says so", [p["status"], refs()])
+(HD / "gh-statuses").unlink()
+
+# 3b. the epoch ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+s = ST.ShellStudio(ST.Door())
+s.driving()
+e0 = s.epoch
+s.epoch = e0 + 7
+try:
+    s.report({"id": p0, "note": "late"})
+    check(False, "a report with another epoch is refused")
+except ST.Refused as e:
+    check("handed over" in e.detail, "a report that carries an epoch that is not the driver's now is refused by Build Studio", e.detail)
+s.epoch = e0 - 1 if e0 else 99
+try:
+    s.status()
+    check(False, "an answer with another epoch ends the pass")
+except ST.DriverMoved:
+    check(True, "an answer that carries another epoch than the pass began with ends the pass (nothing more is moved)")
+sent = []
+
+
+class _SpyDoor:
+    how = "spy"
+
+    def run(self, command, args=None, timeout=40):
+        sent.append((command, args or {}))
+        return {"ok": True, "driver": {"on": True, "holder": "new", "epoch": 5}, "build": {"status": "building"}}
+
+
+spy = ST.ShellStudio(_SpyDoor(), [{"id": "r1", "title": "T", "text": "x", "why": "long", "appliesTo": ["all"]}])
+spy.next(1); spy.running(); spy.report({"id": "p", "status": "building"}); spy.report({"id": "p", "steps": []})
+reports = [a for c, a in sent if c == "build-studio.pipeline.report"]
+check(len(reports) == 2 and all(r["report"]["epoch"] == 5 for r in reports), "every report carries the driver's epoch", reports)
+check(all("rules" in a and a["rules"][0] == {"id": "r1", "title": "T", "text": "x", "appliesTo": ["all"]} for c, a in sent if c in ("build-studio.pipeline.next", "build-studio.pipeline.running")),
+      "the rules go in with every ask for builds (pipeline.next, pipeline.running)")
+try:
+    ST.Door({"AXF_PIPELINE_DOOR": "https://console.amberxai.com"})
+    check(False, "the door refuses a console that is not on this machine")
+except ValueError:
+    check(True, "the door asks a console on this machine or inside its container, never another host")
+check("AMBERX_WALL_SECRET" in ST.SIGNED_CALL and "docker" not in ST.SIGNED_CALL and ST.Door({}).how == "the devconsole container", "by default the call is signed inside the console's own container (the secret never leaves it)")
+
+# 4. THE JAM OF DEC 25 2026: retried twice, stopped, sent again ───────────────────────────────────────────────────────
+pj, (sj,) = new_plan("Jammed", [{"title": "edit n", "files": ["n.py"]}])
+namej = f"pv1-{pj}-{sj}"[:48]
+os.environ.update(STUB_TOUCH="n.py", STUB_HOLD="1")   # every run is held and let go by hand
+(HD / "exits").write_text("1\n1\n")
+bs("queue", {"id": pj})
+a_pass()
+(HD / f"go-{namej}").write_text("")
+check(ended(namej), "its first run ends (exit 1)")
+a_pass()
+(HD / f"go-{namej}-t2").write_text("")
+check(ended(f"{namej}-t2"), "try 2 runs and ends (exit 1)")
+a_pass()   # try 3 starts and is held: the build is stopped while it runs
+have = refs("refs/pv1-jam")
+check(sorted(have) == [f"refs/pv1-jam/{sj}/t2", f"refs/pv1-jam/{sj}/t3"] and step_of(pj)["status"] == "running" and "try 3 of 3" in step_of(pj)["result"] and f"{namej}-t3" in launches(),
+      "the step was retried twice: its markers t2 and t3 are in the repo, try 3 is running", [have, step_of(pj).get("result")])
+stopping = bs("recall", {"id": pj, "by": "Brett", "why": "wrong plan"})
+check(stopping.get("stopping") is True, "the build is stopped while try 3 runs")
+a_pass()
+(HD / f"go-{namej}-t3").write_text("")   # no tmux here to end the stand-in: let it go
+os.environ["STUB_HOLD"] = ""
+p = plan_of(pj)
+check(p["status"] == "planned" and not (PV1 / "worktrees" / pj).exists() and refs() == [],
+      "stopped: back to planned, its worktree gone, AND its retry markers gone (removing a worktree leaves the repo's refs)", [p["status"], refs()])
+check(ended(f"{namej}-t3"), "(the held stand-in ends)")
+(HD / f"go-{namej}").unlink()
+os.environ["STUB_HOLD"] = "1"
+bs("queue", {"id": pj})
+a_pass()
+check(step_of(pj)["status"] == "running" and step_of(pj)["result"].startswith("try 1 of 3") and launches()[-1] == namej and not refs("refs/pv1-jam"),
+      "sent again: the step starts on its first try, and the end line of its old run (a moment ago, same name) is not taken for this one's", [step_of(pj), launches()[-3:]])
+(HD / f"go-{namej}").write_text("")
+os.environ["STUB_HOLD"] = ""
+check(ended(namej, 2), "its run ends (exit 0)")
+a_pass()
+p = plan_of(pj)
+check(p["steps"][0]["status"] == "done" and p["steps"][0]["result"].startswith("try 1 of 3") and p["status"] in ("building", "testing"),
+      "THE FINISHED RUN IS PICKED UP (before: it waited on a try 3 that was never started, for good)", p["steps"][0])
+
+# 4b. each fix by itself: old markers already in the repo (329 of them on the VPS), and a run that is not there
+pk, (sk,) = new_plan("Old markers", [{"title": "edit o", "files": ["o.py"]}])
+namek = f"pv1-{pk}-{sk}"[:48]
+base = sh("rev-parse", "origin/main", cwd=SCR)
+for stage in ("t2", "t3"):
+    sh("update-ref", f"refs/pv1-jam/{sk}/{stage}", base, cwd=SCR)   # what a stopped build left behind before this fix
+os.environ.update(STUB_TOUCH="o.py", STUB_HOLD="1")
+bs("queue", {"id": pk})
+a_pass()
+check(step_of(pk)["status"] == "running" and not refs("refs/pv1-jam") and launches()[-1] == namek, "a step's first try clears the markers an earlier trip left", refs("refs/pv1-jam"))
+for stage in ("t2", "t3"):
+    sh("update-ref", f"refs/pv1-jam/{sk}/{stage}", base, cwd=SCR)   # and should a marker ever be there without its run:
+(HD / f"go-{namek}").write_text("")
+os.environ["STUB_HOLD"] = ""
+check(ended(namek), "its first run ends (exit 0)")
+r = PV.collect(pk)
+check(r["finished"] and r["finished"][0]["status"] == "done" and r["finished"][0]["stage"] == "t1" and r["finished"][0].get("dropped") == ["t3", "t2"] and not refs("refs/pv1-jam"),
+      "markers with no run behind them (no brief, no log, no session) are taken back and the run that did end is picked up", r)
+pm, (sm,) = new_plan("No run at all", [{"title": "edit a", "files": ["a.py"]}])
+namem = f"pv1-{pm}-{sm}"[:48]
+os.environ.update(STUB_TOUCH="a.py", STUB_HOLD="1")
+bs("queue", {"id": pm})
+a_pass()
+check(step_of(pm)["status"] == "running" and launches()[-1] == namem, "a step is running")
+(HD / f"go-{namem}").write_text("")
+check(ended(namem), "(its stand-in ends)")
+lines = (HD / "events.jsonl").read_text().splitlines()
+(HD / "events.jsonl").write_text("\n".join(x for x in lines if f'"name":"{namem}"' not in x) + "\n")   # no end line,
+(PV1 / "briefs" / f"{pm}-{sm}.md").unlink(); (PV1 / "worktrees" / pm / f"{namem}.log").unlink()            # no brief, no log, no session
+check(PV.jam.quiet_s(PV1 / "worktrees" / pm, namem, start=0) == 0, "(such a run is never seen as hung: it has been quiet for 0 seconds)")
+os.environ["STUB_HOLD"] = ""
+r = PV.collect(pm)
+rt = (r.get("retried") or [{}])[0]
+check(not r["waiting"] and rt.get("next") == "t2" and "never started" in rt.get("why", "") and step_of(pm)["status"] == "running" and "try 2 of 3" in step_of(pm)["result"],
+      "a running step whose run has no brief, no log and no session is read as a failed run (it takes the ladder), never waited on", r)
+check(ended(f"{namem}-t2"), "try 2 ends")
+passes_until(lambda: plan_of(pm)["status"] != "building")
+for x in (pk, pm):   # these two have shown what they were for: they leave the line
+    run("pipeline.give-up", {"id": x, "confirm": True, "why": "test over"})
+
+# 5. the file list is a hard fence; a merged branch's files are not the step's ───────────────────────────────────────────
+LN = PV.launcher
+W = TMP / "fence"
+sh("worktree", "add", "-q", "-b", "claude/pv1-p-fence", str(W), "origin/main", cwd=SCR)
+since = sh("rev-parse", "HEAD", cwd=W)
+other = TMP / "other"
+sh("clone", "-q", str(ORIGIN), str(other))
+(other / "from-main.py").write_text("main moved\n"); (other / "o.py").write_text("main changed o\n")
+sh("add", "-A", cwd=other); sh("commit", "-qm", "main moves on", cwd=other); sh("push", "-q", "origin", "HEAD:main", cwd=other)
+item = {"id": "p-fence", "steps": [{"id": "s-f", "title": "edit m", "files": ["m.py"], "brief": "b"}]}
+(W / "m.py").write_text("the step's work\n"); sh("add", "-A", cwd=W); sh("commit", "-qm", "step work", cwd=W)
+sh("fetch", "-q", "origin", cwd=W); sh("merge", "-q", "--no-edit", "origin/main", cwd=W)
+r = LN.finish_step(item, "s-f", W, since)
+check(r["steps"][0]["status"] == "done" and r["steps"][0]["files"] == ["m.py"] and r["merged"] == ["from-main.py", "o.py"] and r["outside"] == [] and "came in with a merged branch" in r["steps"][0]["result"],
+      "a step that merged main: the files the merge brought are not counted against its list (before: the step failed for them)", r)
+(W / "stray.py").write_text("not on the list\n")
+r = LN.finish_step(item, "s-f", W, since)
+check(r["steps"][0]["status"] == "failed" and r["outside"] == ["stray.py"] and "stray.py" in r["steps"][0]["result"] and "from-main.py" not in r["steps"][0]["result"],
+      "a file the step itself added outside its list still fails it, and only that file is named", r)
+(W / "stray.py").unlink()
+(W / "o.py").write_text("main changed o\nand the step changed it too\n"); sh("add", "-A", cwd=W); sh("commit", "-qm", "edit a merged file", cwd=W)
+r = LN.finish_step(item, "s-f", W, since)
+check(r["steps"][0]["status"] == "failed" and r["outside"] == ["o.py"], "a file the merge brought and the step then changed itself is the step's doing", r)
+W2 = TMP / "fence-ff"
+sh("worktree", "add", "-q", "-b", "claude/pv1-p-ff", str(W2), since, cwd=SCR)
+sh("merge", "-q", "--ff-only", "origin/main", cwd=W2)
+(W2 / "m.py").write_text("work after a fast-forward\n")
+r = LN.finish_step({**item, "id": "p-ff"}, "s-f", W2, since)
+check(r["steps"][0]["status"] == "done" and r["merged"] == ["from-main.py", "o.py"] and r["steps"][0]["files"] == ["m.py"], "the same when main came in by a fast-forward (no merge commit to tell by)", r)
+check(LN.with_fence({"brief": "x", "files": ["a"]}).endswith(LN.FENCE + "\n") and LN.with_fence({"brief": "x", "files": ["a"], "filesFrom": "splitter"}) == "x" and LN.with_fence({"brief": "x", "files": []}) == "x",
+      "the fence line goes on a step whose list is the plan's own; not on the splitter's guess, not on a step with no list")
+
+# 6. a step asked to stop ────────────────────────────────────────────────────────────────────────────────────────────────
+pkill, (skill,) = new_plan("Stop me", [{"title": "edit b", "files": ["b.py"]}])
+namekill = f"pv1-{pkill}-{skill}"[:48]
+os.environ.update(STUB_TOUCH="b.py", STUB_HOLD="1")
+bs("queue", {"id": pkill})
+a_pass()
+check(step_of(pkill)["status"] == "running", "a step is running")
+k = bs("step.kill", {"id": pkill, "step": skill, "by": "Brett", "why": "it is going in circles"})
+check(k.get("ok") is True and len(bs("pipeline.kills")["kills"]) == 1, "Build Studio asks the pipeline to stop it (pipeline.kills)", k)
+a_pass()
+(HD / f"go-{namekill}").write_text("")
+os.environ["STUB_HOLD"] = ""
+p = plan_of(pkill)
+check(p["steps"][0]["status"] == "failed" and "stopped by hand by Brett" in p["steps"][0]["result"] and p["status"] == "failed" and not bs("pipeline.kills")["kills"],
+      "the pass stops the run and reports the step failed with who asked; the build fails and frees the line", [p["status"], p["steps"][0].get("result")])
+check(any(a["key"] == f"pipeline:failed:{pkill}" and a["severity"] == "error" for a in run("pipeline.alerts")["alerts"]), "and Brett is told the build was given up on")
+ended(namekill)
+
+# 7. a restart in the middle of a step ───────────────────────────────────────────────────────────────────────────────────
+pr_, (sr, _sr2) = new_plan("Restart me", [{"title": "edit c", "files": ["c.py"]}, {"title": "edit d", "files": ["d.py"]}])
+namer = f"pv1-{pr_}-{sr}"[:48]
+os.environ.update(STUB_TOUCH="c.py d.py", STUB_HOLD="1")
+bs("queue", {"id": pr_})
+a_pass()
+check(step_of(pr_)["status"] == "running", "a step is running when the host process goes away")
+D, PV, DRV, ST = load_drive()   # a new process: nothing of the old one is left
+check(a_pass() == 0 and step_of(pr_)["status"] == "running", "the new process finds the step still running and leaves it alone")
+for f in (f"go-{namer}", f"go-pv1-{pr_}-{step_of(pr_, 1)['id']}"[:51]):
+    (HD / f).write_text("")
+os.environ["STUB_HOLD"] = ""
+check(ended(namer), "the run ends while nobody watched")
+passes_until(lambda: step_of(pr_)["status"] == "done")
+check(step_of(pr_)["status"] == "done", "and its end is collected by the pass after the restart")
+# a pass cut off between "reported running" and the launch: the step is running in Build Studio, and nothing of a run exists
+pc, (sc_,) = new_plan("Cut off", [{"title": "edit e", "files": ["e.py"]}])
+namec = f"pv1-{pc}-{sc_}"[:48]
+bs("queue", {"id": pc})
+os.environ.update(STUB_TOUCH="e.py", AXF_PIPELINE_HEADLESS=str(TMP / "not-there.sh"))
+a_pass()   # host not ready: nothing starts, but the build may be split
+os.environ["AXF_PIPELINE_HEADLESS"] = str(stub)
+s = ST.ShellStudio(ST.Door()); s.driving()
+if plan_of(pc)["status"] == "queued":
+    s.report({"id": pc, "status": "building", "note": "split"})
+s.report({"id": pc, "steps": [{"id": sc_, "status": "running", "result": "try 1 of 3: started"}]})   # … and here the process died
+check(step_of(pc)["status"] == "running" and namec not in launches(), "a step reported running whose launch never happened")
+passes_until(lambda: namec in launches())
+check(namec in launches() and ended(namec), "is put back and started by the next pass (before: left alone for good)", step_of(pc))
+passes_until(lambda: step_of(pc)["status"] == "done")
+check(step_of(pc)["status"] == "done", "and finishes")
+
+# 8. a console that does not answer; two passes at once ─────────────────────────────────────────────────────────────────
+import contextlib  # noqa: E402
+import io  # noqa: E402
+
+os.environ["AXF_PIPELINE_DOOR"] = "http://127.0.0.1:9"
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    code = D.main(["pass"])
+check(code == 0 and "trying again on the next pass" in out.getvalue(), "a console that does not answer: the pass ends quietly and is made again later (the old console is never asked)", out.getvalue())
+os.environ["AXF_PIPELINE_DOOR"] = URL
+held = D.lock()
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    code = D.main(["pass"])
+check(held is not None and code == 0 and "another pass is running" in out.getvalue(), "a pass while another holds the lock does nothing (the lock is the old pipeline's own file on the VPS)", out.getvalue())
+os.close(held.fd)
+check(D.LOCK == "/run/axf-pipeline-v1.lock", "the lock file is the one the old pipeline's cron line takes (its host part's `flock -n /run/axf-pipeline-v1.lock`)")
+
+# 9. a build he denied; the alert turns loud; giving up ─────────────────────────────────────────────────────────────────
+pd = pj
+passes_until(lambda: plan_of(pd)["status"] == "testing")
+n = plan_of(pd)["build"]["pr"]["number"]
+gh_set("statuses", [{"context": "Sandbox approval (Brett)", "state": "failure", "description": "Brett denied it in the sandbox: the button is too small"}])
+green(pd); pr_view(n, pd)
+passes_until(lambda: plan_of(pd)["status"] == "built", 4)
+a_pass()
+live = run("pipeline.status")["passes"]["live"]
+mine = [x for x in live["stuck"] if x["id"] == pd]
+check(plan_of(pd)["status"] == "built" and mine and mine[0]["reason"] == "sandbox-denied" and "the button is too small" in mine[0]["why"] and "re-plan" in mine[0]["doing"],
+      "a build Brett denied does not merge: it holds the line with his note and what to do", live["stuck"])
+key = f"pipeline:stuck:{pd}:sandbox-denied"
+a0 = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
+check(len(a0) == 1 and a0[0]["severity"] == "info", "one quiet alert for it", a0)
+t = D.Teller(ST.Door(), ST.Refused)
+D.tell(t, {"stuck": [{"id": pd, "title": "Jammed", "reason": "sandbox-denied", "why": mine[0]["why"], "doing": mine[0]["doing"]}]}, now=time.time() + 16 * 60, back=None)
+a1 = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
+check(len(a1) == 1 and a1[0]["severity"] == "error" and "Stuck for 1" in a1[0]["body"] and a1[0]["firstAt"] == a0[0]["firstAt"] and a1[0]["meta"]["otherWay"] == "by Phone Connect",
+      "after 15 minutes the same alert turns loud, once, and says it goes to the phone through Phone Connect", a1)
+g = run("pipeline.give-up", {"id": pd, "confirm": True, "by": "Brett", "why": "denied"})
+(HD / "gh-statuses").unlink()
+a_pass()
+check(g.get("gaveUp") == pd and plan_of(pd)["status"] == "failed" and not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key],
+      "given up on from the Pipeline plugin: Build Studio shows it failed and the alert closes on the next pass", g)
+
+# 10. the test lane; off; the driver handed back ────────────────────────────────────────────────────────────────────────
+pt, (st_,) = new_plan("Drill", [{"title": "edit f", "files": ["f.py"]}])
+os.environ.update(STUB_TOUCH="f.py")
+check(bs("test-lane", {"id": pt}).get("ok") is True, "a plan is sent to the test lane")
+a_pass()
+tp = run("pipeline.status")["passes"]["test"]
+check(tp and tp["lane"] == "test" and any("Drill: taken from the queue" in d for d in tp["did"]) and plan_of(pt)["status"] in ("building", "testing")
+      and not any("Drill" in d for d in run("pipeline.status")["passes"]["live"]["did"]), "the test lane's pass takes it, in its own lane, and is recorded apart", tp)
+ended(f"pv1-{pt}-{st_}"[:48])
+check(run("pipeline.settings.set", {"key": "testLane", "value": False}).get("ok") is True, "the test lane is switched off in the settings")
+before = run("pipeline.status")["passes"]["test"]["seenAt"]
+a_pass(); a_pass()
+check(run("pipeline.status")["passes"]["test"]["seenAt"] == before, "and the host no longer makes the test lane's pass")
+check(run("pipeline.off", {"confirm": True, "by": "Brett"}).get("switched") is True, "the pipeline is switched off")
+refused = bs("driver.release", {"confirm": True})
+check(refused.get("ok") is False and "still on" in refused.get("message", ""), "the driver cannot be handed back while Build Studio still hears the pipeline", refused)
+n_launch = len(launches())
+a_pass()
+check(bs("pipeline.status")["pipeline"]["state"] == "off" and len(launches()) == n_launch, "the next pass tells Build Studio the pipeline is off, and moves nothing")
+back = bs("driver.release", {"confirm": True, "by": "Brett"})
+check(back.get("switched") is True, "now the driver can be handed back", back)
+run("pipeline.on", {"confirm": True})   # refused: the driver is off here again
+check(run("pipeline.switch")["on"] is False and run("pipeline.on", {"confirm": True}).get("ok") is False, "and with the driver off here the pipeline cannot be switched on: never two pipelines")
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    code = D.main(["status"])
+said = json.loads(out.getvalue())
+check(code == 0 and said["switch"]["on"] is False and said["driver"]["on"] is False and said["host"] == "ready" and "door" in said, "`drive.py status` says the switch, who drives and whether the host can run builds", out.getvalue()[:400])
+keys = http("GET", "/test/keys")["keys"]
+check(keys and all(k == "settings.json" or re.match(r"tables/(state|passes|alerts)/", k) for k in keys), "everything the plugin kept is in its own tables and settings on axHub", keys)
+check(not list(HERE.glob("*.json.tmp")) and sorted(x.name for x in PV1.iterdir()) == ["briefs", "worktrees"], "the host keeps only build workspace (worktrees, briefs): no data file of its own", [x.name for x in PV1.iterdir()])
+
+http("POST", "/test/stop")
+try:
+    console.wait(timeout=10)
+except subprocess.TimeoutExpired:
+    pass   # ended with its whole group at exit (_end_console)
+import shutil  # noqa: E402
+
+shutil.rmtree(TMP, ignore_errors=True)
+print(f"pipeline host: {passed} passed, {fails} failed")
+sys.exit(1 if fails else 0)

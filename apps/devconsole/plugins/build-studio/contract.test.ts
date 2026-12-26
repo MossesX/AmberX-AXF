@@ -152,6 +152,15 @@ async function main() {
     const nav = alone.loader.nav().filter((n) => n.plugin === ID);
     check('its one nav entry opens a command of its own', nav.length === 1 && nav[0]!.command === `${ID}.${manifest.nav.command}`, JSON.stringify(nav));
   }
+  // Brett, Dec 25 2026: Build Studio has its icon on the desktop, which opens it in a window of its own
+  if (manifest.app) {
+    const me = alone.shell.apps().find((a) => a.id === ID);
+    check('its icon is on the desktop (Show on desktop on) and has a screen of its own to open', manifest.desktop === true && me?.screen === true && me.desktop === true
+      && (await alone.shell.desktop()).tiles.some((t) => t.id === ID), JSON.stringify(me));
+    const opened: any = await alone.shell.run('amberx.open', { app: ID });
+    check('its icon opens it in a window of its own', opened.ok && (await alone.shell.workspace()).windows.some((w) => w.app === ID), JSON.stringify(opened).slice(0, 200));
+    await alone.shell.run('amberx.window.close', { app: ID });
+  }
   for (const p of foreign.keys()) {
     if (p === 'amberx') continue;
     for (const c of foreign.get(p)!) {

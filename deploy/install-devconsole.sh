@@ -28,6 +28,28 @@
 #      by the console's update script; this never pulls)
 #      and /etc/cron.d/devconsole-land: every 5 minutes, the landing tick (deploy/devconsole-land.mjs --tick), which
 #      turns a landing asked in the selection matrix into a pull request and never merges anything itself
+#      and /etc/cron.d/devconsole-pipeline: every 2 minutes, one pass of the pipeline's driver on this host
+#      and /etc/cron.d/devconsole-build-studio-copy: every 5 minutes until the switch, Build Studio's store read from
+#      the old one into this console (deploy/build-studio-copy.mjs; it only reads the old rows, and removes itself)
+#      and /etc/cron.d/devconsole-switch: every minute, one look of the switch from the old pipeline and back
+#      (deploy/devconsole-switch.mjs tick). It acts only when Brett asked for the switch in the console
+#      and, in the same file, one look of the proof build that follows a switch (deploy/devconsole-prove.mjs tick):
+#      it only reads the build and says how far it is
+#      (apps/devconsole/plugins/pipeline/drive.py pass: git worktrees, gh and the headless Claude runs are the
+#      host's, the container has none). The driver does nothing until the Pipeline plugin is switched on in the
+#      console, and nothing while Build Studio's driver is off there or the old pipeline is still on: only one
+#      pipeline ever runs. It asks the console inside its own container (docker exec), so the wall secret never
+#      leaves it. The line removes its own file once the plugin folder is gone. The sandbox never gets it.
+#      and /etc/cron.d/devconsole-phone: every minute, the carrier of the console's phone notices
+#      (deploy/devconsole-phone.mjs loop: four passes 15 seconds apart). The console can reach nothing outside, so a
+#      build waiting for an answer, a step over its time cap, a stuck step, a failure and a landing wait there as
+#      rows; the carrier takes them and sends each to the paired phone through axHub's phone service, with this
+#      host's own hub token ($STATE_DIR/phone.env, else the pipeline's env file). The sandbox never gets it.
+#   6b. connects the console to axHub as its own service (amberx-mcp@1): makes a token once, hands it to the
+#      container (AMBERX_MCP_TOKEN in $STATE_DIR/env) and writes it, root only, to $STATE_DIR/axhub.env, the file
+#      axHub reads it from (deploy/axhub/devconsole.downstream.json names the address, that file, every tool and
+#      which ones are held or asked about). axHub reaches the container by name on Coolify's network; from outside
+#      the wall is still in front of /mcp. The sandbox gets no token: nothing of it is offered to the hub.
 #   7. runs the file service beside it (amberx-files@1, container `$NAME-files`, services/amberx-files/Dockerfile):
 #      the bytes of every app's and plugin's photos, videos and files, on a folder of this server mounted into that
 #      container only ($FILES_DIR, /var/lib/$NAME-files). It is on the internal `axf-data` network with no published
@@ -59,7 +81,7 @@
 # only reads DNS: it reports where $DOMAIN points and never changes a record.
 #
 # Roll back:
-#   docker rm -f devconsole devconsole-files; rm -f /etc/cron.d/devconsole /etc/cron.d/devconsole-land /etc/cron.d/devconsole-files
+#   docker rm -f devconsole devconsole-files; rm -f /etc/cron.d/devconsole /etc/cron.d/devconsole-land /etc/cron.d/devconsole-files /etc/cron.d/devconsole-pipeline /etc/cron.d/devconsole-phone /etc/cron.d/devconsole-build-studio-copy /etc/cron.d/devconsole-switch
 #   ($STATE_DIR, the `amberx` database and the files in /var/lib/devconsole-files are kept)
 set -euo pipefail
 
@@ -92,6 +114,11 @@ FILES_ENV="$STATE_DIR/files-env"
 SANDBOX=0; [ "${AMBERX_SANDBOX:-}" != 1 ] || SANDBOX=1
 CRON="${DEVCONSOLE_CRON:-on}"
 LAND_LOG="${DEVCONSOLE_LAND_LOG:-/var/log/devconsole-land.log}"
+PIPE_LOG="${DEVCONSOLE_PIPELINE_LOG:-/var/log/devconsole-pipeline.log}"
+PIPE_DRIVE="$DIR/apps/devconsole/plugins/pipeline/drive.py"   # the pipeline's driver: runs on this host, never in the container
+PHONE_LOG="${DEVCONSOLE_PHONE_LOG:-/var/log/devconsole-phone.log}"
+PHONE_CARRIER="$DIR/deploy/devconsole-phone.mjs"             # the carrier of the console's phone notices: runs on this host
+HUB_FILE="$STATE_DIR/axhub.env"                              # axHub's token for the console's MCP door, where axHub reads it
 WALL_HUB="${AXF_WALL_HUB:-https://axhub.amberxai.com}"
 CONSOLE_WSEC="$DIR/.axf-console/wall-secret"                # the hub's wall secret as the old console keeps it: read only
 DEPLOY_LOG="${AXF_DEPLOY_LOG:-$DIR/.axf-console/deploys/log.jsonl}"
@@ -244,6 +271,16 @@ if [ "$FILES" = 1 ] && [ "${#FILES_SECRET}" -lt 32 ]; then
   FILES_SECRET="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
   case "$FILES_SECRET" in *[!0-9a-f]*|"") die "Could not make the file service's secret." ;; esac
 fi
+# axHub's token for the MCP door (amberx-mcp@1): made once, kept in the env file and in the file axHub reads. Never
+# for the sandbox: a test copy is not offered to the hub.
+MCP_TOKEN=""
+if [ "$SANDBOX" != 1 ]; then
+  MCP_TOKEN="$(axf_env_value "$ENV_FILE" AMBERX_MCP_TOKEN)"
+  if [ "${#MCP_TOKEN}" -lt 32 ]; then
+    MCP_TOKEN="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+    case "$MCP_TOKEN" in *[!0-9a-f]*|"") die "Could not make axHub's token for the console." ;; esac
+  fi
+fi
 (
   umask 077
   {
@@ -252,6 +289,7 @@ fi
     [ -z "$WALL_SECRET" ] || printf 'AMBERX_WALL_SECRET=%s\n' "$WALL_SECRET"
     printf 'AMBERX_TRUST_WALL=%s\nAMBERX_SHA=%s\nPORT=%s\nAMBERX_DOMAIN=%s\n' "$TRUST" "$SHA" "$PORT" "$DOMAIN"
     [ "$SANDBOX" != 1 ] || printf 'AMBERX_SANDBOX=1\n'
+    [ -z "$MCP_TOKEN" ] || printf 'AMBERX_MCP_TOKEN=%s\n' "$MCP_TOKEN"
     [ "$FILES" != 1 ] || printf 'AMBERX_FILES_URL=http://%s:%s\nAMBERX_FILES_SECRET=%s\n' "$FILES_NAME" "$FILES_PORT" "$FILES_SECRET"
   } > "$ENV_FILE.tmp"
   [ "$FILES" != 1 ] || {
@@ -260,6 +298,14 @@ fi
   } > "$FILES_ENV.tmp"
 )
 chmod 600 "$ENV_FILE.tmp"; mv -f "$ENV_FILE.tmp" "$ENV_FILE"
+if [ -n "$MCP_TOKEN" ]; then
+  ( umask 077
+    { echo "# Written by deploy/install-devconsole.sh. Root only (0600): axHub reads its token for the console's MCP door here (deploy/axhub/devconsole.downstream.json)."
+      printf 'AMBERX_MCP_TOKEN=%s\n' "$MCP_TOKEN"; } > "$HUB_FILE.tmp" )
+  chmod 600 "$HUB_FILE.tmp"; mv -f "$HUB_FILE.tmp" "$HUB_FILE"
+else
+  rm -f "$HUB_FILE"
+fi
 [ "$FILES" != 1 ] || { chmod 600 "$FILES_ENV.tmp"; mv -f "$FILES_ENV.tmp" "$FILES_ENV"; }
 
 # 4. The container: created on Coolify's network with its Traefik labels (and the wall in front of every path),
@@ -326,6 +372,44 @@ if [ -d "$CRON_DIR" ] && [ "$CRON" != off ]; then
     printf '%s\n' "*/5 * * * * root flock -n /run/$NAME-land.lock $LAND_NODE $DIR/deploy/devconsole-land.mjs --tick >> $LAND_LOG 2>&1" > "$CRON_DIR/$NAME-land"
     chmod 644 "$CRON_DIR/$NAME-land"
   fi
+  # The pipeline's driver (the Pipeline plugin's host part): one pass every two minutes. Never for the sandbox (a
+  # sandbox builds nothing), and it does nothing until the plugin is switched on in the console. One pass at a time
+  # and never beside the old pipeline's: the driver takes the old pipeline's own lock file itself.
+  if [ "$SANDBOX" != 1 ] && [ -f "$PIPE_DRIVE" ] && command -v python3 >/dev/null 2>&1; then
+    {
+      echo "# The Dev Console's pipeline driver (apps/devconsole/plugins/pipeline). Removes itself when the plugin is gone."
+      echo "SHELL=/bin/sh"
+      echo "PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      echo "HOME=/root"
+      echo "*/2 * * * * root if [ -f $PIPE_DRIVE ]; then AXF_DEVCONSOLE_CONTAINER=$NAME AXF_DEVCONSOLE_DOMAIN=$DOMAIN timeout 900 python3 $PIPE_DRIVE pass >> $PIPE_LOG 2>&1; else rm -f $CRON_DIR/$NAME-pipeline; fi"
+    } > "$CRON_DIR/$NAME-pipeline"
+    chmod 644 "$CRON_DIR/$NAME-pipeline"
+  else
+    rm -f "$CRON_DIR/$NAME-pipeline"
+  fi
+  # The carrier of the console's phone notices (the Phone Connect plugin's host part): every minute, four passes 15
+  # seconds apart, one at a time. Never for the sandbox (a test copy tells the phone nothing). The line removes its
+  # own file once the carrier is gone.
+  if [ "$SANDBOX" != 1 ] && [ -n "${LAND_NODE:-}" ] && [ -f "$PHONE_CARRIER" ]; then
+    printf '%s\n' "* * * * * root if [ -f $PHONE_CARRIER ]; then AXF_DEVCONSOLE_CONTAINER=$NAME AXF_DEVCONSOLE_DOMAIN=$DOMAIN flock -n /run/$NAME-phone.lock timeout 120 $LAND_NODE $PHONE_CARRIER loop >> $PHONE_LOG 2>&1; else rm -f $CRON_DIR/$NAME-phone; fi" > "$CRON_DIR/$NAME-phone"
+    chmod 644 "$CRON_DIR/$NAME-phone"
+  else
+    rm -f "$CRON_DIR/$NAME-phone"
+  fi
+  # Build Studio's store, kept fresh from the old one until the switch (deploy/build-studio-copy.mjs): a quick reading
+  # every 5 minutes, which only reads the old rows. After the switch the tick removes the line and leaves a mark in
+  # $STATE_DIR, so a later install does not put it back.
+  if [ "$SANDBOX" != 1 ] && [ -n "${LAND_NODE:-}" ] && [ -f "$DIR/deploy/build-studio-copy.mjs" ]; then
+    BUILD_STUDIO_COPY_CRON_DIR="$CRON_DIR" BUILD_STUDIO_COPY_STATE_DIR="$STATE_DIR" "$LAND_NODE" "$DIR/deploy/build-studio-copy.mjs" install --to live >> "$LOG" 2>&1 || true
+  fi
+  # The switch from the old pipeline, and back (deploy/devconsole-switch.mjs): one look a minute. It does nothing
+  # until Brett asks for the switch in the console; then it carries it out and says every step there. Never for the
+  # sandbox: nothing switches in a test copy.
+  if [ "$SANDBOX" != 1 ] && [ -n "${LAND_NODE:-}" ] && [ -f "$DIR/deploy/devconsole-switch.mjs" ]; then
+    AXF_SWITCH_CRON_DIR="$CRON_DIR" "$LAND_NODE" "$DIR/deploy/devconsole-switch.mjs" install --to live >> "$LOG" 2>&1 || true
+  else
+    rm -f "$CRON_DIR/$NAME-switch"
+  fi
 fi
 # The nightly backup of the file store: the records and the files together (deploy/amberx-files-backup.sh). The
 # sandbox has it too, of its own files and its own database.
@@ -351,6 +435,14 @@ fi
 [ -n "$WHO_IN" ] || die "$NAME did not answer /api/health with its database in ${HEALTH_WAIT}s: docker logs $NAME"
 [ "$STATE" = "done" ] || die "$NAME answered '$WHO_IN' to a signed admin / signed-out / signed-in non-admin (expected 200 401 403 with the wall on): docker logs $NAME"
 say "Up: the shell with its database; a signed hub admin gets in, nobody else does."
+if [ -n "$MCP_TOKEN" ]; then
+  # asked of the door itself, with no token: 401 = it is there and wants the hub's token; anything else = not there
+  if docker exec "$NAME" node -e "fetch('http://127.0.0.1:$PORT/mcp', { method: 'POST' }).then((r) => process.exit(r.status === 401 ? 0 : 1), () => process.exit(1))" >/dev/null 2>&1; then
+    say "axHub service: the MCP door is open at http://$NAME:$PORT/mcp for axHub's token ($HUB_FILE; the service is described in deploy/axhub/devconsole.downstream.json)."
+  else
+    say "axHub service: this image has no MCP door yet (an older checkout); the token is kept for when it does."
+  fi
+fi
 code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://$DOMAIN/api/health" 2>/dev/null || true)"
 case "$code" in
   200|30[1278]|401|403) say "Live at https://$DOMAIN (signed out it answers $code: $([ "$WALL" = off ] && echo "no wall in front" || echo "the hub's sign-in wall"))." ;;

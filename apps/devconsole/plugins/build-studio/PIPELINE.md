@@ -186,6 +186,12 @@ change it guards.
   twice. Nothing here is removed. The answer carries `export`: every plan and build as the old one keeps them, and
   `changed`, the ones made or moved here since the switch, to be told to the old Build Studio before its pipeline is
   switched on again (it reads nothing from here by itself).
+- **What a hand-back carries.** `driver.export` (read only) says which plans and builds were made or moved here since
+  this one took the driver (`changed`), every plan's id in order (`order`), the brake and the app list; with `id` it
+  answers that one plan as the old one keeps it. The switch's way back (`deploy/devconsole-switch.mjs`, asked through
+  the Pipeline plugin's `switchback`) reads it **before** the release, writes those plans into the old store, reads
+  them back, and only then hands the driver back. So a reading from the old one afterwards finds every plan made here
+  there too, and keeps it once.
 - **The epoch** goes up by one with every hand-over, either way. `driver.changed` is told with the new holder.
 - `driver` ("who drives the builds") says who drives, since when, what the last reading held, and what stands in the
   way of a switch now.
@@ -197,3 +203,19 @@ npx -y tsx relay.ts release --to <this console> --yes
 ```
 
 **Locked by a test:** `driver.test.ts`.
+
+## 7. The Fix Library
+
+Failures that were seen before, each with what fixes it (`fixes.ts`; on the screen under **Testing → Fix Library**).
+A fix run reads it before it starts, so a known failure is never worked out twice:
+
+- `pipeline.fixes` `{ id? | app? }` answers `{ fixes, brief }`: every entry (`id`, `title`, `fails`, `fix`, `app`,
+  who added and changed it, and when) and `brief`, the library as text for the fix run's brief: one block per entry
+  (its name, **What fails**, **What fixes it**), the entries of the build's app first. An empty library answers an
+  empty `brief`; the fix run goes on without one.
+- A fix run that solves something new adds it with `fix.add` `{ title, fails, fix, app?, by }` (`by` is the pipeline's
+  name, so the entry says where it came from). The same name twice is refused: change the entry with `fix.edit`.
+- The library is this Build Studio's own (the old one holds none), so it is read and changed whoever drives the
+  builds. It is one part of the plugin's document on axHub (`fixes`), never a file in a checkout.
+
+**Locked by a test:** `screen.test.ts`.

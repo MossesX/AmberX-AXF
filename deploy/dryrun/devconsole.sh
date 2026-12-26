@@ -15,10 +15,11 @@ fail() { echo "  ✗ $*" >&2; [ ! -f "$T/out.log" ] || sed 's/^/      /' "$T/out
 # A stand-in checkout: the real installer and deploy helpers, placeholders for the shell (the checks only look for files).
 mkdir -p "$T/axf/deploy" "$T/axf/framework/deploy" "$T/axf/framework/core" "$T/axf/apps/devconsole/server" "$T/axf/.axf-console" \
   "$T/stubs" "$T/state" "$T/cron" "$T/fake"
-cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$T/axf/deploy/"
+cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$DIR/deploy/build-studio-copy.mjs" "$DIR/deploy/devconsole-phone.mjs" "$DIR/deploy/devconsole-switch.mjs" "$DIR/deploy/devconsole-prove.mjs" "$T/axf/deploy/"
 cp "$DIR/framework/deploy/axf-deploy.sh" "$T/axf/framework/deploy/"
 cp "$DIR/framework/core/amberx-db-schema.sql" "$T/axf/framework/core/"
 touch "$T/axf/apps/devconsole/Dockerfile" "$T/axf/apps/devconsole/server/main.ts" "$T/axf/framework/core/amberx-shell.ts"
+mkdir -p "$T/axf/apps/devconsole/plugins/pipeline" && touch "$T/axf/apps/devconsole/plugins/pipeline/drive.py"   # the pipeline's driver (its cron line only looks for the file)
 HUB_SECRET='hubhubhubhubhubhubhubhubhubhubhubhubhubhub'
 printf '%s\n' "$HUB_SECRET" > "$T/axf/.axf-console/wall-secret"
 
@@ -75,7 +76,7 @@ inst() {  # inst [ENV=VALUE …] -- [installer args…]: output in $T/out.log, d
   : > "$T/calls.log"
   env -u AXF_WALL -u AXF_WALL_SECRET -u AXF_WALL_HUB -u DOMAIN -u NAME -u AXF_DEPLOY_WHO -u AXF_DATA_DB -u AXF_DATA_NET -u AXF_DATA_PG_ADMIN \
     PATH="$T/stubs:$PATH" CALLS="$T/calls.log" FAKE="$T/fake" DEVCONSOLE_DRY=1 AXF_DIR="$T/axf" \
-    DEVCONSOLE_STATE_DIR="$T/state/devconsole" DEVCONSOLE_CRON_DIR="$T/cron" DEVCONSOLE_LOG="$T/update.log" DEVCONSOLE_LAND_LOG="$T/land.log" DEVCONSOLE_HEALTH_WAIT=2 \
+    DEVCONSOLE_STATE_DIR="$T/state/devconsole" DEVCONSOLE_CRON_DIR="$T/cron" DEVCONSOLE_LOG="$T/update.log" DEVCONSOLE_LAND_LOG="$T/land.log" DEVCONSOLE_PIPELINE_LOG="$T/pipeline.log" DEVCONSOLE_PHONE_LOG="$T/phone.log" DEVCONSOLE_HEALTH_WAIT=2 \
     AXF_DEPLOY_LOG="$T/deploys.jsonl" "${envs[@]}" \
     bash "$T/axf/deploy/install-devconsole.sh" "$@" > "$T/out.log" 2>&1
 }
@@ -99,7 +100,7 @@ ok "stops with nothing changed: no proxy, no data network, no Postgres, no wall 
 
 inst -- --check || fail "--check failed with everything in place"
 called "[build]" && fail "--check built the image"
-[ ! -e "$E" ] && [ ! -e "$T/cron/devconsole" ] && [ ! -e "$T/cron/devconsole-land" ] && [ ! -e "$T/fake/sql" ] || fail "--check wrote files"
+[ ! -e "$E" ] && [ ! -e "$T/cron/devconsole" ] && [ ! -e "$T/cron/devconsole-land" ] && [ ! -e "$T/cron/devconsole-pipeline" ] && [ ! -e "$T/cron/devconsole-phone" ] && [ ! -e "$T/state/devconsole/axhub.env" ] && [ ! -e "$T/fake/sql" ] || fail "--check wrote files"
 ok "--check reads only"
 inst FAKE_DNS=0 -- --check || fail "--check failed because the DNS record is not there yet"
 grep -q "points to 'nothing'" "$T/out.log" || fail "no DNS record: not said"
@@ -154,6 +155,33 @@ ok "cron: --if-changed every 5 minutes"
 grep -qxE "\*/5 \* \* \* \* root flock -n /run/devconsole-land\.lock [^ ]*node $T/axf/deploy/devconsole-land\.mjs --tick >> $T/land\.log 2>&1" "$T/cron/devconsole-land" || fail "landing tick cron line: $(cat "$T/cron/devconsole-land" 2>/dev/null)"
 [ "$(stat -c %a "$T/cron/devconsole-land")" = 644 ] || fail "landing tick cron mode"
 ok "cron: the landing tick every 5 minutes (it opens pull requests; it never merges)"
+PD="$T/axf/apps/devconsole/plugins/pipeline/drive.py"
+grep -qxF "*/2 * * * * root if [ -f $PD ]; then AXF_DEVCONSOLE_CONTAINER=devconsole AXF_DEVCONSOLE_DOMAIN=devconsole.amberxai.com timeout 900 python3 $PD pass >> $T/pipeline.log 2>&1; else rm -f $T/cron/devconsole-pipeline; fi" "$T/cron/devconsole-pipeline" \
+  || fail "pipeline driver cron line: $(cat "$T/cron/devconsole-pipeline" 2>/dev/null)"
+grep -qxF "HOME=/root" "$T/cron/devconsole-pipeline" && grep -q "^PATH=/root/.local/bin:" "$T/cron/devconsole-pipeline" && [ "$(stat -c %a "$T/cron/devconsole-pipeline")" = 644 ] || fail "pipeline driver cron: HOME, PATH or mode"
+sed 's/devconsole//g' "$T/cron/devconsole-pipeline" | grep -q "axf-console\|console\.amberxai\.com\|console-web" && fail "the pipeline's cron line names the old console"
+ok "cron: the pipeline's driver every 2 minutes, on the host, asking this console's own container; nothing of the old console in it"
+# the line removes its own file once the plugin is gone, and a re-install without the plugin leaves no line
+mv "$PD" "$PD.away"
+( cd "$T" && sh -c "$(sed -n 's/^\*\/2 \* \* \* \* root //p' "$T/cron/devconsole-pipeline")" ) || true
+[ ! -e "$T/cron/devconsole-pipeline" ] || fail "the pipeline's cron line did not remove itself once the plugin was gone"
+mv "$PD.away" "$PD"
+ok "the pipeline's cron line removes its own file once the plugin folder is gone"
+
+# The carrier of the phone notices: every minute, on the host, one at a time; it removes itself once it is gone.
+PC="$T/axf/deploy/devconsole-phone.mjs"
+grep -qxE "\* \* \* \* \* root if \[ -f $PC \]; then AXF_DEVCONSOLE_CONTAINER=devconsole AXF_DEVCONSOLE_DOMAIN=devconsole\.amberxai\.com flock -n /run/devconsole-phone\.lock timeout 120 [^ ]*node $PC loop >> $T/phone\.log 2>&1; else rm -f $T/cron/devconsole-phone; fi" "$T/cron/devconsole-phone" \
+  || fail "phone carrier cron line: $(cat "$T/cron/devconsole-phone" 2>/dev/null)"
+[ "$(stat -c %a "$T/cron/devconsole-phone")" = 644 ] || fail "phone carrier cron mode"
+sed 's/devconsole//g' "$T/cron/devconsole-phone" | grep -q "axf-console\|console\.amberxai\.com\|console-web" && fail "the phone carrier's cron line names the old console"
+ok "cron: the phone carrier every minute, on the host, asking this console's own container; nothing of the old console in it"
+
+# axHub's token for the MCP door: made once, in the container's env file and in the file axHub reads, root only.
+HT="$(sed -n 's/^AMBERX_MCP_TOKEN=//p' "$E")"
+[ "${#HT}" -ge 32 ] || fail "no axHub token for the MCP door in the env file"
+[ "$(sed -n 's/^AMBERX_MCP_TOKEN=//p' "$T/state/devconsole/axhub.env")" = "$HT" ] && [ "$(stat -c %a "$T/state/devconsole/axhub.env")" = 600 ] || fail "axHub's copy of the token is missing, different or readable by others"
+grep -rq "$HT" "$T/cron" "$T/update.log" 2>/dev/null && fail "the hub token leaked into a cron file or the log"
+ok "axHub's token for the MCP door: made once, in the env file and in axhub.env (0600), nowhere else"
 [ "$(wc -l < "$T/deploys.jsonl")" = 1 ] || fail "deploy log: not one record"
 grep -q '"target":"devconsole","sha":"0123456789abcdef0123456789abcdef01234567".*"who":"install".*"state":"done"' "$T/deploys.jsonl" || fail "deploy-log record"
 ok "deploy-log@1: one record, target devconsole, done"
@@ -239,4 +267,41 @@ inst DEVCONSOLE_FILES_DIR="$FD" DEVCONSOLE_FILES_BACKUPS="$FB" -- || fail "re-ru
 [ "$(sed -n 's/^AMBERX_FILES_SECRET=//p' "$E")" = "$FS" ] || fail "a re-run made a new secret for the file service"
 ok "re-run: the file service's secret is kept"
 
+# The pipeline's driver again: the installs above put its line back, and a sandbox (its own state, its own cron folder) never gets one.
+[ -f "$T/cron/devconsole-pipeline" ] || fail "a later install did not put the pipeline's cron line back"
+mkdir -p "$T/cron-sbx"
+inst AMBERX_SANDBOX=1 DEVCONSOLE_CRON_DIR="$T/cron-sbx" DEVCONSOLE_STATE_DIR="$T/state/sbx" DEVCONSOLE_FILES_DIR="$T/files-sbx" DEVCONSOLE_FILES_BACKUPS="$T/files-sbx-backups" AXF_DEPLOY_LOG="$T/deploys-sbx.jsonl" -- || fail "the install as a sandbox exited non-zero"
+[ -f "$T/cron-sbx/devconsole" ] && [ ! -e "$T/cron-sbx/devconsole-pipeline" ] || fail "a sandbox got the pipeline's driver"
+[ ! -e "$T/cron-sbx/devconsole-phone" ] || fail "a sandbox got the phone carrier"
+grep -q "^AMBERX_MCP_TOKEN=" "$T/state/sbx/env" && fail "a sandbox got a token for axHub's MCP door"
+[ ! -e "$T/state/sbx/axhub.env" ] || fail "a sandbox wrote a token file for axHub"
+[ "$(sed -n 's/^AMBERX_MCP_TOKEN=//p' "$E")" = "$HT" ] || fail "a later install changed axHub's token"
+ok "a sandbox gets no phone carrier and no token for axHub; the live token is the same after every install"
+ok "the pipeline's cron line comes back with an install, and a sandbox never gets it (a sandbox builds nothing)"
+
+# Build Studio's store copy (deploy/build-studio-copy.mjs): its timer comes with an install, only reads, and stays away once the switch was made.
+BC="$T/cron/devconsole-build-studio-copy"
+grep -q "^\*/5 \* \* \* \* root flock -n /run/devconsole-build-studio-copy.lock timeout 900 .*deploy/build-studio-copy.mjs tick --to live >> " "$BC" || fail "the store copy's cron line: $(cat "$BC" 2>/dev/null)"
+[ "$(stat -c %a "$BC")" = 644 ] && [ ! -e "$T/cron-sbx/devconsole-build-studio-copy" ] && [ ! -e "$T/cron-sbx/devconsole-sandbox-build-studio-copy" ] || fail "the store copy's cron line has the wrong mode, or the live installer gave a sandbox one"
+: > "$T/state/devconsole/build-studio-copy.done"
+inst DEVCONSOLE_FILES_DIR="$FD" DEVCONSOLE_FILES_BACKUPS="$FB" -- || fail "the install after the switch exited non-zero"
+[ ! -e "$BC" ] || fail "the store copy's timer was put back after the switch was made"
+rm -f "$T/state/devconsole/build-studio-copy.done"
+ok "the store copy's timer comes with an install (every 5 minutes, one at a time), and is not put back once the switch was made"
+
+# The switch from the old pipeline and back (deploy/devconsole-switch.mjs): its look comes with a live install, never with a sandbox's.
+SW="$T/cron/devconsole-switch"
+grep -q "^\* \* \* \* \* root if \[ -f $T/axf/deploy/devconsole-switch.mjs \]; then flock -n /run/devconsole-switch.lock timeout 7200 .*deploy/devconsole-switch.mjs tick --to live >> .*; else rm -f $SW; fi$" "$SW" || fail "the switch's cron line: $(cat "$SW" 2>/dev/null)"
+[ "$(stat -c %a "$SW")" = 644 ] && [ ! -e "$T/cron-sbx/devconsole-switch" ] && [ ! -e "$T/cron-sbx/devconsole-sandbox-switch" ] || fail "the switch's cron line has the wrong mode, or a sandbox got one"
+grep -qi "token\|secret\|bearer" "$SW" && fail "the switch's cron line names a secret"
+ok "the switch's look comes with a live install (every minute, one at a time), and a sandbox never gets it"
+# The proof build that follows a switch (deploy/devconsole-prove.mjs): its look is in the same file, live only.
+grep -q "^\* \* \* \* \* root if \[ -f $T/axf/deploy/devconsole-prove.mjs \]; then flock -n /run/devconsole-prove.lock timeout 600 .*deploy/devconsole-prove.mjs tick --to live >> .*; fi$" "$SW" \
+  || fail "the proof build's look is not in the switch's cron file"
+ok "the proof build's look comes with a live install (every minute, one at a time)"
+
 echo "✓ install-devconsole dry run: $N checks"
+
+# What the pipeline's cron line runs has to work: the Pipeline plugin's own tests and its host's end-to-end test
+# (deploy/dryrun/devconsole-pipeline.sh). In memory and in a scratch repo; nothing here is changed.
+if [ "${DEVCONSOLE_DRYRUN_PIPELINE:-on}" != off ]; then bash "$DIR/deploy/dryrun/devconsole-pipeline.sh"; fi

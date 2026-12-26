@@ -208,7 +208,8 @@ test('the console starts as it ships: the page and its files, the starter skin, 
   }
   const view = await live.view();
   assert.equal(view.look.skin.id, STARTER_SKIN);
-  assert.deepEqual(view.desktop.tiles.map((t) => t.id), [APP]);
+  // an icon per app, and Build Studio's own (Show on desktop, on in its manifest: Brett, Dec 25 2026)
+  assert.deepEqual(view.desktop.tiles.map((t) => t.id), ['build-studio', APP]);
   assert.deepEqual(view.workspace.windows, []);
   await live.say('open dev console');
   assert.equal((await live.view()).workspace.focused, APP);

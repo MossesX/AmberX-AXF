@@ -39,6 +39,12 @@
  *      … to …" changes it, "archive plan …" moves it to the archive; it is then deleted from the archive (asked
  *      twice), so nothing is left. While the old Build Studio drives, "new plan …" must be refused in plain words
  *      and add nothing; the run never flips the driver
+ *  16. Build Studio's screen: pressing its nav entry shows its own page (page@1) in the app's window: a nav bar with
+ *      Plans, Orchestrator, Testing, Archive and Settings and no row of tabs; Orchestrator drops its pages down; the
+ *      step slots are one badge each in one row and a free one says free; a tap on a badge opens the dialog with every
+ *      slot in a grid, the tapped row open and flashing, and it closes by its own button; Testing has the Fix
+ *      Library; Settings has the way to the plugin's settings page; builds at once is not on the main screen.
+ *      Looking only: nothing saved is changed
  *   and throughout: no sideways scroll, no page error, no failed request, and no screen without a way back. Every
  *   screen the run stands on (an app's window, its nav, its settings, edit mode, the selection matrix, the skin
  *   preview) must show a button that runs `amberx.desktop`: drawn, inside the screen, and on top where a press lands.
@@ -210,9 +216,10 @@ async function pass(browser, base, token, vp, scheme, seen) {
       `content-type "${type}", ${count} app icon(s); the page says: ${(await page.locator('body').innerText().catch(() => '')).slice(0, 160)}`);
     if (!count) { await shot('1-desktop'); return; }
     const before = await shell();
-    const tile = tiles.first();
-    const address = await tile.getAttribute('data-axf-target');
-    const app = before.desktop.tiles.find((t) => t.address === address) ?? before.desktop.tiles[0];
+    // the first app's icon: a plugin's own icon (Show on desktop, e.g. Build Studio) opens a window with no app nav or app settings
+    const kindOf = new Map((before.apps ?? []).map((a) => [a.id, a.kind]));
+    const app = before.desktop.tiles.find((t) => kindOf.get(t.id) !== 'plugin') ?? before.desktop.tiles[0];
+    const tile = page.locator(`#amberx-view [data-axf-target="${app.address}"]`).first();
     const wasOpen = before.workspace.windows.some((w) => w.app === app.id);
     seen.app = app;
     await shot('1-desktop');
@@ -522,6 +529,63 @@ async function pass(browser, base, token, vp, scheme, seen) {
       await shot('13-build-studio');
       check(`[${tag}] Build Studio from the app's nav: its entry is in ${app.label}'s nav, it is pressed and nothing breaks`, inNav && errors.length === before13,
         inNav ? errors.slice(before13, before13 + 3).join(' | ') : `no entry running build-studio.open showed in ${app.label}'s nav`);
+      // 16. Build Studio's screen (page@1): its nav bar with drop-downs, the step slots as badges, the slots dialog,
+      //     Testing with the Fix Library. Looking only: what is pressed opens and closes things on the screen and
+      //     changes nothing that is saved.
+      const bsPage = page.locator('[data-axf-page="build-studio"]').first();
+      const pageShows = inNav && await bsPage.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+      check(`[${tag}] Build Studio's screen: pressing its nav entry shows its own page in ${app.label}'s window (not "still being built")`, pageShows, 'no [data-axf-page="build-studio"] was drawn');
+      if (pageShows) {
+        const before16 = errors.length;
+        const navBar = bsPage.locator('nav[data-axf-nav="build-studio-nav"]');
+        const entries = await navBar.locator('.fx-pagenav__btn').allTextContents();
+        check(`[${tag}] Build Studio's screen: a nav bar with Plans, Orchestrator, Testing, Archive and Settings, and no row of tabs`,
+          ['Plans', 'Orchestrator', 'Testing', 'Archive', 'Settings'].every((w) => entries.some((t) => t.includes(w))) && (await bsPage.locator('[role="tablist"]').count()) === 0, entries.join(' | '));
+        const drop = (id) => navBar.locator(`[data-axf-target$="/toolbar:nav/button:${id}"]`).first();
+        const item = (id) => page.locator(`[data-axf-ctxmenu] [data-axf-target$="/menu:${id}"]`).first();
+        await drop('orchestrator').scrollIntoViewIfNeeded().catch(() => {});
+        await press(drop('orchestrator'));
+        const dropped = await item('builds').waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false);
+        const inMenu = dropped ? await page.locator('[data-axf-ctxmenu] [role^="menuitem"]').allTextContents() : [];
+        check(`[${tag}] Build Studio's screen: Orchestrator drops down Builds, Queue and Step slots, inside the screen`,
+          dropped && ['Builds', 'Queue', 'Step slots'].every((w) => inMenu.some((t) => t.includes(w))) && await page.evaluate(() => { const r = document.querySelector('[data-axf-ctxmenu]')?.getBoundingClientRect(); return !!r && r.left >= 0 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1; }), inMenu.join(' | '));
+        if (dropped) { await press(item('builds')); await page.waitForTimeout(400); }
+        const slots = (await runCommand('build-studio.pipeline.slots', {})).slots ?? {};
+        const badges = bsPage.locator('.fx-statusbadges .fx-statusbadge');
+        const badgeCount = await badges.count();
+        const freeSaid = await badges.evaluateAll((list) => list.filter((b) => !b.hasAttribute('data-fx-anim')).every((b) => /free/.test(b.textContent)));
+        check(`[${tag}] Build Studio's screen: the step slots are one badge each in one row, a free one says free`, badgeCount === slots.total && badgeCount > 0 && freeSaid
+          && await bsPage.locator('.fx-statusbadges').evaluate((n) => new Set([...n.children].map((c) => Math.round(c.getBoundingClientRect().top))).size === 1), `${badgeCount} badge(s) for ${slots.total} slot(s)`);
+        check(`[${tag}] Build Studio's screen: builds at once is not on the main screen`, !(await bsPage.innerText()).match(/builds at once/i) || (await bsPage.locator('input, select').evaluateAll((list) => !list.some((n) => /builds at once/i.test(n.getAttribute('aria-label') ?? '')))));
+        if (badgeCount) {
+          await badges.nth(Math.min(1, badgeCount - 1)).scrollIntoViewIfNeeded().catch(() => {});
+          await press(badges.nth(Math.min(1, badgeCount - 1)));
+          const dialog = page.locator('[data-axf-page-dialog="slots"]').first();
+          const opened = await dialog.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false);
+          const rows = opened ? await dialog.locator('tbody tr[data-axf-row]').count() : 0;
+          const tappedOpen = opened && await dialog.locator('tbody tr[data-axf-row]').nth(Math.min(1, badgeCount - 1)).evaluate((tr) => tr.hasAttribute('data-open') && tr.classList.contains('fx-flash'));
+          await shot('16-build-studio-slots');
+          check(`[${tag}] Build Studio's screen: a tap on a badge opens the dialog with every slot in a grid, the tapped row open and flashing, inside the screen`,
+            opened && rows === slots.total && tappedOpen && await dialog.evaluate((n) => { const r = n.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1 && r.top >= 0 && r.bottom <= window.innerHeight + 1; }), `${rows} row(s); tapped row open and flashing: ${tappedOpen}`);
+          if (opened) { await press(dialog.locator('[data-axf-target$="/button:close"]').first()); await page.waitForTimeout(300); }
+          check(`[${tag}] Build Studio's screen: the dialog closes by its own button`, (await page.locator('[data-axf-page-dialog]').count()) === 0);
+        }
+        await drop('testing').scrollIntoViewIfNeeded().catch(() => {});
+        await press(drop('testing'));
+        const fixes = await item('fixes').waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false);
+        if (fixes) { await press(item('fixes')); await page.waitForTimeout(400); }
+        check(`[${tag}] Build Studio's screen: Testing has the Fix Library in it, and it opens`, fixes && /Fix Library/.test(await bsPage.locator('.fx-pagehead').first().innerText().catch(() => '')));
+        await drop('settings').scrollIntoViewIfNeeded().catch(() => {});
+        await press(drop('settings'));
+        const settingsDrop = await page.locator('[data-axf-ctxmenu] [role^="menuitem"]').allTextContents().catch(() => []);
+        check(`[${tag}] Build Studio's screen: Settings has the way to the plugin's settings page`, settingsDrop.some((t) => /Build Studio settings/.test(t)), settingsDrop.join(' | '));
+        await page.keyboard.press('Escape');
+        await shot('16-build-studio-screen');
+        check(`[${tag}] Build Studio's screen: no sideways scroll, nothing broke, and a way back to the desktop is on screen`, await noSideScroll() && errors.length === before16, errors.slice(before16, before16 + 3).join(' | '));
+        await wayBack("Build Studio's screen");
+        await runCommand('build-studio.dialog.close', {});
+        await runCommand('build-studio.go', { to: 'plans' });
+      }
       await runCommand('amberx.desktop', {});
       await page.reload({ waitUntil: 'networkidle' });
 
@@ -565,6 +629,37 @@ async function pass(browser, base, token, vp, scheme, seen) {
           refusedAdd.ok === false && /old Build Studio is driving/.test(JSON.stringify(refusedAdd)) && !(await titles()).includes(mark), JSON.stringify(refusedAdd).slice(0, 300));
       }
     } else console.log(`[${tag}] this host ships no Build Studio: its step is left out`);
+
+    // 16. Phone Connect, where the host ships it: by voice the way the phone does. Reading only (how it is, which
+    //     notices go to the phone): no test notice is sent, so a run never buzzes his phone.
+    const phoneConnect = (await shell()).commands?.some((c) => c.id === 'phone-connect.status'); // axf-not-plugin:phone-connect (the new console's own plugin)
+    if (phoneConnect) {
+      const how = await say('is my phone getting notices');
+      const kinds = await say('which notices go to my phone');
+      check(`[${tag}] Phone Connect by voice: "is my phone getting notices" and "which notices go to my phone" each answer in plain words`,
+        how.ok && how.command === 'phone-connect.status' && typeof how.state === 'string' && typeof how.said === 'string' && kinds.ok && Array.isArray(kinds.kinds) && kinds.kinds.length >= 5 && typeof kinds.said === 'string', // axf-not-plugin:phone-connect
+        `status: ${JSON.stringify(how).slice(0, 200)}; kinds: ${JSON.stringify(kinds).slice(0, 140)}`);
+    } else console.log(`[${tag}] this host ships no Phone Connect: its step is left out`);
+
+    // 17. the switch from the old pipeline, where the host ships it: by voice, reading only. "How is the switch" says
+    //     who runs the builds and every step of the last switch. The switch itself is Brett's press: a test never asks for it.
+    const switchThere = (await shell()).commands?.some((c) => c.id === 'pipeline.switchover.status'); // axf-not-plugin:pipeline (the new console's own plugin)
+    if (switchThere) {
+      const how = await say('how is the switch');
+      check(`[${tag}] the switch by voice: "how is the switch" says who runs the builds, in plain words, and changes nothing`,
+        how.ok && how.command === 'pipeline.switchover.status' && typeof how.said === 'string' && /runs the builds|drives the builds|switch/i.test(how.said) && typeof how.inCharge?.driverOn === 'boolean', // axf-not-plugin:pipeline
+        JSON.stringify(how).slice(0, 240));
+    } else console.log(`[${tag}] this host ships no pipeline switch: its step is left out`);
+
+    // 18. the proof build, where the host ships it: by voice, reading only. "Is the port proven" says whether a proof
+    //     build has landed and every check of the last one. The proof build itself is a real build: a test never asks for it.
+    const proofThere = (await shell()).commands?.some((c) => c.id === 'pipeline.proof.status'); // axf-not-plugin:pipeline (the new console's own plugin)
+    if (proofThere) {
+      const proven = await say('is the port proven');
+      check(`[${tag}] the proof by voice: "is the port proven" says whether the port is proven, in plain words, and changes nothing`,
+        proven.ok && proven.command === 'pipeline.proof.status' && typeof proven.done === 'boolean' && typeof proven.said === 'string' && /port is (proven|not done)|proof build/i.test(proven.said) && Array.isArray(proven.checks) && proven.checks.length === 7, // axf-not-plugin:pipeline
+        JSON.stringify(proven).slice(0, 240));
+    } else console.log(`[${tag}] this host ships no proof build: its step is left out`);
 
     // 7. by voice: close it, open it, the way the phone does (POST /api/shell/voice), then leave it as it was
     const closed = await say(`close ${app.label}`);

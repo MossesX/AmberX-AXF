@@ -11,6 +11,8 @@
  *
  *   node deploy/rules-brief.mjs swap --brief <file> --out <file> [--name <run>] [--json]
  *   node deploy/rules-brief.mjs show --brief <file>            the block it would put in, nothing written
+ *   node deploy/rules-brief.mjs list [--json]                  the list itself, asked once (the new console's pipeline
+ *                                                              hands it to Build Studio with every ask for builds)
  *
  * One list, with its version. The block names the version, and its last line asks the run to repeat it in its
  * result ("Rules version: …"), so every step's report says which rules it had.
@@ -37,7 +39,9 @@
  * A brief with no rules part gets one only when it is a pipeline run (name pv1-…, or AXF_RULES_BRIEF=always); any
  * other headless session is left as it is and the door is not asked. AXF_RULES_BRIEF=off switches the swap off.
  *
- * When Build Studio moves to the new console it reads the store directly and this file is removed.
+ * The new console's pipeline (apps/devconsole/plugins/pipeline) hands Build Studio the same list (`list`), and Build
+ * Studio writes it into each brief; the swap at launch stays, so a run always starts under the list in force when it
+ * starts, with its version. When the old console's pipeline is gone, the parts about the old Rules tab can go.
  *
  * Exit: 0 swapped (or nothing to do), 2 bad arguments, 75 gave up waiting. Holds no credential and reads no table.
  */
@@ -265,8 +269,18 @@ export async function main(argv = process.argv.slice(2), env = process.env, io =
   const cmd = argv[0];
   const briefFile = arg(argv, 'brief'); const outFile = arg(argv, 'out'); const name = arg(argv, 'name');
   const json = argv.includes('--json');
+  if (cmd === 'list') {
+    // the list as the new console's pipeline hands it to Build Studio (PIPELINE.md: `rules` on pipeline.next / .running):
+    // asked once, never waited on. `unreachable` hands in nothing; the run's brief then gets its rules at launch (swap).
+    const a = await askDoor({ ...io.door, env });
+    const rules = (a.slice?.rules || []).filter((r) => r.state === 'on' || r.state === 'watch').map((r) => ({ id: r.id, title: r.title, text: r.text, why: r.why || '', appliesTo: r.appliesTo, state: r.state }));
+    const got = { frame: FRAME, ok: a.state !== 'unreachable', state: a.state, source: a.slice?.source || '', version: a.slice?.version || '', reason: a.reason || '', rules };
+    out(json ? JSON.stringify(got) : a.state === 'unreachable' ? `# rules: not read: ${a.reason}`
+      : [`# rules: ${rules.length} from ${a.state === 'store' ? 'the Rules plugin' : "the framework's shipped defaults"}, version ${got.version}`, ...rules.map((r, i) => `${i + 1}. ${r.title}${r.state === 'watch' ? ' (watched)' : ''}`)].join('\n'));
+    return 0;
+  }
   if (!['swap', 'show'].includes(cmd) || !briefFile || (cmd === 'swap' && !outFile)) {
-    say('usage: node deploy/rules-brief.mjs swap --brief <file> --out <file> [--name <run>] [--json] | show --brief <file>');
+    say('usage: node deploy/rules-brief.mjs swap --brief <file> --out <file> [--name <run>] [--json] | show --brief <file> | list [--json]');
     return 2;
   }
   let brief;

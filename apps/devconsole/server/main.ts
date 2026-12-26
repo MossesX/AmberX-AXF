@@ -7,6 +7,8 @@
  *   PORT (7310), AMBERX_SHA (the commit the image was started from; shown by /api/health)
  *   AMBERX_FILES_URL, AMBERX_FILES_SECRET   the file service on the internal network and the secret shared with it
  *                         (amberx-files@1). Without them the shell runs with no file store: files answer `not_available`.
+ *   AMBERX_MCP_TOKEN      axHub's token for the MCP door at /mcp (amberx-mcp@1, hub-service.ts). Made by the installer,
+ *                         kept by axHub. Without it (the sandbox) the door answers "not connected".
  *   AMBERX_DOMAIN, AMBERX_SANDBOX=1   the host name it serves, and whether it is the sandbox (sandbox.amberxai.com, run
  *                         off a test copy of the repo by deploy/install-sandbox.sh); `amberx.host` says both
  *
@@ -35,6 +37,7 @@ import rulesDoc from '../../../framework/schemas/framework-rules.json';
 import { LANDED_DIR, loadHostFiles } from './files';
 import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, hostCommands, hostInfo, type HostRequest } from './host';
 import { pluginSource, standaloneFolders } from './plugins';
+import { HUB_SERVICE, createHubService, offeredOwners } from './hub-service';
 import { pageErrorCommands } from '../page-errors.mjs';
 
 const env = (name: string): string | undefined => process.env[name];
@@ -183,7 +186,13 @@ async function main() {
   for (const a of apps.apps()) {
     try { if ((await edit.settle(a.id)).dropped) log(`${a.id}: its tweaks are live; this console's own copy of them is dropped`); } catch (e) { log(`${a.id}: its live tweaks could not be tidied yet: ${(e as Error).message}`); }
   }
-  const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets });
+  // axHub's way in (amberx-mcp@1): the plugins that say what their commands do are offered to the hub as MCP tools
+  // at /mcp, behind the hub's own token. The sandbox gets no token, so nothing of it is offered.
+  const mcp = createHubService({ shell, version: info.sha || '0' });
+  log((env(HOST_ENV.mcpToken) ?? '').trim()
+    ? `axHub service "${HUB_SERVICE}": ${mcp.tools().length} tools offered (${offeredOwners(shell).join(', ') || 'no plugin offers itself'})`
+    : 'no axHub token for the MCP door: this console is not offered to axHub as a service');
+  const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets, mcp });
 
   const server = createServer((req, res) => {
     // a file's bytes never go through the shell: straight to the file service and back, as streams

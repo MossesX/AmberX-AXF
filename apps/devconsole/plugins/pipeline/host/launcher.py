@@ -1,0 +1,347 @@
+"""The pipeline's step launcher (brought over from Pipeline v1): the plan, the launch, the end of a run and the finish report.
+
+`launch_plan(item, step_id)` says exactly what running one step does; `start_step` runs exactly that and nothing more:
+
+- one **worktree per build**: `<data>/worktrees/<build id>`, branch `claude/pv1-<build id>`, made off `origin/main`
+  (`prepare`, only when the worktree is not there yet);
+- the step's **brief** (Build Studio's one brief template: rules, step, its files, Done means) is the prompt, written to
+  `<data>/briefs/<build id>-<step id>.md`, and nothing else is handed over;
+- headless Claude through `deploy/claude-headless.sh` (a worker login, never an API key) with `--model` = the step's
+  model, else the build's, else the policy default, and **only** a model the policy allows (Opus or Fable, read from
+  `framework/schemas/model-policy.json`): anything else is refused, never coerced down. A step with no brief is
+  refused too (the brief is all the run is given). `run_step` reports either refusal as the step **failed** (nothing
+  started, no try used), so the build fails with the reason instead of holding the line.
+
+`finish_step(item, step_id, worktree, since)` is the step's report (`steps: [{id, status, result, files}]`) worked out
+from the worktree's git diff since `since` (the commit the step started from) plus untracked files. The check: a step
+with a files list may touch only those files (and its group siblings' files, since side-by-side steps share the
+worktree); anything else turns the step **failed**, naming the files. A step with no files list runs alone and may
+touch anything. `ok=False` (the run itself failed) is failed whatever the diff says.
+
+`start_step(plan)` runs the plan: `prepare` (once per build), the brief file, the step's start commit kept as a git ref in
+the worktree (`refs/pv1/<step id>`, so git is the record, no data file), then the headless launcher, detached (it starts
+its own tmux session and returns). `run_end(name, after)` reads the launcher's own `session-end` line
+(`$AXF_HEADLESS_DIR/events.jsonl`) for the step's session, so a finished run is found by a call, never by a timer.
+`AXF_PIPELINE_HEADLESS` points the launch at another script (tests use a stub; never a way round the model check).
+
+What a headless step run is given besides `--model` (CLAUDE_ARGS, the same as the console's hand builds): permission mode
+`acceptEdits` with the plain file and shell tools, and `--settings {"disableAllHooks":true}` so the SessionStart sync
+hook (claude-sync) does not pour the hub's `_claude/` files into the build's worktree (they would count as touched
+files and fail the step). The launcher's own files (`pv1-*.log`, `pv1-*.jsonl`, the watch-live log) are kept out of
+git through the repo's `info/exclude` (`exclude_own_files`), so a step's diff and the PR's commit never carry them.
+A run name is at most 48 characters: the launcher's session-end line carries the name cut to 48.
+`host_ready()` says why this process can't run the pipeline's hands (no `gh`, no launcher script): the console
+container answers plans and reports, the driver on the VPS host (drive.py) does the git, gh and headless work.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+from typing import Any
+
+REPO = Path(__file__).resolve().parents[5]
+ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
+SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
+BASE = "origin/main"
+NAME_MAX = 48
+CLAUDE_ARGS = ["--permission-mode", "acceptEdits", "--allowedTools", "Bash", "Edit", "Write", "MultiEdit", "Read", "Grep", "Glob",
+               "--settings", '{"disableAllHooks":true}']
+OWN_FILES = ["/pv1-*.log", "/pv1-*.jsonl", "/.axf-watch-live.log"]
+
+
+def root() -> Path:
+    return Path(os.environ.get("AXF_PIPELINE_REPO") or os.environ.get("AXF_ROOT") or REPO)
+
+
+DATA_DIR = "/root/axf-builds/pv1"   # the same place Pipeline v1 worked in: a build in progress carries on across the switch
+
+
+def data_dir() -> Path:
+    """Where the worktrees and briefs are, on the host (AXF_PIPELINE_V1_DIR, else DATA_DIR). Build workspace only:
+    nothing the console keeps is here."""
+    return Path(os.environ.get("AXF_PIPELINE_V1_DIR") or DATA_DIR)
+
+
+def policy() -> dict[str, Any]:
+    """model-policy@1 (a contract file, read only): allowed models, the default and their ids."""
+    return json.loads((REPO / "framework/schemas/model-policy.json").read_text())
+
+
+def pick_model(step: dict[str, Any], item: dict[str, Any]) -> tuple[str, str]:
+    """(model, claude model id). Raises ValueError for a model the policy does not allow."""
+    pol = policy()
+    m = (step.get("model") or item.get("model") or pol["default"]).strip().lower()
+    # Build Studio hands every step over with its own model (model assignment); a build whose own model is not
+    # allowed is still refused, whatever its steps say
+    for x in (m, (item.get("model") or "").strip().lower()):
+        if x and x not in pol["allowed"]:
+            raise ValueError(f"model {x!r} is not allowed (Opus or Fable only: {', '.join(pol['allowed'])})")
+    return m, pol["ids"][m]
+
+
+def _ids(item: dict[str, Any], step_id: str) -> tuple[str, dict[str, Any]]:
+    bid = str(item.get("id") or "")
+    if not ID_RE.match(bid) or not ID_RE.match(step_id or ""):
+        raise ValueError("a build id and a step id (letters, digits, . _ -) are required")
+    step = next((s for s in item.get("steps") or [] if s.get("id") == step_id), None)
+    if step is None:
+        raise ValueError(f"{bid} has no step {step_id}")
+    return bid, step
+
+
+def headless() -> Path:
+    return Path(os.environ.get("AXF_PIPELINE_HEADLESS") or root() / "deploy/claude-headless.sh")
+
+
+def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
+    """What running one step would do: {build, step, model, modelId, branch, worktree, base, briefFile, brief, name,
+    prepare: [argv…], argv, cwd}. Pure apart from reading the policy and whether the worktree exists."""
+    bid, step = _ids(item, step_id)
+    model, model_id = pick_model(step, item)
+    if not str(step.get("brief") or "").strip():
+        raise ValueError(f"step {step.get('title') or step_id} has no brief: there is nothing to hand the run "
+                         "(Build Studio writes every step's brief when it hands the build over)")
+    r, d = root(), data_dir()
+    wt = d / "worktrees" / bid
+    branch = f"claude/pv1-{bid}"
+    brief_file = d / "briefs" / f"{bid}-{step_id}.md"
+    name = f"pv1-{bid}-{step_id}"[:NAME_MAX]
+    prepare = [] if wt.exists() else [["git", "-C", str(r), "fetch", "-q", "origin", "main"],
+                                      ["git", "-C", str(r), "worktree", "add", "-b", branch, str(wt), BASE]]
+    argv = ["bash", str(headless()), "--name", name, "--brief", str(brief_file), "--log", f"{name}.log",
+            "--", "--model", model_id, *CLAUDE_ARGS]
+    return {"build": bid, "step": step_id, "model": model, "modelId": model_id, "branch": branch, "worktree": str(wt),
+            "base": BASE, "briefFile": str(brief_file), "brief": with_fence(step), "name": name,
+            "prepare": prepare, "argv": argv, "cwd": str(wt)}
+
+
+FENCE = ("The file list above is a hard fence. When this run ends the pipeline reads everything that changed in the "
+         "worktree, and the step fails if a file outside the list was changed, added or deleted. Files that changed only "
+         "because you merged another branch in (main, for one) are not counted against the list.")
+
+
+def with_fence(step: dict[str, Any]) -> str:
+    """A step's brief as the run is given it: Build Studio's brief, and for a step whose list is the plan's own (not
+    the splitter's guess) the line that says the list is a hard fence and what a merge does to it."""
+    brief = str(step.get("brief") or "")
+    if not brief.strip() or not step.get("files") or step.get("filesFrom") == "splitter" or FENCE in brief:
+        return brief
+    return brief.rstrip() + "\n\n" + FENCE + "\n"
+
+
+def _git(wt: Path, *args: str) -> list[str]:
+    out = subprocess.run(["git", "-C", str(wt), *args], capture_output=True, text=True, timeout=60)
+    if out.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args[:2])} failed: {out.stderr.strip()[:200]}")
+    return [x for x in out.stdout.splitlines() if x.strip()]
+
+
+def changed_files(wt: Path, since: str) -> list[str]:
+    """Files changed in the worktree since `since` (committed or not) plus untracked ones, sorted."""
+    if not SHA_RE.match(since or ""):
+        raise ValueError("since must be a commit sha")
+    return sorted(set(_git(wt, "diff", "--name-only", since)) | set(_git(wt, "ls-files", "--others", "--exclude-standard")))
+
+
+def own_changes(wt: Path, since: str, bid: str = "") -> set[str] | None:
+    """The files the step itself changed since `since`: what is not committed yet, what is untracked, and what the
+    commits made here changed. A commit that some other branch already holds (main, any branch on origin or in the
+    repo but the build's own) came in by a merge or a pull: it is not the step's work. A merge commit made here counts
+    only for the files it differs in from every parent (a conflict it resolved, an edit made in the merge). None when
+    git cannot tell (the caller then counts every changed file, as before)."""
+    try:
+        own = set(_git(wt, "diff", "--name-only", "HEAD")) | set(_git(wt, "ls-files", "--others", "--exclude-standard"))
+        b = f"claude/pv1-{bid}"   # the build's own branch and its fix branches hold the build's own work
+        mine = ([f"--exclude={b}", f"--exclude={b}-fix*", "--branches", f"--exclude=*/{b}", f"--exclude=*/{b}-fix*", "--remotes"]
+                if bid else ["--branches", "--remotes"])
+        for c in _git(wt, "rev-list", f"{since}..HEAD", "--not", *mine):
+            own |= set(_git(wt, "diff-tree", "--no-commit-id", "--name-only", "-r", "--cc", c))
+        return own
+    except RuntimeError:
+        return None
+
+
+def merged_only(wt: Path, since: str, changed: list[str], bid: str = "") -> list[str]:
+    """The changed files that came only from a merged branch (never the step's own work)."""
+    own = own_changes(wt, since, bid)
+    return [] if own is None else [f for f in changed if f not in own]
+
+
+def finish_step(item: dict[str, Any], step_id: str, worktree: str | Path, since: str, ok: bool = True,
+                result: str = "", siblings: list[str] | None = None) -> dict[str, Any]:
+    """The report for one finished step: {id, steps: [{id, status: done|failed, result, files}]} plus `outside`
+    (files it had no right to touch). `siblings` = the other step ids of its group (their files are not its fault)."""
+    bid, step = _ids(item, step_id)
+    everything = changed_files(Path(worktree), since)
+    merged = set(merged_only(Path(worktree), since, everything, bid))   # a merged branch's files are not the step's doing
+    changed = [f for f in everything if f not in merged]
+    own = list(step.get("files") or [])
+    beyond: list[str] = []
+    if own:
+        allowed = list(own)
+        for s in item.get("steps") or []:
+            if s.get("id") in (siblings or []):
+                allowed += list(s.get("files") or [])
+        outside = [f for f in changed if not _within(f, allowed)]
+        files = [f for f in changed if _within(f, own)]
+        if step.get("filesFrom") == "splitter":   # the splitter's guess, not the plan's list: more is allowed, and said
+            beyond, outside = outside, []
+            files += beyond
+    else:
+        outside, files = [], changed
+    if not ok:
+        status, res = "failed", result or "the run failed"
+    elif outside:
+        status, res = "failed", f"touched files outside its list: {', '.join(outside[:10])}" + (" …" if len(outside) > 10 else "")
+    else:
+        status, res = "done", result or (f"changed {len(files)} file{'' if len(files) == 1 else 's'}" if files else "changed nothing")
+        if beyond:
+            res += f" (also worked beyond the splitter's guess: {', '.join(beyond[:5])}" + (" …)" if len(beyond) > 5 else ")")
+        if merged:
+            res += f" ({len(merged)} more file{'' if len(merged) == 1 else 's'} came in with a merged branch and {'is' if len(merged) == 1 else 'are'} not counted)"
+    return {"id": bid, "steps": [{"id": step_id, "status": status, "result": res[:500], "files": files}], "outside": outside,
+            "merged": sorted(merged)}
+
+
+def _within(f: str, listed: list[str]) -> bool:
+    """A changed file is on a step's list: listed itself, or inside a listed folder (ending in '/')."""
+    return any(f == x or (x.endswith("/") and f.startswith(x)) for x in listed)
+
+
+def start_ref(step_id: str) -> str:
+    return f"refs/pv1/{step_id}"
+
+
+def start_step(plan: dict[str, Any]) -> dict[str, Any]:
+    """Run a launch plan: prepare the worktree (once), write the brief, keep the start commit as refs/pv1/<step>, start
+    the headless launcher detached. Returns {since, name, pid}. Raises RuntimeError when a part fails (nothing started)."""
+    for argv in plan["prepare"]:
+        out = subprocess.run(argv, capture_output=True, text=True, timeout=120)
+        if out.returncode != 0:
+            raise RuntimeError(f"{' '.join(argv[3:5])} failed: {out.stderr.strip()[:200]}")
+    wt = Path(plan["worktree"])
+    exclude_own_files(wt)
+    since = plan.get("since") or _git(wt, "rev-parse", "HEAD")[0]  # a re-run (host/jam.py) keeps the first try's start
+    _git(wt, "update-ref", plan.get("ref") or start_ref(plan["step"]), since)
+    brief = Path(plan["briefFile"])
+    brief.parent.mkdir(parents=True, exist_ok=True)
+    brief.write_text(plan["brief"])
+    # A run of this very name may have ended before (the step was stopped and sent again, or tried before): its end
+    # line must never be taken for this run's. Ends are read from the brief's time on, with a second of slack (an
+    # end line carries whole seconds), so the brief's time is moved past the old end.
+    old = run_end(plan["name"], 0)
+    if old is not None:
+        import time
+        t = max(time.time(), _at(old.get("at")) + 1.001)
+        os.utime(brief, (t, t))
+    proc = subprocess.Popen(plan["argv"], cwd=wt, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL, start_new_session=True)
+    return {"since": since, "name": plan["name"], "pid": proc.pid}
+
+
+def _at(iso: Any) -> float:
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(str(iso or "").replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def exclude_own_files(wt: Path) -> None:
+    """Keep the launcher's own files (OWN_FILES) out of git for every worktree of the repo (its common info/exclude)."""
+    common = Path(_git(wt, "rev-parse", "--git-common-dir")[0])
+    f = (common if common.is_absolute() else wt / common) / "info" / "exclude"
+    have = f.read_text().splitlines() if f.is_file() else []
+    missing = [x for x in OWN_FILES if x not in have]
+    if missing:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("\n".join([*have, "# pipeline: the headless launcher's own files", *missing]) + "\n")
+
+
+def host_ready() -> str:
+    """'' when this process can do the pipeline's hands (gh and the headless launcher are here), else why not."""
+    import shutil
+    from . import prci
+    if not shutil.which(prci.gh()):
+        return "gh is not installed here: the pipeline's driver runs on the VPS host (drive.py)"
+    if not headless().is_file():
+        return f"the headless launcher {headless()} is not here: the driver on the VPS host runs this"
+    return ""
+
+
+def cleanup(bid: str) -> list[str]:
+    """After a build landed: remove its worktree and its fix worktrees (git worktree remove --force) and their local
+    branches. Returns what was removed. Never touches anything that isn't this build's."""
+    if not ID_RE.match(bid or ""):
+        raise ValueError("a build id is required")
+    r, out = root(), []
+    wts = data_dir() / "worktrees"
+    for wt in sorted([wts / bid, *wts.glob(f"{bid}-fix*")]):
+        if wt.is_dir():
+            try:
+                _git(r, "worktree", "remove", "--force", str(wt))
+                out.append(str(wt))
+            except RuntimeError:
+                pass
+    for br in _git(r, "branch", "--list", f"claude/pv1-{bid}", f"claude/pv1-{bid}-fix*", "--format=%(refname:short)"):
+        try:
+            _git(r, "branch", "-D", br)
+            out.append(br)
+        except RuntimeError:
+            pass
+    return out
+
+
+def leftovers(bid: str) -> list[str]:
+    """What a build still has on this host after cleanup: its worktrees, local branches and brief files ([] = none)."""
+    if not ID_RE.match(bid or ""):
+        raise ValueError("a build id is required")
+    d, wts = data_dir(), data_dir() / "worktrees"
+    left = [str(w) for w in sorted([wts / bid, *wts.glob(f"{bid}-fix*")]) if w.exists()]
+    left += _git(root(), "branch", "--list", f"claude/pv1-{bid}", f"claude/pv1-{bid}-fix*", "--format=%(refname:short)")
+    return left + [str(f) for f in sorted((d / "briefs").glob(f"{bid}-*.md"))]
+
+
+def remove_briefs(bid: str) -> list[str]:
+    """Remove a build's brief files (<data>/briefs/<build id>-<step>.md, its jam-fix and fix-run briefs too)."""
+    if not ID_RE.match(bid or ""):
+        raise ValueError("a build id is required")
+    out = []
+    for f in sorted((data_dir() / "briefs").glob(f"{bid}-*.md")):
+        try:
+            f.unlink()
+            out.append(str(f))
+        except OSError:
+            pass
+    return out
+
+
+def started(worktree: Path, step_id: str, ref: str = "") -> str:
+    """The commit a step started from (its refs/pv1/<step> ref, or the ref named), or '' when it was never started here."""
+    try:
+        return _git(worktree, "rev-parse", "--verify", "-q", ref or start_ref(step_id))[0]
+    except (RuntimeError, IndexError):
+        return ""
+
+
+def run_end(name: str, after: float) -> dict[str, Any] | None:
+    """The launcher's last session-end line for this run name at or after `after` (epoch seconds), else None."""
+    from datetime import datetime
+    f = Path(os.environ.get("AXF_HEADLESS_DIR") or "/var/tmp/axf-headless") / "events.jsonl"
+    if not f.is_file():
+        return None
+    end = None
+    for line in f.read_text(errors="replace").splitlines()[-5000:]:
+        try:
+            e = json.loads(line)
+            if not isinstance(e, dict):
+                continue
+            at = datetime.fromisoformat(str(e.get("at", "")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        if e.get("event") == "session-end" and e.get("name") == name and at >= after - 1:
+            end = e
+    return end

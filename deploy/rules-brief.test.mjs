@@ -247,6 +247,17 @@ try {
   check('the store away past the cap: exit 75, no brief written, one alert sent', rc4 === 75 && !existsSync(join(tmp, 'never.md')) && alerts.length === 1 && JSON.parse(alerts[0]).key === 'pipeline-v1:stuck:rules:pv1-x');
   check('bad arguments are refused', (await main(['swap', '--brief', briefFile], {}, { out: () => {}, say: () => {} })) === 2);
 
+  // `list`: the rules as the new console's pipeline hands them to Build Studio, asked once and never waited on
+  const listed = async (mode) => { door.mode = mode; door.hits = 0; const got = []; const rc = await main(['list', '--json'], { AXF_RULES_URL: doorUrl }, { out: (l) => got.push(l), say: () => {} }); return { rc, hits: door.hits, ...JSON.parse(got[0]) }; };
+  const ls = await listed('store');
+  check('list: the store\'s rules that are on or watched, with the version, in order', ls.rc === 0 && ls.state === 'store' && ls.version === door.slice.version && ls.rules.length === door.slice.rules.filter((r) => r.state !== 'off').length
+    && ls.rules.every((r) => r.id && r.title && typeof r.text === 'string' && Array.isArray(r.appliesTo) && ['on', 'watch'].includes(r.state)) && !ls.rules.some((r) => r.state === 'off'), JSON.stringify(ls).slice(0, 300));
+  const ld = await listed('down');
+  check('list: a store that does not answer says so at once, with no rules and no wait', ld.rc === 0 && ld.ok === false && ld.state === 'unreachable' && ld.rules.length === 0 && ld.hits === 1, JSON.stringify(ld).slice(0, 300));
+  const lg = await listed('gone');
+  check('list: no store on that host hands in the framework\'s shipped defaults', lg.rc === 0 && lg.state === 'defaults' && lg.rules.length > 0 && lg.version.startsWith('d'), JSON.stringify(lg).slice(0, 200));
+  door.mode = 'store'; door.hits = 0;
+
   // the launcher itself, with a stand-in claude that keeps what it was handed
   const home = join(tmp, 'home'); const bin = join(home, '.local/bin'); const work = join(tmp, 'work'); const hdir = join(tmp, 'headless');
   mkdirSync(bin, { recursive: true }); mkdirSync(work, { recursive: true });

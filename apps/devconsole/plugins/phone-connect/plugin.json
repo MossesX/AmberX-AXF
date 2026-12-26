@@ -1,0 +1,48 @@
+{
+  "$axf": "amberx-plugin@1",
+  "id": "phone-connect",
+  "label": "Phone Connect",
+  "version": "1.0.0",
+  "description": "What the console tells the phone: a build that waits for your answer, a step over its time cap, a stuck step, a failure, a landing. Each is kept as a row, sent to the paired phone through axHub's phone service, and shown here with whether it got there.",
+  "icon": "bell",
+  "commands": [
+    { "id": "screen", "label": "The Phone Connect page", "effect": "host", "phrases": ["phone connect page", "draw the phone connect page"], "group": "Phone" },
+    { "id": "open", "label": "Show Phone Connect", "effect": "read", "phrases": ["phone connect", "open phone connect", "show phone connect", "phone notices"], "group": "Phone" },
+    { "id": "status", "label": "Is my phone getting notices", "effect": "read", "phrases": ["is my phone getting notices", "is my phone connected", "how is phone connect", "phone connect status"], "group": "Phone" },
+    { "id": "notices", "label": "What was sent to my phone", "effect": "read", "takes": "{ state?: queued | sending | sent | failed, kind?, limit? }", "phrases": ["what was sent to my phone", "show the phone notices", "what did you tell my phone"], "group": "Notices" },
+    { "id": "test", "label": "Send a test notice to my phone", "effect": "change", "phrases": ["send a test notice to my phone", "test my phone", "test phone connect"], "group": "Notices" },
+    { "id": "tell", "label": "Tell my phone", "effect": "change", "takes": "{ title, body?, url?, kind?: note | approval | overtime | stuck | failed | landed, key?: the same key is sent once }", "phrases": ["tell my phone *", "send my phone *"], "group": "Notices" },
+    { "id": "retry", "label": "Send the notices that did not get through again", "effect": "change", "takes": "{ id? } (none: every one that was not sent)", "phrases": ["send the failed notices again", "retry the phone notices", "try my phone again"], "group": "Notices" },
+    { "id": "clear", "label": "Clear the list of notices", "effect": "change", "phrases": ["clear the phone notices", "clear the list of phone notices"], "group": "Notices" },
+    { "id": "kinds", "label": "Which notices go to my phone", "effect": "read", "phrases": ["which notices go to my phone", "what goes to my phone", "phone notice kinds"], "group": "Kinds" },
+    { "id": "kind.on", "label": "Send a kind of notice to my phone", "effect": "change", "takes": "{ kind: approval | overtime | stuck | failed | landed | note }", "phrases": ["send * notices to my phone", "turn on * notices"], "group": "Kinds" },
+    { "id": "kind.off", "label": "Stop sending a kind of notice to my phone", "effect": "change", "takes": "{ kind: approval | overtime | stuck | failed | landed | note }", "phrases": ["stop sending * notices to my phone", "turn off * notices"], "group": "Kinds" },
+    { "id": "on", "label": "Switch the phone notices on", "effect": "change", "phrases": ["switch the phone notices on", "turn the phone notices on"], "group": "Phone" },
+    { "id": "off", "label": "Switch the phone notices off", "effect": "change", "phrases": ["switch the phone notices off", "turn the phone notices off", "stop telling my phone"], "group": "Phone" },
+    { "id": "help", "label": "What Phone Connect does here", "effect": "read", "phrases": ["phone connect help", "what is phone connect", "how do phone notices work"], "group": "Phone" },
+    { "id": "outbox", "label": "Hand the waiting notices to the carrier", "effect": "host", "phrases": ["hand the phone notices to the carrier"], "group": "Host" },
+    { "id": "sent", "label": "Record what the carrier sent", "effect": "host", "phrases": ["record what the phone carrier sent"], "group": "Host" }
+  ],
+  "settings": [
+    { "key": "on", "label": "Send notices to my phone", "type": "boolean", "default": true, "level": "simple", "section": "Phone", "hint": "Off: nothing is sent and nothing is kept to send later." },
+    { "key": "approval", "label": "Approvals", "type": "boolean", "default": true, "level": "basic", "section": "What is sent", "hint": "A build is in the sandbox and waits for your answer." },
+    { "key": "overtime", "label": "Steps over their time cap", "type": "boolean", "default": true, "level": "basic", "section": "What is sent", "hint": "A step has run past its time cap and asks whether to keep going." },
+    { "key": "stuck", "label": "Stuck steps and builds", "type": "boolean", "default": true, "level": "basic", "section": "What is sent", "hint": "A step was stopped because it was stuck in a loop, or a build cannot move." },
+    { "key": "failed", "label": "Failures", "type": "boolean", "default": true, "level": "basic", "section": "What is sent", "hint": "A build failed or was given up on." },
+    { "key": "landed", "label": "Landings", "type": "boolean", "default": true, "level": "basic", "section": "What is sent", "hint": "A build landed on main." },
+    { "key": "note", "label": "Notes from Claude and other plugins", "type": "boolean", "default": true, "level": "basic", "section": "What is sent", "hint": "A line Claude or another plugin asked to send." },
+    { "key": "tries", "label": "Tries before a notice is given up on", "type": "number", "default": 5, "min": 1, "max": 20, "level": "developer", "section": "Sending", "hint": "The carrier tries again every 15 seconds. A notice that still has not gone after this many tries shows as not sent." },
+    { "key": "keep", "label": "Notices kept in the list", "type": "number", "default": 100, "min": 10, "max": 500, "level": "administrator", "section": "Sending", "hint": "Older ones that were sent are dropped. One that is still waiting is never dropped." }
+  ],
+  "tables": [
+    { "id": "notices", "label": "Notices for the phone" },
+    { "id": "state", "label": "The carrier's last check-in and what was already told" }
+  ],
+  "events": [
+    { "id": "notice.queued", "label": "A notice is waiting to go to the phone" },
+    { "id": "notice.sent", "label": "A notice reached the phone" },
+    { "id": "notice.failed", "label": "A notice could not be sent to the phone" },
+    { "id": "switched", "label": "The phone notices were switched on or off" }
+  ],
+  "builtWith": { "model": "claude-fable-5-2", "builtAt": "2026-12-26" }
+}

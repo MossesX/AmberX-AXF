@@ -19,15 +19,25 @@
  *   - a write cut off half way leaves a plan in the live list and the archive at once, or loses one
  *   - a number Brett sets is saved outside its range, or a change of one is not recorded
  *   - uninstalling the plugin leaves a row or a setting behind
+ *   - a row of any table is not an object, uses the field kept for its owner's user id, or a store made for an owner
+ *     does not write that id on every row and take it off as it reads
+ *   - the copy from the old Build Studio (`importer.ts`, `relay.ts`), through a door that takes 64 KB a message as
+ *     the console's does, loses a plan, step, archived row, test run, the undo list or the fix library, brings one
+ *     twice, sends what did not change, takes a short list from the data service, or writes anything to the old side
  */
 import { AMBERX_SQL, createAmberxDb } from '../../../../framework/core/amberx-db';
 import { standInData, standInWalls } from '../../../../framework/core/amberx-db-standin';
 import { createAmberxShell } from '../../../../framework/core/amberx-shell';
+import { createAppRegistry } from '../../../../framework/core/amberx-apps';
 import { createPluginLoader, type PluginFolder, type PluginManifest } from '../../../../framework/core/amberx-plugin-loader';
 import type { PluginContext, PluginTable } from '../../../../framework/core/amberx-plugin-contract';
+import { MAX_BODY_BYTES, wallVerify } from '../../server/host';
 import { CONTRACT } from './contract';
+import * as plugin from './index';
 import { ARCHIVE_SCHEMA } from './model';
-import { KNOBS, SETTINGS, TABLES, knobRead, knobValue, partRow, rowKey, type Row } from './rows';
+import { fixId } from './importer';
+import * as Relay from './relay';
+import { KNOBS, OWNER_FIELD, SETTINGS, TABLES, knobRead, knobValue, mark as textMark, partRow, rowKey, sumOf, type Row } from './rows';
 import { StoreError, createStore, type StoreContext } from './store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -316,6 +326,290 @@ async function main() {
   await store.setKnob('buildsAtOnce', 2, 'amber', 'back to normal');
   const log = await fresh().knobLog();
   check('back on its default a number has no row; every change is recorded (who, when, from, to, why)', same(await settingsNow(), { stepSlots: 8 }) && same(log.map((c) => [c.key, c.from, c.to, c.by, c.why]), [['buildsAtOnce', 2, 3, 'brett', 'more room today'], ['stepSlots', 12, 8, 'brett', ''], ['buildsAtOnce', 3, 2, 'amber', 'back to normal']]) && log.every((c) => !!c.at), JSON.stringify(log));
+
+  /* ---------------------------------------------------------------- whose row it is: every row has room for its owner's user id */
+
+  {
+    const everyRow = async (): Promise<Array<[string, unknown]>> => {
+      const out: Array<[string, unknown]> = [];
+      for (const t of TABLES) for (const r of await real.table(t.id).rows()) out.push([`${t.id}/${r}`, await real.table(t.id).get(r)]);
+      return out;
+    };
+    const rowsWritten = await everyRow();
+    const notObjects = rowsWritten.filter(([, d]) => !d || typeof d !== 'object' || Array.isArray(d)).map(([k]) => k);
+    const taken = rowsWritten.filter(([, d]) => d && typeof d === 'object' && OWNER_FIELD in (d as Row)).map(([k]) => k);
+    check('every row of every table is an object, and none uses the field kept for its owner', rowsWritten.length > 15 && TABLES.every((t) => rowsWritten.some(([k]) => k.startsWith(`${t.id}/`))) && notObjects.length === 0 && taken.length === 0, JSON.stringify({ notObjects, taken }));
+
+    // a store made for an owner, on tables of its own (in memory: what it is handed is all it may use)
+    const mem = new Map<string, Map<string, unknown>>();
+    const puts: string[] = [];
+    const memCtx: StoreContext = {
+      settings: real.settings,
+      table: (id: string): PluginTable => {
+        const rows = mem.get(id) ?? mem.set(id, new Map()).get(id)!;
+        return {
+          get: async (r) => (rows.has(r) ? JSON.parse(JSON.stringify(rows.get(r))) : null), rows: async () => [...rows.keys()],
+          put: async (r, d) => { puts.push(`${id}/${r}:${String((d as Row | null)?.[OWNER_FIELD] ?? '')}`); rows.set(r, JSON.parse(JSON.stringify(d))); },
+          delete: async (r) => { rows.delete(r); },
+        };
+      },
+    };
+    const mine = () => createStore(memCtx, { now, normalize: (d) => d, owner: 'u-brett' });
+    await mine().change((doc) => { doc.items.push(plan('p-mine', 'Owned plan'), plan('p-mine-2', 'Owned plan two')); doc.control = { paused: false, why: '', by: 'brett', at: now() }; doc._log = [ev('p-mine-r1', 'sent', { start: true })]; });
+    const doc1 = await mine().load();
+    const leaving = doc1.items.find((i) => i.id === 'p-mine-2')!;
+    doc1.items = doc1.items.filter((i) => i.id !== 'p-mine-2');
+    await mine().move(doc1, [archiveRow(leaving)]);
+    const ownedRows = [...mem.entries()].flatMap(([t, rows]) => [...rows.entries()].map(([r, d]) => [`${t}/${r}`, d] as [string, Row]));
+    check('a store made for an owner writes the owner\'s user id on every row of every table, the head, the lists and the journal too', TABLES.every((t) => ownedRows.some(([k]) => k.startsWith(`${t.id}/`)))
+      && ownedRows.every(([, d]) => d[OWNER_FIELD] === 'u-brett') && puts.length > 8 && puts.every((x) => x.endsWith(':u-brett')) && puts.some((x) => x.startsWith('state/journal:')), JSON.stringify(ownedRows.filter(([, d]) => d[OWNER_FIELD] !== 'u-brett').map(([k]) => k)));
+    const back1 = await mine().load();
+    check('and what it reads is what was saved: the id is taken off again', same(back1.items.map((i) => i.id), ['p-mine']) && !JSON.stringify(back1).includes(`"${OWNER_FIELD}"`) && !(OWNER_FIELD in ((await mine().archiveGet('bs-p-mine-2')) ?? { [OWNER_FIELD]: 1 }))
+      && (await mine().archiveList()).total === 1 && (await mine().testLogList()).total === 1 && !(OWNER_FIELD in ((await mine().testLogGet('p-mine-r1')) ?? { [OWNER_FIELD]: 1 })));
+    mark = puts.length;
+    await mine().change((doc) => { doc.items[0]!.title = 'Owned plan, renamed'; });
+    check('an owned store still writes only what changed', same(puts.slice(mark).map((x) => x.split(':')[0]), ['state/journal', 'items/p-mine', 'state/head']), puts.slice(mark).join(' | '));
+  }
+
+  /* ---------------------------------------------------------------- the lists carry each row's mark */
+
+  {
+    const a = { id: 'x', title: 'T', item: { steps: [{ id: 's', done: false }], notes: 'n' } };
+    const b = { item: { notes: 'n', steps: [{ done: false, id: 's' }] }, title: 'T', id: 'x', mirror: true, [OWNER_FIELD]: 'u-1', sum: 'old' };
+    check('a row\'s mark is the same whatever the order of its keys, and does not count where it came from or whose it is', sumOf(a) === sumOf(b) && sumOf(a) !== sumOf({ ...a, title: 'T2' }) && sumOf(a) !== sumOf({ ...a, item: { ...a.item, notes: 'N' } }) && /^[0-9a-f]{12}$/.test(sumOf(a)));
+    const listNow = await fresh().archiveList();
+    const whole = await Promise.all(listNow.rows.map((r) => fresh().archiveGet(String(r.id))));
+    check('the archive\'s list carries the mark of each whole row', listNow.total > 3 && listNow.rows.every((r, i) => typeof r.sum === 'string' && r.sum === sumOf(whole[i]!)), JSON.stringify(listNow.rows.map((r) => r.sum)));
+    const indexRow: any = await real.table('state').get('archive-index');
+    await real.table('state').put('archive-index', { rows: indexRow.rows.map(({ sum: _sum, ...r }: Row) => r) });
+    check('a list made before rows had their mark is made again with it', (await fresh().archiveList()).rows.every((r) => typeof r.sum === 'string') && ((await real.table('state').get('archive-index')) as any).rows.every((r: Row) => typeof r.sum === 'string'));
+    check('the test log\'s list carries it too', (await fresh().testLogList()).rows.every((r) => typeof r.sum === 'string'));
+  }
+
+  /* ---------------------------------------------------------------- the copy from the old Build Studio, through a door that takes 64 KB */
+
+  {
+    // this Build Studio, the real plugin, on a Postgres of its own; its door refuses a message over the console's limit
+    const data2 = standInData();
+    const db2 = createAmberxDb({ sql: standInWalls({ query: (text: string, params: unknown[] = []) => data2.query(text, params) }) });
+    await db2.migrate();
+    const shell2 = createAmberxShell({ db: db2 });
+    const loader2 = createPluginLoader({ shell: shell2, source: () => [{ folder: ID, manifest: shipped as PluginManifest, load: () => ({ commands: plugin.commands, start: plugin.start, stop: plugin.stop }) }] });
+    // the plugin belongs to the Dev Console app, so the app is installed first, as the host does
+    const apps2 = createAppRegistry({ shell: shell2, catalog: [{ $axf: 'amberx-app@1', id: String(shipped.app ?? 'devconsole'), name: 'Dev Console', icon: 'layers', version: '0.0.0', description: 'The app Build Studio is a plugin of', plugins: [ID] }] as any, loader: loader2 });
+    const loaded2: any = await apps2.restore();
+    check('the real plugin loads for the copy', loaded2.ok && (await shell2.run(`${ID}.driver`)).ok === true, JSON.stringify(loaded2));
+    const messages: Array<{ command: string; bytes: number; piece: boolean; plans: number; rows: number }> = [];
+    let tamper: ((command: string, args: any, answer: any) => any) | null = null;
+    const door = async (command: string, args: Record<string, unknown> = {}): Promise<any> => {
+      const size = new TextEncoder().encode(JSON.stringify({ command, args })).length;
+      const snap: any = (args as any).snapshot ?? {};
+      messages.push({ command, bytes: size, piece: !!snap.piece, plans: snap.state?.items?.length ?? 0, rows: snap.archive?.length ?? 0 });
+      if (size > MAX_BODY_BYTES) return { ok: false, code: 'invalid', message: 'The body must be a JSON object (64 KB at most).' };
+      const answer = await shell2.run(command, JSON.parse(JSON.stringify(args)));
+      return tamper ? tamper(command, args, answer) : answer;
+    };
+    const held2 = async (t: string, r: string): Promise<any> => db2.table(OWNER, t).get(r, null);
+    const rows2 = async (): Promise<string[]> => ((await data2.query(AMBERX_SQL.rowsOf, [OWNER]))?.rows ?? []).map((r: any) => `${r.tbl}/${r.id}`).sort();
+
+    // the old Build Studio's rows behind the data service, stood in for: it only answers reads
+    const T0 = '2026-12-20T09:00:00.000Z';
+    const oStep = (id: string, title: string, status = 'todo') => ({ id, title, text: `Do ${title}`, status, done: status === 'done', files: [`${id}.ts`], model: '', after: [], checks: [], result: '', filesFrom: 'plan', createdAt: T0, updatedAt: T0 });
+    const oPlan = (id: string, title: string, status: string, extra: Row = {}) => ({
+      id, kind: 'plan', title, notes: `Notes of ${title}`, status, type: 'feature', app: 'dev-console', priority: 'P1', model: '', tags: [], scopes: [], emergency: false, emergencyLane: false, queueRank: 0, lane: '', testRun: '', testRuns: 0, testLand: false,
+      createdAt: T0, updatedAt: T0, statusAt: T0, sentAt: '', startedAt: '', finishedAt: '', by: 'Brett', steps: [oStep(`${id}-s1`, 'One'), oStep(`${id}-s2`, 'Two')], history: [{ at: T0, by: 'Brett', from: '', to: 'planned', why: 'new plan' }], build: {}, ...extra,
+    });
+    const bigLog = Array.from({ length: 9000 }, (_x, i) => `line ${i}: "quoted" \\ back — ünïcödé ✓`).join('\n'); // about 400 KB, with what a message must escape
+    const oArch = (id: string, title: string, extra: Row = {}): Row => ({ $axf: ARCHIVE_SCHEMA, id, kind: 'plan', title, status: 'planned', sourceSet: 'build-studio', sourceId: id.replace(/^bs-/, ''), archivedAt: T0, archivedBy: 'Brett', reason: 'done', item: { id: id.replace(/^bs-/, ''), title, steps: [oStep(`${id}-s`, 'Only')] }, ...extra });
+    const old = {
+      doc: {
+        $axf: 'build-studio@1', rev: 77,
+        items: [
+          oPlan('p-a', 'Tidy the settings', 'planned'),
+          oPlan('p-big', 'The landed build with a very long log', 'landed', { finishedAt: T0, build: { pr: { number: 12 }, log: bigLog } }),
+          oPlan('p-q', 'Queued one', 'queued', { queueRank: 2, sentAt: T0, steps: [oStep('q1', 'A', 'todo'), oStep('q2', 'B', 'todo'), oStep('q3', 'C', 'todo')] }),
+          oPlan('p-b', 'Being built', 'building', { queueRank: 1, sentAt: T0, startedAt: T0, steps: [oStep('b1', 'Model', 'done'), oStep('b2', 'Screen', 'running')] }),
+        ] as any[],
+        control: { paused: true, why: 'CI is red', by: 'Brett', at: T0, cap: 3 },
+        laneControl: { test: { paused: false, why: '', by: '', at: '' } },
+        apps: [{ id: 'expenses', name: 'Expenses', description: 'The expense tracker', source: 'user', createdAt: T0, createdBy: 'Brett' }],
+        undo: [{ at: T0, by: 'Brett', item: oPlan('p-gone', 'Removed there', 'planned'), index: 2 }] as any[],
+        rules: [{ id: 'r-1', title: 'A rule' }], ruleUndo: [],
+      },
+      archive: [
+        ...Array.from({ length: 23 }, (_x, i) => oArch(`bs-p-${String(i).padStart(2, '0')}`, `Archived plan ${i}`, { item: { id: `p-${i}`, title: `Archived plan ${i}`, notes: 'n'.repeat(6000), steps: [] } })),
+        oArch('builds-2026-12-11.old.record-with.dots-and-a-very-long-name-that-goes-on-past-a-row-name', 'Old build record', { kind: 'build-record', sourceSet: 'builds-2026-12-11', item: { id: 'b-1', source: { raw: bigLog.slice(0, 150_000) } } }),
+      ] as Row[],
+      runs: [{ id: 'p-t-r1', build: 'p-t', title: 'A test build', lane: 'test', state: 'built', startedBy: 'Brett', startedAt: T0, finishedAt: T0, updatedAt: T0, steps: 2, events: [{ at: T0, kind: 'sent' }, { at: T0, kind: 'status', to: 'built' }] }] as Row[],
+      fixes: [{ id: 'ci-red.json', title: 'CI red on the theme check', fix: 'run the theme check first', hits: 3 }] as Row[],
+      /** the list leaves a row out at the edge of a page, as the real service was seen to */
+      shortList: false, shortRows: false, reads: 0, tagOf: new Map<string, number>(),
+    };
+    const dataDoor = async (path: string): Promise<any> => {
+      old.reads++;
+      const at = new URL(`http://data.test/${path}`);
+      const under = (prefix: string): Array<{ path: string; row: Row }> => (prefix === Relay.DATA.archive ? old.archive.map((r) => ({ path: `${prefix}${String(r.id)}.json`, row: r }))
+        : prefix === Relay.DATA.testLog ? old.runs.map((r) => ({ path: `${prefix}${String(r.id)}.json`, row: r })) : prefix === Relay.DATA.fixLibrary ? old.fixes.map((r) => ({ path: `${prefix}${String(r.id)}`, row: r })) : []).sort((x, y) => (x.path < y.path ? -1 : 1));
+      if (at.pathname === `/${Relay.DATA.ns}`) {
+        const prefix = at.searchParams.get('prefix') ?? '';
+        const all = under(prefix);
+        const after = at.searchParams.get('after') ?? '';
+        const limit = Math.min(10, Number(at.searchParams.get('limit')) || 10); // small pages, so there are edges
+        let rest = all.filter((x) => x.path > after);
+        if (old.shortList && after && rest.length) rest = rest.slice(1);
+        const page = rest.slice(0, limit);
+        return { $axf: 'data-list@1', items: page.map((x) => ({ path: x.path, etag: `${old.tagOf.get(x.path) ?? 1}-${sumOf(x.row)}`, deleted: false })), next: rest.length > limit ? page[page.length - 1]!.path : '', total: all.length };
+      }
+      if (at.pathname === `/rows/${Relay.DATA.archiveRows}`) {
+        const offset = Number(at.searchParams.get('offset')) || 0;
+        const all = under(Relay.DATA.archive);
+        return { rows: all.slice(offset, offset + 10).filter((_x, i) => !(old.shortRows && offset === 0 && i === 0)).map((x) => ({ id: x.row.id, _path: x.path })), total: all.length, limit: 10, offset };
+      }
+      const key = decodeURIComponent(at.pathname.slice(`/${Relay.DATA.ns}/`.length));
+      if (key === Relay.DATA.store) return JSON.parse(JSON.stringify(old.doc));
+      for (const prefix of [Relay.DATA.archive, Relay.DATA.testLog, Relay.DATA.fixLibrary]) { const hit = under(prefix).find((x) => x.path === key); if (hit) { const { id: _id, ...body } = hit.row; return JSON.parse(JSON.stringify(prefix === Relay.DATA.fixLibrary ? body : hit.row)); } }
+      return { $axf: 'data-error@1', code: 'not_found', message: `no ${key}` };
+    };
+    const lines: string[] = [];
+    const io: Relay.RelayIo = { data: dataDoor, run: door, log: (l) => lines.push(l) };
+    const oldBefore = JSON.stringify([old.doc, old.archive, old.runs, old.fixes]);
+
+    // the first copy
+    const first2 = await Relay.sync(io);
+    const over = messages.filter((m) => m.bytes > MAX_BODY_BYTES);
+    check('the whole store is sent in messages the console\'s door takes, the big build and the big archived row in pieces', over.length === 0 && messages.some((m) => m.piece) && messages.filter((m) => m.command === 'build-studio.driver.sync').length > 12
+      && Math.max(...messages.map((m) => m.bytes)) <= Relay.MESSAGE_MAX + 2048, JSON.stringify({ over: over.length, n: messages.length, max: Math.max(...messages.map((m) => m.bytes)) }));
+    check('the first copy says what it brought', same([first2.source, first2.plans, first2.steps, first2.sent, first2.building, first2.queued, first2.archive, first2.archived, first2.testLog, first2.testRuns, first2.undo, first2.fixLibrary], ['data', 4, 9, 4, 1, 1, 24, 24, 1, 1, 1, 1]), JSON.stringify(first2));
+    const plans2: any = await shell2.run(`${ID}.plans`, { status: 'all' });
+    const bigBack: any = await shell2.run(`${ID}.plan`, { id: 'p-big' });
+    check('every plan is here once, and the build too big for one message holds every character', plans2.ok && same((plans2.plans ?? plans2.rows ?? []).map((p: any) => p.id).sort(), ['p-a', 'p-b', 'p-big', 'p-q']) && bigBack.plan?.build?.log === bigLog && bigBack.plan.steps.length === 2, JSON.stringify(plans2).slice(0, 300));
+    const oldIdBack: any = await shell2.run(`${ID}.archive.show`, { id: String(old.archive[23]!.id) });
+    check('the big archived row with an old id holds everything too', oldIdBack.row?.item?.source?.raw === bigLog.slice(0, 150_000) && oldIdBack.row.mirror === true);
+    const undoHere = (await held2('state', partRow('undo')))?.value;
+    const fixHere = (await held2('state', partRow('fixes')))?.value;
+    const fixRead = (await held2('state', partRow('fixesRead')))?.value;
+    const fixShown: any = await shell2.run(`${ID}.fix-library`, {});
+    check('the undo list is here as the old one has it, with the removed plan whole', same(undoHere, old.doc.undo) && undoHere[0].item.steps.length === 2, JSON.stringify(undoHere).slice(0, 200));
+    check('the old fix library is in the Fix Library here: its entry with its name and what fixes it, and it is written down as read',
+      fixHere?.length === 1 && fixHere[0].id === fixId('ci-red.json') && fixHere[0].title === 'CI red on the theme check' && fixHere[0].fix === 'run the theme check first' && same(Object.keys(fixRead ?? {}), ['ci-red.json'])
+      && fixShown.ok && (fixShown.fixes ?? []).some((f: any) => f.title === 'CI red on the theme check'), JSON.stringify([fixHere, fixRead]).slice(0, 300));
+    // an entry is brought once: removed here, another reading does not bring it back; changed there, it comes again
+    await shell2.run(`${ID}.fix.remove`, { id: fixId('ci-red.json') });
+    await Relay.sync(io);
+    check('a fix removed here is not brought back by the next reading', !((await held2('state', partRow('fixes')))?.value ?? []).length, JSON.stringify((await held2('state', partRow('fixes')))?.value));
+    const fixWas = old.fixes[0]!;
+    old.fixes[0] = { ...fixWas, fix: 'run the theme check first, then the controls check' };
+    await Relay.sync(io);
+    check('a fix changed in the old library is read again', ((await held2('state', partRow('fixes')))?.value ?? [])[0]?.fix === 'run the theme check first, then the controls check');
+    old.fixes[0] = fixWas;
+    await Relay.sync(io);
+    check('the order is the old one\'s, the brake and the app list came with it, and no piece is left lying', same(((await held2('state', 'head')) as any).order, ['p-a', 'p-big', 'p-q', 'p-b']) && ((await held2('state', partRow('control')))?.value?.paused === true)
+      && ((await held2('state', partRow('apps')))?.value ?? []).some((a: any) => a.id === 'expenses') && !(await rows2()).includes(`state/${partRow('inbox')}`) && !(await rows2()).includes('state/journal'), (await rows2()).filter((r) => r.startsWith('state/')).join(', '));
+    check('each archived row is a row once, each test run too', (await rows2()).filter((r) => r.startsWith('archive/')).length === 24 && (await rows2()).filter((r) => r.startsWith('test-log/')).length === 1 && (await rows2()).filter((r) => r.startsWith('items/')).length === 4);
+
+    // compared: every id, count and content, read back whole
+    lines.length = 0;
+    const cmp = await Relay.compare(io);
+    check('the comparison reads every plan, step, archived row and test run back and finds them the same', cmp.ok && cmp.differences.length === 0 && same(cmp.lines.filter((l) => !/rules/.test(l.what)).map((l) => [l.what, l.there, l.same]), [['plans and builds', 4, true], ['steps', 9, true], ['queue places', 1, true], ['archived rows', 24, true], ['test runs', 1, true], ['undo list', 1, true], ['apps', 1, true], ['fix library', 1, true]])
+      && cmp.lines.some((l) => /rules/.test(l.what) && l.there === 1) && lines.some((l) => /Nothing lost, nothing twice/.test(l)), JSON.stringify(cmp).slice(0, 900));
+    tamper = (command, args, answer) => (command === 'build-studio.archive.show' && args.id === 'bs-p-07' ? { ...answer, row: { ...answer.row, reason: 'something else' } } : command === 'build-studio.plan' && args.id === 'p-q' ? { ...answer, plan: { ...answer.plan, steps: answer.plan.steps.slice(0, 2), queueRank: 9 } } : answer);
+    const cmpBad = await Relay.compare(io);
+    tamper = null;
+    check('a row that holds something else here, a missing step and a moved queue place are each found and named', !cmpBad.ok && cmpBad.differences.some((d) => /archive bs-p-07: reason/.test(d)) && cmpBad.differences.some((d) => /plan p-q: queueRank; steps \(3 there, 2 here\)/.test(d))
+      && same(cmpBad.lines.filter((l) => !l.same).map((l) => l.what), ['plans and builds', 'steps', 'archived rows']), JSON.stringify(cmpBad.differences));
+
+    // again with nothing changed there: nothing is sent, nothing is written twice
+    const itemsRev = async () => JSON.stringify(await Promise.all(['p-a', 'p-big', 'p-q', 'p-b'].map((id) => held2('items', id))));
+    const itemsBefore = await itemsRev();
+    messages.length = 0;
+    const second2 = await Relay.sync(io);
+    check('a reading of a store that did not change sends no plan, no archived row and no test run: a few small messages', second2.sent === 0 && second2.archived === 0 && second2.testRuns === 0 && second2.plans === 4 && messages.every((m) => !m.piece && m.plans === 0 && m.rows === 0 && m.bytes < 4096)
+      && messages.filter((m) => m.command === 'build-studio.driver.sync').length === 2 && (await itemsRev()) === itemsBefore, JSON.stringify(messages));
+
+    // the old one moves: a plan changes, one is removed, one is new; an archived row changes, one goes, one comes
+    old.doc.items[2] = { ...old.doc.items[2], status: 'building', startedAt: T0, statusAt: '2026-12-21T09:00:00.000Z' };
+    old.doc.items = [oPlan('p-new', 'Made there since', 'planned'), ...old.doc.items.filter((it: any) => it.id !== 'p-a')];
+    old.doc.undo = [];
+    old.archive[3] = { ...old.archive[3], reason: 'changed there' };
+    old.tagOf.set(`${Relay.DATA.archive}${String(old.archive[3]!.id)}.json`, 2);
+    old.archive = [...old.archive.filter((r) => r.id !== 'bs-p-05'), oArch('bs-p-a', 'Tidy the settings')];
+    messages.length = 0;
+    const third2 = await Relay.sync(io);
+    const plans3: any = await shell2.run(`${ID}.plans`, { status: 'all' });
+    check('what moved there is what is sent: the changed and the new plan, the changed and the new archived row; what is gone there is gone here', third2.sent === 2 && third2.archived === 2 && third2.archiveRemoved === 1 && third2.plans === 4
+      && same(((await held2('state', 'head')) as any).order, ['p-new', 'p-big', 'p-q', 'p-b']) && (plans3.plans ?? plans3.rows ?? []).length === 4 && !(await rows2()).includes('items/p-a') && (await rows2()).includes('archive/bs-p-a') && !(await rows2()).includes('archive/bs-p-05')
+      && ((await held2('archive', 'bs-p-03')) as any).reason === 'changed there' && ((await held2('items', 'p-q')) as any).status === 'building' && !(await rows2()).includes(`state/${partRow('undo')}`) && messages.every((m) => !m.piece), JSON.stringify({ third2, rows: (await rows2()).filter((r) => !r.startsWith('archive/')) }));
+    check('a plan is never in the live list and the archive at once, and the comparison agrees', (await Relay.compare(io)).ok);
+
+    // a list from the data service that is short is never taken
+    old.shortList = true;
+    old.archive = [...old.archive, oArch('bs-p-late', 'Archived after a short list')];
+    const viaRows = await Relay.sync(io);
+    check('a list that leaves a row out at the edge of a page is seen (it is counted), and the rows are read by the row query instead: none is lost', viaRows.archive === 25 && viaRows.archived === 1 && (await rows2()).includes('archive/bs-p-late') && (await Relay.compare(io)).ok, JSON.stringify(viaRows));
+    old.shortRows = true;
+    const rowsBefore = JSON.stringify(await rows2());
+    const refusedShort = await codeOf(() => Relay.sync(io));
+    let whyShort = '';
+    try { await Relay.sync(io); } catch (e) { whyShort = String((e as Error).message); }
+    check('when it cannot count every row it reads nothing and says so, and nothing here is changed', refusedShort === 'threw' && /lists \d+ of the 25 records .*nothing was read/.test(whyShort) && JSON.stringify(await rows2()) === rowsBefore, whyShort);
+    old.shortList = false; old.shortRows = false;
+
+    // pieces: out of turn, twice, not what was sent
+    const text = JSON.stringify({ archive: [oArch('bs-p-pieced', 'Sent in three pieces')] });
+    const cut = [text.slice(0, 200), text.slice(200, 400), text.slice(400)];
+    const piece = (n: number, extra: Row = {}) => door('build-studio.driver.sync', { snapshot: { piece: { id: 'r-test', n, of: 3, text: cut[n - 1], sum: textMark(text), ...extra } }, by: 'test' });
+    const outOfTurn = await piece(2);
+    const p1 = await piece(1); const p1again = await piece(1); const p2 = await piece(2); const p2again = await piece(2);
+    const early = (await rows2()).includes('archive/bs-p-pieced');
+    const p3 = await piece(3);
+    check('a piece out of turn is refused; one sent twice is kept once; the reading is read when its last piece is in, not before', outOfTurn.ok === false && /out of turn/.test(outOfTurn.message) && p1.ok && p1again.ok && p2.ok && p2again.ok && !early && p3.ok && p3.read.archived === 1
+      && ((await held2('archive', 'bs-p-pieced')) as any)?.title === 'Sent in three pieces' && !(await rows2()).includes(`state/${partRow('inbox')}`), JSON.stringify([outOfTurn, p3]).slice(0, 400));
+    await piece(1); await piece(2);
+    const wrong = await piece(3, { sum: 'not-the-mark' });
+    const alone = await door('build-studio.driver.sync', { snapshot: { piece: { id: 'r-x', n: 1, of: 1, text: '{}', sum: textMark('{}') }, archive: [] }, by: 'test' });
+    check('pieces that do not make the text that was sent are refused, and a piece never comes with anything else', wrong.ok === false && /mark differs/.test(wrong.message) && alone.ok === false && /comes alone/.test(alone.message), JSON.stringify([wrong, alone]).slice(0, 300));
+    const naming = await door('build-studio.driver.sync', { snapshot: { state: { items: [], ids: ['p-new', 'p-big', 'p-q', 'p-b', 'p-never-sent'], sums: {} } }, by: 'test' });
+    check('a reading that names a plan this one does not have changes nothing and says which it wants', naming.ok && same(naming.read.want, ['p-never-sent']) && same(((await held2('state', 'head')) as any).order, ['p-new', 'p-big', 'p-q', 'p-b']), JSON.stringify(naming.read));
+    old.archive = [...old.archive, oArch('bs-p-pieced', 'Sent in three pieces')];
+    await Relay.sync(io);
+
+    // the timer: a reading each round until the switch, then it stops by itself; after the switch only this store is used
+    lines.length = 0;
+    const rounds = await Relay.watch(io, { rounds: 2, wait: async () => undefined });
+    check('watching reads once a round and remembers the rows it read, so an unchanged row is not read again', rounds === 2 && lines.filter((l) => /^read the old Build Studio/.test(l)).length === 2);
+    // the timer's quick reading: archived rows that are here already are named, not read again
+    const quickBefore = old.reads;
+    const quick = await Relay.sync(io, 'relay', undefined, { quick: true });
+    const quickReads = old.reads - quickBefore;
+    check('a quick reading reads no archived row that is here already, and still counts every one', quickReads < 12 && quick.archive === old.archive.length && quick.archived === 0 && quick.archiveRemoved === 0, JSON.stringify({ quickReads, quick }));
+    // a console whose Build Studio is from before readings by name: it would read "every plan by name" as "no plans"
+    const sentOld: string[] = [];
+    const refusedOld = await Relay.sync({ data: dataDoor, run: async (c) => { sentOld.push(c); return { ok: true, driver: {} }; } }).then(() => '', (e) => String((e as Error).message));
+    check('a Build Studio from before readings by name is sent nothing', /older than this relay/.test(refusedOld) && same(sentOld, ['build-studio.driver']), JSON.stringify([refusedOld, sentOld]));
+    const readsBefore = old.reads;
+    const memory = new Map<string, { tag: string; row: Row }>();
+    await Relay.sync({ ...io, memory });
+    const firstReads = old.reads - readsBefore;
+    await Relay.sync({ ...io, memory });
+    check('with the rows remembered, the next reading asks for the lists and the store only', memory.size === 27 && old.reads - readsBefore - firstReads < firstReads - 20, JSON.stringify({ firstReads, next: old.reads - readsBefore - firstReads, kept: memory.size }));
+    const ioBoth: Relay.RelayIo = { ...io, get: async (path: string) => (path === 'state' ? { ok: true, items: [], undo: 0, pipeline: { id: 'none', label: 'No pipeline', state: 'off' } } : {}) };
+    const took = await Relay.take(ioBoth, { yes: true, why: 'the copy is whole' });
+    lines.length = 0;
+    const after = await Relay.watch(io, { rounds: 3, wait: async () => undefined });
+    const rowsAtSwitch = JSON.stringify(await rows2());
+    const late = await codeOf(() => Relay.sync(io));
+    check('after the switch the timer stops by itself, a reading is refused, and only this store is in use', took.ok !== false && took.switched === true && after === 0 && lines.some((l) => /drives the builds now: the copy is over/.test(l)) && late === 'threw' && JSON.stringify(await rows2()) === rowsAtSwitch, JSON.stringify([took.said, after, late]));
+    check('the old Build Studio was only ever read: it holds what it held but for what was changed there on purpose', old.reads > 100 && JSON.stringify([old.runs, old.fixes]) === JSON.stringify(JSON.parse(oldBefore).slice(2)));
+
+    // the sign-in: what the relay makes with the wall's key is what the host's own check takes
+    const wallKey = 'k'.repeat(40);
+    const h = await Relay.wallHeaders(wallKey, 'Sandbox.amberxai.com', 'relay', 1_800_000_000_000);
+    check('the relay signs in the way axHub\'s wall does: the host\'s own check takes it, for that host, that name and that key only', h['x-auth-via'] === 'session' && h['x-auth-role'] === 'admin'
+      && wallVerify(wallKey, h['x-auth-sig'], 'relay', 'admin', '', 'sandbox.amberxai.com', 1_800_000_000) && !wallVerify(wallKey, h['x-auth-sig'], 'brett', 'admin', '', 'sandbox.amberxai.com', 1_800_000_000)
+      && !wallVerify(wallKey, h['x-auth-sig'], 'relay', 'admin', '', 'devconsole.amberxai.com', 1_800_000_000) && !wallVerify('z'.repeat(40), h['x-auth-sig'], 'relay', 'admin', '', 'sandbox.amberxai.com', 1_800_000_000), JSON.stringify(h));
+    const gone2: any = await loader2.uninstall(ID);
+    check('uninstalling after a copy leaves no row of it behind', gone2.ok !== false && (await rows2()).length === 0, JSON.stringify(await rows2()));
+  }
 
   /* ---------------------------------------------------------------- nothing anywhere but the plugin's own rows in Postgres */
 

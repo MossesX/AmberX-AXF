@@ -50,6 +50,10 @@ export const APP_COMMANDS = Object.freeze({ open: 'open', close: 'close', menu: 
 export const REGISTRY_COMMANDS = Object.freeze({ install: 'app.install', available: 'app.available' } as const);
 /** The shell's command that opens an app's settings screen (amberx-app-settings@1), where the host has them. */
 export const SETTINGS_OPEN_COMMAND = 'amberx.settings.open';
+/** The shell's command that closes it again (asking for a plugin's page closes the settings screen that covers it). */
+export const SETTINGS_CLOSE_COMMAND = 'amberx.settings.close';
+/** The shell's command that closes a plugin's settings page shown in its app's settings screen (settings-page@1), where the host has them. */
+export const SETTINGS_HIDE_COMMAND = 'amberx.settings.hide';
 /** An app's own part of Postgres on axHub: a schema of its own (its plugins have theirs under `plugins/<id>`). */
 const appOwner = (id: string) => `apps/${id}`;
 /** Words that confirm an uninstall when they are said in front of it ("confirm uninstall notes"). */
@@ -127,7 +131,11 @@ const clean = (m: AppManifest): AppManifest => ({
 
 /* ================================================================== nav and app menu */
 
-export interface AppNavItem { id: string; label: string; icon?: string; command: string; address: string; plugin: string }
+export interface AppNavItem {
+  id: string; label: string; icon?: string; command: string; address: string; plugin: string;
+  /** its page is the one showing in the app's window */
+  current?: boolean;
+}
 /** A section of the nav: the entries that share a group. The first, unnamed section holds the ungrouped ones. */
 export interface AppNavSection { id: string; label?: string; items: AppNavItem[] }
 export interface AppNav { $axf: typeof APP_FRAME; id: string; app: string; sections: AppNavSection[]; empty: boolean }
@@ -171,7 +179,8 @@ export function appNav(appId: string, entries: readonly PluginNavEntry[]): AppNa
 export function appMenu(app: { id: string; name: string }, pluginCommands: readonly ShellCommand[], shellCommands: readonly ShellCommand[], win: AppWindowState = {}): AppMenu {
   const at = (menu: string, item: string) => `${windowAddress(app.id)}/button:menu-${menu}-${item}`;
   const has = (id: string) => shellCommands.some((c) => c.id === id);
-  const pressable = pluginCommands.filter((c) => c.phrases.some((p) => !p.includes('*')));
+  // (a plugin's page command, `<plugin>.screen`, is the shell's to run when it draws the window: never a menu item)
+  const pressable = pluginCommands.filter((c) => c.phrases.some((p) => !p.includes('*')) && c.id !== `${c.owner}.${PLUGIN_SCREEN_COMMAND}`);
   const item = (menu: string, c: ShellCommand): AppMenuItem => ({ id: slug(c.id), label: c.label, command: c.id, args: {}, address: at(menu, slug(c.id)) });
 
   const own: AppSubmenu = { id: 'app', label: app.name, items: pressable.filter((c) => !c.group).map((c) => item('app', c)) };
@@ -224,7 +233,11 @@ export interface RegisteredApp extends AppManifest {
   missing: Array<{ plugin: string; code: string; message: string }>;
 }
 
-export interface AppView { nav: AppNav; menu: AppMenu }
+/** The page showing in an app's window: the plugin it belongs to, and whether that plugin answers a page (`<plugin>.screen`). */
+export interface AppPage { plugin: string; label: string; icon?: string; screen: boolean }
+export interface AppView { nav: AppNav; menu: AppMenu; page?: AppPage }
+/** The command a plugin answers its page with (page@1, `engines/page.ts`), registered as `<plugin id>.screen`. */
+export const PLUGIN_SCREEN_COMMAND = 'screen';
 
 export interface AppLeftovers {
   id: string;
@@ -254,7 +267,13 @@ export interface AppRegistry {
   available(): AppManifest[];
   nav(id: string): AppNav | null;
   menu(id: string, win?: AppWindowState): AppMenu | null;
-  /** the nav and app menu of every app that has a window open, as a port draws them inside it */
+  /**
+   * The page showing in an app's window: the plugin whose nav entry was run last (by a tap, by voice, by REST), else
+   * the first of its plugins that answers a page. Null for an app with no plugin in its nav. Which page shows is the
+   * running shell's, like its open windows: nothing of it is saved, and a restart starts on the first page.
+   */
+  page(id: string): AppPage | null;
+  /** the nav and app menu of every app that has a window open, as a port draws them inside it, and the page showing */
   views(windows: ReadonlyArray<{ app: string; pinned?: boolean; maximized?: boolean }>): Record<string, AppView>;
   leftovers(id: string): Promise<AppLeftovers>;
   /** resolves once nothing is being saved in the background */
@@ -307,7 +326,23 @@ export function createAppRegistry(o: { shell: AmberxShell; catalog?: readonly un
   /* ---------------- what an app has ---------------- */
 
   const pluginsOf = (id: string) => (loader ? loader.plugins().filter((p) => p.app === id) : []);
-  const navOf = (id: string): AppNav => appNav(id, loader ? loader.nav(id) : []);
+  /** app id → the plugin whose page shows in its window (the running shell's; never saved) */
+  const pageOf = new Map<string, string>();
+  const hasScreen = (plugin: string) => shell.commands(plugin).some((c) => c.id === `${plugin}.${PLUGIN_SCREEN_COMMAND}`);
+  const page = (id: string): AppPage | null => {
+    if (!registered.has(id) || !loader) return null;
+    const entries = loader.nav(id);
+    // the one asked for last, while its plugin is still there; else the first that has a page; else the first entry
+    const e = entries.find((x) => x.plugin === pageOf.get(id)) ?? entries.find((x) => hasScreen(x.plugin)) ?? entries[0];
+    if (!e) return null;
+    return { plugin: e.plugin, label: e.label, ...(e.icon ? { icon: e.icon } : {}), screen: hasScreen(e.plugin) };
+  };
+  const navOf = (id: string): AppNav => {
+    const nav = appNav(id, loader ? loader.nav(id) : []);
+    const now = page(id)?.plugin;
+    if (now) for (const s of nav.sections) for (const item of s.items) if (item.plugin === now) item.current = true;
+    return nav;
+  };
   const menuOf = (r: Registered, win: AppWindowState = {}): AppMenu => {
     const all = shell.commands();
     const mine = new Set(pluginsOf(r.manifest.id).map((p) => p.id));
@@ -493,10 +528,29 @@ export function createAppRegistry(o: { shell: AmberxShell; catalog?: readonly un
   ]);
   if (!extended.ok) throw new ShellError(extended.code, `the app registry could not add its commands: ${extended.message}`);
 
+  // A plugin's nav entry was run (a tap on it, "build studio" said, REST): its page is the one showing in its app's
+  // window from now on, and the window comes up, so asking for a page shows it whoever asked.
+  const offRan = shell.ran(async (command, args) => {
+    if (!loader) return;
+    // a command that names who asked (`by`: a pipeline, axHub, an agent over REST) never moves the screen
+    if (typeof args?.by === 'string' && args.by.trim()) return;
+    const e = loader.nav().find((x) => x.command === command && x.app && registered.has(x.app));
+    if (!e?.app) return;
+    pageOf.set(e.app, e.plugin);
+    if (!hasScreen(e.plugin)) return;
+    await shell.run('amberx.open', { app: e.app });
+    // the app's settings screen covers its page while it is open: a page that is asked for is shown, so it closes
+    // (on a shell that has settings; one that has none answers not available, and nothing is in the way)
+    // (a plugin's settings page shown there is closed by its own command, which closes the screen too)
+    const hidden = await shell.run(SETTINGS_HIDE_COMMAND, { app: e.app });
+    if (!hidden.ok) await shell.run(SETTINGS_CLOSE_COMMAND, { app: e.app });
+  });
+
   // An app the shell removed without the registry asking is gone all the same: it leaves the saved list too. Its
   // plugins left with it (the shell's doing) and the loader clears what they saved.
   const off = shell.on('app.uninstalled', (d) => {
     const id = isObj(d) && typeof d.id === 'string' ? d.id : '';
+    pageOf.delete(id);
     if (!registered.has(id) || leaving.has(id)) return;
     registered.delete(id);
     saving = saving.then(() => save()).then(() => undefined, () => undefined);
@@ -509,8 +563,12 @@ export function createAppRegistry(o: { shell: AmberxShell; catalog?: readonly un
     available,
     nav: (id: string) => (registered.has(id) ? navOf(id) : null),
     menu: (id: string, win?: AppWindowState) => { const r = registered.get(id); return r ? menuOf(r, win) : null; },
-    views: (windows: ReadonlyArray<{ app: string; pinned?: boolean; maximized?: boolean }>): Record<string, AppView> => Object.fromEntries(windows.filter((w) => registered.has(w.app)).map((w) => [w.app, { nav: navOf(w.app), menu: menuOf(registered.get(w.app)!, { pinned: w.pinned, maximized: w.maximized }) }])),
+    page,
+    views: (windows: ReadonlyArray<{ app: string; pinned?: boolean; maximized?: boolean }>): Record<string, AppView> => Object.fromEntries(windows.filter((w) => registered.has(w.app)).map((w) => {
+      const now = page(w.app);
+      return [w.app, { nav: navOf(w.app), menu: menuOf(registered.get(w.app)!, { pinned: w.pinned, maximized: w.maximized }), ...(now ? { page: now } : {}) }];
+    })),
     idle: async () => { await saving; await loader?.idle(); },
-    dispose: () => off(),
+    dispose: () => { off(); offRan(); },
   });
 }

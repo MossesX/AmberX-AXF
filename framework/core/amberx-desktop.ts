@@ -2,7 +2,8 @@
  * amberx-desktop@1: the AmberX desktop, the one screen the shell has of its own (build "AmberX shell", Dec 2026).
  *
  * The desktop shows a tile for every app installed on the shell. Everything else on screen belongs to an app or a
- * plugin. This file is the pure half: the arrangement document (the order of the tiles and which are hidden), the
+ * plugin. A plugin of an app that has a screen of its own (it answers `<id>.screen`) may have a tile too, switched on
+ * per plugin (Show on desktop; Brett, Dec 25 2026): its tile opens it in its own window, and it stays in its app's nav. This file is the pure half: the arrangement document (the order of the tiles and which are hidden), the
  * model a port draws from it, and the commands the desktop has. It draws nothing and stores nothing: the shell keeps
  * the arrangement on axHub through its store (`amberx-shell.ts`), and a port renders the model with the framework's
  * controls and the skin.
@@ -27,8 +28,12 @@ export interface DesktopApp {
   label: string;
   /** an icon name of the icon set in use */
   icon?: string;
-  /** apps show on the desktop; plugins belong to their app and do not */
+  /** apps show on the desktop; plugins belong to their app and do not, unless they have a screen of their own */
   kind?: 'app' | 'plugin';
+  /** a plugin of an app with a screen of its own: it may have a tile and opens in a window of its own */
+  screen?: boolean;
+  /** such a plugin's tile shows until it is taken off (its manifest's `desktop`); without it the tile shows once it is put on */
+  desktop?: boolean;
 }
 
 /** The saved arrangement: tile order and hidden tiles, by app id. */
@@ -36,6 +41,8 @@ export interface DesktopArrangement {
   $axf: typeof DESKTOP_FRAME;
   order: string[];
   hidden: string[];
+  /** plugins of an app put on the desktop by hand (their tile is off until then); none = the key is left out */
+  shown?: string[];
 }
 
 export interface DesktopTile {
@@ -73,7 +80,8 @@ const ids = (v: unknown): string[] => {
 /** Any saved value as an arrangement: unknown shapes become an empty one, duplicates and non-ids are dropped. */
 export function normalizeArrangement(raw: unknown): DesktopArrangement {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  return { $axf: DESKTOP_FRAME, order: ids(r.order), hidden: ids(r.hidden) };
+  const shown = ids(r.shown);
+  return { $axf: DESKTOP_FRAME, order: ids(r.order), hidden: ids(r.hidden), ...(shown.length ? { shown } : {}) };
 }
 
 /** What is wrong with a saved arrangement (empty = sound). */
@@ -88,10 +96,17 @@ export function arrangementProblems(raw: unknown): string[] {
     if (v.some((x) => typeof x !== 'string' || !x)) out.push(`${k} holds something that is not an app id`);
     if (new Set(v).size !== v.length) out.push(`${k} names an app twice`);
   }
+  if (r.shown !== undefined && (!Array.isArray(r.shown) || r.shown.some((x) => typeof x !== 'string' || !x))) out.push('shown must be a list of plugin ids');
   return out;
 }
 
-const shown = (apps: readonly DesktopApp[]) => apps.filter((a) => (a.kind ?? 'app') === 'app');
+/** A plugin of an app with a screen of its own: it may have a tile and a window of its own. */
+export const ownScreen = (a: DesktopApp) => (a.kind ?? 'app') === 'plugin' && a.screen === true;
+/** What can have a tile and a window: every app, and every plugin of an app with a screen of its own. */
+const shown = (apps: readonly DesktopApp[]) => apps.filter((a) => (a.kind ?? 'app') === 'app' || ownScreen(a));
+/** Whether a tile shows: an app's until it is hidden; a plugin's while it is put on (or on by default) and not taken off. */
+export const tileOn = (a: DesktopApp, arrangement: DesktopArrangement) => !arrangement.hidden.includes(a.id)
+  && (!ownScreen(a) || a.desktop === true || (arrangement.shown ?? []).includes(a.id));
 
 /** Every installed app's id in tile order: the saved order first, then apps the arrangement has not seen, by label. */
 export function tileOrder(apps: readonly DesktopApp[], arrangement: DesktopArrangement): string[] {
@@ -109,7 +124,7 @@ export function desktopModel(apps: readonly DesktopApp[], saved: unknown = null)
   const arrangement = normalizeArrangement(saved);
   const by = new Map(shown(apps).map((a) => [a.id, a]));
   const order = tileOrder(apps, arrangement);
-  const hiddenIds = order.filter((id) => arrangement.hidden.includes(id));
+  const hiddenIds = order.filter((id) => !tileOn(by.get(id)!, arrangement));
   const tiles = order.filter((id) => !hiddenIds.includes(id)).map((id, index): DesktopTile => {
     const a = by.get(id)!;
     return { id, label: a.label, icon: a.icon || DESKTOP_DEFAULT_ICON, index, command: 'amberx.open', address: tileAddress(id) };
@@ -126,30 +141,42 @@ export function moveTile(apps: readonly DesktopApp[], saved: unknown, appId: str
   const arrangement = normalizeArrangement(saved);
   const order = tileOrder(apps, arrangement);
   if (!order.includes(appId)) return { ...arrangement, order };
-  const visible = order.filter((id) => !arrangement.hidden.includes(id) && id !== appId);
+  const by = new Map(shown(apps).map((a) => [a.id, a]));
+  const off = (id: string) => !tileOn(by.get(id)!, arrangement);
+  const visible = order.filter((id) => !off(id) && id !== appId);
   const at = Math.max(0, Math.min(visible.length, Number.isFinite(to) ? Math.trunc(to) : visible.length));
   visible.splice(at, 0, appId);
   // hidden tiles keep their place after the visible ones, so showing one again never reshuffles the rest
-  const tail = order.filter((id) => arrangement.hidden.includes(id) && id !== appId);
-  return { $axf: DESKTOP_FRAME, order: [...visible, ...tail], hidden: arrangement.hidden.filter((id) => id !== appId) };
+  const tail = order.filter((id) => off(id) && id !== appId);
+  // a plugin's tile that is moved is on the desktop from then on
+  const plugin = by.get(appId);
+  const put = plugin && ownScreen(plugin) && plugin.desktop !== true;
+  return withShown({ $axf: DESKTOP_FRAME, order: [...visible, ...tail], hidden: arrangement.hidden.filter((id) => id !== appId) }, [...(arrangement.shown ?? []).filter((id) => id !== appId), ...(put ? [appId] : [])]);
 }
 
-/** Hide an app's tile. The app stays installed and its commands keep working. */
+const withShown = (a: DesktopArrangement, shown: string[]): DesktopArrangement => {
+  const { shown: _was, ...rest } = a;
+  return shown.length ? { ...rest, shown } : rest;
+};
+
+/** Hide an app's tile (a plugin's: take it off the desktop). The app stays installed, its commands keep working and its place is kept. */
 export function hideTile(saved: unknown, appId: string): DesktopArrangement {
   const a = normalizeArrangement(saved);
-  return a.hidden.includes(appId) ? a : { ...a, hidden: [...a.hidden, appId] };
+  const shown = (a.shown ?? []).filter((id) => id !== appId);
+  return withShown(a.hidden.includes(appId) ? a : { ...a, hidden: [...a.hidden, appId] }, shown);
 }
 
-/** Show a hidden tile again. */
-export function showTile(saved: unknown, appId: string): DesktopArrangement {
+/** Show a hidden tile again (a plugin's: put it on the desktop), in the place it had. */
+export function showTile(saved: unknown, appId: string, plugin = false): DesktopArrangement {
   const a = normalizeArrangement(saved);
-  return { ...a, hidden: a.hidden.filter((id) => id !== appId) };
+  const shown = (a.shown ?? []).filter((id) => id !== appId);
+  return withShown({ ...a, hidden: a.hidden.filter((id) => id !== appId) }, plugin ? [...shown, appId] : shown);
 }
 
 /** Drop what an uninstalled app left in the arrangement, so nothing of it stays behind. */
 export function forgetApp(saved: unknown, appId: string): DesktopArrangement {
   const a = normalizeArrangement(saved);
-  return { $axf: DESKTOP_FRAME, order: a.order.filter((id) => id !== appId), hidden: a.hidden.filter((id) => id !== appId) };
+  return withShown({ $axf: DESKTOP_FRAME, order: a.order.filter((id) => id !== appId), hidden: a.hidden.filter((id) => id !== appId) }, (a.shown ?? []).filter((id) => id !== appId));
 }
 
 /** Find an installed app by what was said or typed: its id, its label, or the start of its label. */
@@ -285,7 +312,7 @@ export const DESKTOP_COMMANDS: readonly DesktopCommandSpec[] = Object.freeze([
   { id: 'amberx.open', label: 'Open an app', address: `${DESKTOP_ADDRESS}/function:open`, phrases: ['open *', 'launch *', 'start *', 'go to *'], arg: 'app' },
   { id: 'amberx.apps', label: 'List the apps', address: `${DESKTOP_ADDRESS}/function:apps`, phrases: ['list the apps', 'what apps are there', 'what apps do i have', 'what is on the desktop'] },
   { id: 'amberx.tile.hide', label: 'Hide a tile', address: `${DESKTOP_ADDRESS}/function:tile-hide`, phrases: ['hide *', 'hide the * tile', 'take * off the desktop'], arg: 'app', group: 'Tiles' },
-  { id: 'amberx.tile.show', label: 'Show a hidden tile', address: `${DESKTOP_ADDRESS}/function:tile-show`, phrases: ['show *', 'show the * tile', 'put * back on the desktop'], arg: 'app', group: 'Tiles' },
+  { id: 'amberx.tile.show', label: 'Show a hidden tile', address: `${DESKTOP_ADDRESS}/function:tile-show`, phrases: ['show *', 'show the * tile', 'put * back on the desktop', 'put * on the desktop'], arg: 'app', group: 'Tiles' },
   { id: 'amberx.tile.first', label: 'Move a tile to the front', address: `${DESKTOP_ADDRESS}/function:tile-first`, phrases: ['move * to the front', 'put * first', 'move * first'], arg: 'app', group: 'Tiles' },
   { id: 'amberx.tile.last', label: 'Move a tile to the end', address: `${DESKTOP_ADDRESS}/function:tile-last`, phrases: ['move * to the end', 'put * last', 'move * last'], arg: 'app', group: 'Tiles' },
   { id: 'amberx.tiles.reset', label: 'Reset the desktop', address: `${DESKTOP_ADDRESS}/function:tiles-reset`, phrases: ['reset the desktop', 'reset the tiles', 'put the desktop back'], group: 'Tiles' },

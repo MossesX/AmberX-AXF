@@ -21,9 +21,15 @@
  *                           where it is showing, every logged tweak with its checkbox (`landing`); with the skin
  *                           preview (amberx-skin-preview@1) the dock's Skins button, the skin in force and, while
  *                           it is open, the skin tried on with every element on one screen (`skins`)
- *                           and each open window's own screen where its app answers `<app>.screen` (`appScreens`)
+ *                           and each open window's own screen where its app answers `<app>.screen`, or the page of
+ *                           the plugin showing in it where that plugin answers `<plugin>.screen` (`appScreens`;
+ *                           `appViews.<app>.page` says which plugin's page shows)
  *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
  *   POST /api/shell/voice   { text }            run what was said
+ *   POST /mcp               axHub's way in (amberx-mcp@1): the commands of the plugins that offer themselves, as MCP
+ *                           tools. Not for a browser and not behind a session: it takes only axHub's own token
+ *                           (`AMBERX_MCP_TOKEN`, a bearer), which the installer makes and axHub keeps. No token set
+ *                           (the sandbox) = nothing is offered here.
  *
  * Who may call: only a hub admin signed in on axHub. Traefik asks the hub before every request and passes its answer
  * on as X-Auth-* headers; they count only with the hub's signature (the scheme of `framework/python/axf_server/wall.py`,
@@ -40,13 +46,15 @@ import type { EditLand } from '../../../framework/core/amberx-edit-land';
 import { LOOK_DOC, lookCss, lookSummary, previewLook, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
 import type { AppSettings } from '../../../framework/core/amberx-settings';
 import type { SkinPreview } from '../../../framework/core/amberx-skins';
+import { PAGE_KIND, pageProblems } from '../../../framework/core/engines/page';
+import type { ShellMcp } from '../../../framework/core/amberx-mcp';
 import { SHELL_STORE_OWNER, type AmberxShell, type ShellCommandSpec, type ShellResult } from '../../../framework/core/amberx-shell';
 
 export const HOST_FRAME = 'amberx-host@1';
 export const HOST_DOMAIN = 'devconsole.amberxai.com';
 export const HOST_PORT = 7310;
 /** The env names this host reads (values come from the installer's root-only env file, never from the image). */
-export const HOST_ENV = Object.freeze({ secret: 'AMBERX_WALL_SECRET', trust: 'AMBERX_TRUST_WALL', database: 'AMBERX_DATABASE_URL', sha: 'AMBERX_SHA', port: 'PORT', domain: 'AMBERX_DOMAIN', sandbox: 'AMBERX_SANDBOX', filesUrl: 'AMBERX_FILES_URL', filesSecret: 'AMBERX_FILES_SECRET' } as const);
+export const HOST_ENV = Object.freeze({ secret: 'AMBERX_WALL_SECRET', trust: 'AMBERX_TRUST_WALL', database: 'AMBERX_DATABASE_URL', sha: 'AMBERX_SHA', port: 'PORT', domain: 'AMBERX_DOMAIN', sandbox: 'AMBERX_SANDBOX', filesUrl: 'AMBERX_FILES_URL', filesSecret: 'AMBERX_FILES_SECRET', mcpToken: 'AMBERX_MCP_TOKEN' } as const);
 /** The sandbox's host name: the same image, run off a test copy of the repo (`deploy/install-sandbox.sh`). */
 export const SANDBOX_DOMAIN = 'sandbox.amberxai.com';
 /** The shell command that says which Dev Console this is (registered as `amberx.host`). */
@@ -55,6 +63,9 @@ export const WALL_SIG_VERSION = 'v1';
 export const WALL_MAX_AGE_S = 120;
 export const WALL_MIN_SECRET = 32;
 export const MAX_BODY_BYTES = 64 * 1024;
+/** axHub's token for the MCP door is at least this long; a shorter one opens nothing. */
+export const MCP_MIN_TOKEN = 32;
+export const MCP_PATH = '/mcp';
 
 const NAME_RE = /^[a-z0-9][a-z0-9._-]{1,31}$/;
 
@@ -134,6 +145,8 @@ export interface HostOptions {
   land?: EditLand;
   /** the skin preview (amberx-skin-preview@1): the preset skins tried on, one at a time, with every element on one screen */
   skins?: SkinPreview;
+  /** axHub's way in (amberx-mcp@1): the offered commands as MCP tools; none = this host has no such door */
+  mcp?: ShellMcp;
   /** the page to serve at `/`; none = the host answers data only */
   page?: HostPage;
   /** the assets a look is compiled from (skins, themes, scale and control assets); none = no look */
@@ -180,6 +193,21 @@ export function callerOf(req: HostRequest, env: HostOptions['env'], now: number)
   return { name, role: r };
 }
 
+/**
+ * Whether the call carries axHub's own token for the MCP door (`Authorization: Bearer …`). Compared in constant time;
+ * with no token set here, or a short one, nothing matches.
+ */
+export function hubTokenOk(req: HostRequest, env: HostOptions['env']): boolean {
+  const want = (env(HOST_ENV.mcpToken) ?? '').trim();
+  if (want.length < MCP_MIN_TOKEN) return false;
+  const m = /^Bearer\s+(\S+)$/i.exec(hdr(req, 'authorization').trim());
+  if (!m) return false;
+  // hashed first, so the comparison takes the same time whatever was sent
+  const a = createHmac('sha256', 'amberx-mcp').update(m[1]).digest();
+  const b = createHmac('sha256', 'amberx-mcp').update(want).digest();
+  return timingSafeEqual(a, b);
+}
+
 /** A write comes from this site itself: no Origin (not a browser), or this host's own https origin. */
 export function sameOrigin(req: HostRequest): boolean {
   const origin = hdr(req, 'origin');
@@ -217,7 +245,7 @@ export async function shellView(shell: AmberxShell, apps?: AppRegistry): Promise
     } : {}),
     commands: shell.commands(),
     engines: [...shell.engines.ids],
-    appScreens: await appScreens(shell, workspace.windows),
+    appScreens: await appScreens(shell, workspace.windows, apps),
   };
 }
 
@@ -225,19 +253,31 @@ export async function shellView(shell: AmberxShell, apps?: AppRegistry): Promise
 export const APP_SCREEN_COMMAND = 'screen';
 
 /**
- * Each open window's own screen, where its app has one: the shell runs `<app>.screen` with the window's size, and the
- * page draws what it answers (a `panes@1` screen: filters, list and opened item, or pages on a phone). An app without
- * the command keeps the window's placeholder; one whose screen fails says so in its window and the rest still draw.
+ * Each open window's own screen, where there is one. The shell runs `<app>.screen` with the window's size where the
+ * app (or a plugin standing on its own) answers it; else, for an app made of plugins, `<plugin>.screen` of the plugin
+ * whose page shows in the window (the app registry says which: the nav entry run last, else the first with a page).
+ * The page draws what it answers: a `panes@1` screen (filters, list and opened item), or a `page@1` page
+ * (`framework/core/engines/page.ts`: the page of any plugin, as data). An app without either keeps the window's
+ * placeholder; one whose screen fails, or answers a page that is not a page@1 document, says so in its window and
+ * the rest still draw.
  */
-export async function appScreens(shell: AmberxShell, windows: ReadonlyArray<{ app: string; width?: number; height?: number; minimized?: boolean }>): Promise<Record<string, unknown>> {
+export async function appScreens(shell: AmberxShell, windows: ReadonlyArray<{ app: string; width?: number; height?: number; minimized?: boolean }>, apps?: AppRegistry): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   const have = new Set(shell.commands().map((c) => c.id));
   for (const w of windows) {
-    const id = `${w.app}.${APP_SCREEN_COMMAND}`;
-    if (w.minimized || !have.has(id)) continue;
+    if (w.minimized) continue;
+    const own = `${w.app}.${APP_SCREEN_COMMAND}`;
+    const plugin = have.has(own) ? null : apps?.page(w.app) ?? null;
+    const id = have.has(own) ? own : plugin?.screen ? `${plugin.plugin}.${APP_SCREEN_COMMAND}` : '';
+    if (!id) continue;
     const r = await shell.run(id, { width: Math.round(Number(w.width) || 0), height: Math.round(Number(w.height) || 0) });
     // why it failed goes with it (`code`: not_allowed, not_available, failed…), so the page can say what to do next
-    out[w.app] = r.ok ? r : { ok: false, failed: true, code: r.code || 'failed', message: r.message || 'This screen could not be drawn.' };
+    if (!r.ok) { out[w.app] = { ok: false, failed: true, code: r.code || 'failed', message: r.message || 'This screen could not be drawn.', ...(plugin ? { plugin: plugin.plugin, label: plugin.label } : {}) }; continue; }
+    // a page is checked before it is handed on: the port draws it as it is, so it never has to guess
+    const problems = r.kind === PAGE_KIND ? pageProblems(r) : [];
+    out[w.app] = problems.length
+      ? { ok: false, failed: true, code: 'invalid', message: `${plugin?.label ?? w.app} answered a page that is not a page@1 document: ${problems.slice(0, 3).join('; ')}`, ...(plugin ? { plugin: plugin.plugin, label: plugin.label } : {}) }
+      : plugin ? { ...r, plugin: plugin.plugin } : r;
   }
   return out;
 }
@@ -300,6 +340,21 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       return answer(200, { $axf: HOST_FRAME, ok: true, shell: o.shell.frame, database: database(), sha: info.sha, ...(info.sandbox ? { sandbox: true } : {}) });
     }
 
+    // axHub's way in: its own token, never a session (a session's way in is the page and /api/shell)
+    if (path === MCP_PATH) {
+      const tokenSet = (o.env(HOST_ENV.mcpToken) ?? '').trim().length >= MCP_MIN_TOKEN;
+      if (!o.mcp || !tokenSet) return refuse(404, 'not_available', 'This console is not connected to axHub as a service (it has no token for it).');
+      if (hdr(req, 'origin')) return refuse(403, 'not_allowed', 'This door is axHub\'s, not a browser\'s.');
+      if (!hubTokenOk(req, o.env)) return refuse(401, 'not_signed_in', 'This door takes only axHub\'s own token.');
+      if (method !== 'POST') return { status: 405, headers: { ...JSON_HEADERS, allow: 'POST' }, body: `${JSON.stringify({ $axf: HOST_FRAME, ok: false, code: 'invalid', message: 'The MCP door is asked with POST (no stream is kept open).' })}\n` };
+      let message: unknown;
+      try { message = JSON.parse(req.body ?? ''); } catch { return answer(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body is not JSON (64 KB at most).' } }); }
+      const out = await o.mcp.handle(message);
+      // a notification has nothing to answer
+      if (out === null) return { status: 202, headers: { ...JSON_HEADERS }, body: '' };
+      return answer(200, out);
+    }
+
     const caller = callerOf(req, o.env, now());
     if (!caller) return refuse(401, 'not_signed_in', 'Sign in on axHub: this host answers only a signed-in hub admin.');
     if (caller.role !== 'admin') return refuse(403, 'not_allowed', 'Only a hub admin may use the AmberX shell here.');
@@ -329,8 +384,15 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       if (o.edit) {
         // an app's nav and app menu are drawn as they were edited: the asset changes saved on axHub, applied here
         const edit = await o.edit.views((view.workspace as { windows: Array<{ app: string; pinned?: boolean; maximized?: boolean }> }).windows);
-        const views = { ...((view.appViews ?? {}) as Record<string, { nav: unknown; menu: unknown }>) };
-        for (const [app, e] of Object.entries(edit.apps)) if (views[app]) views[app] = { nav: e.nav ?? views[app].nav, menu: e.menu ?? views[app].menu };
+        const views = { ...((view.appViews ?? {}) as Record<string, { nav: unknown; menu: unknown; page?: { plugin: string } }>) };
+        for (const [app, e] of Object.entries(edit.apps)) {
+          if (!views[app]) continue;
+          views[app] = { ...views[app], nav: e.nav ?? views[app].nav, menu: e.menu ?? views[app].menu };
+          // an edited nav still says which entry's page is showing
+          const now = views[app].page?.plugin;
+          const nav = views[app].nav as { sections?: Array<{ items?: Array<{ plugin?: string; current?: boolean }> }> } | null;
+          if (now && nav?.sections) views[app].nav = { ...nav, sections: nav.sections.map((sec) => ({ ...sec, items: (sec.items ?? []).map((it) => (it.plugin === now ? { ...it, current: true } : it)) })) };
+        }
         Object.assign(view, { edit, ...(view.appViews ? { appViews: views } : {}) });
       }
       // the selection matrix: each open app's Changes button and, where it is showing, every logged tweak with its checkbox

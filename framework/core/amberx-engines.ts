@@ -64,6 +64,7 @@ import * as mcp from './engines/mcp';
 import * as menufit from './engines/menufit';
 import * as navstyleRules from './engines/navstyle-rules.mjs';
 import * as navstyle from './engines/navstyle';
+import * as page from './engines/page';
 import * as panes from './engines/panes';
 import * as notifyEngine from './engines/notify-engine.mjs';
 import * as notificationStore from './engines/notification-store.mjs';
@@ -163,6 +164,7 @@ export const ENGINE_MODULES = Object.freeze({
   navstyle,
   'notification-store': notificationStore,
   'notify-engine': notifyEngine,
+  page,
   panes,
   placement,
   'plugin-commands': pluginCommands,

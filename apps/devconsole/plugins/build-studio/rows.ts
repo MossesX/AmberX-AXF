@@ -15,6 +15,11 @@
  *
  * `TABLES` and `SETTINGS` are what the plugin's `plugin.json` names for them (the store's test fails when it does
  * not).
+ *
+ * Whose row it is. Every row of every table is an object, and the field `owner` at its top is kept free in all of
+ * them (`OWNER_FIELD`): no plan, part, archived row, test run, index or journal uses that name for anything of its
+ * own. A store that is given an owner's user id writes it there on every row and takes it off as it reads, so the
+ * user accounts work adds it without moving a row or renaming a field.
  */
 import { CONTRACT } from './contract';
 
@@ -54,6 +59,18 @@ export const KNOB_LOG_MAX = 50;
 export const ARCHIVE_LIGHT = Object.freeze(['id', 'kind', 'title', 'status', 'sourceSet', 'sourceId', 'archivedAt', 'archivedBy', 'reason', 'plan', 'mirror']);
 /** What a list of test runs holds: a run without its events. */
 export const TEST_LOG_LIGHT = Object.freeze(['id', 'build', 'title', 'lane', 'state', 'startedBy', 'startedAt', 'finishedAt', 'updatedAt', 'steps']);
+
+/** The field at the top of every row that is kept free for its owner's user id. */
+export const OWNER_FIELD = 'owner';
+/** In a list, the mark of everything the whole row holds (`sumOf`): two rows with one mark hold the same. */
+export const SUM_FIELD = 'sum';
+/** The mark on a row that was read from the old Build Studio, and on a plan the mark of what was read. */
+export const MIRROR_FIELD = 'mirror';
+export const MIRROR_SUM_FIELD = 'mirrorSum';
+/** On a plan read from the old one: the mark of the copy as it was kept, so a copy changed here since is told apart. */
+export const MIRROR_AS_FIELD = 'mirrorAs';
+/** What a row's mark never counts: where the row came from and whose it is, not what it holds. */
+export const NOT_SUMMED = Object.freeze([MIRROR_FIELD, MIRROR_SUM_FIELD, MIRROR_AS_FIELD, SUM_FIELD, OWNER_FIELD]);
 
 export type Row = Record<string, unknown>;
 
@@ -107,7 +124,7 @@ export const partsOf = (doc: Row): string[] => Object.keys(doc).filter((k) => !N
 const ROW_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 /** A short, stable mark of a text (two FNV-1a passes): keeps two ids apart once they are cut or cleaned. Pure. */
-function mark(s: string): string {
+export function mark(s: string): string {
   let a = 0x811c9dc5;
   let b = 0x01000193;
   for (let i = 0; i < s.length; i++) {
@@ -131,9 +148,36 @@ export function rowKey(id: string): string {
 
 export const partRow = (name: string): string => rowKey(`${PART_PREFIX}${name}`);
 
+/** A value as text that is the same however its keys were ordered (Postgres keeps a row's keys in its own order). Pure. */
+export function canon(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map((x) => canon(x === undefined ? null : x)).join(',')}]`;
+  if (isObj(v)) return `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(',')}}`;
+  return JSON.stringify(v ?? null);
+}
+
+/** The mark of everything a row holds, whatever the order of its keys: the same on both sides of a copy. Pure. */
+export function sumOf(row: Row): string {
+  const held: Row = {};
+  for (const k of Object.keys(row)) if (!NOT_SUMMED.includes(k)) held[k] = row[k];
+  return mark(canon(held));
+}
+
 /** A row with only the fields a list shows. Pure. */
 export function light(row: Row, fields: readonly string[]): Row {
   const out: Row = {};
   for (const f of fields) if (f in row) out[f] = row[f];
   return out;
+}
+
+/** A row as its list keeps it: the fields a list shows, and the mark of the whole row. Pure. */
+export const listed = (row: Row, fields: readonly string[]): Row => ({ ...light(row, fields), [SUM_FIELD]: sumOf(row) });
+
+/** A row with its owner's user id on it (none given: the row as it is). Pure. */
+export const withOwner = (row: Row, owner: string): Row => (owner ? { ...row, [OWNER_FIELD]: owner } : row);
+
+/** A row without its owner's user id. Pure. */
+export function withoutOwner(row: Row): Row {
+  if (!(OWNER_FIELD in row)) return row;
+  const { [OWNER_FIELD]: _whose, ...rest } = row;
+  return rest;
 }

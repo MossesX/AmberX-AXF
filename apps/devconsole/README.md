@@ -24,8 +24,12 @@ here changes the old one.
 | Edit mode (tap a piece of a screen and change it there; saved as asset changes) | `framework/core/amberx-edit.ts` |
 | The selection matrix (check the logged tweaks, land just those through CI) | `framework/core/amberx-edit-land.ts`, `deploy/devconsole-land.mjs`, landed assets in `assets/` |
 | Settings pages (every app and plugin lists its settings; the framework makes the page) | `framework/core/settings-list.ts`, `settings-page.ts`, `framework/schemas/settings-list.json`; the CI check: `framework/core/settings-check.mjs` |
+| A plugin's own page (page@1: the page of any plugin as data, drawn by the port; its nav bar with drop-downs, grids, forms, status badges, dialogs) | `framework/core/engines/page.ts`, drawn by `main.mjs` (`drawPage`) with `fx-page*` in `framework/ui/axf.css` |
+| Build Studio (plans, the orchestrator with the step slots, testing with the Fix Library, the archive; a plugin of this app) | `plugins/build-studio/` (its page: `screen.ts`) |
 | Rules (every rule and gate a build follows; a plugin on its own, with its own icon and window) | `plugins/rules/`, `framework/core/rules-store.ts`, `rules-book.ts`, `rules-commands.ts`; its screen: `framework/core/engines/panes.ts` |
-| Tests | `server/host.test.ts`, `framework/core/settings-page.test.ts`, `framework/core/settings-check.test.mjs`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
+| The console as its own service on axHub (amberx-mcp@1: what Claude reaches, by text or by voice) | `framework/core/amberx-mcp.ts`, `server/hub-service.ts`, `deploy/axhub/devconsole.downstream.json` |
+| Phone Connect (what the console tells the phone; a plugin on its own) | `plugins/phone-connect/`, its carrier on the host: `deploy/devconsole-phone.mjs` |
+| Tests | `server/hub-service.test.ts`, `plugins/phone-connect/phone-connect.test.ts`, `deploy/devconsole-phone.test.mjs`, `plugins/build-studio/screen.test.ts`, `framework/core/engines/page.test.ts`, `server/host.test.ts`, `framework/core/settings-page.test.ts`, `framework/core/settings-check.test.mjs`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
 ## What it answers
 
@@ -38,9 +42,39 @@ here changes the old one.
   console-control@1 address, spoken phrases), the engine ids and the look in force; also each open app's own nav
   and app menu (`appViews`) and the apps that can be installed (`available`); edit mode (`edit`): each open app's screen as edited and,
   while it is on, the pieces that can be tapped and the bar of changes; the selection matrix (`landing`): each open
-  app's Changes button and, while it shows, every logged tweak with its checkbox
+  app's Changes button and, while it shows, every logged tweak with its checkbox; each open window's own screen
+  (`appScreens`): what its app answers to `<app>.screen`, or the page of the plugin showing in it (`<plugin>.screen`;
+  `appViews.<app>.page` names the plugin)
 - `POST /api/shell/run` `{ "command": "…", "args": {…} }`: run a command
 - `POST /api/shell/voice` `{ "text": "…" }`: run what was said
+- `POST /mcp`: axHub's way in (below). Not for a browser and not behind a session: it takes only axHub's own token
+
+## Reached through axHub
+
+Claude (a chat, a voice session, Claude Code) reaches the old console through axHub's service `axf-console`. This
+console is its own service there, `devconsole`: the hub proxies `POST /mcp` to `http://devconsole:7310/mcp` inside
+Coolify's network with a token the installer makes (`AMBERX_MCP_TOKEN`; root only, in `/etc/devconsole/env` for the
+container and `/etc/devconsole/axhub.env` for axHub). The sandbox gets no token and is offered nothing.
+
+- **Every offered command is a tool.** A plugin offers itself by saying what its commands do: `effect` on a command
+  in its `plugin.json` (`read`, `change`, `remove` or `host`; amberx-plugin@1). The tool is `<plugin>_<command>` with
+  dots as underscores (`build-studio.plan.add` → `build-studio_plan_add`); its description is the command's label,
+  what it `takes` and how it is said. Build Studio, the Pipeline and Phone Connect offer themselves. A plugin that
+  says nothing has no tool: the Sandbox's approve and deny stay a person's.
+- **The same approvals as the old one.** A `read` runs at once, a `change` is a veto call (held for the hub's
+  countdown), a `remove` is approved call by call (deleting from the archive, handing the driver over or back, the
+  pipeline's switch, giving up on a build). `host` commands (a pipeline's report, the carrier's two) are never
+  tools. `deploy/axhub/devconsole.downstream.json` lists every tool and which are held or asked about; it is written
+  from the door itself (`npx -y tsx server/hub-service.test.ts write`) and the test fails when they differ.
+- **Who is in charge.** Until the driver is switched over the old Build Studio is in charge and this one shows a copy.
+  Every answer about plans and builds carries `inCharge` (`here`, the `service` to use, and why); a change here is
+  refused and names `axf-console`; the tool `in_charge` says it in one call. After the switch the answers say this
+  one is in charge and that nothing changed in the old one is built. The old console is not changed by any of this,
+  so what it answers after the switch is still its own words.
+- **By voice.** `say` `{ text }` runs what was said, as his own voice does in the console (the screen follows). It
+  runs only offered commands, and never one that is asked first: those are run by their own tool. `commands` lists
+  every tool with what it takes and how it is said; `plan_park` is "put it in a plan for later".
+- **A call from outside never moves the screen**: it carries who asked (`by`), and an app's window opens only for him.
 
 ## When something goes wrong
 
@@ -83,8 +117,22 @@ bottom lists the pinned apps first, then the open ones.
 | "show the desktop" | `amberx.desktop` | the dock's Desktop (puts every window away) |
 | "fit the windows" | `amberx.windows.fit` | sent by the page when the screen changes |
 
-Not here yet: dragging or resizing a window by hand (a window is cascaded, maximized or restored), and an app's own
-screen inside its window (the window says what the app answers to until the app ships a page).
+Not here yet: dragging or resizing a window by hand (a window is cascaded, maximized or restored).
+
+**A plugin's own icon** (Brett, Dec 25 2026). A plugin of an app that has a page of its own (it answers
+`<plugin>.screen`) can have an icon on the desktop too: **Show on desktop**, per plugin. Its icon opens the plugin in a
+window of its own (brought to the front when it is already open, and in the dock), and the plugin stays in its app's nav.
+Build Studio's is on (`"desktop": true` in its `plugin.json`); a plugin without it starts off. Turning it off takes the
+icon away and nothing else (an open window stays open); the icon keeps its place for when it comes back. The switch is
+in the Opens in section of the plugin's settings page, on a right-click (or hold-down) of its nav entry, of its icon and
+of its window's title bar, and by voice. A plugin with no page of its own is not offered it. Which plugins are on is in
+the desktop's arrangement on axHub (`desktop.json`: `hidden`, and `shown` for the ones put on by hand).
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "put build studio on the desktop" | `amberx.tile.show` | Show on desktop (settings, right-click on the nav entry) |
+| "take build studio off the desktop" | `amberx.tile.hide` | Take off the desktop (right-click on the icon, the nav entry or the window) |
+| "open build studio" from the icon | `amberx.open` `{ app: "build-studio" }` | its icon, its dock button |
 
 ## Apps
 
@@ -123,6 +171,44 @@ app stays away until it is installed again. A plugin a manifest names that is no
 and the app installs without it. The plugin folders ship in the image (`plugins/`): the loader checks each one's
 contract before its code (bundled from its `index.ts`) runs. The Dev Console app's plugins today are the Sandbox and Build Studio
 (`plugins/build-studio/README.md`: plans, the orchestrator and the pipeline hook, every action a command).
+
+### A plugin's own page
+
+An app made of plugins shows one plugin's page in its window at a time: the plugin whose nav entry was run last (a
+tap on it, its name by voice, REST), else the first of its plugins that has a page. The entry whose page is showing
+is marked in the app's nav. Which page shows is the running shell's, like its open windows: nothing of it is saved.
+
+A plugin ships no code that runs in a browser. Its page is data: the host runs `<plugin id>.screen` with the window's
+size and the plugin answers a **page@1** document (`framework/core/engines/page.ts`), which the page draws with the
+framework's controls and the look in force:
+
+| Block | What it is |
+| --- | --- |
+| `nav` | the page's own navigation: a bar of entries, one with more under it drops them down (never a row of tabs) |
+| `head`, `note`, `text`, `facts` | a title with its line, something to know with its presses, a paragraph, names and what they say |
+| `toolbar` | groups of presses, presses that are on or off (filters), a search, a pick of one |
+| `badges` | a row of status badges: a name, what it says (or what it is doing, scrolling across), a status animation, a press |
+| `grid` | rows in columns; a row opens in place (its own blocks), has a menu with only what works on it, can flash once |
+| `section`, `form`, `actions`, `state` | a card that holds more blocks; fields and the presses that send them (a field can save by itself when it is left); a row of presses; nothing here / nothing found / an error, with the way on |
+| `dialog` | one dialog over the screen, made of the same blocks, with the press that closes it |
+
+Every press is an action: a registered command with its arguments, so a page works by a tap, by voice, by REST and by
+MCP alike. A press that cannot be made now says why when it is pressed; one that destroys asks first; an answer
+that carries `undo` shows Undo beside what was said; one that carries `copy` puts those words on the clipboard. A
+status animation (`anim`: splitting, building, ci, fixing, merging, landed, running, failed) names what is going
+on; the stylesheet draws each, and all of them stop under reduced motion while the word stays. A page can ask to be
+read again by itself (`refresh`, in seconds); a reading that brought nothing new draws nothing.
+
+The host checks the document before it hands it on (`pageProblems`): a page that is not page@1 shows in its window as
+"could not be shown", with what is wrong, and the rest of the desktop still draws. A plugin with no page says so in
+the window by its own name and points at the app's menu. `<plugin>.screen` is never a menu item.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "build studio" | `build-studio.open` | Build Studio's entry in the Dev Console's nav: its page shows, and the window comes up |
+| | `build-studio.screen` | run by the host for the window; never pressed |
+
+Build Studio is the first plugin with a page: `plugins/build-studio/README.md` → The screen.
 
 ## The sandbox
 
@@ -500,8 +586,8 @@ administrator). Optional: `hint`, `section` (General when it names none), `optio
 - **Live preview.** A skin, light or dark and a color apply as they are picked; a setting with `preview` says under
   it what the value typed would do, before it is saved.
 - **Opens in** (a plugin with a screen): its own window, a tab (it fills the desktop, with a tab for each screen
-  opened that way) or a dialog (in the middle, over whatever is open, which is dimmed; a press beside it or Escape closes it), and **Icon on the desktop**,
-  on or off. A plugin of an app opens inside its app and says so. On a screen its window fills (a phone) all three look
+  opened that way) or a dialog (in the middle, over whatever is open, which is dimmed; a press beside it or Escape closes it), and **Show on desktop**,
+  on or off (a plugin of an app with a page of its own has it too; see The desktop). A plugin of an app opens inside its app and says so. On a screen its window fills (a phone) all three look
   the same. Brought over from the old console's placement@1 (`framework/core/engines/placement.ts`); a plugin on its
   own cannot be placed inside an app yet, so that choice is not offered to it.
 
@@ -519,7 +605,7 @@ its plugins' pages in a submenu, all settings), on a desktop icon, and on a plug
 | "search the settings for row" / "clear the settings search" | `amberx.settings.find` | the search field |
 | "show only changed settings" / "show every setting" | `amberx.settings.changed` | Changed only |
 | "opens in a dialog" / "opens in a tab" / "opens in its own window" | `amberx.settings.opens` | Where it opens |
-| "hide the desktop icon" / "show the desktop icon" | `amberx.settings.icon` | Icon on the desktop |
+| "hide the desktop icon" / "show the desktop icon" | `amberx.settings.icon` | Show on desktop |
 | (a file is picked on the page) | `amberx.settings.file` | Choose a file |
 | "close the plugin settings" | `amberx.settings.hide` | Back, on a plugin's page |
 

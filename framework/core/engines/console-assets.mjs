@@ -40,6 +40,7 @@ const SHELL = 'shell';
 const APP = `app:${CONSOLE_APP}`;
 const SANDBOX = 'plugin:sandbox';
 const RULES = 'plugin:rules';
+const BUILD_STUDIO = 'plugin:build-studio';
 
 /** The refs of the console's own assets, by what they are (a drawing port names these, never a literal). */
 export const CONSOLE_ASSET_REFS = Object.freeze({
@@ -74,6 +75,21 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   settingsPlace: assetRef('page', 'amberx.settings-place'),
   settingsSearch: assetRef('toolbar', 'amberx.settings-search'),
   contextMenu: assetRef('popup', 'amberx.context-menu'),
+  // page@1 (engines/page.ts): the page of any plugin, drawn from what the plugin answers; its dialog, its badges
+  pluginPage: assetRef('page', 'amberx.plugin-page'),
+  pageDialog: assetRef('dialog', 'amberx.page-dialog'),
+  pageBadge: assetRef('badge', 'amberx.page-badge'),
+  pageStatus: assetRef('badge', 'amberx.page-status'),
+  pageCount: assetRef('badge', 'amberx.page-count'),
+  // Build Studio's page and its dialogs
+  buildStudio: assetRef('page', 'build-studio.screen'),
+  buildStudioSlots: assetRef('dialog', 'build-studio.slots'),
+  buildStudioModels: assetRef('dialog', 'build-studio.models'),
+  buildStudioQueueFull: assetRef('dialog', 'build-studio.queue-full'),
+  buildStudioStepNew: assetRef('dialog', 'build-studio.step-new'),
+  buildStudioStepMove: assetRef('dialog', 'build-studio.step-move'),
+  buildStudioPause: assetRef('dialog', 'build-studio.pause'),
+  buildStudioColumns: assetRef('dialog', 'build-studio.columns'),
 });
 const R = CONSOLE_ASSET_REFS;
 
@@ -133,7 +149,7 @@ const ENTRIES = Object.freeze([
       // an app's screen that failed, or that he may not see: what happened, what the screen said, and the way on
       ['error', 'The screen could not be shown', null, 'empty-state'], ['not-allowed', 'He may not see this screen', null, 'empty-state'], ['error-detail', 'What the screen said', 'text'],
       ['try-again', 'Ask for the screen again', 'button'], ['back-to-desktop', 'Back to the desktop', 'button']),
-    holds: [R.tileArt, R.glyphs, R.editBar, R.comingSoon, R.settings, R.landing, R.rules],
+    holds: [R.tileArt, R.glyphs, R.editBar, R.comingSoon, R.settings, R.landing, R.rules, R.pluginPage],
     meta: { selector: '[data-axf-window]', address: 'desktop/panel:{app}' },
   },
   {
@@ -239,6 +255,43 @@ const ENTRIES = Object.freeze([
     meta: { selector: '[data-axf-screen="rules"] [data-axf-asset="page:rules.new"]' },
   },
 
+  {
+    // page@1: the page a plugin (or an app) answers with `<id>.screen`, drawn from that answer and nothing else. Its own
+    // navigation is a bar with drop-downs (a named part: it is changed with the page), then its blocks in order
+    map: 'page', id: 'amberx.plugin-page', label: 'A plugin\'s page', owner: SHELL, in: R.window,
+    parts: parts(['nav', 'The page\'s navigation: a bar with drop-downs', 'nav-menu'], ['nav-entry', 'An entry of it', 'button'], ['nav-menu', 'What an entry drops down', 'menu'],
+      ['body', 'The page under its navigation', 'container'], ['head', 'Title and what the page is', 'section'], ['title', 'Title', 'heading'], ['text', 'A paragraph', 'text'],
+      ['note', 'Something to know, with its presses', 'note'], ['toolbar', 'A group of presses, filters and a search', 'toolbar'], ['caption', 'What a group of presses is', 'label'],
+      ['filter', 'A press that is on or off', 'button'], ['search', 'A search', 'field'], ['pick', 'A pick of one', 'select'],
+      ['badges', 'A row of status badges', 'container'], ['grid', 'Rows in columns', 'table'], ['column', 'A column, sorted by a press', 'button'], ['row', 'A row', 'table-row'],
+      ['open', 'Open the row in place', 'button'], ['more', 'More for the row', 'icon-button'], ['detail', 'What an open row shows', 'section'], ['meter', 'Done of total', null, 'status'],
+      ['facts', 'Names and what they say', 'section'], ['section', 'A card that holds more', 'card'], ['fold', 'Fold a card', 'button'],
+      ['form', 'Fields and the presses that send them', 'section'], ['field', 'A field', 'field'], ['check', 'A tick box', 'checkbox'], ['press', 'A press', 'button'],
+      ['empty', 'Nothing here, or nothing found', null, 'empty-state'], ['count', 'How many are shown', 'text'], ['show-more', 'Show more rows', 'button']),
+    holds: [R.pageDialog, R.pageBadge, R.pageStatus, R.pageCount, R.contextMenu, R.glyphs],
+    meta: { selector: '[data-axf-page]', address: 'desktop/panel:{app}/tab:page={plugin}' },
+  },
+  {
+    // Build Studio (page@1): a nav bar with drop-downs in place of tabs; Plans (the new plan line, filters, the grid, a plan
+    // opening in place with its editor and its steps), the Orchestrator (the step slots as badges, the builds), Testing
+    // (the test lane, the runs, the Fix Library), the Archive, and who drives and the brake under Settings
+    map: 'page', id: 'build-studio.screen', label: 'Build Studio', owner: BUILD_STUDIO, in: R.pluginPage,
+    parts: parts(['nav', 'Plans, Orchestrator, Testing, Archive, Settings', 'nav-menu'], ['driver-note', 'Who drives the builds', 'note'], ['paused-note', 'The pipeline is paused', 'note'],
+      ['new-plan', 'The new plan line', 'section'], ['plan-filters', 'Status, type and app filters, the search', 'toolbar'], ['plans', 'The plans', 'table'], ['plan', 'A plan or a build', 'table-row'],
+      ['plan-editor', 'Name, notes, type, app, priority, model', 'section'], ['plan-kind', 'Kind of build', 'toolbar'], ['steps', 'Its steps, as rows that open', 'table'], ['step', 'A step', 'table-row'],
+      ['step-add', 'The new step line', 'section'], ['plan-actions', 'Send, recall, model, archive, remove', 'container'],
+      ['by-app', 'The apps with their plans', 'table'], ['apps', 'The app list', 'table'], ['new-app', 'The new app line', 'section'],
+      ['slots', 'The step slots, one badge each', 'container'], ['build-filters', 'Status filters, pause and resume', 'toolbar'], ['builds', 'The builds in the order they run', 'table'],
+      ['build-facts', 'Status, times, lane, model, PR, CI', 'section'], ['history', 'What happened to a build', 'table'], ['queue', 'The queue in order', 'table'],
+      ['test-builds', 'The test lane', 'table'], ['test-runs', 'The test runs', 'table'], ['run-events', 'What happened in a run', 'table'],
+      ['new-fix', 'The new fix line', 'section'], ['fix-search', 'Search the Fix Library', 'toolbar'], ['fixes', 'The Fix Library', 'table'], ['fix', 'A fix: its name, what fails, what fixes it', 'section'],
+      ['archive-search', 'Search and filter the archive', 'toolbar'], ['archive', 'The archive', 'table'], ['archived', 'An archived plan, read only', 'section'],
+      ['driver', 'Who drives, and the switch', 'note'], ['driver-log', 'Hand-overs', 'table'], ['pipeline', 'The pipeline', 'section'], ['brake', 'The brake\'s numbers', 'section'],
+      ['brake-log', 'Changes to the numbers', 'table'], ['statuses', 'The statuses and who moves them', 'table']),
+    holds: [R.buildStudioSlots, R.buildStudioModels, R.buildStudioQueueFull, R.buildStudioStepNew, R.buildStudioStepMove, R.buildStudioPause, R.buildStudioColumns],
+    meta: { selector: '[data-axf-page="build-studio"]', address: 'desktop/panel:devconsole/tab:page=build-studio' },
+  },
+
   /* ---------------- the settings page (every app's) ---------------- */
   {
     map: 'settings-page', id: 'amberx.app-settings', label: 'App settings', owner: SHELL, in: R.window,
@@ -253,6 +306,51 @@ const ENTRIES = Object.freeze([
     parts: parts(['heading', 'Title', 'heading'], ['body', 'Message', 'text'], ['close', 'Close', 'button'], ['primary', 'Primary action', 'button']),
     holds: [R.glyphs],
     meta: { selector: '.fx-dialog', address: 'desktop/view:skins/dialog:sample' },
+  },
+  {
+    // the dialog of a page@1 page, over the screen: its title, its blocks, its presses and its close
+    map: 'dialog', id: 'amberx.page-dialog', label: 'A page\'s dialog', owner: SHELL, in: R.pluginPage,
+    parts: parts(['heading', 'Title', 'heading'], ['close', 'Close', 'icon-button'], ['text', 'What it is about', 'text'], ['body', 'Its blocks', 'container'], ['actions', 'Its presses', 'container']),
+    holds: [R.glyphs, R.pageStatus],
+    meta: { selector: '[data-axf-page-dialog]', address: 'desktop/panel:{app}/tab:page={plugin}/panel:{dialog}' },
+  },
+  {
+    // every step slot in a grid: the tapped one open, in focus and flashing; a row opens to everything about that run
+    map: 'dialog', id: 'build-studio.slots', label: 'Step slots', owner: BUILD_STUDIO, in: R.buildStudio,
+    parts: parts(['text', 'How many are in use', 'text'], ['slots', 'Every slot', 'table'], ['slot', 'A slot', 'table-row'], ['facts', 'Everything about the run in it', 'section'],
+      ['result', 'What it said last', 'text'], ['open-build', 'Open the build', 'button'], ['keep', 'Let it keep going', 'button'], ['stop', 'Stop this step', 'button']),
+    meta: { selector: '[data-axf-page-dialog="slots"]', address: 'desktop/panel:devconsole/tab:page=build-studio/panel:slots' },
+  },
+  {
+    map: 'dialog', id: 'build-studio.models', label: 'Model assignment', owner: BUILD_STUDIO, in: R.buildStudio,
+    parts: parts(['text', 'What the splitter suggests', 'text'], ['build', 'For the whole build', 'toolbar'], ['steps', 'For each step', 'section'], ['step', 'A step\'s model', 'select'], ['done', 'Done', 'button']),
+    meta: { selector: '[data-axf-page-dialog="models"]', address: 'desktop/panel:devconsole/tab:page=build-studio/panel:models' },
+  },
+  {
+    // the little pop-up of a full queue: raise the limit and queue, or cancel
+    map: 'dialog', id: 'build-studio.queue-full', label: 'Queue full', owner: BUILD_STUDIO, in: R.buildStudio,
+    parts: parts(['text', 'What was not queued', 'text'], ['limit', 'The queue limit', 'field'], ['raise', 'Raise and queue', 'button'], ['cancel', 'Cancel', 'button']),
+    meta: { selector: '[data-axf-page-dialog="queue-full"]', address: 'desktop/panel:devconsole/tab:page=build-studio/panel:queue-full' },
+  },
+  {
+    map: 'dialog', id: 'build-studio.step-new', label: 'New step', owner: BUILD_STUDIO, in: R.buildStudio,
+    parts: parts(['title', 'The step', 'field'], ['text', 'What to do', 'field'], ['add', 'Add step', 'button'], ['cancel', 'Cancel', 'button']),
+    meta: { selector: '[data-axf-page-dialog="step-new"]', address: 'desktop/panel:devconsole/tab:page=build-studio/panel:step-new' },
+  },
+  {
+    map: 'dialog', id: 'build-studio.step-move', label: 'Move a step to another plan', owner: BUILD_STUDIO, in: R.buildStudio,
+    parts: parts(['text', 'Which step goes', 'text'], ['to', 'The plan it goes to', 'select'], ['move', 'Move it', 'button'], ['cancel', 'Cancel', 'button'], ['none', 'No plan can take it', null, 'empty-state']),
+    meta: { selector: '[data-axf-page-dialog="step-move"]', address: 'desktop/panel:devconsole/tab:page=build-studio/panel:step-move' },
+  },
+  {
+    map: 'dialog', id: 'build-studio.pause', label: 'Pause the pipeline', owner: BUILD_STUDIO, in: R.buildStudio,
+    parts: parts(['text', 'What a pause does', 'text'], ['why', 'Why', 'field'], ['pause', 'Pause the pipeline', 'button'], ['cancel', 'Cancel', 'button']),
+    meta: { selector: '[data-axf-page-dialog="pause"]', address: 'desktop/panel:devconsole/tab:page=build-studio/panel:pause' },
+  },
+  {
+    map: 'dialog', id: 'build-studio.columns', label: 'Columns of the plans and the builds', owner: BUILD_STUDIO, in: R.buildStudio,
+    parts: parts(['text', 'What it is for', 'text'], ['column', 'A column, shown or not', 'checkbox'], ['reset', 'Show every column', 'button'], ['done', 'Done', 'button']),
+    meta: { selector: '[data-axf-page-dialog="columns"]', address: 'desktop/panel:devconsole/tab:page=build-studio/panel:columns' },
   },
   {
     map: 'popup', id: 'amberx.toast', label: 'What the shell said', owner: SHELL, in: R.app,
@@ -333,6 +431,21 @@ const ENTRIES = Object.freeze([
   {
     map: 'badge', id: 'amberx.dock-dot', label: 'Open app dot', owner: SHELL, in: R.dock,
     meta: { selector: '.amberx-dock__dot' },
+  },
+  {
+    // a status badge of a page (a step slot): its name, what it says or what it is doing scrolling across, animated as its status
+    map: 'badge', id: 'amberx.page-badge', label: 'A status badge', owner: SHELL, in: R.pluginPage,
+    meta: { selector: '.fx-statusbadge', tones: ['accent', 'success', 'warning', 'danger'], anims: ['waiting', 'splitting', 'building', 'ci', 'fixing', 'merging', 'landed', 'running', 'failed'] },
+  },
+  {
+    // a word in a pill on a page: a status, a kind. The word is always there; the tone and the animation only help
+    map: 'badge', id: 'amberx.page-status', label: 'A status, in a word', owner: SHELL, in: R.pluginPage,
+    meta: { selector: ':is([data-axf-page], [data-axf-page-dialog]) .fx-chip', tones: ['accent', 'success', 'warning', 'danger', 'muted'], anims: ['waiting', 'splitting', 'building', 'ci', 'fixing', 'merging', 'landed', 'running', 'failed'] },
+  },
+  {
+    // a count beside a name: on an entry of a page's navigation, on a card
+    map: 'badge', id: 'amberx.page-count', label: 'A count', owner: SHELL, in: R.pluginPage,
+    meta: { selector: '[data-axf-count]' },
   },
   {
     map: 'badge', id: 'amberx.tweak-state', label: 'Where a change stands', owner: SHELL, in: R.landing,
