@@ -90,5 +90,7 @@ node deploy/devconsole-phone.test.mjs                                     # the 
 - **Approve and Deny are not on the notice.** The notice says a build waits and opens the sandbox; the answer is
   given there (or by his own voice in the console). Deciding from the phone's lock screen is the phone's approval
   card, which belongs to axHub's own approvals, not to the sandbox gate.
+- **A notice can arrive twice, never zero times.** If the carrier is cut off after the hub took a notice and before it
+  told the console, the console hands that notice out again two minutes later.
 - **The road depends on axHub's `phone.notify`.** It could not be called from the build's session (axHub was not
   reachable from it), so the first real notice is the proof: "send a test notice to my phone".
