@@ -13,7 +13,8 @@ import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
 /**
- * Keeps the web content current without a new APK ({@link UpdateRules} has the rules).
+ * Keeps the old console's web content current without a new APK ({@link UpdateRules} has the rules). Only the old
+ * console: while any other page shows (the desktop, the hub) nothing is fetched, compared or reloaded.
  *
  * Checks run when the app comes to the front, when the floating toolbar expands, every {@link UpdateRules#PERIOD_MS}
  * and on {@code native.update:check}. A check reads the live console's index.html (no cache) and compares its entry
@@ -25,7 +26,7 @@ final class ContentUpdate {
     private ContentUpdate() {}
 
     private static final Handler ui = new Handler(Looper.getMainLooper());
-    /** The entry bundle the page runs ("" until known, or on a page that isn't the console). */
+    /** The entry bundle the page runs ("" until known, or on a page that isn't the old console). */
     static volatile String loaded = "";
     /** The entry bundle the live console served at the last check. */
     static volatile String live = "";
@@ -39,7 +40,7 @@ final class ContentUpdate {
     private static final Runnable periodic = new Runnable() {
         @Override public void run() { check(false); ui.postDelayed(this, UpdateRules.PERIOD_MS); }
     };
-    private static final Runnable reloadWhenHidden = () -> { if (pending && !onScreen()) reload(); };
+    private static final Runnable reloadWhenHidden = () -> { if (pending && !onScreen() && UpdateRules.watches(NativeBridge.currentUrl)) reload(); };
 
     /** Starts the periodic check (once per process). */
     static void start() {
@@ -56,7 +57,7 @@ final class ContentUpdate {
     static void pageLoaded(WebView web, String url) {
         loaded = "";
         pending = false;
-        if (!ShellRules.bridgeAllowed(url)) return;
+        if (!UpdateRules.watches(url)) return;
         web.evaluateJavascript("(function(){var s=document.querySelector('script[type=module][src]');return s?s.src:''})()", v -> {
             String src = v == null ? "" : v.replace("\"", "");
             loaded = UpdateRules.path(src);
@@ -72,12 +73,13 @@ final class ContentUpdate {
 
     /** Fetches the live index.html off the UI thread and acts on it. */
     static void check(boolean force) {
+        if (!UpdateRules.watches(NativeBridge.currentUrl)) { lastResult = UpdateRules.NOT_WATCHED; return; }
         long now = SystemClock.elapsedRealtime();
         if (!UpdateRules.due(now, lastCheck, force)) return;
         lastCheck = now;
         new Thread(() -> {
             String entry = "";
-            try { entry = UpdateRules.entry(fetch(ShellRules.HOME)); lastResult = entry.isEmpty() ? "no entry bundle on the live console" : "ok"; }
+            try { entry = UpdateRules.entry(fetch(ShellRules.CONSOLE)); lastResult = entry.isEmpty() ? "no entry bundle on the live console" : "ok"; }
             catch (Exception e) { lastResult = "offline: " + e.getClass().getSimpleName(); }
             String got = entry;
             ui.post(() -> decide(got));
@@ -86,6 +88,7 @@ final class ContentUpdate {
 
     private static void decide(String entry) {
         if (!entry.isEmpty()) live = entry;
+        if (!UpdateRules.watches(NativeBridge.currentUrl)) return; // the page changed while the check ran
         String a = UpdateRules.action(loaded, live, onScreen());
         if (UpdateRules.NONE.equals(a)) return;
         pending = true;
@@ -93,14 +96,14 @@ final class ContentUpdate {
         else NativeBridge.emit("shell.update", stateJson());
     }
 
-    /** Reloads the console (the bridge's native.update:reload, or a pending update off screen). */
+    /** Reloads the page (the bridge's native.update:reload, or a pending old console update off screen). */
     static void reload() {
         WebView w = WebHost.current();
         if (w == null) return;
         pending = false;
         ui.removeCallbacks(reloadWhenHidden);
         String url = NativeBridge.currentUrl;
-        if (ShellRules.bridgeAllowed(url)) w.reload(); else w.loadUrl(ShellRules.HOME);
+        if (ShellRules.bridgeAllowed(url)) w.reload(); else w.loadUrl(ShellRules.home());
     }
 
     static String stateJson() {

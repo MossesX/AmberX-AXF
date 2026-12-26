@@ -33,16 +33,18 @@ import java.util.Set;
  * The floating toolbar over every app (Brett, Nov 13 2026: "keep it floating on top"), ported from AmberX's
  * {@code ApprovalOverlay} and slimmed to what only native code can do. Three states ({@link OverlayRules}):
  *
- * - **Toolbar**: a small bar (console button, approvals badge) at the side of the screen; drag it anywhere, it settles
- *   on the nearer side and remembers the height.
+ * - **Toolbar**: a small bar (its button, named for what the app opens: Desktop or Console; the approvals badge) at
+ *   the side of the screen; drag it anywhere, it settles on the nearer side and remembers the height. A long press on
+ *   the button picks what the app opens ({@link Opens#ask}).
  * - **Approvals**: the approval bar opened out of the toolbar with what waits and an "Open approvals" link to
  *   axHub's approvals page.
- * - **Expanded**: the full-screen console (the app's one WebView, {@link WebHost}) in an overlay window with the
+ * - **Expanded**: the full-screen page (the app's WebView, {@link WebHost}) in an overlay window with the
  *   toolbar docked top-left, in front of whatever app was showing. One tap collapses it to the toolbar again.
  *
- * What waits is axHub's live list, read by the shell itself ({@link ApprovalFeed}), never a count kept here. A new
- * item pops its card at once: the overlay expands onto the console's own approval card (Approve / Deny, the
- * countdown) over whatever is on screen, and folds back once nothing waits ({@link OverlayRules#afterFeed}).
+ * What waits is axHub's live list, read by the shell itself ({@link ApprovalFeed}), never a count kept here, so it
+ * reaches Brett whatever page shows. A new item pops its card at once: the overlay expands over whatever is on
+ * screen onto axHub's approvals page (the desktop chosen) or the old console's own approval card
+ * ({@link OverlayRules#cardOpens}), and folds back once nothing waits ({@link OverlayRules#afterFeed}).
  *
  * A foreground service: it keeps the process (and so the console page and its live stream) running while another app
  * is on screen. Everything is reachable without touching it: {@code axfNative.overlay.*} in the page, and the intents
@@ -72,6 +74,7 @@ public class OverlayService extends Service {
     private WindowManager wm;
     private LinearLayout toolbar;
     private TextView consoleBtn, badge, label, bar, link, dismiss;
+    private Drag drag;
     /** Re-renders the countdowns once a second while a held command counts down. */
     private final Handler tick = new Handler(Looper.getMainLooper());
     private final Runnable ticker = this::everySecond;
@@ -131,25 +134,28 @@ public class OverlayService extends Service {
     }
 
     /**
-     * A tap on the toolbar's button: the approvals page while something waits, the console when nothing does (the
-     * approvals page an earlier tap left showing gives way to it), and fold when the overlay is expanded.
+     * A tap on the toolbar's button: the approvals page while something waits, the page that was showing when nothing
+     * does (the approvals page an earlier tap left showing gives way to the start page of the Opens choice), and fold
+     * when the overlay is expanded.
      */
     private void tapped() {
         String v = OverlayRules.tapVerb(state, waiting);
-        String console = OverlayContract.EXPAND.equals(v) ? OverlayRules.consolePage(NativeBridge.currentUrl) : null;
-        if (console != null) WebHost.open(this, console);
+        String home = OverlayContract.EXPAND.equals(v) ? OverlayRules.homePage(NativeBridge.currentUrl) : null;
+        if (home != null) WebHost.open(this, home);
         verb(this, v);
     }
 
     /**
-     * Opens an approval's card in the console ({@code id}: the hub's id; null: the first one waiting), for a card the
-     * overlay pops by itself (a tap goes to axHub's approvals page instead, {@link #openApprovalsPage}). In the running
-     * console it opens without a reload (the page runs approvals.view on this event); anywhere else (the offline page,
-     * another site) the deep link loads the console on it.
+     * Opens an approval's card ({@code id}: the hub's id; null: the first one waiting), for a card the overlay pops by
+     * itself ({@link OverlayRules#cardOpens}). With the desktop chosen it is axHub's approvals page, the same page a
+     * tap opens. In a running old console the card opens without a reload (the page runs approvals.view on this
+     * event); with the old console chosen but not showing (the offline page, another site) its link loads it on the card.
      */
     private static void openApproval(Context c, String id) {
-        if (ShellRules.onConsole(NativeBridge.currentUrl)) NativeBridge.emit(OverlayContract.EV_APPROVALS_OPEN, OverlayContract.openJson(id));
-        else WebHost.open(c, OverlayContract.approvalsLink() + (id == null ? "" : ":" + id));
+        String how = OverlayRules.cardOpens(OpensRules.current, NativeBridge.currentUrl);
+        if (OverlayRules.CARD_EVENT.equals(how)) NativeBridge.emit(OverlayContract.EV_APPROVALS_OPEN, OverlayContract.openJson(id));
+        else if (OverlayRules.CARD_CONSOLE.equals(how)) WebHost.open(c, OverlayContract.approvalsLink() + (id == null ? "" : ":" + id));
+        else openApprovalsPage(c);
     }
 
     /** New settings from the page (the console's approvals-banner.overlay.* values). */
@@ -258,6 +264,7 @@ public class OverlayService extends Service {
         super.onCreate();
         running = this;
         ShellTheme.init(this);
+        Opens.load(this);
         loadConfig(this);
         Notifier.channels(this);
         Notification n = new Notification.Builder(this, CHANNEL)
@@ -314,7 +321,7 @@ public class OverlayService extends Service {
         toolbar.setOrientation(LinearLayout.HORIZONTAL);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         toolbar.setContentDescription(getString(R.string.overlay_toolbar));
-        consoleBtn = button(getString(R.string.overlay_console), v -> tapped());
+        consoleBtn = button(OpensRules.button(OpensRules.current), v -> tapped());
         badge = button("", v -> verb(this, "approvals"));
         label = button("", v -> verb(this, "approvals"));
         bar = button("", v -> verb(this, "approvals"));
@@ -328,7 +335,12 @@ public class OverlayService extends Service {
         toolbar.addView(bar);
         toolbar.addView(link);
         toolbar.addView(dismiss);
-        consoleBtn.setOnTouchListener(new Drag());
+        drag = new Drag();
+        consoleBtn.setOnTouchListener(drag);
+        // Hold the button: New desktop or Old console, drawn natively, so it works when no page loads. A drag that
+        // has started is not a hold.
+        consoleBtn.setOnLongClickListener(v -> { if (drag.moved) return false; Opens.ask(this); return true; });
+        reword();
         lp = new WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
@@ -343,6 +355,14 @@ public class OverlayService extends Service {
         b.setClickable(true);
         b.setFocusable(true);
         return b;
+    }
+
+    /** The button's word follows the Opens choice (Desktop or Console); Close while the overlay is expanded. */
+    void reword() {
+        if (consoleBtn == null) return;
+        String word = OverlayRules.EXPANDED.equals(state) ? getString(R.string.overlay_collapse) : OpensRules.button(OpensRules.current);
+        consoleBtn.setText(word);
+        consoleBtn.setContentDescription(word + ". " + OpensRules.HOLD_HINT);
     }
 
     /** Colours, sizes and position from the active skin and the settings. */
@@ -405,7 +425,7 @@ public class OverlayService extends Service {
         restyle();
     }
 
-    /** Moves to a state: toolbar, toolbar + approval bar, or the full-screen console with the toolbar docked. */
+    /** Moves to a state: toolbar, toolbar + approval bar, or the full-screen page with the toolbar docked. */
     void show(String next) {
         boolean moved = !state.equals(next);
         state = next == null ? OverlayRules.TOOLBAR : next;
@@ -414,11 +434,11 @@ public class OverlayService extends Service {
         if (OverlayRules.APPROVALS.equals(state)) markSeen(); // shown once: it doesn't pop the bar again
         render();
         scheduleTick();
-        consoleBtn.setText(OverlayRules.EXPANDED.equals(state) ? getString(R.string.overlay_collapse) : getString(R.string.overlay_console));
+        reword();
         if (OverlayRules.EXPANDED.equals(state)) openFull(); else closeFull();
         restyle();
         NativeBridge.emit("overlay", stateJson());
-        ContentUpdate.visibility(); // expanded = the console is on screen
+        ContentUpdate.visibility(); // expanded = the page is on screen
     }
 
     /** The state and counts the page last heard ({@link #refresh}). */
@@ -470,7 +490,7 @@ public class OverlayService extends Service {
         if (OverlayRules.ticking(items)) tick.postDelayed(ticker, 1000);
     }
 
-    /** The full-screen console window: the app's WebView, the toolbar docked top-left inside the safe area. */
+    /** The full-screen window: the app's WebView, the toolbar docked top-left inside the safe area. */
     private void openFull() {
         if (full == null) {
             full = new FrameLayout(this) {
@@ -515,7 +535,7 @@ public class OverlayService extends Service {
         Insets.dockToolbar(0);
     }
 
-    /** Drag the toolbar by its console button; a short touch is a tap. Settles on the nearer side, remembers the height. */
+    /** Drag the toolbar by its button; a short touch is a tap, a hold picks what the app opens. Settles on the nearer side, remembers the height. */
     private final class Drag implements View.OnTouchListener {
         float downX, downY; int startY; boolean moved;
 

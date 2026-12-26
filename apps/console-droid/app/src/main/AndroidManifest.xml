@@ -29,7 +29,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Deep links: axf-console://open/<console-control address>, axf-console://search/<words> -->
+            <!-- A long press on the app icon: New desktop / Old console (the Opens setting, OpensRules) -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+            <!-- Deep links: axf-console://opens/<desktop|console>, axf-console://tab/<new|id>, and the old console's
+                 axf-console://open/<console-control address> and axf-console://search/<words> -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -40,23 +43,24 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="devconsole.amberxai.com" />
                 <data android:scheme="https" android:host="console.amberxai.com" />
             </intent-filter>
         </activity>
-        <!-- Phone Connect opens the console's pages in the floating overlay (console-overlay@1, PhoneConnectProvider):
+        <!-- Phone Connect opens pages on Brett's sites in the floating overlay (console-overlay@1, PhoneConnectProvider):
              exported for its call() only; the provider checks the calling package and the url itself. -->
         <provider
             android:name=".PhoneConnectProvider"
             android:authorities="ai.amberx.consoleapp.overlay"
             android:exported="true" />
-        <!-- The floating toolbar over every app; keeps the console page running while another app is on screen. -->
+        <!-- The floating toolbar over every app; keeps the page running while another app is on screen. -->
         <service
             android:name=".OverlayService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Floating console toolbar over other apps, with approvals that need the owner's decision" />
+                android:value="Floating toolbar over other apps, with approvals that need the owner's decision" />
         </service>
     </application>
 </manifest>

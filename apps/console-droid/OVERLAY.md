@@ -22,7 +22,7 @@ of the ones here.
 
 | State | What shows |
 | --- | --- |
-| `toolbar` | A small bar at the side of the screen: the Console button and the approvals badge. Drag it anywhere; it settles on the nearer edge and remembers the height. |
+| `toolbar` | A small bar at the side of the screen: its button (**Desktop** or **Console**, whichever the app opens: README → Opens) and the approvals badge. Drag it anywhere; it settles on the nearer edge and remembers the height. A long press on the button picks what the app opens. |
 | `approvals` | The toolbar with the approval bar opened out of it: what waits ("Run deploy — 2 more"), an "Open approvals" link, a dismiss button. |
 | `expanded` | The full-screen console (the app's one WebView) in the overlay window, in front of whatever app was showing, the toolbar docked top-left inside the safe area. |
 
@@ -40,9 +40,9 @@ list on every reading; no count is kept apart from it.
   (`ApprovalFeedRules.pollMs`), and at once when the overlay folds or expands, the app comes to the front, the screen
   comes on or the phone unlocks, the page reports a change, or a countdown ends (`ApprovalFeed.syncNow`).
 - **A new item pops its card** (`OverlayRules.cardFor` / `afterFeed`): over another app the overlay expands by itself
-  onto the console's own approval card for that call (Approve / Deny, the countdown; event `approvals.open` with the
-  call's `id`), without a tap on the toolbar. With the app in front the page shows the card and the toolbar opens its
-  bar. An item already shown or dismissed does not pop again; the `expand` setting still decides what may pop.
+  without a tap on the toolbar (`OverlayRules.cardOpens`): with the desktop chosen onto axHub's approvals page; with
+  the old console onto its own approval card for that call (Approve / Deny, the countdown; event `approvals.open`
+  with the call's `id`). With the app in front the toolbar opens its bar (and the old console shows its card). An item already shown or dismissed does not pop again; the `expand` setting still decides what may pop.
 - **The badge clears** the moment the list no longer has the item: approved, denied, expired or run after its veto,
   wherever that happened. An overlay that expanded by itself folds back 3 s after the last item goes
   (`foldsWhenClear`); one Brett opened himself stays.
@@ -67,7 +67,7 @@ not to the console." `OverlayRules.tapVerb(state, waiting)` (JUnit `OverlayTapTe
 | The toolbar shows | A tap on its button, badge or label |
 | --- | --- |
 | A pending count | `approvals`: axHub's approvals page (`https://axhub.amberxai.com/auth/admin/approvals`) in the expanded overlay; a page already there keeps its place |
-| Nothing waiting | `expand`: the console, as before; the approvals page an earlier tap left showing gives way to the console (`OverlayRules.consolePage`) |
+| Nothing waiting | `expand`: the page that was showing, as before; the approvals page an earlier tap left showing gives way to the start page of what the app opens, the desktop or the old console (`OverlayRules.homePage`) |
 | The expanded overlay | `collapse`: back to the toolbar |
 
 ## The four ways in, all the same
@@ -148,7 +148,7 @@ coming back, `Perms.resumed` reports a `permissions` event and starts the toolba
 toolbar never shows and every verb falls back to the app.
 
 The flow (`OverlayPermission`, JUnit `OverlayPermissionTest`): one tap asks; the shell first says in one line why
-("Let the console float over other apps … find AXF Console and switch it on") with **Open settings** / **Not now**,
+("Let the toolbar float over other apps … find AXF Console and switch it on") with **Open settings** / **Not now**,
 because Android's page is a bare list of apps. Coming back it checks the permission: granted starts the toolbar and
 says "Floating toolbar is on"; still off says so. The `permissions` event then carries `overlayFlow`
 (`granted` / `still-off`) next to `mic`, `notifications`, `overlay`. On the app's first start with the toolbar on and

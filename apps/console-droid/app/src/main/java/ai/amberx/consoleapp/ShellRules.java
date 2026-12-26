@@ -4,25 +4,32 @@ import java.net.URI;
 import java.util.Locale;
 
 /**
- * The console shell's pure rules: which pages stay inside the app, where it starts, and how a deep link becomes a
- * console URL. No Android imports, so it runs under plain JUnit ({@code ShellRulesTest}).
+ * The shell's pure rules: which pages stay inside the app, where it starts, and how a deep link becomes an address.
+ * No Android imports, so it runs under plain JUnit ({@code ShellRulesTest}).
  *
  * Brett, Nov 13 2026: "make the console an Android app, just a wrapper for the web app, keep it floating on top".
- * The app is the live web console (https://console.amberxai.com/) in a WebView; native code only does what Android
- * requires (overlay, notifications, mic, recorder, open_url, wake, permissions).
+ * Brett, Dec 26 2026: "the phone app points to the desktop, not to the console". The app is a live web page in a
+ * WebView: the new desktop (https://devconsole.amberxai.com/) by default, the old console
+ * (https://console.amberxai.com/) when the Opens setting says so ({@link OpensRules}). Native code only does what
+ * Android requires (overlay, notifications, mic, open_url, wake, permissions).
  */
 final class ShellRules {
     private ShellRules() {}
 
-    /** The live console. Every page the shell shows comes from here, so a console deploy updates the app. */
-    static final String HOME = "https://console.amberxai.com/";
+    /** The old web console: the one page that runs the console's own actions, links and update check. */
+    static final String CONSOLE = OpensRules.CONSOLE_URL;
+
+    /** The start page: the desktop, or the old console when the Opens setting says so. A deploy there updates the app. */
+    static String home() { return OpensRules.home(); }
     /** Brett's own domains: the only pages that stay inside the app and may reach the native bridge. */
     static final String[] DOMAINS = { "amberxai.com" };
     /** The custom scheme for deep links: {@code axf-console://open/<target>}. */
     static final String SCHEME = "axf-console";
     static final int MAX_URL = 2000;
-    /** The console's deep-link parameter for a console-control@1 address (apps/console-web/src/native). */
+    /** The old console's deep-link parameter for a console-control@1 address (apps/console-web/src/native). */
     static final String OPEN_PARAM = "axf-open";
+    /** The old console's parameter for a queued command or its search palette. */
+    static final String CMD_PARAM = "axf-cmd";
 
     /** The URL if the shell may load it inside the app, else throws with a message the caller can show. */
     static String allowed(String raw) {
@@ -35,7 +42,7 @@ final class ShellRules {
         if (u.getRawUserInfo() != null) throw new IllegalArgumentException("url can't carry a user name or password.");
         if (u.getPort() != -1 && u.getPort() != 443) throw new IllegalArgumentException("url can't name a port.");
         String host = u.getHost() == null ? "" : u.getHost().toLowerCase(Locale.ROOT);
-        if (!ownDomain(host)) throw new IllegalArgumentException("The console app only opens Brett's own sites (" + String.join(", ", DOMAINS) + "), not \"" + host + "\".");
+        if (!ownDomain(host)) throw new IllegalArgumentException("The app only opens Brett's own sites (" + String.join(", ", DOMAINS) + "), not \"" + host + "\".");
         return u.toString();
     }
 
@@ -60,38 +67,83 @@ final class ShellRules {
         return staysInside(currentUrl);
     }
 
-    /** True when the page now showing is the console itself (it runs the console's actions; the hub's pages don't). */
+    /**
+     * True when the page now showing is the old console itself (it runs the console's actions; the desktop and the
+     * hub's pages don't).
+     */
     static boolean onConsole(String currentUrl) {
-        String home = HOME.substring(0, HOME.length() - 1);
+        String home = CONSOLE.substring(0, CONSOLE.length() - 1);
         String u = linkOr(currentUrl, "");
-        return u.equals(home) || u.startsWith(HOME) || u.startsWith(home + "?") || u.startsWith(home + "#");
+        return u.equals(home) || u.startsWith(CONSOLE) || u.startsWith(home + "?") || u.startsWith(home + "#");
     }
 
     /**
-     * What an incoming link opens. {@code https://…amberxai.com/…} opens as is; {@code axf-console://open/<target>}
-     * (a console-control@1 address, the console_open target, e.g. {@code settings.plugins}) becomes
-     * {@code ?axf-open=<address>}, which the console runs through its control executor on load;
-     * {@code axf-console://search/<words>} the search palette ({@code ?axf-cmd=search&q=}). Anything else: home.
+     * What an incoming link opens. {@code https://…amberxai.com/…} opens as is, whatever the Opens setting says: a
+     * link that names an address goes to that address. {@code axf-console://open/<target>} (a console-control@1
+     * address, e.g. {@code settings.plugins}) becomes the old console's {@code ?axf-open=<address>}, which it runs
+     * through its control executor on load; {@code axf-console://search/<words>} its search palette
+     * ({@code ?axf-cmd=search&q=}). Only the old console understands those two, so they go there even with the
+     * desktop chosen ({@link #oldConsoleOnly}; the shell says so). Anything else names no address: the start page of
+     * the choice now.
      */
     static String deepLink(String raw) {
-        if (raw == null || raw.trim().isEmpty()) return HOME;
+        if (raw == null || raw.trim().isEmpty()) return home();
         String s = raw.trim();
         if (s.regionMatches(true, 0, SCHEME + "://", 0, SCHEME.length() + 3)) {
-            String rest = s.substring(SCHEME.length() + 3);
-            int slash = rest.indexOf('/');
-            String verb = (slash < 0 ? rest : rest.substring(0, slash)).toLowerCase(Locale.ROOT);
-            String arg = slash < 0 ? "" : rest.substring(slash + 1);
-            if (arg.endsWith("/")) arg = arg.substring(0, arg.length() - 1);
-            arg = decode(arg);
-            if ("search".equals(verb) && !arg.isEmpty()) return HOME + "?axf-cmd=search&q=" + encode(arg);
-            if ("open".equals(verb) && !arg.isEmpty()) return HOME + "?" + OPEN_PARAM + "=" + encode(arg);
-            return HOME;
+            String[] va = verbAndArg(s);
+            if ("search".equals(va[0]) && !va[1].isEmpty()) return CONSOLE + "?" + CMD_PARAM + "=search&q=" + encode(va[1]);
+            if ("open".equals(va[0]) && !va[1].isEmpty()) return CONSOLE + "?" + OPEN_PARAM + "=" + encode(va[1]);
+            return home();
         }
-        return linkOr(s, HOME);
+        return linkOr(s, home());
+    }
+
+    /** {@code axf-console://<verb>/<arg>} → {verb (lower case), arg (decoded, no trailing slash)}. */
+    private static String[] verbAndArg(String link) {
+        String rest = link.substring(SCHEME.length() + 3);
+        int slash = rest.indexOf('/');
+        String verb = (slash < 0 ? rest : rest.substring(0, slash)).toLowerCase(Locale.ROOT);
+        String arg = slash < 0 ? "" : rest.substring(slash + 1);
+        if (arg.endsWith("/")) arg = arg.substring(0, arg.length() - 1);
+        return new String[] { verb, decode(arg) };
     }
 
     /**
-     * True when a link is the running console page's to open, with no reload: the console already shows
+     * True for a link only the old console understands: {@code axf-console://open/…}, {@code axf-console://search/…},
+     * and an old console address carrying {@code ?axf-open=} or {@code ?axf-cmd=}. The desktop answers none of them
+     * today; when it does, this is the one place that changes.
+     */
+    static boolean oldConsoleOnly(String raw) {
+        if (raw == null) return false;
+        String s = raw.trim();
+        if (s.regionMatches(true, 0, SCHEME + "://", 0, SCHEME.length() + 3)) {
+            String[] va = verbAndArg(s);
+            return ("open".equals(va[0]) || "search".equals(va[0])) && !va[1].isEmpty();
+        }
+        String u = linkOr(s, "");
+        if (!onConsole(u)) return false;
+        try {
+            String q = new URI(u).getRawQuery();
+            if (q == null) return false;
+            for (String part : q.split("&")) {
+                int eq = part.indexOf('=');
+                String k = eq < 0 ? part : part.substring(0, eq);
+                if (OPEN_PARAM.equals(k) || CMD_PARAM.equals(k)) return true;
+            }
+        } catch (Exception ignored) { /* not an address */ }
+        return false;
+    }
+
+    /**
+     * What to tell Brett when a link opens: {@link OpensRules#OLD_CONSOLE_ONLY} when the desktop is chosen and the link
+     * had to go to the old console, else null (nothing to say).
+     */
+    static String notice(String opens, String raw) {
+        return OpensRules.DESKTOP.equals(opens) && oldConsoleOnly(raw) ? OpensRules.OLD_CONSOLE_ONLY : null;
+    }
+
+    /**
+     * True when a link is the running old console page's to open, with no reload: the console already shows
      * ({@link #onConsole}) and the link is the console's own root carrying only hints ({@code axf-open=<address>},
      * {@code axf-cmd=<queued command>}). The search palette's link ({@code axf-cmd=search}), a hard refresh
      * ({@code axf-refresh}) and every other path or site are loaded as before.

@@ -13,7 +13,7 @@ import java.util.Map;
 import org.json.JSONObject;
 
 /**
- * {@code window.axfNativeHost}: what the console page may ask of the phone. The console wraps it as
+ * {@code window.axfNativeHost}: what a page on Brett's sites may ask of the phone. The old console wraps it as
  * {@code window.axfNative} (apps/console-web/src/native/axfNative.ts) and routes every console action, setting and
  * MCP / REST / CLI / voice command for the phone through it, so the native features have the same four ways in as
  * everything else in the console. Native → page goes the other way as {@code axf-native} DOM events ({@link #emit}).
@@ -52,7 +52,8 @@ final class NativeBridge {
     @JavascriptInterface public String info() {
         if (!allowed()) return DENIED;
         return ok("\"shell\":\"console-droid\",\"version\":" + JSONObject.quote(BuildConfigInfo.version(app))
-            + ",\"features\":[\"overlay\",\"notifications\",\"mic\",\"permissions\",\"openUrl\",\"wake\",\"insets\",\"update\",\"device\",\"" + DialogRules.FEATURE + "\",\"" + TabRules.FEATURE + "\",\"" + ShotRules.FEATURE + "\"]"
+            + ",\"features\":[\"overlay\",\"notifications\",\"mic\",\"permissions\",\"openUrl\",\"wake\",\"insets\",\"update\",\"device\",\"" + DialogRules.FEATURE + "\",\"" + TabRules.FEATURE + "\",\"" + ShotRules.FEATURE + "\",\"" + OpensRules.FEATURE + "\"]"
+            + ",\"opens\":" + OpensRules.stateJson(OpensRules.current)
             + ",\"device\":" + DeviceLink.stateJson());
     }
 
@@ -76,7 +77,7 @@ final class NativeBridge {
         try {
             JSONObject o = new JSONObject(json);
             boolean shown = Notifier.show(app, o.optString("id", "console"), o.optString("title"), o.optString("text"), o.optString("link", null), o.optString("channel", "alerts"));
-            return shown ? ok(null) : fail("notifications are off for the console app (requestPermission('notifications'))");
+            return shown ? ok(null) : fail("notifications are off for the app (requestPermission('notifications'))");
         } catch (Exception e) { return fail("bad notification: " + e.getMessage()); }
     }
 
@@ -87,7 +88,7 @@ final class NativeBridge {
     }
 
     // ---- open_url ----
-    /** {@code where}: "app" (default, inside the console app), "overlay" (the expanded overlay), "browser" (the phone's browser). */
+    /** {@code where}: "app" (default, inside the app), "overlay" (the expanded overlay), "browser" (the phone's browser). */
     @JavascriptInterface public String openUrl(String url, String where) {
         if (!allowed()) return DENIED;
         String w = where == null || where.isEmpty() ? "app" : where;
@@ -107,7 +108,7 @@ final class NativeBridge {
     }
 
     // ---- wake ----
-    /** Brings the console to the front, turning the screen on (console wake: a command needs Brett's eyes). */
+    /** Brings the app to the front, turning the screen on (wake: a command needs Brett's eyes). */
     @JavascriptInterface public String wake() {
         if (!allowed()) return DENIED;
         ui.post(() -> Wake.front(app, true));
@@ -115,7 +116,7 @@ final class NativeBridge {
     }
 
     // ---- web content updates ----
-    /** check (fetch the live console now), reload (load the newest console now), state: answers the update state. */
+    /** check (fetch the live old console now), reload (load the newest page now), state: answers the update state. */
     @JavascriptInterface public String update(String verb) {
         if (!allowed()) return DENIED;
         if (!UpdateRules.verb(verb)) return fail("update verbs: check, reload, state");
@@ -124,10 +125,25 @@ final class NativeBridge {
         return ok("\"update\":" + ContentUpdate.stateJson());
     }
 
+    // ---- what the app opens ----
+    /**
+     * The Opens setting ({@link OpensRules}): {@code state} answers the choice; {@code desktop} or {@code console}
+     * makes it (the tab on screen then shows that place's start page). Every answer carries the choice as it is after
+     * the call.
+     */
+    @JavascriptInterface public String opens(String verb) {
+        if (!allowed()) return DENIED;
+        String v = verb == null || verb.trim().isEmpty() ? OpensRules.STATE : verb.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!OpensRules.verb(v)) return fail(OpensRules.verbsHelp());
+        if (OpensRules.STATE.equals(v)) return ok("\"opens\":" + OpensRules.stateJson(OpensRules.current));
+        ui.post(() -> Opens.choose(app, v));
+        return ok("\"opens\":" + OpensRules.stateJson(v));
+    }
+
     // ---- tabs ----
     /**
-     * The app's tabs ({@link TabRules}): {@code state} answers the list; {@code new} opens a tab ({@code arg}: a console
-     * link, default the start screen) and shows it; {@code switch} shows tab {@code arg}; {@code close} closes tab
+     * The app's tabs ({@link TabRules}): {@code state} answers the list; {@code new} opens a tab ({@code arg}: a link on
+     * Brett's sites, default the start page) and shows it; {@code switch} shows tab {@code arg}; {@code close} closes tab
      * {@code arg}. Every answer carries the list as it is after the call.
      */
     @JavascriptInterface public String tabs(String verb, String arg) {
@@ -250,7 +266,7 @@ final class NativeBridge {
     /** The page pads its own bars with the insets: the shell stops padding the WebView for it. */
     @JavascriptInterface public String insetsHandled(boolean handled) {
         if (!allowed()) return DENIED;
-        ui.post(() -> Insets.pageHandles(handled));
+        ui.post(() -> WebHost.padsItself(page, handled));
         return ok(null);
     }
 

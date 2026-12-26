@@ -3,24 +3,75 @@
 Brett, Nov 13 2026: "make the console an Android app, just a wrapper for the web app, keep it floating on top;
 AmberX's banner was behind the camera, the clock and the notification panel".
 
-A thin native shell that runs the live web console (https://console.amberxai.com/) in a WebView. It replaces AmberX.
-It is **not** a native rewrite: every screen, setting and action is the web console, so a console deploy updates the
-app and the shell rarely needs a rebuild.
+Brett, Dec 26 2026: "the phone app points to the desktop, not to the console".
+
+A thin native shell that runs a live web page in a WebView: the **new desktop** (https://devconsole.amberxai.com/, the
+framework's shell, where the Dev Console runs as an app) by default, or the **old console**
+(https://console.amberxai.com/) with one switch, [Opens](#opens-new-desktop-or-old-console). It replaces AmberX. It is
+**not** a native rewrite: every screen, setting and action is the web page's, so a deploy there updates the app and
+the shell rarely needs a rebuild. Same package (`ai.amberx.consoleapp`) and signing key as before, so 0.3.0 installs
+over the app already on the phone.
 
 Native code exists only where Android requires it:
 
 | Native piece | Class |
 | --- | --- |
 | WebView host, deep links, outside links to the browser, offline page | `ConsoleActivity`, `ShellRules` |
+| What the app opens: New desktop (default) or Old console, switched natively (app-icon shortcuts, a long press on the floating button, the bridge, a deep link); bridge feature `opens` (0.3.0) | `OpensRules`, `Opens` |
 | Floating toolbar over every app (draw-over-apps): expands to the full-screen console with the toolbar docked top-left, approval bar with an "Open approvals" link; its names (states, verbs, settings, events, the four API ways in) are the `overlay@1` contract, [OVERLAY.md](OVERLAY.md) | `OverlayService`, `OverlayRules`, `OverlayContract` |
 | Safe area: status bar, display cutout, navigation bar and keyboard from WindowInsets, set on the page as `--fx-safe-*` | `Insets`, `InsetsCss` |
 | `window.axfNativeHost` bridge (the console wraps it as `window.axfNative` and `native.*` actions) | `NativeBridge` |
 | The page's own questions (`alert()`, `confirm()`, `prompt()`): the WebView draws them only in an activity, so in the expanded overlay the shell draws them in an overlay window; bridge feature `dialogs` (0.2.0) | `JsDialogs`, `DialogRules` |
 | Notifications, permissions (mic, notifications, overlay), wake, native look from the console's `--fx-*` tokens | `Notifier`, `Perms`, `Wake`, `ShellTheme` |
-| Web content updates: a newer console deploy reloads the page off screen, or shows the console's reload bar on screen (`native.update:<check\|reload\|state>`) | `ContentUpdate`, `UpdateRules` |
+| Web content updates, old console only: a newer console deploy reloads the page off screen, or shows the console's reload bar on screen (`native.update:<check\|reload\|state>`). The desktop and the hub's pages are never checked or reloaded by it | `ContentUpdate`, `UpdateRules` |
 | Tabs: a small strip under the page (+ to add, tap to switch, x to close); each tab is its own console WebView, so it keeps its own screen and scroll; bridge feature `tabs` | `TabRules`, `TabStrip`, `WebHost` |
 | Screenshot: one picture of what the page shows, when the console asks (`console_screenshot`); the app's real pixels, drawn from the page in the expanded overlay; bridge feature `screenshot` | `ScreenShot`, `ShotRules` |
 | axHub's `amberx` device service: `amberx.open_url` (`browser.open`, `open-url@1`) over AXPP, with the WebView's hub sign-in; `?axf-overlay=expand\|collapse` verbs, pages open in the expanded overlay (overlay off: the app) | `DeviceLink`, `DeviceRules` |
+
+## Opens: New desktop or Old console
+
+One setting, **Opens**, with two values: **New desktop** (the default) and **Old console**. It is kept on the phone
+and read before any page loads, so it can be flipped at any time, even with no connection:
+
+| Where | How |
+| --- | --- |
+| The app icon | Long press → **New desktop** or **Old console** (two app shortcuts). The app opens on that place's start page |
+| The floating toolbar | Long press its button → the **Opens** picker, over whatever app is on screen. A short tap and a drag work as before |
+| A page on Brett's sites | `window.axfNativeHost.opens("state" \| "desktop" \| "console")`; `info()` lists feature `opens` and the choice; the page hears an `opens` event |
+| A link or adb | `axf-console://opens/desktop`, `axf-console://opens/console` |
+
+What the choice decides (`OpensRules`, `ShellRules`, `OverlayRules`; tested in `OpensRulesTest`, `ShellRulesTest`,
+`OverlayTapTest`, `UpdateRulesTest`):
+
+| Thing | New desktop | Old console |
+| --- | --- | --- |
+| Start page (the app, a new tab, the last tab closed) | `https://devconsole.amberxai.com/` | `https://console.amberxai.com/` |
+| The floating toolbar's button | **Desktop** | **Console** |
+| The way back from axHub's approvals page (a tap with nothing waiting) | the desktop | the old console |
+| The offline page | names and retries the address that failed: "Can't reach the desktop" | "Can't reach the old console" |
+| A link that names no address (`axf-console://…` with nothing the shell knows, an address outside his sites) | the desktop | the old console |
+| A new approval's card (the overlay pops it by itself) | axHub's approvals page | the old console's own approval card |
+
+What it never changes:
+
+- **A link that names an address opens that address.** `https://console.amberxai.com/builds` opens that old console
+  page with the desktop chosen, and a desktop link opens the desktop with the old console chosen.
+- **Links only the old console understands go to the old console**, and the app says so ("This link only works in the
+  old console, so it opened there"): `axf-console://open/<address>`, `axf-console://search/<words>`, and old console
+  addresses carrying `?axf-open=` or `?axf-cmd=`. The desktop answers none of them today; `ShellRules.oldConsoleOnly`
+  is the one place to change when it does.
+- **The bridge and the hub sign-in** work on every `https://…amberxai.com` address, the desktop's included, and on no
+  other address (`ShellRules.bridgeAllowed`; look-alike hosts, `http`, ports and user names are refused).
+- **Approvals and vetoes** reach him whatever page shows: the toolbar reads axHub's own list (`ApprovalFeed`), not the
+  page, so the badge, the countdown, the approval bar and its "Open approvals" link work with the desktop showing.
+- **The page update check** is the old console's alone (`UpdateRules.watches`): it compares the old console's entry
+  bundle, so it is not run, and nothing is reloaded, while the desktop shows.
+- **The safe area.** The old console pads itself for the status bar, the cut-out and the keyboard and tells the shell;
+  the desktop does not, so the shell pads the window for it. That answer is now kept per tab and dropped when a tab
+  loads another page (before 0.3.0 one page's "I pad myself" stuck for every page after it).
+
+Words follow the choice and the desktop is never called the console: the toolbar's button, the picker, the offline
+page and the notices are worded by `OpensRules`.
 
 ## Tabs
 
@@ -65,8 +116,10 @@ Brett's own pages can ask (`ShellRules.bridgeAllowed`), and only the tab on scre
 the phone** (no file, no gallery entry, no preference: the picture is in memory until it is handed to the page, which
 sends it to axHub; a test fails if the capture code touches any storage).
 
-Deep links: `axf-console://open/<console-control address>` (e.g. `axf-console://open/settings.plugins`),
-`axf-console://search/<words>`, and any `https://console.amberxai.com/…` link.
+Deep links: any `https://devconsole.amberxai.com/…` or `https://console.amberxai.com/…` link,
+`axf-console://opens/<desktop|console>`, `axf-console://tab/<new|id>`, and the old console's own
+`axf-console://open/<console-control address>` (e.g. `axf-console://open/settings.plugins`) and
+`axf-console://search/<words>`.
 
 Build: `gradle :app:testDebugUnitTest :app:assembleDebug` (CI job "Gradle — framework modules…"; the APK joins the app
 catalog bundle as `console-droid.apk`).

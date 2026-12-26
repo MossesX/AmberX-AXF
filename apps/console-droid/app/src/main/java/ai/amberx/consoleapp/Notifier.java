@@ -9,9 +9,9 @@ import android.content.Intent;
 import android.net.Uri;
 
 /**
- * Phone notifications for the console (approvals waiting, alerts, finished builds): the page posts them with
- * {@code axfNative.notify({id, title, text, link, channel})}; a tap opens the app on {@code link} (a console URL or
- * {@code axf-console://open/<address>}). Only Brett's own links: anything else opens the console home.
+ * Phone notifications (approvals waiting, alerts, finished builds): the page posts them with
+ * {@code axfNative.notify({id, title, text, link, channel})}; a tap opens the app on {@code link} (an address on
+ * Brett's sites or {@code axf-console://open/<address>}). Only Brett's own links: anything else opens the start page.
  */
 final class Notifier {
     private Notifier() {}
@@ -21,7 +21,7 @@ final class Notifier {
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         OverlayService.channel(nm);
-        nm.createNotificationChannel(new NotificationChannel(ALERTS, "Console alerts", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(ALERTS, "Alerts", NotificationManager.IMPORTANCE_DEFAULT));
         nm.createNotificationChannel(new NotificationChannel(APPROVALS, "Approvals", NotificationManager.IMPORTANCE_HIGH));
     }
 
@@ -30,7 +30,7 @@ final class Notifier {
         if (!Perms.has(c, Perms.NOTIFY)) return false;
         channels(c);
         String ch = APPROVALS.equals(channel) ? APPROVALS : ALERTS;
-        String target = ShellRules.deepLink(link); // own sites or axf-console:// only; else home
+        String target = ShellRules.deepLink(link); // own sites or axf-console:// only; else the start page
         Intent open = new Intent(c, ConsoleActivity.class).setAction(Intent.ACTION_VIEW).setData(Uri.parse(target))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         int nid = idOf(id);

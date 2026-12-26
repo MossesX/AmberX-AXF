@@ -9,10 +9,11 @@ import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 /**
- * The console app's one screen: the live web console ({@link WebHost}'s WebView) full screen. Not a native rewrite:
- * every screen, setting and action is the web console; this class only shows it, hands deep links
- * ({@code axf-console://open/<address>}, {@code https://console.amberxai.com/…}) to the page, answers Android's
- * permission prompts and starts the floating toolbar ({@link OverlayService}).
+ * The app's one screen: a live web page ({@link WebHost}'s WebView) full screen: the new desktop, or the old console
+ * when the Opens setting says so ({@link OpensRules}). Not a native rewrite: every screen, setting and action is the
+ * web page's; this class only shows it, hands links ({@code https://…amberxai.com/…}, {@code axf-console://…}) to it,
+ * takes the Opens choice from the app icon's shortcuts, answers Android's permission prompts and starts the floating
+ * toolbar ({@link OverlayService}).
  */
 public class ConsoleActivity extends Activity {
     static final int FILE_PICK = 41;
@@ -29,8 +30,13 @@ public class ConsoleActivity extends Activity {
         edgeToEdge();
         Insets.install(this, root);
         Wake.apply(this, getIntent().getBooleanExtra(Wake.EXTRA, false));
-        String link = linkOf(getIntent());
+        Opens.load(this);
+        // a long press on the app icon: New desktop / Old console (not replayed when Android restores the activity)
+        String pick = state == null ? Opens.pickOf(getIntent()) : null;
+        String link = pick != null || OpensRules.linkTarget(linkOf(getIntent())) != null ? null : linkOf(getIntent());
         boolean fresh = WebHost.current() == null;
+        if (pick != null) Opens.choose(this, pick); // kept first, so a fresh page starts there; a running page goes there
+        if (fresh && link != null) WebHost.say(this, link);
         WebHost.get(this, ShellRules.deepLink(link)); // a fresh page starts at the link
         if (!fresh && link != null && state == null) WebHost.open(this, link); // a running page goes there
         OverlayService.loadConfig(this);
@@ -82,6 +88,8 @@ public class ConsoleActivity extends Activity {
         super.onNewIntent(intent);
         setIntent(intent);
         Wake.apply(this, intent.getBooleanExtra(Wake.EXTRA, false));
+        String pick = Opens.pickOf(intent);
+        if (pick != null) { Opens.choose(this, pick); return; }
         String link = linkOf(intent);
         if (link != null) WebHost.open(this, link);
     }

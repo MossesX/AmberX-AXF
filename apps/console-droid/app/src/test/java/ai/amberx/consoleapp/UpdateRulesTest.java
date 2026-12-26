@@ -35,6 +35,28 @@ public class UpdateRulesTest {
         assertEquals(UpdateRules.NOTIFY, UpdateRules.action("/a.js", "/b.js", true));
     }
 
+    // Brett, Dec 26 2026: the check reads the old console's entry bundle and must not reload the desktop for it
+    @Test public void onlyTheOldConsoleIsCheckedAndReloaded() {
+        assertTrue(UpdateRules.watches("https://console.amberxai.com/"));
+        assertTrue(UpdateRules.watches("https://console.amberxai.com/builds?x=1"));
+        assertFalse(UpdateRules.watches("https://devconsole.amberxai.com/"));
+        assertFalse(UpdateRules.watches("https://devconsole.amberxai.com/?window=build-studio"));
+        assertFalse(UpdateRules.watches("https://axhub.amberxai.com/auth/admin/approvals"));
+        assertFalse(UpdateRules.watches("file:///android_asset/offline.html#to=https%3A%2F%2Fdevconsole.amberxai.com%2F"));
+        assertFalse(UpdateRules.watches(""));
+        assertFalse(UpdateRules.watches(null));
+        // the choice makes no difference: the desktop is never measured against the old console's bundle
+        OpensRules.current = OpensRules.CONSOLE;
+        try { assertFalse(UpdateRules.watches("https://devconsole.amberxai.com/")); }
+        finally { OpensRules.current = OpensRules.DEFAULT; }
+        // a page that is not watched has no bundle on record, so nothing is ever decided for it
+        assertEquals(UpdateRules.NONE, UpdateRules.action("", "/assets/index-AbC123.js", false));
+        assertEquals(UpdateRules.NONE, UpdateRules.action("", "/assets/index-AbC123.js", true));
+        // the desktop's own entry module is not one the check understands as a new version of anything
+        assertEquals("/main.mjs", UpdateRules.entry("<script type=\"module\" src=\"main.mjs\"></script>"));
+        assertTrue(UpdateRules.NOT_WATCHED.contains("old console"));
+    }
+
     @Test public void verbs() {
         assertTrue(UpdateRules.verb("check"));
         assertTrue(UpdateRules.verb("reload"));
