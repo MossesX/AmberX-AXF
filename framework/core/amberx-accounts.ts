@@ -43,6 +43,7 @@
  * Pure: no DOM, no Node, no clock or random source of its own beyond the ones handed in. Kotlin twin deferred
  * (Android on hold, spec/PORTING.md).
  */
+import { DB_CONSOLE_USER, DB_USER_RE } from './amberx-db';
 import { ShellError, type ShellCommandSpec, type ShellStore } from './amberx-shell';
 
 export const ACCOUNTS_FRAME = 'amberx-accounts@1';
@@ -96,6 +97,30 @@ export interface Accounts {
   close(username: string, by: string, why?: string): Promise<Account | null>;
 }
 
+/**
+ * The console itself, when it works for nobody in particular: starting up, its timers, looking up who somebody is,
+ * and what axHub sends through its own door. It is not an account and can never be signed in as.
+ */
+export const CONSOLE_PERSON: Person = Object.freeze({ account: '', role: 'owner', name: 'console', by: 'none' }) as Person;
+
+/**
+ * The user id a person's rows carry in Postgres (amberx-db@1: `user_id` on every row, held by row level security).
+ *
+ *   the owner   the console's own id: everything the console has, as it was before rows had a user. Every hub admin
+ *               is the owner and works in the same rows.
+ *   a user      their account id (never their name). No account id (the accounts could not be read, or the account
+ *               is tied to a hub id that was not sent): null, and then nothing at all is read or saved for them.
+ *
+ * An account id that is the console's own id is never accepted: nobody becomes the console by being given a name.
+ */
+export function userIdOf(person: Person | null | undefined): string | null {
+  if (!person) return null;
+  if (person.role === 'owner') return DB_CONSOLE_USER;
+  if (person.role !== 'user') return null;
+  const id = person.account;
+  return typeof id === 'string' && DB_USER_RE.test(id) && id !== DB_CONSOLE_USER ? id : null;
+}
+
 /** The role here of a hub role: a hub admin is the owner, everyone else a user. */
 export const roleOf = (hubRole: unknown): AccountRole => (hubRole === 'admin' ? 'owner' : 'user');
 
@@ -132,7 +157,9 @@ export function createAccounts(o: {
   const ids = async (s: ShellStore): Promise<string[]> => { const v = (await s.value(INDEX, null)) as { ids?: unknown } | null; return Array.isArray(v?.ids) ? v!.ids.filter((x): x is string => typeof x === 'string') : []; };
 
   async function mint(s: ShellStore, hub: HubPerson): Promise<Account> {
-    const a: Account = { $axf: ACCOUNT_FRAME, id: newId(), username: hub.username, uid: hub.uid ?? '', role: roleOf(hub.role), since: now().toISOString() };
+    const id = newId();
+    if (typeof id !== 'string' || !DB_USER_RE.test(id) || id === DB_CONSOLE_USER) throw new ShellError('failed', 'An account id must be letters, digits, dashes and underscores (64 at most), and never the console\'s own.');
+    const a: Account = { $axf: ACCOUNT_FRAME, id, username: hub.username, uid: hub.uid ?? '', role: roleOf(hub.role), since: now().toISOString() };
     await s.set(row(`a-${a.id}`), a);
     await s.set(INDEX, { $axf: ACCOUNTS_FRAME, ids: [...(await ids(s)), a.id] });
     await s.set(row(nameKey(a.username)), { account: a.id });

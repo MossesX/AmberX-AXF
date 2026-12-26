@@ -7,6 +7,11 @@
  * `run` (one statement of `AMBERX_SQL` by name, for one owner) or on a connection inside a transaction that took an
  * owner's role, and the owner it names (its first parameter) must be that owner. Sent bare, it is refused.
  *
+ * It also holds the line between users the way row level security does in the real thing: every call names the user
+ * it is asked for, a call that names nobody is refused, and what one user saved is never answered to another. The
+ * console's own rows reach the stand-in behind this one under the owner's plain name (so a test can look at them
+ * there); another user's reach it under `<owner>~<user id>`, a name no owner can have.
+ *
  * The file records (`filePut` … `grantsOf`, amberx-files@1) are kept here, an owner's apart from every other's, the way
  * each schema's own tables keep them; an uninstall backs them up and a restore puts them back.
  *
@@ -14,7 +19,7 @@
  *
  * Pure: no DOM, no React, no Node.
  */
-import { AMBERX_SQL, AMBERX_WALL_SQL, DB_SCHEMA_VERSION, ownerSchema, type AmberxSql, type AmberxSqlClient } from './amberx-db';
+import { AMBERX_SQL, AMBERX_WALL_SQL, DB_CONSOLE_USER, DB_SCHEMA_VERSION, DB_USER_RE, ownerSchema, type AmberxSql, type AmberxSqlClient } from './amberx-db';
 
 type Rows = Array<Record<string, unknown>>;
 type Answer = { rows?: Rows } | null | undefined;
@@ -26,8 +31,10 @@ export interface StandInWalls extends AmberxSql {
   open(): number;
 }
 
-const CALL_RE = /^SELECT j FROM "(ax_[a-z0-9_$]+)"\.amberx_do\(\$1, \$2, \$3, \$4, \$5\) AS j$/;
-const OPEN_RE = /^BEGIN; SET LOCAL ROLE "(axr_\d+_\d+)"; SET LOCAL search_path = "(ax_[a-z0-9_$]+)"$/;
+const CALL_RE = /^SELECT j FROM "(ax_[a-z0-9_$]+)"\.amberx_do\(\$1, \$2, \$3, \$4, \$5, \$6\) AS j$/;
+const OPEN_RE = /^BEGIN; SET LOCAL amberx\.user_id = '([A-Za-z0-9_-]+)'; SET LOCAL ROLE "(axr_\d+_\d+)"; SET LOCAL search_path = "(ax_[a-z0-9_$]+)"$/;
+/** where a user's rows of an owner are kept in the stand-in behind the walls */
+export const standInKey = (owner: string, user: string): string => (user === DB_CONSOLE_USER ? owner : `${owner}~${user}`);
 
 export function standInWalls(inner: { query(text: string, params?: unknown[]): Promise<Answer> }, o: { ready?: boolean } = {}): StandInWalls {
   const owners = new Map<string, { schema: string; role: string }>();
@@ -79,14 +86,25 @@ export function standInWalls(inner: { query(text: string, params?: unknown[]): P
   };
 
   const add = (owner: string) => { owners.set(owner, { schema: ownerSchema(owner), role: `axr_1_${++made}` }); };
-  /** one of the stores' statements by name, as `owner` and nobody else */
-  const statement = async (owner: string, name: unknown, rest: unknown[]): Promise<Answer> => {
-    if (FILE_SQL.has(String(name))) return { rows: (owners.has(owner) ? fileStatement(owner, String(name), rest) : []).map((j) => ({ j })) };
+  /** the users that saved something under an owner */
+  const users = new Map<string, Set<string>>();
+  const usersOf = (owner: string) => users.get(owner) ?? users.set(owner, new Set()).get(owner)!;
+  const userOf = (user: unknown): string => {
+    if (typeof user !== 'string' || !DB_USER_RE.test(user)) throw Object.assign(new Error('nobody is asking, so there is nothing to read or save'), { code: '42501' });
+    return user;
+  };
+  /** one of the stores' statements by name, as `owner` and nobody else, for `user` and nobody else */
+  const statement = async (owner: string, name: unknown, userIn: unknown, rest: unknown[]): Promise<Answer> => {
+    const user = userOf(userIn);
+    const key = standInKey(owner, user);
     const text = (AMBERX_SQL as Record<string, string>)[String(name)];
+    if (text && !/^SELECT\b/.test(text) && owners.has(owner)) usersOf(owner).add(user);
+    if (FILE_SQL.has(String(name))) return { rows: (owners.has(owner) ? fileStatement(key, String(name), rest) : []).map((j) => ({ j })) };
     if (!text) throw Object.assign(new Error(`"${String(name)}" is not a statement of the stores`), { code: '22023' });
     const count = (text.match(/\$\d/g) ?? []).reduce((n, p) => Math.max(n, Number(p.slice(1))), 0);
-    if (/owner = \$1|VALUES \(\$1, /.test(text) && rest[0] !== owner) throw Object.assign(new Error(`new row violates check constraint: "${owner}" was asked to keep a row of "${String(rest[0])}"`), { code: '23514' });
-    return { rows: ((await inner.query(text, rest.slice(0, count)))?.rows ?? []).map((j) => ({ j })) };
+    const named = /owner = \$1|VALUES \(\$1, /.test(text);
+    if (named && rest[0] !== owner) throw Object.assign(new Error(`new row violates check constraint: "${owner}" was asked to keep a row of "${String(rest[0])}"`), { code: '23514' });
+    return { rows: ((await inner.query(text, (named ? [key, ...rest.slice(1)] : rest).slice(0, count)))?.rows ?? []).map((j) => ({ j })) };
   };
 
   /** what the login may ask without a role: the installer's functions, and nothing of anybody's data */
@@ -102,33 +120,59 @@ export function standInWalls(inner: { query(text: string, params?: unknown[]): P
         return { rows: [namesRow(owners.get(owner)!)] };
       }
       case AMBERX_WALL_SQL.installed: return { rows: [...owners.keys()].map((x) => ({ owner: x })) };
+      case AMBERX_WALL_SQL.users: return { rows: [...(users.get(owner) ?? [])].sort().map((user_id) => ({ user_id })) };
+      case AMBERX_WALL_SQL.unwalled: return { rows: [] };
       case AMBERX_WALL_SQL.run: {
-        const [, name, make, ...rest] = params;
+        const [, name, make, user, ...rest] = params;
         // a read for an owner with no schema finds nothing; here it is still asked of the stand-in, which a test may
         // have put data straight into
         if (!owners.has(owner) && make === true) add(owner);
-        return statement(owner, name, rest);
+        return statement(owner, name, user, rest);
       }
       case AMBERX_WALL_SQL.uninstall: {
-        if (!owners.has(owner)) return { rows: [{ things: 0 }] };
-        const things = Math.min((await rowsOf(AMBERX_SQL.settingsAll, [owner])).length, 1) + (await rowsOf(AMBERX_SQL.rowsOf, [owner])).length + (await rowsOf(AMBERX_SQL.docNames, [owner])).length + mine(files, owner).size;
-        for (const clear of [AMBERX_SQL.settingsClear, AMBERX_SQL.rowsClear, AMBERX_SQL.docsClear]) await rowsOf(clear, [owner]);
-        if (mine(files, owner).size) backups.set(owner, { files: mine(files, owner), grants: mine(grants, owner) });
-        files.delete(owner);
-        grants.delete(owner);
-        owners.delete(owner);
-        return { rows: [{ things }] };
+        const user = userOf(params[1]);
+        if (!owners.has(owner)) return { rows: [{ things: 0, dropped: false }] };
+        const key = standInKey(owner, user);
+        // the schema goes only with the console's own uninstall, and only when nobody else has anything in it
+        const whole = user === DB_CONSOLE_USER && ![...usersOf(owner)].some((u) => u !== user);
+        const f = mine(files, key);
+        const kept = whole ? 0 : [...f.values()].filter((r) => r.state !== 'trashed').length;
+        const things = Math.min((await rowsOf(AMBERX_SQL.settingsAll, [key])).length, 1) + (await rowsOf(AMBERX_SQL.rowsOf, [key])).length + (await rowsOf(AMBERX_SQL.docNames, [key])).length + (whole ? f.size : kept);
+        for (const clear of [AMBERX_SQL.settingsClear, AMBERX_SQL.rowsClear, AMBERX_SQL.docsClear]) await rowsOf(clear, [key]);
+        usersOf(owner).delete(user);
+        if (whole) {
+          if (f.size) backups.set(key, { files: f, grants: mine(grants, key) });
+          files.delete(key);
+          grants.delete(key);
+          owners.delete(owner);
+          users.delete(owner);
+        } else {
+          // the schema stays: this user's files go to its trash, marked so a restore brings them back
+          for (const r of f.values()) if (r.state !== 'trashed') Object.assign(r, { meta: { ...(r.meta as Rec ?? {}), uninstalled: r.state }, state: 'trashed', trashed_at: new Date().toISOString() });
+          if (kept) backups.set(key, { files: new Map(), grants: new Map() });
+        }
+        return { rows: [{ things, dropped: whole }] };
       }
       case AMBERX_WALL_SQL.restore: {
         // only the file records come back here: the stand-in behind this one keeps no backup of the rest
-        const b = backups.get(owner);
+        const user = userOf(params[1]);
+        const key = standInKey(owner, user);
+        const b = backups.get(key);
         if (!b) throw Object.assign(new Error(`there is no backup of "${owner}" to restore`), { code: '02000' });
         if (!owners.has(owner)) add(owner);
-        if (mine(files, owner).size) throw Object.assign(new Error(`"${owner}" has data again`), { code: '55000' });
-        files.set(owner, b.files);
-        grants.set(owner, b.grants);
-        backups.delete(owner);
-        return { rows: [{ things: b.files.size }] };
+        const f = mine(files, key);
+        const trashed = [...f.values()].filter((r) => typeof (r.meta as Rec | undefined)?.uninstalled === 'string');
+        const whole = trashed.length === 0 && b.files.size > 0;
+        if (whole) {
+          if (f.size) throw Object.assign(new Error(`"${owner}" has data again`), { code: '55000' });
+          files.set(key, b.files);
+          grants.set(key, b.grants);
+        } else {
+          for (const r of trashed) { const { uninstalled, ...meta } = r.meta as Rec; Object.assign(r, { state: uninstalled, trashed_at: null, meta }); }
+        }
+        if (b.files.size || trashed.length) usersOf(owner).add(user);
+        backups.delete(key);
+        return { rows: [{ things: whole ? b.files.size : trashed.length, whole }] };
       }
       default: {
         // an owner's own function, in its own schema: it runs as that owner and no other
@@ -136,7 +180,7 @@ export function standInWalls(inner: { query(text: string, params?: unknown[]): P
         if (call) {
           const hit = [...owners.entries()].find(([, n]) => n.schema === call[1]);
           if (!hit) throw Object.assign(new Error(`schema "${call[1]}" does not exist`), { code: '3F000' });
-          return statement(hit[0], params[0], params.slice(1));
+          return statement(hit[0], params[0], params[1], params.slice(2));
         }
         if (data.has(text)) throw Object.assign(new Error('permission denied: no role was taken for this statement'), { code: '42501' });
         throw new Error(`not a statement of the wall: ${text}`);
@@ -147,20 +191,25 @@ export function standInWalls(inner: { query(text: string, params?: unknown[]): P
   const connect = async (): Promise<AmberxSqlClient> => {
     out++;
     let under: string | null = null;
+    let asking = DB_CONSOLE_USER;
     let released = false;
     return {
       async query(text: string, params: unknown[] = []) {
         if (released) throw new Error('this connection was given back');
         const open = OPEN_RE.exec(text);
         if (open) {
-          const hit = [...owners.entries()].find(([, n]) => n.role === open[1] && n.schema === open[2]);
-          if (!hit) throw Object.assign(new Error(`role "${open[1]}" does not exist`), { code: '42704' });
+          const hit = [...owners.entries()].find(([, n]) => n.role === open[2] && n.schema === open[3]);
+          if (!hit) throw Object.assign(new Error(`role "${open[2]}" does not exist`), { code: '42704' });
           under = hit[0];
+          asking = userOf(open[1]);
           return { rows: [] };
         }
         if (text === AMBERX_WALL_SQL.commit || text === AMBERX_WALL_SQL.rollback) { under = null; return { rows: [] }; }
         if (under === null) return asLogin(text, params);
-        if (data.has(text) && text.includes('owner = $1') && params[0] !== under) throw Object.assign(new Error(`permission denied: "${under}" asked for "${String(params[0])}"`), { code: '42501' });
+        if (data.has(text) && text.includes('owner = $1')) {
+          if (params[0] !== under) throw Object.assign(new Error(`permission denied: "${under}" asked for "${String(params[0])}"`), { code: '42501' });
+          return inner.query(text, [standInKey(under, asking), ...params.slice(1)]);
+        }
         return inner.query(text, params);
       },
       release() { if (!released) { released = true; out--; } if (under !== null) throw new Error('a connection went back to the pool with a role still taken'); },

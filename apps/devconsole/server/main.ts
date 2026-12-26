@@ -21,7 +21,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createServer } from 'node:http';
 import { gzip } from 'node:zlib';
-import { accountsCommands, createAccounts, type Person } from '../../../framework/core/amberx-accounts';
+import { CONSOLE_PERSON, accountsCommands, createAccounts, userIdOf, type Person } from '../../../framework/core/amberx-accounts';
 import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
 import { createAppRegistry } from '../../../framework/core/amberx-apps';
 import { createAppEdit } from '../../../framework/core/amberx-edit';
@@ -69,9 +69,17 @@ async function openDatabase(): Promise<AmberxSql | null> {
 /** Answers at least this long go out gzipped where the browser takes it. */
 const PACK_FROM_BYTES = 2048;
 
+/**
+ * Who is asking, carried per request and per piece of the console's own work (never a variable two requests share).
+ * The database reads it for every statement: a person's rows carry their user id and Postgres shows nobody another's.
+ * Starting up and the console's timers run as the console itself; a request runs as nobody until the host has worked
+ * out from the hub's signed answer who it is, so a part of a request that forgets to say who it is for gets nothing.
+ */
+const asking = new AsyncLocalStorage<Person>();
+
 async function main() {
   const sql = await openDatabase();
-  const db = sql ? createAmberxDb({ sql }) : null;
+  const db = sql ? createAmberxDb({ sql, user: () => userIdOf(asking.getStore()) }) : null;
   // The file store (amberx-files@1): records in each owner's schema in Postgres, bytes behind the file service on
   // the internal network. This process keeps no file: pieces and files pass through as streams.
   let fileStore: AmberxFiles | null = null;
@@ -107,9 +115,8 @@ async function main() {
   const logging = shell.extend(pageErrorCommands());
   if (!logging.ok) log(`the page error log could not be added: ${logging.message}`);
   // Accounts (amberx-accounts@1): axHub has them; here a person the hub named gets a stable id, kept as rows in the
-  // shell's part of Postgres. Who asked is carried per request (never a variable two requests share), so the owner's
-  // two commands know who closed an account.
-  const asking = new AsyncLocalStorage<Person>();
+  // shell's part of Postgres. Who asked is carried per request (`asking`), so the owner's two commands know who
+  // closed an account.
   const accounts = createAccounts({ store: () => (db ? db.store(SHELL_STORE_OWNER) : null) });
   const counted = shell.extend(accountsCommands({ accounts, by: () => asking.getStore()?.name ?? '' }));
   if (!counted.ok) log(`the accounts' commands could not be added: ${counted.message}`);
@@ -207,7 +214,7 @@ async function main() {
 
   const server = createServer((req, res) => {
     // a file's bytes never go through the shell: straight to the file service and back, as streams
-    if (relay && (req.url ?? '').startsWith('/api/files/')) { void relay.handle(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); return; }
+    if (relay && (req.url ?? '').startsWith('/api/files/')) { void asking.exit(() => relay!.handle(req, res)).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); return; }
     const chunks: Buffer[] = [];
     let size = 0;
     let tooBig = false;
@@ -217,7 +224,8 @@ async function main() {
       const headers: Record<string, string | undefined> = {};
       for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(',') : v;
       const request: HostRequest = { method: req.method ?? 'GET', url: req.url ?? '/', headers, body: tooBig ? 'x'.repeat(MAX_BODY_BYTES + 1) : Buffer.concat(chunks).toString('utf8') };
-      void host.handle(request).then((r) => {
+      // nobody is asking yet: the host says who, from the hub's signed answer, before anything is read or saved
+      void asking.exit(() => host.handle(request)).then((r) => {
         // a long answer (the shell's view with a list of hundreds of rows, the stylesheet, the page's script) goes
         // out packed where the browser takes it: a phone gets a tenth of the bytes
         const packed = req.method !== 'HEAD' && typeof r.body === 'string' && r.body.length >= PACK_FROM_BYTES && /\bgzip\b/.test(headers['accept-encoding'] ?? '') && !Object.keys(r.headers).some((k) => k.toLowerCase() === 'content-encoding');
@@ -236,4 +244,4 @@ async function main() {
   for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { log(`${sig}: stopping`); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 10_000).unref(); });
 }
 
-main().catch((e: Error) => { log(`could not start: ${e.message}`); process.exit(1); });
+asking.run(CONSOLE_PERSON, main).catch((e: Error) => { log(`could not start: ${e.message}`); process.exit(1); });

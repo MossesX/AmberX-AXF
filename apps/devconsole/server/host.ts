@@ -52,7 +52,7 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
-import { NOT_READY_CODE, HUB_UID_RE, notReadyPage, roleOf, type Accounts, type Person } from '../../../framework/core/amberx-accounts';
+import { CONSOLE_PERSON, NOT_READY_CODE, HUB_UID_RE, notReadyPage, roleOf, type Accounts, type Person } from '../../../framework/core/amberx-accounts';
 import type { AppEdit } from '../../../framework/core/amberx-edit';
 import type { EditLand } from '../../../framework/core/amberx-edit-land';
 import { LOOK_DOC, lookCss, lookSummary, previewLook, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
@@ -176,7 +176,12 @@ export interface HostOptions {
   skins?: SkinPreview;
   /** the accounts (amberx-accounts@1): the stable id of who the hub named; none = people have a role and no id */
   accounts?: Pick<Accounts, 'person'>;
-  /** runs the owner's part of a request as the person the hub named on it (so a command knows who asked) */
+  /**
+   * Runs a part of a request as somebody: the person the hub named on it (so a command knows who asked, and the
+   * database reads and saves that person's rows and nobody else's), or the console itself (`CONSOLE_PERSON`) for the
+   * two things done before or without a person: looking up who somebody is, and what axHub sends through its own
+   * door. Nothing of a request touches the database outside one of these.
+   */
   as?: <T>(person: Person, run: () => Promise<T>) => Promise<T>;
   /** axHub's way in (amberx-mcp@1): the offered commands as MCP tools; none = this host has no such door */
   mcp?: ShellMcp;
@@ -403,6 +408,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     return out;
   }
 
+  const as = <T>(person: Person, run: () => Promise<T>): Promise<T> => (o.as ? o.as(person, run) : run());
+
   async function handle(req: HostRequest): Promise<HostResponse> {
     const method = String(req.method || 'GET').toUpperCase();
     const path = String(req.url || '/').split('?')[0].replace(/\/+$/, '') || '/';
@@ -423,7 +430,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       if (method !== 'POST') return { status: 405, headers: { ...JSON_HEADERS, allow: 'POST' }, body: `${JSON.stringify({ $axf: HOST_FRAME, ok: false, code: 'invalid', message: 'The MCP door is asked with POST (no stream is kept open).' })}\n` };
       let message: unknown;
       try { message = JSON.parse(req.body ?? ''); } catch { return answer(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'The body is not JSON (64 KB at most).' } }); }
-      const out = await o.mcp.handle(message);
+      // axHub's own door names no person: what comes through it is the hub acting for the owner, in the console's rows
+      const out = await as(CONSOLE_PERSON, () => o.mcp!.handle(message));
       // a notification has nothing to answer
       if (out === null) return { status: 202, headers: { ...JSON_HEADERS }, body: '' };
       return answer(200, out);
@@ -437,9 +445,18 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     if (o.accounts) {
       // no account id (no database, or an account tied to a hub id that was named without one): the role still
       // stands and nothing is owned, so nothing kept under an account can be reached
-      try { const p = await o.accounts.person({ username: caller.name, role: caller.role, ...(caller.uid !== undefined ? { uid: caller.uid } : {}) }); if (p) person = { ...p, role: roleOf(caller.role) }; } catch { /* the accounts are away */ }
+      // the accounts are the console's own rows: they are read as the console, before anybody is anybody
+      const accounts = o.accounts;
+      try { const p = await as(CONSOLE_PERSON, () => accounts.person({ username: caller.name, role: caller.role, ...(caller.uid !== undefined ? { uid: caller.uid } : {}) })); if (p) person = { ...p, role: roleOf(caller.role) }; } catch { /* the accounts are away */ }
     }
-    if (!isOwner(caller)) {
+    // from here on everything runs as the person the hub named on this very request: whatever is read or saved is
+    // that person's rows, held by Postgres, and a user can never be handed the console's
+    return as(person, () => (isOwner(caller) ? owner(req, method, path) : user(req, method, path, person)));
+  }
+
+  /** A signed-in person who is not the owner. */
+  async function user(req: HostRequest, method: string, path: string, person: Person): Promise<HostResponse> {
+    {
       // A user: the plain page, the two stylesheets it is drawn with, and nothing else. The look is the starter one
       // the framework ships, never the one the owner picked; nothing is read from the database for it.
       const reads = method === 'GET' || method === 'HEAD';
@@ -448,8 +465,6 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       if (reads && !path.startsWith('/api/') && path !== MCP_PATH && /text\/html/.test(hdr(req, 'accept'))) return { ...file('html', notReadyHtml(person.name)), status: 403 };
       return refuse(403, NOT_READY_CODE, `${notReadyPage(person.name).title}. Nothing here is open to you yet.`);
     }
-    // everything below is the owner's, run as the person the hub named on this very request
-    return o.as ? o.as(person, () => owner(req, method, path)) : owner(req, method, path);
   }
 
   async function owner(req: HostRequest, method: string, path: string): Promise<HostResponse> {

@@ -112,7 +112,7 @@ async function realPostgres(dsn: string): Promise<Pg> {
     if (!names) return asks.map(() => []);
     const c = await pool.connect();
     try {
-      await c.query(wallOpen(String(names.schema_name), String(names.role_name)));
+      await c.query(wallOpen(String(names.schema_name), String(names.role_name), 'console'));
       const out: Row[][] = [];
       for (const [text, params] of asks) out.push((await c.query(text, params)).rows);
       return out;
