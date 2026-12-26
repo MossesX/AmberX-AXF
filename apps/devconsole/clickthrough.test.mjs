@@ -39,6 +39,12 @@
  *      … to …" changes it, "archive plan …" moves it to the archive; it is then deleted from the archive (asked
  *      twice), so nothing is left. While the old Build Studio drives, "new plan …" must be refused in plain words
  *      and add nothing; the run never flips the driver
+ *  16. Build Studio's screen: pressing its nav entry shows its own page (page@1) in the app's window: a nav bar with
+ *      Plans, Orchestrator, Testing, Archive and Settings and no row of tabs; Orchestrator drops its pages down; the
+ *      step slots are one badge each in one row and a free one says free; a tap on a badge opens the dialog with every
+ *      slot in a grid, the tapped row open and flashing, and it closes by its own button; Testing has the Fix
+ *      Library; Settings has the way to the plugin's settings page; builds at once is not on the main screen.
+ *      Looking only: nothing saved is changed
  *   and throughout: no sideways scroll, no page error, no failed request, and no screen without a way back. Every
  *   screen the run stands on (an app's window, its nav, its settings, edit mode, the selection matrix, the skin
  *   preview) must show a button that runs `amberx.desktop`: drawn, inside the screen, and on top where a press lands.
@@ -522,6 +528,63 @@ async function pass(browser, base, token, vp, scheme, seen) {
       await shot('13-build-studio');
       check(`[${tag}] Build Studio from the app's nav: its entry is in ${app.label}'s nav, it is pressed and nothing breaks`, inNav && errors.length === before13,
         inNav ? errors.slice(before13, before13 + 3).join(' | ') : `no entry running build-studio.open showed in ${app.label}'s nav`);
+      // 16. Build Studio's screen (page@1): its nav bar with drop-downs, the step slots as badges, the slots dialog,
+      //     Testing with the Fix Library. Looking only: what is pressed opens and closes things on the screen and
+      //     changes nothing that is saved.
+      const bsPage = page.locator('[data-axf-page="build-studio"]').first();
+      const pageShows = inNav && await bsPage.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+      check(`[${tag}] Build Studio's screen: pressing its nav entry shows its own page in ${app.label}'s window (not "still being built")`, pageShows, 'no [data-axf-page="build-studio"] was drawn');
+      if (pageShows) {
+        const before16 = errors.length;
+        const navBar = bsPage.locator('nav[data-axf-nav="build-studio-nav"]');
+        const entries = await navBar.locator('.fx-pagenav__btn').allTextContents();
+        check(`[${tag}] Build Studio's screen: a nav bar with Plans, Orchestrator, Testing, Archive and Settings, and no row of tabs`,
+          ['Plans', 'Orchestrator', 'Testing', 'Archive', 'Settings'].every((w) => entries.some((t) => t.includes(w))) && (await bsPage.locator('[role="tablist"]').count()) === 0, entries.join(' | '));
+        const drop = (id) => navBar.locator(`[data-axf-target$="/toolbar:nav/button:${id}"]`).first();
+        const item = (id) => page.locator(`[data-axf-ctxmenu] [data-axf-target$="/menu:${id}"]`).first();
+        await drop('orchestrator').scrollIntoViewIfNeeded().catch(() => {});
+        await press(drop('orchestrator'));
+        const dropped = await item('builds').waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false);
+        const inMenu = dropped ? await page.locator('[data-axf-ctxmenu] [role^="menuitem"]').allTextContents() : [];
+        check(`[${tag}] Build Studio's screen: Orchestrator drops down Builds, Queue and Step slots, inside the screen`,
+          dropped && ['Builds', 'Queue', 'Step slots'].every((w) => inMenu.some((t) => t.includes(w))) && await page.evaluate(() => { const r = document.querySelector('[data-axf-ctxmenu]')?.getBoundingClientRect(); return !!r && r.left >= 0 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1; }), inMenu.join(' | '));
+        if (dropped) { await press(item('builds')); await page.waitForTimeout(400); }
+        const slots = (await runCommand('build-studio.pipeline.slots', {})).slots ?? {};
+        const badges = bsPage.locator('.fx-statusbadges .fx-statusbadge');
+        const badgeCount = await badges.count();
+        const freeSaid = await badges.evaluateAll((list) => list.filter((b) => !b.hasAttribute('data-fx-anim')).every((b) => /free/.test(b.textContent)));
+        check(`[${tag}] Build Studio's screen: the step slots are one badge each in one row, a free one says free`, badgeCount === slots.total && badgeCount > 0 && freeSaid
+          && await bsPage.locator('.fx-statusbadges').evaluate((n) => new Set([...n.children].map((c) => Math.round(c.getBoundingClientRect().top))).size === 1), `${badgeCount} badge(s) for ${slots.total} slot(s)`);
+        check(`[${tag}] Build Studio's screen: builds at once is not on the main screen`, !(await bsPage.innerText()).match(/builds at once/i) || (await bsPage.locator('input, select').evaluateAll((list) => !list.some((n) => /builds at once/i.test(n.getAttribute('aria-label') ?? '')))));
+        if (badgeCount) {
+          await badges.nth(Math.min(1, badgeCount - 1)).scrollIntoViewIfNeeded().catch(() => {});
+          await press(badges.nth(Math.min(1, badgeCount - 1)));
+          const dialog = page.locator('[data-axf-page-dialog="slots"]').first();
+          const opened = await dialog.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false);
+          const rows = opened ? await dialog.locator('tbody tr[data-axf-row]').count() : 0;
+          const tappedOpen = opened && await dialog.locator('tbody tr[data-axf-row]').nth(Math.min(1, badgeCount - 1)).evaluate((tr) => tr.hasAttribute('data-open') && tr.classList.contains('fx-flash'));
+          await shot('16-build-studio-slots');
+          check(`[${tag}] Build Studio's screen: a tap on a badge opens the dialog with every slot in a grid, the tapped row open and flashing, inside the screen`,
+            opened && rows === slots.total && tappedOpen && await dialog.evaluate((n) => { const r = n.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1 && r.top >= 0 && r.bottom <= window.innerHeight + 1; }), `${rows} row(s); tapped row open and flashing: ${tappedOpen}`);
+          if (opened) { await press(dialog.locator('[data-axf-target$="/button:close"]').first()); await page.waitForTimeout(300); }
+          check(`[${tag}] Build Studio's screen: the dialog closes by its own button`, (await page.locator('[data-axf-page-dialog]').count()) === 0);
+        }
+        await drop('testing').scrollIntoViewIfNeeded().catch(() => {});
+        await press(drop('testing'));
+        const fixes = await item('fixes').waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false);
+        if (fixes) { await press(item('fixes')); await page.waitForTimeout(400); }
+        check(`[${tag}] Build Studio's screen: Testing has the Fix Library in it, and it opens`, fixes && /Fix Library/.test(await bsPage.locator('.fx-pagehead').first().innerText().catch(() => '')));
+        await drop('settings').scrollIntoViewIfNeeded().catch(() => {});
+        await press(drop('settings'));
+        const settingsDrop = await page.locator('[data-axf-ctxmenu] [role^="menuitem"]').allTextContents().catch(() => []);
+        check(`[${tag}] Build Studio's screen: Settings has the way to the plugin's settings page`, settingsDrop.some((t) => /Build Studio settings/.test(t)), settingsDrop.join(' | '));
+        await page.keyboard.press('Escape');
+        await shot('16-build-studio-screen');
+        check(`[${tag}] Build Studio's screen: no sideways scroll, nothing broke, and a way back to the desktop is on screen`, await noSideScroll() && errors.length === before16, errors.slice(before16, before16 + 3).join(' | '));
+        await wayBack("Build Studio's screen");
+        await runCommand('build-studio.dialog.close', {});
+        await runCommand('build-studio.go', { to: 'plans' });
+      }
       await runCommand('amberx.desktop', {});
       await page.reload({ waitUntil: 'networkidle' });
 

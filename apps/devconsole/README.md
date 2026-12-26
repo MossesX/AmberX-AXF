@@ -24,8 +24,10 @@ here changes the old one.
 | Edit mode (tap a piece of a screen and change it there; saved as asset changes) | `framework/core/amberx-edit.ts` |
 | The selection matrix (check the logged tweaks, land just those through CI) | `framework/core/amberx-edit-land.ts`, `deploy/devconsole-land.mjs`, landed assets in `assets/` |
 | Settings pages (every app and plugin lists its settings; the framework makes the page) | `framework/core/settings-list.ts`, `settings-page.ts`, `framework/schemas/settings-list.json`; the CI check: `framework/core/settings-check.mjs` |
+| A plugin's own page (page@1: the page of any plugin as data, drawn by the port; its nav bar with drop-downs, grids, forms, status badges, dialogs) | `framework/core/engines/page.ts`, drawn by `main.mjs` (`drawPage`) with `fx-page*` in `framework/ui/axf.css` |
+| Build Studio (plans, the orchestrator with the step slots, testing with the Fix Library, the archive; a plugin of this app) | `plugins/build-studio/` (its page: `screen.ts`) |
 | Rules (every rule and gate a build follows; a plugin on its own, with its own icon and window) | `plugins/rules/`, `framework/core/rules-store.ts`, `rules-book.ts`, `rules-commands.ts`; its screen: `framework/core/engines/panes.ts` |
-| Tests | `server/host.test.ts`, `framework/core/settings-page.test.ts`, `framework/core/settings-check.test.mjs`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
+| Tests | `plugins/build-studio/screen.test.ts`, `framework/core/engines/page.test.ts`, `server/host.test.ts`, `framework/core/settings-page.test.ts`, `framework/core/settings-check.test.mjs`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
 ## What it answers
 
@@ -38,7 +40,9 @@ here changes the old one.
   console-control@1 address, spoken phrases), the engine ids and the look in force; also each open app's own nav
   and app menu (`appViews`) and the apps that can be installed (`available`); edit mode (`edit`): each open app's screen as edited and,
   while it is on, the pieces that can be tapped and the bar of changes; the selection matrix (`landing`): each open
-  app's Changes button and, while it shows, every logged tweak with its checkbox
+  app's Changes button and, while it shows, every logged tweak with its checkbox; each open window's own screen
+  (`appScreens`): what its app answers to `<app>.screen`, or the page of the plugin showing in it (`<plugin>.screen`;
+  `appViews.<app>.page` names the plugin)
 - `POST /api/shell/run` `{ "command": "…", "args": {…} }`: run a command
 - `POST /api/shell/voice` `{ "text": "…" }`: run what was said
 
@@ -83,8 +87,7 @@ bottom lists the pinned apps first, then the open ones.
 | "show the desktop" | `amberx.desktop` | the dock's Desktop (puts every window away) |
 | "fit the windows" | `amberx.windows.fit` | sent by the page when the screen changes |
 
-Not here yet: dragging or resizing a window by hand (a window is cascaded, maximized or restored), and an app's own
-screen inside its window (the window says what the app answers to until the app ships a page).
+Not here yet: dragging or resizing a window by hand (a window is cascaded, maximized or restored).
 
 ## Apps
 
@@ -123,6 +126,44 @@ app stays away until it is installed again. A plugin a manifest names that is no
 and the app installs without it. The plugin folders ship in the image (`plugins/`): the loader checks each one's
 contract before its code (bundled from its `index.ts`) runs. The Dev Console app's plugins today are the Sandbox and Build Studio
 (`plugins/build-studio/README.md`: plans, the orchestrator and the pipeline hook, every action a command).
+
+### A plugin's own page
+
+An app made of plugins shows one plugin's page in its window at a time: the plugin whose nav entry was run last (a
+tap on it, its name by voice, REST), else the first of its plugins that has a page. The entry whose page is showing
+is marked in the app's nav. Which page shows is the running shell's, like its open windows: nothing of it is saved.
+
+A plugin ships no code that runs in a browser. Its page is data: the host runs `<plugin id>.screen` with the window's
+size and the plugin answers a **page@1** document (`framework/core/engines/page.ts`), which the page draws with the
+framework's controls and the look in force:
+
+| Block | What it is |
+| --- | --- |
+| `nav` | the page's own navigation: a bar of entries, one with more under it drops them down (never a row of tabs) |
+| `head`, `note`, `text`, `facts` | a title with its line, something to know with its presses, a paragraph, names and what they say |
+| `toolbar` | groups of presses, presses that are on or off (filters), a search, a pick of one |
+| `badges` | a row of status badges: a name, what it says (or what it is doing, scrolling across), a status animation, a press |
+| `grid` | rows in columns; a row opens in place (its own blocks), has a menu with only what works on it, can flash once |
+| `section`, `form`, `actions`, `state` | a card that holds more blocks; fields and the presses that send them (a field can save by itself when it is left); a row of presses; nothing here / nothing found / an error, with the way on |
+| `dialog` | one dialog over the screen, made of the same blocks, with the press that closes it |
+
+Every press is an action: a registered command with its arguments, so a page works by a tap, by voice, by REST and by
+MCP alike. A press that cannot be made now says why when it is pressed; one that destroys asks first; an answer
+that carries `undo` shows Undo beside what was said; one that carries `copy` puts those words on the clipboard. A
+status animation (`anim`: splitting, building, ci, fixing, merging, landed, running, failed) names what is going
+on; the stylesheet draws each, and all of them stop under reduced motion while the word stays. A page can ask to be
+read again by itself (`refresh`, in seconds); a reading that brought nothing new draws nothing.
+
+The host checks the document before it hands it on (`pageProblems`): a page that is not page@1 shows in its window as
+"could not be shown", with what is wrong, and the rest of the desktop still draws. A plugin with no page says so in
+the window by its own name and points at the app's menu. `<plugin>.screen` is never a menu item.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "build studio" | `build-studio.open` | Build Studio's entry in the Dev Console's nav: its page shows, and the window comes up |
+| | `build-studio.screen` | run by the host for the window; never pressed |
+
+Build Studio is the first plugin with a page: `plugins/build-studio/README.md` → The screen.
 
 ## The sandbox
 

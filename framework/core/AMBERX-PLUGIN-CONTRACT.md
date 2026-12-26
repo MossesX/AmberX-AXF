@@ -93,6 +93,11 @@ export const commands: PluginModule['commands'] = {
 A command in the manifest with nothing to run, or code for a command the manifest does not name, is refused.
 Optional `start(ctx)` and `stop()` run when the plugin is loaded and when it leaves.
 
+**Its page.** A plugin with a screen of its own names a command `screen` and answers it with a page@1 document
+(`engines/page.ts`, taken from `ctx.engines.get('page')`): the shell runs `<plugin id>.screen` with the size of the
+window and the port draws the answer. A plugin ships no code that runs in a browser; every press of its page is one
+of its commands. The page of the plugin whose nav entry was run last is the one showing in its app's window.
+
 ### `settings`: settings
 
 Every setting of a plugin is in its manifest (settings-list@1, `settings-list.ts`, the same list an app uses): `key`,

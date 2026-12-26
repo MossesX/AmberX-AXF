@@ -13,17 +13,95 @@ and menus), by voice from the phone, by REST (`POST /api/shell/run`) and by MCP.
 | The app list | `apps.ts` |
 | The pipeline's side: hello, briefs, what a build carries when it is handed over | `pipeline.ts`, [PIPELINE.md](PIPELINE.md) |
 | The orchestrator's default order and its date and time column | `orchorder.ts` |
+| The screen: a page@1 document (the nav bar with drop-downs, every section, the slot badges, the dialogs) and its own commands | `screen.ts` |
+| The Fix Library | `fixes.ts` |
 | Where it is kept: rows in Postgres on axHub, one write whole or not at all | `store.ts`, `rows.ts` |
 | Who drives the builds: the old Build Studio or this one, never both | `driver.ts` |
 | Reading the old Build Studio's plans, queue, history and archive into this one | `importer.ts`, `relay.ts` (the carrier, run outside the plugin) |
-| Tests | `build-studio.test.ts` (what it does), `contract.test.ts` (the plugin contract), `store.test.ts` (the store), `driver.test.ts` (one driver) |
+| Tests | `build-studio.test.ts` (what it does), `contract.test.ts` (the plugin contract), `store.test.ts` (the store), `driver.test.ts` (one driver), `screen.test.ts` (the screen, and the shell drawing a plugin's page) |
 
 ```bash
 npx -y tsx apps/devconsole/plugins/build-studio/build-studio.test.ts
 npx -y tsx apps/devconsole/plugins/build-studio/contract.test.ts
 npx -y tsx apps/devconsole/plugins/build-studio/store.test.ts
 npx -y tsx apps/devconsole/plugins/build-studio/driver.test.ts
+npx -y tsx apps/devconsole/plugins/build-studio/screen.test.ts
 ```
+
+## The screen
+
+Pressing **Build Studio** in the Dev Console's nav (or saying "build studio") shows its page in the app's window. The
+plugin ships no code that runs in a browser: the shell asks it for the page (`build-studio.screen`, with the window's
+size) and draws what it answers, a **page@1** document (`framework/core/engines/page.ts`), with the framework's
+controls and the look in force. Every press on the page is one of the commands below with its arguments, so a tap,
+voice, REST and MCP do the same thing.
+
+- **Navigation: a bar with drop-downs, not tabs** (Brett, Dec 18 2026). **Plans** (Plans, By app, App list, New
+  plan), **Orchestrator** (Builds, Queue, Step slots, Pause or Resume, Check the step times), **Testing** (Test
+  lane, Test runs, Fix Library), **Archive**, **Settings** (Build Studio settings, Who drives the builds, Pipeline and
+  brake, Read again from axHub). Each group says where he is and carries a count.
+- **Plans.** The new plan line (name, type, app), filters by status, type and app that combine, a search, the grid
+  (sorted by a tap on a column; My order brings his own order back). A plan opens in place: its editor (name, notes,
+  type, app, priority, model, kind of build; each field saved when it is left), its steps as rows that open (the step,
+  what to do, its files, its model), the new step line, and Send / Recall / Model assignment / Copy as text / Archive
+  / Remove. A row's menu (its ⋯, a right-click, a hold-down) holds only what works on it, in groups.
+- **Orchestrator.** The step slots as **badges in one row**: a free one says free; a busy one scrolls what it is
+  doing across the badge and animates as its build's status (building, CI, a fix, merging, landed). A tap on a
+  badge opens the **slots dialog**: every slot in a grid, the tapped row open, in focus and flashing; a tap on a row
+  shows everything about that run (the build, the step, lane, model, since when, files, what it said last) with Open
+  the build, Stop this step and Let it keep going. Under the badges: the builds in the order they run, each row
+  opening to its facts, steps and what happened; the queue with its moves; pause (asks why) and resume.
+- **Builds at once is not on the main screen**: it is a setting, with step slots, the queue limit, the step time cap
+  and the loop check (Settings → Build Studio settings, the page the shell makes from `plugin.json`). The Pipeline
+  and brake page reads the numbers and every change to them.
+- **Testing.** The test lane and its pause, the test runs (a run opens to what happened in it), and the **Fix
+  Library**: failures seen before, each with what fixes it; added on one line, changed in place, searched, removed
+  with Undo. A fix run of the pipeline reads it first ([PIPELINE.md](PIPELINE.md) §7).
+- **Archive.** Search, filter by kind and source, open a row read-only; bring it back as a plan, pending or queued;
+  copy as text; delete for good (asked first).
+- **Queue full.** A tap that finds the queue full gets a small pop-up: the limit, Raise and queue, Cancel.
+- **While the old Build Studio drives**, the page says so at the top and every press that would change the builds
+  says why it cannot (it is never a silent grey button). The Fix Library and the filters are this one's own.
+- **Every state**: nothing yet, nothing found, the shell away (the page keeps what it shows and says so), a page that
+  could not be put together (the window says what happened and offers Try again). On a phone the grids are two
+  columns, the bars scroll sideways and the dialogs fill the width.
+- **Kept on axHub**: the filters and the sort (the `view` part of the document) and the Fix Library (`fixes`). What is
+  open (a plan, a step, a dialog, the page he is on) belongs to the running screen and starts fresh after a restart.
+- **Who asked.** A command with no `by` (a tap, voice) shows what it is about on the screen: "show the archive" goes
+  there, "show plan X" opens it. One that names who asked (`by`: a pipeline, an agent over REST) never moves it.
+
+### The old screen, feature by feature
+
+| Old screen | Here |
+| --- | --- |
+| Tabs: Plans, Orchestrator, Archive, Rules | A nav bar with drop-downs (the Rules tab is the Rules app's now) |
+| Plans grid, three-line rows, sort by column, dates | Plans grid: name with a line under it, status, steps, model, changed; sorted by a tap on a column |
+| Status toggles; Type and App toggles that combine; Clear | The filter bar (`filter`, `filter.clear`) |
+| New plan row with Type and App pickers | The new plan line (`plan.add`) |
+| Plan editor: title, notes, priority, model, type, app, kind of build | The opened plan's editor (`plan.edit`) |
+| Steps: add above, below, at the end; edit inline; done; reorder; move to another plan; remove with undo | The steps grid, the new step line, the step menu, two small dialogs (`step.*`, `dialog`) |
+| Steps as expandable rows, Expand all / Collapse all | `step.show`, `steps.expand`, `steps.collapse` |
+| Send to pending, queued, emergency, test lane; recall | The plan's Send and Recall (`pend`, `queue`, `emergency`, `test-lane`, `recall`) |
+| Copy, move in the list, remove with undo, archive, reload, Copy as text | The plan menu (`plan.duplicate`, `plan.move`, `plan.remove`, `undo`, `archive.add`, `plan.text`), Settings → Read again |
+| By app, an app opening to its plans, Add feature | Plans → By app (`by-app`, `app.show`, `go` with a draft) |
+| The app list | Plans → App list (`app.add`, `app.edit`, `app.remove`) |
+| Model assignment dialog | The Model assignment dialog (`models`, `model.set`) |
+| Orchestrator grid with status filters, live timer, PR, dates; a row's steps; the detail drawer | The builds grid; a row opens to its facts, steps and what happened |
+| Pipeline banner (adapter, state), pause / resume | The Orchestrator's first line, the paused note, Pause (asks why) / Resume |
+| Queue order (front, back, earlier, later) | Orchestrator → Queue and the build menu (`queue.move`) |
+| Slot badges and the slots dialog | The badges row and the slots dialog (`slots`, `slot.show`) |
+| Stop a build; stop or keep a running step | `recall` (asked first), `step.kill` (asked first), `step.keep` |
+| Queue full pop-up, Raise and queue | The Queue full pop-up |
+| Brake numbers on the Orchestrator and in the menu's Settings submenu | Settings (the plugin's settings page); read on Pipeline and brake |
+| Archive: search, source and kind filters, open read-only, unarchive, send, delete forever, copy | Archive (`archive`, `archive.show`, `archive.restore` with `to`, `archive.delete`) |
+| Test lane, test log | Testing → Test lane, Test runs |
+| Status animations (another plugin's) | The framework's status animations (page@1 `anim`: building, ci, fixing, merging, landed, running) |
+| Right-click menus with only the target's actions | Every row's menu |
+| Show / hide columns of the grids | Settings → Columns… (`column.show`, `column.hide`; kept on axHub, so every device shows the same) |
+| The Settings submenu of every right-click menu (links to the settings screens) | Every plan and build menu ends with Settings: Build Studio settings, Columns…, Pipeline and brake |
+| Customize menu: the quick-settings picker of that submenu | Not brought over: the brake's numbers are changed on the settings page (Brett, Dec 18 2026: the cap lives in settings) |
+
+`screen.test.ts` holds this list (the block "no feature of the old screen is missing").
 
 ## The driver starts off
 
@@ -60,15 +138,16 @@ Local ids; the shell registers each as `build-studio.<id>`. `*` in a phrase take
 
 | Group | Commands | Say |
 | --- | --- | --- |
-| Plans | `open`, `plans`, `plan`, `plan.add`, `plan.edit`, `plan.type`, `plan.app`, `plan.priority`, `plan.remove`, `plan.duplicate`, `plan.move`, `undo`, `by-app` | "build studio", "show the plans", "new plan fix the crash", "rename plan X to Y", "set the type of X to fix", "remove plan X", "undo the last removal" |
-| Steps | `step.add`, `step.edit`, `step.remove`, `step.move`, `step.done`, `models`, `model.set` | "add step write the tests to X", "rename step 2 of X to Y", "move step 2 of X up", "mark step 1 of X done", "set the model of step 3 of X to fable" |
+| Plans | `open`, `plans`, `plan`, `plan.add`, `plan.edit`, `plan.type`, `plan.app`, `plan.priority`, `plan.remove`, `plan.duplicate`, `plan.move`, `plan.text`, `undo`, `by-app` | "build studio", "show the plans", "new plan fix the crash", "rename plan X to Y", "set the type of X to fix", "remove plan X", "undo the last removal", "copy plan X as text" |
+| Steps | `step.add`, `step.edit`, `step.remove`, `step.move`, `step.done`, `step.show`, `steps.expand`, `steps.collapse`, `models`, `model.set` | "add step write the tests to X", "rename step 2 of X to Y", "move step 2 of X up", "mark step 1 of X done", "show step 3 of X", "expand the steps of X", "set the model of step 3 of X to fable" |
+| The page | `screen`, `go`, `filter`, `filter.clear`, `sort`, `search`, `column.show`, `column.hide`, `dialog`, `dialog.close` | "go to build studio the fix library", "filter the plans by fixes", "clear the plan filters", "sort the plans by status", "search build studio archive for banner", "close the build studio dialog" |
 | Queue | `queue`, `pend`, `emergency`, `test-lane`, `recall`, `queue.show`, `queue.move`, `queue-limit` | "queue plan X", "send plan X to pending", "rush plan X", "recall plan X", "stop build X", "move build X to the front", "set the queue limit to 30" |
-| Orchestrator | `orchestrator`, `brake`, `pause`, `resume`, `builds-at-once`, `step-slots`, `step-cap`, `loop-check`, `step.kill`, `step.keep`, `time-check` | "show the orchestrator", "pause the pipeline because main is red", "set builds at once to 3", "kill step 2 of X", "keep step 2 of X going" |
-| Testing | `test-lane.pause`, `test-lane.resume`, `test-log`, `test-log.run` | "send plan X to the test lane", "show the test log" |
-| Archive | `archive`, `archive.show`, `archive.add`, `archive.restore`, `archive.delete` | "archive plan X because it is done", "show the archive", "unarchive X", "delete archived X" (twice) |
-| Apps | `apps`, `app.add`, `app.edit`, `app.remove` | "show the app list", "add app expenses" |
+| Orchestrator | `orchestrator`, `brake`, `pause`, `resume`, `builds-at-once`, `step-slots`, `step-cap`, `loop-check`, `step.kill`, `step.keep`, `time-check`, `slots`, `slot.show` | "show the orchestrator", "pause the pipeline because main is red", "set builds at once to 3", "kill step 2 of X", "keep step 2 of X going", "show the slots", "show slot 3" |
+| Testing | `test-lane.pause`, `test-lane.resume`, `test-log`, `test-log.run`, `fix-library`, `fix.show`, `fix.add`, `fix.edit`, `fix.remove`, `fix.undo` | "send plan X to the test lane", "show the test log", "show the fix library", "find a fix for tracker", "new fix CI red on the tracker", "remove fix X", "undo the fix removal" |
+| Archive | `archive`, `archive.show`, `archive.add`, `archive.restore`, `archive.delete`, `archive.more` | "archive plan X because it is done", "show the archive", "unarchive X", "delete archived X" (twice) |
+| Apps | `apps`, `app.add`, `app.edit`, `app.remove`, `app.show`, `app.open` | "show the app list", "add app expenses", "show app media drop" |
 | Driver | `driver`, `driver.take`, `driver.release`, `driver.sync` | "who drives the builds", "switch the driver over" (twice), "hand the driver back" (twice) |
-| Pipeline | `pipeline.status`, `pipeline.hello`, `pipeline.next`, `pipeline.running`, `pipeline.groups`, `pipeline.slots`, `pipeline.waits`, `pipeline.kills`, `pipeline.report`, `statuses`, `reload` | "pipeline status", "what is in the pipeline", "show the step slots" |
+| Pipeline | `pipeline.status`, `pipeline.hello`, `pipeline.next`, `pipeline.running`, `pipeline.groups`, `pipeline.slots`, `pipeline.waits`, `pipeline.kills`, `pipeline.report`, `pipeline.fixes`, `statuses`, `reload` | "pipeline status", "what is in the pipeline", "show the step slots" |
 
 A command that needs words (a plan's name) is run by voice or with arguments; the app's menu lists only the ones a
 press can run. Every answer carries `said`: what happened, in plain words.
@@ -76,7 +155,10 @@ press can run. Every answer carries `said`: what happened, in plain words.
 By REST a command takes arguments instead of words, for example `plan.add` `{ title, notes?, steps?, type?, app?,
 priority?, model? }`, `step.add` `{ id, title, text?, files?, before?, after? }`, `queue` `{ id, emergency?, lane?,
 land?, limit? }`, `recall` `{ id, to?, why? }`, `plans` `{ status?, type?, app?, q? }`, `archive` `{ q?, kind?,
-limit?, offset? }`. `by` says who asked.
+limit?, offset? }`, `archive.restore` `{ id, to?: pending | queued, emergency? }`, `fix.add` `{ title, fails?, fix?, app? }`,
+`go` `{ to }` (a page of the screen), `slots` `{ slot? }`. `by` says who asked; a command with `by` never moves the
+screen. `queue` and `emergency` with `ask: true` (what a tap sends) answer `{ full: true }` and bring the Queue full
+pop-up up instead of refusing.
 
 ## Events
 
@@ -86,9 +168,8 @@ limit?, offset? }`. `by` says who asked.
 
 ## Not brought over in this step
 
-- **The screen.** The shell does not draw a plugin's own page yet (an app's window says so until it does), so Build
-  Studio is its commands, the app's nav entry and its menus. The page (the nav menu in place of tabs, the step slots
-  as badges, the Testing section) is its own step of this build.
+- **The Customize menu** of the old screen's right-click menus (the picker of quick settings shown in the menu):
+  the brake's numbers are changed on the plugin's settings page, one tap from the nav and from every row's menu.
 - **The Rules tab.** Build Studio keeps no rules any more: they are in the framework's one rules store, and a
   pipeline hands them in when it asks for builds ([PIPELINE.md](PIPELINE.md)).
 - **Telling the old Build Studio what moved here**, after a hand-back: the answer lists it (`export.changed`), and
