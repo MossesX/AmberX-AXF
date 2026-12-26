@@ -210,7 +210,9 @@ async function postgres(tag, log) {
   const stop = () => { sh('docker', ['rm', '-f', name]); };
   try {
     const psql = (db, sql, more = []) => must('docker', ['exec', '-i', name, 'psql', '-q', '-X', '--set', 'ON_ERROR_STOP=1', '-U', 'postgres', '-d', db, ...more], { input: sql });
-    for (let i = 0; ; i++) { if (sh('docker', ['exec', name, 'psql', '-U', 'postgres', '-c', 'SELECT 1']).status === 0) break; if (i > 120) throw new Error('the throwaway Postgres did not start in a minute'); await sleep(500); }
+    // Probe over TCP: the image's entrypoint first runs a socket-only init server and then restarts it,
+    // so a socket probe can pass against the init server and the next psql finds the socket gone.
+    for (let i = 0; ; i++) { if (sh('docker', ['exec', name, 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-c', 'SELECT 1']).status === 0) break; if (i > 120) throw new Error('the throwaway Postgres did not start in a minute'); await sleep(500); }
     psql('postgres', `CREATE ROLE prove_login LOGIN PASSWORD '${login}'; CREATE DATABASE prove OWNER prove_login; REVOKE ALL ON DATABASE prove FROM PUBLIC;`);
     psql('prove', readFileSync(join(HERE, 'framework/core/amberx-db-schema.sql'), 'utf8'), ['-v', 'login=prove_login']);
     log('a throwaway Postgres 16 with the database walls is up (its own container, removed afterwards)');
