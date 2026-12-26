@@ -21,7 +21,7 @@
  */
 import { createAppSettings } from './amberx-settings';
 import { createAmberxShell, type ShellStore } from './amberx-shell';
-import { createPluginLoader, type PluginFolder, type PluginModule } from './amberx-plugin-loader';
+import { createPluginLoader, type PluginFolder, type PluginModule, type PluginStore } from './amberx-plugin-loader';
 import { pluginManifestFindings } from './amberx-plugin-contract';
 import {
   LISTED_DOC, PAGE_COMMANDS, PAGE_DOC, SETTINGS_PAGE_FRAME, createSettingsPages, hasScreen, itemMatches, opensChoices, pageWindow,
@@ -336,10 +336,11 @@ check('the Opens in choices are the four of the list', same(OPENS_IN.map((c) => 
 
 {
   const data2 = new Map<string, unknown>();
-  const store2 = (owner: string): ShellStore => ({
+  const store2 = (owner: string): PluginStore => ({
     value: async (rel, fallback = null) => (data2.has(`${owner}|${rel}`) ? JSON.parse(JSON.stringify(data2.get(`${owner}|${rel}`))) : fallback),
     set: async (rel, v) => { data2.set(`${owner}|${rel}`, JSON.parse(JSON.stringify(v))); },
     delete: async (rel) => { data2.delete(`${owner}|${rel}`); },
+    list: async (opts = {}) => ({ items: [...data2.keys()].filter((k) => k.startsWith(`${owner}|${opts.prefix ?? ''}`)).map((k) => ({ path: k.slice(owner.length + 1) })) }),
   });
   const page = (label: string) => ({ kind: 'page', label });
   const folder = (m: Record<string, unknown>, screen: boolean): PluginFolder => ({

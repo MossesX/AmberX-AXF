@@ -682,7 +682,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     commands: (owner?: string) => [...commands.values()].filter((c) => !owner || c.owner === owner).map(({ run: _run, ...c }) => c).sort((a, b) => a.id.localeCompare(b.id)),
     run, match, voice,
     on: (event: string, fn: (data: unknown) => void) => on('', event, fn),
-    ran: (fn) => { afterRun.add(fn); return () => { afterRun.delete(fn); }; },
+    ran: (fn: Parameters<AmberxShell['ran']>[0]) => { afterRun.add(fn); return () => { afterRun.delete(fn); }; },
     // signed out, the desktop has nothing on it: no app is shown to somebody axHub does not know
     desktop: async () => (auth && !(await auth.check()).signedIn ? desktopModel([], emptyArrangement()) : desktopModel(installed(), await arrangement())),
     // and no window or dock either

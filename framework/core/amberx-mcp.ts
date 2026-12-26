@@ -26,6 +26,7 @@
  *
  * The Kotlin twin is deferred while Android is on hold (framework/spec/PORTING.md).
  */
+import { SHELL_FRAME } from './amberx-shell';
 import type { AmberxShell, ShellCommand, ShellResult } from './amberx-shell';
 
 export const MCP_FRAME = 'amberx-mcp@1';
@@ -157,10 +158,10 @@ export function createShellMcp(o: ShellMcpOptions): ShellMcp {
   async function call(name: string, args: Record<string, unknown> = {}): Promise<ShellResult> {
     const own = (o.own ?? []).find((t) => t.name === name);
     if (own) {
-      try { return await own.run(args); } catch (e) { return { ok: false, code: 'failed', message: e instanceof Error ? e.message : 'the tool failed' }; }
+      try { return await own.run(args); } catch (e) { return { $axf: SHELL_FRAME, ok: false, code: 'failed', message: e instanceof Error ? e.message : 'the tool failed' }; }
     }
     const hit = offeredCommands().find((x) => x.tool.name === name);
-    if (!hit) return { ok: false, code: 'not_available', message: `This console offers no tool "${name}". Ask tools/list for the ones it has.` };
+    if (!hit) return { $axf: SHELL_FRAME, ok: false, code: 'not_available', message: `This console offers no tool "${name}". Ask tools/list for the ones it has.` };
     // who asked goes with it, so no screen moves for a call from outside; a caller's own name is kept
     const r = await o.shell.run(hit.command.id, { ...args, by: typeof args.by === 'string' && args.by.trim() ? `${args.by.trim().slice(0, 100)} (${by})` : by });
     return o.after ? o.after(hit.command.id, r) : r;
