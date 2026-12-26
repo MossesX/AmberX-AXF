@@ -228,6 +228,7 @@ async function main() {
     await u1.files.write(A, 'filePut', [fileRow(F1, 'one.jpg'), '']);
     await u2.files.write(A, 'filePut', [fileRow(F1, 'two.jpg'), '']);
     await u1.files.write(A, 'grantPut', [F1, P, 'one']);
+    check('the room files take is counted by user: each user\'s count is of their own records', same((await u1.files.read(A, 'fileUsage', [])).map((r) => [r.state, Number(r.files)]), [['ready', 1]]) && same((await u2.files.read(A, 'fileUsage', [])).map((r) => [r.state, Number(r.files)]), [['ready', 1]]) && (await console_.files.read(A, 'fileUsage', [])).length === 0);
     check('file records are apart too: the same file id under two users, each lists its own, a grant is its user\'s', same((await u1.files.read(A, 'filesAll', [])).map((r) => r.name), ['one.jpg']) && same((await u2.files.read(A, 'filesAll', [])).map((r) => r.name), ['two.jpg']) && (await console_.files.read(A, 'filesAll', [])).length === 0 && (await u2.files.read(A, 'grantsOf', [])).length === 0 && (await u1.files.read(A, 'grantsOf', [])).length === 1);
 
     const before2 = await print(U2);

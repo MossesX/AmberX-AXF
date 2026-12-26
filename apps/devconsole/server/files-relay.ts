@@ -9,12 +9,17 @@
  * in only the owner (a signed-in hub admin: the wall, like every other path; a user gets `not_ready`) and takes a piece only from this site itself. The
  * access is checked here to refuse early and again by the service, which is the one that holds the wall: the place
  * of the bytes comes from the access, never from this path.
+ *
+ * A link is for the user it was made for and nobody else: the access names that user (signed), and it is handed
+ * on only when the person signed in is that user. Somebody else's link, a guessed one and one that ran out all get
+ * the same answer, which says nothing about whether such a file is there.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { FILES_CHUNK_BYTES, FILES_LINK_BASE, servicePath, type AmberxFiles, type FilesServiceResponse, type FilesTransport } from '../../../framework/core/amberx-files';
 import { NOT_READY_CODE } from '../../../framework/core/amberx-accounts';
-import { callerOf, isOwner, sameOrigin, type HostRequest } from './host';
+import { DB_CONSOLE_USER } from '../../../framework/core/amberx-db';
+import { callerOf, isOwner, sameOrigin, type HostCaller, type HostRequest } from './host';
 
 /** The store's way to the service over HTTP. `base` is the service's address on the internal network. */
 export function httpTransport(base: string, timeoutMs = 30_000): FilesTransport {
@@ -51,8 +56,21 @@ const say = (res: ServerResponse, status: number, code: string, message: string,
 
 export interface FilesRelay { /** true when the request was a file's and was answered here */ handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> }
 
-export function createFilesRelay(o: { files: AmberxFiles; service: FilesTransport; env: (name: string) => string | undefined; now?: () => number }): FilesRelay {
+export interface FilesRelayOptions {
+  files: AmberxFiles;
+  service: FilesTransport;
+  env: (name: string) => string | undefined;
+  now?: () => number;
+  /**
+   * The user id of the person signed in, as their rows and files carry it (amberx-db@1), or null when they have
+   * none. Not given: the owner is the console, and anybody else has no id, so no link is theirs.
+   */
+  who?: (caller: HostCaller) => Promise<string | null> | string | null;
+}
+
+export function createFilesRelay(o: FilesRelayOptions): FilesRelay {
   const now = o.now ?? (() => Math.floor(Date.now() / 1000));
+  const who = o.who ?? ((caller: HostCaller) => (isOwner(caller) ? DB_CONSOLE_USER : null));
   return {
     async handle(req, res) {
       const url = new URL(req.url ?? '/', 'http://host');
@@ -68,7 +86,12 @@ export function createFilesRelay(o: { files: AmberxFiles; service: FilesTranspor
       if (!isOwner(caller)) return done(403, NOT_READY_CODE, 'AmberX is not ready for your account yet. No file here is open to you.');
       const token = url.pathname.slice(FILES_LINK_BASE.length + 1);
       const access = token.includes('/') ? null : await o.files.access(token);
-      if (!access || access.a === 'adm' || access.a === 'del') return done(403, 'refused', 'This link has run out, or is not a link to a file.');
+      const gone = () => done(403, 'refused', 'This link has run out, or is not a link to a file.');
+      if (!access || access.a === 'adm' || access.a === 'del') return gone();
+      // a link opens only for the user it was made for; anybody else is told what a link that ran out is told
+      let asker: string | null = null;
+      try { asker = await who(caller); } catch { asker = null; }
+      if (!asker || access.u !== asker) return gone();
       const path = servicePath('files', access.o, access.f);
       try {
         if (method === 'PUT') {

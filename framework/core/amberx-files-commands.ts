@@ -17,7 +17,7 @@
  */
 import { DESKTOP_ADDRESS, findApp } from './amberx-desktop';
 import {
-  AmberxFilesError, FILES_DEFAULTS, FILES_LINK_BASE, FILES_TRASH_DAYS, isFileId, isFileOwner, sayBytes,
+  AmberxFilesError, FILES_DEFAULTS, FILES_LINK_BASE, FILES_TRASH_DAYS, isFileId, isFileOwner, isFileUser, sayBytes,
   type AmberxFiles, type FileRecord, type FileVersion, type FilesCode,
 } from './amberx-files';
 import { settingAddress, settingsButtonAddress, settingsPart, type SettingsAction, type SettingsItem, type SettingsSection } from './amberx-settings';
@@ -146,6 +146,8 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
         const used = per.reduce((n, u) => n + u.total, 0);
         return {
           apps: per, space: sp, settings: s,
+          // the room each user takes over every app and plugin, counted from their own records (the biggest first)
+          users: await files.admin.users(),
           said: `${per.length === 1 ? `${per[0]!.app} uses ${sayBytes(per[0]!.total)} of its ${sayBytes(per[0]!.limit)} for files` : `Files take ${sayBytes(used)} across ${per.length} app${per.length === 1 ? '' : 's'}`}. The server has ${sayBytes(sp.free)} free; ${sayBytes(sp.reserve)} of that is kept free.`,
         };
       }),
@@ -291,9 +293,9 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
     {
       id: FILES_COMMANDS.orphanRemove, label: 'Remove a file nobody refers to', group: 'Files', address: at('orphans-remove'), phrases: ['remove an orphan file'],
       run: async (args) => guard(async () => {
-        if (!isFileOwner(args.owner) || !isFileId(args.id)) throw new ShellError('invalid', 'Name it as it is listed: { "owner": "…", "id": "…" }.');
+        if (!isFileOwner(args.owner) || !isFileId(args.id) || (args.user !== undefined && !isFileUser(args.user))) throw new ShellError('invalid', 'Name it as it is listed: { "owner": "…", "user": "…", "id": "…" }.');
         if (args.confirm !== true) return { needsConfirm: true, message: 'Those bytes have no record and would be gone for good. Run it again with confirm to do it.' };
-        await files.admin.removeOrphan(args.owner, args.id);
+        await files.admin.removeOrphan(args.owner, args.id, args.user);
         return { removed: args.id, said: 'Removed.' };
       }),
     },
@@ -367,7 +369,7 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
       const lost = shown('administrator') ? await files.admin.orphans() : { orphans: [], missing: [] };
       out.push({
         ...item('orphans', 'Files nobody refers to', lost.orphans.length || lost.missing.length ? `${lost.orphans.length} with no record${lost.missing.length ? `, and ${lost.missing.length} record${lost.missing.length === 1 ? '' : 's'} whose file is not there` : ''}. They are listed, never removed by themselves.` : 'None.', 'list', 'administrator', String(lost.orphans.length)),
-        rows: lost.orphans.slice(0, 10).map((x) => ({ id: `${x.owner}/${x.id}`, label: x.id, text: `${sayBytes(x.bytes)} · ${x.owner} · ${x.why}`, actions: [act(`orphan-${x.id}`, 'Remove', FILES_COMMANDS.orphanRemove, { owner: x.owner, id: x.id }, { confirm: 'Those bytes have no record and would be gone for good.' })] })),
+        rows: lost.orphans.slice(0, 10).map((x) => ({ id: `${x.owner}/${x.id}`, label: x.id, text: `${sayBytes(x.bytes)} · ${x.owner} · ${x.why}`, actions: [act(`orphan-${x.id}`, 'Remove', FILES_COMMANDS.orphanRemove, { owner: x.owner, user: x.user, id: x.id }, { confirm: 'Those bytes have no record and would be gone for good.' })] })),
       });
     } catch (e) {
       // the store or its service is away: the section says so instead of the screen failing

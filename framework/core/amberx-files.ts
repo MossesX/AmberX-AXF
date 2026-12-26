@@ -13,9 +13,9 @@
  * own (`ctx.files`) and has no way to name another owner.
  *
  * The wall is held twice. Here: every call is for the owner it was made for. In the service: every request carries an
- * access this file signs for one owner, one file and one kind of use, good for minutes; the service works out where
- * the bytes are from that access alone and refuses a request that names another owner's file. A file's name or
- * folder is words in the record; it is never a path on a disk (the service names bytes by owner and id only).
+ * access this file signs for one owner, one user, one file and one kind of use, good for minutes; the service works
+ * out where the bytes are from that access alone and refuses a request that names another owner's file. A file's name
+ * or folder is words in the record; it is never a path on a disk (the service names bytes by owner, user and id only).
  *
  * Sharing is a grant: `of(a).grant(id, b)` lets `b` read that one file through `of(b).shared(a)`, until
  * `of(a).revoke(id, b)`. Nothing is shared by default.
@@ -31,7 +31,16 @@
  * Whose a file is: a record carries the user id of the person it belongs to, like every row (amberx-db@1), and
  * Postgres shows a person only their own. Everything `of(owner)` does is for whoever is asking. The store's own
  * settings, limits and warnings are the console's. Only the housekeeping (the sweep, the list of bytes with no
- * record) looks at every user's records, user by user, and never answers them to anybody but the owner.
+ * record, the count of the room each user takes) looks at every user's records, user by user, and never answers
+ * them to anybody but the owner.
+ *
+ * The bytes are a user's too. Every access names the user it was made for (signed, so it cannot be changed to name
+ * another), and opens that user's file and nothing else: the service keeps each user's bytes in a place of their
+ * own (worked out from the access), and the host hands a link only to the user it was made for. A file id that was
+ * guessed, or another user's id that is known, finds no record here and no bytes there.
+ *
+ * Room by user: `files.mine()` is what the asking user takes, over every app and plugin; `admin.users()` is every
+ * user's, the biggest first. Both count what `usage()` counts (files, the trash, uploads under way).
  *
  * Leaving: an uninstall takes the owner's files with it, after the backup its uninstall makes (the records are in
  * that backup; the bytes are set aside for the same 14 days and come back with `db.restore`). Bytes with no record
@@ -42,7 +51,7 @@
  *
  * Pure: no DOM, no React, no Node. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
-import { DB_CONSOLE_USER, type AmberxDb } from './amberx-db';
+import { DB_CONSOLE_USER, DB_USER_RE, type AmberxDb } from './amberx-db';
 
 export const FILES_FRAME = 'amberx-files@1';
 /** The owner that holds the store's own settings (limits, the warning level, the room kept free) and its warnings. */
@@ -87,6 +96,8 @@ const CONTROL_RE = /[\u0000-\u001f\u007f‪-‮⁦-⁩]/g;
 
 export const isFileOwner = (v: unknown): v is string => typeof v === 'string' && v.length <= 60 && OWNER_RE.test(v);
 export const isFileId = (v: unknown): v is string => typeof v === 'string' && ID_RE.test(v);
+/** A user id as every row carries it (amberx-db@1): an account id, or the console's own. */
+export const isFileUser = (v: unknown): v is string => typeof v === 'string' && DB_USER_RE.test(v);
 const ownerOf = (v: unknown): string => (isFileOwner(v) ? v : fail('invalid', `"${String(v)}" is not an owner of files (apps/<id> or plugins/<id>)`));
 const idOf = (v: unknown): string => (isFileId(v) ? v : fail('invalid', `"${String(v).slice(0, 60)}" is not a file id`));
 
@@ -232,6 +243,8 @@ export const FILES_ADMIN = '*';
 export interface FileAccess {
   /** the owner whose area it opens */
   o: string;
+  /** the user whose file it is, and the only one it is for (every access but the store's own names one) */
+  u?: string;
   /** the one file ('*' only for the store's own access) */
   f: string;
   a: FileAct;
@@ -255,7 +268,7 @@ const hmac = async (key: Uint8Array, data: Uint8Array): Promise<Uint8Array> => {
   const k = await subtle().importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return new Uint8Array(await subtle().sign('HMAC', k, data));
 };
-/** Each owner's accesses are signed with a key of its own, made from the shared secret and the owner. */
+/** Each owner's accesses are signed with a key of its own, made from the shared secret and the owner. The user is in what is signed. */
 const ownerKey = (secret: string, owner: string) => hmac(utf8(secret), utf8(`${FILES_FRAME} ${owner}`));
 
 export async function signAccess(secret: string, access: FileAccess): Promise<string> {
@@ -272,7 +285,8 @@ export async function readAccess(secret: string, token: unknown, now: number): P
   let a: FileAccess;
   try { a = JSON.parse(new TextDecoder().decode(unb64u(parts[1]!))) as FileAccess; } catch { return null; }
   if (!a || typeof a !== 'object' || typeof a.o !== 'string' || typeof a.f !== 'string' || !(FILES_ACTS as readonly string[]).includes(a.a) || !Number.isFinite(a.x)) return null;
-  if (a.a === 'adm' ? a.o !== FILES_ADMIN || a.f !== '*' : !isFileOwner(a.o) || !isFileId(a.f)) return null;
+  // a file's access names its user; the store's own names none
+  if (a.a === 'adm' ? a.o !== FILES_ADMIN || a.f !== '*' || a.u !== undefined : !isFileOwner(a.o) || !isFileId(a.f) || !isFileUser(a.u)) return null;
   const want = await hmac(await ownerKey(secret, a.o), utf8(parts[1]!));
   const got = unb64u(parts[2]!);
   let diff = want.length ^ got.length;
@@ -337,12 +351,15 @@ export interface FileRecord {
 
 export interface FileUpload { id: string; /** the access each piece is sent with */ token: string; expires: number; /** bytes the service has */ received: number; size: number; chunk: number }
 export interface FileLink { url: string; token: string; expires: number }
-export interface FileUsage { owner: string; files: number; bytes: number; trashFiles: number; trashBytes: number; uploadingBytes: number; /** everything it takes up */ total: number; limit: number; percent: number }
+/** What an owner's files take up: the asking user's (`of(owner).usage()`), or every user's together (`admin.usage()`, which says how many users). */
+export interface FileUsage { users?: number; owner: string; files: number; bytes: number; trashFiles: number; trashBytes: number; uploadingBytes: number; /** everything it takes up */ total: number; limit: number; percent: number }
 export interface FilesSettings { limitBytes: number; reserveBytes: number; warnAtPercent: number; limits: Record<string, number> }
 export interface FilesSpace { free: number; total: number; /** kept free: an upload may not go below it */ reserve: number; used: number; /** set aside after an uninstall */ retired: number; hold: boolean }
 export interface FilesWarning { id: string; at: string; owner: string; message: string }
-export interface FileOrphan { owner: string; id: string; bytes: number; why: 'no record' | 'the owner is gone' }
-export interface FileMissing { owner: string; id: string; name: string }
+/** The room one user takes, over every app and plugin. `total` is everything: files, the trash and uploads under way. */
+export interface FileUserUsage { user: string; files: number; bytes: number; trashFiles: number; trashBytes: number; uploadingBytes: number; total: number; /** where it is, the biggest first */ owners: Array<{ owner: string; total: number }> }
+export interface FileOrphan { owner: string; /** whose place on the volume the bytes are in */ user: string; id: string; bytes: number; why: 'no record' | 'the owner is gone' }
+export interface FileMissing { owner: string; user: string; id: string; name: string }
 
 export interface FilesPut { name: string; size: number; type?: string; folder?: string; tags?: string[]; by?: string }
 
@@ -390,12 +407,14 @@ export interface FilesAdmin {
   limit(owner: string, bytes: number | null): Promise<FilesSettings>;
   set(patch: { limitBytes?: number; reserveBytes?: number; warnAtPercent?: number }): Promise<FilesSettings>;
   space(): Promise<FilesSpace>;
-  /** every owner that keeps files, the biggest first */
+  /** every owner that keeps files, the biggest first: what all its users take together */
   usage(): Promise<FileUsage[]>;
+  /** the room each user takes over every owner, the biggest first */
+  users(): Promise<FileUserUsage[]>;
   /** bytes nobody has a record of, and records whose bytes are not there: listed, never removed here */
   orphans(): Promise<{ orphans: FileOrphan[]; missing: FileMissing[] }>;
-  /** remove one listed orphan's bytes, by name */
-  removeOrphan(owner: string, id: string): Promise<void>;
+  /** remove one listed orphan's bytes, by name (the user it is listed under; the console's when none is said) */
+  removeOrphan(owner: string, id: string, user?: string): Promise<void>;
   warnings(): Promise<FilesWarning[]>;
   clearWarnings(): Promise<void>;
   /** what time takes away: trash past 30 days, uploads never finished, bytes set aside past 14 days; and the warnings due */
@@ -406,6 +425,8 @@ export interface AmberxFiles {
   readonly frame: typeof FILES_FRAME;
   of(owner: string): OwnerFiles;
   readonly admin: FilesAdmin;
+  /** the room the asking user takes, over every app and plugin */
+  mine(): Promise<FileUserUsage>;
   /** the access a link carries, checked the way the service checks it (the host's relay refuses early with it) */
   access(token: unknown): Promise<FileAccess | null>;
   /** stop taking part in uninstalls and restores */
@@ -465,9 +486,13 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
     if ((r.status >= 200 && r.status < 300) || okToo.includes(r.status)) return r;
     return fail(codeOf(r), said(r));
   };
-  const access = (owner: string, f: string, a: FileAct, seconds: number, more: Partial<FileAccess> = {}) => signAccess(secret, { o: owner, f, a, x: nowS() + seconds, ...more });
+  /** who is asking, as the access names them; nobody asking gets no access */
+  const userOf = (via: AmberxDb): string => { let u: unknown; try { u = via.user(); } catch { u = null; } return isFileUser(u) ? u : fail('refused', 'nobody is asking, so there is no file to open'); };
+  /** an access to one file of one owner, for the user `via` reads and saves for (who is asking, unless the housekeeping names one) */
+  const access = (owner: string, f: string, a: Exclude<FileAct, 'adm'>, seconds: number, more: Partial<FileAccess> = {}, via: AmberxDb = db) => signAccess(secret, { o: owner, u: userOf(via), f, a, x: nowS() + seconds, ...more });
+  const adminAccess = () => signAccess(secret, { o: FILES_ADMIN, f: '*', a: 'adm', x: nowS() + FILES_ACCESS.service });
   const adminAsk = async (method: FilesServiceRequest['method'], path: string, json?: unknown) =>
-    ask({ method, path, token: await access(FILES_ADMIN, '*', 'adm', FILES_ACCESS.service), ...(json !== undefined ? { json } : {}) });
+    ask({ method, path, token: await adminAccess(), ...(json !== undefined ? { json } : {}) });
 
   /* ---------------- records ---------------- */
 
@@ -527,9 +552,10 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
   };
   const limitOf = (s: FilesSettings, owner: string) => s.limits[keyOf(familyOf(owner)[0]!)] ?? s.limitBytes;
 
-  const usageOf = async (owner: string, s: FilesSettings): Promise<FileUsage> => {
+  /** what one user's files of one owner take up (the asking user's unless `via` names another) */
+  const usageOf = async (owner: string, s: FilesSettings, via: AmberxDb = db): Promise<FileUsage> => {
     let rows: Array<Record<string, unknown>> = [];
-    try { rows = await db.files.read(owner, 'fileUsage', []); } catch (e) { dbFail(e); }
+    try { rows = await via.files.read(owner, 'fileUsage', []); } catch (e) { dbFail(e); }
     const u: FileUsage = { owner, files: 0, bytes: 0, trashFiles: 0, trashBytes: 0, uploadingBytes: 0, total: 0, limit: limitOf(s, owner), percent: 0 };
     for (const r of rows) {
       const files = Number(r.files) || 0;
@@ -539,6 +565,25 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
     u.total = u.bytes + u.trashBytes + u.uploadingBytes;
     u.percent = u.limit > 0 ? Math.round((u.total / u.limit) * 100) : u.total > 0 ? 100 : 0;
     return u;
+  };
+  /** the room users take, counted from their records: one user's (`only`), or every user's */
+  const userUse = async (only?: string): Promise<FileUserUsage[]> => {
+    const s = await settings();
+    const by = new Map<string, FileUserUsage>();
+    for (const owner of await fileOwners()) {
+      let users: string[] = [];
+      try { users = only === undefined ? await db.users(owner) : [only]; } catch (e) { dbFail(e); }
+      for (const user of users) {
+        const u = await usageOf(owner, s, db.for(user));
+        if (u.total <= 0) continue;
+        const sum = by.get(user) ?? { user, files: 0, bytes: 0, trashFiles: 0, trashBytes: 0, uploadingBytes: 0, total: 0, owners: [] };
+        sum.files += u.files; sum.bytes += u.bytes; sum.trashFiles += u.trashFiles; sum.trashBytes += u.trashBytes; sum.uploadingBytes += u.uploadingBytes; sum.total += u.total;
+        sum.owners.push({ owner, total: u.total });
+        by.set(user, sum);
+      }
+    }
+    for (const sum of by.values()) sum.owners.sort((a, b) => b.total - a.total || a.owner.localeCompare(b.owner));
+    return [...by.values()].sort((a, b) => b.total - a.total || a.user.localeCompare(b.user));
   };
   /** what an owner's whole family takes up, against the one limit they share */
   const familyUse = async (owner: string, s: FilesSettings): Promise<{ head: string; total: number; trash: number; limit: number; percent: number }> => {
@@ -610,7 +655,7 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
   /** Bytes gone for good, then the record. A record marked `gone` is never served, so nothing is ever a record without bytes. */
   const purgeNow = async (f: FileRecord, via: AmberxDb = db): Promise<void> => {
     await save({ ...f, state: 'uploading' }, { gone: true }, via);
-    try { await ask({ method: 'DELETE', path: servicePath('files', f.owner, f.id), token: await access(f.owner, f.id, 'del', FILES_ACCESS.service) }, [404]); } catch (e) {
+    try { await ask({ method: 'DELETE', path: servicePath('files', f.owner, f.id), token: await access(f.owner, f.id, 'del', FILES_ACCESS.service, {}, via) }, [404]); } catch (e) {
       // the service is taking a backup, or away: the file is as it was, and the sweep tries again
       await save(f, undefined, via);
       throw e;
@@ -747,8 +792,8 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
     if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) return fail('invalid', what);
     await conf.set(key, Math.floor(v));
   };
-  const areaOf = async (owner: string): Promise<Array<{ id: string; bytes: number; part: boolean }>> =>
-    ((await adminAsk('GET', servicePath('admin', 'area', owner))).json?.files ?? []).map((x: any) => ({ id: String(x.id), bytes: Number(x.bytes) || 0, part: x.part === true }));
+  const areaOf = async (owner: string): Promise<Array<{ id: string; user: string; bytes: number; part: boolean }>> =>
+    ((await adminAsk('GET', servicePath('admin', 'area', owner))).json?.files ?? []).map((x: any) => ({ id: String(x.id), user: String(x.user ?? DB_CONSOLE_USER), bytes: Number(x.bytes) || 0, part: x.part === true }));
 
   const admin: FilesAdmin = Object.freeze({
     settings,
@@ -763,12 +808,24 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
     usage: async () => {
       const s = await settings();
       const out: FileUsage[] = [];
-      for (const owner of await fileOwners()) { const u = await usageOf(owner, s); if (u.total > 0 || s.limits[keyOf(owner)] !== undefined) out.push(u); }
+      for (const owner of await fileOwners()) {
+        // every user's files of the owner count: each is read under its own user and added up
+        const u: FileUsage = { users: 0, owner, files: 0, bytes: 0, trashFiles: 0, trashBytes: 0, uploadingBytes: 0, total: 0, limit: limitOf(s, owner), percent: 0 };
+        for (const via of await everyUser(owner)) {
+          const one = await usageOf(owner, s, via);
+          if (one.total <= 0) continue;
+          u.users!++; u.files += one.files; u.bytes += one.bytes; u.trashFiles += one.trashFiles; u.trashBytes += one.trashBytes; u.uploadingBytes += one.uploadingBytes; u.total += one.total;
+        }
+        u.percent = u.limit > 0 ? Math.round((u.total / u.limit) * 100) : u.total > 0 ? 100 : 0;
+        if (u.total > 0 || s.limits[keyOf(owner)] !== undefined) out.push(u);
+      }
       return out.sort((a, b) => b.total - a.total || a.owner.localeCompare(b.owner));
     },
+    users: () => userUse(),
     orphans: async () => {
-      // a file of any user has a record: bytes are an orphan only when nobody at all has one for them
-      const allUsers = async (owner: string): Promise<FileRecord[]> => { const out: FileRecord[] = []; for (const via of await everyUser(owner)) out.push(...await all(owner, via)); return out; };
+      // bytes are in their user's own place: they are an orphan when that user has no record for them
+      const allUsers = async (owner: string): Promise<Array<FileRecord & { user: string }>> => { const out: Array<FileRecord & { user: string }> = []; for (const via of await everyUser(owner)) { const user = via.user(); for (const f of await all(owner, via)) out.push({ ...f, user }); } return out; };
+      const key = (user: string, id: string) => `${user} ${id}`;
       const r = (await adminAsk('GET', servicePath('admin', 'space'))).json ?? {};
       const have = new Set(await fileOwners());
       const orphans: FileOrphan[] = [];
@@ -780,19 +837,21 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
         seen.add(owner);
         const onDisk = await areaOf(owner);
         const records = have.has(owner) ? await allUsers(owner) : [];
-        const ids = new Set(records.map((f) => f.id));
-        for (const x of onDisk) if (!ids.has(x.id)) orphans.push({ owner, id: x.id, bytes: x.bytes, why: have.has(owner) ? 'no record' : 'the owner is gone' });
-        const there = new Set(onDisk.filter((x) => !x.part).map((x) => x.id));
-        for (const f of records) if (f.state !== 'uploading' && !there.has(f.id)) missing.push({ owner, id: f.id, name: f.name });
+        const ids = new Set(records.map((f) => key(f.user, f.id)));
+        for (const x of onDisk) if (!ids.has(key(x.user, x.id))) orphans.push({ owner, user: x.user, id: x.id, bytes: x.bytes, why: have.has(owner) ? 'no record' : 'the owner is gone' });
+        const there = new Set(onDisk.filter((x) => !x.part).map((x) => key(x.user, x.id)));
+        for (const f of records) if (f.state !== 'uploading' && !there.has(key(f.user, f.id))) missing.push({ owner, user: f.user, id: f.id, name: f.name });
       }
-      for (const owner of have) if (!seen.has(owner)) for (const f of await allUsers(owner)) if (f.state !== 'uploading') missing.push({ owner, id: f.id, name: f.name });
+      for (const owner of have) if (!seen.has(owner)) for (const f of await allUsers(owner)) if (f.state !== 'uploading') missing.push({ owner, user: f.user, id: f.id, name: f.name });
       return { orphans, missing };
     },
-    removeOrphan: async (ownerIn: string, idIn: string) => {
+    removeOrphan: async (ownerIn: string, idIn: string, userIn: string = DB_CONSOLE_USER) => {
       const owner = ownerOf(ownerIn);
       const id = idOf(idIn);
-      if ((await db.owners()).includes(owner)) for (const via of await everyUser(owner)) if (await readRow(owner, id, via)) return fail('refused', 'that file has a record: it is not an orphan (delete it, then empty the trash)');
-      await ask({ method: 'DELETE', path: servicePath('files', owner, id), token: await access(owner, id, 'del', FILES_ACCESS.service) }, [404]);
+      const user = isFileUser(userIn) ? userIn : fail('invalid', 'an orphan is named by its owner, its user and its id');
+      const via = db.for(user);
+      if ((await db.owners()).includes(owner) && await readRow(owner, id, via)) return fail('refused', 'that file has a record: it is not an orphan (delete it, then empty the trash)');
+      await ask({ method: 'DELETE', path: servicePath('files', owner, id), token: await access(owner, id, 'del', FILES_ACCESS.service, {}, via) }, [404]);
     },
     warnings: async () => {
       const out: FilesWarning[] = [];
@@ -849,6 +908,7 @@ export function createAmberxFiles(o: FilesOptions): AmberxFiles {
     frame: FILES_FRAME,
     of,
     admin,
+    mine: async () => { const user = userOf(db); return (await userUse(user))[0] ?? { user, files: 0, bytes: 0, trashFiles: 0, trashBytes: 0, uploadingBytes: 0, total: 0, owners: [] }; },
     access: (token: unknown) => readAccess(secret, token, nowS()),
     dispose: () => { for (const off of offs) off(); },
   });

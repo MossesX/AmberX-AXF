@@ -21,7 +21,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createServer } from 'node:http';
 import { gzip } from 'node:zlib';
-import { CONSOLE_PERSON, accountsCommands, createAccounts, userIdOf, type Person } from '../../../framework/core/amberx-accounts';
+import { CONSOLE_PERSON, accountsCommands, createAccounts, roleOf, userIdOf, type Person } from '../../../framework/core/amberx-accounts';
 import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
 import { createAppRegistry } from '../../../framework/core/amberx-apps';
 import { createAppEdit } from '../../../framework/core/amberx-edit';
@@ -87,6 +87,8 @@ async function main() {
   const filesUrl = (env(HOST_ENV.filesUrl) ?? '').trim();
   const filesSecret = (env(HOST_ENV.filesSecret) ?? '').trim();
   let relay: FilesRelay | null = null;
+  // made further down (the accounts are the shell's own rows); asked only once a request is being served
+  let accountsOf: () => ReturnType<typeof createAccounts> = () => { throw new Error('the accounts are not ready'); };
   let filesUi: ReturnType<typeof createFilesCommands> | null = null;
   if (db && /^https?:\/\/[a-z0-9.-]+(?::\d+)?$/.test(filesUrl) && filesSecret.length >= FILES_MIN_SECRET) {
     const service = httpTransport(filesUrl);
@@ -95,7 +97,17 @@ async function main() {
       // told once when an app or the store passes the warning level; it is also a row in the store's own table
       warn: (w) => log(`files: ${w.message}`),
     });
-    relay = createFilesRelay({ files: fileStore, service, env });
+    relay = createFilesRelay({
+      files: fileStore, service, env,
+      // who is signed in, as their files carry it: the account is looked up the way the host does for every request
+      who: async (caller) => {
+        // the role is the hub's signed one whatever the accounts say: with the accounts away the owner is still the
+        // console, and a user has no id, so no link is theirs
+        let person: Person = { account: '', role: roleOf(caller.role), name: caller.name, by: 'none' };
+        try { const p = await asking.run(CONSOLE_PERSON, () => accountsOf().person({ username: caller.name, role: caller.role, ...(caller.uid !== undefined ? { uid: caller.uid } : {}) })); if (p) person = { ...p, role: roleOf(caller.role) }; } catch { /* the accounts are away */ }
+        return userIdOf(person);
+      },
+    });
     filesUi = createFilesCommands({ shell, files: fileStore });
     const added = shell.extend(filesUi.specs);
     if (!added.ok) log(`the file store's commands could not be added: ${added.message}`);
@@ -118,6 +130,7 @@ async function main() {
   // shell's part of Postgres. Who asked is carried per request (`asking`), so the owner's two commands know who
   // closed an account.
   const accounts = createAccounts({ store: () => (db ? db.store(SHELL_STORE_OWNER) : null) });
+  accountsOf = () => accounts;
   const counted = shell.extend(accountsCommands({ accounts, by: () => asking.getStore()?.name ?? '' }));
   if (!counted.ok) log(`the accounts' commands could not be added: ${counted.message}`);
   // The rules store (rules-store@1) and what is kept about the rules (rules-book@1: history, results, proposals,

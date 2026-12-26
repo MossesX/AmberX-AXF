@@ -636,6 +636,13 @@ container still has no volume: pieces and files pass through it as streams.
   (`ctx.files`) and cannot name another owner. Every request to the service carries an access signed for one owner,
   one file and one use; the service works out where the bytes are from that access and refuses anything else (403).
   Sharing is a grant for one file to one owner (`grant` / `shared` / `revoke`).
+- **Every user's files are their own.** A file belongs to a user as well as to an app or plugin. Its record carries
+  the user id and Postgres shows it to nobody else (amberx-db@1), so getting, listing, deleting, previews and links
+  find only the asking user's files. Every access names the user it was made for; the service keeps each user's
+  bytes in a place of their own that it works out from the access, and the host hands a link only to the user it
+  was made for. Somebody else's link, another user's file id and a guessed one all get the answer a link that ran
+  out gets. The room each user takes is counted (`files.mine()`, `admin.users()`, and `users` in the answer of
+  `amberx.files.usage`), ready for the limits.
 - **Big files.** An upload goes up in 4 MB pieces (`amberx.files.upload.begin` answers where; `PUT
   /api/files/<access>?offset=N`). A piece that did not arrive is asked about (`amberx.files.upload.resume` says how
   much is there) and the upload carries on. A file is read whole or in parts (`Range`), so a video plays without
