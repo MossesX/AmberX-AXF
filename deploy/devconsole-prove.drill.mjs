@@ -26,7 +26,8 @@
  *
  * The road (each line is a check; one that fails fails the drill):
  *   1. the old console is gone and the new one starts, takes the driver and switches its pipeline on
- *   2. a plan is made by a tap (the page's own buttons, pressed as the page presses them) and sent
+ *   2. a plan is made by a tap and sent: with `--shots` (a Playwright package on this machine) by real taps in a real
+ *      browser at a phone's size; without one, the page's own buttons are pressed as the page presses them
  *   3. a plan is made by voice (the phone's road, `/api/shell/voice`) and sent
  *   4. the first is taken and split; its step starts in a run
  *   5. THE PIPELINE IS KILLED in the middle of that step: a pass is killed half way, then the console itself is
@@ -306,7 +307,7 @@ export async function stage(o = {}) {
       ...process.env,
       AXF_PIPELINE_DOOR: door, AXF_PIPELINE_OLD: `http://127.0.0.1:${oldPort}`, AXF_PIPELINE_ENV: join(tmp, 'no.env'), AXF_PIPELINE_LOCK: join(tmp, 'pass.lock'),
       AXF_PIPELINE_V1_DIR: pv1, AXF_PIPELINE_REPO: scr, AXF_PIPELINE_GH: ghBin, AXF_PROVE_GH_DIR: gh, AXF_PROVE_ORIGIN: origin,
-      AXF_PIPELINE_HEADLESS: real ? join(HERE, 'deploy/claude-headless.sh') : launcher, ...(real ? { AXF_PIPELINE_WORKERS: join(HERE, 'deploy/claude-workers.mjs') } : { AXF_HEADLESS_DIR: hd, AXF_PIPELINE_WORKERS: 'off' }),
+      AXF_PIPELINE_HEADLESS: real ? join(HERE, 'deploy/claude-headless.sh') : launcher, ...(real ? { AXF_PIPELINE_WORKERS: join(HERE, 'deploy/claude-workers.mjs'), AXF_GITHUB_KEY: 'off', AXF_WATCH_LIVE: 'off', AXF_AGENT_BOOK: 'off' } : { AXF_HEADLESS_DIR: hd, AXF_PIPELINE_WORKERS: 'off' }),
       AXF_PIPELINE_SPLITTER: 'off', AXF_RULES_URL: 'off', AXF_PIPELINE_ALERT_TOOL: '', AXHUB_TOKEN: '',
       AXF_PIPELINE_GATE: 'on', GATE_MERGE: 'off',                 // the gate is there; the drill plays Brett, and the pipeline merges the commit he approved
       AXF_PIPELINE_LOAD_HEAVY: '1000000', AXF_PIPELINE_MEM_LOW: '0',  // never slow this host's real runs
@@ -362,7 +363,47 @@ function actionsOf(page) {
 }
 
 /**
- * The whole practice on a stage. `o`: { stage, log, verbose }. Returns { checks: [{ name, ok, detail }], facts }.
+ * A real browser on the console (Chromium at a phone's size, with touch), when a Playwright package is on this machine
+ * (`PLAYWRIGHT_PKG` = the folder of its package.json, or one of the usual places). Null without one.
+ */
+export async function browserOn(s, dir, env = process.env) {
+  const { createRequire } = await import('node:module');
+  let chromium = null;
+  for (const pkg of [env.PLAYWRIGHT_PKG, join(HERE, 'apps/devconsole/node_modules/playwright'), join(HERE, 'node_modules/playwright'), '/root/expense-tracker/node_modules/playwright'].filter(Boolean)) {
+    try { chromium = createRequire(join(pkg, 'package.json'))('playwright').chromium; break; } catch { /* the next place */ }
+  }
+  if (!chromium) return null;
+  mkdirSync(dir, { recursive: true });
+  const browser = await chromium.launch();
+  const sizes = { phone: { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true }, desktop: { viewport: { width: 1440, height: 900 } } };
+  const phone = await (await browser.newContext(sizes.phone)).newPage();
+  const errors = [];
+  phone.on('pageerror', (e) => errors.push(String(e)));
+  const show = async (page, commands) => { for (const [c, args] of commands) await s.run(c, args ?? {}); await page.goto(`${s.door}/`, { waitUntil: 'networkidle' }); await page.waitForTimeout(400); };
+  return {
+    phone, errors,
+    /** Build Studio's page in the phone, at a section. */
+    studio: async (to = 'plans') => { await show(phone, [['amberx.open', { app: 'devconsole' }], [`${BS}.open`], [`${BS}.go`, { to }]]); return phone.locator('[data-axf-page="build-studio"]').first(); },
+    /** A picture of what the console shows now, at a phone's and a laptop's size, light and dark where asked. */
+    shot: async (name, commands, o = {}) => {
+      const out = [];
+      for (const [size, opts] of Object.entries(sizes)) {
+        const ctx = await browser.newContext({ ...opts, colorScheme: o.dark ? 'dark' : 'light' });
+        const page = await ctx.newPage();
+        await show(page, commands);
+        const file = join(dir, `${size}-${o.dark ? 'dark' : 'light'}-${name}.png`);
+        await page.screenshot({ path: file, fullPage: size === 'phone' });
+        out.push(file);
+        await ctx.close();
+      }
+      return out;
+    },
+    close: () => browser.close(),
+  };
+}
+
+/**
+ * The whole practice on a stage. `o`: { stage, log, verbose, browser (browserOn's, or null) }. Returns { checks: [{ name, ok, detail }], facts }.
  */
 export async function drill(o) {
   const s = o.stage;
@@ -406,20 +447,48 @@ export async function drill(o) {
   check('builds at once is set to one for the practice (the brake Build Studio keeps)', one.ok === true, one.message);
 
   /* 2. a plan by a tap: the page's own buttons, pressed as the page presses them (command + args + the form's fields) */
-  const page0 = await s.run(`${BS}.screen`, { width: 412 });
-  const toPlans = actionsOf(page0).find((x) => x.command === `${BS}.go` && x.args?.to === 'plans');
-  if (toPlans) await s.run(toPlans.command, toPlans.args);
-  const page1 = await s.run(`${BS}.screen`, { width: 412 });
-  const addPlan = actionsOf(page1).find((a) => a.command === `${BS}.plan.add`);
-  const madeA = addPlan ? await s.run(addPlan.command, { ...(addPlan.args ?? {}), title: 'Proof by a tap', type: '', app: '' }) : {};
-  const a = madeA.plan?.id ?? '';
-  const page2 = await s.run(`${BS}.screen`, { width: 412 });
-  const addStep = actionsOf(page2).find((x) => x.command === `${BS}.step.add` && x.args?.id === a);
-  const stepA = addStep ? await s.run(addStep.command, { ...addStep.args, title: `Append exactly this line to the end of \`proof/tap.md\`: \`${TAP_LINE}\` Change nothing else.` }) : {};
-  const page3 = await s.run(`${BS}.screen`, { width: 412 });
-  const send = actionsOf(page3).find((x) => x.command === `${BS}.queue` && x.args?.id === a);
-  const sentA = send ? await s.run(send.command, send.args) : {};
-  check('by a tap: Plans in the nav bar, New plan, Add step and To the queue are buttons of Build Studio\'s page (a phone\'s width), and pressing them makes the plan and sends it', !!toPlans && !!addPlan && !!addStep && !!send && madeA.ok && stepA.ok && sentA.ok && (await plan(a)).status === 'queued', [madeA.message, stepA.message, sentA.message]);
+  const stepText = `Append exactly this line to the end of \`proof/tap.md\`: \`${TAP_LINE}\` Change nothing else.`;
+  let a = '';
+  const web = o.browser ?? null;
+  if (web) {
+    // real taps, in a real browser at a phone's size: the nav, the New plan field, Add plan, the New step field, Add step, To the queue
+    const bs = await web.studio('plans');
+    const at = (suffix) => bs.locator(`[data-axf-target$="${suffix}"]`).first();
+    const tap = async (loc) => { await loc.scrollIntoViewIfNeeded(); await loc.tap(); await web.phone.waitForTimeout(600); };
+    const box = async (loc) => { const r = await loc.boundingBox(); return r ? Math.min(r.width, r.height) : 0; };
+    let how = '';
+    try {
+      await at('setting:new-plan-title').fill('Proof by a tap');
+      const small = [await box(at('button:new-plan-add'))];
+      await tap(at('button:new-plan-add'));
+      a = ((await s.run(`${BS}.plans`, { by: 'proof' })).plans ?? []).find((p) => p.title === 'Proof by a tap')?.id ?? '';
+      await at('setting:step-add-title').fill(stepText);
+      small.push(await box(at('button:step-add-add')));
+      await tap(at('button:step-add-add'));
+      small.push(await box(at('button:plan-acts-queue')));
+      await tap(at('button:plan-acts-queue'));
+      if ((await plan(a)).status !== 'queued') await tap(at('button:plan-acts-queue'));   // a toolbar button on touch: the first tap arms it, the second runs it
+      facts.tapTargets = small.map((n) => Math.round(n));
+    } catch (e) { how = e instanceof Error ? e.message.split('\n')[0] : String(e); }
+    const pA = a ? await plan(a) : {};
+    check('by a tap, in a real browser at a phone\'s size (Chromium, touch): the New plan field and Add plan, the New step field and Add step, and To the queue make the plan and send it; nothing breaks on the page', pA.status === 'queued' && pA.steps?.length === 1 && pA.steps[0].title.includes(TAP_LINE) && !web.errors.length, [how, pA.status, web.errors.slice(0, 2)]);
+    check('each of those buttons is at least 44 px to tap on the phone', (facts.tapTargets ?? []).length === 3 && facts.tapTargets.every((n) => n >= 44), facts.tapTargets);
+  } else {
+    const page0 = await s.run(`${BS}.screen`, { width: 412 });
+    const toPlans = actionsOf(page0).find((x) => x.command === `${BS}.go` && x.args?.to === 'plans');
+    if (toPlans) await s.run(toPlans.command, toPlans.args);
+    const page1 = await s.run(`${BS}.screen`, { width: 412 });
+    const addPlan = actionsOf(page1).find((x) => x.command === `${BS}.plan.add`);
+    const madeA = addPlan ? await s.run(addPlan.command, { ...(addPlan.args ?? {}), title: 'Proof by a tap', type: '', app: '' }) : {};
+    a = madeA.plan?.id ?? '';
+    const page2 = await s.run(`${BS}.screen`, { width: 412 });
+    const addStep = actionsOf(page2).find((x) => x.command === `${BS}.step.add` && x.args?.id === a);
+    const stepA = addStep ? await s.run(addStep.command, { ...addStep.args, title: stepText }) : {};
+    const page3 = await s.run(`${BS}.screen`, { width: 412 });
+    const send = actionsOf(page3).find((x) => x.command === `${BS}.queue` && x.args?.id === a);
+    const sentA = send ? await s.run(send.command, send.args) : {};
+    check('by a tap: Plans in the nav bar, New plan, Add step and To the queue are buttons of Build Studio\'s page (a phone\'s width), and pressing them makes the plan and sends it', !!toPlans && !!addPlan && !!addStep && !!send && madeA.ok && stepA.ok && sentA.ok && (await plan(a)).status === 'queued', [madeA.message, stepA.message, sentA.message]);
+  }
   const sa = (await plan(a)).steps?.[0]?.id ?? '';
 
   /* 3. a plan by voice: the phone's road */
@@ -429,6 +498,11 @@ export async function drill(o) {
   const v3 = await s.voice('queue plan proof by voice');
   check('by voice: "new plan …", "add step … to …" and "queue plan …" make the second plan and send it', v1.ok && v1.command === `${BS}.plan.add` && v2.ok && v2.command === `${BS}.step.add` && v3.ok && (await plan(b)).status === 'queued' && (await plan(b)).steps?.length === 1, [v1.message ?? v1.said, v2.message ?? v2.said, v3.message ?? v3.said]);
   const sb = (await plan(b)).steps?.[0]?.id ?? '';
+  const shots = [];
+  const picture = async (name, commands, more) => { if (web) shots.push(...await web.shot(name, commands, more)); };
+  const studioAt = (to) => [['amberx.open', { app: 'devconsole' }], [`${BS}.open`], [`${BS}.go`, { to }]];
+  const pipelineAt = [['amberx.open', { app: 'pipeline' }], [`${PL}.open`]];
+  await picture('01-two-plans-sent', studioAt('plans'));
 
   /* 4. the first is taken and split; its step starts */
   if (!real) writeFileSync(join(s.hd, 'hold'), '');
@@ -438,6 +512,8 @@ export async function drill(o) {
   const briefA = join(s.pv1, 'briefs', `${a}-${sa}.md`);
   const briefText = existsSync(briefA) ? readFileSync(briefA, 'utf8') : '';
   check('the step\'s brief carries the rules every build follows, the step and the one file the splitter found in its words', /Rules every build follows/.test(briefText) && briefText.includes(TAP_LINE) && /\n- proof\/tap\.md\n/.test(briefText) && /Done means:/.test(briefText), briefText.slice(0, 300) || `no brief at ${briefA}`);
+
+  await picture('02-first-building', studioAt('builds'));
 
   /* 5. the pipeline is killed in the middle of the step */
   let killed = false;
@@ -459,6 +535,7 @@ export async function drill(o) {
   check('the check that passed was really run on the pushed commit (the repo\'s own check, by the stand-in for CI)', ciA.length === 1 && / 0\n/.test(ciA[0]) && /every proof file is clean/.test(ciA[0]), ciA);
   let lv = await live();
   check('built, it waits for Brett in the sandbox: parked, not stuck, and nothing is merged', (lv.parked ?? []).some((p) => p.id === a) && !(lv.stuck ?? []).length && !main('proof/tap.md').includes(TAP_LINE), lv);
+  await picture('03-built-waiting-for-brett', pipelineAt);
   gate(prA, 'pending', 'Waiting for Brett in the sandbox (parked, no time cap)');
   await s.pass(); await s.pass();
   check('shown to him and not answered yet, it stays parked however many passes are made', (await plan(a)).status === 'built' && !main('proof/tap.md').includes(TAP_LINE));
@@ -526,6 +603,11 @@ export async function drill(o) {
   const pagePl = await s.run(`${PL}.screen`, { width: 412 });
   check('the Pipeline page shows the proof with its seven checks and the word Proven', JSON.stringify(pagePl.blocks?.find((x) => x.id === 'proof') ?? {}).includes('"Proven"') && pagePl.blocks.find((x) => x.id === 'proof').blocks.some((x) => x.id === 'proof-checks' && x.rows.length === 7), pagePl.blocks?.find((x) => x.id === 'proof'));
 
+  await picture('04-all-landed', studioAt('plans'));
+  await picture('05-proven', pipelineAt);
+  await picture('05-proven', pipelineAt, { dark: true });
+  facts.shots = shots;
+
   /* 8. the end */
   const dir = mkdtempSync(join(tmpdir(), 'prove-main-'));
   let clean = { status: 1, stdout: '' };
@@ -551,8 +633,10 @@ export async function sandbox(argv, env = process.env, log = console.log) {
   const t0 = Date.now();
   let s;
   try { s = await stage({ log, claude: real ? 'real' : '', keep: argv.includes('--keep') }); } catch (e) { log(`FAILED  the stage could not be set up: ${e instanceof Error ? e.message : e}`); return 1; }
+  let web = null;
   try {
-    const out = await drill({ stage: s, log, verbose: argv.includes('--verbose') });
+    if (opt('shots')) { web = await browserOn(s, resolve(opt('shots')), env); log(web ? `a real browser is on the console (Chromium, a phone's size, touch); pictures go to ${resolve(opt('shots'))}` : 'no Playwright package on this machine: the taps are pressed as the page presses them, and no pictures are taken'); }
+    const out = await drill({ stage: s, log, verbose: argv.includes('--verbose'), browser: web });
     const failed = out.checks.filter((c) => !c.ok).length;
     const mins = Math.max(1, Math.round((Date.now() - t0) / 60000));
     log(`${out.checks.length - failed} of ${out.checks.length} passed in ${mins} minute${mins === 1 ? '' : 's'}; the runs were ${real ? 'real headless Claude runs' : 'a stand-in that does what the brief says'}; ${out.facts.prs ?? 0} pull requests, ${out.facts.oldAsked ?? 0} unanswered questions to the old console's address`);
@@ -568,5 +652,5 @@ export async function sandbox(argv, env = process.env, log = console.log) {
   } catch (e) {
     log(`FAILED  the drill itself broke: ${e instanceof Error ? e.stack : e}`);
     return 1;
-  } finally { await s.close(); }
+  } finally { if (web) await web.close().catch(() => undefined); await s.close(); }
 }
