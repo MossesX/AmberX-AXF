@@ -27,7 +27,8 @@
  *      contents of every table before and after, the admin's views, a second run that must change nothing, and the
  *      way back, which must read exactly as before. The real database is not touched by any of it.
  *   4. the console is stopped (unless the installer already stopped it: --stopped), so nothing is read or saved in
- *      the middle; Postgres refuses the hand-over while the console is connected
+ *      the middle; Postgres refuses the hand-over while the console is connected. The last backup is taken now,
+ *      with the console stopped: nothing saved before the hand-over is missing from it
  *   5. the hand-over, one transaction; then the count and contents now against the count and contents before
  *   6. the console is started again
  * Anything that fails before 5 leaves the database exactly as it was; 5 either happens whole or not at all.
@@ -129,7 +130,8 @@ export function readme(t, o) {
     `Backup of the new console's database before everything in it is handed to the owner account (${t.name}, database ${t.db}).`,
     `Taken ${o.at} by deploy/devconsole-own.mjs.`,
     '',
-    `database.dump   pg_dump -Fc of ${t.db}: every schema, table, row, rule and function`,
+    `database.dump   pg_dump -Fc of ${t.db}: every schema, table, row, rule and function, as the rehearsal had it`,
+    'database-at-the-move.dump   the same, taken with the console stopped, right before the hand-over itself',
     'roles.sql       the roles the dump names (no passwords)',
     'before.txt      count and contents of every table as they were (amberx_admin.fingerprint)',
     'rehearsal.txt   the hand-over tried on a copy of this backup, line by line',
@@ -137,7 +139,7 @@ export function readme(t, o) {
     '',
     'The quick way back keeps everything saved since: node deploy/devconsole-own.mjs back --to ' + t.id,
     `Putting this backup back loses what was saved after it. With the console stopped (docker stop ${t.name}):`,
-    `  docker exec -i ${o.db} pg_restore -U ${o.admin} -d ${t.db} --clean --if-exists < database.dump`,
+    `  docker exec -i ${o.db} pg_restore -U ${o.admin} -d ${t.db} --clean --if-exists < database-at-the-move.dump`,
     `  docker start ${t.name}`,
     '',
   ].join('\n');
@@ -193,8 +195,8 @@ export function backup(t, v, log = console.log) {
  * checkout's set-up is run there, and everything the real hand-over does is done and compared, with the way back.
  * Answers { ok, lines, before, ms }. The container is removed whatever happens.
  */
-export function rehearse(t, v, dir, account, log = console.log) {
-  const lines = [];
+export function rehearse(t, v, dir, account, log = console.log, state = 'first') {
+  const lines = [`for: ${state}`];
   const say = (s) => { lines.push(s); log(`  ${s}`); };
   const image = v.env.DEVCONSOLE_OWN_IMAGE || (() => { try { return v.docker(['inspect', '--format', '{{.Config.Image}}', v.db]).trim(); } catch { return ''; } })() || 'postgres:16';
   const name = `devconsole-own-try-${process.pid}-${randomBytes(3).toString('hex')}`;
@@ -277,13 +279,22 @@ export function rehearse(t, v, dir, account, log = console.log) {
   return { ok, lines, before, ms };
 }
 
-/** The newest backup folder of this target whose rehearsal passed within `PREPARED_MS`, or ''. */
-export function prepared(t, v, now = Date.now()) {
+/**
+ * What a rehearsal was for: the first hand-over, or the sweep of rows saved since into the account that has the
+ * rest. A rehearsal counts only for the hand-over it tried. Pure.
+ */
+export const stateOf = (owned) => (owned && typeof owned.account === 'string' ? `sweep ${owned.account}` : 'first');
+
+/** The newest backup folder of this target whose rehearsal passed within `PREPARED_MS` for this very state, or ''. */
+export function prepared(t, v, state = 'first', now = Date.now()) {
   let names = [];
   try { names = readdirSync(v.backups).filter((n) => n.startsWith(`own-${t.id}-`)).sort().reverse(); } catch { return ''; }
   for (const n of names) {
     const f = join(v.backups, n, 'rehearsal.txt');
-    try { if (/^passed /.test(readFileSync(f, 'utf8')) && now - statSync(f).mtimeMs < PREPARED_MS && existsSync(join(v.backups, n, 'database.dump'))) return join(v.backups, n); } catch { /* not this one */ }
+    try {
+      const said = readFileSync(f, 'utf8').split('\n');
+      if (/^passed /.test(said[0]) && said[1] === `for: ${state}` && now - statSync(f).mtimeMs < PREPARED_MS && existsSync(join(v.backups, n, 'database.dump')) && !existsSync(join(v.backups, n, 'moved.txt'))) return join(v.backups, n);
+    } catch { /* not this one */ }
   }
   return '';
 }
@@ -323,7 +334,7 @@ export async function main(argv, env = process.env, log = console.log) {
     if (!pick.ok) { log(`Not prepared: ${pick.why}.`); return 1; }
     const dir = backup(t, v, log);
     log('Rehearsal on a copy:');
-    const r = rehearse(t, v, dir, s.owned?.account ?? pick.account, log);
+    const r = rehearse(t, v, dir, s.owned?.account ?? pick.account, log, stateOf(s.owned));
     log(r.ok ? `Rehearsal passed. The real database was not touched.` : `Rehearsal FAILED. The real database was not touched, and nothing will be handed over from this.`);
     return r.ok ? 0 : 1;
   }
@@ -333,16 +344,19 @@ export async function main(argv, env = process.env, log = console.log) {
     if (s.owned && named && pick.ok && pick.account !== s.owned.account) { log(`Not moved: everything already belongs to another account. The way back first: devconsole-own.mjs back --to ${t.id}.`); return 1; }
     if (!pick.ok) { log(`Not moved: ${pick.why}.`); return 1; }
     const account = s.owned?.account ?? pick.account;
-    let dir = prepared(t, v);
+    let dir = prepared(t, v, stateOf(s.owned));
     if (!dir) {
       dir = backup(t, v, log);
       log('Rehearsal on a copy:');
-      if (!rehearse(t, v, dir, account, log).ok) { log('Not moved: the rehearsal failed. The real database was not touched.'); return 1; }
+      if (!rehearse(t, v, dir, account, log, stateOf(s.owned)).ok) { log('Not moved: the rehearsal failed. The real database was not touched.'); return 1; }
     } else log(`Using the backup and the rehearsal that passed a moment ago: ${dir}`);
     const wasRunning = !stopped && v.running(t.name);
     if (wasRunning) { v.docker(['stop', t.name]); log(`${t.name} stopped for the hand-over.`); }
     let code = 1;
     try {
+      // the last backup is taken with the console stopped, right before the change: nothing saved after it is missing
+      const last = v.docker(['exec', v.db, 'pg_dump', '-U', v.admin, '-d', t.db, '-Fc'], { encoding: 'buffer' });
+      writeFileSync(join(dir, 'database-at-the-move.dump'), last, { mode: 0o600 });
       const before = json(v.psql(t.db, `SELECT amberx_admin.fingerprint('console');`, 'print'));
       const held = s.owned ? json(v.psql(t.db, `SELECT amberx_admin.fingerprint(${lit(account)});`, 'print')) : null;
       const t0 = Date.now();
