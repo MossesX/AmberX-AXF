@@ -1556,7 +1556,10 @@ export function createAmberxDb(o: {
     users: async (ownerIn: string) => {
       const owner = ownerOf(ownerIn);
       ownerSchema(owner);
-      const [rows] = await Promise.all([admin(AMBERX_WALL_SQL.users, [owner]), refresh()]);
+      // whose the console's rows are is asked with the owners: once, and again every minute
+      if (fast === null) await refresh();
+      else if (Date.now() - asked > 60_000) void refresh().catch(() => {});
+      const rows = await admin(AMBERX_WALL_SQL.users, [owner]);
       return [...new Set(rows.map((r) => named(String(r.user_id))))].sort();
     },
     ownerAccount: async () => {
