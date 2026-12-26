@@ -20,7 +20,8 @@
 #                is only read and updated for the Sandbox plugin's own reset rows (owner plugins/sandbox, table requests)
 #   the state    $STATE_DIR (env file 0600, the wall choice), $SANDBOX_HOME/deploys.jsonl (its deploy-log@1 records),
 #                /etc/cron.d/devconsole-sandbox, /var/log/devconsole-sandbox-update.log
-# Shared on purpose: axHub's sign-in wall (hub admins only), read from the live Dev Console's env file and never
+# Shared on purpose: axHub's sign-in wall (hub admins only here: AXF_WALL_USERS=off, so a hub user never reaches
+# anything unmerged), read from the live Dev Console's env file and never
 # written there; Coolify's Traefik; the data container's Postgres server (a separate database in it).
 #
 # The installer that builds and runs the container is the LIVE checkout's deploy/install-devconsole.sh, pointed at the
@@ -110,7 +111,7 @@ run_installer() {
   env -u AXF_WALL_SECRET -u DOMAIN -u NAME \
     AXF_DIR="$COPY" DOMAIN="$DOMAIN" NAME="$NAME" \
     DEVCONSOLE_TARGET="$NAME" DEVCONSOLE_ROUTER="$NAME" DEVCONSOLE_PG_ROLE="$PG_NAME" DEVCONSOLE_PG_DATABASE="$PG_NAME" \
-    DEVCONSOLE_STATE_DIR="$STATE_DIR" DEVCONSOLE_CRON=off DEVCONSOLE_LOG="$LOG" AMBERX_SANDBOX=1 \
+    DEVCONSOLE_STATE_DIR="$STATE_DIR" DEVCONSOLE_CRON=off DEVCONSOLE_LOG="$LOG" AMBERX_SANDBOX=1 AXF_WALL_USERS=off \
     AXF_DEPLOY_LOG="$SANDBOX_HOME/deploys.jsonl" ${secret:+AXF_WALL_SECRET="$secret"} \
     bash "$LIVE/deploy/install-devconsole.sh" "$@"
 }

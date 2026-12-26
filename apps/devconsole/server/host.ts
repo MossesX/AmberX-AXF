@@ -31,16 +31,28 @@
  *                           (`AMBERX_MCP_TOKEN`, a bearer), which the installer makes and axHub keeps. No token set
  *                           (the sandbox) = nothing is offered here.
  *
- * Who may call: only a hub admin signed in on axHub. Traefik asks the hub before every request and passes its answer
- * on as X-Auth-* headers; they count only with the hub's signature (the scheme of `framework/python/axf_server/wall.py`,
- * pinned by `framework/spec/fixtures/wall-signature.json`). No password, token or session is kept here: every sign-in
- * is the hub's. Writes are taken only from this site's own Origin.
+ * Who may call (amberx-accounts@1, `framework/core/amberx-accounts.ts`): somebody signed in on axHub. Traefik asks the
+ * hub before every request and passes its answer on as X-Auth-* headers; they count only with the hub's signature
+ * (the scheme of `framework/python/axf_server/wall.py`, pinned by `framework/spec/fixtures/wall-signature.json`).
+ * Who it is, and whether it is the owner (a hub admin) or a user (every other hub account), is worked out from those
+ * signed headers on every request and from nothing else: a name, a role or an id in a body, a query or any other
+ * header is never read. No password, token or session is kept here: every sign-in is the hub's. Writes are taken
+ * only from this site's own Origin.
+ *
+ *   the owner   everything below.
+ *   a user      nothing but a plain page that says AmberX is not ready for their account (`notReadyPage`), with the
+ *               framework's stylesheet and the starter look. Every other path, every command, spoken or sent, and
+ *               every file answers 403 `not_ready`. Nothing of the owner's is read for that answer.
+ *
+ * The MCP door is axHub's own (its token, never a session): what comes through it is the hub acting for the owner
+ * under the hub's own approvals, and it names no user.
  *
  * Nothing here opens a file or keeps anything between requests: what the shell saves goes to Postgres through the
  * database the caller hands in. `handle` is a plain function, so the test runs it without a socket.
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
+import { NOT_READY_CODE, HUB_UID_RE, notReadyPage, roleOf, type Accounts, type Person } from '../../../framework/core/amberx-accounts';
 import type { AppEdit } from '../../../framework/core/amberx-edit';
 import type { EditLand } from '../../../framework/core/amberx-edit-land';
 import { LOOK_DOC, lookCss, lookSummary, previewLook, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
@@ -60,6 +72,8 @@ export const SANDBOX_DOMAIN = 'sandbox.amberxai.com';
 /** The shell command that says which Dev Console this is (registered as `amberx.host`). */
 export const HOST_COMMAND = 'host';
 export const WALL_SIG_VERSION = 'v1';
+/** The form that also signs the hub's own user id (`X-Auth-Uid`); taken as soon as axHub sends it. */
+export const WALL_SIG_VERSION_UID = 'v2';
 export const WALL_MAX_AGE_S = 120;
 export const WALL_MIN_SECRET = 32;
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -79,14 +93,28 @@ export function wallSign(secret: string, user: string, role: string, perms: stri
   return `${WALL_SIG_VERSION}.${ts}.${createHmac('sha256', secret).update(wallMessage(ts, user, role, perms, host)).digest('hex')}`;
 }
 
-/** `v1.<ts>.<64 hex>`: recent, for this host, user / role / perms untouched. A short secret verifies nothing. */
-export function wallVerify(secret: string, sig: string, user: string, role: string, perms: string, host: string, now: number, maxAge = WALL_MAX_AGE_S): boolean {
+/** The message of the form that signs the hub's user id too. */
+export const wallMessageUid = (ts: number, uid: string, user: string, role: string, perms: string, host: string): string =>
+  `${WALL_SIG_VERSION_UID}|${ts}|${uid}|${user}|${role}|${perms}|${host.toLowerCase()}`;
+
+/** What axHub sends once it signs the user id (for the test and the installer's check). */
+export function wallSignUid(secret: string, uid: string, user: string, role: string, perms: string, host: string, ts: number): string {
+  return `${WALL_SIG_VERSION_UID}.${ts}.${createHmac('sha256', secret).update(wallMessageUid(ts, uid, user, role, perms, host)).digest('hex')}`;
+}
+
+/**
+ * `v1.<ts>.<64 hex>`: recent, for this host, user / role / perms untouched. A short secret verifies nothing.
+ * With `uid` given the signature must be the `v2` form, which covers the id as well; a `v1` signature never vouches
+ * for an id, and a `v2` one is never taken without one.
+ */
+export function wallVerify(secret: string, sig: string, user: string, role: string, perms: string, host: string, now: number, maxAge = WALL_MAX_AGE_S, uid?: string): boolean {
   if (typeof secret !== 'string' || secret.length < WALL_MIN_SECRET || typeof sig !== 'string') return false;
   const parts = sig.split('.');
-  if (parts.length !== 3 || parts[0] !== WALL_SIG_VERSION || !/^[0-9]{1,12}$/.test(parts[1]) || !/^[0-9a-f]{64}$/.test(parts[2])) return false;
+  const version = uid === undefined ? WALL_SIG_VERSION : WALL_SIG_VERSION_UID;
+  if (parts.length !== 3 || parts[0] !== version || !/^[0-9]{1,12}$/.test(parts[1]) || !/^[0-9a-f]{64}$/.test(parts[2])) return false;
   const ts = Number(parts[1]);
   if (Math.abs(now - ts) > maxAge) return false;
-  const want = createHmac('sha256', secret).update(wallMessage(ts, user, role, perms, host)).digest();
+  const want = createHmac('sha256', secret).update(uid === undefined ? wallMessage(ts, user, role, perms, host) : wallMessageUid(ts, uid, user, role, perms, host)).digest();
   return timingSafeEqual(want, Buffer.from(parts[2], 'hex'));
 }
 
@@ -125,7 +153,8 @@ export interface HostRequest {
   body?: string;
 }
 export interface HostResponse { status: number; headers: Record<string, string>; body: string }
-export interface HostCaller { name: string; role: 'admin' | 'user' }
+/** Who the hub's signed headers name: the hub username, the hub role, and the hub's own user id when it signs one. */
+export interface HostCaller { name: string; role: 'admin' | 'user'; uid?: string }
 
 /** The page, as text (read from the image when the process starts; the host itself opens no file). */
 export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string }
@@ -145,6 +174,10 @@ export interface HostOptions {
   land?: EditLand;
   /** the skin preview (amberx-skin-preview@1): the preset skins tried on, one at a time, with every element on one screen */
   skins?: SkinPreview;
+  /** the accounts (amberx-accounts@1): the stable id of who the hub named; none = people have a role and no id */
+  accounts?: Pick<Accounts, 'person'>;
+  /** runs the owner's part of a request as the person the hub named on it (so a command knows who asked) */
+  as?: <T>(person: Person, run: () => Promise<T>) => Promise<T>;
   /** axHub's way in (amberx-mcp@1): the offered commands as MCP tools; none = this host has no such door */
   mcp?: ShellMcp;
   /** the page to serve at `/`; none = the host answers data only */
@@ -187,10 +220,51 @@ export function callerOf(req: HostRequest, env: HostOptions['env'], now: number)
   if ((env(HOST_ENV.trust) ?? '').trim() !== '1' || secret.length < WALL_MIN_SECRET) return null;
   if (hdr(req, 'x-auth-via') !== 'session') return null;
   const user = hdr(req, 'x-auth-user'); const role = hdr(req, 'x-auth-role'); const perms = hdr(req, 'x-auth-perms');
-  if (!wallVerify(secret, hdr(req, 'x-auth-sig'), user, role, perms, hdr(req, 'host'), now)) return null;
+  const sig = hdr(req, 'x-auth-sig');
+  // the hub's user id counts only when the signature is the form that covers it; an id beside a v1 signature is
+  // nobody's word and is not read
+  const signsUid = sig.startsWith(`${WALL_SIG_VERSION_UID}.`);
+  const uid = signsUid ? hdr(req, 'x-auth-uid') : undefined;
+  if (uid !== undefined && !HUB_UID_RE.test(uid)) return null;
+  if (!wallVerify(secret, sig, user, role, perms, hdr(req, 'host'), now, WALL_MAX_AGE_S, uid)) return null;
   const name = user.trim().toLowerCase(); const r = role.trim().toLowerCase();
   if (!NAME_RE.test(name) || (r !== 'admin' && r !== 'user')) return null;
-  return { name, role: r };
+  return { name, role: r, ...(uid !== undefined ? { uid } : {}) };
+}
+
+/** Whether the hub's signed headers name the owner: a hub admin. Everyone else signed in is a user. */
+export const isOwner = (caller: HostCaller | null): boolean => !!caller && roleOf(caller.role) === 'owner';
+
+const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/**
+ * The page a user gets (page@1's one `state` block, drawn as plain HTML): the framework's stylesheet and the starter
+ * look, no script, no press, nothing of the owner's.
+ */
+export function notReadyHtml(name: string): string {
+  const page = notReadyPage(name);
+  const state = page.blocks[0];
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="robots" content="noindex, nofollow">
+    <title>${escapeHtml(page.title)}</title>
+    <link rel="stylesheet" href="/axf.css">
+    <link rel="stylesheet" href="/look.css">
+  </head>
+  <body>
+    <main id="root" class="fx-frame" data-axf-target="${escapeHtml(page.address)}" data-axf-asset="${escapeHtml(page.asset)}">
+      <div class="fx-state" role="status" data-state="${escapeHtml(state.state)}">
+        <h1 class="fx-state__title">${escapeHtml(state.title)}</h1>
+        <p class="fx-state__text">${escapeHtml(state.text)}</p>
+      </div>
+    </main>
+  </body>
+</html>
+`;
 }
 
 /**
@@ -356,8 +430,29 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     }
 
     const caller = callerOf(req, o.env, now());
-    if (!caller) return refuse(401, 'not_signed_in', 'Sign in on axHub: this host answers only a signed-in hub admin.');
-    if (caller.role !== 'admin') return refuse(403, 'not_allowed', 'Only a hub admin may use the AmberX shell here.');
+    if (!caller) return refuse(401, 'not_signed_in', 'Sign in on axHub: this host answers only somebody signed in there.');
+    // Who this is, from the hub's signed headers alone. The account id is looked up (and made on first sight); the
+    // role is the hub's signed one whatever the accounts say, so a database that is away never makes anybody the owner.
+    let person: Person = { account: '', role: roleOf(caller.role), name: caller.name, by: 'none' };
+    if (o.accounts) {
+      // no account id (no database, or an account tied to a hub id that was named without one): the role still
+      // stands and nothing is owned, so nothing kept under an account can be reached
+      try { const p = await o.accounts.person({ username: caller.name, role: caller.role, ...(caller.uid !== undefined ? { uid: caller.uid } : {}) }); if (p) person = { ...p, role: roleOf(caller.role) }; } catch { /* the accounts are away */ }
+    }
+    if (!isOwner(caller)) {
+      // A user: the plain page, the two stylesheets it is drawn with, and nothing else. The look is the starter one
+      // the framework ships, never the one the owner picked; nothing is read from the database for it.
+      const reads = method === 'GET' || method === 'HEAD';
+      if (reads && o.page && path === '/axf.css') return file('css', o.page.baseCss);
+      if (reads && o.assets && path === '/look.css') { const l = shellLook(o.assets, null); if (l) return file('css', lookCss(l)); }
+      if (reads && !path.startsWith('/api/') && path !== MCP_PATH && /text\/html/.test(hdr(req, 'accept'))) return { ...file('html', notReadyHtml(person.name)), status: 403 };
+      return refuse(403, NOT_READY_CODE, `${notReadyPage(person.name).title}. Nothing here is open to you yet.`);
+    }
+    // everything below is the owner's, run as the person the hub named on this very request
+    return o.as ? o.as(person, () => owner(req, method, path)) : owner(req, method, path);
+  }
+
+  async function owner(req: HostRequest, method: string, path: string): Promise<HostResponse> {
 
     const files: Record<string, () => HostResponse | Promise<HostResponse>> = o.page ? {
       '/': () => file('html', o.page!.html),

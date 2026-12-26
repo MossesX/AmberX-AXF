@@ -893,8 +893,33 @@ skin today. The specimen fields can be typed in, and keep nothing.
 
 ## Who gets in
 
-Only a hub admin signed in on axHub. Traefik asks the hub before every request (the sign-in wall); the host checks
-the hub's signature on the answer again itself and keeps no password, token or session of its own.
+Somebody signed in on axHub, and what they get depends on who the hub says they are (amberx-accounts@1,
+`framework/core/amberx-accounts.ts`). Traefik asks the hub before every request (the sign-in wall); the host checks
+the hub's signature on the answer again itself and keeps no password, token or session of its own. Accounts are
+axHub's and only axHub's: they are made, disabled and deleted there by its admin (invite only; there is no sign-up
+here and no second set of accounts).
+
+| Who | What the hub says | What they get |
+| --- | --- | --- |
+| The owner | a hub admin (Brett) | the console: every screen, command, file and setting. Approvals, vetoes, VPS commands, GitHub, Hostinger and server settings are his alone. |
+| A user | any other hub account | one plain page, "AmberX is not ready for your account yet", drawn with the framework's stylesheet and the starter look. Every other path, every command (sent or spoken) and every file answers 403 `not_ready`. Nothing of the owner's is read for that answer. |
+| Signed out | nothing | 401 (a browser is sent to the hub to sign in) |
+
+Who it is comes from the hub's signed headers on every request and from nothing else: a name, a role or an id in a
+body, a query or any other header is never read. The MCP door takes only axHub's own token and names no user.
+
+What a person owns here is never kept under their username but under an account id made here (a row in the shell's
+`accounts` table on axHub, made the first time the hub names them). Today the hub's wall sends the username only, so a
+username deleted on the hub and made again would look the same from here: when you delete an account on axHub, close
+it here too ("close the account of <name>", then "confirm close the account of <name>"; `amberx.accounts.close`).
+A closed account's id is never given out again, so that username starts empty. "Who has an account"
+(`amberx.accounts.list`) lists them. Once axHub signs its own user id (`X-Auth-Uid`, signature form `v2`; the host
+already takes it) this happens by itself: a username that comes back under another hub id gets a new account and the
+old one is closed.
+
+The sandbox stays hub admins only (`AXF_WALL_USERS=off`): nothing unmerged is ever shown to a user.
+
+`npx -y tsx apps/devconsole/server/accounts.test.ts` holds all of this.
 
 ## Where things are stored
 

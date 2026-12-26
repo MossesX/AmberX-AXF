@@ -4,6 +4,8 @@
  *   AMBERX_DATABASE_URL   Postgres (the `amberx` database in the data container's Postgres). Without it the shell
  *                         still runs; anything that would save answers `not_available`.
  *   AMBERX_WALL_SECRET, AMBERX_TRUST_WALL=1   axHub's sign-in wall (see host.ts). Without them nobody is let in.
+ *                         Who is signed in is the hub's word on every request (amberx-accounts@1): a hub admin is the
+ *                         owner, every other hub account a user, who gets only the "not ready" page for now.
  *   PORT (7310), AMBERX_SHA (the commit the image was started from; shown by /api/health)
  *   AMBERX_FILES_URL, AMBERX_FILES_SECRET   the file service on the internal network and the secret shared with it
  *                         (amberx-files@1). Without them the shell runs with no file store: files answer `not_available`.
@@ -16,8 +18,10 @@
  * writes no file: the container's file system is read-only and it has no volume. The page and the assets its look is
  * compiled from ship in the image and are read once at start (`files.ts`).
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createServer } from 'node:http';
 import { gzip } from 'node:zlib';
+import { accountsCommands, createAccounts, type Person } from '../../../framework/core/amberx-accounts';
 import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
 import { createAppRegistry } from '../../../framework/core/amberx-apps';
 import { createAppEdit } from '../../../framework/core/amberx-edit';
@@ -28,7 +32,7 @@ import { FILES_MIN_SECRET, createAmberxFiles, type AmberxFiles } from '../../../
 import { createFilesCommands, filesFamily } from '../../../framework/core/amberx-files-commands';
 import { createFilesRelay, httpTransport, type FilesRelay } from './files-relay';
 import { createSkinPreview } from '../../../framework/core/amberx-skins';
-import { createAmberxShell } from '../../../framework/core/amberx-shell';
+import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
 import { createRulesStore, rulesDefaults, type RulesDb } from '../../../framework/core/rules-store';
 import { createRulesBook } from '../../../framework/core/rules-book';
@@ -102,10 +106,17 @@ async function main() {
   // What goes wrong on the page is logged on axHub (amberx-page-errors@1): a row per error in the shell's own rows.
   const logging = shell.extend(pageErrorCommands());
   if (!logging.ok) log(`the page error log could not be added: ${logging.message}`);
+  // Accounts (amberx-accounts@1): axHub has them; here a person the hub named gets a stable id, kept as rows in the
+  // shell's part of Postgres. Who asked is carried per request (never a variable two requests share), so the owner's
+  // two commands know who closed an account.
+  const asking = new AsyncLocalStorage<Person>();
+  const accounts = createAccounts({ store: () => (db ? db.store(SHELL_STORE_OWNER) : null) });
+  const counted = shell.extend(accountsCommands({ accounts, by: () => asking.getStore()?.name ?? '' }));
+  if (!counted.ok) log(`the accounts' commands could not be added: ${counted.message}`);
   // The rules store (rules-store@1) and what is kept about the rules (rules-book@1: history, results, proposals,
   // parked plans): rows in Postgres, the framework as owner. They are opened to plugins as commands of the shell
-  // (`amberx.rules.*`); the Rules plugin is the screen on top. Every request that reaches this shell came through
-  // axHub's sign-in wall as a signed-in hub admin (host.ts lets nobody else in), so who asks here is Brett himself;
+  // (`amberx.rules.*`); the Rules plugin is the screen on top. Every command that reaches this shell came through
+  // axHub's sign-in wall as the owner, a signed-in hub admin (host.ts runs nothing for a user), so who asks here is Brett himself;
   // a build never gets here, and what it may send (a proposal, a result) changes no rule.
   // With no database the store is still there and answers what the framework ships (never no rules); a change says
   // it cannot be made.
@@ -192,7 +203,7 @@ async function main() {
   log((env(HOST_ENV.mcpToken) ?? '').trim()
     ? `axHub service "${HUB_SERVICE}": ${mcp.tools().length} tools offered (${offeredOwners(shell).join(', ') || 'no plugin offers itself'})`
     : 'no axHub token for the MCP door: this console is not offered to axHub as a service');
-  const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets, mcp });
+  const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets, mcp, accounts, as: (person, run) => asking.run(person, run) });
 
   const server = createServer((req, res) => {
     // a file's bytes never go through the shell: straight to the file service and back, as streams

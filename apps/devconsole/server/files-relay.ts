@@ -6,14 +6,15 @@
  *   GET /api/files/<access>[?v=small|large]   a file, or a part of it (`Range`): a link that runs out
  *
  * The host keeps nothing: a piece goes straight through to the service and a file straight back, as streams. It lets
- * in only a signed-in hub admin (the wall, like every other path) and takes a piece only from this site itself. The
+ * in only the owner (a signed-in hub admin: the wall, like every other path; a user gets `not_ready`) and takes a piece only from this site itself. The
  * access is checked here to refuse early and again by the service, which is the one that holds the wall: the place
  * of the bytes comes from the access, never from this path.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { FILES_CHUNK_BYTES, FILES_LINK_BASE, servicePath, type AmberxFiles, type FilesServiceResponse, type FilesTransport } from '../../../framework/core/amberx-files';
-import { callerOf, sameOrigin, type HostRequest } from './host';
+import { NOT_READY_CODE } from '../../../framework/core/amberx-accounts';
+import { callerOf, isOwner, sameOrigin, type HostRequest } from './host';
 
 /** The store's way to the service over HTTP. `base` is the service's address on the internal network. */
 export function httpTransport(base: string, timeoutMs = 30_000): FilesTransport {
@@ -62,8 +63,9 @@ export function createFilesRelay(o: { files: AmberxFiles; service: FilesTranspor
       const asHost: HostRequest = { method, url: req.url ?? '/', headers };
       const done = (status: number, code: string, message: string, more?: Record<string, unknown>) => { req.resume(); say(res, status, code, message, more); return true; };
       const caller = callerOf(asHost, o.env, now());
-      if (!caller) return done(401, 'not_signed_in', 'Sign in on axHub: files are given only to a signed-in hub admin.');
-      if (caller.role !== 'admin') return done(403, 'not_allowed', 'Only a hub admin may use files here.');
+      if (!caller) return done(401, 'not_signed_in', 'Sign in on axHub: files are given only to somebody signed in there.');
+      // a user gets no file at all until their own part of the file store is walled off (amberx-accounts@1)
+      if (!isOwner(caller)) return done(403, NOT_READY_CODE, 'AmberX is not ready for your account yet. No file here is open to you.');
       const token = url.pathname.slice(FILES_LINK_BASE.length + 1);
       const access = token.includes('/') ? null : await o.files.access(token);
       if (!access || access.a === 'adm' || access.a === 'del') return done(403, 'refused', 'This link has run out, or is not a link to a file.');
