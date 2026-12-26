@@ -111,6 +111,11 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
   const ownerOf = (args: Record<string, unknown>): string => {
     if (args.owner !== undefined) {
       if (!isFileOwner(args.owner)) throw new ShellError('invalid', 'An owner of files is apps/<id> or plugins/<id>.');
+      // a user keeps files only with the apps and plugins on their own desktop: no other owner is theirs to name
+      if (o.mine) {
+        const [kind, id] = args.owner.split('/');
+        if (!shell.apps().some((a) => a.id === id && (a.kind === 'plugin') === (kind === 'plugins'))) throw new ShellError('not_available', 'There is no such app on your desktop.');
+      }
       return args.owner;
     }
     return `apps/${appOf(args.app).id}`;

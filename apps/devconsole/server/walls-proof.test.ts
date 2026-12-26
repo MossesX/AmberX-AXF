@@ -343,6 +343,22 @@ async function main() {
             const r = await run(who, 'amberx.app.install', { manifest: manifest(id, `${WORD[name]} takeover`) });
             check(`${name} tries to install an app under the owner's id "${id}": refused`, r.data.ok !== true && r.status >= 400, `${r.status} ${r.text.slice(0, 140)}`);
           }
+          // files under an app that is not on their own desktop: no owner but their own apps is theirs to name
+          for (const owner of ['apps/devconsole', 'plugins/build-studio', 'plugins/pipeline', 'plugins/amberx-shell', 'plugins/users', 'apps/quartz-notes']) {
+            const tries = [await run(who, 'amberx.files.upload.begin', { owner, name: `${WORD[name]}-planted.txt`, size: 5, type: 'text/plain' }), await run(who, 'amberx.files.list', { owner }), await run(who, 'amberx.files.list', { owner, trash: true })];
+            check(`${name} tries to keep and list files under the owner's "${owner}": refused`, tries.every((r) => r.data.ok !== true && r.status >= 400), tries.map((r) => `${r.status} ${r.text.slice(0, 80)}`).join(' | '));
+          }
+          // an app of their own that asks for the owner's plugins: it gets none of them
+          const greedy = await run(who, 'amberx.app.install', { manifest: { ...manifest(`${WORD[name]}-greedy`, `${WORD[name]} greedy`), plugins: ['build-studio', 'pipeline', 'sandbox', 'rules', 'users', 'phone-connect'] } });
+          const after = (await commandsOf(who)).map((c) => c.id);
+          check(`${name} installs an app of their own that lists the owner's plugins: none of them is loaded for it`, !after.some((id) => /^(build-studio|pipeline|sandbox|rules|users|phone-connect|devconsole)\./.test(id)) && accessFindings({ owner: [], user: (await commandsOf(who)), audience, own: [me.app, SHARED_APP, `${WORD[name]}-greedy`] }).length === 0, `${greedy.status} ${after.filter((id) => /build-studio|pipeline|users\./.test(id)).slice(0, 5).join()} ${accessFindings({ owner: [], user: (await commandsOf(who)), audience, own: [me.app, SHARED_APP, `${WORD[name]}-greedy`] }).map((f) => f.message).slice(0, 4).join(' ; ')}`);
+          if (greedy.data.ok === true) await run(who, `${WORD[name]}-greedy.uninstall`, { confirm: true });
+          for (const id of ['amberx', 'amberx-shell', 'amberx_admin', 'ADMIN', '../devconsole', 'apps/devconsole', 'pg-catalog']) {
+            const r = await run(who, 'amberx.app.install', { manifest: manifest(id, `${WORD[name]} odd`) });
+            const mineNow = (await commandsOf(who)).map((c) => c.id);
+            check(`${name} tries an app under the id "${id}": the shell's own commands and the owner's stay what they were`, (r.data.ok !== true || /^[a-z][a-z0-9-]*$/.test(id)) && !mineNow.some((c) => shellCommandWho(c) === 'owner') && accessFindings({ owner: [], user: (await commandsOf(who)).filter((c) => c.owner === ACCESS_SHELL), audience }).length === 0, `${r.status} ${r.text.slice(0, 120)}`);
+            if (r.data.ok === true) await run(who, `${id}.uninstall`, { confirm: true });
+          }
           for (const args of [{ app: 'build-studio' }, { app: 'Dev Console' }, { address: 'view:build-studio/tab:build-studio.tabs=plans' }, { words: 'pipeline' }, { app: 'users' }]) {
             const r = await run(who, 'amberx.open', args);
             check(`${name} tries to open ${JSON.stringify(args)}: refused`, refusedAs(r), `${r.status} ${r.text.slice(0, 140)}`);
