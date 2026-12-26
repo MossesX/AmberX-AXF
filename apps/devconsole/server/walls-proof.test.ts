@@ -447,7 +447,9 @@ async function main() {
 
       /* ---- nothing of anybody else's changed, in Postgres or on the disk ---- */
       const after = await reading();
-      const changed = foreignChanges(before, after, [me.account]).filter((c) => !theirOwn.some((id) => id.length > 10 && c.includes(id)));
+      // (when the console last saw this very person is a row of the console's own, about them and nobody else)
+      const seenMe = (c: string) => c.includes(` of ${B.account}: (plugins/amberx-shell,people,p-${me.account},`);
+      const changed = foreignChanges(before, after, [me.account]).filter((c) => !seenMe(c) && !theirOwn.some((id) => id.length > 10 && c.includes(id)));
       if (process.env.WALLS_SHOW) console.error(`# rows and bytes not ${name}'s that changed during their tries:\n${changed.join('\n')}`);
       check(`after all of ${name}'s tries not one row in Postgres and not one byte on the disk of anybody else's changed`, theirOwn.length === 2 && changed.length === 0, changed.slice(0, 8).join('\n     '));
       for (const [victim, t] of victims) {
@@ -546,8 +548,13 @@ async function main() {
     const onlyTrash = (m: Map<string, string>, user: string) => left(m, user).every(([k, row]) => /\.amberx_files\|/.test(k) && /trashed/.test(row));
     // (a removed person's files go to the trash, as with any uninstall, and their bytes with it when the trash's time is up)
     check('not a row of theirs is left in any table an app reads; their files are in the trash and nowhere else', left(afterRemoval.rows, A.account).length > 0 && onlyTrash(afterRemoval.rows, A.account), left(afterRemoval.rows, A.account).filter(([k, row]) => !(/\.amberx_files\|/.test(k) && /trashed/.test(row))).map(([k, row]) => `${k.split('|')[0]}: ${row}`).slice(0, 5).join(' ; '));
-    const collateral = foreignChanges(beforeRemoval, afterRemoval, [A.account]);
-    check('and nobody else lost a row or a byte by it', collateral.filter((c) => c.includes(C.account) || c.includes('/u-') || /quartz/.test(c)).length === 0, collateral.slice(0, 6).join('\n     '));
+    // the removal is the owner's own act, and what the console keeps about that person is in the owner's own rows:
+    // their entry in the accounts (closed), their name in the accounts' index, when they were last seen, and the log
+    // of what was done to accounts. Nothing else of anybody's may change.
+    const about = `: (plugins/amberx-shell,`;
+    const bookkeeping = (c: string) => c.includes(` of ${B.account}${about}`) && [`accounts,a-${A.account},`, 'accounts,name-annwalrus,', `people,p-${A.account},`, 'people,log,'].some((key) => c.includes(`${about}${key}`));
+    const collateral = foreignChanges(beforeRemoval, afterRemoval, [A.account]).filter((c) => !bookkeeping(c));
+    check('and nobody else lost a row or a byte by it: only what the console keeps about the removed person changed', collateral.length === 0, collateral.slice(0, 6).join('\n     '));
     // the same person signs in on axHub again (their hub account was not deleted in this run): a new account, empty
     const back = await ask(ANN, 'GET', '/api/shell');
     const reborn = ((await run(OWNER, 'amberx.accounts.list')).data.accounts as Array<{ id: string; username: string; closed?: unknown }>).find((a) => a.username === 'annwalrus' && !a.closed);

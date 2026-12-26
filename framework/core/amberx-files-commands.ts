@@ -364,7 +364,9 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
       if (o.mine) {
         // a user's own: what their account takes over every app, against the room Brett gave it
         const me = await files.mine();
-        out[0] = { ...out[0]!, hint: `${out[0]!.hint} Your account uses ${sayBytes(me.total)} in all.` };
+        const st = await files.admin.settings();
+        const room = st.userLimits[me.user] ?? st.userLimitBytes;
+        out[0] = { ...out[0]!, value: `${sayBytes(u.total)} here`, hint: `${out[0]!.hint} Your account uses ${sayBytes(me.total)} of its ${sayBytes(room)}.` };
         return { id: FILES_SECTION, label: 'Files', part: settingsPart(FILES_SECTION), settings: [out[0]!, ...out.slice(2)] };
       }
       const s = await files.admin.settings();

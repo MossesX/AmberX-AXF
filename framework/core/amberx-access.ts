@@ -71,7 +71,8 @@ export function routeOf(path: unknown, at?: AccessRoute['at']): AccessRoute | nu
   const p = cleanPath(path);
   for (const r of ROUTES) {
     if (at && r.at !== at) continue;
-    if (r.path === p || (r.under && p.startsWith(`${r.path}/`))) return r;
+    // a route with paths under it is those paths: the bare start of them is not a route
+    if (r.under ? p.startsWith(`${r.path}/`) : r.path === p) return r;
   }
   return null;
 }
@@ -142,7 +143,8 @@ export function accessFindings(f: AccessFacts): AccessFinding[] {
   const out: AccessFinding[] = [];
   for (const raw of f.paths ?? []) {
     const p = raw.length > 1 && raw.endsWith('/') ? raw.slice(0, -1) : raw;
-    if (!routeOf(p) && !ROUTES.some((r) => r.path.startsWith(`${p}/`))) out.push({ kind: 'route', id: raw, message: `the route ${raw} does not say who may use it: add it to ROUTES (amberx-access@1) with who it is for` });
+    // (the code may name a route whole, the start of several, or the start of the paths under one)
+    if (!routeOf(p) && !ROUTES.some((r) => r.path.startsWith(`${p}/`) || (r.under && r.path === p))) out.push({ kind: 'route', id: raw, message: `the route ${raw} does not say who may use it: add it to ROUTES (amberx-access@1) with who it is for` });
   }
   for (const r of ROUTES) if (!(ACCESS_WHO as readonly string[]).includes(r.who) || !r.what.trim() || !r.methods.length) out.push({ kind: 'route', id: r.path, message: `the route ${r.path} must say who may use it, how it is asked and what it is` });
   const own = new Set(f.own ?? []);
