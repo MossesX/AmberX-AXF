@@ -23,12 +23,19 @@
  *
  * One writer at a time: every read-change-write of this plugin goes through `change` or `move`, one after the other.
  * A document saved from an older revision than the one stored is refused (`conflict`), never written over.
+ *
+ * Whose row it is: every row of every table is an object with the field `owner` kept free at its top (`rows.ts` →
+ * OWNER_FIELD). A store made for an owner (`StoreOptions.owner`: a user id) writes that id on every row it puts, in
+ * every table, and takes it off as it reads, so what is read is what was saved. No owner given (today): no field.
+ *
+ * The lists carry each row's mark (`sum`: everything the whole row holds), so a copy can be checked against what it
+ * was copied from without reading every row again.
  */
 import type { PluginContext, PluginTable } from '../../../../framework/core/amberx-plugin-contract';
 import { fold, normalize, testLogRow, type Doc, type Item } from './model';
 import {
-  ARCHIVE_LIGHT, KNOBS, KNOB_LOG_MAX, ROW_ARCHIVE_INDEX, ROW_HEAD, ROW_JOURNAL, ROW_KNOB_LOG, ROW_TEST_LOG_INDEX, SCHEMA, TEST_LOG_LIGHT,
-  T_ARCHIVE, T_ITEMS, T_STATE, T_TEST_LOG, isObj, knobOf, knobRead, knobValue, light, partRow, partsOf, rowKey, type Row,
+  ARCHIVE_LIGHT, KNOBS, KNOB_LOG_MAX, ROW_ARCHIVE_INDEX, ROW_HEAD, ROW_JOURNAL, ROW_KNOB_LOG, ROW_TEST_LOG_INDEX, SCHEMA, SUM_FIELD, TEST_LOG_LIGHT,
+  T_ARCHIVE, T_ITEMS, T_STATE, T_TEST_LOG, isObj, knobOf, knobRead, knobValue, listed, partRow, partsOf, rowKey, withOwner, withoutOwner, type Row,
 } from './rows';
 
 /** What the store needs of the plugin's context: its tables and its settings. */
@@ -39,6 +46,8 @@ export interface StoreOptions {
   normalize?: (doc: Doc) => Doc;
   /** the time now (tests) */
   now?: () => string;
+  /** the user id of the rows' owner: written on every row, taken off as it is read; none = rows carry no owner */
+  owner?: string;
 }
 
 interface Op { t: string; op: 'put' | 'delete'; row: string; data?: unknown }
@@ -95,10 +104,24 @@ async function each<A, B>(list: readonly A[], fn: (a: A) => Promise<B>): Promise
 
 export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudioStore {
   const now = o.now ?? (() => new Date().toISOString());
+  const owner = text(o.owner, 120).trim();
   const tables = new Map<string, PluginTable>();
+  /** A table of the plugin. Every row put is an object; with an owner, the owner's id goes on as it is put and comes off as it is read. */
+  const opened = (id: string): PluginTable => {
+    const t = ctx.table(id);
+    return {
+      rows: () => t.rows(),
+      delete: (row) => t.delete(row),
+      get: async (row) => { const d = await t.get(row); return owner && isObj(d) ? withoutOwner(d) : d; },
+      put: async (row, data) => {
+        if (!isObj(data)) throw new StoreError('invalid', `the row ${id}/${row} is not an object: every row is one, so its owner can be written on it`);
+        await t.put(row, withOwner(data, owner));
+      },
+    };
+  };
   const table = (id: string): PluginTable => {
     let t = tables.get(id);
-    if (!t) tables.set(id, (t = ctx.table(id)));
+    if (!t) tables.set(id, (t = opened(id)));
     return t;
   };
   const state = () => table(T_STATE);
@@ -228,7 +251,7 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
       index = (await indexOf(T_TEST_LOG, ROW_TEST_LOG_INDEX, TEST_LOG_LIGHT)).filter((r) => !runs.has(String(r.id)));
       for (const [run, row] of runs) {
         ops.push({ t: T_TEST_LOG, op: 'put', row: rowKey(run), data: row });
-        index.push({ ...light(row, TEST_LOG_LIGHT), events: Array.isArray(row.events) ? row.events.length : 0 });
+        index.push({ ...listed(row, TEST_LOG_LIGHT), events: Array.isArray(row.events) ? row.events.length : 0 });
       }
       ops.push({ t: T_STATE, op: 'put', row: ROW_TEST_LOG_INDEX, data: { rows: index } });
     }
@@ -243,7 +266,7 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
 
   /* ---------------------------------------------------------------- lists (the archive, the test log) */
 
-  /** A table's list: its index row, made again from the rows when it is missing or does not count what the table holds. */
+  /** A table's list: its index row, made again from the rows when it is missing, does not count what the table holds, or was made before rows had their mark. */
   const indexOf = async (t: string, indexRow: string, fields: readonly string[]): Promise<Row[]> => {
     const have = indexes.get(t);
     if (have) return [...have];
@@ -251,9 +274,9 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
     const names = await table(t).rows();
     const saved = (await state().get(indexRow)) as { rows?: unknown } | null;
     let rows = isObj(saved) && Array.isArray(saved.rows) ? (saved.rows.filter(isObj) as Row[]) : null;
-    if (!rows || rows.length !== names.length) {
+    if (!rows || rows.length !== names.length || rows.some((r) => typeof r[SUM_FIELD] !== 'string')) {
       const got = await each(names, (r) => table(t).get(r));
-      rows = got.filter(isObj).filter((r) => typeof r.id === 'string' && r.id).map((r) => ({ ...light(r, fields), ...(t === T_TEST_LOG ? { events: Array.isArray(r.events) ? r.events.length : 0 } : {}) }));
+      rows = got.filter(isObj).filter((r) => typeof r.id === 'string' && r.id).map((r) => ({ ...listed(r, fields), ...(t === T_TEST_LOG ? { events: Array.isArray(r.events) ? r.events.length : 0 } : {}) }));
       await state().put(indexRow, { rows });
     }
     indexes.set(t, rows);
@@ -318,10 +341,10 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
     // test runs written whole: over the list this same write may have made (a run is one row, the last one given wins)
     const ran = new Set(runs.map((r) => String(r.id)));
     const logIndex = runs.length
-      ? [...(saved?.index ?? (await indexOf(T_TEST_LOG, ROW_TEST_LOG_INDEX, TEST_LOG_LIGHT))).filter((r) => !ran.has(String(r.id))), ...runs.map((r) => ({ ...light(r, TEST_LOG_LIGHT), events: Array.isArray(r.events) ? r.events.length : 0 }))]
+      ? [...(saved?.index ?? (await indexOf(T_TEST_LOG, ROW_TEST_LOG_INDEX, TEST_LOG_LIGHT))).filter((r) => !ran.has(String(r.id))), ...runs.map((r) => ({ ...listed(r, TEST_LOG_LIGHT), events: Array.isArray(r.events) ? r.events.length : 0 }))]
       : null;
     const gone = new Set<string>([...remove, ...put.map((r) => String(r.id))]);
-    const index = [...(await indexOf(T_ARCHIVE, ROW_ARCHIVE_INDEX, ARCHIVE_LIGHT)).filter((r) => !gone.has(String(r.id))), ...put.map((r) => light(r, ARCHIVE_LIGHT))];
+    const index = [...(await indexOf(T_ARCHIVE, ROW_ARCHIVE_INDEX, ARCHIVE_LIGHT)).filter((r) => !gone.has(String(r.id))), ...put.map((r) => listed(r, ARCHIVE_LIGHT))];
     const ops: Op[] = [
       // the archive first and the head last: until the head is written the journal says the write is not over
       ...put.map((r): Op => ({ t: T_ARCHIVE, op: 'put', row: rowKey(String(r.id)), data: r })),

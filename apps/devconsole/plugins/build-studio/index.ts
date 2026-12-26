@@ -833,7 +833,7 @@ function driverSaid(doc: M.Doc): string {
 
 const driver: PluginRun = async (_args, ctx) => {
   const doc = await read(ctx);
-  return { driver: D.view(doc), said: driverSaid(doc) };
+  return { driver: D.view(doc), reads: [...I.READS], said: driverSaid(doc) };
 };
 
 /** Every archived row this Build Studio holds, without its item. */
@@ -854,6 +854,8 @@ async function mirrored(ctx: PluginContext, imp: I.Imported, by: string): Promis
       try {
         const doc = M.openDoc(await st.load(), await st.knobs());
         const counts = I.mirror(doc, imp, { by }); // refused when this Build Studio drives
+        // a reading by name that this Build Studio cannot make whole yet: nothing was changed, the answer says which plans to send
+        if (counts.want?.length) return { ...counts, archived: 0, archiveRemoved: 0, testRuns: 0 };
         const gone = I.archiveGone(imp, imp.archiveIds ? await archivedAll(st) : []);
         A.normalizeApps(doc);
         M.closeDoc(doc);
@@ -866,17 +868,21 @@ async function mirrored(ctx: PluginContext, imp: I.Imported, by: string): Promis
     }
   });
   // the brake's numbers are settings: set to what the old one has, each logged
+  if (!imp.live || imp.more || out.want?.length || out.piece) return out;
   const now = await st.knobs();
   for (const [key, v] of Object.entries(imp.knobs)) if (now[key] !== v) await answered(() => st.setKnob(key, v, by, 'read from the old Build Studio'));
   return out;
 }
 
-const snapshotOf = (args: Args): unknown => args.snapshot ?? (['state', 'archive', 'archiveIds', 'testLog'].some((k) => args[k] !== undefined) ? args : null);
+const snapshotOf = (args: Args): unknown => args.snapshot ?? (['state', 'archive', 'archiveIds', 'testLog', 'piece'].some((k) => args[k] !== undefined) ? args : null);
 
 const driverSync: PluginRun = async (args, ctx) => {
   const imp = I.read(snapshotOf(args));
   const got = await mirrored(ctx, imp, who(args));
+  if (got.piece) return { read: got, said: `Piece ${got.piece.n} of ${got.piece.of} of a reading is kept. It is read when the last one is in.` };
+  if (got.want?.length) return { read: got, said: `Nothing was changed: ${got.want.length} plan${s(got.want.length)} of the old Build Studio ${got.want.length === 1 ? 'is' : 'are'} not here as the old one has ${got.want.length === 1 ? 'it' : 'them'}. Send ${got.want.length === 1 ? 'it' : 'them'} first, then name every plan again.` };
   const doc = await read(ctx);
+  if (imp.more) return { read: got, said: `Kept ${got.plans} plan${s(got.plans)} of the old Build Studio (${got.added} new, ${got.changed} changed). Nothing was changed there.` };
   const state = imp.live ? `${got.plans} plan${s(got.plans)} and build${s(got.plans)} (${got.added} new, ${got.changed} changed, ${got.removed} gone, ${got.building} building, ${got.queued} queued)` : '';
   const rest = [got.archived || got.archiveRemoved ? `${got.archived} archived row${s(got.archived)}${got.archiveRemoved ? `, ${got.archiveRemoved} no longer there removed` : ''}` : '', got.testRuns ? `${got.testRuns} test run${s(got.testRuns)}` : ''].filter(Boolean);
   return { read: got, driver: D.view(doc), said: `Read from the old Build Studio: ${[state, ...rest].filter(Boolean).join('; ') || 'nothing new'}. Nothing was changed there.` };

@@ -15,7 +15,7 @@ fail() { echo "  ✗ $*" >&2; [ ! -f "$T/out.log" ] || sed 's/^/      /' "$T/out
 # A stand-in checkout: the real installer and deploy helpers, placeholders for the shell (the checks only look for files).
 mkdir -p "$T/axf/deploy" "$T/axf/framework/deploy" "$T/axf/framework/core" "$T/axf/apps/devconsole/server" "$T/axf/.axf-console" \
   "$T/stubs" "$T/state" "$T/cron" "$T/fake"
-cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$T/axf/deploy/"
+cp "$DIR/deploy/install-devconsole.sh" "$DIR/deploy/devconsole-land.mjs" "$DIR/deploy/build-studio-copy.mjs" "$T/axf/deploy/"
 cp "$DIR/framework/deploy/axf-deploy.sh" "$T/axf/framework/deploy/"
 cp "$DIR/framework/core/amberx-db-schema.sql" "$T/axf/framework/core/"
 touch "$T/axf/apps/devconsole/Dockerfile" "$T/axf/apps/devconsole/server/main.ts" "$T/axf/framework/core/amberx-shell.ts"
@@ -258,6 +258,16 @@ mkdir -p "$T/cron-sbx"
 inst AMBERX_SANDBOX=1 DEVCONSOLE_CRON_DIR="$T/cron-sbx" DEVCONSOLE_STATE_DIR="$T/state/sbx" AXF_DEPLOY_LOG="$T/deploys-sbx.jsonl" -- || fail "the install as a sandbox exited non-zero"
 [ -f "$T/cron-sbx/devconsole" ] && [ ! -e "$T/cron-sbx/devconsole-pipeline" ] || fail "a sandbox got the pipeline's driver"
 ok "the pipeline's cron line comes back with an install, and a sandbox never gets it (a sandbox builds nothing)"
+
+# Build Studio's store copy (deploy/build-studio-copy.mjs): its timer comes with an install, only reads, and stays away once the switch was made.
+BC="$T/cron/devconsole-build-studio-copy"
+grep -q "^\*/5 \* \* \* \* root flock -n /run/devconsole-build-studio-copy.lock timeout 900 .*deploy/build-studio-copy.mjs tick --to live >> " "$BC" || fail "the store copy's cron line: $(cat "$BC" 2>/dev/null)"
+[ "$(stat -c %a "$BC")" = 644 ] && [ ! -e "$T/cron-sbx/devconsole-build-studio-copy" ] && [ ! -e "$T/cron-sbx/devconsole-sandbox-build-studio-copy" ] || fail "the store copy's cron line has the wrong mode, or the live installer gave a sandbox one"
+: > "$T/state/devconsole/build-studio-copy.done"
+inst -- || fail "the install after the switch exited non-zero"
+[ ! -e "$BC" ] || fail "the store copy's timer was put back after the switch was made"
+rm -f "$T/state/devconsole/build-studio-copy.done"
+ok "the store copy's timer comes with an install (every 5 minutes, one at a time), and is not put back once the switch was made"
 
 echo "✓ install-devconsole dry run: $N checks"
 

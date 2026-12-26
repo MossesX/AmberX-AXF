@@ -17,7 +17,7 @@ and menus), by voice from the phone, by REST (`POST /api/shell/run`) and by MCP.
 | The Fix Library | `fixes.ts` |
 | Where it is kept: rows in Postgres on axHub, one write whole or not at all | `store.ts`, `rows.ts` |
 | Who drives the builds: the old Build Studio or this one, never both | `driver.ts` |
-| Reading the old Build Studio's plans, queue, history and archive into this one | `importer.ts`, `relay.ts` (the carrier, run outside the plugin) |
+| Reading the old Build Studio's plans, queue, history, archive, test runs, undo list and fix library into this one | `importer.ts`, `relay.ts` (the carrier, run outside the plugin), `deploy/build-studio-copy.mjs` (backup, copy, compare, timer) |
 | Tests | `build-studio.test.ts` (what it does), `contract.test.ts` (the plugin contract), `store.test.ts` (the store), `driver.test.ts` (one driver), `screen.test.ts` (the screen, and the shell drawing a plugin's page) |
 
 ```bash
@@ -111,6 +111,38 @@ change is refused and says where to make it, and a pipeline here is handed nothi
 twice) hands the driver to this one, once the old pipeline is off; a build in progress carries on from where it was.
 "Hand the driver back" undoes it. The whole of it is section 6 of [PIPELINE.md](PIPELINE.md).
 
+## Bringing the store over
+
+The old Build Studio's rows stay where they are, in the data container's Postgres, and are **only ever read**: they
+are the way back. Everything it holds is copied into this one's own tables by the relay (`relay.ts`, run on the VPS
+by `deploy/build-studio-copy.mjs`): every plan and build with its steps, queue place, history, PR, CI and fix PRs;
+every archived row; every test run; the brake; the app list; the **undo list**; and the old pipeline's **fix
+library**, whose entries become entries of the Fix Library here, once each.
+
+- **Read from the rows, not the screen.** The relay reads the old store through the data service (`--from-data`), so
+  it works with the old console stopped and gets the undo list whole. The old console is asked only what its
+  pipeline is doing.
+- **Messages that fit.** The console's door takes 64 KB a message; the real store is 2.2 MB, one landed build alone
+  is 1.7 MB, the archive 34 MB. So the plans that are missing or changed go a few at a time, the archive a page at a
+  time, and anything bigger than one message in pieces this Build Studio puts together (`importer.ts`). The last
+  message names every plan with its mark, so the copy is whole or not at all. A Build Studio from before this is
+  sent nothing (it says which readings it takes: `driver` → `reads`).
+- **Nothing lost, nothing twice.** A plan, an archived row and a test run are each one row under their own id, here
+  as there; reading the same thing twice changes nothing. `compare` reads every row back whole and compares it
+  field by field with the old row, and the host script counts the rows in Postgres on both sides besides.
+- **Kept fresh until the switch.** A timer (every 5 minutes, `/etc/cron.d/<console>-build-studio-copy`) makes a quick
+  reading: what changed is sent, an archived row that is here already is not read again. Once this Build Studio
+  drives, the timer removes itself: from then on there is one store in use, this one.
+- **A backup first.** `build-studio-copy.mjs copy` dumps the old tables and this console's rows before it sends
+  anything (`/root/hub/data/amberx-axf/backups/build-studio-copy-<console>-<time>/`).
+- **Whose row it is.** Every row of every table is an object, and the field `owner` at its top is kept free
+  (`rows.ts` → `OWNER_FIELD`). A store made for an owner writes that user's id on every row it puts and takes it off
+  as it reads, so user accounts add it without moving a row or renaming a field.
+
+```
+node deploy/build-studio-copy.mjs check | backup | copy | compare | tick | install | uninstall   [--to sandbox|live]
+```
+
 ## What is where
 
 - **Plans.** A new plan is always **planned**. It has a title, notes, steps, a type (fix, feature, new app), an app,
@@ -175,8 +207,6 @@ pop-up up instead of refusing.
 - **Telling the old Build Studio what moved here**, after a hand-back: the answer lists it (`export.changed`), and
   the old console is not changed by this plugin or its relay. Until that is done there, a reading from the old one
   puts its own copy of those builds back here.
-- **The undo list** of the old Build Studio: its read-only answers give only its size, so removals made there before
-  the switch are not undone here.
 - **Phone pop-ups** for a step over its time cap or stuck in a loop: the new console has no notification channel
   yet, so these are events (`step.overtime`, `step.stuck`) and answers to "check the step times".
 - **A pipeline.** Pipeline v1 still drives the old console, and the driver here is off. After the switch, queued

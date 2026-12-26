@@ -29,6 +29,8 @@
 #      and /etc/cron.d/devconsole-land: every 5 minutes, the landing tick (deploy/devconsole-land.mjs --tick), which
 #      turns a landing asked in the selection matrix into a pull request and never merges anything itself
 #      and /etc/cron.d/devconsole-pipeline: every 2 minutes, one pass of the pipeline's driver on this host
+#      and /etc/cron.d/devconsole-build-studio-copy: every 5 minutes until the switch, Build Studio's store read from
+#      the old one into this console (deploy/build-studio-copy.mjs; it only reads the old rows, and removes itself)
 #      (apps/devconsole/plugins/pipeline/drive.py pass: git worktrees, gh and the headless Claude runs are the
 #      host's, the container has none). The driver does nothing until the Pipeline plugin is switched on in the
 #      console, and nothing while Build Studio's driver is off there or the old pipeline is still on: only one
@@ -65,7 +67,7 @@
 # only reads DNS: it reports where $DOMAIN points and never changes a record.
 #
 # Roll back:
-#   docker rm -f devconsole devconsole-files; rm -f /etc/cron.d/devconsole /etc/cron.d/devconsole-land /etc/cron.d/devconsole-files /etc/cron.d/devconsole-pipeline
+#   docker rm -f devconsole devconsole-files; rm -f /etc/cron.d/devconsole /etc/cron.d/devconsole-land /etc/cron.d/devconsole-files /etc/cron.d/devconsole-pipeline /etc/cron.d/devconsole-build-studio-copy
 #   ($STATE_DIR, the `amberx` database and the files in /var/lib/devconsole-files are kept)
 set -euo pipefail
 
@@ -348,6 +350,12 @@ if [ -d "$CRON_DIR" ] && [ "$CRON" != off ]; then
     chmod 644 "$CRON_DIR/$NAME-pipeline"
   else
     rm -f "$CRON_DIR/$NAME-pipeline"
+  fi
+  # Build Studio's store, kept fresh from the old one until the switch (deploy/build-studio-copy.mjs): a quick reading
+  # every 5 minutes, which only reads the old rows. After the switch the tick removes the line and leaves a mark in
+  # $STATE_DIR, so a later install does not put it back.
+  if [ "$SANDBOX" != 1 ] && [ -n "${LAND_NODE:-}" ] && [ -f "$DIR/deploy/build-studio-copy.mjs" ]; then
+    BUILD_STUDIO_COPY_CRON_DIR="$CRON_DIR" BUILD_STUDIO_COPY_STATE_DIR="$STATE_DIR" "$LAND_NODE" "$DIR/deploy/build-studio-copy.mjs" install --to live >> "$LOG" 2>&1 || true
   fi
 fi
 # The nightly backup of the file store: the records and the files together (deploy/amberx-files-backup.sh). The
