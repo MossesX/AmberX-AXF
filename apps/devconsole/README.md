@@ -909,7 +909,7 @@ here and no second set of accounts).
 | Who | What the hub says | What they get |
 | --- | --- | --- |
 | The owner | a hub admin (Brett) | the console: every screen, command, file and setting. Approvals, vetoes, VPS commands, GitHub, Hostinger and server settings are his alone. |
-| A user | any other hub account | one plain page, "AmberX is not ready for your account yet", drawn with the framework's stylesheet and the starter look. Every other path, every command (sent or spoken) and every file answers 403 `not_ready`. Nothing of the owner's is read for that answer. |
+| A user | any other hub account | while AmberX is closed to users (the default): one plain page, "AmberX is not ready for your account yet", drawn with the framework's stylesheet and the starter look. Every other path, every command (sent or spoken) and every file answers 403 `not_ready`. Nothing of the owner's is read for that answer. Once Brett opens it: a desktop of their own (below). |
 | Signed out | nothing | 401 (a browser is sent to the hub to sign in) |
 
 Who it is comes from the hub's signed headers on every request and from nothing else: a name, a role or an id in a
@@ -927,6 +927,44 @@ old one is closed.
 The sandbox stays hub admins only (`AXF_WALL_USERS=off`): nothing unmerged is ever shown to a user.
 
 `npx -y tsx apps/devconsole/server/accounts.test.ts` holds all of this.
+
+### Each user's own desktop
+
+(amberx-users@1, `framework/core/amberx-users.ts`, wired in `server/user-desks.ts`.) Closed until Brett opens it:
+"open amberx to users" (`amberx.users.open`), or the **Open to users** switch in the Dev Console's settings
+(section **Users**). "close amberx to users" puts the "not ready" page back; every desktop is kept as it was.
+
+While it is open every user account gets a desktop of its own, and only of its own:
+
+- **Its own shell.** Each account has a shell of its own (made on its first request, let go of after 30 minutes idle
+  or past 200 held): its windows, dock, tiles, the page showing in a window, an open settings screen or skin preview
+  are that account's alone.
+- **Its own rows.** What it saves is kept in Postgres under its account id (amberx-db@1 version 4): the installed
+  apps, the arrangement, the pins, the skin and side it picked, every app's settings. Installing or removing an app
+  changes that account's desktop and nobody else's, Brett's included, and removing one removes that account's data of
+  it only.
+- **A clean start.** A new account starts with no app but the **starter set** Brett chose (eight at most; "add notes
+  to the starter set", `amberx.users.starter.add`; "take notes out of the starter set"). A later change to the starter
+  set only changes what new accounts start with.
+- **What it builds is its own.** An app a user installs from a manifest of their own shows on their desktop only.
+  "what apps have users built" (`amberx.users.apps`) lists them; "share my diary with everyone" (`amberx.users.share`,
+  with `{ "user": "…" }` when two users built one by that name) offers it to every user; "stop sharing my diary" stops
+  that (who installed it keeps it).
+- **Never Brett's tools.** An app is the owner's unless its manifest says `"audience": "everyone"` (amberx-app@1). The
+  Dev Console and its plugins (Build Studio, Sandbox), Rules, the Pipeline, Phone Connect, the shell's own owner
+  commands (accounts, rules, users, edit mode, the selection matrix, which host this is, the file store's
+  housekeeping) are never in a user's shell and never offered to one. A user who names one anyway, by command, by a
+  phrase, by app, by address or with a manifest that takes its id, is answered 403 `not_allowed` before anything runs.
+  The starter set and sharing refuse them too.
+
+The desktop, its windows and dock, the settings screens and the skins are the same page and the same framework
+assets and tokens as Brett's, in light and dark, on a phone and a computer. An empty desktop says what to do next.
+
+Not yet for users: plugins that stand on their own (no app) are Brett's until their manifest can say who they are
+for; the Files section of an app's settings (it holds the server's housekeeping) waits for the limits step, though a
+user's files are already their own.
+
+`npx -y tsx apps/devconsole/server/users-desktop.test.ts` holds all of this.
 
 ## Where things are stored
 

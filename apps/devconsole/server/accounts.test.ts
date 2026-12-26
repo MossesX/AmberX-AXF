@@ -289,7 +289,7 @@ async function main() {
   }
   check('main.ts asks who is asking for every statement: start-up and timers as the console, a request as nobody until the host has said who', /createAmberxDb\(\{ sql, user: \(\) => userIdOf\(asking\.getStore\(\)\) \}\)/.test(mainText) && /asking\.exit\(\(\) => host\.handle\(request\)\)/.test(mainText) && /asking\.run\(CONSOLE_PERSON, main\)/.test(mainText));
   const hostText = read('apps/devconsole/server/host.ts');
-  check('the host runs the look-up of who somebody is and axHub\'s own door as the console, and everything else as the person', /as\(CONSOLE_PERSON, \(\) => accounts\.person\(/.test(hostText) && /as\(CONSOLE_PERSON, \(\) => o\.mcp!\.handle\(message\)\)/.test(hostText) && /return as\(person, \(\) => \(isOwner\(caller\) \? owner\(req, method, path\) : user\(req, method, path, person\)\)\);/.test(hostText));
+  check('the host runs the look-up of who somebody is and axHub\'s own door as the console, and everything else as the person', /as\(CONSOLE_PERSON, \(\) => accounts\.person\(/.test(hostText) && /as\(CONSOLE_PERSON, \(\) => o\.mcp!\.handle\(message\)\)/.test(hostText) && /return as\(person, \(\) => \(isOwner\(caller\) \? serve\(ownerWorld, req, method, path\) : user\(req, method, path, person\)\)\);/.test(hostText));
 
   /* ------------------------------------------------------------------ the wall in front */
   const inst = read('deploy/install-devconsole.sh');
