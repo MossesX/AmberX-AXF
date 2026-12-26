@@ -376,6 +376,10 @@ bs("queue", {"id": pj})
 a_pass()
 check(step_of(pj)["status"] == "running" and step_of(pj)["result"].startswith("try 1 of 3") and launches()[-1] == namej and not refs("refs/pv1-jam"),
       "sent again: the step starts on its first try, and the end line of its old run (a moment ago, same name) is not taken for this one's", [step_of(pj), launches()[-3:]])
+# An end line carries whole seconds, and this run's ends are read from one second after the old run's end
+# (host/launcher.py). A real run never ends in the second its last one did; this stand-in can, on a fast machine,
+# so it is let go only once the clock is in a later second.
+time.sleep(1.05 - time.time() % 1)
 (HD / f"go-{namej}").write_text("")
 os.environ["STUB_HOLD"] = ""
 check(ended(namej, 2), "its run ends (exit 0)")
