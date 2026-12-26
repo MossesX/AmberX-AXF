@@ -94,7 +94,7 @@ export function read(plan, run, lineOnMain) {
   const built = taken && steps.length > 0 && steps.every((s) => s.status === 'done' || s.status === 'skipped');
   const ci = PAST_CI.includes(status);
   const landed = status === 'landed';
-  const doing = String(plan.build?.note ?? plan.note ?? '').slice(0, 200);
+  const doing = String(plan.build?.pipeline?.note ?? plan.build?.note ?? plan.note ?? '').slice(0, 200);
   const checks = [
     { id: 'made', state: 'done', note: `plan ${plan.id}` },
     { id: 'taken', state: taken ? 'done' : 'running', note: taken ? `split into ${plural(steps.length, 'step')}` : 'waiting its turn in the queue' },
