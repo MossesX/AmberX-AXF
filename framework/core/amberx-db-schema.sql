@@ -113,6 +113,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $f
   SELECT (value #>> '{}')::integer FROM amberx_admin.meta WHERE key = 'version'
 $fn$;
 
+CREATE OR REPLACE FUNCTION amberx_admin.console_user() RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT coalesce((SELECT m.value ->> 'account' FROM amberx_admin.meta m WHERE m.key = 'owner'), 'console')
+$fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.owned() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
+  SELECT m.value FROM amberx_admin.meta m WHERE m.key = 'owner'
+$fn$;
+
 CREATE OR REPLACE FUNCTION amberx_admin.lookup(p_owner text) RETURNS TABLE (schema_name text, role_name text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
   SELECT o.schema_name, o.role_name FROM amberx_admin.owners o WHERE o.owner = p_owner
@@ -125,25 +135,28 @@ $fn$;
 
 CREATE OR REPLACE FUNCTION amberx_admin.route() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
-DECLARE s text; k text[] := CASE TG_TABLE_NAME WHEN 'amberx_settings' THEN ARRAY['key', 'value'] WHEN 'amberx_rows' THEN ARRAY['id', 'data'] ELSE ARRAY['name', 'data'] END;
+DECLARE s text; c text; k text[] := CASE TG_TABLE_NAME WHEN 'amberx_settings' THEN ARRAY['key', 'value'] WHEN 'amberx_rows' THEN ARRAY['id', 'data'] ELSE ARRAY['name', 'data'] END;
   o jsonb := CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE to_jsonb(OLD) END; w jsonb := CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE to_jsonb(NEW) END;
 BEGIN
+  -- waits while the rows are being handed to the owner account (own, disown), then asks whose the console's rows are
+  PERFORM pg_advisory_xact_lock_shared(hashtext('amberx_admin.owner'));
+  c := amberx_admin.console_user();
   IF TG_OP = 'INSERT' THEN
     SELECT i.schema_name INTO s FROM amberx_admin.install(w ->> 'owner') i;
     EXECUTE format('INSERT INTO %I.%I SELECT * FROM jsonb_populate_record(NULL::%I.%I, $1) ON CONFLICT DO NOTHING', s, TG_TABLE_NAME, s, TG_TABLE_NAME)
-      USING w || jsonb_build_object('updated_at', coalesce(nullif(w -> 'updated_at', 'null'::jsonb), to_jsonb(now())), 'user_id', 'console');
+      USING w || jsonb_build_object('updated_at', coalesce(nullif(w -> 'updated_at', 'null'::jsonb), to_jsonb(now())), 'user_id', c);
     RETURN NEW;
   END IF;
   SELECT l.schema_name INTO STRICT s FROM amberx_admin.lookup(o ->> 'owner') l;
   IF TG_OP = 'DELETE' THEN
-    EXECUTE format('DELETE FROM %I.%I WHERE user_id = ''console'' AND %I = $1 AND ($2 OR tbl = $3)', s, TG_TABLE_NAME, k[1]) USING o ->> k[1], TG_TABLE_NAME <> 'amberx_rows', o ->> 'tbl';
+    EXECUTE format('DELETE FROM %I.%I WHERE user_id = $4 AND %I = $1 AND ($2 OR tbl = $3)', s, TG_TABLE_NAME, k[1]) USING o ->> k[1], TG_TABLE_NAME <> 'amberx_rows', o ->> 'tbl', c;
     RETURN OLD;
   END IF;
   IF w ->> 'owner' <> o ->> 'owner' OR w ->> k[1] <> o ->> k[1] OR coalesce(w ->> 'tbl', '') <> coalesce(o ->> 'tbl', '') THEN
     RAISE EXCEPTION 'amberx-db: a row keeps its owner and its key';
   END IF;
-  EXECUTE format('UPDATE %I.%I SET %I = $1, updated_at = $2 WHERE user_id = ''console'' AND %I = $3 AND ($4 OR tbl = $5)', s, TG_TABLE_NAME, k[2], k[1])
-    USING w -> k[2], (w ->> 'updated_at')::timestamptz, o ->> k[1], TG_TABLE_NAME <> 'amberx_rows', o ->> 'tbl';
+  EXECUTE format('UPDATE %I.%I SET %I = $1, updated_at = $2 WHERE user_id = $6 AND %I = $3 AND ($4 OR tbl = $5)', s, TG_TABLE_NAME, k[2], k[1])
+    USING w -> k[2], (w ->> 'updated_at')::timestamptz, o ->> k[1], TG_TABLE_NAME <> 'amberx_rows', o ->> 'tbl', c;
   RETURN NEW;
 END $fn$;
 
@@ -153,7 +166,7 @@ DECLARE o record;
 BEGIN
   IF p_table NOT IN ('amberx_settings', 'amberx_rows', 'amberx_docs') THEN RAISE EXCEPTION 'amberx-db: "%" is not a table every owner has', p_table; END IF;
   FOR o IN SELECT w.schema_name FROM amberx_admin.owners w ORDER BY w.id LOOP
-    RETURN QUERY EXECUTE format('SELECT to_jsonb(x) FROM %I.%I x WHERE x.user_id = ''console''', o.schema_name, p_table);
+    RETURN QUERY EXECUTE format('SELECT to_jsonb(x) FROM %I.%I x WHERE x.user_id = $1', o.schema_name, p_table) USING amberx_admin.console_user();
   END LOOP;
 END $fn$;
 
@@ -242,7 +255,7 @@ END $fn$;
 
 CREATE OR REPLACE FUNCTION amberx_admin.make_do(p_schema text, p_role text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
-DECLARE t record; q text; src text := ''; login text; nl text := chr(10);
+DECLARE t record; q text; src text := ''; login text; nl text := chr(10); c text := amberx_admin.console_user();
 BEGIN
   SELECT value #>> '{}' INTO STRICT login FROM amberx_admin.meta WHERE key = 'login';
   FOR t IN SELECT w.name, w.body, w.answers FROM amberx_admin.statements w ORDER BY w.name LOOP
@@ -253,6 +266,7 @@ BEGIN
   EXECUTE format('CREATE OR REPLACE FUNCTION %I.amberx_do(p_name text, p_user text, p1 text DEFAULT NULL, p2 text DEFAULT NULL, p3 text DEFAULT NULL, p4 text DEFAULT NULL) RETURNS SETOF jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS %L',
     p_schema, 'BEGIN' || nl
       || '  IF p_user IS NULL OR p_user !~ ''^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$'' THEN RAISE EXCEPTION ''amberx-db: nobody is asking, so there is nothing to read or save'' USING ERRCODE = ''42501''; END IF;' || nl
+      || CASE WHEN c <> 'console' THEN format('  IF p_user = ''console'' THEN p_user := %L; END IF;', c) || nl ELSE '' END
       || '  EXECUTE ''SET LOCAL amberx.user_id = '' || quote_literal(p_user);' || nl
       || '  CASE p_name' || nl || src || '    ELSE RAISE EXCEPTION ''amberx-db: "%" is not a statement of the stores'', p_name USING ERRCODE = ''22023'';' || nl || '  END CASE;' || nl || 'END');
   EXECUTE format('ALTER FUNCTION %I.amberx_do(text, text, text, text, text, text) OWNER TO %I', p_schema, p_role);
@@ -297,6 +311,7 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE s text; r text; q text; a boolean;
 BEGIN
   IF p_user IS NULL OR p_user !~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$' THEN RAISE EXCEPTION 'amberx-db: nobody is asking, so there is nothing to read or save' USING ERRCODE = '42501'; END IF;
+  IF p_user = 'console' THEN p_user := amberx_admin.console_user(); END IF;
   SELECT l.schema_name, l.role_name INTO s, r FROM amberx_admin.lookup(p_owner) l;
   IF NOT FOUND THEN
     IF NOT p_make THEN RETURN; END IF;
@@ -392,10 +407,11 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE s text; n integer; gone boolean;
 BEGIN
   IF p_user IS NULL OR p_user !~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$' THEN RAISE EXCEPTION 'amberx-db: nobody is asking, so there is nothing to remove' USING ERRCODE = '42501'; END IF;
+  IF p_user = 'console' THEN p_user := amberx_admin.console_user(); END IF;
   PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owners'));
   SELECT o.schema_name INTO s FROM amberx_admin.owners o WHERE o.owner = p_owner;
   IF NOT FOUND THEN RETURN QUERY SELECT 0, false; RETURN; END IF;
-  gone := p_user = 'console' AND NOT EXISTS (SELECT FROM amberx_admin.users(p_owner) x WHERE x <> p_user);
+  gone := p_user = amberx_admin.console_user() AND NOT EXISTS (SELECT FROM amberx_admin.users(p_owner) x WHERE x <> p_user);
   IF gone THEN
     n := amberx_admin.drop_owner(p_owner);
   ELSE
@@ -409,6 +425,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE s text; b amberx_admin.backups%ROWTYPE; t text; n integer; part jsonb;
 BEGIN
   IF p_user IS NULL OR p_user !~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$' THEN RAISE EXCEPTION 'amberx-db: nobody is asking, so there is nothing to restore' USING ERRCODE = '42501'; END IF;
+  IF p_user = 'console' THEN p_user := amberx_admin.console_user(); END IF;
   SELECT * INTO b FROM amberx_admin.backups k WHERE k.owner = p_owner AND k.user_id = p_user AND k.restored_at IS NULL ORDER BY k.id DESC LIMIT 1 FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'amberx-db: there is no backup of "%" to restore', p_owner USING ERRCODE = '02000'; END IF;
   SELECT i.schema_name INTO s FROM amberx_admin.install(p_owner) i;
@@ -480,12 +497,124 @@ BEGIN
   RETURN counts;
 END $fn$;
 
+CREATE OR REPLACE FUNCTION amberx_admin.fingerprint(p_user text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE o record; t text; n bigint; f text; total bigint := 0; lines text := ''; tables jsonb := '{}'::jsonb;
+BEGIN
+  FOR o IN SELECT w.owner, w.schema_name FROM amberx_admin.owners w ORDER BY w.owner LOOP
+    FOR t IN SELECT c.relname FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'user_id' AND NOT a.attisdropped
+      WHERE ns.nspname = o.schema_name AND c.relkind = 'r' ORDER BY 1 LOOP
+      EXECUTE format('SELECT count(*), coalesce(md5(string_agg(d.h, '''' ORDER BY d.h)), '''') FROM (SELECT md5((to_jsonb(x) - ''user_id'')::text) AS h FROM %I.%I x WHERE x.user_id = ANY ($1)) d', o.schema_name, t) INTO n, f USING ARRAY[p_user];
+      CONTINUE WHEN n = 0;
+      tables := tables || jsonb_build_object(o.owner || ' ' || t, jsonb_build_object('rows', n, 'sum', f));
+      total := total + n;
+      lines := lines || o.owner || ' ' || t || ' ' || n || ' ' || f || chr(10);
+    END LOOP;
+  END LOOP;
+  RETURN jsonb_build_object('user', p_user, 'rows', total, 'sum', md5(lines), 'tables', tables,
+    'backups', (SELECT count(*) FROM amberx_admin.backups k WHERE k.user_id = p_user));
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.rekey(p_from text, p_to text) RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE o record; t text; has boolean; fk boolean; n bigint; left_over bigint; was text; now_is text; total bigint := 0; tables integer := 0; kept integer;
+BEGIN
+  FOR o IN SELECT w.owner, w.schema_name FROM amberx_admin.owners w ORDER BY w.id LOOP
+    fk := false;
+    FOR t IN SELECT c.relname FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'user_id' AND NOT a.attisdropped
+      WHERE ns.nspname = o.schema_name AND c.relkind = 'r' ORDER BY 1 LOOP
+      -- a table with nothing to hand over is not locked and not touched: run again, this changes and holds up nothing
+      EXECUTE format('SELECT EXISTS (SELECT FROM %I.%I x WHERE x.user_id = $1)', o.schema_name, t) INTO has USING p_from;
+      CONTINUE WHEN NOT has;
+      EXECUTE format('LOCK TABLE %I.%I IN SHARE ROW EXCLUSIVE MODE', o.schema_name, t);
+      IF t = 'amberx_file_grants' THEN
+        EXECUTE format('ALTER TABLE %I.amberx_file_grants DROP CONSTRAINT IF EXISTS amberx_file_grants_file_fkey', o.schema_name);
+        fk := true;
+      END IF;
+      EXECUTE format('SELECT count(*), coalesce(md5(string_agg(d.h, '''' ORDER BY d.h)), '''') FROM (SELECT md5((to_jsonb(x) - ''user_id'')::text) AS h FROM %I.%I x WHERE x.user_id = ANY ($1)) d', o.schema_name, t) INTO n, was USING ARRAY[p_from, p_to];
+      BEGIN
+        EXECUTE format('UPDATE %I.%I SET user_id = $2 WHERE user_id = $1', o.schema_name, t) USING p_from, p_to;
+        GET DIAGNOSTICS n = ROW_COUNT;
+      EXCEPTION WHEN unique_violation THEN
+        RAISE EXCEPTION 'amberx-db: % of "%" has a row under both % and % with the same key, so the two were not put together; nothing was changed', t, o.owner, p_from, p_to USING ERRCODE = '23505';
+      END;
+      EXECUTE format('SELECT count(*), coalesce(md5(string_agg(d.h, '''' ORDER BY d.h)), '''') FROM (SELECT md5((to_jsonb(x) - ''user_id'')::text) AS h FROM %I.%I x WHERE x.user_id = ANY ($1)) d', o.schema_name, t) INTO left_over, now_is USING ARRAY[p_to];
+      IF was <> now_is THEN RAISE EXCEPTION 'amberx-db: % of "%" does not read the same after the hand-over as before it; nothing was changed', t, o.owner; END IF;
+      EXECUTE format('SELECT count(*) FROM %I.%I x WHERE x.user_id = $1', o.schema_name, t) INTO left_over USING p_from;
+      IF left_over <> 0 THEN RAISE EXCEPTION 'amberx-db: % row(s) of % of "%" stayed behind; nothing was changed', left_over, t, o.owner; END IF;
+      total := total + n;
+      tables := tables + 1;
+    END LOOP;
+    IF fk THEN
+      EXECUTE format('ALTER TABLE %I.amberx_file_grants ADD CONSTRAINT amberx_file_grants_file_fkey FOREIGN KEY (user_id, file) REFERENCES %I.amberx_files (user_id, id) ON DELETE CASCADE', o.schema_name, o.schema_name);
+    END IF;
+  END LOOP;
+  UPDATE amberx_admin.backups k SET user_id = p_to WHERE k.user_id = p_from;
+  GET DIAGNOSTICS kept = ROW_COUNT;
+  RETURN jsonb_build_object('rows', total, 'tables', tables, 'backups', kept);
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.own(p_account text DEFAULT NULL, p_force boolean DEFAULT false) RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE was jsonb; account text; login text; o record; moved jsonb; print jsonb;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owners'));
+  PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owner'));
+  SELECT m.value INTO was FROM amberx_admin.meta m WHERE m.key = 'owner';
+  account := coalesce(was ->> 'account', p_account, gen_random_uuid()::text);
+  IF was IS NOT NULL AND p_account IS NOT NULL AND p_account <> account THEN
+    RAISE EXCEPTION 'amberx-db: everything here already belongs to the owner account %, and is not handed to another (the way back is amberx_admin.disown())', account USING ERRCODE = '55000';
+  END IF;
+  IF account !~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$' OR account = 'console' THEN
+    RAISE EXCEPTION 'amberx-db: "%" is not an account id', account USING ERRCODE = '22023';
+  END IF;
+  SELECT value #>> '{}' INTO STRICT login FROM amberx_admin.meta WHERE key = 'login';
+  IF NOT p_force AND EXISTS (SELECT FROM pg_stat_activity a WHERE a.datname = current_database() AND a.usename = login AND a.pid <> pg_backend_pid()) THEN
+    RAISE EXCEPTION 'amberx-db: the console is connected to this database; stop it first, so nothing is read or saved in the middle of the hand-over' USING ERRCODE = '55006';
+  END IF;
+  IF was IS NULL AND (amberx_admin.fingerprint(account) ->> 'rows')::bigint > 0 THEN
+    RAISE EXCEPTION 'amberx-db: the account % already has rows of its own; the owner account is one that has none', account USING ERRCODE = '55000';
+  END IF;
+  moved := amberx_admin.rekey('console', account);
+  IF was IS NULL THEN
+    print := amberx_admin.fingerprint(account);
+    INSERT INTO amberx_admin.meta (key, value) VALUES ('owner', jsonb_build_object('account', account, 'at', now(), 'rows', print -> 'rows', 'sum', print -> 'sum', 'tables', moved -> 'tables', 'backups', moved -> 'backups'));
+    FOR o IN SELECT w.schema_name, w.role_name FROM amberx_admin.owners w LOOP
+      PERFORM amberx_admin.make_do(o.schema_name, o.role_name);
+    END LOOP;
+  ELSIF (moved ->> 'rows')::bigint > 0 THEN
+    UPDATE amberx_admin.meta m SET value = m.value || jsonb_build_object('swept', coalesce((m.value ->> 'swept')::bigint, 0) + (moved ->> 'rows')::bigint, 'sweptAt', now()) WHERE m.key = 'owner';
+  END IF;
+  RETURN jsonb_build_object('account', account, 'already', was IS NOT NULL) || moved;
+END $fn$;
+
+CREATE OR REPLACE FUNCTION amberx_admin.disown(p_force boolean DEFAULT false) RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
+DECLARE was jsonb; login text; o record; moved jsonb;
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owners'));
+  PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owner'));
+  SELECT m.value INTO was FROM amberx_admin.meta m WHERE m.key = 'owner';
+  IF was IS NULL THEN RETURN NULL; END IF;
+  SELECT value #>> '{}' INTO STRICT login FROM amberx_admin.meta WHERE key = 'login';
+  IF NOT p_force AND EXISTS (SELECT FROM pg_stat_activity a WHERE a.datname = current_database() AND a.usename = login AND a.pid <> pg_backend_pid()) THEN
+    RAISE EXCEPTION 'amberx-db: the console is connected to this database; stop it first, so nothing is read or saved in the middle of the hand-over' USING ERRCODE = '55006';
+  END IF;
+  moved := amberx_admin.rekey(was ->> 'account', 'console');
+  DELETE FROM amberx_admin.meta m WHERE m.key = 'owner';
+  FOR o IN SELECT w.schema_name, w.role_name FROM amberx_admin.owners w LOOP
+    PERFORM amberx_admin.make_do(o.schema_name, o.role_name);
+  END LOOP;
+  RETURN jsonb_build_object('account', was ->> 'account') || moved;
+END $fn$;
+
 CREATE OR REPLACE FUNCTION amberx_admin.unwall() RETURNS jsonb
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE login text; t text; o record; n bigint; m bigint := 0; others bigint := 0; cols text; counts jsonb := '{}'::jsonb;
 BEGIN
   SELECT value #>> '{}' INTO STRICT login FROM amberx_admin.meta WHERE key = 'login';
   PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owners'));
+  PERFORM amberx_admin.disown(true);
   DROP VIEW IF EXISTS public.amberx_settings, public.amberx_rows, public.amberx_docs;
   CREATE TABLE public.amberx_schema (version INTEGER PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now());
   CREATE TABLE public.amberx_settings (owner TEXT NOT NULL, key TEXT NOT NULL, value JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (owner, key));
@@ -524,6 +653,7 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $fn$
 DECLARE o record; t record; i record; u text; q text; redo text[]; tables integer := 0; others integer := 0;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('amberx_admin.owners'));
+  PERFORM amberx_admin.disown(true);
   FOR o IN SELECT w.owner, w.schema_name FROM amberx_admin.owners w ORDER BY w.id LOOP
     FOR u IN SELECT x FROM amberx_admin.users(o.owner) x WHERE x <> 'console' LOOP
       others := others + amberx_admin.take(o.owner, o.schema_name, u, true);
@@ -565,12 +695,12 @@ DO $boot$
 DECLARE login text := current_setting('amberx.login'); f text; o record;
 BEGIN
   INSERT INTO amberx_admin.meta (key, value) VALUES ('login', to_jsonb(login)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, at = now();
-  INSERT INTO amberx_admin.meta (key, value) VALUES ('version', to_jsonb(4)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, at = now();
+  INSERT INTO amberx_admin.meta (key, value) VALUES ('version', to_jsonb(5)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, at = now();
   FOR f IN SELECT p.oid::regprocedure::text FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'amberx_admin' LOOP
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
   EXECUTE format('GRANT USAGE ON SCHEMA amberx_admin TO %I', login);
-  EXECUTE format('GRANT EXECUTE ON FUNCTION amberx_admin.ready(), amberx_admin.lookup(text), amberx_admin.install(text), amberx_admin.uninstall(text, text), amberx_admin.restore(text, text), amberx_admin.expire(), amberx_admin.statement(text), amberx_admin.installed(), amberx_admin.users(text), amberx_admin.unwalled(), amberx_admin.run(text, text, boolean, text, text, text, text, text) TO %I', login);
+  EXECUTE format('GRANT EXECUTE ON FUNCTION amberx_admin.ready(), amberx_admin.console_user(), amberx_admin.owned(), amberx_admin.lookup(text), amberx_admin.install(text), amberx_admin.uninstall(text, text), amberx_admin.restore(text, text), amberx_admin.expire(), amberx_admin.statement(text), amberx_admin.installed(), amberx_admin.users(text), amberx_admin.unwalled(), amberx_admin.run(text, text, boolean, text, text, text, text, text) TO %I', login);
   FOR o IN SELECT schema_name, role_name FROM amberx_admin.owners LOOP
     EXECUTE format('GRANT %I TO %I WITH INHERIT FALSE, SET TRUE', o.role_name, login);
     EXECUTE format('GRANT %I TO amberx_installer WITH INHERIT TRUE, SET TRUE', o.role_name);

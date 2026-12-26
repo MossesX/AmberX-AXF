@@ -101,7 +101,7 @@ async function main() {
     const P = 'plugins/notes-export';
     const sA = ownerSchema(A);
 
-    check(`the database is set up as version ${DB_SCHEMA_VERSION}, and no table is without the wall between users`, DB_SCHEMA_VERSION === 4 && (await d.rows(AMBERX_WALL_SQL.unwalled)).length === 0);
+    check(`the database is set up as version ${DB_SCHEMA_VERSION}, and no table is without the wall between users`, DB_SCHEMA_VERSION === 5 && (await d.rows(AMBERX_WALL_SQL.unwalled)).length === 0);
 
     /* ---------------- the same schema, table and row id under three users ---------------- */
     for (const [x, name] of [[console_, 'console'], [u1, 'one'], [u2, 'two']] as const) {

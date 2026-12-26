@@ -36,7 +36,11 @@ const OPEN_RE = /^BEGIN; SET LOCAL amberx\.user_id = '([A-Za-z0-9_-]+)'; SET LOC
 /** where a user's rows of an owner are kept in the stand-in behind the walls */
 export const standInKey = (owner: string, user: string): string => (user === DB_CONSOLE_USER ? owner : `${owner}~${user}`);
 
-export function standInWalls(inner: { query(text: string, params?: unknown[]): Promise<Answer> }, o: { ready?: boolean } = {}): StandInWalls {
+export function standInWalls(inner: { query(text: string, params?: unknown[]): Promise<Answer> }, o: {
+  ready?: boolean;
+  /** the owner account everything the console has was handed to (`amberx_admin.own()`), asked on every call; none = the console's own id */
+  owner?: () => string | null | undefined;
+} = {}): StandInWalls {
   const owners = new Map<string, { schema: string; role: string }>();
   let made = 0;
   let out = 0;
@@ -91,8 +95,10 @@ export function standInWalls(inner: { query(text: string, params?: unknown[]): P
   const usersOf = (owner: string) => users.get(owner) ?? users.set(owner, new Set()).get(owner)!;
   const userOf = (user: unknown): string => {
     if (typeof user !== 'string' || !DB_USER_RE.test(user)) throw Object.assign(new Error('nobody is asking, so there is nothing to read or save'), { code: '42501' });
-    return user;
+    // the console's id is the other name of the owner account's rows: here they stay where they were, under the name
+    return user === ownerId() ? DB_CONSOLE_USER : user;
   };
+  const ownerId = (): string | null => { const id = o.owner?.(); return typeof id === 'string' && DB_USER_RE.test(id) && id !== DB_CONSOLE_USER ? id : null; };
   /** one of the stores' statements by name, as `owner` and nobody else, for `user` and nobody else */
   const statement = async (owner: string, name: unknown, userIn: unknown, rest: unknown[]): Promise<Answer> => {
     const user = userOf(userIn);
@@ -120,7 +126,9 @@ export function standInWalls(inner: { query(text: string, params?: unknown[]): P
         return { rows: [namesRow(owners.get(owner)!)] };
       }
       case AMBERX_WALL_SQL.installed: return { rows: [...owners.keys()].map((x) => ({ owner: x })) };
-      case AMBERX_WALL_SQL.users: return { rows: [...(users.get(owner) ?? [])].sort().map((user_id) => ({ user_id })) };
+      case AMBERX_WALL_SQL.users: return { rows: [...(users.get(owner) ?? [])].map((u) => (u === DB_CONSOLE_USER ? ownerId() ?? u : u)).sort().map((user_id) => ({ user_id })) };
+      case AMBERX_WALL_SQL.console: return { rows: [{ id: ownerId() ?? DB_CONSOLE_USER }] };
+      case AMBERX_WALL_SQL.owned: return { rows: [{ owner: ownerId() ? { account: ownerId(), at: '', rows: 0 } : null }] };
       case AMBERX_WALL_SQL.unwalled: return { rows: [] };
       case AMBERX_WALL_SQL.run: {
         const [, name, make, user, ...rest] = params;

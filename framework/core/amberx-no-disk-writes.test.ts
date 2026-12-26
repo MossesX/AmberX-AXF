@@ -105,7 +105,7 @@ for (const [name, text] of Object.entries(AMBERX_SQL)) {
 }
 // six grants name the login: to connect, the installer's schema and its functions, each schema and its own function,
 // and public again when the walls are taken down (unwall)
-check('the login is given the installer\'s functions and each schema\'s own function, and nothing else', /REVOKE ALL ON SCHEMA public FROM PUBLIC/.test(schemaFile) && /GRANT EXECUTE ON FUNCTION amberx_admin\.ready\(\), amberx_admin\.lookup\(text\), amberx_admin\.install\(text\), amberx_admin\.uninstall\(text, text\), amberx_admin\.restore\(text, text\), amberx_admin\.expire\(\), amberx_admin\.statement\(text\), amberx_admin\.installed\(\), amberx_admin\.users\(text\), amberx_admin\.unwalled\(\), amberx_admin\.run\(text, text, boolean, text, text, text, text, text\) TO %I/.test(schemaFile) && (schemaFile.match(/GRANT [^;]* TO %I', [^;]*login\)/g) ?? []).length === 6, String((schemaFile.match(/GRANT [^;]* TO %I', [^;]*login\)/g) ?? []).length));
+check('the login is given the installer\'s functions and each schema\'s own function, and nothing else', /REVOKE ALL ON SCHEMA public FROM PUBLIC/.test(schemaFile) && /GRANT EXECUTE ON FUNCTION amberx_admin\.ready\(\), amberx_admin\.console_user\(\), amberx_admin\.owned\(\), amberx_admin\.lookup\(text\), amberx_admin\.install\(text\), amberx_admin\.uninstall\(text, text\), amberx_admin\.restore\(text, text\), amberx_admin\.expire\(\), amberx_admin\.statement\(text\), amberx_admin\.installed\(\), amberx_admin\.users\(text\), amberx_admin\.unwalled\(\), amberx_admin\.run\(text, text, boolean, text, text, text, text, text\) TO %I/.test(schemaFile) && (schemaFile.match(/GRANT [^;]* TO %I', [^;]*login\)/g) ?? []).length === 6, String((schemaFile.match(/GRANT [^;]* TO %I', [^;]*login\)/g) ?? []).length));
 check('the paths the loader and the shell use are the database\'s', DB_SETTINGS_PATH === PLUGIN_SETTINGS_DOC && DB_TABLES_DIR === PLUGIN_TABLES_DIR
   && same(placeOf(PLUGIN_SETTINGS_DOC), { kind: 'settings' }) && same(placeOf(`${PLUGIN_TABLES_DIR}/timers/t1.json`), { kind: 'row', tbl: 'timers', id: 't1' }) && same(placeOf(DESKTOP_DOC), { kind: 'doc', name: DESKTOP_DOC }));
 
@@ -178,7 +178,7 @@ check('every statement of the database is one the stand-in knows', await (async 
   check('before the installer set the database up a save fails (and says so)', await codeOf(() => notSetUp.settings('plugins/a').set('x', 1)) === 'failed' && await codeOf(() => notSetUp.migrate()) === 'failed');
   await db.migrate();
   await db.migrate();
-  check('migrate checks the set-up, makes nothing itself and may run again', pg.sent.length === 0 && DB_SCHEMA_VERSION === 4);
+  check('migrate checks the set-up, makes nothing itself and may run again', pg.sent.length === 0 && DB_SCHEMA_VERSION === 5);
   check('a statement sent without an owner\'s role is refused', await codeOf(() => pg.sql.query(AMBERX_SQL.settingsAll, ['plugins/a'])) !== 'ok' && await codeOf(() => pg.sql.query(AMBERX_SQL.rowPut, ['plugins/a', 't', 'i', '{}'])) !== 'ok' && pg.sent.length === 0);
 
   const a = db.settings('plugins/a');
