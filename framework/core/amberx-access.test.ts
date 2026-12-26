@@ -61,4 +61,4 @@ check('a command that says nothing in a user\'s shell fails', one({ ...good, use
 check('an app a user installed from a manifest of their own is theirs', accessFindings({ ...good, user: [...user, { id: 'my-app.open', owner: 'my-app' }], own: ['my-app'] }).length === 0);
 
 console.log(`${failed ? 'FAILED' : 'ok'}: ${passed} passed, ${failed} failed (amberx-access@1)`);
-if (failed) process.exit(1);
+if (failed) (globalThis as any).process.exit(1);

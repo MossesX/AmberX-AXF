@@ -498,7 +498,7 @@ check('a folder that climbs is refused, not cleaned', await codeOf(() => cleanFo
   const f2 = await as(U2, () => w.files.of(A).put({ name: 'two.jpg', bytes: jpeg(3000, 2) }));
   const fc = await w.files.of(A).put({ name: 'console.jpg', bytes: jpeg(3000, 3) });
   const names = async (user: string, opts?: { trash?: boolean }) => (await as(user, () => w.files.of(A).list(opts))).map((f) => f.name);
-  check('each user lists only their own files of the same app', same(await names(U1), ['one.jpg']) && same(await names(U2), ['two.jpg']) && same(await names('console'), ['console.jpg']));
+  check('each user lists only their own files of the same app', same2(await names(U1), ['one.jpg']) && same2(await names(U2), ['two.jpg']) && same2(await names('console'), ['console.jpg']));
   check('another user\'s file is not there to get, link, read or delete', await as(U2, () => w.files.of(A).get(f1.id)) === null && await codeOf(() => as(U2, () => w.files.of(A).link(f1.id))) === 'not_found' && await codeOf(() => as(U2, () => w.files.of(A).bytes(f1.id))) === 'not_found' && await codeOf(() => as(U2, () => w.files.of(A).delete(f1.id))) === 'not_found' && (await as(U1, () => w.files.of(A).get(f1.id)))?.state === 'ready');
   check('nobody asking gets no file', await codeOf(() => as(null, () => w.files.of(A).list())) !== 'ok');
   check('to the housekeeping no user\'s bytes are an orphan: every user\'s records count', JSON.stringify(await w.files.admin.orphans()) === '{"orphans":[],"missing":[]}');
@@ -508,9 +508,9 @@ check('a folder that climbs is refused, not cleaned', await codeOf(() => cleanFo
   const swept = await w.files.admin.sweep();
   check('the sweep empties every user\'s trash, each under its own user: that record and its bytes go, nobody else\'s file is touched', swept.purged === 1 && await as(U1, () => w.files.of(A).get(f1.id)) === null && !w.vol.paths().some((p) => p.includes(f1.id)) && (await as(U2, () => w.files.of(A).get(f2.id)))?.state === 'ready' && w.vol.paths().some((p) => p.includes(f2.id)) && w.vol.paths().some((p) => p.includes(fc.id)));
   await as(U2, () => w.db.uninstall(A));
-  check('uninstalling for one user puts that user\'s files in their own trash; nobody\'s bytes are set aside and the others keep their files', same(await names(U2), []) && same(await names(U2, { trash: true }), ['two.jpg']) && same(await names('console'), ['console.jpg']) && w.vol.paths().some((p) => p.includes(f2.id)) && w.vol.paths().some((p) => p.includes(fc.id)) && !w.vol.paths().some((p) => p.startsWith('retired/')));
+  check('uninstalling for one user puts that user\'s files in their own trash; nobody\'s bytes are set aside and the others keep their files', same2(await names(U2), []) && same2(await names(U2, { trash: true }), ['two.jpg']) && same2(await names('console'), ['console.jpg']) && w.vol.paths().some((p) => p.includes(f2.id)) && w.vol.paths().some((p) => p.includes(fc.id)) && !w.vol.paths().some((p) => p.startsWith('retired/')));
   await as(U2, () => w.db.restore(A));
-  check('a restore brings that user\'s files back out of the trash', same(await names(U2), ['two.jpg']) && same(await names(U2, { trash: true }), []) && same(await read((await as(U2, () => w.files.of(A).bytes(f2.id))).body), jpeg(3000, 2)));
+  check('a restore brings that user\'s files back out of the trash', same2(await names(U2), ['two.jpg']) && same2(await names(U2, { trash: true }), []) && same(await read((await as(U2, () => w.files.of(A).bytes(f2.id))).body), jpeg(3000, 2)));
   check('the store\'s own settings are the console\'s, whoever asks', (await as(U1, () => w.files.admin.settings())).limitBytes === (await w.files.admin.settings()).limitBytes && (await w.db.for(U1).keys('shared/files')).length === 0);
 }
 

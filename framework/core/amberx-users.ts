@@ -304,7 +304,6 @@ export interface UsersCommandsOptions {
 
 /** The starter set, the shared apps and the door for users, as commands of the shell (`amberx.users.*`). */
 export function usersCommands(o: UsersCommandsOptions): ShellCommandSpec[] {
-  const clean = o.cleanPhrase ?? ((t: unknown) => String(t ?? '').toLowerCase().trim());
   const now = o.now ?? (() => new Date().toISOString());
   const names = (p: UsersPolicy, ids: readonly string[]) => { const c = userCatalog(o.catalog(), p); return ids.map((id) => c.find((m) => m.id === id)?.name ?? id); };
   const list = (xs: string[]) => (xs.length ? xs.join(', ') : 'nothing');
