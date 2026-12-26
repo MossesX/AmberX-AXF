@@ -22,6 +22,9 @@
  *   help            what it is, in a few lines
  *   switchover      the one action that moves the builds here from the old pipeline, and `switchback`, the way back
  *                   (`switchover.ts`): asked here, twice; carried out by the VPS, which says each step
+ *   proof           the proof build (`proof.ts`): one tiny real build from a plan to main on this pipeline. Until one
+ *                   has passed, the port is not called done. Asked here (and by itself after a switch); the VPS makes
+ *                   and follows it and says each check (`proof.step`)
  *   screen          its page (page@1)
  *
  * It talks to Build Studio only through the shell (`ctx.run('build-studio.…')`): missing, it says so and carries on.
@@ -30,6 +33,7 @@
 import type { PluginContext, PluginModule, PluginRun } from '../../../../framework/core/amberx-plugin-contract';
 import { screenOf } from './screen';
 import * as SW from './switchover';
+import * as PR from './proof';
 import { ARM_MS, BS, PLUGIN, SILENT_MS, STATE_LABELS, ago, type Rec, type Status, type Studio, type Switch } from './shared';
 
 export { ARM_MS, BS, PLUGIN, SILENT_MS, STATE_LABELS } from './shared';
@@ -301,6 +305,7 @@ export const HELP = [
   'A step that crashes is run again by itself (three tries, a fix run, one more run). An account at its limit or signed out costs no try: the run moves to another account or waits.',
   'A step that lists files may change only those. Files that come in with a merged branch are not counted.',
   'To move the builds here from the old pipeline, say "switch to the new pipeline": the VPS waits for a landing build, turns the old pipeline off, takes and checks a last copy, hands the driver over and turns this one on, and puts the old one back if any part fails. "Switch back to the old pipeline" is the way back; nothing made here is lost.',
+  'The port is called done only when a proof build has passed: one tiny real plan that goes from the queue to main on this pipeline. It starts by itself after the switch; "run the proof build" makes another, "is the port proven" says how it went.',
   'Say "how is the pipeline", "switch the pipeline on", "switch the pipeline off", "pipeline alerts" or "give up on" and the build\'s name.',
 ];
 
@@ -323,7 +328,7 @@ const switchBack: PluginRun = async (args, ctx) => SW.ask(ctx, 'old', { ...args,
 const switchStatus: PluginRun = async (_args, ctx) => {
   const [held, sides] = [await SW.heldOf(ctx), await sidesOf(ctx)];
   const inCharge = { driverOn: sides.studio.driverOn, pipelineOn: sides.sw.on };
-  return { run: held.run ? SW.view(held.run) : null, past: held.past.map((r) => ({ id: r.id, want: r.want, state: r.state, result: r.result, askedAt: r.askedAt, at: r.at, by: r.by, note: r.note })), inCharge, steps: SW.STEPS, said: SW.saidOf(held.run, inCharge) };
+  return { run: held.run ? SW.view(held.run) : null, past: held.past.map((r) => ({ id: r.id, want: r.want, state: r.state, result: r.result, askedAt: r.askedAt, at: r.at, by: r.by, note: r.note })), inCharge, steps: SW.STEPS, proven: (await PR.heldOf(ctx)).proven, said: `${SW.saidOf(held.run, inCharge)}${inCharge.driverOn ? ` ${PR.provenSaid(await PR.heldOf(ctx))}` : ''}` };
 };
 
 const switchCancel: PluginRun = async (args, ctx) => SW.cancel(ctx, { ...args, by: who(args) });
@@ -337,13 +342,43 @@ const switchStep: PluginRun = async (args, ctx) => {
     const ok = run.state === 'done';
     const to = run.want === 'new' ? 'to the new pipeline' : 'back to the old pipeline';
     await ctx.run(`${PHONE}.tell`, { kind: ok ? 'note' : 'failed', key: `switch:${run.id}`, title: ok ? `Switched ${to}` : `The switch ${to} failed`, body: said, by: PLUGIN });
+    // a switch to this pipeline is proven by one tiny real build: it is asked here, and the VPS makes and follows it
+    if (ok && run.want === 'new') await PR.askAfterSwitch(ctx, 'the switch');
   }
   return { run: SW.view(run), ended, said };
 };
 
-const screen: PluginRun = async (args, ctx) => screenOf(args, ctx, await statusOf(ctx), { held: await SW.heldOf(ctx), sides: await sidesOf(ctx) });
+/* ------------------------------------------------------------------ the proof build */
+
+const proofAsk: PluginRun = async (args, ctx) => PR.ask(ctx, { ...args, by: who(args) }, await sidesOf(ctx));
+
+const proofStatus: PluginRun = async (_args, ctx) => {
+  const [held, sides] = [await PR.heldOf(ctx), await sidesOf(ctx)];
+  return {
+    run: held.run ? PR.view(held.run) : null, proven: held.proven, done: !!held.proven, checks: PR.CHECKS,
+    past: held.past.map((r) => ({ id: r.id, state: r.state, askedAt: r.askedAt, at: r.at, by: r.by, note: r.note, rehearsal: r.rehearsal })),
+    said: PR.saidOf(held, { driverOn: sides.studio.driverOn, pipelineOn: sides.sw.on }),
+  };
+};
+
+const proofCancel: PluginRun = async (args, ctx) => PR.cancel(ctx, { ...args, by: who(args) });
+
+const proofStep: PluginRun = async (args, ctx) => {
+  const { run, ended, held } = await PR.step(ctx, args);
+  const sides = await sidesOf(ctx);
+  const said = PR.saidOf(held, { driverOn: sides.studio.driverOn, pipelineOn: sides.sw.on });
+  // the result is told to him on the phone (the Phone Connect plugin, through the shell; missing, nothing breaks). A rehearsal tells nobody
+  if (ended && !run.rehearsal) {
+    const ok = run.state === 'passed';
+    await ctx.run(`${PHONE}.tell`, { kind: ok ? 'note' : 'failed', key: `proof:${run.id}`, title: ok ? 'The proof build landed: the new pipeline is proven' : 'The proof build failed: the port is not done', body: said, by: PLUGIN });
+  }
+  return { run: PR.view(run), ended, proven: held.proven, said };
+};
+
+const screen: PluginRun = async (args, ctx) => screenOf(args, ctx, await statusOf(ctx), { held: await SW.heldOf(ctx), sides: await sidesOf(ctx), proof: await PR.heldOf(ctx) });
 
 export const commands: PluginModule['commands'] = {
   screen, open, status, on, off, switch: switchNow, pass, alerts, alert, 'alert.resolve': alertResolve, 'alerts.clear': alertsClear, 'give-up': giveUp, help,
   switchover: switchOver, switchback: switchBack, 'switchover.status': switchStatus, 'switchover.cancel': switchCancel, 'switchover.step': switchStep,
+  proof: proofAsk, 'proof.status': proofStatus, 'proof.cancel': proofCancel, 'proof.step': proofStep,
 };

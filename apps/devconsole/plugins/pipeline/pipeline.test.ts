@@ -437,6 +437,70 @@ async function main() {
   check('in the sandbox the switch is refused and says where it is pressed; only a rehearsal may ask', inSbx.code === 'invalid' && /live console/.test(inSbx.message) && pageActions(sbxPage).some((p) => p.command === 'pipeline.switchover' && /sandbox/.test(String(p.disabled)))
     && (await sbx.run('pipeline.switchover', { confirm: true, rehearsal: true })).asked === true, inSbx);
 
+  /* ---------------------------------------------------------------- the proof build: until it passes, the port is not done */
+
+  const pf = await consoleOf();
+  const pfHeard: any[] = [];
+  pf.shell.on('pipeline.proof', (d: any) => pfHeard.push(d));
+  await pf.loader.load('phone-connect');
+  const pfEarly = await pf.run('pipeline.proof', { confirm: true });
+  const earlyStatus = await pf.run('pipeline.proof.status');
+  check('before the switch a proof build is refused and says to switch first; the port is said to be not done', pfEarly.code === 'invalid' && /switch to the new pipeline/.test(pfEarly.message) && earlyStatus.ok && earlyStatus.done === false && earlyStatus.run === null && /not done yet/.test(earlyStatus.said), [pfEarly, earlyStatus.said]);
+  const earlyPage = await pf.run('pipeline.screen', { width: 1000 });
+  const earlySect = earlyPage.blocks.find((b: any) => b.id === 'proof');
+  check('the page has The proof: "Not proven yet" in words, what a proof build is, and its button greyed out with the reason', pageProblems(earlyPage).length === 0 && !!earlySect && JSON.stringify(earlySect).includes('Not proven yet') && earlySect.blocks.some((b: any) => b.id === 'proof-how')
+    && pageActions(earlyPage).some((p) => p.command === 'pipeline.proof' && /switch to it first/.test(String(p.disabled))), earlySect);
+  // a switch that Brett pressed and that went through starts the proof by itself
+  const swAsk = await pf.run('pipeline.switchover', { confirm: true, by: 'Brett' });
+  await pf.run('pipeline.switchover.step', { id: swAsk.run.id, state: 'running', step: { id: 'wait', state: 'done' } });
+  await pf.handOver();
+  await pf.run('pipeline.on', { confirm: true, by: 'switch' });
+  const swDone = await pf.run('pipeline.switchover.step', { id: swAsk.run.id, state: 'done', result: 'switched', note: 'done' });
+  const auto = await pf.run('pipeline.proof.status');
+  check('a finished switch to this pipeline asks for the proof build by itself', swDone.ok && swDone.ended === true && auto.run?.state === 'asked' && auto.run.by === 'the switch' && auto.done === false && pfHeard.some((d) => d.state === 'asked'), auto.run);
+  check('"how is the switch" says the port is not done until the proof has landed', /not done yet/.test((await pf.run('pipeline.switchover.status')).said));
+  check('the ask carries the plan the VPS makes: one step, one file, one exact line', auto.run.plan.steps.length === 1 && auto.run.plan.steps[0].files.length === 1 && auto.run.plan.steps[0].files[0] === auto.run.plan.file && auto.run.plan.line.includes(auto.run.id) && auto.run.plan.steps[0].text.includes(auto.run.plan.line), auto.run.plan);
+  check('the ask is one row of its own table on axHub', (await pf.keysOf(OWNER)).includes('tables/proof/now.json'));
+  check('a second ask while one is under way starts nothing new', (await pf.run('pipeline.proof', { confirm: true })).asked === false && (await pf.run('pipeline.proof.status')).run.id === auto.run.id);
+  const pid = auto.run.id;
+  check('a check of a proof that is not the one kept here is refused', (await pf.run('pipeline.proof.step', { id: 'pf-other', state: 'building' })).code === 'invalid');
+  const p1 = await pf.run('pipeline.proof.step', { id: pid, state: 'building', build: { id: 'p-proof1', title: auto.run.plan.title, status: 'queued' }, check: { id: 'made', state: 'done', note: 'plan p-proof1, queued' } });
+  const p2 = await pf.run('pipeline.proof.step', { id: pid, check: { id: 'taken', state: 'running', note: 'second in the queue' } });
+  check('the VPS says each check, and they show in order with a word for each state', p1.ok && p2.ok && p2.run.state === 'building' && p2.run.checks.length === 7 && p2.run.checks[0].word === 'Done' && p2.run.checks[1].word === 'Now' && p2.run.checks[2].word === 'To do' && p2.run.build.id === 'p-proof1', p2.run);
+  check('a proof build in the pipeline cannot be cancelled here; it says pfHow to give it up', (await pf.run('pipeline.proof.cancel')).code === 'invalid');
+  const pfHow = await pf.shell.voice('how is the proof build') as any;
+  check('by voice: "how is the proof build" says pfHow far it is, and that the port is not done until it lands', pfHow.ok && pfHow.command === 'pipeline.proof.status' && /on its way/.test(pfHow.said) && /not done until it has landed/.test(pfHow.said), pfHow.said);
+  const midPage = await pf.run('pipeline.screen', { width: 390 });
+  const midSect = midPage.blocks.find((b: any) => b.id === 'proof');
+  check('while it builds the page shows the checks and refreshes often, on a phone too', pageProblems(midPage).length === 0 && midSect.blocks.find((b: any) => b.id === 'proof-checks').rows.length === 7 && midPage.refresh <= 15 && !pageActions(midPage).some((p) => p.command === 'pipeline.proof'), midSect);
+  for (const [cid, note] of [['taken', 'split into 1 step'], ['built', 'done in one run'], ['pr', 'pull request #1300'], ['ci', 'CI green'], ['landed', 'merged'], ['main', 'the line is on main']]) await pf.run('pipeline.proof.step', { id: pid, check: { id: cid, state: 'done', note } });
+  const pDone = await pf.run('pipeline.proof.step', { id: pid, state: 'passed', build: { id: 'p-proof1', title: auto.run.plan.title, status: 'landed', pr: 1300 }, note: 'a plan went from the queue to main in 14 minutes' });
+  const pfAfter = await pf.run('pipeline.proof.status');
+  const pfTold = await pf.run('phone-connect.notices');
+  check('passed: the port is proven, with the build and its pull request, and nothing more is taken for that run', pDone.ok && pDone.ended === true && pfAfter.done === true && pfAfter.proven.pr === 1300 && pfAfter.proven.build === 'p-proof1' && /The port is proven/.test(pfAfter.said)
+    && (await pf.run('pipeline.proof.step', { id: pid, state: 'failed' })).code === 'invalid', pfAfter);
+  check('the result is told to the phone through Phone Connect', pfTold.ok && JSON.stringify(pfTold).includes('The proof build landed'), pfTold);
+  const donePage = await pf.run('pipeline.screen', { width: 1000 });
+  check('the page then says Proven, in words, and offers to run it again (asked first)', pageProblems(donePage).length === 0 && JSON.stringify(donePage.blocks.find((b: any) => b.id === 'proof')).includes('"Proven"') && pageActions(donePage).some((p) => p.command === 'pipeline.proof' && !!p.confirm && !p.disabled));
+  // a second proof that fails does not take the first one's proof away; a rehearsal never proves the port
+  const again1 = await pf.run('pipeline.proof');
+  const again2 = await pf.shell.voice('run the proof build') as any;
+  check('"run the proof build" asks first; said again, it is asked', again1.confirm === true && again1.asked === false && /costs one small Claude run/.test(again1.said) && again2.ok && again2.asked === true, [again1, again2]);
+  const pFail = await pf.run('pipeline.proof.step', { id: again2.run.id, state: 'failed', check: { id: 'ci', state: 'failed', note: 'CI red three times' }, note: 'The checks did not pass: the build was given up on pfAfter 3 fixes.' });
+  const failPage = await pf.run('pipeline.screen', { width: 1000 });
+  check('a failed proof says why, on the page and to the phone, and an earlier proof stays', pFail.ok && pFail.run.state === 'failed' && (await pf.run('pipeline.proof.status')).done === true && pageProblems(failPage).length === 0
+    && failPage.blocks.find((b: any) => b.id === 'proof').blocks.some((b: any) => b.id === 'proof-failed' && /given up on pfAfter 3 fixes/.test(b.text)) && JSON.stringify(await pf.run('phone-connect.notices')).includes('The proof build failed'), pFail);
+  const reh = await consoleOf();
+  await reh.handOver(); await reh.run('pipeline.on', { confirm: true });
+  const rAsk = await reh.run('pipeline.proof', { confirm: true, rehearsal: true });
+  const rDone = await reh.run('pipeline.proof.step', { id: rAsk.run.id, state: 'passed', note: 'rehearsed' });
+  const rCancelAsk = await reh.run('pipeline.proof', { confirm: true, rehearsal: true });
+  const rCancel = await reh.shell.voice('cancel the proof build') as any;
+  check('a rehearsal that passes never makes the port proven', rAsk.asked === true && rDone.ok && rDone.run.state === 'passed' && (await reh.run('pipeline.proof.status')).done === false && /rehearsal/.test(rDone.said), rDone.said);
+  check('by voice: "cancel the proof build" takes an ask back before it is made, and the VPS is then refused', rCancelAsk.asked === true && rCancel.ok && rCancel.cancelled === true && (await reh.run('pipeline.proof.step', { id: rCancelAsk.run.id, state: 'building' })).code === 'invalid', rCancel);
+  const sbxProof = await sbx.run('pipeline.proof', { confirm: true });
+  check('in the sandbox a proof build is refused (it would prove nothing about the live pipeline); a switch rehearsal asks for none', (sbxProof.code === 'invalid') && (await sbx.run('pipeline.proof.status')).run === null, sbxProof);
+
   /* ---------------------------------------------------------------- Build Studio missing breaks nothing */
 
   const bare = await consoleOf({ studio: false });
@@ -450,7 +514,7 @@ async function main() {
   /* ---------------------------------------------------------------- only axHub; uninstalling leaves nothing */
 
   const keys = await c.keysOf(OWNER);
-  check('everything it keeps is in its own part of the store on axHub: its settings and its four tables', keys.length > 0 && keys.every((k) => k === 'settings.json' || /^tables\/(state|passes|alerts|switchover)\//.test(k)), keys);
+  check('everything it keeps is in its own part of the store on axHub: its settings and its five tables', keys.length > 0 && keys.every((k) => k === 'settings.json' || /^tables\/(state|passes|alerts|switchover|proof)\//.test(k)), keys);
   check('the store was asked for nobody\'s part but the shell\'s, each plugin\'s own and the apps\'', [...c.asked].every((o) => o === 'plugins/amberx-shell' || o.startsWith('plugins/') || o.startsWith('apps/')), [...c.asked]);
   const un = await c.loader.uninstall(ID);
   const left = await c.loader.leftovers(ID);

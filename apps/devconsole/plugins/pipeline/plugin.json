@@ -2,7 +2,7 @@
   "$axf": "amberx-plugin@1",
   "id": "pipeline",
   "label": "Pipeline",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "The pipeline that runs Build Studio's builds from the new console: it takes queued builds, runs their steps, opens the PR, watches CI, fixes what goes red and lands what Brett approved in the sandbox. It is off until it is switched on, and only one pipeline ever runs.",
   "icon": "star",
   "commands": [
@@ -21,6 +21,10 @@
     { "id": "switchover.status", "label": "How is the switch", "effect": "read", "phrases": ["how is the switch", "is the switch done", "how far is the switch", "who runs the builds"], "group": "The switch" },
     { "id": "switchover.cancel", "label": "Cancel the switch", "effect": "change", "phrases": ["cancel the switch", "take the switch back"], "group": "The switch" },
     { "id": "switchover.step", "label": "Record a step of the switch", "effect": "host", "phrases": ["record a step of the switch"], "group": "Host" },
+    { "id": "proof", "label": "Run the proof build", "effect": "remove", "takes": "{ confirm: true, why? }", "phrases": ["run the proof build", "prove the pipeline", "make a proof build", "prove the port"], "group": "The proof" },
+    { "id": "proof.status", "label": "Is the port proven", "effect": "read", "phrases": ["is the port proven", "how is the proof build", "is the port done", "did the proof build land"], "group": "The proof" },
+    { "id": "proof.cancel", "label": "Cancel the proof build", "effect": "change", "phrases": ["cancel the proof build", "take the proof build back"], "group": "The proof" },
+    { "id": "proof.step", "label": "Record a check of the proof build", "effect": "host", "phrases": ["record a check of the proof build"], "group": "Host" },
     { "id": "pass", "label": "Record what a pass did", "effect": "host", "phrases": ["record a pipeline pass"], "group": "Host" },
     { "id": "alert", "label": "Keep a pipeline alert", "effect": "host", "phrases": ["keep a pipeline alert"], "group": "Host" },
     { "id": "alert.resolve", "label": "Close pipeline alerts that are over", "effect": "host", "phrases": ["close the pipeline alerts that are over"], "group": "Host" }
@@ -30,20 +34,23 @@
     { "key": "testLane", "label": "Run the test lane", "type": "boolean", "default": true, "level": "developer", "section": "Lanes", "hint": "Test builds run beside the live line, in their own queue and slot. Off: only live builds run." },
     { "key": "hangMinutes", "label": "Stop a run that has written nothing for", "type": "number", "default": 15, "min": 5, "max": 240, "unit": "minutes", "level": "developer", "section": "Runs", "hint": "A run that is silent this long is stopped and started again like a crashed one. It is never stopped just for running long." },
     { "key": "switchWaitMinutes", "label": "The switch waits for a landing build at most", "type": "number", "default": 120, "min": 5, "max": 720, "unit": "minutes", "level": "administrator", "section": "The switch", "hint": "The switch to this pipeline, or back, starts only when no build is landing. After this long it gives up, with nothing changed, and says so." },
+    { "key": "proofWaitHours", "label": "The proof build may take at most", "type": "number", "default": 48, "min": 1, "max": 336, "unit": "hours", "level": "administrator", "section": "The proof", "hint": "A proof build waits its turn in the queue and for your approval in the sandbox. After this long without landing it is said to have failed, and the build itself is left as it is." },
     { "key": "throttle", "label": "Slow the runs when the VPS is under heavy load", "type": "boolean", "default": true, "level": "administrator", "section": "Runs", "hint": "Every run is slowed evenly so the console and the apps come first. Nothing is stopped." }
   ],
   "tables": [
     { "id": "state", "label": "The pipeline's switch" },
     { "id": "passes", "label": "What the last pass did" },
     { "id": "alerts", "label": "What the pipeline has to tell" },
-    { "id": "switchover", "label": "The switch from the old pipeline, and back" }
+    { "id": "switchover", "label": "The switch from the old pipeline, and back" },
+    { "id": "proof", "label": "The proof build, and whether the port is proven" }
   ],
   "events": [
     { "id": "switched", "label": "The pipeline was switched on or off" },
     { "id": "pass", "label": "The pipeline made a pass" },
     { "id": "alert", "label": "The pipeline has something to tell" },
     { "id": "gave-up", "label": "A build was given up on" },
-    { "id": "switchover", "label": "The switch from the old pipeline was asked, moved on or ended" }
+    { "id": "switchover", "label": "The switch from the old pipeline was asked, moved on or ended" },
+    { "id": "proof", "label": "The proof build was asked, moved on or ended" }
   ],
   "builtWith": { "model": "claude-fable-5-2", "builtAt": "2026-12-26" }
 }

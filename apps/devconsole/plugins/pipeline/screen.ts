@@ -8,6 +8,7 @@
  *            here, the old pipeline still on, the VPS not making passes, the pipeline paused
  *   facts    the switch, who drives, the last pass, the rules a build reads, the step slots
  *   section  the switch from the old pipeline and back (`switchover.ts`): who is in charge, the one press, its steps
+ *   section  the proof (`proof.ts`): whether the port is proven, the proof build's checks, the button to run one
  *   grid     what needs a look: builds that are stuck, fixing themselves, waiting for an account, or waiting for
  *            Brett in the sandbox. Each row says what the pipeline is doing about it; a stuck one can be given up on
  *   grid     what the last pass did, line by line (the live line, then the test lane)
@@ -19,6 +20,7 @@
 import type { PluginContext } from '../../../../framework/core/amberx-plugin-contract';
 import { ARM_MS, BS, PLUGIN, STATE_LABELS, ago, type Rec, type Status } from './shared';
 import { OPEN_STATES, sectionOf, type Held, type Sides } from './switchover';
+import { OPEN_STATES as PROOF_OPEN, sectionOf as proofSection, type Held as ProofHeld } from './proof';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const PAGE_ADDRESS = `view:amberx-desktop/panel:${PLUGIN}`;
@@ -72,7 +74,7 @@ function notes(st: Status): Rec[] {
   return out;
 }
 
-export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: Status, over?: { held: Held; sides: Sides }): Rec {
+export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: Status, over?: { held: Held; sides: Sides; proof?: ProofHeld }): Rec {
   const engine = ctx.engines.get('page');
   const narrow = engine.pageNarrow(Number(args.width));
   const at = Date.now();
@@ -132,13 +134,14 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
 
   return {
     $axf: engine.PAGE_CONTRACT, kind: engine.PAGE_KIND, screen: PLUGIN, title: 'Pipeline', address: PAGE_ADDRESS, asset: PAGE_ASSET, narrow,
-    refresh: st.on || (over?.held.run && OPEN_STATES.includes(over.held.run.state)) ? REFRESH_ON : REFRESH_OFF,
+    refresh: st.on || (over?.held.run && OPEN_STATES.includes(over.held.run.state)) || (over?.proof?.run && PROOF_OPEN.includes(over.proof.run.state)) ? REFRESH_ON : REFRESH_OFF,
     blocks: [
       { kind: 'head', id: 'head', title: 'Pipeline', eyebrow: STATE_LABELS[st.state] ?? st.label, text: cut(headline, 400),
         actions: [sw, { id: 'settings', label: 'Settings', command: `${PLUGIN}.settings`, icon: 'settings', hint: 'The pipeline\'s settings' }, act('help', 'Help', 'help', {}, { say: true, tone: 'quiet', hint: 'What the pipeline is and how to drive it' })] },
       ...notes(st),
       { kind: 'facts', id: 'facts', items: facts },
       ...(over ? [sectionOf(over.held, over.sides, narrow, at)] : []),
+      ...(over?.proof ? [proofSection(over.proof, over.sides, narrow, at)] : []),
       { kind: 'section', id: 'looks', title: 'What needs a look', ...(rows.length ? { badge: rows.length } : {}), blocks: [lookGrid] },
       { kind: 'section', id: 'did', title: 'What the last pass did', blocks: [didGrid] },
       { kind: 'section', id: 'alerts', title: 'What the pipeline has to tell', ...(st.alerts.length ? { badge: st.alerts.length } : {}),
