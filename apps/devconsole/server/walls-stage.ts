@@ -16,7 +16,7 @@
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -106,8 +106,10 @@ export async function stage(o: { log?: (line: string) => void; keep?: boolean; /
     mkdirSync(filesRoot);
     const filesSecret = randomBytes(24).toString('hex');
     const filesPort = await freePort();
-    const logFile = join(tmp, 'stage.log');
-    const take = (d: Buffer) => appendFileSync(logFile, d);
+    // what the processes say is kept here, in memory (the last 400 lines): the stage writes no log
+    const said: string[] = [];
+    const take = (d: Buffer) => { said.push(...String(d).split('\n').filter(Boolean)); if (said.length > 400) said.splice(0, said.length - 400); };
+    const lastSaid = (n: number) => said.slice(-n);
     const procs: ChildProcess[] = [];
     const kill = async (p: ChildProcess | null) => {
       if (!p || p.exitCode !== null) return;
@@ -126,7 +128,7 @@ export async function stage(o: { log?: (line: string) => void; keep?: boolean; /
     const filesUrl = `http://127.0.0.1:${filesPort}`;
     for (let i = 0; ; i++) {
       try { await fetch(`${filesUrl}/`, { signal: AbortSignal.timeout(2000) }); break; } catch { /* not up yet */ }
-      if (filesProc.exitCode !== null) throw new Error(`the file service ended at its start: ${readFileSync(logFile, 'utf8').trim().split('\n').slice(-4).join(' | ')}`);
+      if (filesProc.exitCode !== null) throw new Error(`the file service ended at its start: ${lastSaid(4).join(' | ')}`);
       if (i > 240) throw new Error('the file service did not answer in two minutes');
       await sleep(500);
     }
@@ -165,7 +167,7 @@ export async function stage(o: { log?: (line: string) => void; keep?: boolean; /
       consoleProc = start('apps/devconsole/server/main.ts', consoleEnv);
       for (let i = 0; ; i++) {
         try { const h = await ask(null, 'GET', '/api/health'); if (h.data.ok === true && h.data.database === 'ready') return; } catch { /* not up yet */ }
-        if (consoleProc.exitCode !== null) throw new Error(`the console ended at its start: ${readFileSync(logFile, 'utf8').trim().split('\n').slice(-6).join(' | ')}`);
+        if (consoleProc.exitCode !== null) throw new Error(`the console ended at its start: ${lastSaid(6).join(' | ')}`);
         if (i > 360) throw new Error('the console did not answer in three minutes');
         await sleep(500);
       }
@@ -185,7 +187,7 @@ export async function stage(o: { log?: (line: string) => void; keep?: boolean; /
       say: (who, text) => ask(who, 'POST', '/api/shell/voice', { text }),
       rows: async (text, params = []) => (await admin.query(text, params)).rows,
       restart: async () => { await kill(consoleProc); await up(); },
-      consoleLog: () => { try { return readFileSync(logFile, 'utf8').trim().split('\n').slice(-30).join('\n'); } catch { return ''; } },
+      consoleLog: () => lastSaid(30).join('\n'),
       close,
     };
   } catch (e) { await close(); throw e; }
