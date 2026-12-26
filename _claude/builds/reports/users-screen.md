@@ -118,7 +118,13 @@ before. `FilesSettings` gained two fields; a user had no limit before and has 2 
   phone-connect 96, rules 240, sandbox 78, no-disk-writes 145, amberx-e2e 59, settings-check 27: all pass.
 - `node framework/cli/framework-rules.mjs check`: 24 of 25; rule 8's finding is only in gitignored local
   `apps/*/_claude/shared/` copies (not tracked, not in CI), as in the step before.
-- `node framework/cli/ci-scope.mjs tests --run` and `bash deploy/dryrun/devconsole.sh`: see the step's final message.
+- `bash deploy/dryrun/devconsole.sh`: passed (37 checks).
+- `node framework/cli/ci-scope.mjs tests --run` on the build VPS: 272 of 331 passed. Every new-console and
+  framework-core entry passed. The 59 that failed are this machine, not the change: 19 need Node 22 to run a
+  `test.mts` (the host has Node 20), 26 call `python` (only `python3` is installed), 8 spec checks miss `jsdom` /
+  `react` in this checkout's `node_modules`, 2 are `pip` refusing a system install, 1 a Docker name already taken,
+  1 a `/tmp/sweep` folder left by another run, 1 the old console's token-control test reading the live store's
+  grants, and 1 the untracked local copies named above. CI on GitHub is the judge for those.
 
 ## Screens (real browser, the real host and page)
 
