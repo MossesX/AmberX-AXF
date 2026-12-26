@@ -69,3 +69,18 @@ whether owners and the history show, and how often the list is read again.
 npx -y tsx apps/devconsole/plugins/users/users.test.ts
 PLAYWRIGHT_PKG=<…/package.json> npx -y tsx apps/devconsole/plugins/users/users.test.ts shots /tmp/users-shots
 ```
+
+## For the next build of a plugin here
+
+- `server/host.test.ts` loads `main.mjs` in a stand-in page: page code that throws at the top (reading
+  `window.location` there) makes that test end with no output at all instead of failing. No "✓ amberx-host@1" line
+  means it did not finish.
+- `server/accounts.test.ts` pins how the host hands a request on (its source text) and that the only thing read from
+  a query is the owner's pass to look at a desktop. Change the host on purpose, and those two checks with it.
+- `desktop.css` takes look tokens only (the host test refuses any literal, `rem` included). The 44 px floor for a
+  finger is in `framework/ui/axf.css`.
+- A command with an `effect` becomes a tool of axHub's door; `read` runs with no approval, so anything that hands out
+  a person's data is `host`. After adding commands: `cd apps/devconsole && npx -y tsx server/hub-service.test.ts write`.
+- The sandbox shares the live axHub: whatever a plugin does to the hub must only read there.
+- A page that re-reads itself (`refresh`) restarts a dialog's opening; leave `refresh` out while a dialog is open.
+- The icon packs have twelve glyphs; a name they lack draws the default.
