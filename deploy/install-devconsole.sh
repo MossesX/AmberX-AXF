@@ -28,6 +28,12 @@
 #      by the console's update script; this never pulls)
 #      and /etc/cron.d/devconsole-land: every 5 minutes, the landing tick (deploy/devconsole-land.mjs --tick), which
 #      turns a landing asked in the selection matrix into a pull request and never merges anything itself
+#      and /etc/cron.d/devconsole-pipeline: every 2 minutes, one pass of the pipeline's driver on this host
+#      (apps/devconsole/plugins/pipeline/drive.py pass: git worktrees, gh and the headless Claude runs are the
+#      host's, the container has none). The driver does nothing until the Pipeline plugin is switched on in the
+#      console, and nothing while Build Studio's driver is off there or the old pipeline is still on: only one
+#      pipeline ever runs. It asks the console inside its own container (docker exec), so the wall secret never
+#      leaves it. The line removes its own file once the plugin folder is gone. The sandbox never gets it.
 #   7. runs the file service beside it (amberx-files@1, container `$NAME-files`, services/amberx-files/Dockerfile):
 #      the bytes of every app's and plugin's photos, videos and files, on a folder of this server mounted into that
 #      container only ($FILES_DIR, /var/lib/$NAME-files). It is on the internal `axf-data` network with no published
@@ -59,7 +65,7 @@
 # only reads DNS: it reports where $DOMAIN points and never changes a record.
 #
 # Roll back:
-#   docker rm -f devconsole devconsole-files; rm -f /etc/cron.d/devconsole /etc/cron.d/devconsole-land /etc/cron.d/devconsole-files
+#   docker rm -f devconsole devconsole-files; rm -f /etc/cron.d/devconsole /etc/cron.d/devconsole-land /etc/cron.d/devconsole-files /etc/cron.d/devconsole-pipeline
 #   ($STATE_DIR, the `amberx` database and the files in /var/lib/devconsole-files are kept)
 set -euo pipefail
 
@@ -92,6 +98,8 @@ FILES_ENV="$STATE_DIR/files-env"
 SANDBOX=0; [ "${AMBERX_SANDBOX:-}" != 1 ] || SANDBOX=1
 CRON="${DEVCONSOLE_CRON:-on}"
 LAND_LOG="${DEVCONSOLE_LAND_LOG:-/var/log/devconsole-land.log}"
+PIPE_LOG="${DEVCONSOLE_PIPELINE_LOG:-/var/log/devconsole-pipeline.log}"
+PIPE_DRIVE="$DIR/apps/devconsole/plugins/pipeline/drive.py"   # the pipeline's driver: runs on this host, never in the container
 WALL_HUB="${AXF_WALL_HUB:-https://axhub.amberxai.com}"
 CONSOLE_WSEC="$DIR/.axf-console/wall-secret"                # the hub's wall secret as the old console keeps it: read only
 DEPLOY_LOG="${AXF_DEPLOY_LOG:-$DIR/.axf-console/deploys/log.jsonl}"
@@ -325,6 +333,21 @@ if [ -d "$CRON_DIR" ] && [ "$CRON" != off ]; then
   if LAND_NODE="$(command -v node 2>/dev/null)" && [ -f "$DIR/deploy/devconsole-land.mjs" ]; then
     printf '%s\n' "*/5 * * * * root flock -n /run/$NAME-land.lock $LAND_NODE $DIR/deploy/devconsole-land.mjs --tick >> $LAND_LOG 2>&1" > "$CRON_DIR/$NAME-land"
     chmod 644 "$CRON_DIR/$NAME-land"
+  fi
+  # The pipeline's driver (the Pipeline plugin's host part): one pass every two minutes. Never for the sandbox (a
+  # sandbox builds nothing), and it does nothing until the plugin is switched on in the console. One pass at a time
+  # and never beside the old pipeline's: the driver takes the old pipeline's own lock file itself.
+  if [ "$SANDBOX" != 1 ] && [ -f "$PIPE_DRIVE" ] && command -v python3 >/dev/null 2>&1; then
+    {
+      echo "# The Dev Console's pipeline driver (apps/devconsole/plugins/pipeline). Removes itself when the plugin is gone."
+      echo "SHELL=/bin/sh"
+      echo "PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+      echo "HOME=/root"
+      echo "*/2 * * * * root if [ -f $PIPE_DRIVE ]; then AXF_DEVCONSOLE_CONTAINER=$NAME AXF_DEVCONSOLE_DOMAIN=$DOMAIN timeout 900 python3 $PIPE_DRIVE pass >> $PIPE_LOG 2>&1; else rm -f $CRON_DIR/$NAME-pipeline; fi"
+    } > "$CRON_DIR/$NAME-pipeline"
+    chmod 644 "$CRON_DIR/$NAME-pipeline"
+  else
+    rm -f "$CRON_DIR/$NAME-pipeline"
   fi
 fi
 # The nightly backup of the file store: the records and the files together (deploy/amberx-files-backup.sh). The

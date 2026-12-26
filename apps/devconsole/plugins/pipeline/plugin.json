@@ -1,0 +1,41 @@
+{
+  "$axf": "amberx-plugin@1",
+  "id": "pipeline",
+  "label": "Pipeline",
+  "version": "1.0.0",
+  "description": "The pipeline that runs Build Studio's builds from the new console: it takes queued builds, runs their steps, opens the PR, watches CI, fixes what goes red and lands what Brett approved in the sandbox. It is off until it is switched on, and only one pipeline ever runs.",
+  "icon": "star",
+  "commands": [
+    { "id": "screen", "label": "The Pipeline page", "phrases": ["pipeline page", "draw the pipeline page"], "group": "Pipeline" },
+    { "id": "open", "label": "Show the pipeline", "phrases": ["pipeline", "open the pipeline", "show the pipeline"], "group": "Pipeline" },
+    { "id": "status", "label": "How is the pipeline", "phrases": ["how is the pipeline", "what is the pipeline doing", "pipeline state"], "group": "Pipeline" },
+    { "id": "on", "label": "Switch the pipeline on", "phrases": ["switch the pipeline on", "turn the pipeline on", "start the pipeline"], "group": "Switch" },
+    { "id": "off", "label": "Switch the pipeline off", "phrases": ["switch the pipeline off", "turn the pipeline off", "stop the pipeline"], "group": "Switch" },
+    { "id": "switch", "label": "Is the pipeline on", "phrases": ["is the pipeline on", "is the pipeline switched on"], "group": "Switch" },
+    { "id": "give-up", "label": "Give up on a build", "phrases": ["give up on *", "pipeline give up on *"], "group": "Builds" },
+    { "id": "alerts", "label": "What the pipeline has to tell", "phrases": ["pipeline alerts", "what is the pipeline stuck on", "what does the pipeline need"], "group": "Alerts" },
+    { "id": "alerts.clear", "label": "Clear the pipeline's alerts", "phrases": ["clear the pipeline alerts", "clear the pipeline's alerts"], "group": "Alerts" },
+    { "id": "help", "label": "What the pipeline is", "phrases": ["pipeline help", "what is the pipeline", "how does the pipeline work"], "group": "Pipeline" },
+    { "id": "pass", "label": "Record what a pass did", "phrases": ["record a pipeline pass"], "group": "Host" },
+    { "id": "alert", "label": "Keep a pipeline alert", "phrases": ["keep a pipeline alert"], "group": "Host" },
+    { "id": "alert.resolve", "label": "Close pipeline alerts that are over", "phrases": ["close the pipeline alerts that are over"], "group": "Host" }
+  ],
+  "settings": [
+    { "key": "stuckAlertMinutes", "label": "Tell me when a build is stuck for", "type": "number", "default": 15, "min": 1, "max": 240, "unit": "minutes", "level": "basic", "section": "Alerts", "hint": "A build that cannot move shows on the Pipeline's page at once. After this long it is told once more, loudly." },
+    { "key": "testLane", "label": "Run the test lane", "type": "boolean", "default": true, "level": "developer", "section": "Lanes", "hint": "Test builds run beside the live line, in their own queue and slot. Off: only live builds run." },
+    { "key": "hangMinutes", "label": "Stop a run that has written nothing for", "type": "number", "default": 15, "min": 5, "max": 240, "unit": "minutes", "level": "developer", "section": "Runs", "hint": "A run that is silent this long is stopped and started again like a crashed one. It is never stopped just for running long." },
+    { "key": "throttle", "label": "Slow the runs when the VPS is under heavy load", "type": "boolean", "default": true, "level": "administrator", "section": "Runs", "hint": "Every run is slowed evenly so the console and the apps come first. Nothing is stopped." }
+  ],
+  "tables": [
+    { "id": "state", "label": "The pipeline's switch" },
+    { "id": "passes", "label": "What the last pass did" },
+    { "id": "alerts", "label": "What the pipeline has to tell" }
+  ],
+  "events": [
+    { "id": "switched", "label": "The pipeline was switched on or off" },
+    { "id": "pass", "label": "The pipeline made a pass" },
+    { "id": "alert", "label": "The pipeline has something to tell" },
+    { "id": "gave-up", "label": "A build was given up on" }
+  ],
+  "builtWith": { "model": "claude-fable-5-2", "builtAt": "2026-12-26" }
+}
