@@ -196,6 +196,12 @@ export interface AmberxShell {
   desktop(): Promise<DesktopModel>;
   /** the open windows and the dock (pinned and open apps), as a port draws them */
   workspace(): Promise<WorkspaceModel>;
+  /**
+   * Let go of this shell: every app and plugin is stopped and every listener dropped, and nothing saved is touched (not
+   * an uninstall). A host that keeps one shell per signed-in account (amberx-users@1) lets go of an idle one this way;
+   * the next request makes it again from what is saved. Only the host holds the shell.
+   */
+  dispose(): void;
 }
 
 /* ================================================================== helpers */
@@ -687,5 +693,10 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     desktop: async () => (auth && !(await auth.check()).signedIn ? desktopModel([], emptyArrangement()) : desktopModel(installed(), await arrangement())),
     // and no window or dock either
     workspace: async () => (auth && !(await auth.check()).signedIn ? workspaceModel([], [], []) : workspace()),
+    dispose: () => {
+      for (const a of [...apps.values()].reverse()) { try { a.stop?.(); } catch { /* its own trouble */ } }
+      listeners.clear();
+      afterRun.clear();
+    },
   });
 }

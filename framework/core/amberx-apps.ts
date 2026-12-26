@@ -43,7 +43,16 @@ export const APP_MANIFEST = 'app.manifest.json';
 /** Where the shell keeps the list of installed apps, relative to its part of the store. */
 export const APPS_DOC = 'apps.json';
 /** Every key a manifest may hold. Anything else is refused. */
-export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications', 'settings', 'noSettings'] as const);
+export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications', 'settings', 'noSettings', 'audience'] as const);
+/**
+ * Who an app is for (amberx-users@1). `owner`, the default: Brett's own tools (the Dev Console and everything like it),
+ * never offered to a user, and refused to one by command and by address. `everyone`: an app any signed-in account may
+ * have on its own desktop.
+ */
+export const APP_AUDIENCES = Object.freeze(['owner', 'everyone'] as const);
+export type AppAudience = (typeof APP_AUDIENCES)[number];
+/** Whether a user may have this app: only one that says it is for everyone. */
+export const openToUsers = (m: unknown): boolean => !!m && typeof m === 'object' && (m as { audience?: unknown }).audience === 'everyone';
 /** The local ids of the commands every installed app gets (registered as `<app id>.<id>`). */
 export const APP_COMMANDS = Object.freeze({ open: 'open', close: 'close', menu: 'menu', nav: 'nav', uninstall: 'uninstall' } as const);
 /** The shell's own commands for apps (registered as `amberx.<id>`). */
@@ -94,6 +103,8 @@ export interface AppManifest {
   settings?: ListedSetting[];
   /** one plain sentence saying why it lists no settings of its own (it has `settings` or this) */
   noSettings?: string;
+  /** who it is for (APP_AUDIENCES); none = the owner's */
+  audience?: AppAudience;
 }
 
 /** What is wrong with an app manifest (empty = it may be installed). Pure. */
@@ -115,6 +126,7 @@ export function appManifestProblems(raw: unknown): string[] {
     if (new Set(raw.plugins).size !== raw.plugins.length) out.push('plugins names a plugin twice');
     if (typeof raw.id === 'string' && raw.plugins.includes(raw.id)) out.push('an app is not its own plugin');
   }
+  if (raw.audience !== undefined && !(APP_AUDIENCES as readonly unknown[]).includes(raw.audience)) out.push(`audience is ${APP_AUDIENCES.map((a) => `"${a}"`).join(' or ')}`);
   out.push(...notificationTypeProblems(raw.notifications));
   // its settings list (settings-list@1); that it has one, or says why not, is CI's to hold it to (settings-check@1)
   if (raw.settings !== undefined || raw.noSettings !== undefined) out.push(...settingsListProblems(raw, { strict: false }));
@@ -127,6 +139,7 @@ const clean = (m: AppManifest): AppManifest => ({
   ...(m.build ? { build: m.build } : {}), ...(m.description ? { description: m.description } : {}), plugins: [...m.plugins],
   ...(m.notifications?.length ? { notifications: notificationTypesOf(m.notifications).map((t) => ({ id: t.id, label: t.label, ...(t.hint ? { hint: t.hint } : {}), ...(t.default ? {} : { default: false }) })) } : {}),
   ...(m.settings?.length ? { settings: settingsListOf(m).settings } : {}), ...(m.noSettings ? { noSettings: m.noSettings.trim() } : {}),
+  ...(m.audience === 'everyone' ? { audience: 'everyone' as const } : m.audience === 'owner' ? { audience: 'owner' as const } : {}),
 });
 
 /* ================================================================== nav and app menu */
@@ -284,7 +297,18 @@ export interface AppRegistry {
 
 interface Registered { manifest: AppManifest; missing: RegisteredApp['missing'] }
 
-export function createAppRegistry(o: { shell: AmberxShell; catalog?: readonly unknown[]; loader?: PluginLoader | null; store?: ShellStoreSource }): AppRegistry {
+export function createAppRegistry(o: {
+  shell: AmberxShell;
+  /** the manifests that may be installed; a function is asked every time (a user's list changes when Brett shares an app) */
+  catalog?: readonly unknown[] | (() => readonly unknown[]);
+  loader?: PluginLoader | null; store?: ShellStoreSource;
+  /**
+   * what a first start installs (nothing saved yet): the ids of manifests in the catalog, asked at that moment. None =
+   * every manifest of the catalog, as the owner's desktop has always started. A user's desktop starts with the short
+   * starter set Brett chose (amberx-users@1).
+   */
+  starter?: () => readonly string[];
+}): AppRegistry {
   const { shell } = o;
   const loader = o.loader ?? null;
   const { cleanPhrase } = shell.engines.get('console-control-voice');
@@ -293,9 +317,18 @@ export function createAppRegistry(o: { shell: AmberxShell; catalog?: readonly un
   const leaving = new Set<string>();
   let saving: Promise<void> = Promise.resolve();
 
-  // the host's manifests, checked once: one that is wrong is never offered
-  const catalog = new Map<string, AppManifest>();
-  for (const raw of o.catalog ?? []) if (!appManifestProblems(raw).length && !catalog.has((raw as AppManifest).id)) catalog.set((raw as AppManifest).id, clean(raw as AppManifest));
+  // the host's manifests, checked once per list: one that is wrong is never offered
+  let seenList: readonly unknown[] | null = null;
+  let checked = new Map<string, AppManifest>();
+  const catalogNow = (): Map<string, AppManifest> => {
+    let list: readonly unknown[] = [];
+    try { list = typeof o.catalog === 'function' ? o.catalog() : o.catalog ?? []; } catch { list = []; }
+    if (list === seenList) return checked;
+    const next = new Map<string, AppManifest>();
+    for (const raw of Array.isArray(list) ? list : []) if (!appManifestProblems(raw).length && !next.has((raw as AppManifest).id)) next.set((raw as AppManifest).id, clean(raw as AppManifest));
+    seenList = list; checked = next;
+    return next;
+  };
 
   /* ---------------- the saved list: the shell's part of the store on axHub ---------------- */
 
@@ -474,8 +507,12 @@ export function createAppRegistry(o: { shell: AmberxShell; catalog?: readonly un
     let list: AppManifest[] | null;
     try { list = await savedList(); } catch (e) { return shellFailure('failed', `the list of installed apps could not be read: ${said(e)}`); }
     const first = list === null;
+    const catalog = catalogNow();
+    let starter: readonly string[] | null = null;
+    if (first && o.starter) { try { starter = o.starter(); } catch { starter = []; } }
+    const firstList = starter ? starter.flatMap((id) => (catalog.has(id) ? [catalog.get(id)!] : [])) : [...catalog.values()];
     // a manifest the host ships is newer than the copy that was saved with the app
-    const wanted = (list ?? [...catalog.values()]).map((m) => catalog.get(m.id) ?? m);
+    const wanted = (list ?? firstList).map((m) => catalog.get(m.id) ?? m);
     const done: string[] = [];
     const refused: Array<{ app: string; code: string; message: string }> = [];
     for (const m of wanted) {
@@ -505,7 +542,7 @@ export function createAppRegistry(o: { shell: AmberxShell; catalog?: readonly un
 
   /* ---------------- the shell's own commands for apps ---------------- */
 
-  const available = (): AppManifest[] => [...catalog.values()].filter((m) => !registered.has(m.id) && !shell.apps().some((a) => a.id === m.id)).sort((a, b) => a.name.localeCompare(b.name));
+  const available = (): AppManifest[] => [...catalogNow().values()].filter((m) => !registered.has(m.id) && !shell.apps().some((a) => a.id === m.id)).sort((a, b) => a.name.localeCompare(b.name));
   const extended = shell.extend([
     {
       id: REGISTRY_COMMANDS.install, label: 'Install an app', group: 'Apps', address: `${DESKTOP_ADDRESS}/function:app-install`,
@@ -513,7 +550,7 @@ export function createAppRegistry(o: { shell: AmberxShell; catalog?: readonly un
       run: async (args) => {
         // a manifest handed over, or the name of one the host ships
         const asked = args.manifest ?? findApp(available().map((m) => ({ id: m.id, label: m.name })), args.app ?? args.words)?.id;
-        const manifest = typeof asked === 'string' ? catalog.get(asked) : asked;
+        const manifest = typeof asked === 'string' ? catalogNow().get(asked) : asked;
         if (!manifest) throw new ShellError('not_available', `no app called "${String(args.app ?? args.words ?? '')}" can be installed here`);
         const r = await install(manifest);
         if (!r.ok) throw new ShellError(r.code, r.message);

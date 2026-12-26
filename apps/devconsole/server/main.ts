@@ -5,7 +5,9 @@
  *                         still runs; anything that would save answers `not_available`.
  *   AMBERX_WALL_SECRET, AMBERX_TRUST_WALL=1   axHub's sign-in wall (see host.ts). Without them nobody is let in.
  *                         Who is signed in is the hub's word on every request (amberx-accounts@1): a hub admin is the
- *                         owner, every other hub account a user, who gets only the "not ready" page for now.
+ *                         owner, every other hub account a user. While Brett keeps AmberX closed to users (the
+ *                         default) a user gets only the "not ready" page; once it is open each one gets a desktop of
+ *                         their own (amberx-users@1) with none of his tools in it.
  *   PORT (7310), AMBERX_SHA (the commit the image was started from; shown by /api/health)
  *   AMBERX_FILES_URL, AMBERX_FILES_SECRET   the file service on the internal network and the secret shared with it
  *                         (amberx-files@1). Without them the shell runs with no file store: files answer `not_available`.
@@ -24,6 +26,8 @@ import { gzip } from 'node:zlib';
 import { CONSOLE_PERSON, accountsCommands, createAccounts, roleOf, userIdOf, type Person } from '../../../framework/core/amberx-accounts';
 import { createAmberxDb, type AmberxSql } from '../../../framework/core/amberx-db';
 import { createAppRegistry } from '../../../framework/core/amberx-apps';
+import { usersSection } from '../../../framework/core/amberx-users';
+import { createUserHost } from './user-desks';
 import { createAppEdit } from '../../../framework/core/amberx-edit';
 import { createEditLand, landedLive, type EditLanding } from '../../../framework/core/amberx-edit-land';
 import { createAppSettings } from '../../../framework/core/amberx-settings';
@@ -162,8 +166,16 @@ async function main() {
   // settings-page@1): its own sections, search, reset, Opens in for a plugin with a screen, and one Settings place
   // that lists them all. The pages are made on top of the default interface, so they are handed to it late.
   let pages: SettingsPages | null = null;
+  // Who may use AmberX besides Brett (amberx-users@1): one row of the console's own, read as the console.
+  const people = createUserHost({ db, files: () => fileStore, apps: files.apps, plugins: files.plugins, assets: files.assets, build: () => info.sha, accounts, as: (person, run) => asking.run(person, run) });
+  const usersPolicy = people.policy;
+  try { await usersPolicy.get(); } catch { /* read again on every request */ }
   const defaults = createAppSettings({ shell, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha,
-    sections: async (app, shown) => [...(pages ? await pages.sections(app, shown) : []), ...(filesUi ? [await filesUi.section(app, shown)] : [])],
+    sections: async (app, shown) => [
+      ...(pages ? await pages.sections(app, shown) : []), ...(filesUi ? [await filesUi.section(app, shown)] : []),
+      // the Dev Console is Brett's: its settings hold who else may use AmberX and what they start with
+      ...(app.id === 'devconsole' ? [await usersSection({ app, policy: usersPolicy, catalog: () => files.apps, shown })] : []),
+    ],
     listed: { changed: async (id) => (pages ? pages.listed.changed(id) : false), reset: async (id) => { await pages?.listed.reset(id); } },
   });
   const apps = createAppRegistry({ shell, catalog: files.apps, loader });
@@ -223,7 +235,12 @@ async function main() {
   log((env(HOST_ENV.mcpToken) ?? '').trim()
     ? `axHub service "${HUB_SERVICE}": ${mcp.tools().length} tools offered (${offeredOwners(shell).join(', ') || 'no plugin offers itself'})`
     : 'no axHub token for the MCP door: this console is not offered to axHub as a service');
-  const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets, mcp, accounts, as: (person, run) => asking.run(person, run) });
+  // Every user's own desktop (amberx-users@1): a shell of their own with the apps a user may have and nothing of
+  // Brett's, made on their first request and let go of when idle (`user-desks.ts`); Brett's say over it is commands
+  // of the console's own shell, in no user's.
+  const peopled = shell.extend(people.commands);
+  if (!peopled.ok) log(`the users' commands could not be added: ${peopled.message}`);
+  const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets, mcp, accounts, users: people.users, as: (person, run) => asking.run(person, run) });
 
   const server = createServer((req, res) => {
     // a file's bytes never go through the shell: straight to the file service and back, as streams

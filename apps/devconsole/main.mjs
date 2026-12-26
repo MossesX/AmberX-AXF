@@ -744,8 +744,9 @@ function drawIcons(view, commands) {
   const install = commands.get('amberx.app.install');
   const offers = view.available ?? [];
   if (!tiles.length && !offers.length) {
-    const said = hidden.length ? 'Every app is hidden from the desktop.' : 'No apps are installed yet. Apps and plugins show up here when they plug into the shell.';
-    return [el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, said))))];
+    // a user's own desktop (amberx-users@1) says what is theirs and where apps come from, in the host's words
+    const said = hidden.length ? 'Every app is hidden from the desktop.' : view.desk?.empty || 'No apps are installed yet. Apps and plugins show up here when they plug into the shell.';
+    return [el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', { role: 'status', 'data-axf-target': 'view:amberx-desktop/part:empty' }, said))))];
   }
   // one even grid: the installed apps, then the ones on offer (each list lays its tiles straight into the grid)
   const apps = el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps' });
