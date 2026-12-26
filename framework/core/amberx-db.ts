@@ -301,14 +301,18 @@ END $fn$;
 
 CREATE OR REPLACE FUNCTION amberx_admin.make_users(p_schema text, p_table text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $fn$
-DECLARE rel oid := to_regclass(format('%I.%I', p_schema, p_table)); att smallint; i record;
+DECLARE rel oid := to_regclass(format('%I.%I', p_schema, p_table)); att smallint; i record; pol text;
+  rule text := '(user_id = current_setting(''amberx.user_id''::text, true))';
 BEGIN
   IF rel IS NULL THEN RETURN; END IF;
+  -- every step is taken only when it is missing: on a database that is already walled this changes and locks nothing
   IF NOT EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = rel AND a.attname = 'user_id' AND NOT a.attisdropped) THEN
     EXECUTE format('ALTER TABLE %I.%I ADD COLUMN user_id TEXT', p_schema, p_table);
     EXECUTE format('UPDATE %I.%I SET user_id = ''console''', p_schema, p_table);
   END IF;
-  EXECUTE format('ALTER TABLE %I.%I ALTER COLUMN user_id SET DEFAULT current_setting(''amberx.user_id'', true), ALTER COLUMN user_id SET NOT NULL', p_schema, p_table);
+  IF NOT EXISTS (SELECT FROM pg_attribute a WHERE a.attrelid = rel AND a.attname = 'user_id' AND NOT a.attisdropped AND a.attnotnull AND a.atthasdef) THEN
+    EXECUTE format('ALTER TABLE %I.%I ALTER COLUMN user_id SET DEFAULT current_setting(''amberx.user_id'', true), ALTER COLUMN user_id SET NOT NULL', p_schema, p_table);
+  END IF;
   IF NOT EXISTS (SELECT FROM pg_constraint c WHERE c.conrelid = rel AND c.conname = 'amberx_user_id') THEN
     EXECUTE format('ALTER TABLE %I.%I ADD CONSTRAINT amberx_user_id CHECK (user_id ~ ''^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$'')', p_schema, p_table);
   END IF;
@@ -329,11 +333,23 @@ BEGIN
   IF NOT EXISTS (SELECT FROM pg_index x WHERE x.indrelid = rel AND x.indkey[0] = att) THEN
     EXECUTE format('CREATE INDEX %I ON %I.%I (user_id)', left(p_table, 50) || '_user_id_idx', p_schema, p_table);
   END IF;
-  EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY', p_schema, p_table);
-  EXECUTE format('DROP POLICY IF EXISTS amberx_user ON %I.%I', p_schema, p_table);
-  EXECUTE format('CREATE POLICY amberx_user ON %I.%I USING (user_id = current_setting(''amberx.user_id'', true)) WITH CHECK (user_id = current_setting(''amberx.user_id'', true))', p_schema, p_table);
-  EXECUTE format('DROP POLICY IF EXISTS amberx_installer ON %I.%I', p_schema, p_table);
-  EXECUTE format('CREATE POLICY amberx_installer ON %I.%I TO amberx_installer USING (true) WITH CHECK (true)', p_schema, p_table);
+  IF NOT EXISTS (SELECT FROM pg_class c WHERE c.oid = rel AND c.relrowsecurity AND c.relforcerowsecurity) THEN
+    EXECUTE format('ALTER TABLE %I.%I ENABLE ROW LEVEL SECURITY, FORCE ROW LEVEL SECURITY', p_schema, p_table);
+  END IF;
+  -- the one rule, exactly: a rule that was changed is made again, and any other rule on the table goes
+  FOR pol IN SELECT p.polname FROM pg_policy p WHERE p.polrelid = rel AND p.polname NOT IN ('amberx_user', 'amberx_installer') LOOP
+    EXECUTE format('DROP POLICY %I ON %I.%I', pol, p_schema, p_table);
+  END LOOP;
+  IF NOT EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = rel AND p.polname = 'amberx_user' AND p.polcmd = '*' AND p.polpermissive AND p.polroles = '{0}'::oid[]
+      AND pg_get_expr(p.polqual, rel) = rule AND pg_get_expr(p.polwithcheck, rel) = rule) THEN
+    EXECUTE format('DROP POLICY IF EXISTS amberx_user ON %I.%I', p_schema, p_table);
+    EXECUTE format('CREATE POLICY amberx_user ON %I.%I USING (user_id = current_setting(''amberx.user_id'', true)) WITH CHECK (user_id = current_setting(''amberx.user_id'', true))', p_schema, p_table);
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_policy p WHERE p.polrelid = rel AND p.polname = 'amberx_installer' AND p.polcmd = '*' AND p.polpermissive
+      AND p.polroles = ARRAY[(SELECT r.oid FROM pg_roles r WHERE r.rolname = 'amberx_installer')] AND pg_get_expr(p.polqual, rel) = 'true' AND pg_get_expr(p.polwithcheck, rel) = 'true') THEN
+    EXECUTE format('DROP POLICY IF EXISTS amberx_installer ON %I.%I', p_schema, p_table);
+    EXECUTE format('CREATE POLICY amberx_installer ON %I.%I TO amberx_installer USING (true) WITH CHECK (true)', p_schema, p_table);
+  END IF;
 END $fn$;
 
 CREATE OR REPLACE FUNCTION amberx_admin.make_walls(p_schema text) RETURNS void
@@ -1237,8 +1253,9 @@ export function createAmberxDb(o: {
       const rows = await admin(AMBERX_WALL_SQL.uninstall, [owner, user]);
       things = Number(first(rows, 'things', 0));
       whole = first(rows, 'dropped', false) === true;
-    } finally { known.delete(owner); fast?.delete(owner); }
-    // what the owner offered others goes with its schema; one user's uninstall leaves the owner's offer standing
+    } finally { known.delete(owner); if (whole) fast?.delete(owner); }
+    // what the owner offered others goes with its schema; one user's uninstall leaves the owner's offer standing,
+    // and a schema that stays is still asked the short way
     if (whole) offers.delete(owner);
     // the records are in the backup now: what the owner kept outside Postgres (its files) goes with it when the
     // whole schema went; one user's files in a schema that stays are in its trash

@@ -47,6 +47,10 @@ the same installer step. Nothing was added beside it.
 - **The live database comes through.** The set-up takes a version 3 database to version 4 in its one transaction:
   every row that is there becomes the console's, keys and indexes are rebuilt with the user id first, the rule is
   forced on. Checked row for row, timestamp for timestamp (see Tests).
+- **An install on a database that is already walled changes nothing.** Every step of the set-up is taken only
+  when it is missing, so the running console is not held up while the installer runs it. The one time it does
+  rebuild keys is the move from version 3 (the first install of this): measured at 1.5 s for 22 schemas with a
+  36 MB archive table in one of them (Build Studio's is 34 MB); run again it takes 0.4 s and changes no table.
 - **A host does not start on a table that lost the wall.** `migrate()` asks Postgres (`amberx_admin.unwalled()`)
   whether any table of any schema is missing the user id, has row level security off or not forced, carries a
   second rule, or has an index without the user id. The installer's set-up puts the wall back every time it runs.
@@ -77,11 +81,91 @@ it (it only needs `userIdOf` to answer the admin's account id for those apps).
 
 `apps/devconsole/server/db-users.bench.ts`, before = the layer and set-up as they were (Build 1), after = this.
 
-SPEED_TABLES
+Short version: single reads, lists, settings and saves take the same time before and after, within the spread from
+one run to the next. Inside Postgres a call costs about 10 µs more (it now says who is asking and the rule is
+checked): a read is 25 µs before and 35 µs after, out of a round trip of 270 µs on the server itself and about
+600 µs through the console's Node pool. Starting the host takes about 5 ms longer, once per start, for the question
+"did any table lose the wall".
+
+This VPS was busy with other builds the whole time (load 2.5 to 4), so three measurements are given, quietest first.
+
+**1. pgbench inside the database container** (one connection, extended protocol like the console's driver, 5 s per
+run, before and after taking turns four times; 22 owners with 100 rows each, the console's rows only, which is the
+console as it is today). Average time of one call:
+
+| what | before: a schema and role per owner | after: and every user walled off |
+|---|---|---|
+| read one row | 0.268 ms (0.264–0.322) | 0.294 ms (0.234–0.316) |
+| list the 100 ids of a table | 0.422 ms (0.389–0.509) | 0.430 ms (0.347–0.475) |
+| all settings of one owner | 0.314 ms (0.281–0.394) | 0.306 ms (0.276–0.474) |
+| save one row | 1.189 ms (0.809–1.880) | 1.141 ms (1.056–1.454) |
+
+The ranges overlap in every row. The read is the one place a difference shows (about 0.025 ms).
+
+**2. Inside Postgres, with no network at all** (20,000 calls of the schema's own function in one statement):
+a read is 25 µs before and 35 µs after. With 200 more users in the same tables a read is about 60 µs and all
+settings of one owner 68 µs: that part is the tables holding 201 times the rows (a deeper index), not the rule. The
+plans are what they should be: every lookup is an index scan that starts with the user id, also when the statement
+names no user.
+
+**3. The console's own layer over its pool of five connections** (`db-users.bench.ts`, Node, median of 7 rounds and
+the quietest round of each). The spread between rounds is larger than the differences, in both directions; the
+medians lean 0 to 20 % slower for the after side and the quietest rounds disagree with them in several rows. I
+would not read a per-row number out of this run; it is here so the whole picture is on the page:
+
+```
+22 owners, 100 rows each, only the console's rows (a console as it is today)
+| what | before: a schema and role per owner | after: and every user walled off | change (medians) | change (quietest rounds) |
+|---|---|---|---|---|
+| read | 590 µs (515–892) | 635 µs (565–1336) | +8% | +10% |
+| write | 1211 µs (1105–4765) | 1210 µs (1123–3100) | -0% | +2% |
+| settings | 669 µs (570–1070) | 679 µs (583–1115) | +1% | +2% |
+| list | 792 µs (731–1268) | 962 µs (822–1037) | +21% | +12% |
+| busy | 247 µs (182–425) | 255 µs (213–355) | +3% | +17% |
+| raw | 1181 µs (969–1994) | 1235 µs (1052–1659) | +5% | +9% |
+| start | 45.3 ms (36.7–134.3) | 51.8 ms (42.6–61.6) | +14% | +16% |
+
+(201 users in each of the 22 schemas now: 442200 rows on the after side, filled in 20.4 s; the before side is unchanged)
+
+the same, with 200 more users beside the console in every schema (442200 rows)
+| what | before: a schema and role per owner | after: and every user walled off | change (medians) | change (quietest rounds) |
+|---|---|---|---|---|
+| read | 757 µs (628–1344) | 828 µs (608–1072) | +9% | -3% |
+| write | 1631 µs (1547–3047) | 2239 µs (1812–4331) | +37% | +17% |
+| settings | 892 µs (621–1075) | 903 µs (808–1055) | +1% | +30% |
+| list | 1012 µs (906–1882) | 1186 µs (1036–1261) | +17% | +14% |
+| busy | 288 µs (240–490) | 332 µs (249–561) | +15% | +4% |
+| raw | 1568 µs (1121–2749) | 1845 µs (1583–2404) | +18% | +41% |
+| start | 56.1 ms (36.1–64.2) | 66.6 ms (47.8–192.6) | +19% | +32% |
+
+the same, asked as one of the 200 users instead of the console
+| what | before: a schema and role per owner | after: and every user walled off | change (medians) | change (quietest rounds) |
+|---|---|---|---|---|
+| read | 784 µs (656–931) | 772 µs (681–974) | -2% | +4% |
+| write | 1714 µs (1638–2421) | 1846 µs (1490–5298) | +8% | -9% |
+| settings | 911 µs (601–2133) | 993 µs (779–1629) | +9% | +29% |
+| list | 1055 µs (921–2370) | 1155 µs (972–1743) | +9% | +6% |
+| busy | 312 µs (261–385) | 345 µs (184–497) | +11% | -29% |
+| raw | 1681 µs (1320–2448) | 1841 µs (1331–3140) | +10% | +1% |
+| start | 51.6 ms (43.7–67.8) | 72.8 ms (59.5–116.4) | +41% | +36% |
+
+making a schema with its role and its walls: 170.3 ms each; uninstalling for one user (with the backup): 7.5 ms each; removing the schema: 65.2 ms each
+```
+
+`start` is the host's start-up (new database object, `migrate()`, the desktop, the settings and keys of twenty
+owners). Its extra time is the new start-up question, about 4 ms on a warm connection for 22 schemas; it is asked
+at the same time as the old backups are dropped.
+
+Uninstalling for one user (backup included) takes about 7 ms. Making a schema with its role and its walls takes
+about 0.17 s, once per install.
+
+What would make it measurably faster and was not done, on purpose: telling Postgres who is asking with
+`set_config` instead of `SET LOCAL` saves about 2 µs a call, but needs a right that would let an app's own SQL
+change who is asking in the middle of a statement.
 
 ## Tests
 
-`apps/devconsole/server/db-users.test.ts`, TESTS_USERS checks against a real Postgres 16 (new; CI check `amberx-db-users`):
+`apps/devconsole/server/db-users.test.ts`, 59 checks against a real Postgres 16 (new; CI check `amberx-db-users`):
 
 - every table of every schema has the user id, row level security on and forced, the one rule, and the user id
   first in every key and index (read from Postgres's own catalogs); the login is no superuser and cannot bypass it
@@ -100,7 +184,10 @@ SPEED_TABLES
   removes only the console's; the schema goes only when nothing of anybody is left
 - the admin views show and change the console's rows only
 - a host refuses to start on a table that is not forced, switched off, given a second rule, or given an index
-  without the user id; the set-up run again repairs it and keeps every row
+  without the user id; the set-up run again repairs it and keeps every row: a second rule is removed and a rule
+  that was rewritten to let everybody in (through which a user did see others, in the test) is put back exactly
+- on a database that is already walled the set-up changes no table: it runs to the end while somebody is in the
+  middle of reading every table of a schema, so a normal install does not stop the running console
 - a version 3 database (set up from the real version 3 file, `db-walls.v3.sql`, with rows, settings, documents, a
   file record, a grant, a change-log line and an app's own table with a key and two indexes) comes through with all
   of it unchanged and the console's; a user then keeps the same ids beside it; the set-up is safe to run again
@@ -108,7 +195,51 @@ SPEED_TABLES
 
 Also run:
 
-OTHER_TESTS
+- `apps/devconsole/server/db-walls.test.ts`: 100 checks against the same real Postgres (Build 1's walls, unchanged
+  in what they prove; five calls made by hand in the test now name the user)
+- `apps/devconsole/server/accounts.test.ts`: 92 checks (was 83). New: the real layer wired the way `main.ts` wires
+  it, through the real host: the owner's request reads and saves the console's rows; the same code run as a user
+  finds nothing of the owner's (not the note, not the list, not the accounts); a user's save under the same row id
+  is theirs; nobody asking, or a user with no account id, gets `refused`; uninstalling for the user leaves the
+  owner's note
+- `framework/core/amberx-no-disk-writes.test.ts`: 141 checks (was 134): every table carries the user id first in
+  its key, the set-up forces the rule, nothing bypasses it
+- `framework/core/amberx-files.test.ts`: 135 checks (was 126). New: each user lists only their own files of the
+  same app; another user's file is not there to get, link, read or delete; the housekeeping counts every user's
+  records (no user's bytes are an orphan); the sweep empties each user's trash under that user and touches nobody
+  else's file; uninstalling for one user puts that user's files in their trash and a restore brings them back; the
+  store's own settings are the console's
+- unchanged and green: `host.test.ts` (245), `hub-service.test.ts` (70), `files-store.test.ts` (48),
+  `services/amberx-files/service.test.ts` (30), `amberx-e2e.test.ts`
+  (59), the Build Studio store (126), the rules plugin (240), every other `amberx-*.test.ts` and `rules-*.test.ts`
+- `bash deploy/dryrun/devconsole.sh`: one more case (a checkout from before the wall between users gets the version
+  before back once, and is walled again by this one)
+- `node framework/cli/framework-rules.mjs check`: 25 rule checks passed for the changed files
+- `node framework/cli/ci-scope.mjs tests --run` (everything CI runs when `ci-checks.mjs` changes): 270 of 329
+  passed on this VPS. Of the 59 that did not, 57 are checks of the old console and the Python libraries that
+  cannot run on this box (no `python`, `pip`, `jsdom` or `react` installed here, Node 20 without
+  `--experimental-strip-types`, a container named `axf-pg` already running); none of them reads a file this step
+  changed. The other two were mine and are green now: `amberx-db-users` ran while its test file was being edited,
+  and `amberx-db-walls` failed in the pipeline drill at the end of the installer dry run
+  (`apps/devconsole/plugins/pipeline/test.py`, "the finished run is picked up"). That drill is about timing between
+  stand-in runs and has nothing to do with the database: run by itself twice on the same code it failed once and
+  passed once while the box was busy, and it passed in the full dry run earlier. It was not changed here (it belongs
+  to the pipeline plugin); written down for Brett as a test that can fail on a busy machine
+
+## For whoever works on this next
+
+- The setting is `amberx.user_id` (`user` is a reserved word in `SET`). After a `SET LOCAL` once ran on a pooled
+  connection the setting reads as an empty text, not as missing: the check on the id's shape is what makes that
+  match no row.
+- Changing the arguments of a function of the set-up needs the old one dropped in the same set-up, or calls turn
+  ambiguous. An older checkout's set-up run on a newer database breaks the same way: that is what `unuser()` and
+  the installer's version check are for.
+- `amberx-db-schema.sql` is generated from `schemaSql()` in `amberx-db.ts`; `amberx-no-disk-writes.test.ts` fails
+  when the two differ.
+- Request callbacks of the HTTP server inherit the context start-up ran in, so `main.ts` hands a request over with
+  `asking.exit(…)`: without it "nobody is asking" would quietly be "the console is asking".
+- Measuring speed on this VPS: the Node bench swings 20 % both ways while other builds run. `pgbench -n -M extended
+  -c 1 -T 5` inside the Postgres container, the two versions taking turns, is the number to trust.
 
 ## Files
 
@@ -135,9 +266,15 @@ printf 'SELECT amberx_admin.unuser();\n' | docker exec -i axf-data-db psql -q -X
 
 ## Known limits, said plainly
 
+- **The first deploy of this has a few seconds in which the old container's database calls are refused.** The
+  installer builds the images, then runs the set-up, then swaps the container. Between the set-up and the new
+  container's start the container that is still running has the old layer, whose calls the new database no longer
+  takes (they fail; nothing is saved wrongly). That is the same few seconds in which the container is being
+  swapped anyway. Keeping the old call alive was possible and was not done: it would be a way in that names no user.
+
 - **Raw SQL of an app (`db.run`) is held by Postgres for reading and writing rows, and by the layer for anything
   else.** The schema's role owns the tables it declared itself, so a statement that is not a SELECT, INSERT, UPDATE
-  or DELETE (an `ALTER TABLE … DISABLE ROW LEVEL SECURITY`) is not refused by Postgres for those tables; the layer
+  or DELETE (an `ALTER TABLE … DISABLE ROW LEVEL SECURITY`, a `TRUNCATE`) is not refused by Postgres for those tables; the layer
   never sends one (one checked statement per transaction, migrations are generated), `migrate()` refuses to start
   on a table that lost the wall, and the set-up puts it back. The tables the installer makes (settings, rows,
   documents, files) cannot be altered by anybody but the installer.

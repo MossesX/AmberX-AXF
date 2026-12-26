@@ -115,7 +115,7 @@ const A = 'apps/notes';
 const B = 'apps/gallery';
 const P = 'plugins/notes-list';
 
-function world(o: { previewer?: FilePreviewer | null; family?: (owner: string) => string[] } = {}) {
+function world(o: { previewer?: FilePreviewer | null; family?: (owner: string) => string[]; user?: () => string | null } = {}) {
   const vol = memoryVolume();
   const clock = { ms: Date.parse('2026-12-24T12:00:00Z') };
   vol.state.now = () => clock.ms;
@@ -129,7 +129,7 @@ function world(o: { previewer?: FilePreviewer | null; family?: (owner: string) =
   const down = { is: false };
   const transport: FilesTransport = async (req) => { if (down.is) throw new Error('connect ECONNREFUSED'); sent.push(req); return service.handle(req); };
   const sql = postgres();
-  const db = createAmberxDb({ sql });
+  const db = createAmberxDb({ sql, ...(o.user ? { user: o.user } : {}) });
   const warned: FilesWarning[] = [];
   const files = createAmberxFiles({ db, service: transport, secret: SECRET, now: () => clock.ms, warn: (w) => warned.push(w), ...(o.family ? { family: o.family } : {}) });
   return { vol, clock, service, transport, sent, down, db, sql, files, warned, previews };
@@ -481,6 +481,33 @@ check('a folder that climbs is refused, not cleaned', await codeOf(() => cleanFo
   check('the store needs its database, its service and a real secret', await codeOf(() => createAmberxFiles({ db: null as any, service: w.transport, secret: SECRET })) === 'not_available' && await codeOf(() => createAmberxFiles({ db: w.db, service: null as any, secret: SECRET })) === 'not_available' && await codeOf(() => createAmberxFiles({ db: w.db, service: w.transport, secret: 'short' })) === 'not_available');
   check('a short secret signs and reads nothing', await codeOf(() => signAccess('short', { o: A, f: f.id, a: 'get', x: 9e9 })) === 'not_available' && await readAccess('short', 'v1.x.y', 0) === null);
   check('errors are the store\'s own, with a code', (await (async () => { try { await w.files.of(A).link('abcdefghijklmnopqrstuvwxyz'); } catch (e) { return e; } return null; })()) instanceof AmberxFilesError && w.files.frame === FILES_FRAME);
+}
+
+/* ================================================================== whose a file is (amberx-db@1: a user id on every record) */
+{
+  let who: string | null = 'console';
+  const w = world({ user: () => who });
+  const as = async <T>(user: string | null, fn: () => Promise<T>): Promise<T> => { const was = who; who = user; try { return await fn(); } finally { who = was; } };
+  const U1 = 'c0ffee00-0000-4000-8000-000000000001';
+  const U2 = 'c0ffee00-0000-4000-8000-000000000002';
+  const f1 = await as(U1, () => w.files.of(A).put({ name: 'one.jpg', bytes: jpeg(3000, 1) }));
+  const f2 = await as(U2, () => w.files.of(A).put({ name: 'two.jpg', bytes: jpeg(3000, 2) }));
+  const fc = await w.files.of(A).put({ name: 'console.jpg', bytes: jpeg(3000, 3) });
+  const names = async (user: string, opts?: { trash?: boolean }) => (await as(user, () => w.files.of(A).list(opts))).map((f) => f.name);
+  check('each user lists only their own files of the same app', same(await names(U1), ['one.jpg']) && same(await names(U2), ['two.jpg']) && same(await names('console'), ['console.jpg']));
+  check('another user\'s file is not there to get, link, read or delete', await as(U2, () => w.files.of(A).get(f1.id)) === null && await codeOf(() => as(U2, () => w.files.of(A).link(f1.id))) === 'not_found' && await codeOf(() => as(U2, () => w.files.of(A).bytes(f1.id))) === 'not_found' && await codeOf(() => as(U2, () => w.files.of(A).delete(f1.id))) === 'not_found' && (await as(U1, () => w.files.of(A).get(f1.id)))?.state === 'ready');
+  check('nobody asking gets no file', await codeOf(() => as(null, () => w.files.of(A).list())) !== 'ok');
+  check('to the housekeeping no user\'s bytes are an orphan: every user\'s records count', JSON.stringify(await w.files.admin.orphans()) === '{"orphans":[],"missing":[]}');
+  check('a file with a record under any user cannot be removed as an orphan', await codeOf(() => w.files.admin.removeOrphan(A, f1.id)) === 'refused' && w.vol.paths().some((p) => p.includes(f1.id)));
+  await as(U1, () => w.files.of(A).delete(f1.id));
+  w.clock.ms += 31 * 86_400_000;
+  const swept = await w.files.admin.sweep();
+  check('the sweep empties every user\'s trash, each under its own user: that record and its bytes go, nobody else\'s file is touched', swept.purged === 1 && await as(U1, () => w.files.of(A).get(f1.id)) === null && !w.vol.paths().some((p) => p.includes(f1.id)) && (await as(U2, () => w.files.of(A).get(f2.id)))?.state === 'ready' && w.vol.paths().some((p) => p.includes(f2.id)) && w.vol.paths().some((p) => p.includes(fc.id)));
+  await as(U2, () => w.db.uninstall(A));
+  check('uninstalling for one user puts that user\'s files in their own trash; nobody\'s bytes are set aside and the others keep their files', same(await names(U2), []) && same(await names(U2, { trash: true }), ['two.jpg']) && same(await names('console'), ['console.jpg']) && w.vol.paths().some((p) => p.includes(f2.id)) && w.vol.paths().some((p) => p.includes(fc.id)) && !w.vol.paths().some((p) => p.startsWith('retired/')));
+  await as(U2, () => w.db.restore(A));
+  check('a restore brings that user\'s files back out of the trash', same(await names(U2), ['two.jpg']) && same(await names(U2, { trash: true }), []) && same(await read((await as(U2, () => w.files.of(A).bytes(f2.id))).body), jpeg(3000, 2)));
+  check('the store\'s own settings are the console\'s, whoever asks', (await as(U1, () => w.files.admin.settings())).limitBytes === (await w.files.admin.settings()).limitBytes && (await w.db.for(U1).keys('shared/files')).length === 0);
 }
 
 console.log(`${failed ? 'FAILED' : 'ok'}: ${passed} passed, ${failed} failed (amberx-files@1)`);

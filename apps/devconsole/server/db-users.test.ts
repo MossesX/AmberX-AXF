@@ -278,21 +278,41 @@ async function main() {
     const extra = await codeOf(() => db.migrate());
     await d.rows(`DROP POLICY everybody ON "${sP}".amberx_rows; CREATE INDEX stray ON "${sP}".amberx_rows (id)`);
     const index = await codeOf(() => db.migrate());
-    check('a host refuses to start when a table lost the wall (not forced, switched off, a second rule, an index without the user)', noForce === 'failed' && off === 'failed' && extra === 'failed' && index === 'failed', `${noForce} ${off} ${extra} ${index}`);
+    // and left for the set-up to find: a second rule that lets everybody in, and the one rule rewritten to "anybody"
+    await u1.store(P).set('note.json', { of: 'one' });
+    await u2.store(P).set('note.json', { of: 'two' });
+    await u2.settings(P).set('theme', 'two');
+    await d.rows(`CREATE POLICY everybody ON "${sP}".amberx_settings USING (true); ALTER POLICY amberx_user ON "${sP}".amberx_docs USING (true)`);
+    const seen = async () => (await u1.run(P, `SELECT (SELECT count(DISTINCT ${DB_USER_COLUMN})::int FROM amberx_docs) AS docs, (SELECT count(DISTINCT ${DB_USER_COLUMN})::int FROM amberx_settings WHERE ${DB_USER_COLUMN} <> $1) AS settings`, [U1]))[0];
+    const open = await seen();
     await d.bootstrap();
+    const policiesOf = async (t: string) => (await d.rows(`SELECT p.polname || ':' || pg_get_expr(p.polqual, p.polrelid) AS p FROM pg_policy p WHERE p.polrelid = '"${sP}".${t}'::regclass ORDER BY 1`)).map((r) => r.p);
+    const one = ['amberx_installer:true', `amberx_user:(${DB_USER_COLUMN} = current_setting('${DB_USER_SETTING}'::text, true))`];
+    check('the set-up finds a second rule and a rewritten rule (through which a user did see others) and puts the one rule back exactly', Number(open!.docs) > 1 && Number(open!.settings) > 0 && same(await policiesOf('amberx_settings'), one) && same(await policiesOf('amberx_docs'), one) && same(await seen(), { docs: 1, settings: 0 }), JSON.stringify(open));
+    {
+      // a normal install on a database that is already walled must not stop the running console: somebody is in the
+      // middle of reading every table of a schema while the set-up runs
+      const reader = await d.admin.connect();
+      await reader.query('BEGIN');
+      for (const t of ['amberx_settings', 'amberx_rows', 'amberx_docs', 'amberx_changes', 'amberx_files', 'amberx_file_grants']) await reader.query(`SELECT count(*) FROM "${sP}".${t}`);
+      const ran = await codeOf(() => d.admin.query(bootstrapSql(d.login).replace('BEGIN;', "BEGIN; SET LOCAL lock_timeout = '5s';")));
+      await reader.query('ROLLBACK');
+      reader.release();
+      check('on a database that is already walled the set-up takes no table away from a reader (a normal install does not stop the running console)', ran === 'ok', ran);
+    }
     check('the set-up run again puts the wall back, and keeps every row', await codeOf(() => db.migrate()) === 'ok' && (await u1.table(P, 'burst').ids()).length === 30 && (await d.rows(`SELECT indexdef FROM pg_indexes WHERE schemaname = $1 AND indexname = 'stray'`, [sP]))[0].indexdef.includes(`(${DB_USER_COLUMN}, id)`));
 
     /* ---------------- the way back to the first version ---------------- */
     await console_.settings(P).set('kept', true);
     const down = (await d.rows(`SELECT ${DB_ADMIN.schema}.unwall() AS counts`))[0].counts;
     const publicRows = await d.rows("SELECT owner, tbl, id FROM public.amberx_rows ORDER BY owner, tbl, id");
-    check('the way back to the first version carries the console\'s rows, and says how many rows of other users stay in the backups', down.otherUsers === 90 + 2 && down.amberx_rows === 32 && publicRows.length === 30 + 2 && (await d.rows(`SELECT count(DISTINCT ${DB_USER_COLUMN})::int AS n FROM ${DB_ADMIN.schema}.backups WHERE owner = $1 AND restored_at IS NULL AND whole`, [P]))[0].n === 5, JSON.stringify({ down, n: publicRows.length }));
+    check('the way back to the first version carries the console\'s rows, and says how many rows of other users stay in the backups', down.otherUsers === 90 + 5 && down.amberx_rows === 32 && publicRows.length === 30 + 2 && (await d.rows(`SELECT count(DISTINCT ${DB_USER_COLUMN})::int AS n FROM ${DB_ADMIN.schema}.backups WHERE owner = $1 AND restored_at IS NULL AND whole`, [P]))[0].n === 5, JSON.stringify({ down, n: publicRows.length }));
     await d.bootstrap();
     const db2 = createAmberxDb({ sql: d.sql });
     await db2.migrate();
     check('the walls go up again over those rows, as the console\'s', (await db2.table(P, 'burst').ids()).length === 30 && await db2.settings(P).get('kept') === true && same(await db2.users(P), [DB_CONSOLE_USER]));
     const backU1 = await db2.for(U1).restore(P);
-    check('and a user\'s rows come back out of the backup into the same schema, beside the console\'s', backU1 === 31 && (await db2.for(U1).table(P, 'burst').ids()).length === 30 && same(await db2.for(U1).table(P, 'exports').get('e1'), { of: 'one' }) && (await db2.table(P, 'burst').ids()).length === 30);
+    check('and a user\'s rows come back out of the backup into the same schema, beside the console\'s', backU1 === 32 && (await db2.for(U1).table(P, 'burst').ids()).length === 30 && same(await db2.for(U1).table(P, 'exports').get('e1'), { of: 'one' }) && (await db2.table(P, 'burst').ids()).length === 30);
 
     /* ---------------- a database set up as the version before ---------------- */
     const old = await makeDatabase(`upgrade_${tag}`);
