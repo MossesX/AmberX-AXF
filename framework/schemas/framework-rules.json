@@ -1,6 +1,6 @@
 {
   "$axf": "framework-rules@1",
-  "description": "The framework's own rules: one file, read by the framework's own commands (framework/core/framework-rules.mjs; CLI `node framework/cli/framework-rules.mjs` or `axf rules`; CI `node framework/spec/check-framework-rules.mjs`). Each rule: id (stable slug), title, text (what a build must do), on (only rules that are on count), appliesTo (all | ui | app | plugin | server | data; an open list of short slugs), checks (ids of framework/cli/ci-checks.mjs entries that enforce it; `axf rules run <id>` runs them), why (who said it, when, and what broke), early (optional: { <check id>: command } run instead of that check right after a file is written; {plugin} = each touched plugin folder). Enforced by `axf rules check` (the change's files → scopes → the rules that are on → their checks; a failure names the rule in plain words), by the PostToolUse hook in .claude/settings.json as soon as a build writes a file (`--hook`: cheap checks only), and by CI's sweep, which names the rule a failed check enforces. The order is the rule order. Build Studio → Rules manages these same rules as one list with Brett's own (each is brought into its table once; a field edited there keeps its value, the rest follows this file; the pipeline reads that list); this file stays the shipped defaults and what CI checks.",
+  "description": "The framework's own rules: one file, read by the framework's own commands (framework/core/framework-rules.mjs; CLI `node framework/cli/framework-rules.mjs` or `axf rules`; CI `node framework/spec/check-framework-rules.mjs`). Each rule: id (stable slug), title, text (what a build must do), on (only rules that are on count), appliesTo (all | ui | app | plugin | server | data; an open list of short slugs), checks (ids of framework/cli/ci-checks.mjs entries that enforce it; `axf rules run <id>` runs them), why (who said it, when, and what broke), early (optional: { <check id>: command } run instead of that check right after a file is written; {plugin} = each touched plugin folder). Enforced by `axf rules check` (the change's files → scopes → the rules that are on → their checks; a failure names the rule in plain words), by the PostToolUse hook in .claude/settings.json as soon as a build writes a file (`--hook`: cheap checks only), and by CI's sweep, which names the rule a failed check enforces. The order is the rule order. The rules store (rules-store@1, framework/core/rules-store.ts) holds every rule and every gate of every owner in one table in axHub's Postgres, read through one door (framework/core/rules-api.ts; Node readers: rulesThroughDoor in framework/core/framework-rules.mjs). `rules` here are the framework's shipped defaults that CI checks; `store` holds the rest of the shipped defaults (owners, kinds, states, the rows of the other owners, the order, and the changes Brett had made when the old table was brought over). When axHub or the database cannot be reached these defaults are in force.",
   "scopes": [
     {
       "id": "all",
@@ -159,5 +159,934 @@
       ],
       "why": "Brett, Dec 15 2026, 1:09 PM Eastern (voice), after Media Drop broke it by editing shared console files by hand. Lives in the framework, not the Build Studio rule store, which stays slim."
     }
-  ]
+  ],
+  "store": {
+    "$axf": "rules-store@1",
+    "description": "The shipped defaults of the rules store beyond `rules`. A row: id, owner, kind (rule | gate), title, text, why, appliesTo, state (on | watch | off), checks, value (what a gate reads: numbers, lists), from (where it was held before the store). `order` is the order of the framework's own list (1 = first in every brief); the other owners' rows keep the order they have here. `edits` are fields of a shipped rule Brett had changed: the store keeps his value and shows him the difference.",
+    "owners": [
+      {
+        "id": "framework",
+        "label": "Framework"
+      },
+      {
+        "id": "splitter",
+        "label": "Splitter"
+      },
+      {
+        "id": "pipeline",
+        "label": "Pipeline"
+      },
+      {
+        "id": "sandbox-gate",
+        "label": "Sandbox gate"
+      },
+      {
+        "id": "merge-gate",
+        "label": "Merge gate"
+      }
+    ],
+    "kinds": [
+      {
+        "id": "rule",
+        "label": "Rule"
+      },
+      {
+        "id": "gate",
+        "label": "Gate"
+      }
+    ],
+    "states": [
+      {
+        "id": "on",
+        "label": "On"
+      },
+      {
+        "id": "watch",
+        "label": "Watch"
+      },
+      {
+        "id": "off",
+        "label": "Off"
+      }
+    ],
+    "appliesTo": [
+      {
+        "id": "all",
+        "label": "Everything"
+      },
+      {
+        "id": "ui",
+        "label": "Screens"
+      },
+      {
+        "id": "app",
+        "label": "Apps"
+      },
+      {
+        "id": "plugin",
+        "label": "Plugins"
+      },
+      {
+        "id": "server",
+        "label": "Server"
+      },
+      {
+        "id": "data",
+        "label": "Data"
+      },
+      {
+        "id": "amberx",
+        "label": "AmberX (one app)"
+      },
+      {
+        "id": "dev-console-2",
+        "label": "Dev Console (one app)"
+      }
+    ],
+    "broughtOver": {
+      "at": "2026-12-25",
+      "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026",
+      "rules": 26
+    },
+    "order": [
+      "framework-engines-only",
+      "token-driven-styling",
+      "light-and-dark-themes",
+      "framework-default-theme",
+      "landing-and-settings-screens",
+      "app-menu-only-what-it-needs",
+      "every-action-is-a-command",
+      "plugins-live-in-their-own-folder",
+      "r-c6fedf27",
+      "r-bc085183",
+      "r-f9d94385",
+      "r-a63d3f30",
+      "r-712b8573",
+      "r-f29653b0",
+      "r-6e21b2e3",
+      "r-6016538a",
+      "r-4da0e4f2",
+      "r-7a2a4dff",
+      "r-c92531d9",
+      "r-2e103900",
+      "r-268b714b",
+      "r-5b63bbfe",
+      "r-b6a4ea5b",
+      "r-2fce2d5c",
+      "r-40df8d2f",
+      "r-0db70d6e",
+      "settings-page-from-the-list"
+    ],
+    "edits": {
+      "landing-and-settings-screens": {
+        "title": "Every app gets the settings interface; a landing screen only if it needs one",
+        "text": "The settings interface is the one thing every app must have: the framework's default settings asset (lib-settings), with the level toolbar (Simple / Basic / Developer / Administrator). An app may be nothing but that settings interface. A landing / loading screen, an app menu or a nav menu is added only when Brett asks for one, never forced.",
+        "why": "Brett, Oct 28 2026: every app gets a settings interface by default. Dec 24 2026 (voice): nothing else is needed by every single app; what if I want a phone app with no menus, that is just a settings shell.",
+        "by": "console-token",
+        "at": "2026-12-24T19:03:35.942Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      "app-menu-only-what-it-needs": {
+        "title": "No app menu unless Brett asks for one; then only what the app needs",
+        "text": "An app gets no app menu and no nav unless Brett asks for one; a build never adds one on its own. If an app looks like it needs one, the plan or build says so plainly and asks him, with what it would hold, and adds it only after his yes. When he says yes, it is the app's own (default-<app>-appmenu / -nav), named in its manifest, holding only the entries that app needs: no shared or other apps' menus, no buttons that belong to another app, no dead entries, and every page reachable from it.",
+        "why": "app-menus@1: every app owns its menu; an app menu carries what the app does, not the framework's whole catalogue. Brett, Dec 24 2026 (voice): what if I want a phone app that doesn't have any menus, that is just a settings shell.",
+        "by": "console-token",
+        "at": "2026-12-24T19:03:52.785Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      }
+    },
+    "rows": [
+      {
+        "id": "r-c6fedf27",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "No navigation menu unless Brett asks for one; then only what the app needs",
+        "text": "An app gets no navigation menu unless Brett asks for one; a build never adds one on its own. If an app looks like it needs one, the plan or build says so plainly and asks him, with what it would list, and adds it only after his yes. Then it is the app's own and lists only the screens and functions that app actually has and that work. No stock framework entries, no buttons that belong to another app, no dead or placeholder items.",
+        "why": "Brett, Dec 18 2026 (voice): \"I'm gonna need a navigation menu for each to work only functions of that app needs.\" Same idea as the application menu rule (Dec 6 2026).",
+        "appliesTo": [
+          "ui",
+          "app"
+        ],
+        "state": "on",
+        "checks": ["check-app-menus"],
+        "by": "console-token",
+        "at": "2026-12-24T19:03:53.234Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-bc085183",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Context menu shows only what works on what was clicked",
+        "text": "Every app has its own context menu. It shows only the options that work on the thing it was opened on (that item, the selection, or empty space). Nothing that does not apply there, no stock framework entries, no dead items.",
+        "why": "Brett, Dec 18 2026 (voice): \"the same for the context menu. The context menu only shows options that work over what it's clicked on.\"",
+        "appliesTo": [
+          "ui",
+          "app"
+        ],
+        "state": "on",
+        "checks": [],
+        "by": "console-token",
+        "at": "2026-12-18T18:29:23.525Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-f9d94385",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Menus use submenus wherever they can",
+        "text": "The application menu, the navigation menu and the context menu all group related items into submenus whenever items can be grouped, instead of one long flat list.",
+        "why": "Brett, Dec 18 2026 (voice): \"Submenus in all three, whenever they can be used.\"",
+        "appliesTo": [
+          "ui",
+          "app"
+        ],
+        "state": "on",
+        "checks": [],
+        "by": "console-token",
+        "at": "2026-12-18T18:29:41.619Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-a63d3f30",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Uninstalling a plugin leaves nothing behind",
+        "text": "Uninstalling or turning off a plugin removes everything it added anywhere: every app menu, nav menu and context menu item, toolbar button, command, hook and setting it put in the console or in another plugin. A plugin adds these only through contribution points or its install.mjs (removed by uninstall.mjs), never hard-coded into another plugin's or the console's code, so no stale or dead items are ever left behind. A plugin build adds a test that uninstalls it and checks nothing of it is left.",
+        "why": "Brett, Dec 18 2026 (voice), about the status animations plugin's Build Studio menu items: \"If I remove the plugin, I don't want stale menu items.\" \"If you remove a plugin, we need to obviously make it remove all its menus, all its hooks. No plugin should do that.\"",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": ["rule-uninstall-leaves-nothing", "plugin-lifecycle"],
+        "by": "console-token",
+        "at": "2026-12-18T20:48:34.871Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-712b8573",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Dev Console 2.0 stays apart from the old console",
+        "text": "Dev Console 2.0 is its own app in its own folder, its own container and its own domain (devconsole.amberxai.com). A Dev Console 2.0 build never edits the old console (apps/console-web, the axf-console container or its data) and never imports its code; anything reused is copied into Dev Console 2.0's own folder.",
+        "why": "Brett, Dec 22 2026 (voice): the new console is its own new app; the old console tag should not steer its builds.",
+        "appliesTo": [
+          "dev-console-2"
+        ],
+        "state": "on",
+        "checks": ["rule-new-console-only"],
+        "by": "console-token",
+        "at": "2026-12-22T10:14:54.828Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-f29653b0",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Everything is stored on axHub, nothing in the app",
+        "text": "No app data, credentials or settings are ever stored in an app, the shell or a plugin. Everything is stored on axHub, in its Postgres: the shell's, every app's and every plugin's data and settings, and all credentials. No JSON or other plain files, no browser storage, nothing kept locally. A build adds a test that fails if anything stores data, settings or credentials anywhere but axHub.",
+        "why": "Brett, Dec 21 and 22 2026 (voice): no plain JSON files, everything in Postgres; no app data or credentials or settings are ever stored in the app, everything is stored on axHub.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": ["rule-stored-on-axhub", "storage-guard-test", "amberx-db-walls", "check-json-data-writes"],
+        "by": "console-token",
+        "at": "2026-12-22T14:15:27.834Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-6e21b2e3",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "AmberX plugins go through the contract only",
+        "text": "A plugin on AmberX, for any app built on it, plugs in only through the shell's written plugin contract (its folder, manifest, nav entry, commands, settings, data tables). No plugin imports another plugin's code or touches the shell's internals; plugins talk only through the shell's registered commands or events, and a missing plugin answers 'not available' without breaking anything. A check fails the build if any plugin breaks the contract.",
+        "why": "Brett, Dec 21 2026 (voice): every plugin wired independent, none relies on another.",
+        "appliesTo": [
+          "amberx",
+          "dev-console-2"
+        ],
+        "state": "on",
+        "checks": ["rule-plugin-contract-only"],
+        "by": "console-token",
+        "at": "2026-12-22T10:29:32.390Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-6016538a",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "AmberX: everything works by voice from the phone",
+        "text": "Everything on AmberX, the shell and every app and plugin built on it, is voice controlled from the phone. Every action a build adds (button, menu item, row action, setting) is registered as a command reachable by voice through Phone Connect, and the build's click-through tests at least one of its new actions by voice. A build that adds an action with no voice command fails.",
+        "why": "Brett, Dec 22 2026 (voice): everything voice controlled by the phone is the number one selling point; the shell (AmberX) is the scope where everything has to be voice controlled, not just the console.",
+        "appliesTo": [
+          "amberx",
+          "dev-console-2"
+        ],
+        "state": "on",
+        "checks": ["rule-voice-commands"],
+        "by": "console-token",
+        "at": "2026-12-22T10:29:31.802Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-4da0e4f2",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Every build harvests libraries",
+        "text": "Every build, an app, a plugin or anything else, harvests what it makes that can be reused (grids, tables, dialogs, forms, toolbars, lists and the like) into a framework library, so it is universal. Before building a piece, a build checks the framework's libraries and uses the one that exists instead of making its own copy; if it has to make a new one, it makes it as a library that other apps can use. A build that adds a private copy of something a library already does fails.",
+        "why": "Brett, Dec 22 2026 (voice): every time we build something, an app or whatever, harvest libraries automatically, so things like grids are universal.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "by": "console-token",
+        "at": "2026-12-22T10:31:03.938Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-7a2a4dff",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Every library has a settings panel, opened through the Library Manager",
+        "text": "Every framework library ships its own settings panel, and that panel opens through the Library Manager on AmberX. A build that adds or harvests a library adds its settings panel and registers it with the Library Manager.",
+        "why": "Brett, Dec 22 2026 (voice): every library is going to need a settings panel, accessed through the Library Manager.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "by": "console-token",
+        "at": "2026-12-22T10:32:00.857Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-c92531d9",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Every interface is an asset, in the skins' asset map",
+        "text": "Every UI, every interface, every settings interface and every dialog is an asset: never hard-coded. Assets are only as fine-grained as they need to be, not broken down into miniature assets. The assets are: an app itself, each page or screen of it (a settings page included), each dialog and each pop-up; a toolbar or menu only where it is changed on its own. Logos, icons, banners and badges are always assets of their own, even inside another asset. The other pieces inside an asset (text fields, labels, rows, buttons, sections) are named parts in that asset's map entry, not assets of their own; a skin can still restyle and rearrange them through it. A piece is split out as its own asset only when it has to be changed on its own.\nMaps: every type of asset has its own map: apps, pages, settings pages, dialogs, pop-ups, menus, nav menus, toolbars, icons, logos, banners, badges, and any type added later. One map lists all the maps (the map of maps); it is what a skin reads, so a skin can grab and change anything on screen with no code edits. The framework's token map is one of the maps in it. Every asset is in its type's map; that is the only way to change anything on screen. A build that draws an app, page, settings page, dialog, pop-up, menu, logo, icon, banner or badge in code instead of as a mapped asset, or adds an asset type without its map in the map of maps, fails.",
+        "why": "Brett, Dec 22 2026 (voice): every UI element is an asset. Dec 24 2026 (voice), after finding the new console's settings page is hard-coded (framework/core/amberx-settings.ts): every settings interface, every UI, every interface, every dialog must be an asset; it's the only way to change stuff; it has to be in an asset map for the skins. Scope: what matters is being able to change it; only as tight as we need it, not every asset broken into miniature assets; a dialog is an asset, a pop-up is an asset, a page is an asset, an app itself is an asset. Except logos, icons, banners and badges: those are always assets, assets within assets. We need a map for each of the different types of things (badge map, icons map, menu map, nav menu map) so the skin can grab them and we can change stuff, and one map that lists all the maps, which is what the skin reads: the map of maps.",
+        "appliesTo": [
+          "ui",
+          "amberx"
+        ],
+        "state": "on",
+        "checks": ["asset-map-rules-test", "asset-map-e2e"],
+        "by": "console-token",
+        "at": "2026-12-24T18:54:38.634Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-2e103900",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Every theme covers every token in the map",
+        "text": "Every theme fills every single token in the framework's token map, in both light and dark: no gaps, no fallbacks (alternating grid rows, every state, every element). A check (the framework's skin coverage engine, framework/core/engines/skin-coverage.mjs) fails the build if any theme is missing a token, or if any UI element is styled by something that isn't in the map.",
+        "why": "Brett, Dec 22 2026 (voice): the themes have to cover every single possible token, like alternating rows in grids; every single possibility needs to be covered in the map.",
+        "appliesTo": [
+          "ui",
+          "amberx"
+        ],
+        "state": "on",
+        "checks": ["check-skin-coverage", "amberx-skins"],
+        "by": "console-token",
+        "at": "2026-12-22T14:13:27.837Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-268b714b",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "All credentials live on axHub",
+        "text": "All credentials (accounts, passwords, sign-in sessions, tokens, keys) are always stored on axHub, never in the shell, an app or a plugin. Every sign-in, inside the shell or in an app running on its own, checks against axHub. A build that stores a credential anywhere else fails.",
+        "why": "Brett, Dec 22 2026 (voice): the credentials are still stored on axHub; all the credentials are always stored on axHub.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": ["rule-credentials-on-axhub"],
+        "by": "console-token",
+        "at": "2026-12-22T14:15:21.012Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-5b63bbfe",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Phone Connect keeps up",
+        "text": "Whenever a build adds or changes anything Phone Connect needs (a new app, screen, command, approval or setting), that same build updates Phone Connect to match and ships a new version of it. Nobody has to plan it separately.",
+        "why": "",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "by": "console-token",
+        "at": "2026-12-22T15:11:01.945Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-b6a4ea5b",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Brett approves everything in the sandbox before it's merged",
+        "text": "Every build, screens or not, runs its real code in the sandbox (sandbox.amberxai.com) from its own branch before anything merges. No drawings or mockups. Once CI is green it asks Brett to approve or deny, with a link to what is running and a plain-words line on what changed (for a build with nothing on screen: what it does and proof it works), and waits. Approve: that exact commit merges and goes live, nothing is rebuilt. If main moved and the code has to change to merge, it goes back to the sandbox and asks again. Deny: the build makes a different version using his note if he left one, puts it in the sandbox and asks again, until he approves. Nothing merges to main without his approval, emergency builds included, and a step that only makes a mockup fails.",
+        "why": "Brett, Dec 22 2026 (voice): everything has to get approved in the sandbox before it's merged. Deny builds another one and asks again.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": ["deploy-sandbox-gate-test", "deploy-sandbox-gate-drill"],
+        "by": "console-token",
+        "at": "2026-12-24T09:53:32.054Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-2fce2d5c",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "New console only: nothing touches the old console",
+        "text": "Every build from now on goes to the new console (apps/devconsole, container devconsole, devconsole.amberxai.com) and the framework it runs on. No build adds to, changes, fixes, redeploys or restarts the old console: not its code (apps/console-web and its plugins), not its container (axf-console), not its data. No code is shared with it. A build may read the old console's code and data to bring something over to the new one, and leaves the original as it is. A build whose step can only be done in the old console stops and says so instead of doing it.",
+        "why": "Brett, Dec 24 2026 (voice): we're not building anything for the old console anymore, we're done with it; any build from now on goes to the new console, the new framework; nothing is to touch the old container.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": ["rule-new-console-only"],
+        "by": "console-token",
+        "at": "2026-12-24T09:38:43.248Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-40df8d2f",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Professional grade and finished",
+        "text": "Everything with a screen in the new console is professional grade and complete the first time: something a large company would put in front of its president. A build is done only when every line below is true, each shown in its report with a screenshot or a test; if one is not, it is not done and does not land.\n1. Complete: every button, menu item, setting and link works. No 'coming soon', placeholder, sample data, dead end or known bug (unless the plan itself asks for one).\n2. Every state is designed: loading, empty, one item, many items, very long text, error, offline, no permission. Each says what happened and what to do next.\n3. Looks right at phone, laptop and very wide size, light and dark, in every shipped theme: aligned to one grid, one spacing scale, clear order of importance, few lines and icons, no jumping, clipping or stray scrollbars.\n4. Status is a word as well as a color; contrast is readable; tap targets at least 44 px on a phone; everything works by keyboard with a visible focus, by voice, and for a screen reader.\n5. Fast: it answers a tap at once, opens in under a second on his phone after the first time, and a saved change is confirmed in under half a second. Motion is short, can be interrupted, and follows the reduce-motion setting.\n6. Safe: undo or a question before anything that destroys; nothing lost on a crash or a lost connection.\n7. Words are plain, short and the same for the same thing everywhere.\n8. Its settings page, help, tests and uninstall are done in the same build.\n9. A second, separate review of the running screens tries to break it and compares it with the best products of its kind; what it finds is fixed before landing.",
+        "why": "Brett, Dec 24 2026 (voice): everything has to be professional; fully complete every step of the way; done right the first time; he has no time to spend a month locking down every plugin.",
+        "appliesTo": [
+          "ui",
+          "app",
+          "plugin"
+        ],
+        "state": "on",
+        "checks": [],
+        "by": "console-token",
+        "at": "2026-12-24T09:52:26.127Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "r-0db70d6e",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "One thing at a time, locked down before the next",
+        "text": "One app, plugin or framework part is built at a time, and it is finished and locked down before the next one starts. Finished: all its steps are landed and live, it works for real on Brett's phone and computer, it has no open bugs, and Brett has said it is done. A build does not start new plugins, leave a part for later, or widen its plan; an idea that comes up is written down for him instead. A bug found in something already finished is fixed before new work goes on. After that a finished part has tests that keep it working, and a later build that breaks it does not land.",
+        "why": "Brett, Dec 24 2026 (voice): we're not going to build a load of unfinished plugins; one thing at a time; we gotta lock it down as we go.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "by": "console-token",
+        "at": "2026-12-24T09:52:26.416Z",
+        "from": "the old console's table build_studio_rules (Build Studio → Rules), read once on Dec 25 2026"
+      },
+      {
+        "id": "settings-page-from-the-list",
+        "owner": "framework",
+        "kind": "rule",
+        "title": "Every app and plugin has a full settings page, built by the framework from its settings list",
+        "text": "Every app and every plugin has a full settings page, and nobody builds one by hand: each lists its settings in its manifest (key, plain name, type, default, level), or says in one sentence why it has none, and the framework makes the page. The page has the level toolbar (Simple, Basic, Developer, Administrator), sections, search, the right control for each kind of setting (switch, choice, number, text, color, time, list, file, key kept on axHub), a live preview where it shows, reset of one or all, and what differs from the default. Every page has Appearance; a plugin with a screen also has Opens in (its own window, a tab, a dialog, or inside an app) and its icon on the desktop, on or off. A page opens from the gear in its window, its right-click menu, the one Settings place that lists them all, and by voice. A build fails if an app or plugin lists no settings and does not say why, has a setting without a plain name, a default and a level, or draws a settings page of its own.",
+        "why": "Brett, Dec 24 2026 (voice): a framework rule that defines the settings page new apps get. The new console gave apps a settings screen and plugins none: a plugin's settings were saved and answered to voice, with nothing to tap.",
+        "appliesTo": ["app", "plugin"],
+        "state": "on",
+        "checks": ["settings-check", "settings-check-test", "settings-page-test"],
+        "by": "Brett",
+        "at": "2026-12-25T00:00:00.000Z",
+        "from": "Brett, Dec 24 2026 (voice): the first rule added after the store was made"
+      },
+      {
+        "id": "splitter-model-picks",
+        "owner": "splitter",
+        "kind": "rule",
+        "title": "Which model a step runs on",
+        "text": "A step runs on its own pick, else the build's pick, else the splitter's pick: the model policy's word list over the step's title and text, a Fable word means Fable, else an Opus word means Opus, and unsure means Fable. Every step reaches the pipeline with its model worked out, never blank.",
+        "why": "Brett, Dec 19 2026: a pick per step, a default per build, and the splitter decides the rest.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "order": [
+            "step",
+            "build",
+            "auto"
+          ],
+          "unsure": "fable",
+          "picks": [
+            "fable",
+            "opus"
+          ]
+        },
+        "from": "Build Studio's contract.json (old console) → modelAssignment"
+      },
+      {
+        "id": "splitter-fable-or-opus-only",
+        "owner": "splitter",
+        "kind": "gate",
+        "title": "Opus or Fable only, never Sonnet",
+        "text": "Opus or Fable only, never Sonnet (or Haiku). Fable for anything that might need it: audits, debugging, root-cause work, merges and conflicts, CI fixes, security, Android, architecture, schemas and contracts, any judgment call. Opus only for work that clearly does not: renames, copy edits, moving files, simple styling, docs, boilerplate. Unsure = Fable. An unknown model is an error, never a silent Opus.",
+        "why": "Brett, Nov 1 2026: three headless builds had run on Sonnet because the launcher could not start Fable.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [
+          "check-model-policy"
+        ],
+        "value": {
+          "allowed": [
+            "opus",
+            "fable"
+          ],
+          "default": "opus",
+          "foundation": "fable"
+        },
+        "from": "framework/schemas/model-policy.json"
+      },
+      {
+        "id": "splitter-splits-on-fable",
+        "owner": "splitter",
+        "kind": "rule",
+        "title": "The split itself runs on Fable",
+        "text": "A plan is split into steps by one Fable pass with no tools, given at most 420 seconds; the repo files listed for it stop at 600.",
+        "why": "Fable thinking through a big plan took 172 seconds (Nov 20 2026), so the wait is long enough for it.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "model": "fable",
+          "askTimeoutS": 420,
+          "indexMax": 600
+        },
+        "from": "the old console's pipeline, splitter.py (ask model, ASK_TIMEOUT_S, INDEX_MAX)"
+      },
+      {
+        "id": "splitter-step-dependencies",
+        "owner": "splitter",
+        "kind": "rule",
+        "title": "A step depends only on the steps whose output it needs",
+        "text": "Dependencies: steps are numbered s1, s2, … in your order. Give every step \"dependsOn\", the ids of the earlier steps whose output it needs (code, a schema, an API or a file that step creates and this one uses). That is the only reason to name a step: order in the plan, the same topic or the same screen is not a dependency. A step that needs no other step's output has \"dependsOn\": [] and starts at once in a free slot; most steps should. Never name a later step or the step itself; no cycles.",
+        "why": "Steps that do not need each other run side by side in free step slots.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "from": "the old console's pipeline, splitter.py (DEPENDS_RULE)"
+      },
+      {
+        "id": "splitter-step-files",
+        "owner": "splitter",
+        "kind": "rule",
+        "title": "Every step names the files it changes",
+        "text": "Files: give every step \"files\", the repo paths (files or folders) it changes. Cut the work so independent steps have their own files: two steps that change the same file cannot run at the same time, so put that work in one step, or make the later step depend on the earlier one.",
+        "why": "Two steps on the same file at once overwrite each other.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "maxFiles": 40
+        },
+        "from": "the old console's pipeline, splitter.py (FILES_RULE, MAX_FILES)"
+      },
+      {
+        "id": "pipeline-builds-at-once",
+        "owner": "pipeline",
+        "kind": "gate",
+        "title": "Builds at once",
+        "text": "How many builds may be in the pipeline at once. A build that would be one more waits in the queue; lowering the number never stops a running build. Every change is recorded: who, when, from, to.",
+        "why": "The brake on the pipeline.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "default": 2,
+          "min": 1,
+          "max": 5
+        },
+        "from": "Build Studio's contract.json (old console) → pipelineControl.cap"
+      },
+      {
+        "id": "pipeline-step-slots",
+        "owner": "pipeline",
+        "kind": "gate",
+        "title": "Step slots",
+        "text": "How many step runs (a step's headless run, its retries included) may run at once across every build, both lanes. A step starts only in a free slot and waits its turn otherwise; the first build in line gets slots first. Lowering the number never stops a running step.",
+        "why": "The VPS can only carry so many headless runs at once.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "default": 6,
+          "min": 1,
+          "max": 12
+        },
+        "from": "Build Studio's contract.json (old console) → pipelineControl.stepSlots"
+      },
+      {
+        "id": "pipeline-emergency-slot",
+        "owner": "pipeline",
+        "kind": "gate",
+        "title": "Emergency slot",
+        "text": "An emergency send that finds every build slot full still starts right away in an extra slot past builds at once. Only emergency sends may use it, and pause still stops every start.",
+        "why": "An emergency must not wait behind the queue.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "slots": 1
+        },
+        "from": "Build Studio's contract.json (old console) → pipelineControl.emergency"
+      },
+      {
+        "id": "pipeline-fix-cap",
+        "owner": "pipeline",
+        "kind": "gate",
+        "title": "Fix PRs per build",
+        "text": "How many fix pull requests one build may get when CI goes red. Past it the build is reported failed instead of trying again.",
+        "why": "A build that cannot be fixed in a few tries needs a person, not more tries.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "default": 3
+        },
+        "from": "Build Studio's contract.json (old console) → pipelineControl.fixCap"
+      },
+      {
+        "id": "pipeline-step-time-cap",
+        "owner": "pipeline",
+        "kind": "gate",
+        "title": "Step time cap",
+        "text": "How long one step run may go, in minutes, before Brett is asked about it. A step past it is marked over time; it is not stopped by the clock alone.",
+        "why": "Brett, Dec 18 2026: \"I don't want to kill it unless it's like stuck in some kind of nasty loop.\"",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "default": 30,
+          "min": 5,
+          "max": 240
+        },
+        "from": "Build Studio's contract.json (old console) → pipelineControl.stepCap"
+      },
+      {
+        "id": "pipeline-queue-limit",
+        "owner": "pipeline",
+        "kind": "gate",
+        "title": "Queue limit",
+        "text": "How many builds may sit in the live queue at once (queued, not started; emergency sends count). A send past it is refused with \"queue full\".",
+        "why": "Brett, Dec 18 2026: \"I want to be able to set a queue limit too.\"",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "default": 20,
+          "min": 1,
+          "max": 100
+        },
+        "from": "Build Studio's contract.json (old console) → pipelineControl.queueLimit"
+      },
+      {
+        "id": "pipeline-loop-check",
+        "owner": "pipeline",
+        "kind": "gate",
+        "title": "Loop check",
+        "text": "A step run is stuck in a loop when it does the same thing 5 times in a row, hits the same error 3 times, or makes no progress for 60 minutes. Only then is it stopped.",
+        "why": "Brett, Dec 18 2026: a step is stopped for looping, not for taking long.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "repeats": {
+            "default": 5,
+            "min": 2,
+            "max": 50
+          },
+          "errors": {
+            "default": 3,
+            "min": 2,
+            "max": 20
+          },
+          "stallMinutes": {
+            "default": 60,
+            "min": 10,
+            "max": 480
+          }
+        },
+        "from": "Build Studio's contract.json (old console) → pipelineControl.loopCheck"
+      },
+      {
+        "id": "pipeline-step-tries",
+        "owner": "pipeline",
+        "kind": "gate",
+        "title": "Tries per step",
+        "text": "A step that fails is run again, 3 tries in all; then one fix run on Fable; then one last try. A run that has written nothing for 15 minutes is hung: it is stopped and counts as a failed try.",
+        "why": "A failed step usually passes on a second run; one that does not needs a closer look before the build is failed.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "tries": 3,
+          "fixModel": "fable",
+          "hangMinutes": 15
+        },
+        "from": "the old console's pipeline, jam.py (TRIES, MODEL, HANG_S)"
+      },
+      {
+        "id": "pipeline-wait-limits",
+        "owner": "pipeline",
+        "kind": "gate",
+        "title": "How long the pipeline waits",
+        "text": "The pipeline waits at most 3 hours for a step and 2 hours for CI, and reports a build that has been quiet for 15 minutes. A build past a limit holds the line until it moves or Brett gives up on it; nothing is thrown away.",
+        "why": "A build that hangs must be seen, not silently waited on.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "stepMaxHours": 3,
+          "ciMaxHours": 2,
+          "quietMinutes": 15
+        },
+        "from": "the old console's pipeline, driver.py (STEP_MAX_S, CI_MAX_S, QUIET_MAX_S)"
+      },
+      {
+        "id": "pipeline-step-done-means",
+        "owner": "pipeline",
+        "kind": "rule",
+        "title": "What done means for a step",
+        "text": "Every step's brief ends with \"Done means\": the step's own checks first, then these lines. A step is done only when every line holds.",
+        "why": "One template for every step, so every build is held to the same finish.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "doneMeans": [
+            "Only the files this step lists changed (or, if it lists none, only what the step text needs).",
+            "The plugin or app tests that cover those files pass (`node framework/cli/ci-scope.mjs tests --run` runs exactly what CI runs for this change; never a whole-repo sweep), and nothing that passed before fails now.",
+            "Every rule above is kept; anything a rule's check enforces still passes (`node framework/cli/framework-rules.mjs check` runs the framework rules' checks for this change and names any rule it breaks).",
+            "The result says in one or two lines what changed and how it was tested."
+          ]
+        },
+        "from": "Build Studio's contract.json (old console) → stepBrief.doneMeans"
+      },
+      {
+        "id": "pipeline-fix-done-means",
+        "owner": "pipeline",
+        "kind": "rule",
+        "title": "What done means for a fix",
+        "text": "Every fix brief ends with these lines. A fix is done only when every line holds.",
+        "why": "A fix changes only what the failure needs.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "doneMeans": [
+            "The failing jobs named above would pass: run the same check locally when you can, and say which ones you ran.",
+            "Only what the failure needs is changed; nothing unrelated is touched or tidied.",
+            "No check, test, rule or baseline is weakened, skipped or deleted to make CI green: the pipeline reads your change before it is pushed and refuses a fix that deletes or skips a test, removes assertions, raises a baseline or makes CI ignore a failure.",
+            "Your work is left in this worktree (the pipeline commits, pushes and opens the fix PR); never push or open a PR yourself."
+          ]
+        },
+        "from": "the old console's pipeline, fixer.py (FIX_DONE_MEANS)"
+      },
+      {
+        "id": "pipeline-fix-never-weakens-checks",
+        "owner": "pipeline",
+        "kind": "gate",
+        "title": "A fix never weakens the checks",
+        "text": "The pipeline reads a fix before it is pushed and refuses one that deletes or skips a test or check, removes assertions, raises a baseline or makes CI ignore a failure.",
+        "why": "Green CI must mean the code works, not that the check was switched off.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "from": "the old console's pipeline, fixer.py (the refused fix)"
+      },
+      {
+        "id": "pipeline-test-lane-never-lands",
+        "owner": "pipeline",
+        "kind": "gate",
+        "title": "Test builds never land on main",
+        "text": "A build sent to the test lane is a real build through the real pipeline in its own queue, with its own pause and slot. It is over when it is built and is never landed on main unless it was sent with land switched on.",
+        "why": "Test builds run while live builds hold the live line, and can never reach main by accident.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "from": "Build Studio's contract.json (old console) → lanes"
+      },
+      {
+        "id": "sandbox-every-pull-request-is-asked",
+        "owner": "sandbox-gate",
+        "kind": "gate",
+        "title": "Every pull request into main is asked",
+        "text": "Every open pull request into main gets a review row for its head commit, whoever opened it and whatever it changes: screens or not, emergency or not. Nobody has to ask, and a build cannot skip it.",
+        "why": "Brett approves everything in the sandbox before it is merged.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "from": "deploy/sandbox-gate.mjs"
+      },
+      {
+        "id": "sandbox-one-build-at-a-time",
+        "owner": "sandbox-gate",
+        "kind": "gate",
+        "title": "One build in the sandbox at a time",
+        "text": "One at a time, oldest first, a build is put in the sandbox from its own branch, with main pulled in first if main moved on. While a build Brett sent live is still being tested or merged the next one waits, so main does not move under the build he is looking at. A build whose CI already ran red, or that conflicts with main, does not hold the line up.",
+        "why": "He looks at one thing at a time, and it is the real code.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "from": "deploy/sandbox-gate.mjs"
+      },
+      {
+        "id": "sandbox-no-ci-before-it-is-shown",
+        "owner": "sandbox-gate",
+        "kind": "gate",
+        "title": "No CI before a build is shown",
+        "text": "Work that stays in the sandbox runs no CI: the gate starts none and waits for none before it shows a build. CI is started once, on the exact commit, only after Brett sent it live.",
+        "why": "Brett, Dec 25 2026.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "from": "deploy/sandbox-gate.mjs"
+      },
+      {
+        "id": "sandbox-approval-is-for-one-commit",
+        "owner": "sandbox-gate",
+        "kind": "gate",
+        "title": "An approval is for one commit",
+        "text": "Brett approves or denies the build that is showing, only in the sandbox and only while the sandbox runs that exact commit. An approval never carries over: if the code has to change to merge (main moved on, a conflict, CI red), the new commit is asked again.",
+        "why": "What merges is exactly what he saw.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "from": "deploy/sandbox-gate.mjs"
+      },
+      {
+        "id": "sandbox-denied-comes-back",
+        "owner": "sandbox-gate",
+        "kind": "gate",
+        "title": "A denied build comes back as a new version",
+        "text": "Denied: the commit is marked denied, the pull request gets his note, and the row stays denied. A different version is a new commit on the branch, which is asked again, until he approves.",
+        "why": "A no is a request for a different version, not the end of the build.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "from": "deploy/sandbox-gate.mjs"
+      },
+      {
+        "id": "sandbox-sent-tweaks-are-not-asked-twice",
+        "owner": "sandbox-gate",
+        "kind": "gate",
+        "title": "Tweaks he sent live are not asked twice",
+        "text": "Tweaks sent live with the sandbox's one switch are already approved: a pull request that is that landing (its branch, that exact commit, only the files the landing names) is not shown a second time. If its code has to change to merge, it is asked like any other.",
+        "why": "Flipping the switch was his approval of exactly those tweaks.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "from": "deploy/sandbox-gate.mjs"
+      },
+      {
+        "id": "merge-needs-his-approval",
+        "owner": "merge-gate",
+        "kind": "gate",
+        "title": "Nothing merges without his approval of that commit",
+        "text": "A merge into main is blocked until the commit status \"Sandbox approval (Brett)\" is success on that exact commit. The status is set on GitHub only from a signed answer.",
+        "why": "Nothing merges to main without his approval, emergency builds included.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "status": "Sandbox approval (Brett)"
+        },
+        "from": "deploy/branch-protection.mjs, .github/workflows/merge-gate.yml"
+      },
+      {
+        "id": "merge-needs-green-ci",
+        "owner": "merge-gate",
+        "kind": "gate",
+        "title": "Nothing merges until CI is green and up to date",
+        "text": "Main takes changes only through pull requests, with the required CI jobs green and the branch up to date with main before the merge. Nobody bypasses it.",
+        "why": "Brett, Oct 30 2026: \"I want everything to need a PR and to pull against main before it's merged.\"",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "from": "deploy/branch-protection.mjs, .github/workflows/merge-gate.yml"
+      },
+      {
+        "id": "merge-the-exact-commit",
+        "owner": "merge-gate",
+        "kind": "gate",
+        "title": "The merge names the commit",
+        "text": "The gate merges the exact commit that was approved; GitHub refuses the merge if the branch moved.",
+        "why": "Approve: that exact commit merges and goes live, nothing is rebuilt.",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "from": "deploy/sandbox-gate.mjs"
+      }
+    ]
+  }
 }

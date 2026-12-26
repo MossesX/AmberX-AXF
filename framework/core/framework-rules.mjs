@@ -9,7 +9,16 @@
  * Enforcing them (`axf rules check`, the PostToolUse hook in .claude/settings.json, CI's sweep): scopesFor(changed files)
  * → rulesFor → checksForFiles → run → failureMessage names the rule a failed check enforces.
  *
- * Pure: no writes. `loadRules()` reads the file; the other functions work on the loaded document.
+ * The rules store (rules-store@1, framework/core/rules-store.ts): every rule and every gate of every owner (framework,
+ * splitter, pipeline, sandbox-gate, merge-gate, plugins/<id>) is one row of one table in axHub's Postgres, read through
+ * one door (framework/core/rules-api.ts, served through axHub). The Node readers (CI, the pipeline, the gates,
+ * deploy/claude-headless.sh) ask the door here: `rulesThroughDoor({ owner, appliesTo })` answers their slice with its
+ * version, and `loadRulesLive()` the framework's own list as a framework-rules@1 document. Nothing here reads the table
+ * or holds a database password. This file's `rules` and `store` are the shipped defaults (`storeDefaults`): when axHub
+ * or the database cannot be reached they are in force, never no rules.
+ *
+ * Pure: no writes. `loadRules()` reads the file, `rulesThroughDoor()` asks the door; the other functions work on what
+ * they are handed.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -172,4 +181,147 @@ export function brief(rules) {
   if (!rules.length) return '';
   return ['Framework rules (framework/schemas/framework-rules.json; only rules that are on):',
     ...rules.map((r, i) => `${i + 1}. ${r.title}: ${r.text}`)].join('\n');
+}
+
+// ------------------------------------------------------------------ the rules store: shipped defaults, slices, the door
+
+export const STORE_FRAME = 'rules-store@1';
+export const STORE_KINDS = ['rule', 'gate'];
+export const STORE_STATES = ['on', 'watch', 'off'];
+/** What a row's default is made of (and what a change can touch). */
+export const STORE_FIELDS = ['kind', 'title', 'text', 'why', 'appliesTo', 'state', 'checks', 'value', 'good', 'bad', 'fix'];
+/** A shipped rule's dates until someone changes it (the day the framework's rules became one list). */
+export const STORE_SHIPPED_AT = '2026-12-17T00:00:00.000Z';
+/** The door when nothing names another (AXF_RULES_URL; `off` = the shipped defaults, no request). */
+export const STORE_DOOR_PATH = '/framework/rules';
+const RULE_KEYS = new Set(['id', 'title', 'text', 'on', 'appliesTo', 'checks', 'why', 'good', 'bad', 'fix']);
+
+const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+const snapOf = (r) => canon({ kind: r.kind, title: r.title, text: r.text, why: r.why, appliesTo: r.appliesTo, state: r.state, checks: r.checks, value: r.value ?? null, good: r.good ?? '', bad: r.bad ?? '', fix: r.fix ?? '' });
+
+/**
+ * The shipped defaults as store rows, in order: the framework's own list first (`store.order`), then every other
+ * owner's rows as the file lists them. A row: { id, owner, kind, title, text, why, appliesTo, state, order, checks,
+ * value, good, bad, fix, extra, source: 'default', edited, shipped, ownerMay, changedBy, changedAt, from }. `store.edits` (fields of a
+ * shipped rule Brett had changed when the old table was brought over) are applied: his value, `edited`, and the
+ * default kept in `shipped` so the difference can be shown. The same rows as rules-store.ts `rulesDefaults`.
+ */
+export function storeDefaults(doc = loadRules()) {
+  const st = doc.store || {};
+  const base = (r) => ({ value: null, extra: null, source: 'default', edited: [], ownerMay: [], from: '', ...r });
+  const rows = [];
+  for (const r of doc.rules || []) {
+    const extra = Object.fromEntries(Object.entries(r).filter(([k]) => !RULE_KEYS.has(k)));
+    rows.push(base({ id: r.id, owner: 'framework', kind: 'rule', title: r.title, text: r.text, why: r.why || '', good: r.good || '', bad: r.bad || '', fix: r.fix || '', appliesTo: [...r.appliesTo], state: r.on === false ? 'off' : 'on',
+      checks: [...(r.checks || [])], extra: Object.keys(extra).length ? canon(extra) : null, changedBy: 'framework', changedAt: STORE_SHIPPED_AT, from: 'framework/schemas/framework-rules.json' }));
+  }
+  for (const r of st.rows || [])
+    rows.push(base({ id: r.id, owner: r.owner, kind: r.kind, title: r.title, text: r.text, why: r.why || '', good: r.good || '', bad: r.bad || '', fix: r.fix || '', appliesTo: [...r.appliesTo], state: r.state, checks: [...(r.checks || [])],
+      value: r.value === undefined ? null : canon(r.value), changedBy: r.by || 'framework', changedAt: r.at || STORE_SHIPPED_AT, from: r.from || '' }));
+  for (const r of rows) {
+    r.shipped = snapOf(r);
+    const e = (st.edits || {})[r.id];
+    if (!e) continue;
+    r.edited = STORE_FIELDS.filter((f) => f in e);
+    for (const f of r.edited) r[f] = canon(e[f]);
+    r.changedBy = e.by || r.changedBy; r.changedAt = e.at || r.changedAt;
+  }
+  const owners = [];
+  for (const r of rows) if (!owners.includes(r.owner)) owners.push(r.owner);
+  const at = new Map((st.order || []).map((id, i) => [id, i]));
+  const out = [];
+  for (const o of owners) {
+    const mine = rows.filter((r) => r.owner === o);
+    if (o === 'framework') mine.sort((a, b) => (at.has(a.id) ? at.get(a.id) : 1e9) - (at.has(b.id) ? at.get(b.id) : 1e9));
+    mine.forEach((r, i) => out.push({ id: r.id, owner: r.owner, kind: r.kind, title: r.title, text: r.text, why: r.why, appliesTo: r.appliesTo, state: r.state, order: i + 1, checks: r.checks,
+      value: r.value, good: r.good, bad: r.bad, fix: r.fix, extra: r.extra, source: r.source, edited: r.edited, shipped: r.shipped, ownerMay: r.ownerMay, changedBy: r.changedBy, changedAt: r.changedAt, from: r.from }));
+  }
+  return out;
+}
+
+const listOf = (v) => (Array.isArray(v) ? v : typeof v === 'string' && v ? v.split(',') : []).map((x) => String(x).trim()).filter(Boolean);
+const ownerRank = (o) => { const i = ['framework', 'splitter', 'pipeline', 'sandbox-gate', 'merge-gate'].indexOf(o); return i < 0 ? 99 : i; };
+
+/**
+ * One reader's slice: the rows of its owner(s) and kind(s) that apply to what it builds (`all` rows always do), in
+ * order. `state` defaults to what is in force or watched (on, watch); `any` = every row, off ones too.
+ */
+export function sliceRules(rows, q = {}) {
+  const owners = listOf(q.owner); const kinds = listOf(q.kind);
+  const want = listOf(q.appliesTo).map((s) => s.toLowerCase()).filter((s) => s !== ALL);
+  const st = listOf(q.state); const states = !st.length ? ['on', 'watch'] : st.includes('any') ? STORE_STATES : st;
+  return rows
+    .filter((r) => (!owners.length || owners.includes(r.owner)) && (!kinds.length || kinds.includes(r.kind)) && states.includes(r.state)
+      && (!want.length || r.appliesTo.includes(ALL) || r.appliesTo.some((s) => want.includes(s))))
+    .sort((a, b) => ownerRank(a.owner) - ownerRank(b.owner) || (a.owner < b.owner ? -1 : a.owner > b.owner ? 1 : 0) || a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/** The version of a list of rows: changes when any row a reader acts on changes (the same hash as rules-store.ts). */
+export function rulesVersion(rows) {
+  const text = JSON.stringify(rows.map((r) => canon([r.id, r.owner, r.kind, r.title, r.text, r.why, r.appliesTo, r.state, r.order, r.checks, r.value ?? null, r.extra ?? null, r.good ?? '', r.bad ?? '', r.fix ?? ''])));
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return `${rows.length}-${(h >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/** The slice the shipped defaults answer (what is in force when the door cannot be reached). */
+export function defaultSlice(q = {}, doc = loadRules(), reason = '') {
+  const rules = sliceRules(storeDefaults(doc), q);
+  return { frame: STORE_FRAME, source: 'defaults', version: `d${rulesVersion(rules)}`, rules, ...(reason ? { reason } : {}) };
+}
+
+/** Where the door is: AXF_RULES_URL, else axHub (AXHUB_URL) + /framework/rules; '' when it is switched off. */
+export function doorUrl(env = process.env) {
+  const u = String(env.AXF_RULES_URL || '').trim();
+  if (u.toLowerCase() === 'off') return '';
+  if (u) return u.replace(/\/+$/, '');
+  return `${String(env.AXHUB_URL || 'https://axhub.amberxai.com').replace(/\/+$/, '').replace(/\/mcp$/, '')}${STORE_DOOR_PATH}`;
+}
+
+/**
+ * A reader's slice through the door: { frame, source: 'store' | 'defaults', version, rules, reason? }. Asks
+ * `GET <door>?owner=&kind=&appliesTo=&state=` (the hub's own token when the environment has one; never a database
+ * password). Any failure (no network, a refusal, an answer that is not a slice) answers the shipped
+ * defaults with why in `reason`: a reader always has rules. Never throws.
+ *   opts: { url, fetch, token, timeoutMs (4000), doc (the defaults document), env }
+ */
+export async function rulesThroughDoor(q = {}, opts = {}) {
+  const env = opts.env || process.env;
+  let doc;
+  const defaults = (why) => defaultSlice(q, doc ??= opts.doc || loadRules(), why);
+  const url = opts.url === undefined ? doorUrl(env) : String(opts.url || '').replace(/\/+$/, '');
+  const ask = opts.fetch || globalThis.fetch;
+  if (!url) return defaults('the door is switched off (AXF_RULES_URL=off)');
+  if (typeof ask !== 'function') return defaults('this Node has no fetch');
+  const qs = new URLSearchParams();
+  for (const k of ['owner', 'kind', 'appliesTo', 'state']) { const v = listOf(q[k]).join(','); if (v) qs.set(k, v); }
+  const token = opts.token ?? env.AXHUB_TOKEN ?? '';
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), opts.timeoutMs || 4000);
+  try {
+    const res = await ask(`${url}${qs.size ? `?${qs}` : ''}`, { headers: { accept: 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: ctl.signal });
+    if (!res.ok) return defaults(`the door answered ${res.status}`);
+    const body = await res.json();
+    if (!body || body.frame !== STORE_FRAME || !Array.isArray(body.rules) || typeof body.version !== 'string') return defaults('the door answered something that is not a slice');
+    if (body.source !== 'store') return { ...defaults(body.reason || 'the store could not be reached'), via: 'door' };
+    return { frame: STORE_FRAME, source: 'store', version: body.version, rules: body.rules };
+  } catch (e) {
+    return defaults(`the door could not be reached (${e && e.name === 'AbortError' ? 'timed out' : (e && e.message) || e})`);
+  } finally { clearTimeout(timer); }
+}
+
+/**
+ * A framework-rules@1 document made of store rows (the framework's rules of a slice), so rulesFor, checksForFiles,
+ * findRule and brief work on what the store holds: on = state on; a watched rule keeps `state: 'watch'` and is not on.
+ */
+export function rulesDocOf(slice, doc = loadRules()) {
+  const rules = slice.rules.filter((r) => r.owner === 'framework' && r.kind === 'rule')
+    .map((r) => ({ id: r.id, title: r.title, text: r.text, on: r.state === 'on', state: r.state, appliesTo: r.appliesTo, checks: r.checks, why: r.why, ...(r.extra || {}) }));
+  return { $axf: FORMAT, scopes: doc.scopes, rules, source: slice.source, version: slice.version };
+}
+
+/** The framework's own list as the store holds it now (the shipped defaults when the door cannot be reached). */
+export async function loadRulesLive(opts = {}) {
+  const doc = opts.doc || loadRules();
+  return rulesDocOf(await rulesThroughDoor({ owner: 'framework', kind: 'rule', state: 'any' }, { ...opts, doc }), doc);
 }

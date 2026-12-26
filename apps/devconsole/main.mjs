@@ -165,34 +165,61 @@ function rowButton(command, args, className, o, ...children) {
 
 /* ------------------------------------------------------------------ what is said back */
 
-function toast(message, tone = 'danger') {
+function toast(message, tone = 'danger', action = null) {
   const note = el('div', `fx-toast fx-toast--${tone}`, { role: tone === 'danger' ? 'alert' : 'status' }, el('div', 'fx-toast__text', {}, el('span', 'fx-text', {}, message)));
+  // one press beside what was said (Undo): it runs once and the note goes; a note with a press stays a little longer
+  if (action) {
+    const b = el('button', 'fx-btn fx-toast__act', { type: 'button', 'data-axf-target': action.address, 'data-axf-command': action.command, title: action.title ?? action.label }, words(action.label));
+    b.addEventListener('click', (e) => { e.stopPropagation(); note.remove(); action.press(); });
+    note.append(b);
+  }
   $('amberx-toasts').append(note);
-  setTimeout(() => note.remove(), 6000);
+  setTimeout(() => note.remove(), action ? 10000 : 6000);
 }
 
 /* ------------------------------------------------------------------ commands */
 
 let busy = false;
+/**
+ * Whether the command on its way is the page's own housekeeping (fitting the windows, the list of a link, a search
+ * being typed), and the press made meanwhile. A press never loses to housekeeping: it runs right after it. A press
+ * made while another press is on its way is still dropped, so a double tap never does a thing twice.
+ */
+let busyQuiet = false;
+let pressNext = null;
 
 /**
  * Run one of the shell's commands, then draw what the shell says now. `quiet` = the page's own housekeeping: no toast.
  * `say` = what the shell said back is shown too (a specimen of the skin preview: its press is only seen and heard).
  */
 async function run(command, args = {}, quiet = false, say = false) {
-  if (busy) return;
+  if (busy) { if (busyQuiet && !quiet) pressNext = [command, args, say]; return; }
   busy = true;
-  if (!quiet) { openMenu = ''; armed = ''; }
+  busyQuiet = quiet;
+  if (!quiet) { openMenu = ''; armed = ''; rowMenu = null; ctxMenu = null; }
   $('amberx-view').setAttribute('aria-busy', 'true');
+  const fill = quiet ? null : fills(command, args);
+  clearTimeout(loadTimer);
+  if (fill) loadTimer = setTimeout(() => { focusAfterLoad = document.activeElement?.getAttribute?.('data-axf-target') ?? ''; loading = fill; paint(); }, LOAD_AFTER_MS);
   try {
-    const r = await ask('api/shell/run', { command, args });
+    // what was typed into a rule and not sent yet goes first: no press ever leaves typed words behind
+    const typed = await flushEdit();
+    const r = command === EDIT_FLUSH || (typed.away && !typed.ok) ? typed : await ask('api/shell/run', { command, args });
     // a command the shell never got is not sent again by itself: it is said, and the press is the person's to repeat
     if (!r.ok && !quiet) toast(r.away ? 'The shell did not answer, so that was not done. Try it again in a moment.' : r.message || 'That did not work.');
-    else if (r.ok && say && typeof r.said === 'string') toast(r.said, 'success');
+    // a change that can be taken back says so with its Undo (`r.undo`, a command of the same app), whoever pressed;
+    // one that is asked about first (`r.asked`) says nothing here: the question is on the screen
+    // (a list that was only asked for carries the Undo of its tools: that is no change, and says nothing here)
+    else if (r.ok && typeof r.said === 'string' && !r.asked && (say || (r.undo && !fill))) {
+      const undo = r.undo && typeof r.undo.command === 'string' ? `${command.split('.')[0]}.${r.undo.command}` : '';
+      toast(r.undo ? r.said.replace(/ Say "undo[^"]*" to [a-z ]+\.$/, '') : r.said, 'success', undo ? { label: r.undo.label ?? 'Undo', title: 'Take this change back', command: undo, address: `view:${command.split('.')[0]}/button:toast-undo`, press: () => { void run(undo, r.undo.args ?? {}, false, true); } } : null);
+    }
     await draw();
   } finally {
     busy = false;
     $('amberx-view').removeAttribute('aria-busy');
+    if (endLoading()) paint();
+    if (pressNext) { const [c, a, s] = pressNext; pressNext = null; void run(c, a, false, s); }
   }
 }
 
@@ -204,11 +231,65 @@ function commandButton(command, args, className, o, ...children) {
   const b = el('button', className, { type: 'button', 'data-axf-target': o.address ?? command?.address, 'data-axf-command': command?.id, title: o.title ?? command?.label, 'aria-label': o.label, 'aria-pressed': o.pressed === undefined ? undefined : String(o.pressed) }, ...children);
   // `o.inert`: drawn as it is, but a press is not its own (edit mode: a tap on it picks it as a piece instead)
   if (o.inert) return b;
-  if (command) b.addEventListener('click', (e) => { e.stopPropagation(); void run(command.id, args); });
+  // a press shows at once where it was made (the answer draws everything again, so the mark goes by itself)
+  if (command) b.addEventListener('click', (e) => { e.stopPropagation(); if (!busy || busyQuiet) { b.setAttribute('data-axf-waiting', ''); b.closest?.('[data-axf-row]')?.setAttribute('data-axf-waiting', ''); } void run(command.id, args); });
   else b.disabled = true;
   return b;
 }
 const words = (text, className = 'fx-text') => el('span', className, {}, text);
+
+/* ------------------------------------------------------------------ states that are not the usual content */
+
+/**
+ * Nothing here, nothing found, an error, away, not allowed: what happened as a word (with its dot, never the dot
+ * alone), what it means in a sentence, then what to do next (`acts`: buttons or links, already made). An error can
+ * carry what the screen said, word for word, under the sentence.
+ */
+function stateBlock(kind, title, text, acts = [], o = {}) {
+  const presses = acts.filter(Boolean);
+  return el('div', 'fx-state', { role: kind === 'error' || kind === 'denied' ? 'alert' : 'status', 'data-state': kind, 'data-axf-target': o.address },
+    el('p', 'fx-state__title', {}, title), el('p', 'fx-state__text', {}, text),
+    ...(o.detail ? [el('pre', 'fx-state__detail', { 'aria-label': 'What it said' }, o.detail)] : []),
+    ...(presses.length ? [el('div', 'fx-state__acts', {}, ...presses)] : []));
+}
+/** A grey shape where something will be (`w`: 1 to 6, how much of its place it fills; `kind`: title, block, dot, pill). */
+const skel = (w, kind = '') => el('span', `fx-skel${kind ? ` fx-skel--${kind}` : ''}`, { 'data-w': w ? String(w) : undefined, 'aria-hidden': 'true' });
+
+/**
+ * A press that is waiting for its answer, and the part of a screen it will fill: after a moment that part shows grey
+ * shapes where the real things will be (a quick answer never flashes them). Gone with the answer.
+ */
+let loading = null;
+let loadTimer = 0;
+let focusAfterLoad = '';
+const LOAD_AFTER_MS = 150;
+/** What a command of a panes screen fills: the opened item (`show`, `next`, `previous`) or the list (`open`). */
+function fills(command, args) {
+  const dot = command.indexOf('.');
+  const app = command.slice(0, dot); const id = command.slice(dot + 1);
+  const screen = shown?.ok ? shown.appScreens?.[app] : null;
+  if (!screen?.ok || screen.kind !== 'panes') return null;
+  if (id === 'show' || id === 'next' || id === 'previous') return screen.layoutOpen ? { app, part: 'detail', id: typeof args?.id === 'string' ? args.id : '' } : null;
+  return id === 'open' || id === 'filter.clear' ? { app, part: 'list' } : null;
+}
+/**
+ * A long list is drawn a stretch at a time: the first rows at once, the next stretch when the end of what is drawn
+ * comes near (or its "Show more" is pressed), added under the rows that are there without drawing anything again. So a
+ * list of 500 opens, and answers a press, as fast as a list of 50. Per app: the list it is about (its filters) and
+ * how many rows are drawn; another list starts at the first stretch again.
+ */
+const ROWS_AT_ONCE = 60;
+const rowsDrawn = new Map();
+let rowsWatch = null;
+
+/** The answer is here (or the shell is away): the grey shapes go. True when they were on screen. */
+function endLoading() {
+  clearTimeout(loadTimer);
+  const was = Boolean(loading);
+  if (was && focusAfterLoad) focusNext = focusNext || focusAfterLoad;
+  loading = null; focusAfterLoad = '';
+  return was;
+}
 
 /* ------------------------------------------------------------------ edit mode: tap a piece, change it there */
 
@@ -541,6 +622,82 @@ function drawSkins(screen, commands) {
   return [el('div', 'fx-stack fx-stack--lg', { 'data-axf-target': screen.address, 'data-axf-skin-preview': screen.skin.id }, ...nodes)];
 }
 
+/* ------------------------------------------------------------------ the Settings place: every app and plugin, with the way to its page */
+
+function drawPlace(screen, commands) {
+  const rows = screen.rows.map((r) => el('div', 'fx-row fx-row--between', { role: 'listitem', 'data-axf-row': r.id },
+    el('span', 'fx-row', {}, art(r.icon ?? DEFAULT_ICON, toneOf(r.id)),
+      el('span', 'fx-switchrow__text', {}, el('span', 'fx-switchrow__label', {}, r.label), el('span', 'fx-switchrow__hint', {}, `${r.where}. ${r.words}${/[.!?]$/.test(r.words) ? '' : '.'}`))),
+    settingsAction(r.open, commands, 'fx-btn')));
+  return [el('div', 'fx-stack fx-stack--lg', { 'data-axf-target': screen.address, 'data-axf-settings-place': '' },
+    el('div', 'fx-row fx-row--between', {},
+      el('h2', 'fx-heading fx-heading--3', {}, screen.label),
+      actionButton(screen.close, commands, 'fx-btn fx-btn--primary', {}, ...parts(icon('home'), words(screen.close.label)))),
+    el('p', 'fx-text fx-muted', {}, screen.hint),
+    el('section', 'fx-card', { 'aria-label': 'Every settings page' },
+      el('div', 'fx-card__body fx-stack', { role: 'list', 'aria-label': 'Apps and plugins' }, ...(rows.length ? rows : [el('p', 'fx-empty', {}, screen.empty)]))))];
+}
+
+/* ------------------------------------------------------------------ a right-click menu: only what works on what was clicked */
+
+/** A right-click menu opens where the press was: the one place the page sets besides a window's and a pane's. */
+function placeMenu(node, x, y) {
+  for (const [side, value] of [['left', x], ['top', y]]) node.style.setProperty(side, `${Math.max(0, Math.round(Number(value) || 0))}px`);
+}
+
+/** The menu that is open: where, what it is about, and its items (`{ id, label, command, args }`, or `{ id, label, items }` for a submenu). Gone at the next command. */
+let ctxMenu = null;
+function openCtx(e, label, base, items, commands) {
+  // only what the shell can do here is offered; a submenu with nothing left is left out
+  const able = (list) => list.map((it) => (it.items ? { ...it, items: able(it.items) } : it)).filter((it) => (it.items ? it.items.length : commands.get(it.command)));
+  const offered = able(items);
+  if (!offered.length) return;
+  e.preventDefault();
+  e.stopPropagation();
+  ctxMenu = { x: e.clientX, y: e.clientY, label, base, items: offered, sub: '' };
+  focusNext = `${base}/menu:${offered[0].id}`;
+  paint();
+}
+function drawCtx() {
+  const m = ctxMenu;
+  const item = (it, inSub) => {
+    const address = `${m.base}/menu:${it.id}`;
+    const li = el('li', 'fx-menu__li', { role: 'none' });
+    if (it.items) {
+      const isOpen = m.sub === it.id;
+      const b = el('button', `fx-menu__item${isOpen ? ' is-active' : ''}`, { type: 'button', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': String(isOpen), 'data-axf-target': address },
+        el('span', 'fx-menu__label', {}, it.label), el('span', 'fx-menu__chevron', { 'aria-hidden': 'true' }, '›'));
+      const toggle = () => { ctxMenu = { ...m, sub: isOpen ? '' : it.id }; focusNext = isOpen ? address : `${m.base}/menu:${it.items[0].id}`; paint(); };
+      b.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+      b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && !isOpen) { e.preventDefault(); e.stopPropagation(); toggle(); } });
+      li.append(b);
+      // axf-asset: popup:amberx.context-menu
+      if (isOpen) li.append(el('div', 'fx-popover fx-menu__sub', {}, el('ul', 'fx-menu', { role: 'menu', 'aria-label': it.label }, ...it.items.map((x) => item(x, it.id)))));
+      return li;
+    }
+    const b = el('button', 'fx-menu__item', { type: 'button', role: 'menuitem', 'data-axf-target': address, 'data-axf-command': it.command }, el('span', 'fx-menu__label', {}, it.label));
+    b.addEventListener('click', (e) => { e.stopPropagation(); ctxMenu = null; void run(it.command, it.args ?? {}); });
+    if (inSub) b.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); ctxMenu = { ...m, sub: '' }; focusNext = `${m.base}/menu:${inSub}`; paint(); } });
+    li.append(b);
+    return li;
+  };
+  // axf-asset: popup:amberx.context-menu
+  const menu = el('div', 'fx-popover fx-ctx', { 'data-axf-ctxmenu': '', 'data-axf-target': `${m.base}/menu` }, el('ul', 'fx-menu', { role: 'menu', 'aria-label': m.label }, ...m.items.map((it) => item(it, ''))));
+  // where the press was, pulled back inside the screen once its size is known
+  placeMenu(menu, m.x, m.y);
+  requestAnimationFrame(() => { const r = menu.getBoundingClientRect(); placeMenu(menu, Math.min(m.x, window.innerWidth - r.width), Math.min(m.y, window.innerHeight - r.height)); });
+  menu.addEventListener('click', (e) => e.stopPropagation());
+  menu.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
+  menu.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault(); e.stopPropagation();
+    const all = [...menu.querySelectorAll('[role="menuitem"]')];
+    const at = all.indexOf(document.activeElement);
+    all[(at + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]?.focus();
+  });
+  return menu;
+}
+
 /* ------------------------------------------------------------------ the desktop: an icon per app */
 
 function drawIcons(view, commands) {
@@ -556,8 +713,14 @@ function drawIcons(view, commands) {
   // one even grid: the installed apps, then the ones on offer (each list lays its tiles straight into the grid)
   const apps = el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps' });
   for (const t of tiles) {
-    apps.append(el('div', 'amberx-icons__cell', { role: 'listitem' },
-      rowButton(open, { app: t.id }, 'amberx-tile', { address: t.address, title: `Open ${t.label}`, label: t.label }, art(t.icon, toneOf(t.id)), words(t.label, 'amberx-tile__label'))));
+    const tile = rowButton(open, { app: t.id }, 'amberx-tile', { address: t.address, title: `Open ${t.label}`, label: t.label }, art(t.icon, toneOf(t.id)), words(t.label, 'amberx-tile__label'));
+    // right-click (or hold down): open it, its settings page, every settings page
+    tile.addEventListener('contextmenu', (e) => openCtx(e, t.label, t.address, [
+      { id: 'open', label: `Open ${t.label}`, command: 'amberx.open', args: { app: t.id } },
+      { id: 'settings', label: `${t.label} settings`, command: 'amberx.settings.open', args: { app: t.id } },
+      { id: 'all-settings', label: 'All settings', command: 'amberx.settings.all', args: {} },
+    ], commands));
+    apps.append(el('div', 'amberx-icons__cell', { role: 'listitem' }, tile));
   }
   const offered = el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps to install' });
   for (const a of offers) {
@@ -581,6 +744,20 @@ function place(node, w) {
 let openMenu = '';
 let armed = '';
 let disarm = 0;
+/** The list row whose menu is open (its ⋯ button, a right-click or a hold-down): `{ app, id, up, sub }` (`up`: no room for it below its row, so it opens upward). Gone at the next command. */
+let rowMenu = null;
+/** A row under the finger: the page is not drawn again until it is let go (a draw would pull the row away mid-drag). */
+let dragging = false;
+let paintLater = false;
+/** The control that gets the keyboard after the next draw (a menu just opened, or closed back onto its button). */
+let focusNext = '';
+let focusWant = '';
+let focusSince = 0;
+const FOCUS_KEEP_MS = 1500;
+/** The question last put on a screen (`<app>/<kind>/<ids>`): a new one takes the keyboard once, not on every draw. */
+let askedFor = '';
+/** A hold-down just opened a row menu: the tap the finger lifts into is not a press. */
+let swallowUntil = 0;
 
 /**
  * A press on a menu item. One that removes something (`item.confirm`) asks first: the first press says what it does
@@ -598,7 +775,9 @@ function pressItem(item) {
   clearTimeout(disarm);
   armed = '';
   openMenu = '';
-  void run(item.command, item.confirm ? { ...item.args, confirm: true } : item.args);
+  rowMenu = null;
+  // `item.say`: what the shell said back is shown too (a move, a copy: the list alone does not say it)
+  void run(item.command, item.confirm ? { ...item.args, confirm: true } : item.args, false, Boolean(item.say));
 }
 
 /** The app menu of the app in this window: a button per submenu, and the open submenu's items under the bar. */
@@ -655,7 +834,13 @@ function drawAppNav(w, nav, commands, editing, side) {
     // each entry is a button of the skin's own button style, like every other button of the page
     if (!folded) {
       for (const item of section.items) {
-        box.append(asPiece(commandButton(commands.get(item.command), {}, 'fx-btn fx-btn--quiet', { address: item.address, title: item.label, inert: Boolean(editing) }, ...parts(icon(item.icon), words(item.label, 'fx-text fx-text--truncate'))), editing, item.piece, commands));
+        const entry = commandButton(commands.get(item.command), {}, 'fx-btn fx-btn--quiet', { address: item.address, title: item.label, inert: Boolean(editing) }, ...parts(icon(item.icon), words(item.label, 'fx-text fx-text--truncate')));
+        // right-click (or hold down) on a plugin's entry: open it, or its settings page
+        if (!editing && item.plugin) entry.addEventListener('contextmenu', (e) => openCtx(e, item.label, item.address, [
+          { id: 'open', label: `Open ${item.label}`, command: item.command, args: {} },
+          { id: 'settings', label: `${item.label} settings`, command: 'amberx.settings.show', args: { owner: item.plugin } },
+        ], commands));
+        box.append(asPiece(entry, editing, item.piece, commands));
       }
     }
     node.append(box);
@@ -843,9 +1028,147 @@ function drawAction(item, commands) {
   return el('div', 'fx-row fx-row--between', {}, el('span', 'fx-field__hint', {}, item.hint), b);
 }
 
-const SETTING_DRAWS = { switch: drawSwitch, select: drawSelect, segmented: drawSegmented, info: drawInfo, action: drawAction, list: drawList };
-/** A setting is drawn by its kind, with the framework's control for it; a kind this port does not know is not drawn. */
-const drawSetting = (item, commands) => SETTING_DRAWS[item.kind]?.(item, commands) ?? null;
+/* ---- listed settings (settings-list@1): a control per kind, what differs from its default, its own Reset ---- */
+
+/** What is typed into a settings field and not sent yet, by the field's address: a draw meanwhile does not wipe it. Gone with the page. */
+const typedSettings = new Map();
+let settingsSearchTimer = 0;
+
+/** Send a changed value: the setting's own command with the value. One that did not change sends nothing. */
+function commitSetting(item, value) {
+  typedSettings.delete(item.address);
+  const c = item.change;
+  if (!c || value === item.value) return;
+  void run(c.command, { ...c.args, value });
+}
+
+/** A number, text, a color or a time: the framework's field of that type. It is saved when it is left or Enter is pressed. */
+function drawTyped(item, commands) {
+  const id = `axf-setting-${++fieldIds}`;
+  const input = el('input', 'fx-input fx-field__input', {
+    id, type: item.kind, 'data-axf-target': item.address, 'data-axf-command': item.change?.command, 'aria-describedby': `${id}-hint`,
+    min: item.min, max: item.max, step: item.step, inputmode: item.kind === 'number' ? 'decimal' : undefined, autocomplete: 'off',
+  });
+  input.value = typedSettings.get(item.address) ?? String(item.value);
+  input.disabled = Boolean(item.locked) || !commands.get(item.change?.command);
+  // shown live, before it is saved: what the value would do (its preview), and a color as it is picked
+  const preview = item.previewOf ? el('p', 'fx-field__hint', { role: 'status' }, item.preview) : null;
+  const picked = item.kind === 'color' ? el('span', 'fx-text fx-text--sm', {}, input.value) : null;
+  input.addEventListener('click', (e) => e.stopPropagation());
+  input.addEventListener('input', (e) => {
+    e.stopPropagation();
+    typedSettings.set(item.address, input.value);
+    if (preview) preview.textContent = item.previewOf.replace(/\{value\}/g, `${input.value}${item.unit ? ` ${item.unit}` : ''}`);
+    if (picked) picked.textContent = input.value;
+  });
+  input.addEventListener('change', (e) => { e.stopPropagation(); commitSetting(item, item.kind === 'number' && input.value.trim() !== '' && Number.isFinite(Number(input.value)) ? Number(input.value) : input.value); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+  return el('div', 'fx-field', {},
+    el('label', 'fx-field__label', { for: id }, item.unit ? `${item.label} (${item.unit})` : item.label),
+    picked ? el('div', 'fx-row', {}, input, picked) : input,
+    el('p', 'fx-field__hint', { id: `${id}-hint` }, item.locked ?? item.hint),
+    ...(preview ? [preview] : []));
+}
+
+/** A list of words: each one a chip with its Remove, and a field that adds (several at once with commas). */
+function drawWords(item, commands) {
+  const id = `axf-setting-${++fieldIds}`;
+  const list = item.words ?? [];
+  const can = Boolean(commands.get(item.change?.command)) && !item.locked;
+  const send = (next) => { typedSettings.delete(item.address); void run(item.change.command, { ...item.change.args, value: next }); };
+  const chips = list.map((w) => {
+    const x = el('button', 'fx-iconbtn', { type: 'button', 'data-axf-target': `${item.address}/button:remove-${w.replace(/[^A-Za-z0-9]+/g, '-')}`, 'data-axf-command': item.change?.command, 'aria-label': `Remove ${w} from ${item.label}`, title: `Remove ${w}` }, ...parts(icon('x')));
+    x.disabled = !can;
+    x.addEventListener('click', (e) => { e.stopPropagation(); send(list.filter((v) => v !== w)); });
+    return el('span', 'fx-chip', {}, words(w), x);
+  });
+  const full = item.max !== undefined && list.length >= item.max;
+  const input = el('input', 'fx-input fx-field__input', { id, type: 'text', 'data-axf-target': item.address, 'data-axf-command': item.change?.command, 'aria-describedby': `${id}-hint`, placeholder: full ? `${item.max} at most` : 'Add one', autocomplete: 'off', enterkeyhint: 'done' });
+  input.value = typedSettings.get(item.address) ?? '';
+  input.disabled = !can || full;
+  input.addEventListener('click', (e) => e.stopPropagation());
+  input.addEventListener('input', (e) => { e.stopPropagation(); typedSettings.set(item.address, input.value); });
+  input.addEventListener('change', (e) => {
+    e.stopPropagation();
+    const more = input.value.split(',').map((w) => w.trim()).filter((w) => w && !list.includes(w));
+    typedSettings.delete(item.address);
+    if (more.length) send([...list, ...new Set(more)]);
+  });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+  return el('div', 'fx-field', {},
+    el('label', 'fx-field__label', { for: id }, item.label),
+    ...(chips.length ? [el('div', 'fx-row fx-row--wrap', { role: 'list', 'aria-label': item.label }, ...chips)] : [el('p', 'fx-text fx-muted', {}, 'Nothing yet.')]),
+    input,
+    el('p', 'fx-field__hint', { id: `${id}-hint` }, item.locked ?? item.hint));
+}
+
+/** A key kept on axHub: the page only ever knows whether one is set. A new one is typed, sent once and gone from the page. */
+function drawSecret(item, commands) {
+  const id = `axf-setting-${++fieldIds}`;
+  const isSet = item.value === 'Set';
+  const input = el('input', 'fx-input fx-field__input', { id, type: 'password', 'data-axf-target': item.address, 'data-axf-command': item.change?.command, 'aria-describedby': `${id}-hint`, placeholder: isSet ? 'Type a new key to replace it' : 'Type the key', autocomplete: 'new-password', enterkeyhint: 'done' });
+  input.value = typedSettings.get(item.address) ?? '';
+  input.disabled = Boolean(item.locked) || !commands.get(item.change?.command);
+  input.addEventListener('click', (e) => e.stopPropagation());
+  input.addEventListener('input', (e) => { e.stopPropagation(); typedSettings.set(item.address, input.value); });
+  input.addEventListener('change', (e) => {
+    e.stopPropagation();
+    const key = input.value;
+    typedSettings.delete(item.address);
+    input.value = '';
+    if (key) void run(item.change.command, { ...item.change.args, value: key });
+  });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+  return el('div', 'fx-field', {},
+    el('div', 'fx-row fx-row--between', {}, el('label', 'fx-field__label', { for: id }, item.label), el('span', 'fx-chip', { role: 'status' }, item.value)),
+    input,
+    el('p', 'fx-field__hint', { id: `${id}-hint` }, item.locked ?? (item.hint || 'Kept on axHub. It is never shown again once it is saved.')));
+}
+
+/** A file of the owner's on axHub: its name, and the button that picks one (the upload goes up in pieces). */
+function drawFile(item, commands) {
+  const node = drawInfo({ ...item, value: item.value || 'No file', hint: item.locked ?? item.hint }, commands);
+  if (item.accept) node.querySelector('input[type="file"]')?.setAttribute('accept', item.accept);
+  if (item.locked) for (const b of node.querySelectorAll('button')) b.disabled = true;
+  return node;
+}
+
+const SETTING_DRAWS = {
+  switch: drawSwitch, select: drawSelect, segmented: drawSegmented, info: drawInfo, action: drawAction, list: drawList,
+  number: drawTyped, text: drawTyped, color: drawTyped, time: drawTyped, words: drawWords, secret: drawSecret, file: drawFile,
+};
+/**
+ * A setting is drawn by its kind, with the framework's control for it; a kind this port does not know is not drawn.
+ * One that differs from its default says so, with what the default is and its own Reset.
+ */
+function drawSetting(item, commands) {
+  const node = SETTING_DRAWS[item.kind]?.(item, commands) ?? null;
+  if (!node || !item.changed) return node;
+  return el('div', 'fx-stack fx-stack--sm', { 'data-axf-changed': item.key }, node,
+    el('div', 'fx-row fx-row--wrap', {}, el('span', 'fx-chip', {}, 'Changed'), el('span', 'fx-text fx-text--sm fx-muted', {}, `Default: ${item.default}`), ...(item.reset ? [settingsAction(item.reset, commands)] : [])));
+}
+
+/** The search of a settings page: what is typed filters every section a moment after the last key; beside it, only what differs. */
+function drawSettingsSearch(screen, commands) {
+  const s = screen.search;
+  const command = commands.get(s.find.command);
+  const input = el('input', 'fx-input', { type: 'search', placeholder: s.placeholder, 'aria-label': `${s.placeholder}: ${screen.label}`, 'data-axf-target': s.address, 'data-axf-command': command?.id, autocomplete: 'off', enterkeyhint: 'search' });
+  input.value = typedSettings.get(s.address) ?? s.text;
+  input.disabled = !command;
+  const send = () => {
+    clearTimeout(settingsSearchTimer);
+    const text = input.value;
+    whenFree(() => { void run(s.find.command, { ...s.find.args, text }, true).finally(() => { if (typedSettings.get(s.address) === text) typedSettings.delete(s.address); }); });
+  };
+  input.addEventListener('click', (e) => e.stopPropagation());
+  input.addEventListener('input', (e) => { e.stopPropagation(); typedSettings.set(s.address, input.value); clearTimeout(settingsSearchTimer); settingsSearchTimer = setTimeout(send, 200); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+  return el('div', 'fx-stack fx-stack--sm', {},
+    el('div', 'fx-toolbar', { role: 'toolbar', 'aria-label': `${screen.label}: search`, 'data-axf-toolbar': `${screen.app}-settings-search`, 'data-axf-target': `${screen.address}/toolbar:search` },
+      el('div', 'fx-grow', {}, input),
+      actionButton(s.only, commands, s.only.on ? 'fx-btn fx-btn--primary' : 'fx-btn', { pressed: s.only.on }, words(s.only.label))),
+    el('p', 'fx-text fx-text--sm fx-muted', { role: 'status' }, screen.differs?.words ?? ''));
+}
 
 /**
  * The settings screen of the app in this window: the level toolbar, then a container per section (Appearance,
@@ -865,6 +1188,11 @@ function drawSettings(w, screen, commands, edited, editing) {
     }
     nodes.push(el('div', 'fx-toolbar', { role: 'toolbar', 'aria-label': `${screen.label}: level`, 'data-axf-toolbar': `${screen.app}-settings-level`, 'data-axf-target': `${screen.address}/toolbar:level` }, seg));
   }
+
+  // a page made from a settings list (settings-page@1): its search, and why it lists nothing of its own when it says so
+  if (screen.search) nodes.push(drawSettingsSearch(screen, commands));
+  if (screen.none && !screen.search?.text && !screen.search?.changedOnly) nodes.push(el('p', 'fx-text fx-muted', { 'data-axf-settings-none': screen.owner?.id }, `No settings of its own. ${screen.none}`));
+  if (screen.search?.none) nodes.push(stateBlock('empty', 'Nothing to show', screen.search.none, [settingsAction(screen.search.clear, commands, 'fx-btn fx-btn--primary')], { address: `${screen.address}/part:nothing-found` }));
 
   const more = [];
   for (const section of screen.sections) {
@@ -897,8 +1225,1123 @@ function drawSettings(w, screen, commands, edited, editing) {
   return el('div', 'fx-tabgroup__body', { 'data-axf-target': screen.address, 'data-axf-settings': screen.app }, el('div', 'fx-stack', {}, ...nodes));
 }
 
+/* ------------------------------------------------------------------ an app's own screen: panes@1 */
+
+/** A part of a panes@1 screen gets the width the panes engine gave it (or the one under the finger while dragged): the only size the page sets besides a window's place. */
+function placePane(node, width) {
+  node.style.setProperty('width', `${Math.round(Number(width) || 0)}px`);
+}
+
+/* What is being typed into a screen's search, kept across draws: the field is drawn again with every answer, and what
+   the person typed since the last one must not be lost. `sent` is what the shell was last asked for. */
+let typing = null;
+let typeTimer = 0;
+/** The name being typed for a view that is about to be saved, per app (not data: gone with the page). */
+const viewNames = new Map();
+
+/* What is being typed into an item edited in place (a rule) or into a form (a new rule), kept across draws like the
+   search: the fields are drawn again with every answer. It is sent a moment after the last key, and always before any
+   other command (`run`), so the shell holds it (and keeps it on axHub) and nothing typed is lost to a press, a lost
+   connection or a reload. `command` is the app's command that takes it (`edit.type`, `new.type`). */
+let editTyping = null;
+let editTimer = 0;
+const EDIT_FLUSH = 'page:edit-flush';
+function typeEdit(app, id, field, value, command = 'edit.type') {
+  if (!editTyping || editTyping.app !== app || editTyping.id !== id) editTyping = { app, id, command, values: {}, sent: {}, waiting: false, flying: false };
+  editTyping.values[field] = value;
+  editTyping.waiting = true;
+  clearTimeout(editTimer);
+  editTimer = setTimeout(sendEdit, 250);
+}
+function sendEdit() {
+  clearTimeout(editTimer);
+  if (!editTyping?.waiting) return;
+  whenFree(() => { if (editTyping?.waiting) void run(EDIT_FLUSH, {}, true); });
+}
+/** Send what was typed since the last time. A shell that is away is asked again; what is typed stays on screen. */
+async function flushEdit() {
+  const t = editTyping;
+  if (!t?.waiting) return { ok: true };
+  clearTimeout(editTimer);
+  t.waiting = false; t.flying = true;
+  const values = { ...t.values };
+  const r = await ask('api/shell/run', { command: `${t.app}.${t.command}`, args: values });
+  t.flying = false;
+  if (r.ok) t.sent = values;
+  else if (r.away) { t.waiting = true; clearTimeout(editTimer); editTimer = setTimeout(sendEdit, 2000); }
+  else if (editTyping === t) editTyping = null;
+  return r;
+}
+// the page going away (a reload, the tab closed): what was typed in the last moment is still sent
+window.addEventListener('pagehide', () => {
+  const t = editTyping;
+  if (!t?.waiting) return;
+  try { void fetch('api/shell/run', { method: 'POST', keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: `${t.app}.${t.command}`, args: t.values }) }); } catch { /* the shell kept all but the last moment */ }
+});
+/* ---- a file in, a file out: a picked file is read here and handed to the app's command, which shows what it would
+   change before anything is brought in; an export is the command's answer, saved by the browser as a download ---- */
+
+const FILE_MAX = 2_000_000;
+/** Open the file picker for a JSON file and run `action` with what it holds (`file`) and its name. */
+function pickFile(action) {
+  const input = el('input', '', { type: 'file', accept: '.json,application/json', 'aria-label': action.label, tabindex: '-1', hidden: '' });
+  input.addEventListener('click', (e) => e.stopPropagation());
+  input.addEventListener('change', async () => {
+    const f = input.files?.[0];
+    input.remove();
+    if (!f) return;
+    if (f.size > FILE_MAX) { toast(`"${f.name}" is too big to be a rules file (2 MB at most). Pick one that Export made.`); return; }
+    let doc = null;
+    try { doc = JSON.parse(await f.text()); } catch { toast(`"${f.name}" could not be read as a rules file. Pick one that Export made.`); return; }
+    // what is not a document at all is still looked at by the app, which says what is wrong with it
+    const file = doc && typeof doc === 'object' && !Array.isArray(doc) ? doc : {};
+    whenFree(() => { void run(action.command, { ...action.args, file, name: f.name }); });
+  });
+  document.body.append(input);
+  input.click();
+}
+/** Run an export command and hand its file to the browser as a download. */
+async function saveFile(action) {
+  const r = await ask('api/shell/run', { command: action.command, args: action.args ?? {} });
+  if (!r.ok || !r.file) { toast(r.away ? 'The shell did not answer, so nothing was exported. Try it again in a moment.' : r.message || 'That could not be exported.'); return; }
+  const name = typeof r.name === 'string' && r.name ? r.name : 'export.json';
+  const url = URL.createObjectURL(new Blob([`${JSON.stringify(r.file, null, 2)}\n`], { type: 'application/json' }));
+  const a = el('a', '', { href: url, download: name, hidden: '' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast(`${r.said ?? 'Exported.'} Saved as ${name}.`, 'success');
+}
+
+/** Long lists of the opened item that were unfolded ("Show all"), until the page goes (not data). */
+const unfoldedLists = new Set();
+
+/** Run something as soon as no other command is on its way (a command sent meanwhile would be dropped). */
+function whenFree(fn) {
+  if (busy) { setTimeout(() => whenFree(fn), 50); return; }
+  fn();
+}
+
+/** Search as it is typed: the list is asked for a moment after the last key, never once per key held down. */
+function typeSearch(app, value, args) {
+  typing = { app, value, args, sent: typing?.app === app ? typing.sent : undefined, waiting: true };
+  clearTimeout(typeTimer);
+  typeTimer = setTimeout(sendSearch, 160);
+}
+function sendSearch() {
+  clearTimeout(typeTimer);
+  const t = typing;
+  if (!t?.waiting) return;
+  whenFree(() => {
+    if (typing !== t) return;
+    t.waiting = false;
+    t.sent = t.value;
+    searched.add(t.app);
+    t.flying = true;
+    void run(`${t.app}.open`, { ...t.args, ...(t.value.trim() ? { search: t.value } : {}) }, true).finally(() => { t.flying = false; });
+  });
+}
+
+/** Text with the words of a search marked in it (whatever the case); with no words, the text as it is. */
+function marked(text, marks, className) {
+  const node = el('span', className);
+  const found = (marks ?? []).filter(Boolean).sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!found.length) { node.append(text); return node; }
+  const re = new RegExp(`(${found.join('|')})`, 'ig');
+  String(text).split(re).forEach((piece, i) => { if (piece) node.append(i % 2 ? el('mark', 'fx-mark', {}, piece) : piece); });
+  return node;
+}
+
+/* ---- the address: the search and filters of a screen are in the page's address (`?rules.state=on&rules.search=…`),
+   so a link opens the same list, and the back button brings the last one back */
+
+/** What the address was last seen to say per app, the apps whose list is being set from the address, and the apps whose last change was typed. */
+const addressed = new Map();
+const landing = new Map();
+const searched = new Set();
+const addressKey = (filter) => JSON.stringify(Object.entries(filter ?? {}).filter(([, v]) => v !== '' && v != null).map(([k, v]) => [k, String(v)]).sort());
+function readAddress(app) {
+  const out = {};
+  for (const [k, v] of new URLSearchParams(location.search)) if (k.startsWith(`${app}.`) && v) out[k.slice(app.length + 1)] = v;
+  return out;
+}
+function writeAddress(app, filter, push) {
+  const q = new URLSearchParams(location.search);
+  for (const k of [...q.keys()]) if (k.startsWith(`${app}.`)) q.delete(k);
+  for (const [k, v] of Object.entries(filter ?? {})) if (v !== '' && v != null) q.set(`${app}.${k}`, String(v));
+  const query = q.toString();
+  history[push ? 'pushState' : 'replaceState'](null, '', `${location.pathname}${query ? `?${query}` : ''}${location.hash}`);
+}
+/** Set an app's list from the address (a link opened, or the back button). */
+function openFromAddress(app) {
+  const filter = readAddress(app);
+  // until the list asked for is the one drawn, the address is left alone (a draw that was already on its way, the
+  // window being fitted at load, still shows the old list)
+  landing.set(app, 'waiting');
+  addressed.set(app, addressKey(filter));
+  whenFree(() => { void run(`${app}.open`, filter, true).finally(() => { landing.set(app, 'here'); if (shown?.ok) syncAddress(shown); }); });
+}
+/** After a draw: the address follows the list; the first time a screen is seen, a link's list wins. */
+function syncAddress(view) {
+  for (const [app, screen] of Object.entries(view.appScreens ?? {})) {
+    if (!screen?.ok || !screen.address || typeof screen.address !== 'object') continue;
+    const now = addressKey(screen.address);
+    if (!addressed.has(app)) {
+      const linked = addressKey(readAddress(app));
+      if (linked !== now && linked !== '[]') { openFromAddress(app); continue; }
+      writeAddress(app, screen.address, false);
+      addressed.set(app, now);
+      continue;
+    }
+    if (landing.get(app) === 'waiting') continue;
+    const from = landing.delete(app);
+    const byTyping = searched.delete(app);
+    if (now === addressed.get(app)) { if (byTyping) typedLast.add(app); continue; }
+    // a list set from the address, and every key after the first of a search, replace the entry: back never walks letters
+    writeAddress(app, screen.address, !from && !(byTyping && typedLast.has(app)));
+    if (byTyping) typedLast.add(app); else typedLast.delete(app);
+    addressed.set(app, now);
+  }
+}
+const typedLast = new Set();
+window.addEventListener('popstate', () => {
+  for (const app of addressed.keys()) if (addressKey(readAddress(app)) !== addressed.get(app)) { typing = typing?.app === app ? null : typing; openFromAddress(app); }
+});
+
+/* ---- a list's rows: drag to reorder, and a row's menu ---- */
+
+/**
+ * Drag a row by its grip: the row follows as a marked gap, the row under the finger shows where it would go (above or
+ * below it), the list scrolls near its edges, and letting go sends the new place (`onDrop(to)`). Only rows of the same
+ * group (`data-axf-drag`: the numbers count per group) take it. Nothing is drawn again until it is let go.
+ */
+function dragRow(e, grip, row, from, onDrop) {
+  if (e.button !== 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const box = row.parentElement;
+  const body = box?.closest('.fx-panes__body');
+  if (!box || !body) return;
+  grip.setPointerCapture(e.pointerId);
+  dragging = true;
+  const y0 = e.clientY;
+  let target = null; let after = false; let moved = false;
+  row.classList.add('is-dragging'); box.classList.add('is-dragging');
+  const mark = () => {
+    for (const n of box.querySelectorAll('.is-drop-before, .is-drop-after')) n.classList.remove('is-drop-before', 'is-drop-after');
+    if (target) target.classList.add(after ? 'is-drop-after' : 'is-drop-before');
+  };
+  const move = (m) => {
+    if (Math.abs(m.clientY - y0) > 4) moved = true;
+    const hit = [...box.querySelectorAll('[data-axf-drag]')].find((n) => { const b = n.getBoundingClientRect(); return m.clientY >= b.top && m.clientY < b.bottom; });
+    target = hit && hit !== row && hit.getAttribute('data-axf-drag') === row.getAttribute('data-axf-drag') ? hit : null;
+    if (target) { const b = target.getBoundingClientRect(); after = m.clientY > b.top + b.height / 2; }
+    mark();
+    // near the top or bottom of the list it scrolls, a quarter of a row a move
+    const edge = row.getBoundingClientRect().height; const b = body.getBoundingClientRect();
+    if (m.clientY < b.top + edge) body.scrollTop -= edge / 4; else if (m.clientY > b.bottom - edge) body.scrollTop += edge / 4;
+  };
+  const up = (u) => {
+    grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', up); grip.removeEventListener('pointercancel', up);
+    row.classList.remove('is-dragging'); box.classList.remove('is-dragging');
+    const place = target && u.type === 'pointerup' ? Number(target.getAttribute('data-axf-place')) : NaN;
+    target = null; mark();
+    dragging = false;
+    // dropped above or below a row: the place it takes, counted with this row already out of the list
+    const to = Number.isFinite(place) ? (from < place ? (after ? place : place - 1) : (after ? place + 1 : place)) : from;
+    if (moved && to !== from) { paintLater = false; void onDrop(to); return; }
+    if (paintLater) { paintLater = false; paint(); }
+  };
+  grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+}
+
+/**
+ * The open row's menu: its items as the plugin gave them, a group as a submenu (beside it on a computer, folded in
+ * under its name on a phone). A press that removes or unprotects something asks first (press again). It hangs from
+ * its row's end, upward when there is no room for it below the row. Up and down move through it, right opens a
+ * submenu, left and Escape close.
+ */
+function drawRowMenu(r, rowAddress, cmd, press) {
+  const m = rowMenu;
+  const item = (it, inSub) => {
+    const address = `${rowAddress}/menu:${it.id}`;
+    const li = el('li', 'fx-menu__li', { role: 'none' });
+    if (it.items) {
+      const isOpen = m.sub === it.id;
+      const b = el('button', `fx-menu__item${isOpen ? ' is-active' : ''}`, { type: 'button', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': String(isOpen), 'data-axf-target': address },
+        el('span', 'fx-menu__label', {}, it.label), el('span', 'fx-menu__chevron', { 'aria-hidden': 'true' }, '›'));
+      const toggle = () => { rowMenu = { ...m, sub: isOpen ? '' : it.id }; focusNext = isOpen ? address : `${rowAddress}/menu:${it.items.find((x) => !x.disabled)?.id ?? it.items[0]?.id}`; paint(); };
+      b.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
+      b.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' && !isOpen) { e.preventDefault(); e.stopPropagation(); toggle(); } });
+      li.append(b);
+      // axf-asset: popup:rules.row-menu
+      if (isOpen) li.append(el('div', 'fx-popover fx-menu__sub', {}, el('ul', 'fx-menu', { role: 'menu', 'aria-label': it.label }, ...it.items.map((x) => item(x, it.id)))));
+      return li;
+    }
+    const command = it.command ? cmd(it.command) : null;
+    const waiting = armed === address;
+    const radio = it.checked !== undefined;
+    const b = el('button', `fx-menu__item${it.checked ? ' is-checked' : ''}`, { type: 'button', role: radio ? 'menuitemradio' : 'menuitem', 'aria-checked': radio ? String(Boolean(it.checked)) : undefined, 'data-axf-target': address, 'data-axf-command': command?.id, 'aria-pressed': it.confirm ? String(waiting) : undefined },
+      ...(radio ? [el('span', 'fx-menu__check', { 'aria-hidden': 'true' }, it.checked ? '✓' : '')] : []),
+      el('span', 'fx-menu__label', {}, waiting ? `${it.label}: press again` : it.label));
+    b.disabled = !command || Boolean(it.disabled);
+    if (command) b.addEventListener('click', (e) => { e.stopPropagation(); pressItem(press(it, address)); });
+    if (inSub) b.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); rowMenu = { ...m, sub: '' }; focusNext = `${rowAddress}/menu:${inSub}`; paint(); } });
+    li.append(b);
+    return li;
+  };
+  // axf-asset: popup:rules.row-menu
+  const menu = el('div', 'fx-popover fx-ctx fx-panes__menu', { 'data-axf-rowmenu': r.id, 'data-axf-target': `${rowAddress}/menu`, 'data-up': m.up ? '' : undefined },
+    el('ul', 'fx-menu', { role: 'menu', 'aria-label': `Rule ${r.number}, ${r.title}` }, ...(r.menu ?? []).map((it) => item(it, ''))));
+  menu.addEventListener('click', (e) => e.stopPropagation());
+  menu.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
+  menu.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); rowMenu = null; focusNext = `${rowAddress}/button:menu`; paint(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault(); e.stopPropagation();
+    const items = [...menu.querySelectorAll('.fx-menu__item:not(:disabled)')];
+    const at = items.indexOf(document.activeElement);
+    items[(at + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+  });
+  return menu;
+}
+
+/**
+ * A screen the app answers with `<app>.screen` in the panes@1 shape: the filters, the list and the opened item side by
+ * side, or one page at a time on a phone. The shell worked out which parts show and how wide; the page draws that,
+ * and every press is one of the app's commands (`<app>.layout.*`, `<app>.back`, `<app>.filters`, `<app>.show`, …).
+ * Dragging a splitter moves the edge under the finger and sends the width when it is let go; arrow keys move it a step.
+ */
+function drawPanes(w, screen, commands) {
+  const app = w.app;
+  // a rule being opened: the screen as it will be laid out with it (the shell said so beforehand), the rule as grey shapes
+  const wait = loading?.app === app ? loading : null;
+  const waitDetail = wait?.part === 'detail' && screen.layoutOpen;
+  const waitList = wait?.part === 'list';
+  const L = waitDetail ? screen.layoutOpen : screen.layout;
+  const cmd = (id) => commands.get(`${app}.${id}`);
+  const base = `view:${app}`;
+  const at = (kind, id) => `${base}/${kind}:${id}`;
+  // a tool is a glyph of the skin's pack where it has one that says it (close, filters), else a short word
+  const tool = (id, args, glyph, label, o = {}) => (glyph
+    ? commandButton(cmd(id), args, 'fx-iconbtn', { address: at('button', o.address ?? id.replace(/\./g, '-')), label, title: label }, ...parts(icon(glyph)))
+    : commandButton(cmd(id), args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', o.address ?? id.replace(/\./g, '-')), label, title: label }, words(o.text ?? label)));
+  const tools = (name, ...nodes) => el('div', 'fx-panes__tools', { role: 'toolbar', 'aria-label': name, 'data-axf-toolbar': `${app}-${name.toLowerCase().replace(/[^a-z]+/g, '-')}` }, ...nodes.filter(Boolean));
+  const head = (title, level, ...nodes) => el('header', 'fx-panes__head', {}, el(level, 'fx-panes__title fx-text fx-text--strong', {}, title), ...nodes);
+  const part = (name, label, width, ...nodes) => {
+    const node = el('section', `fx-panes__part fx-panes__part--${name}`, { 'aria-label': label, 'data-axf-target': at('part', name), 'data-axf-pane': name }, ...nodes);
+    if (width) placePane(node, width);
+    return node;
+  };
+  const list = screen.list ?? {};
+  const rule = waitDetail ? null : screen.rule?.rule ?? null;
+
+  // ---- the filters: the search, then each filter's values with what a press would leave, then the saved views; each
+  // a press of `<app>.open` with the whole filter the press gives
+  const filterRow = (label, count, args, on, address, o = {}) => {
+    const b = commandButton(cmd('open'), args, `fx-panes__filter${on ? ' is-on' : ''}`, { address: at('button', address), label: `${o.say ?? label}${count === undefined || count === null ? '' : `, ${count}`}${on ? ', on' : ''}`, title: o.title, pressed: on },
+      words(label, 'fx-text fx-text--sm'), ...(count === undefined || count === null ? [] : [words(String(count), 'fx-panes__count')]));
+    b.setAttribute('data-fx-row', '');
+    if (o.disabled) b.disabled = true;
+    return b;
+  };
+  const filtered = Object.keys(list.filter ?? {}).length > 0;
+  const same = (a, b) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
+  const S = list.search;
+  const marks = S?.marks ?? [];
+  // the search: the list follows as it is typed; Enter asks at once, Escape clears it
+  const searchBox = () => {
+    // what is being typed wins over what the shell last heard, until the shell's answer is about something else
+    const mine = typing?.app === app && (typing.waiting || typing.flying || typing.sent?.trim() === S.value);
+    if (typing?.app === app && !mine) typing = null;
+    // a filter pressed while a search waits to be sent stays on: the search goes out with the filters as they are now
+    if (mine) typing.args = S.args;
+    const input = el('input', '', { type: 'text', role: 'searchbox', value: mine ? typing.value : S.value, placeholder: S.placeholder, 'aria-label': S.label, 'data-axf-target': at('field', 'search'), 'data-axf-command': cmd('open')?.id, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search' });
+    input.addEventListener('click', (e) => e.stopPropagation());
+    input.addEventListener('input', () => typeSearch(app, input.value, S.args));
+    input.addEventListener('keydown', (e) => {
+      e.stopPropagation();
+      if (e.key === 'Enter') { e.preventDefault(); sendSearch(); }
+      if (e.key === 'Escape' && input.value) { e.preventDefault(); input.value = ''; typeSearch(app, '', S.args); sendSearch(); }
+    });
+    if (!cmd('open')) input.disabled = true;
+    const clear = input.value ? el('button', 'fx-search__clear', { type: 'button', 'aria-label': 'Clear the search', title: 'Clear the search', 'data-axf-target': at('button', 'search-clear'), 'data-axf-command': cmd('open')?.id }, ...parts(icon('x'))) : null;
+    clear?.addEventListener('click', (e) => { e.stopPropagation(); typing = null; void run(`${app}.open`, S.args); });
+    return el('div', 'fx-search fx-panes__search', { role: 'search', 'data-axf-target': at('part', 'search') }, ...parts(icon('search'), input, clear));
+  };
+  // a saved view of his own can be deleted: the first press asks, the second does it
+  const viewRow = (v) => {
+    const row = filterRow(v.name, v.count, v.on ? {} : { view: v.id }, Boolean(v.on), `view-${v.id}`, { title: v.on ? 'Show every rule' : `Show the view ${v.name}` });
+    if (v.builtIn || !cmd('view.delete')) return row;
+    const item = { address: at('button', `view-delete-${v.id}`), command: `${app}.view.delete`, args: { id: v.id }, confirm: `Delete the saved view "${v.name}"?` };
+    const waiting = armed === item.address;
+    const del = el('button', `fx-iconbtn${waiting ? ' is-active' : ''}`, { type: 'button', 'data-axf-target': item.address, 'data-axf-command': item.command, 'aria-label': waiting ? `Delete the view ${v.name}: press again` : `Delete the view ${v.name}`, title: waiting ? 'Press again to delete' : 'Delete this view', 'aria-pressed': String(waiting) }, ...parts(icon('x')));
+    del.addEventListener('click', (e) => { e.stopPropagation(); pressItem(item); });
+    return el('div', 'fx-panes__filterrow', {}, row, del);
+  };
+  // a list that is no saved view yet can be kept as one: a name, then Save (or Enter)
+  const saveView = () => {
+    const input = el('input', 'fx-input fx-input--sm', { type: 'text', value: viewNames.get(app) ?? '', maxlength: '60', placeholder: 'Name this view', 'aria-label': 'Name for this view', 'data-axf-target': at('field', 'view-name'), autocomplete: 'off' });
+    const b = el('button', 'fx-btn fx-btn--sm', { type: 'button', 'data-axf-target': at('button', 'view-save'), 'data-axf-command': cmd('view.save')?.id, title: 'Save this search and these filters as a view' }, words('Save view'));
+    const send = () => { const name = input.value.trim(); if (!name) return; viewNames.delete(app); void run(`${app}.view.save`, { name }, false, true); };
+    b.disabled = !cmd('view.save') || !input.value.trim();
+    input.addEventListener('click', (e) => e.stopPropagation());
+    input.addEventListener('input', () => { viewNames.set(app, input.value); b.disabled = !cmd('view.save') || !input.value.trim(); });
+    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') send(); });
+    b.addEventListener('click', (e) => { e.stopPropagation(); send(); });
+    return el('div', 'fx-panes__save', {}, input, b);
+  };
+  const filterBody = (withSearch) => el('div', 'fx-panes__body', {},
+    ...(withSearch && S ? [searchBox()] : []),
+    el('div', 'fx-panes__group', { role: 'group', 'aria-label': 'All' }, filterRow('All rules', list.total, {}, !filtered, 'filter-all')),
+    ...(list.facets ?? []).map((f) => el('div', 'fx-panes__group', { role: 'group', 'aria-label': f.label, 'data-axf-filter': f.id }, el('span', 'fx-panes__label', {}, f.label),
+      ...f.options.map((o) => filterRow(o.label, o.count, o.args, o.on, `filter-${f.id}-${String(o.id).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        { say: `${f.label}: ${o.label}`, disabled: Boolean(o.none), title: o.on ? 'Take this filter off' : o.none ? 'No rule would be left' : `Would leave ${o.count}` })))),
+    el('div', 'fx-panes__group', { role: 'group', 'aria-label': 'Saved views' }, el('span', 'fx-panes__label', {}, 'Saved views'),
+      ...(list.views ?? []).map(viewRow), ...(list.canSave ? [saveView()] : [])));
+  // the search sits with the filters while they are on the left; with them folded, or on a phone, it is above the list
+  const searchOnSide = L.mode === 'columns' && L.side.shown;
+  const filters = (inSheet) => part('side', 'Filters', inSheet ? 0 : L.side.width,
+    head('Filters', 'h2', tools('Filters tools', inSheet ? tool('filters.close', {}, 'x', 'Put the filters away') : tool('layout.fold', { part: 'filters' }, null, 'Fold the filters away', { address: 'fold-filters', text: 'Fold' }))),
+    filterBody(!inSheet && searchOnSide));
+
+  // ---- the top line: one sentence that answers "are we good?", the word for it, then the numbers; each number is a
+  // press of `<app>.open` with the filter that lists what it counts (a second press goes back to every rule), and a
+  // broken rule has a button straight to it
+  const T = list.top;
+  const number = (n) => {
+    const on = same(n.filter, list.filter);
+    const known = n.count !== null && n.count !== undefined;
+    const b = commandButton(cmd('open'), on ? {} : n.filter, `fx-panes__number${on ? ' is-on' : ''}`, { address: at('button', `number-${n.id}`), label: `${n.label}, ${known ? n.count : 'not known'}`, title: on ? 'Show every rule' : `Show these: ${n.label.toLowerCase()}`, pressed: on },
+      words(known ? String(n.count) : '–', 'fx-panes__figure'), words(n.label, 'fx-panes__label'));
+    b.setAttribute('data-fx-row', '');
+    if (n.alert) b.setAttribute('data-alert', '');
+    return b;
+  };
+  const topLine = () => el('section', 'fx-panes__top', { 'aria-label': 'Are we good?', 'data-axf-target': at('part', 'top'), 'data-status': T.status },
+    el('p', 'fx-panes__line', {},
+      el('span', 'fx-panes__status', { 'data-status': T.status }, T.word),
+      words(T.line, 'fx-panes__say fx-text'),
+      ...(T.action ? [commandButton(cmd(T.action.command), T.action.args, 'fx-btn fx-btn--primary', { address: at('button', 'top-broken'), label: T.action.label, title: T.action.label }, words(T.action.label))] : [])),
+    el('div', 'fx-panes__numbers', { role: 'group', 'aria-label': 'The rules in numbers' }, ...(T.numbers ?? []).map(number)));
+  // in a short window (a phone held sideways) the top line is the first thing in the list and scrolls away with the
+  // rows, so the list keeps the room; the column names stay in sight
+  const short = screen.room === 'short';
+  const topIn = short && L.list.shown && T ? [topLine()] : [];
+  const top = T && !topIn.length ? [topLine()] : [];
+  const cols = (...nodes) => el('div', 'fx-panes__cols', {}, ...nodes);
+
+  // ---- the list: one row per rule. Every cell sits in one column across the rows (one grid template, header
+  // included), so everything lines up; how many columns fit is the screen's to say (`fit`). The number and the name
+  // open the rule; the switch is the usual press; the rest is in the row's menu (its ⋯ button, right-click,
+  // hold-down). The grip drags a row to a new place, or moves it with the arrow keys.
+  const fit0 = waitDetail && screen.fitOpen ? screen.fitOpen : screen.fit;
+  const fit = ['wide', 'mid', 'narrow'].includes(fit0) ? fit0 : 'wide';
+  const showFilters = L.mode === 'pages' ? tool('filters', {}, 'menu', 'Show the filters') : (!L.side.shown ? tool('layout.unfold', { part: 'filters' }, 'menu', 'Show the filters', { address: 'unfold-filters' }) : null);
+  const foldList = L.mode === 'columns' && L.detail.shown ? tool('layout.fold', { part: 'list' }, null, 'Fold the list away to read the rule wide', { address: 'fold-list', text: 'Fold' }) : null;
+  const H = list.heights;
+  const tall = H?.value === 'comfortable';
+  const heightTool = H && cmd('rows.height')
+    ? commandButton(cmd('rows.height'), { height: tall ? 'compact' : 'comfortable' }, `fx-btn fx-btn--ghost fx-btn--sm${tall ? ' is-active' : ''}`, { address: at('button', 'row-height'), label: tall ? 'Rows: comfortable. Press for compact rows' : 'Rows: compact. Press for comfortable rows', title: tall ? 'Compact rows: one line each' : 'Comfortable rows: what each rule says under its name', pressed: tall }, words(tall ? 'Compact rows' : 'Comfortable rows'))
+    : null;
+  const when = (at) => { const d = new Date(at); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const press = (it, address) => ({ address, command: `${app}.${it.command}`, args: it.args, confirm: it.confirm, say: it.say });
+  const openMenuAt = (r, node) => {
+    // it hangs below its row, or above it when the room below the row is too short for it and there is more above
+    const body = node.closest('.fx-panes__body')?.getBoundingClientRect();
+    const row = node.closest('.fx-panes__row')?.getBoundingClientRect();
+    const needs = row ? (r.menu?.length ?? 1) * Math.min(row.height, node.closest('.fx-panes__rows')?.querySelector('.fx-panes__open')?.getBoundingClientRect().height ?? row.height) : 0;
+    const below = body && row ? body.bottom - row.bottom : 0; const above = body && row ? row.top - body.top : 0;
+    rowMenu = { app, id: r.id, up: Boolean(body && row && below < needs && above > below), sub: '' }; focusNext = `${at('row', r.id)}/menu:${r.menu?.[0]?.id ?? 'open'}`; paint(); };
+  const ticks = list.selection;
+
+  const rowTick = (r) => {
+    const address = `${at('row', r.id)}/check:tick`;
+    const command = cmd('select');
+    const box = el('input', 'fx-check', { type: 'checkbox', 'aria-label': `Tick rule ${r.number}, ${r.title}`, 'data-axf-target': address, 'data-axf-command': command?.id });
+    box.checked = Boolean(r.ticked);
+    box.disabled = !command;
+    box.addEventListener('click', (e) => e.stopPropagation());
+    if (command) box.addEventListener('change', () => { void run(command.id, { id: r.id, on: box.checked }); });
+    return el('label', 'fx-panes__tick', { title: r.ticked ? 'Untick' : 'Tick to change it with others' }, box);
+  };
+  const rowSwitch = (r, where) => {
+    const t = r.toggle;
+    const address = where ?? `${at('row', r.id)}/switch:on`;
+    const command = t ? cmd(t.command) : null;
+    const waiting = armed === address;
+    const input = el('input', 'fx-switch__input', { type: 'checkbox', role: 'switch', 'aria-label': t ? (waiting ? `${t.label}: press again` : `${t.label}${t.asks ? `. ${t.asks}` : ''}`) : `Rule ${r.number} is ${r.stateLabel}`, 'data-axf-target': address, 'data-axf-command': command?.id });
+    input.checked = r.state === 'on';
+    input.disabled = !command;
+    input.addEventListener('click', (e) => e.stopPropagation());
+    // the switch shows the state the shell says until it answers: a press that asks first leaves it as it is
+    if (command) input.addEventListener('change', () => { input.checked = r.state === 'on'; pressItem(press(t, address)); });
+    return el('label', `fx-switch fx-panes__switch${waiting ? ' is-armed' : ''}`, { title: t ? (waiting ? 'Press again to turn it off' : `${t.label}${t.asks ? `. ${t.asks}` : ''}`) : 'Nothing can be changed until the rules store is back' },
+      input, el('span', 'fx-switch__track', { 'aria-hidden': 'true' }, el('span', 'fx-switch__thumb', {})));
+  };
+  const rowGrip = (r, node) => {
+    if (!r.drag || !cmd('move')) return el('span', 'fx-panes__grip', { 'aria-hidden': 'true' });
+    const command = cmd('move');
+    const g = el('button', 'fx-iconbtn fx-panes__grip', { type: 'button', 'data-axf-target': `${at('row', r.id)}/handle:move`, 'data-axf-command': command.id, 'aria-roledescription': 'drag handle', 'aria-label': `Move rule ${r.number}, ${r.title}: drag it, or use the up and down arrow keys`, title: 'Drag to move it; the arrow keys move it one place' }, ...parts(icon('menu')));
+    g.addEventListener('click', (e) => e.stopPropagation());
+    g.addEventListener('keydown', (e) => {
+      const to = { ArrowUp: r.number - 1, ArrowDown: r.number + 1, Home: 1, End: Number.MAX_SAFE_INTEGER }[e.key];
+      if (to === undefined) return;
+      e.preventDefault(); e.stopPropagation();
+      if (to >= 1) void run(command.id, { id: r.id, to }, false, true);
+    });
+    g.addEventListener('pointerdown', (e) => dragRow(e, g, node, r.number, (to) => run(command.id, { id: r.id, to }, false, true)));
+    return g;
+  };
+  const rowMore = (r) => {
+    const address = `${at('row', r.id)}/button:menu`;
+    const isOpen = rowMenu?.app === app && rowMenu.id === r.id;
+    const b = el('button', `fx-iconbtn fx-panes__more${isOpen ? ' is-active' : ''}`, { type: 'button', 'data-axf-target': address, 'data-axf-rowmenu-for': r.id, 'aria-haspopup': 'menu', 'aria-expanded': String(isOpen), 'aria-label': `More for rule ${r.number}, ${r.title}`, title: 'More: state, move, copy, delete' }, words('⋯', 'fx-panes__dots'));
+    b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (isOpen) { rowMenu = null; focusNext = address; paint(); return; }
+      openMenuAt(r, b);
+    });
+    return b;
+  };
+  const rowNode = (r) => {
+    const isOpen = waitDetail ? wait.id === r.id : rule && rule.id === r.id;
+    const menuOpen = rowMenu?.app === app && rowMenu.id === r.id;
+    const node = el('div', `fx-panes__row${isOpen ? ' is-open' : ''}${r.ticked ? ' is-ticked' : ''}${menuOpen ? ' is-menu' : ''}`, { role: 'listitem', 'data-axf-target': at('row', r.id), 'data-axf-row': r.id, 'aria-current': isOpen ? 'true' : undefined, ...(r.drag ? { 'data-axf-drag': r.drag.group, 'data-axf-place': String(r.drag.place) } : {}) });
+    // the long name ends cleanly here; all of it shows on hover, and in full when it is opened
+    const open = commandButton(cmd('show'), { id: r.id }, 'fx-panes__open', { address: `${at('row', r.id)}/button:open`, label: `Rule ${r.number}, ${r.title}, ${r.stateLabel}, ${r.checkedLabel}, last result: ${r.lastLabel}`, title: r.title, pressed: Boolean(isOpen) },
+      words(String(r.number), 'fx-panes__num'),
+      el('span', 'fx-panes__main', {}, marked(r.title, marks, 'fx-panes__name fx-text'),
+        // what a column that does not fit would have said, under the name
+        el('span', 'fx-panes__meta', {}, words(r.stateLabel, 'fx-panes__m fx-panes__m--state'), words(r.applies, 'fx-panes__m fx-panes__m--applies'), words(r.checkedLabel, 'fx-panes__m fx-panes__m--checked'), words(r.lastLabel, 'fx-panes__m fx-panes__m--last')),
+        ...(tall && r.says ? [marked(r.says, marks, 'fx-panes__says')] : []),
+        // found outside its name: the words around the hit, and where they are
+        ...(r.match ? [el('span', 'fx-panes__hit', {}, `${r.match.where}: `, marked(r.match.snippet, marks, ''))] : [])));
+    open.setAttribute('data-fx-row', '');
+    node.append(rowTick(r), rowGrip(r, node), open,
+      words(r.applies, 'fx-panes__cell fx-panes__cell--applies'),
+      el('span', 'fx-panes__cell fx-panes__cell--state', {}, el('span', 'fx-panes__state', { 'data-state': r.state }, r.stateLabel)),
+      el('span', 'fx-panes__cell fx-panes__cell--checked', { 'data-checked': r.checked ? 'yes' : 'no' }, r.checkedLabel),
+      el('span', 'fx-panes__cell fx-panes__cell--last', { 'data-result': r.last ?? 'none', title: r.lastBuild ? `Build ${r.lastBuild}${r.lastAt ? `, ${new Date(r.lastAt).toLocaleString()}` : ''}` : undefined },
+        words(r.lastLabel, 'fx-panes__result'), ...(r.lastAt ? [words(when(r.lastAt), 'fx-panes__when')] : [])),
+      rowSwitch(r), rowMore(r));
+    // right-click, the menu key, and a hold-down all open the same menu as the ⋯ button
+    node.addEventListener('contextmenu', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      openMenuAt(r, node);
+    });
+    let hold = 0; let x0 = 0; let y0 = 0;
+    node.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch' || e.target.closest?.('input, .fx-panes__grip, [data-axf-rowmenu]')) return;
+      x0 = e.clientX; y0 = e.clientY;
+      clearTimeout(hold);
+      hold = setTimeout(() => { swallowUntil = Date.now() + 800; openMenuAt(r, node); }, 500);
+    });
+    node.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) clearTimeout(hold); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(ev, () => clearTimeout(hold));
+    if (menuOpen) node.append(drawRowMenu(r, at('row', r.id), cmd, press));
+    return node;
+  };
+  // the header names the columns (each cell also says what it is to a screen reader); its tick ticks every row shown
+  const head0 = () => {
+    const T0 = list.tickAll;
+    const command = T0 ? cmd(T0.command) : null;
+    const box = el('input', 'fx-check', { type: 'checkbox', 'aria-label': T0?.label ?? 'Tick all', 'data-axf-target': at('check', 'tick-all'), 'data-axf-command': command?.id });
+    box.checked = Boolean(T0?.on);
+    box.indeterminate = Boolean(T0?.some);
+    box.disabled = !command;
+    box.addEventListener('click', (e) => e.stopPropagation());
+    if (command) box.addEventListener('change', () => { void run(command.id, {}); });
+    const label = (text, cls) => el('span', `fx-panes__cell ${cls}`, { 'aria-hidden': 'true' }, text);
+    return el('div', 'fx-panes__row fx-panes__row--head', {},
+      el('label', 'fx-panes__tick', { title: T0?.label }, box), el('span', 'fx-panes__grip', { 'aria-hidden': 'true' }),
+      el('span', 'fx-panes__open', { 'aria-hidden': 'true' }, el('span', 'fx-panes__num', {}, 'No.'), el('span', 'fx-panes__main', {}, 'Name')),
+      label('Applies to', 'fx-panes__cell--applies'), label('State', 'fx-panes__cell--state'), label('Checked', 'fx-panes__cell--checked'), label('Last result', 'fx-panes__cell--last'),
+      label('On', 'fx-panes__cell--on'), el('span', 'fx-panes__more', { 'aria-hidden': 'true' }));
+  };
+  // ticked rows: what can be done with them together, each press with how many rules it would really change
+  const bulk = () => {
+    const button = (a) => {
+      const address = at('button', `ticked-${a.id}`);
+      const command = cmd(`selected.${a.id}`);
+      const waiting = armed === address;
+      const b = el('button', `fx-btn fx-btn--sm${waiting ? ' is-active' : ''}`, { type: 'button', 'data-axf-target': address, 'data-axf-command': command?.id, 'aria-pressed': a.confirm ? String(waiting) : undefined,
+        'aria-label': waiting ? `${a.label}: press again` : `${a.label}: changes ${a.touches} of the ${ticks.count} ticked`, title: a.touches ? `Changes ${a.touches} of the ${ticks.count} ticked${a.asks ? `. ${a.asks}` : ''}` : 'All of them already are' },
+        words(waiting ? `${a.label}: press again` : a.label), words(String(a.touches), 'fx-panes__count'));
+      b.disabled = !command || Boolean(a.disabled);
+      b.addEventListener('click', (e) => { e.stopPropagation(); pressItem({ address, command: command.id, args: a.args ?? {}, confirm: a.confirm, say: true }); });
+      return b;
+    };
+    return el('div', 'fx-panes__bulk', { role: 'toolbar', 'aria-label': 'Ticked rules', 'data-axf-toolbar': `${app}-ticked-rules`, 'data-axf-target': at('part', 'ticked') },
+      el('span', 'fx-panes__bulkcount fx-text', { role: 'status' }, ticks.words),
+      el('span', 'fx-panes__bulkacts', {}, ...ticks.actions.map(button)),
+      commandButton(cmd('select.none'), {}, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', 'untick-all'), title: 'Untick every rule' }, words(ticks.none?.label ?? 'Untick all')));
+  };
+  // the list being asked for again (a filter, a view, a number): its rows as grey shapes on the same grid, as many
+  // as were there, so the header, the tools and everything around stay where they are
+  const loadingRow = (_, i) => el('div', 'fx-panes__row is-loading', { 'aria-hidden': 'true' },
+    el('span', 'fx-panes__tick', {}, skel(0, 'dot')), el('span', 'fx-panes__grip', {}),
+    el('span', 'fx-panes__open', {}, skel(6), el('span', 'fx-panes__main', {}, skel(3 + (i % 3)), ...(fit === 'wide' && !tall ? [] : [skel(2)]))),
+    el('span', 'fx-panes__cell fx-panes__cell--applies', {}, skel(4)), el('span', 'fx-panes__cell fx-panes__cell--state', {}, skel(4)),
+    el('span', 'fx-panes__cell fx-panes__cell--checked', {}, skel(4)), el('span', 'fx-panes__cell fx-panes__cell--last', {}, skel(5)),
+    el('span', 'fx-panes__switch', {}, skel(0, 'pill')), el('span', 'fx-panes__more', {}));
+  const loadingRows = () => el('div', `fx-panes__rows${tall ? ' is-tall' : ''}`, { role: 'list', 'aria-label': 'Rules, loading', 'aria-busy': 'true', 'data-fit': fit, 'data-axf-target': at('part', 'loading') },
+    head0(), ...Array.from({ length: Math.min(14, Math.max(3, list.rows?.length || 8)) }, loadingRow));
+  // nothing to list: what happened, and the press that is the way on (a new rule, the filters off, asking again)
+  const emptyBlock = () => {
+    const E0 = list.emptyState;
+    if (!E0) return el('p', 'fx-empty', { role: 'status' }, list.empty ?? 'Nothing to show.');
+    return stateBlock('empty', E0.title, E0.text, (E0.actions ?? []).map((a) => {
+      const b = commandButton(cmd(a.command), a.args ?? {}, `fx-btn${a.primary ? ' fx-btn--primary' : ''}`, { address: at('button', `empty-${a.id}`), label: a.label, title: a.title ?? a.label }, words(a.label));
+      if (a.focus) b.addEventListener('click', () => { focusNext = at('field', a.focus); }, true);
+      return b;
+    }), { address: at('part', 'empty') });
+  };
+  // a long list: the first stretch of rows (and always as far as the opened rule), then the press that brings the next
+  // stretch; it presses itself when it comes near the bottom of the list, and the new rows are added under the others
+  const every = list.rows ?? [];
+  const listKey = JSON.stringify(list.filter ?? {});
+  const kept = rowsDrawn.get(app)?.key === listKey ? rowsDrawn.get(app).n : 0;
+  const openAt = rule ? every.findIndex((r) => r.id === rule.id) : waitDetail && wait.id ? every.findIndex((r) => r.id === wait.id) : -1;
+  let upto = Math.min(every.length, Math.max(ROWS_AT_ONCE, kept, openAt + 1));
+  rowsDrawn.set(app, { key: listKey, n: upto });
+  const moreRows = () => {
+    const said = () => `Showing ${upto} of ${every.length}. Show more`;
+    const b = el('button', 'fx-btn fx-btn--ghost fx-panes__morerows', { type: 'button', 'data-axf-target': at('button', 'more-rows'), title: 'Show the next rules of the list' }, words(said()));
+    const grow = () => {
+      const from = upto;
+      upto = Math.min(every.length, from + ROWS_AT_ONCE);
+      rowsDrawn.set(app, { key: listKey, n: upto });
+      const next = every.slice(from, upto).map(rowNode);
+      b.before(...next);
+      if (upto >= every.length) { rowsWatch?.disconnect(); const had = document.activeElement === b; b.remove(); if (had) next[0]?.querySelector('.fx-panes__open')?.focus({ preventScroll: true }); return; }
+      b.firstChild.textContent = said();
+      // still near the bottom after the new rows (a fast scroll, a tall screen): looked at again, so the next stretch comes too
+      if (rowsWatch && b.isConnected) { rowsWatch.unobserve(b); rowsWatch.observe(b); }
+    };
+    b.addEventListener('click', (e) => { e.stopPropagation(); grow(); });
+    rowsWatch?.disconnect();
+    rowsWatch = null;
+    // watched against the list's own scrolling part, from one screenful before it comes into sight
+    if (typeof IntersectionObserver === 'function') requestAnimationFrame(() => {
+      const root = b.closest?.('.fx-panes__body');
+      if (!root || !b.isConnected) return;
+      rowsWatch?.disconnect();
+      rowsWatch = new IntersectionObserver((seen) => { if (seen.some((x) => x.isIntersecting) && !dragging) grow(); }, { root, rootMargin: '100%' });
+      rowsWatch.observe(b);
+    });
+    return b;
+  };
+  const rows = waitList ? loadingRows() : el('div', `fx-panes__rows${tall ? ' is-tall' : ''}`, { role: 'list', 'aria-label': upto < every.length ? `Rules, ${every.length}` : 'Rules', 'data-fit': fit }, head0(), ...every.slice(0, upto).map(rowNode), ...(upto < every.length ? [moreRows()] : []));
+  const listPart = part('list', 'Rules', 0,
+    head(`Rules${waitList ? ' · loading' : list.total === undefined ? '' : ` · ${list.shown ?? list.total} of ${list.total}`}`, 'h2', tools('List tools',
+      // the last change can be taken back from here: it says what goes back
+      list.undo && cmd(list.undo.command) ? (() => { const b = el('button', 'fx-btn fx-btn--ghost fx-btn--sm', { type: 'button', 'data-axf-target': at('button', 'undo'), 'data-axf-command': cmd(list.undo.command).id, title: list.undo.label, 'aria-label': list.undo.label }, words('Undo'));
+        b.addEventListener('click', (e) => { e.stopPropagation(); void run(cmd(list.undo.command).id, list.undo.args ?? {}, false, true); }); return b; })() : null,
+      // a new rule: the form opens where an opened rule would be (one started and not saved comes back)
+      list.add && cmd(list.add.command) ? (() => {
+        const b = commandButton(cmd(list.add.command), list.add.args ?? {}, `fx-btn fx-btn--sm${list.add.waiting ? '' : ' fx-btn--primary'}`, { address: at('button', 'new-rule'), label: list.add.label, title: list.add.title ?? list.add.label }, words(list.add.label));
+        b.addEventListener('click', () => { focusNext = at('field', 'new-title'); }, true);
+        return b;
+      })() : null,
+      heightTool, showFilters, foldList, L.mode === 'columns' && L.open && !L.detail.shown ? tool('layout.unfold', { part: 'rule' }, null, 'Show the opened rule', { address: 'unfold-rule', text: 'Show rule' }) : null)),
+    ...(S && !searchOnSide ? [searchBox()] : []),
+    // the filters in use stay in sight above the list: a chip each (a press takes that one off), and all off at once
+    ...(list.chips?.length ? [el('div', 'fx-panes__chips', { role: 'group', 'aria-label': 'Filters in use', 'data-axf-target': at('part', 'chips') },
+      ...list.chips.map((c) => commandButton(cmd('open'), c.args, 'fx-chip is-on', { address: at('chip', c.id), label: `${c.label}: take this filter off`, title: 'Take this filter off' }, words(c.label, 'fx-panes__chiptext'), ...parts(icon('x')))),
+      ...(list.clear ? [commandButton(cmd('open'), list.clear.args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', 'clear-filters'), label: 'Clear all filters', title: 'Take every filter off' }, words(list.clear.label))] : []))] : []),
+    ...(list.notice ? [el('div', 'fx-panes__note', { role: 'status', 'data-axf-target': at('part', 'notice') }, words(list.notice, 'fx-panes__notesay fx-text fx-text--sm'),
+      ...(list.retry && cmd(list.retry.command) ? [commandButton(cmd(list.retry.command), list.retry.args ?? {}, 'fx-btn fx-btn--sm', { address: at('button', 'store-retry'), label: list.retry.label, title: list.retry.title ?? list.retry.label }, words(list.retry.label))] : []))] : []),
+    ...(ticks ? [bulk()] : []),
+    el('div', 'fx-panes__body', {}, ...topIn, waitList || list.rows?.length ? rows : emptyBlock()));
+
+  // ---- the opened rule, top to bottom: its name, state and switch; what it says; why; a good and a bad example; how
+  // to fix it; what a build reads; its checks and how each did last; the builds that passed or broke it; who changed
+  // what and when. Two versions side by side sit right under its name. Edited in place, the same parts are fields,
+  // what a build will read follows the typing, and Save and Cancel stay under the part, always in sight.
+  // axf-asset: page:rules.rule
+  const D = waitDetail ? null : screen.rule ?? null;
+  const E = D?.edit ?? null;
+  // the new rule's form, where an opened rule would be (and, with it, a file being looked at before it is brought in)
+  const A = waitDetail ? null : screen.adding ?? null;
+  const NEW_FORM = 'new';
+  if (editTyping?.app === app && !(E && editTyping.id === rule?.id) && !(A && editTyping.id === NEW_FORM)) editTyping = null;
+  /** What a field shows: what is being typed wins over what the shell last heard, until the shell's answer is about something else. */
+  const typedValue = (id, field, server) => {
+    const t = editTyping?.app === app && editTyping.id === id ? editTyping : null;
+    if (!t || !(field in t.values)) return server;
+    if (t.waiting || t.flying || t.sent[field] === server || t.values[field] === server) return t.values[field];
+    delete t.values[field];
+    return server;
+  };
+  /** One side of a part that differs: the left side shows what went, the right side what is new; what stayed is plain on both. */
+  const diffCell = (f, side) => {
+    const node = el('div', 'fx-panes__cmpcell', { 'data-side': side });
+    if (!f.parts) { node.append(f[side] ? el(side === 'a' ? 'del' : 'ins', `fx-diff fx-diff--${side === 'a' ? 'gone' : 'new'}`, {}, f[side]) : el('span', 'fx-panes__none', {}, 'Nothing')); return node; }
+    const mine = f.parts.filter((x) => x.t === 'same' || x.t === (side === 'a' ? 'gone' : 'new'));
+    if (!mine.some((x) => x.text.trim())) { node.append(el('span', 'fx-panes__none', {}, 'Nothing')); return node; }
+    for (const x of mine) node.append(x.t === 'same' ? x.text : el(x.t === 'gone' ? 'del' : 'ins', `fx-diff fx-diff--${x.t}`, {}, x.text));
+    return node;
+  };
+  const whenFull = (t) => { const d = new Date(t); return !t || Number.isNaN(d.getTime()) ? '' : d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const time = (t) => (whenFull(t) ? el('time', 'fx-panes__when', { datetime: t }, whenFull(t)) : null);
+  // a press that asks first (`confirm`): the first press says what it does and arms it, the second sends it
+  const pressButton = (it, address, className, o = {}) => {
+    const command = cmd(it.command);
+    const waiting = armed === address;
+    const text = o.text ?? it.label;
+    const b = el('button', `${className}${waiting ? ' is-active' : ''}`, { type: 'button', 'data-axf-target': address, 'data-axf-command': command?.id, 'aria-pressed': it.confirm ? String(waiting) : undefined, 'aria-label': waiting ? `${it.label}: press again` : it.label, title: waiting ? 'Press again to go ahead' : o.title ?? it.label }, words(waiting ? `${text}: press again` : text));
+    b.disabled = !command || Boolean(it.disabled);
+    if (command) b.addEventListener('click', (e) => { e.stopPropagation(); if (o.focus) focusNext = o.focus; pressItem({ address, command: command.id, args: it.args ?? {}, confirm: it.confirm, say: o.say !== false }); });
+    return b;
+  };
+  const sec = (id, label, ...nodes) => el('section', 'fx-panes__sec', { 'aria-label': label, 'data-axf-target': at('part', `rule-${id}`), 'data-part': id }, el('h4', 'fx-panes__sechead', {}, label), ...nodes.filter(Boolean));
+  const prose = (text) => el('p', 'fx-panes__prose fx-text', {}, marked(text, marks, ''));
+  const none = (text) => el('p', 'fx-panes__none', {}, text);
+  const result = (key, label) => el('span', 'fx-panes__res', { 'data-result': key ?? 'none' }, label);
+  const build = (x, address) => {
+    if (!x.build) return null;
+    if (!x.url) return words(`Build ${x.build}`, 'fx-panes__build');
+    const a = el('a', 'fx-link fx-panes__build', { href: x.url, target: '_blank', rel: 'noopener noreferrer', 'data-axf-target': address, title: `Open build ${x.build}` }, `Build ${x.build}`);
+    a.addEventListener('click', (e) => e.stopPropagation());
+    return a;
+  };
+  // a long list shows its first few; "Show all" unfolds it (until the page goes)
+  const folded = (key, items, draw, label) => {
+    const max = 6;
+    const open = unfoldedLists.has(`${app}/${key}`) || items.length <= max;
+    const list = el('ol', 'fx-panes__events', { 'aria-label': label }, ...(open ? items : items.slice(0, max)).map(draw));
+    if (items.length <= max) return [list];
+    const b = el('button', 'fx-btn fx-btn--ghost fx-btn--sm', { type: 'button', 'data-axf-target': at('button', `rule-${key}-all`), 'aria-expanded': String(open) }, words(open ? 'Show fewer' : `Show all ${items.length}`));
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (open) unfoldedLists.delete(`${app}/${key}`); else unfoldedLists.add(`${app}/${key}`); paint(); });
+    return [list, b];
+  };
+
+  // ---- a change that waits for his answer: what it is, what it would have stopped (each build with its link) or what
+  // is no longer protected, then yes and no. Escape is no. Beside the rule it is about, else over the list.
+  const Q = screen.question ?? null;
+  // a build a rule on Watch would have stopped: the build (a link where it gave one) and when; under it the check and what it said
+  const caughtRow = (x, address, named) => el('li', 'fx-panes__event', {},
+    el('span', 'fx-panes__eventmain', {}, ...parts(named && x.number ? words(`Rule ${x.number}:`, 'fx-text') : null, build(x, address) ?? words('A build that gave no name', 'fx-panes__build'))),
+    el('span', 'fx-panes__eventmeta', {}, ...parts(time(x.at))),
+    ...(x.check || x.note ? [el('span', 'fx-panes__eventnote', {}, ...parts(x.check ? el('code', 'fx-panes__check', {}, x.check) : null, x.check && x.note ? ' ' : null, x.note || null))] : []));
+  const askBlock = () => {
+    const keep = pressButton(Q.keep, at('button', 'ask-keep'), 'fx-btn', { say: false, title: `${Q.keep.label} (Escape)` });
+    const go = pressButton(Q.go, at('button', 'ask-go'), Q.tone === 'danger' ? 'fx-btn fx-btn--danger' : 'fx-btn fx-btn--primary');
+    const several = (Q.ids?.length ?? 1) > 1;
+    const node = el('section', 'fx-panes__ask', { role: 'group', 'aria-label': Q.title, 'data-tone': Q.tone, 'data-kind': Q.kind, 'data-axf-target': at('part', 'ask') },
+      el('div', 'fx-panes__asksay', { role: 'alert' },
+        el('strong', 'fx-panes__asktitle fx-text', {}, Q.title), ...(Q.id && Q.where !== 'rule' && Q.name ? [words(Q.name, 'fx-panes__askname fx-text')] : []),
+        el('p', 'fx-panes__askwords fx-text', {}, Q.words)),
+      ...(several && Q.protects?.length ? [el('ul', 'fx-panes__events', { 'aria-label': 'What is no longer protected' }, ...Q.protects.map((x) => el('li', 'fx-panes__event', {},
+        el('span', 'fx-panes__eventmain', {}, words(`Rule ${x.number}, ${x.title}`, 'fx-text')), el('span', 'fx-panes__eventnote', {}, `Protects ${x.protects}.`))))] : []),
+      ...(Q.caught?.length ? folded('ask-caught', Q.caught, (x) => caughtRow(x, at('link', `ask-build-${Q.caught.indexOf(x)}`), several), 'Builds it would have stopped, newest first') : []),
+      el('div', 'fx-panes__askacts', {}, keep, go));
+    node.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); keep.click(); } });
+    // a question that just came up takes the keyboard, on its safe answer
+    const key = `${app}/${Q.kind}/${Q.ids?.join(',')}`;
+    if (askedFor !== key) { askedFor = key; focusNext = at('button', 'ask-keep'); }
+    return node;
+  };
+  if (!Q && askedFor.startsWith(`${app}/`)) askedFor = '';
+  if (Q && Q.where !== 'rule') listPart.querySelector(':scope > .fx-panes__body')?.before(askBlock());
+
+  // ---- its name, state and switch: the state it is in as a word with its colour, since when and by whom, Undo right
+  // after a change, the switch; then the three states, each with its word, its colour and a short line on what it
+  // does (one tap puts the rule there); on Watch, what it would have stopped in the last builds, each with its link
+  const stateLine = () => {
+    const S0 = D.state;
+    const upper = (t) => (t ? `${t[0].toUpperCase()}${t.slice(1)}` : '');
+    const press = (id, args) => (e) => { e.stopPropagation(); void run(id, args, false, true); };
+    const pick = el('div', 'fx-panes__states', { role: 'radiogroup', 'aria-label': 'State', 'data-axf-target': at('part', 'rule-state') },
+      ...S0.options.map((o) => {
+        const address = at('button', `rule-state-${o.id}`);
+        const command = cmd(o.command);
+        const b = el('button', `fx-panes__stateopt${o.on ? ' is-on' : ''}`, { type: 'button', role: 'radio', 'aria-checked': String(Boolean(o.on)), 'data-state': o.id, 'data-axf-target': address, 'data-axf-command': command?.id,
+          'aria-label': `${o.label}: ${o.does}${o.on ? '. It is in this state now' : ''}${o.asks ? `. ${o.asks}` : ''}`, title: o.on ? `It is ${o.label} now` : o.asks ?? `${o.label}: ${o.does}` },
+          el('span', 'fx-panes__state fx-panes__state--word', { 'data-state': o.id }, o.label), el('span', 'fx-panes__does', {}, `${upper(o.does)}.`));
+        // the state it is in stays readable (not greyed): it is only not a press
+        if (o.on) b.setAttribute('aria-disabled', 'true');
+        else if (!command || o.disabled) b.disabled = true;
+        else b.addEventListener('click', press(command.id, o.args));
+        return b;
+      }));
+    const since = whenFull(S0.since?.at) ? el('span', 'fx-panes__since', {}, 'since ', time(S0.since.at), S0.since.by ? `, by ${S0.since.by}` : '') : null;
+    const undo = S0.undo && cmd(S0.undo.command) ? (() => {
+      const b = el('button', 'fx-btn fx-btn--sm', { type: 'button', 'data-axf-target': at('button', 'rule-state-undo'), 'data-axf-command': cmd(S0.undo.command).id, title: S0.undo.label, 'aria-label': S0.undo.label }, words('Undo'));
+      b.addEventListener('click', press(cmd(S0.undo.command).id, S0.undo.args ?? {}));
+      return b;
+    })() : null;
+    const W = S0.watching;
+    return el('div', 'fx-panes__statepart', {},
+      el('div', 'fx-panes__stateline', {},
+        el('span', 'fx-panes__state fx-panes__state--word', { 'data-state': S0.value, role: 'status' }, S0.label), ...parts(since, undo),
+        el('span', 'fx-panes__statepick', {}, rowSwitch({ ...rule, toggle: D.toggle }, at('switch', 'rule-on')))),
+      pick,
+      ...(Q && Q.where === 'rule' ? [askBlock()] : W ? [el('div', 'fx-panes__watching', { 'data-axf-target': at('part', 'rule-watching') },
+        el('p', 'fx-panes__docmeta', { role: 'status' }, W.words),
+        ...(W.caught.length ? folded('watch-caught', W.caught, (x) => caughtRow(x, at('link', `rule-watch-build-${W.caught.indexOf(x)}`), false), 'Builds it would have stopped, newest first') : []))] : []));
+  };
+  const docHead = () => el('header', 'fx-panes__dochead', {},
+    el('div', 'fx-panes__docname', {},
+      el('h3', 'fx-heading fx-heading--2', {}, marked(rule.title, marks, '')),
+      ...(D.canEdit && cmd('edit') ? [(() => {
+        const b = commandButton(cmd('edit'), { id: rule.id }, 'fx-btn fx-btn--sm', { address: at('button', 'rule-edit'), label: `Edit rule ${rule.number}`, title: 'Edit this rule here' }, words(D.draftWaiting ? 'Edit (changes not saved)' : 'Edit'));
+        b.addEventListener('click', () => { focusNext = at('field', 'edit-text'); }, true);
+        return b;
+      })()] : [])),
+    el('p', 'fx-panes__docmeta', {}, [`Applies to ${rule.applies}`, rule.checkedLabel, rule.kind === 'gate' ? 'Gate' : null, rule.owner === 'framework' ? null : `Owner: ${rule.owner}`, rule.differs ? 'Changed from its default' : null].filter(Boolean).join(' · ')),
+    stateLine());
+
+  // ---- two versions side by side, the differences marked; the older one can be restored from here
+  const compareBlock = () => {
+    const C = D.compare;
+    const pick = (side, label) => {
+      const select = el('select', 'fx-input fx-input--sm fx-field__input', { 'aria-label': label, 'data-axf-target': at('field', `compare-${side}`), 'data-axf-command': cmd('compare')?.id });
+      for (const v of C.versions) { const o = el('option', '', { value: String(v.v) }, v.label); o.selected = v.v === C[side].v; select.append(o); }
+      select.disabled = !cmd('compare');
+      select.addEventListener('click', (e) => e.stopPropagation());
+      select.addEventListener('change', (e) => { e.stopPropagation(); void run(cmd('compare').id, { ...C.pick.args, a: side === 'a' ? Number(select.value) : C.a.v, b: side === 'b' ? Number(select.value) : C.b.v }); });
+      return select;
+    };
+    return el('section', 'fx-panes__cmp', { 'aria-label': 'Two versions side by side', 'data-axf-target': at('part', 'rule-compare') },
+      el('div', 'fx-panes__cmphead', {}, el('h4', 'fx-panes__sechead', {}, 'Two versions side by side'),
+        el('div', 'fx-panes__tools', { role: 'toolbar', 'aria-label': 'Comparison', 'data-axf-toolbar': `${app}-comparison` },
+          ...C.restore.map((r0) => pressButton(r0, at('button', `compare-restore-${r0.v}`), 'fx-btn fx-btn--sm')),
+          commandButton(cmd('compare.close'), {}, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', 'compare-close'), title: 'Close the comparison' }, words('Close')))),
+      el('p', 'fx-panes__docmeta', { role: 'status' }, C.words),
+      el('div', 'fx-panes__cmpgrid', {},
+        el('div', 'fx-panes__cmpside', {}, words('Older', 'fx-panes__label'), pick('a', 'The older version')),
+        el('div', 'fx-panes__cmpside', {}, words('Newer', 'fx-panes__label'), pick('b', 'The newer version')),
+        ...C.fields.flatMap((f) => [el('h5', 'fx-panes__cmplabel', {}, f.label), diffCell(f, 'a'), diffCell(f, 'b')])),
+      ...(C.fields.length && C.same > 0 ? [el('p', 'fx-panes__none', {}, 'Everything else is the same in both.')] : []));
+  };
+
+  // ---- reading it
+  const reading = () => {
+    const part = (id) => D.sections.find((x) => x.id === id);
+    const text = (id) => { const p0 = part(id); return sec(id, p0.label, p0.text ? prose(p0.text) : none(p0.empty)); };
+    const T1 = D.timeline;
+    return [
+      ...(D.warnings?.length ? [el('ul', 'fx-panes__warn', { 'aria-label': 'Warnings' }, ...D.warnings.map((w0) => el('li', 'fx-text fx-text--sm', {}, `Careful: ${w0.words}.`)))] : []),
+      text('text'), text('why'),
+      el('div', 'fx-panes__pair', {}, text('good'), text('bad')),
+      text('fix'),
+      sec('reads', 'What a build reads', el('p', 'fx-panes__reads', {}, D.reads), el('p', 'fx-panes__none', {}, D.readsNote)),
+      sec('checks', 'Checks', D.checks.length
+        ? el('ul', 'fx-panes__events', {}, ...D.checks.map((c, i) => el('li', 'fx-panes__event', {},
+          el('span', 'fx-panes__eventmain', {}, el('code', 'fx-panes__check', {}, c.id), result(c.last, c.lastLabel)),
+          el('span', 'fx-panes__eventmeta', {}, ...parts(build(c, at('link', `rule-check-${i}`)), time(c.at))))))
+        : none(D.checksNote)),
+      sec('builds', 'Builds', ...(T1.items.length ? [
+        el('p', 'fx-panes__docmeta', {}, `${T1.words}${T1.total > T1.items.length ? ` The last ${T1.items.length} are listed.` : ''}`),
+        ...folded('builds', T1.items, (x) => el('li', 'fx-panes__event', {},
+          el('span', 'fx-panes__eventmain', {}, result(x.result, x.label), ...parts(build(x, at('link', `rule-build-${x.n}`)))),
+          el('span', 'fx-panes__eventmeta', {}, ...parts(x.check ? el('code', 'fx-panes__check', {}, x.check) : null, time(x.at))),
+          ...(x.note ? [el('span', 'fx-panes__eventnote', {}, x.note)] : [])), 'Builds, newest first'),
+      ] : [none(T1.empty)])),
+      sec('changes', 'Who changed what', ...(!D.changes.length ? [none(D.changesEmpty)] : folded('changes', D.changes, (v) => el('li', 'fx-panes__event', { 'aria-current': v.current ? 'true' : undefined },
+        el('span', 'fx-panes__eventmain', {}, words(v.words, 'fx-text'), ...(v.current ? [words('Now', 'fx-panes__now')] : [])),
+        el('span', 'fx-panes__eventmeta', {}, words(`Version ${v.v}`, 'fx-panes__when'), ...parts(time(v.at))),
+        ...(v.compare || v.compareNow || v.restore ? [el('span', 'fx-panes__eventacts', {},
+          ...(v.compare ? [commandButton(cmd(v.compare.command), v.compare.args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', `version-${v.v}-compare`), label: v.compare.label, title: v.compare.label }, words('What changed'))] : []),
+          ...(v.compareNow ? [commandButton(cmd(v.compareNow.command), v.compareNow.args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', `version-${v.v}-compare-now`), label: v.compareNow.label, title: v.compareNow.label }, words('Compare with now'))] : []),
+          ...(v.restore ? [pressButton(v.restore, at('button', `version-${v.v}-restore`), 'fx-btn fx-btn--ghost fx-btn--sm', { text: 'Restore' })] : []))] : [])), 'Versions, newest first'))),
+    ];
+  };
+
+  // ---- editing it in place
+  let saveButton = null;
+  const editing = () => {
+    const values = Object.fromEntries(['title', 'text', 'why', 'good', 'bad', 'fix'].map((k) => [k, typedValue(rule.id, k, E.fields[k] ?? '')]));
+    // what a build will read follows the typing at once (the shell says the same a moment later)
+    const readsOf = () => `${values.title.trim()}: ${values.text}`;
+    const preview = el('p', 'fx-panes__reads', { 'aria-live': 'polite' }, readsOf());
+    const field = (id, label, hint, o = {}) => {
+      const fid = `axf-rule-${app}-${id}`;
+      const common = { id: fid, 'data-axf-target': at('field', `edit-${id}`), 'data-axf-command': cmd('edit.type')?.id, 'aria-describedby': `${fid}-hint`, maxlength: String(o.max), autocomplete: 'off' };
+      const input = o.single ? el('input', 'fx-input fx-field__input', { ...common, type: 'text', value: values[id] }) : el('textarea', 'fx-input fx-field__input fx-panes__area', { ...common, rows: String(o.lines ?? 3) });
+      if (!o.single) input.value = values[id];
+      input.disabled = !cmd('edit.type');
+      input.addEventListener('click', (e) => e.stopPropagation());
+      input.addEventListener('input', () => {
+        values[id] = input.value;
+        typeEdit(app, rule.id, id, input.value);
+        if (id === 'title' || id === 'text') preview.textContent = readsOf();
+        if (saveButton) saveButton.disabled = !cmd('edit.save') || !values.title.trim() || !values.text.trim();
+      });
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveButton?.click(); }
+        if (e.key === 'Escape') { e.preventDefault(); document.querySelector(`[data-axf-screen="${app}"] [data-axf-edit-cancel]`)?.click(); }
+      });
+      return el('div', 'fx-field', {}, el('label', 'fx-field__label', { for: fid }, label), input, el('p', 'fx-field__hint', { id: `${fid}-hint` }, hint));
+    };
+    const part = (id) => { const p0 = D.sections.find((x) => x.id === id); return field(id, p0.label, p0.hint, { lines: p0.lines, max: E.limits.text }); };
+    return [
+      ...(E.stale ? [el('p', 'fx-panes__warn fx-text fx-text--sm', { role: 'status' }, E.stale)] : []),
+      el('div', 'fx-panes__editmain', {},
+        el('div', 'fx-panes__editfields', {}, field('title', 'Name', 'Short, and said the same way everywhere.', { single: true, max: E.limits.title }), part('text')),
+        el('aside', 'fx-panes__preview', { 'aria-label': 'What a build will read', 'data-axf-target': at('part', 'rule-preview') },
+          el('h4', 'fx-panes__sechead', {}, 'What a build will read'), preview, el('p', 'fx-panes__none', {}, D.readsNote))),
+      el('div', 'fx-field', { role: 'group', 'aria-label': 'Applies to' }, el('span', 'fx-field__label', {}, 'Applies to'),
+        el('div', 'fx-panes__scopes', {}, ...E.scopes.map((sc) => commandButton(cmd(sc.command), sc.args, `fx-chip${sc.on ? ' is-on' : ''}`, { address: at('chip', `edit-scope-${sc.id}`), label: `${sc.label}${sc.on ? ', on' : ''}`, title: sc.on ? `Take ${sc.label.toLowerCase()} off` : `Add ${sc.label.toLowerCase()}`, pressed: Boolean(sc.on) }, words(sc.label, 'fx-panes__chiptext'))))),
+      part('why'),
+      el('div', 'fx-panes__pair', {}, part('good'), part('bad')),
+      part('fix'),
+    ];
+  };
+  // Save and Cancel, always in sight under the part; asked to go somewhere else with changes not saved, the question is here
+  const editBar = () => {
+    const Lv = E.leaving;
+    const say = Lv ? Lv.words : E.problems[0] ?? E.words;
+    const buttons = Lv
+      ? [pressButton(Lv.stay, at('button', 'edit-stay'), 'fx-btn fx-btn--ghost', { say: false }), pressButton(Lv.discard, at('button', 'edit-discard'), 'fx-btn'), pressButton(Lv.save, at('button', 'edit-save'), 'fx-btn fx-btn--primary')]
+      : [pressButton(E.cancel, at('button', 'edit-cancel'), 'fx-btn', { focus: at('button', 'rule-edit'), title: 'Stop editing (Escape)' }), pressButton(E.save, at('button', 'edit-save'), 'fx-btn fx-btn--primary', { focus: at('button', 'rule-edit'), title: 'Save the changes (Ctrl + Enter)' })];
+    // Escape in a field is the first of them: Cancel, or Keep editing
+    buttons[0].setAttribute('data-axf-edit-cancel', '');
+    saveButton = buttons[buttons.length - 1];
+    // a key typed since the shell last answered may already have made it worth saving
+    if (!Lv && editTyping?.app === app && (editTyping.waiting || editTyping.flying)) saveButton.disabled = !cmd('edit.save');
+    return el('div', 'fx-panes__editbar', { role: 'toolbar', 'aria-label': 'Save or cancel', 'data-axf-toolbar': `${app}-rule-edit`, 'data-axf-target': at('part', 'rule-edit-bar'), 'data-leaving': Lv ? '' : undefined },
+      el('span', 'fx-panes__editsay fx-text fx-text--sm', { role: Lv ? 'alert' : 'status', 'data-problem': !Lv && E.problems.length ? '' : undefined }, say),
+      el('span', 'fx-panes__editacts', {}, ...buttons));
+  };
+
+  // ---- adding a rule: one short form (its name, what it says, why, what it applies to, the state it starts in), what
+  // a build will read beside it as it is typed, and under it what it runs into (a rule that says the same or the
+  // opposite, a parked plan that goes against it), each with its link. Save and Discard stay under the part. Import
+  // and Export are in its tools; a picked file is shown here first: what it would add and change, then yes or no.
+  // axf-asset: page:rules.new
+  const addForm = () => {
+    const values = Object.fromEntries(A.parts.map((p0) => [p0.id, typedValue(NEW_FORM, p0.id, A.fields[p0.id] ?? '')]));
+    const readsOf = () => `${values.title.trim()}: ${values.text}`;
+    const preview = el('p', 'fx-panes__reads', { 'aria-live': 'polite' }, readsOf());
+    const field = (p0) => {
+      const fid = `axf-rule-${app}-new-${p0.id}`;
+      const common = { id: fid, 'data-axf-target': at('field', `new-${p0.id}`), 'data-axf-command': cmd(A.type.command)?.id, 'aria-describedby': `${fid}-hint`, maxlength: String(p0.max), autocomplete: 'off' };
+      const input = p0.lines === 1 ? el('input', 'fx-input fx-field__input', { ...common, type: 'text', value: values[p0.id] }) : el('textarea', 'fx-input fx-field__input fx-panes__area', { ...common, rows: String(p0.lines) });
+      if (p0.lines !== 1) input.value = values[p0.id];
+      input.disabled = !cmd(A.type.command);
+      input.addEventListener('click', (e) => e.stopPropagation());
+      input.addEventListener('input', () => {
+        values[p0.id] = input.value;
+        typeEdit(app, NEW_FORM, p0.id, input.value, A.type.command);
+        if (p0.id === 'title' || p0.id === 'text') preview.textContent = readsOf();
+        if (saveButton) saveButton.disabled = !cmd(A.save.command) || !values.title.trim() || !values.text.trim();
+      });
+      input.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveButton?.click(); }
+      });
+      return el('div', 'fx-field', {}, el('label', 'fx-field__label', { for: fid }, p0.label), input, el('p', 'fx-field__hint', { id: `${fid}-hint` }, p0.hint));
+    };
+    const byId = (id) => A.parts.find((p0) => p0.id === id);
+    const upper = (t) => (t ? `${t[0].toUpperCase()}${t.slice(1)}` : '');
+    // the state it starts in: the three states as in an opened rule, each with its word, its colour and what it does
+    const starts = el('div', 'fx-panes__states', { role: 'radiogroup', 'aria-label': 'It starts', 'data-axf-target': at('part', 'new-state') },
+      ...A.states.map((o) => {
+        const command = cmd(o.command);
+        const b = el('button', `fx-panes__stateopt${o.on ? ' is-on' : ''}`, { type: 'button', role: 'radio', 'aria-checked': String(Boolean(o.on)), 'data-state': o.id, 'data-axf-target': at('button', `new-state-${o.id}`), 'data-axf-command': command?.id,
+          'aria-label': `${o.label}: ${o.does}${o.on ? '. It starts in this state' : ''}`, title: o.on ? `It starts ${o.label}` : `Start it ${o.label}: ${o.does}` },
+          el('span', 'fx-panes__state fx-panes__state--word', { 'data-state': o.id }, o.label), el('span', 'fx-panes__does', {}, `${upper(o.does)}.`));
+        if (o.on) b.setAttribute('aria-disabled', 'true');
+        else if (!command) b.disabled = true;
+        else b.addEventListener('click', (e) => { e.stopPropagation(); focusNext = at('button', `new-state-${o.id}`); void run(command.id, o.args); });
+        return b;
+      }));
+    // what it runs into, as it is typed: the words, what the other one says, and the press (or link) that opens it
+    const warning = (w0) => el('li', 'fx-panes__event', { 'data-kind': w0.kind },
+      el('span', 'fx-panes__eventmain', {}, words(w0.words, 'fx-text fx-text--strong')),
+      ...(w0.detail ? [el('span', 'fx-panes__eventnote', {}, w0.detail)] : []),
+      ...(w0.link ? [el('span', 'fx-panes__eventacts', {}, w0.link.url
+        ? (() => { const a = el('a', 'fx-link fx-text fx-text--sm', { href: w0.link.url, target: '_blank', rel: 'noopener noreferrer', 'data-axf-target': at('link', `new-warning-${w0.id}`), title: w0.link.label }, 'Open the plan'); a.addEventListener('click', (e) => e.stopPropagation()); return a; })()
+        : commandButton(cmd(w0.link.command), w0.link.args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', `new-warning-${w0.id}`), label: w0.link.label, title: `${w0.link.label}. What you typed is kept` }, words(w0.link.label)))] : []));
+    return [
+      el('header', 'fx-panes__dochead', {}, el('p', 'fx-panes__docmeta', {}, A.spoken ? 'This is what was heard. Change anything, then save it. Nothing changes for a build until it is saved.' : 'Nothing changes for a build until it is saved.')),
+      el('div', 'fx-panes__editmain', {},
+        el('div', 'fx-panes__editfields', {}, field(byId('title')), field(byId('text'))),
+        el('aside', 'fx-panes__preview', { 'aria-label': 'What a build will read', 'data-axf-target': at('part', 'new-preview') },
+          el('h4', 'fx-panes__sechead', {}, 'What a build will read'), preview, el('p', 'fx-panes__none', {}, A.readsNote))),
+      field(byId('why')),
+      el('div', 'fx-field', { role: 'group', 'aria-label': 'Applies to' }, el('span', 'fx-field__label', {}, 'Applies to'),
+        el('div', 'fx-panes__scopes', {}, ...A.scopes.map((sc) => {
+          const b = commandButton(cmd(sc.command), sc.args, `fx-chip${sc.on ? ' is-on' : ''}`, { address: at('chip', `new-scope-${sc.id}`), label: `${sc.label}${sc.on ? ', on' : ''}`, title: sc.on ? `Take ${sc.label.toLowerCase()} off` : `Add ${sc.label.toLowerCase()}`, pressed: Boolean(sc.on) }, words(sc.label, 'fx-panes__chiptext'));
+          b.addEventListener('click', () => { focusNext = at('chip', `new-scope-${sc.id}`); }, true);
+          return b;
+        }))),
+      el('div', 'fx-field', {}, el('span', 'fx-field__label', {}, 'It starts'), starts),
+      sec('new-warnings', 'Before you save', ...(A.warnings.length
+        ? [el('ul', 'fx-panes__warn fx-panes__events', { 'aria-label': 'What it runs into', 'aria-live': 'polite' }, ...A.warnings.map(warning)), none(A.warningsNote)]
+        : [el('p', 'fx-panes__none', { role: 'status' }, A.warningsNote)])),
+      none(A.later),
+    ];
+  };
+  const addBar = () => {
+    const typedNow = editTyping?.app === app && editTyping.id === NEW_FORM && (editTyping.waiting || editTyping.flying);
+    const cancel = pressButton(A.cancel, at('button', 'new-discard'), 'fx-btn', { say: Boolean(A.cancel.confirm), focus: at('button', 'new-rule') });
+    saveButton = pressButton(A.save, at('button', 'new-save'), 'fx-btn fx-btn--primary', { title: 'Save the rule (Ctrl + Enter)' });
+    // a key typed since the shell last answered may already have made it worth saving
+    if (typedNow) saveButton.disabled = !cmd(A.save.command);
+    return el('div', 'fx-panes__editbar', { role: 'toolbar', 'aria-label': 'Save or discard the new rule', 'data-axf-toolbar': `${app}-new-rule`, 'data-axf-target': at('part', 'new-bar') },
+      el('span', 'fx-panes__editsay fx-text fx-text--sm', { role: 'status', 'data-problem': A.typed && A.problems.length ? '' : undefined }, A.words),
+      el('span', 'fx-panes__editacts', {}, cancel, saveButton));
+  };
+  // a file being looked at: what is wrong with it, the rules it would add, the rules it would change (now beside what
+  // the file says, the differences marked); nothing is brought in before the yes under it
+  const importLook = (I) => [
+    el('header', 'fx-panes__dochead', {}, el('h3', 'fx-heading fx-heading--2', {}, I.name), el('p', 'fx-panes__docmeta', { role: 'status' }, I.words)),
+    ...(I.problems.length ? [sec('import-problems', 'What is wrong with it', el('ul', 'fx-panes__warn', { 'aria-label': 'What is wrong with this file' }, ...I.problems.slice(0, 20).map((x) => el('li', 'fx-text fx-text--sm', {}, x))),
+      ...(I.problems.length > 20 ? [none(`And ${I.problems.length - 20} more.`)] : []), none('Pick a file that Export made, or put these right in the file and pick it again.'))] : []),
+    ...(I.add.length ? [sec('import-add', `New: ${I.add.length}`, ...folded('import-add', I.add, (x) => el('li', 'fx-panes__event', {},
+      el('span', 'fx-panes__eventmain', {}, words(x.title, 'fx-text fx-text--strong')),
+      el('span', 'fx-panes__eventmeta', {}, words(`${x.stateLabel} · ${x.applies}`, 'fx-panes__when')),
+      el('span', 'fx-panes__eventnote', {}, x.text)), 'Rules it would add'))] : []),
+    ...(I.change.length ? [sec('import-change', `Changed: ${I.change.length}`, ...folded('import-change', I.change, (c) => el('li', 'fx-panes__event', {},
+      el('span', 'fx-panes__eventmain', {}, words(c.number ? `Rule ${c.number}, ${c.title}` : c.title, 'fx-text fx-text--strong')),
+      el('span', 'fx-panes__eventmeta', {}, words(c.what, 'fx-panes__when')),
+      el('div', 'fx-panes__eventnote fx-panes__cmpgrid', {},
+        el('div', 'fx-panes__cmpside', {}, words('Now', 'fx-panes__label')), el('div', 'fx-panes__cmpside', {}, words('In the file', 'fx-panes__label')),
+        ...c.fields.flatMap((f) => [el('h5', 'fx-panes__cmplabel', {}, f.label), diffCell(f, 'a'), diffCell(f, 'b')])),
+      ...(c.link ? [el('span', 'fx-panes__eventacts', {}, commandButton(cmd(c.link.command), c.link.args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', `import-open-${c.id}`), label: c.link.label, title: `${c.link.label}. The file stays picked` }, words(c.link.label)))] : [])), 'Rules it would change'))] : []),
+    ...(I.same && (I.add.length || I.change.length) ? [none(`${I.same} ${I.same === 1 ? 'rule is' : 'rules are'} the same in the file and here.`)] : []),
+  ];
+  const importBar = (I) => el('div', 'fx-panes__editbar', { role: 'toolbar', 'aria-label': 'Bring the file in, or not', 'data-axf-toolbar': `${app}-import`, 'data-axf-target': at('part', 'import-bar') },
+    el('span', 'fx-panes__editsay fx-text fx-text--sm', { 'data-problem': I.problems.length ? '' : undefined }, I.problems.length ? 'This file cannot be brought in.' : I.apply.disabled ? 'Nothing would change.' : 'Nothing has changed yet.'),
+    el('span', 'fx-panes__editacts', {},
+      pressButton(I.cancel, at('button', 'import-cancel'), 'fx-btn', { say: false }),
+      pressButton(I.apply, at('button', 'import-apply'), 'fx-btn fx-btn--primary')));
+  const fileTool = (action, id, title, press) => {
+    const command = cmd(action.command);
+    const b = el('button', 'fx-btn fx-btn--ghost fx-btn--sm', { type: 'button', 'data-axf-target': at('button', id), 'data-axf-command': command?.id, title, 'aria-label': title }, words(action.label));
+    b.disabled = !command;
+    if (command) b.addEventListener('click', (e) => { e.stopPropagation(); press({ ...action, command: command.id }); });
+    return b;
+  };
+  const addPart = () => {
+    const I = A.importing;
+    const title = I ? 'Import rules' : 'New rule';
+    const node = part('detail', title, L.mode === 'columns' ? L.detail.width : 0,
+      head(title, 'h2', tools('New rule tools',
+        fileTool(A.file.import, 'import', 'Import rules from a file: you are shown what it would change first', pickFile),
+        fileTool(A.file.export, 'export', 'Export every rule as a file', (a) => { void saveFile(a); }),
+        L.mode === 'pages' ? null : (L.list.shown ? null : tool('layout.unfold', { part: 'list' }, null, 'Bring the list back', { address: 'unfold-list', text: 'Show list' })),
+        L.mode === 'pages' ? null : tool('layout.fold', { part: 'rule' }, null, 'Fold the new rule away', { address: 'fold-rule', text: 'Fold' }),
+        L.mode === 'pages' ? null : tool('back', {}, 'x', I ? 'Close' : 'Close the new rule: what is typed is kept'))),
+      el('div', 'fx-panes__body', {}, el('article', 'fx-panes__doc is-editing', { 'data-axf-asset': 'page:rules.new', 'data-new': I ? 'import' : 'form' }, ...(I ? importLook(I) : addForm()))),
+      I ? importBar(I) : addBar());
+    node.setAttribute('data-axf-item', I ? 'import' : 'new');
+    return node;
+  };
+
+  const stepButton = (st, id, text) => (cmd('show') ? (() => {
+    const b = commandButton(st ? cmd('show') : null, st?.args ?? {}, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', `rule-${id}`), label: st?.label ?? `No ${id} rule in this list`, title: st?.label ?? `No ${id} rule in this list` }, words(text));
+    return b;
+  })() : null);
+  // a rule on its way: its part where it will be and as wide as it will be, its name, states and parts as grey shapes
+  const loadingDetail = () => {
+    const node = part('detail', 'Rule, loading', L.mode === 'columns' ? L.detail.width : 0,
+      head('Rule', 'h2', tools('Rule tools', L.mode === 'pages' ? null : tool('back', {}, 'x', 'Close the rule'))),
+      el('div', 'fx-panes__body', { 'aria-busy': 'true' }, el('article', 'fx-panes__doc is-loading', { 'data-axf-asset': 'page:rules.rule', 'data-axf-target': at('part', 'rule-loading') },
+        el('p', 'fx-panes__docmeta', { role: 'status' }, 'Opening the rule.'),
+        el('header', 'fx-panes__dochead', {}, skel(5, 'title'), skel(3)),
+        el('div', 'fx-panes__states', { 'aria-hidden': 'true' }, skel(6, 'block'), skel(6, 'block'), skel(6, 'block')),
+        ...[[6, 6, 4], [6, 3], [5, 2], [6, 5, 3]].map((ws) => el('div', 'fx-panes__skelsec', { 'aria-hidden': 'true' }, skel(1), ...ws.map((n) => skel(n)))))));
+    node.setAttribute('data-axf-item', 'loading');
+    return node;
+  };
+  const detailPart = () => {
+    if (waitDetail) return loadingDetail();
+    if (A) return addPart();
+    const node = part('detail', rule ? `Rule ${rule.number}` : 'Rule', L.mode === 'columns' ? L.detail.width : 0,
+      head(rule ? `Rule ${rule.number}${D.step?.of > 1 ? ` · ${D.step.words}` : ''}` : 'Rule', 'h2', tools('Rule tools',
+        rule ? stepButton(D.step?.previous, 'previous', 'Previous') : null,
+        rule ? stepButton(D.step?.next, 'next', 'Next') : null,
+        L.mode === 'pages' ? null : (L.list.shown ? null : tool('layout.unfold', { part: 'list' }, null, 'Bring the list back', { address: 'unfold-list', text: 'Show list' })),
+        L.mode === 'pages' ? null : tool('layout.fold', { part: 'rule' }, null, 'Fold the opened rule away', { address: 'fold-rule', text: 'Fold' }),
+        L.mode === 'pages' ? null : tool('back', {}, 'x', 'Close the rule'))),
+      el('div', 'fx-panes__body', {}, rule ? el('article', `fx-panes__doc${E ? ' is-editing' : ''}`, { 'data-axf-asset': 'page:rules.rule' },
+        ...(D.notice ? [el('p', 'fx-panes__note fx-text fx-text--sm fx-muted', { role: 'status' }, D.notice)] : []),
+        ...(E ? [el('header', 'fx-panes__dochead', {}, el('p', 'fx-panes__docmeta', {}, `Editing rule ${rule.number}. Nothing changes for a build until it is saved.`), stateLine()), ...editing()]
+          : [docHead(), ...(D.compare ? [compareBlock()] : []), ...reading()]))
+        : el('p', 'fx-empty', {}, 'Pick a rule in the list to read it here.')),
+      ...(E ? [editBar()] : []));
+    if (rule) node.setAttribute('data-axf-item', `${rule.id}${E ? '/edit' : ''}`);
+    return node;
+  };
+
+  // ---- a splitter: drag (the width under the finger, sent when let go) or arrow keys (a step)
+  const splitter = (name, label) => {
+    const p = name === 'side' ? 'filters' : 'rule';
+    const info = L[name];
+    const s = el('div', 'fx-splitter', { role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-label': label, 'aria-valuenow': String(info.width), 'aria-valuemin': String(info.min), 'aria-valuemax': String(info.max), 'data-axf-target': at('splitter', name) });
+    // the filters grow to the right, the opened rule to the left
+    const sign = name === 'side' ? 1 : -1;
+    s.addEventListener('keydown', (e) => {
+      const grow = e.key === 'ArrowRight' ? sign : e.key === 'ArrowLeft' ? -sign : 0;
+      if (!grow) return;
+      e.preventDefault();
+      void run(`${app}.layout.${grow > 0 ? 'wider' : 'narrower'}`, { part: p });
+    });
+    s.addEventListener('pointerdown', (e) => {
+      const target = s.parentElement?.querySelector(`[data-axf-pane="${name}"]`);
+      if (!target) return;
+      e.preventDefault();
+      s.setPointerCapture(e.pointerId);
+      const x0 = e.clientX; const w0 = target.getBoundingClientRect().width;
+      let width = w0;
+      s.classList.add('is-active'); s.parentElement.classList.add('is-dragging');
+      const move = (m) => { width = Math.min(info.max, Math.max(info.min, w0 + sign * (m.clientX - x0))); placePane(target, width); };
+      const up = () => {
+        s.removeEventListener('pointermove', move); s.removeEventListener('pointerup', up); s.removeEventListener('pointercancel', up);
+        s.classList.remove('is-active'); s.parentElement?.classList.remove('is-dragging');
+        if (Math.round(width) !== Math.round(w0)) void run(`${app}.layout.resize`, { part: p, width: Math.round(width) });
+      };
+      s.addEventListener('pointermove', move); s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up);
+    });
+    return s;
+  };
+
+  // the scrim is a bare press (no control chrome): a tap beside the sheet puts it away
+  const scrim = (b) => { b.setAttribute('data-fx-row', ''); return b; };
+  const attrs = { 'data-axf-target': base, 'data-axf-screen': app, 'data-mode': L.mode, 'data-density': list.rowHeight === 'comfortable' ? 'comfortable' : 'compact', 'data-room': short ? 'short' : 'tall' };
+  // the shell is away: said at the top of the screen, with since when what is shown is from, and the way to ask now.
+  // What is on screen stays and can be read; a press is not sent until it is back, and what was typed is kept
+  const awayStrip = () => {
+    if (!away) return [];
+    const offline = navigator.onLine === false;
+    const since = shownAt ? new Date(shownAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
+    return [el('div', 'fx-panes__away', { role: 'status', 'data-axf-target': at('part', 'away'), 'data-away': offline ? 'offline' : 'no-answer' },
+      el('span', 'fx-panes__status', {}, offline ? 'Offline' : 'No answer'),
+      words(`${offline ? 'This device has no connection.' : 'The shell did not answer; it may be restarting.'}${since ? ` This is the screen as it was at ${since}.` : ''} Nothing is sent until it is back; what you typed is kept.`, 'fx-panes__awaysay fx-text fx-text--sm'),
+      commandButton(cmd('open'), list.filter ?? {}, 'fx-btn fx-btn--sm', { address: at('button', 'try-now'), label: 'Try now', title: 'Ask the shell again now' }, words('Try now')))];
+  };
+  if (L.mode === 'pages') {
+    if (L.page === 'detail') {
+      const page = detailPart();
+      page.querySelector('.fx-panes__head').prepend(commandButton(cmd('back'), {}, 'fx-btn fx-btn--ghost', { address: at('button', 'back'), label: 'Back to the rules', title: 'Back to the rules' }, words('Back to the rules')));
+      return el('div', 'fx-panes', attrs, ...awayStrip(), cols(page));
+    }
+    return el('div', 'fx-panes', attrs, ...awayStrip(), ...top, cols(listPart), ...(L.sheet ? [
+      scrim(commandButton(cmd('filters.close'), {}, 'fx-panes__scrim', { address: at('button', 'sheet-scrim'), label: 'Put the filters away', title: 'Put the filters away' })),
+      el('div', 'fx-panes__sheet', { role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Filters', 'data-axf-target': at('sheet', 'filters') }, el('span', 'fx-panes__grabber', { 'aria-hidden': 'true' }), filters(true)),
+    ] : []));
+  }
+  return el('div', 'fx-panes', attrs, ...awayStrip(), ...top, cols(
+    ...(L.side.shown ? [filters(false), splitter('side', 'Resize the filters')] : []),
+    ...(L.list.shown ? [listPart] : []),
+    ...(L.detail.shown ? [splitter('detail', 'Resize the opened rule'), detailPart()] : [])));
+}
+
 /** One open app in its window. The app draws its own screens; until it has a page here, the window says what is coming and has a button back to the desktop. */
-function drawWindow(view, commands, w) {
+/**
+ * Where a window opens (Opens in, in its settings): its own window, a tab or a dialog. A window that fills the screen
+ * (a phone, or one that was maximized) is drawn as it is: there is no room for anything else.
+ */
+const opensInOf = (view, w) => (w.maximized ? 'window' : ['tab', 'dialog'].includes(view.appSettings?.[w.app]?.placement) ? view.appSettings[w.app].placement : 'window');
+
+function drawWindow(view, commands, w, tabbed = []) {
+  const placement = opensInOf(view, w);
   const open = commands.get('amberx.open');
   const address = (button) => `${w.address}/button:${button}`;
   const pin = w.pinned ? commands.get('amberx.unpin') : commands.get('amberx.pin');
@@ -919,8 +2362,9 @@ function drawWindow(view, commands, w) {
   const lights = el('div', 'amberx-lights', { role: 'group', 'aria-label': 'Window' },
     ...back,
     rowButton(commands.get('amberx.window.close'), { app: w.app }, 'amberx-light amberx-light--close', { address: address('close'), label: `Close ${w.label}`, title: 'Close' }, ...parts(icon('x'))),
-    rowButton(commands.get('amberx.window.minimize'), { app: w.app }, 'amberx-light amberx-light--min', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' }),
-    rowButton(commands.get('amberx.window.maximize'), { app: w.app }, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized }));
+    // a dialog is closed, never minimized or made bigger; a tab already fills the desktop
+    ...(placement === 'dialog' ? [] : [rowButton(commands.get('amberx.window.minimize'), { app: w.app }, 'amberx-light amberx-light--min', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' })]),
+    ...(placement !== 'window' ? [] : [rowButton(commands.get('amberx.window.maximize'), { app: w.app }, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized })]));
   const controls = el('div', 'amberx-winbtns', {},
     ...settingsButton,
     commandButton(pin, { app: w.app }, `fx-iconbtn${w.pinned ? ' is-active' : ''}`, { address: address('pin'), label: w.pinned ? `Unpin ${w.label} from the dock` : `Pin ${w.label} to the dock`, title: w.pinned ? 'Unpin from the dock' : 'Pin to the dock', pressed: w.pinned }, ...parts(icon('star'))));
@@ -933,7 +2377,18 @@ function drawWindow(view, commands, w) {
   // the selection matrix (amberx-edit-landing@1): the Changes button of the edit bar and, while it shows, the list
   const landing = view.landing?.apps?.[w.app] ?? null;
   // the screen itself stands for the layout: a tap on it in edit mode picks where the nav sits and whether the menu bar shows
-  const screen = asPiece(el('div', 'amberx-blank', { 'data-axf-target': edited?.layout?.address },
+  // an app that answers `<app>.screen` draws its own screen; one whose screen failed says so in its window
+  const own0 = view.appScreens?.[w.app];
+  // a screen that failed says what happened and what to do next; what it said goes to the log on axHub, once
+  const failedScreen = () => {
+    const desk = commandButton(home, {}, 'fx-btn', { address: address('back-to-desktop'), title: 'Show the desktop' }, words('Back to the desktop'));
+    if (own0.code === 'not_allowed' || own0.code === 'not_signed_in') return stateBlock('denied', `You may not see ${w.label}`, `${own0.message} Nothing is wrong with the app. Sign in on axHub as the person who may, then open it again.`, [desk], { address: address('not-allowed') });
+    const said = `${w.app}: ${own0.message}`;
+    if (!reportedScreens.has(said)) { reportedScreens.add(said); pageErrors.report('screen', said); }
+    return stateBlock('error', `${w.label} could not be shown`, 'Something went wrong while this screen was put together. Nothing was changed, and what went wrong is logged on axHub. Try again; if it stays like this, it needs a fix.',
+      [commandButton(open, { app: w.app }, 'fx-btn fx-btn--primary', { address: address('try-again'), title: `Ask for ${w.label} again` }, words('Try again')), desk], { detail: own0.message, address: address('error') });
+  };
+  const screen = own0?.ok && own0.kind === 'panes' && own0.layout ? drawPanes(w, own0, commands) : own0 && !own0.ok ? el('div', 'amberx-blank', {}, failedScreen()) : asPiece(el('div', 'amberx-blank', { 'data-axf-target': edited?.layout?.address },
     art(tileOf?.icon ?? DEFAULT_ICON, toneOf(w.app)),
     el('h2', 'fx-heading fx-heading--3', {}, w.label),
     // no dead end: the window says what is coming, and has the way back to the desktop right under it
@@ -943,8 +2398,20 @@ function drawWindow(view, commands, w) {
   const side = root.hasAttribute('data-fx-narrow') ? 'top' : edited?.layout?.nav ?? 'left';
   const navCell = () => el('div', 'fx-split__cell', {}, drawAppNav(w, own.nav, commands, editing, side));
   const screenCell = () => el('div', 'fx-split__cell fx-grow', {}, screen);
-  const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-nav-side': side },
-    el('header', 'fx-window__title', {}, lights, el('span', 'amberx-titlebar', {}, art(tileOf?.icon ?? DEFAULT_ICON, toneOf(w.app)), el('span', 'fx-window__name', {}, w.label)), controls),
+  const titleBar = el('header', 'fx-window__title', {}, lights, el('span', 'amberx-titlebar', {}, art(tileOf?.icon ?? DEFAULT_ICON, toneOf(w.app)), el('span', 'fx-window__name', {}, w.label)), controls);
+  // right-click (or hold down) on the title bar: its settings page, its plugins' pages, every settings page
+  if (settings?.menu?.length) titleBar.addEventListener('contextmenu', (e) => openCtx(e, `${w.label}: settings`, w.address, settings.menu, commands));
+  // the screens opened as tabs: a tab each, the one on top marked; a press brings that one to the top
+  const tabStrip = placement === 'tab'
+    ? [el('div', 'fx-tabs', { role: 'tablist', 'aria-label': 'Screens opened as tabs', 'data-axf-tab-group': 'desktop-tabs', 'data-fx-ctx-target': 'tab-group' }, ...tabbed.map((t) => {
+      const tab = el('button', `fx-tab${t.app === w.app ? ' is-active' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(t.app === w.app), 'data-axf-target': `${t.address}/tab:open`, 'data-axf-command': open?.id, title: t.app === w.app ? t.label : `Show ${t.label}` }, words(t.label));
+      if (open && t.app !== w.app) tab.addEventListener('click', (e) => { e.stopPropagation(); void run(open.id, { app: t.app }); });
+      return tab;
+    }))]
+    : [];
+  const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized || placement === 'tab' ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-modal': placement === 'dialog' ? 'true' : undefined, 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-nav-side': side, 'data-axf-opens-in': placement },
+    ...tabStrip,
+    titleBar,
     ...(editing?.bar ? [drawEditBar(w, editing, commands, landing?.toggle)] : []),
     ...(own?.menu?.menus?.length && edited?.layout?.showMenubar !== false ? drawAppMenu(w, own.menu, commands, editing) : []),
     el('div', 'fx-window__body', {}, landing?.matrix ? drawMatrix(w, landing.matrix, commands) : settings?.open ? drawSettings(w, settings, commands, edited, editing) : own?.nav && !own.nav.empty
@@ -958,6 +2425,27 @@ function drawWindow(view, commands, w) {
   if (look) {
     for (const [k, v] of Object.entries(look.attrs ?? {})) if (/^data-fx-[a-z-]+$/.test(k)) node.setAttribute(k, String(v));
     if (look.skin?.id) node.setAttribute('data-fx-skin', look.skin.id);
+  }
+  // the room above the dock: a tab fills it, a dialog sits in the middle of it
+  const room = placement === 'window' ? null : $('amberx-main').getBoundingClientRect();
+  if (placement === 'tab') {
+    place(node, { x: room.left, y: room.top, width: room.width, height: room.height, z: w.z });
+    return node;
+  }
+  if (placement === 'dialog') {
+    // at its window's size, never bigger than the room; behind it a backdrop over whatever is open. A press beside
+    // it, or Escape, closes it and gives that back
+    const width = Math.min(Number(w.width) || 0, room.width);
+    const height = Math.min(Number(w.height) || 0, room.height);
+    place(node, { x: room.left + (room.width - width) / 2, y: room.top + (room.height - height) / 2, width, height, z: w.z });
+    const close = commands.get('amberx.window.close');
+    const back = el('div', 'fx-backdrop', { 'data-axf-dialog-of': w.app, 'aria-hidden': 'true' });
+    place(back, { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight, z: w.z });
+    if (close) {
+      back.addEventListener('click', (e) => { e.stopPropagation(); void run(close.id, { app: w.app }); });
+      node.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !ctxMenu && !rowMenu) { e.stopPropagation(); void run(close.id, { app: w.app }); } });
+    }
+    return [back, node];
   }
   place(node, w);
   return node;
@@ -978,6 +2466,9 @@ function drawDock(view, commands) {
   // the skin preview (amberx-skin-preview@1): one press opens it on the desktop, another closes it
   const skins = view.skins?.toggle;
   if (skins) group.append(rowButton(commands.get(skins.command), skins.args, 'amberx-dock__item', { address: skins.address, title: skins.hint ?? skins.label, label: skins.on ? 'The skin preview is open: close it' : 'Skins', pressed: skins.on }, art('star', 'system'), dot()));
+  // the Settings place (settings-page@1): one press lists every app and plugin with the way to its settings page
+  const settingsPlace = view.settingsPlace?.toggle;
+  if (settingsPlace) group.append(rowButton(commands.get(settingsPlace.command), settingsPlace.args, 'amberx-dock__item', { address: settingsPlace.address, title: settingsPlace.hint ?? settingsPlace.label, label: settingsPlace.on ? 'The list of settings pages is open: close it' : 'Settings', pressed: settingsPlace.on }, art('settings', 'system'), dot()));
   // the apps are the part of the dock that scrolls sideways when they do not all fit: the dock never wraps, and
   // Desktop, Edit and Skins stay where they are
   const apps = el('div', 'amberx-dock__group amberx-dock__apps', { role: 'group', 'aria-label': 'Pinned and open apps' });
@@ -1015,8 +2506,11 @@ window.addEventListener('resize', resettle);
 // is shown, the keyboard, the dock growing a row of dots. Watching the room itself catches them all.
 if (typeof ResizeObserver === 'function') new ResizeObserver(resettle).observe($('amberx-main'));
 
-/** What the shell last said; `paint` draws it again without asking (a menu opening, a press being armed). */
+/** What the shell last said, and when; `paint` draws it again without asking (a menu opening, a press being armed). */
 let shown = null;
+let shownAt = 0;
+/** The screens whose failure was already logged (said once each, however often they are drawn). */
+const reportedScreens = new Set();
 
 /** How many times in a row the shell did not answer, and the timer of the next try. */
 let away = 0;
@@ -1029,14 +2523,18 @@ async function draw() {
     away += 1;
     pageErrors.report('shell', 'The shell did not answer (GET api/shell).');
     // said once, and not on top of what a command that just failed already said
-    if (!shown?.ok) { shown = view; paint(); } else if (away === 1 && !busy) toast(view.message, 'warning');
+    // an open screen says it itself, at its top (and keeps saying it until the shell is back): painted once, when it starts
+    endLoading();
+    if (!shown?.ok) { shown = view; paint(); } else if (away === 1) { if (!busy && !Object.values(shown.appScreens ?? {}).some((x) => x?.ok)) toast(view.message, 'warning'); paint(); }
     clearTimeout(again);
     again = setTimeout(() => { void draw(); }, retryDelay(away));
     return;
   }
   away = 0;
   clearTimeout(again);
+  endLoading();
   shown = view;
+  shownAt = Date.now();
   paint();
   // what could not be logged while the shell was away goes now
   void pageErrors.flush();
@@ -1046,20 +2544,132 @@ const wake = () => { if (away && document.visibilityState !== 'hidden') void dra
 window.addEventListener('online', wake);
 document.addEventListener('visibilitychange', wake);
 
-/** Draw what the shell last said. A draw that throws is logged and says so; it never leaves an empty page. */
-function paint() {
-  try { paintView(); } catch (e) {
-    pageErrors.report('draw', e);
-    if (!$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));
+/**
+ * Everything is drawn again with every answer. What must outlive a draw is noted before it and put back after: the
+ * control that had the keyboard keeps it (with its caret), and the filters stay scrolled where they were. Never the
+ * reason a draw fails: whatever goes wrong here is skipped.
+ */
+function keepPlace() {
+  try {
+    const had = document.activeElement?.getAttribute?.('data-axf-target') ? document.activeElement : null;
+    const key = had?.getAttribute('data-axf-target');
+    const caret = had && typeof had.selectionStart === 'number' ? [had.selectionStart, had.selectionEnd] : null;
+    const screen = had?.closest?.('[data-axf-screen]')?.getAttribute('data-axf-screen');
+    const scrolled = [...document.querySelectorAll(':is([data-axf-pane="side"], [data-axf-pane="list"], [data-axf-pane="detail"]) > .fx-panes__body')].map((n) => [n.closest('[data-axf-screen]')?.getAttribute('data-axf-screen'), n.parentElement.getAttribute('data-axf-pane'), n.scrollTop, n.parentElement.getAttribute('data-axf-item') ?? '']);
+    return () => {
+      try {
+        for (const [app, pane, top, item] of scrolled) { const n = top && document.querySelector(`[data-axf-screen="${app}"] [data-axf-pane="${pane}"] > .fx-panes__body`); if (n && (n.parentElement.getAttribute('data-axf-item') ?? '') === item) n.scrollTop = top; }
+        if (!had || had.isConnected) return;
+        // a control that is gone (a chip taken off, Clear all) hands the keyboard to the next chip, else the first row
+        const next = [...document.querySelectorAll('[data-axf-target]')].find((n) => n.getAttribute('data-axf-target') === key && !n.disabled)
+          ?? (screen ? document.querySelector(`[data-axf-screen="${screen}"] .fx-panes__chips button`) ?? document.querySelector(`[data-axf-screen="${screen}"] .fx-panes__rows .fx-panes__open`) : null);
+        if (!next) return;
+        next.focus({ preventScroll: true });
+        if (caret && typeof next.setSelectionRange === 'function') next.setSelectionRange(Math.min(caret[0], next.value.length), Math.min(caret[1], next.value.length));
+      } catch { /* the draw stands as it is */ }
+    };
+  } catch { return () => {}; }
+}
+
+/**
+ * How much of a row fits is the screen's to say (`fit`), counted for the default scale. A skin with a roomier scale
+ * makes every column wider, and the name (the one column that gives way) could be left with no room at all. So after
+ * a draw, before it is seen, the name's column is measured and columns are dropped, the same steps the screen uses
+ * (wide, mid, narrow, and one more of the page's own, tiny, where the state goes under the name too: what a dropped
+ * column said goes under the name), until the name has its room.
+ */
+const FIT_STEPS = ['wide', 'mid', 'narrow', 'tiny'];
+const NAME_MIN_EM = 12;
+function fitRows() {
+  // (never the reason a draw fails: whatever goes wrong here is skipped, and the screen's own `fit` stands)
+  try { fitRowsNow(); } catch { /* the draw stands as it is */ }
+}
+function fitRowsNow() {
+  for (const rows of document.querySelectorAll('.fx-panes__rows[data-fit]')) {
+    const name = rows.querySelector('.fx-panes__row--head .fx-panes__main');
+    let at = FIT_STEPS.indexOf(rows.getAttribute('data-fit'));
+    if (!name || at < 0) continue;
+    const least = parseFloat(getComputedStyle(rows).fontSize) * NAME_MIN_EM;
+    while (at < FIT_STEPS.length - 1 && name.getBoundingClientRect().width < least) rows.setAttribute('data-fit', FIT_STEPS[++at]);
   }
 }
+
+/**
+ * Whether the window is too short for the top line and a list under it is the screen's to say too (`room`), counted
+ * for the default scale. In a roomy skin, or with large text, the top line can still leave the list less than a few
+ * rows. So after a draw the list's room is measured, and where it is under `ROWS_IN_SIGHT` rows the top line is put
+ * at the start of the list (the same place a short window has it), where it scrolls away with the rows.
+ */
+const ROWS_IN_SIGHT = 5;
+function fitRoom() {
+  try { fitRoomNow(); } catch { /* the draw stands as it is */ }
+}
+function fitRoomNow() {
+  for (const panes of document.querySelectorAll('.fx-panes[data-room="tall"]')) {
+    const top = panes.querySelector(':scope > .fx-panes__top');
+    const body = panes.querySelector('[data-axf-pane="list"] > .fx-panes__body');
+    if (!top || !body) continue;
+    const row = body.querySelector('.fx-panes__row:not(.fx-panes__row--head)')?.getBoundingClientRect().height || parseFloat(getComputedStyle(body).fontSize) * 3;
+    if (body.clientHeight >= row * ROWS_IN_SIGHT) continue;
+    body.prepend(top);
+    panes.setAttribute('data-room', 'short');
+  }
+}
+
+/** Whether a draw ever went through: until one has, what is on the page is only the first load's grey shapes. */
+let painted = false;
+
+/** Draw what the shell last said. A draw that throws is logged and says so; it never leaves an empty page. */
+function paint() {
+  if (dragging) { paintLater = true; return; }
+  const putBack = keepPlace();
+  try { paintView(); painted = true; fitRoom(); fitRows(); } catch (e) {
+    pageErrors.report('draw', e);
+    // (the grey shapes of the first load are no page: they go too)
+    if (!painted || !$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));
+  }
+  putBack();
+  if (focusNext) {
+    // where the keyboard goes next is kept until that control is really there and has it: a draw that lands in
+    // between (the window being fitted, the shell asked again) cannot lose it. Given up after a moment, so a control
+    // that never comes does not take the keyboard later
+    const want = focusNext;
+    if (focusWant !== want) { focusWant = want; focusSince = Date.now(); }
+    if (Date.now() - focusSince > FOCUS_KEEP_MS) { focusNext = ''; focusWant = ''; } else requestAnimationFrame(() => {
+      const node = [...document.querySelectorAll('[data-axf-target]')].find((n) => n.getAttribute('data-axf-target') === want && !n.disabled);
+      if (!node) return;
+      node.focus({ preventScroll: true });
+      if (focusNext === want) { focusNext = ''; focusWant = ''; }
+    });
+  }
+}
+// an open right-click menu closes on a press anywhere else, and on Escape
+document.addEventListener('pointerdown', (e) => { if (ctxMenu && !e.target.closest?.('[data-axf-ctxmenu]')) { ctxMenu = null; paint(); } }, true);
+document.addEventListener('keydown', (e) => { if (ctxMenu && e.key === 'Escape') { focusNext = ctxMenu.base; ctxMenu = null; paint(); } });
+// an open row menu closes on a press anywhere else (its own ⋯ button toggles it), and on Escape
+document.addEventListener('pointerdown', (e) => {
+  if (!rowMenu || e.target.closest?.('[data-axf-rowmenu], [data-axf-rowmenu-for]')) return;
+  rowMenu = null; paint();
+}, true);
+document.addEventListener('keydown', (e) => { if (rowMenu && e.key === 'Escape') { focusNext = `view:${rowMenu.app}/row:${rowMenu.id}/button:menu`; rowMenu = null; paint(); } });
+// the tap a hold-down lifts into opened the menu; it is not also a press on what is under the finger
+document.addEventListener('click', (e) => { if (Date.now() < swallowUntil) { swallowUntil = 0; e.preventDefault(); e.stopPropagation(); } }, true);
 
 function paintView() {
   const view = shown;
   if (!view) return;
   const area = $('amberx-view');
+  area.removeAttribute('aria-busy');
   if (!view.ok || !view.desktop || !view.workspace) {
-    area.replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, view.message || 'The shell did not answer.')))));
+    // no desktop to draw: what happened and the way on. Signed out, loading the page again goes through axHub's sign-in
+    const reload = (label) => el('a', 'fx-btn fx-btn--primary', { href: './', 'data-axf-target': 'view:amberx-desktop/link:load-again' }, words(label));
+    const retry = el('button', 'fx-btn fx-btn--primary', { type: 'button', 'data-axf-target': 'view:amberx-desktop/button:try-now', title: 'Ask the shell again now' }, words('Try now'));
+    retry.addEventListener('click', () => { retry.disabled = true; void draw(); });
+    const block = view.away ? stateBlock('away', navigator.onLine === false ? 'You are offline' : 'The shell did not answer', `${navigator.onLine === false ? 'This device has no connection.' : 'It may be restarting.'} It is asked again by itself, and the desktop comes back as soon as it answers.`, [retry])
+      : view.code === 'not_signed_in' ? stateBlock('denied', 'You are signed out', 'Your sign-in on axHub has ended. Sign in again and the desktop comes back as you left it: nothing was lost.', [reload('Sign in on axHub')])
+        : view.code === 'not_allowed' ? stateBlock('denied', 'Not allowed', `${view.message || 'This account may not use the AmberX shell.'} Sign in on axHub as an admin, then load this page again.`, [reload('Load the page again')])
+          : stateBlock('error', 'The desktop could not be shown', `${view.message || 'The shell did not answer.'} Load the page again; if it stays like this, it needs a fix.`, [reload('Load the page again')]);
+    area.replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, block))));
     $('amberx-windows').replaceChildren();
     $('amberx-dock').replaceChildren();
     return;
@@ -1071,17 +2681,30 @@ function paintView() {
   const icons = drawIcons(view, commands);
   skinOverlay = null;
   skinBack = null;
-  area.replaceChildren(...(view.skins?.screen ? drawSkins(view.skins.screen, commands) : icons));
+  area.replaceChildren(...(view.settingsPlace?.screen ? drawPlace(view.settingsPlace.screen, commands) : view.skins?.screen ? drawSkins(view.skins.screen, commands) : icons));
   $('amberx-dock').replaceChildren(...drawDock(view, commands));
   // the app on top is in sight in the dock, however many are open
   $('amberx-dock').querySelector('.is-top')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   // a window that fills the screen is over the skin preview: its own title bar has the way back, so the preview's
   // Back to desktop does not sit on its controls
-  const shownWindows = view.workspace.windows.filter((w) => !w.minimized);
-  const covered = shownWindows.some((w) => w.focused && w.maximized);
-  $('amberx-windows').replaceChildren(...shownWindows.map((w) => drawWindow(view, commands, w)), ...(skinBack && !covered ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []));
+  const open = view.workspace.windows.filter((w) => !w.minimized);
+  // screens that open as a tab (Opens in, in their settings) share the desktop: the one on top is drawn, with a tab for each
+  const tabbed = open.filter((w) => opensInOf(view, w) === 'tab');
+  const topTab = tabbed.reduce((top, w) => (!top || w.z > top.z ? w : top), null);
+  const shownWindows = open.filter((w) => !tabbed.includes(w) || w === topTab);
+  const covered = shownWindows.some((w) => w.focused && (w.maximized || w === topTab));
+  $('amberx-windows').replaceChildren(...shownWindows.flatMap((w) => drawWindow(view, commands, w, tabbed)), ...(skinBack && !covered ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []), ...(ctxMenu ? [drawCtx()] : []));
   fit(view, commands);
+  syncAddress(view);
+}
+
+/** Before the shell's first answer: grey shapes where the desktop's icons will be, so the page is never blank. */
+function paintLoading() {
+  const cell = () => el('div', 'amberx-icons__cell', { 'aria-hidden': 'true' }, el('span', 'amberx-tile', { 'data-fx-row': '' }, el('span', 'amberx-art fx-skel', { 'data-tone': 'system' }), skel(5)));
+  $('amberx-view').setAttribute('aria-busy', 'true');
+  $('amberx-view').replaceChildren(el('div', 'amberx-icons', { 'data-axf-target': 'view:amberx-desktop/part:loading' }, el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps, loading' }, ...Array.from({ length: 4 }, cell))));
 }
 
 stamp();
+paintLoading();
 void draw();

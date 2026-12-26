@@ -11,6 +11,7 @@ export const CONSOLE_ASSET_REFS: Readonly<{
   settings: string; skinSample: string; toast: string;
   dock: string; editBar: string; levelBar: string; changesBar: string; skinBar: string; skinBack: string; skinSampleBar: string;
   tileArt: string; glyphs: string; dockDot: string; tweakState: string;
+  settingsPlace: string; settingsSearch: string; contextMenu: string;
 }>;
 
 export interface ConsoleAssetPart { id: string; label: string; control?: string; element?: string }

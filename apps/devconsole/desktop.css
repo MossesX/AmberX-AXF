@@ -157,8 +157,14 @@
 
 /* ------------------------------------------------------------------ windows: a slim title bar with icon controls */
 
+/* the windows stack among themselves: a window's own order (it grows with every focus) never lifts it over a menu or over what the shell says (the toasts) */
+#amberx-windows { position: relative; z-index: 50; }
 #amberx-windows .fx-window { border-radius: calc(var(--fx-radius-lg) * 1.6); }
 #amberx-windows .fx-window.is-maximized { border-radius: 0; }
+/* the Settings place: a row per app and plugin, its art at the size of a button, its words taking the room that is left */
+[data-axf-settings-place] .amberx-art { --amberx-tile: var(--fx-size-button-height); flex: none; box-shadow: none; }
+[data-axf-settings-place] [data-axf-row] > :first-child { min-width: 0; flex: 1 1 auto; }
+[data-axf-settings-place] [data-axf-row] > :last-child { flex: none; }
 .amberx-titlebar { display: flex; align-items: center; gap: var(--fx-dens-gap-lg); min-width: 0; flex: 1 1 auto; padding-inline-start: var(--fx-dens-gap-xl); }
 .amberx-titlebar .amberx-art { --amberx-tile: calc(var(--fx-font-size) * 1.4); box-shadow: none; }
 .amberx-winbtns { display: flex; align-items: center; gap: var(--fx-dens-gap-xs); flex: none; }

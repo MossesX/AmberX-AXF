@@ -23,7 +23,9 @@ here changes the old one.
 | The sandbox gate (nothing merges until Brett approved that commit in the sandbox) | `plugins/sandbox/`, `deploy/sandbox-gate.mjs`, `.github/workflows/merge-gate.yml`, `deploy/branch-protection.mjs` |
 | Edit mode (tap a piece of a screen and change it there; saved as asset changes) | `framework/core/amberx-edit.ts` |
 | The selection matrix (check the logged tweaks, land just those through CI) | `framework/core/amberx-edit-land.ts`, `deploy/devconsole-land.mjs`, landed assets in `assets/` |
-| Tests | `server/host.test.ts`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
+| Settings pages (every app and plugin lists its settings; the framework makes the page) | `framework/core/settings-list.ts`, `settings-page.ts`, `framework/schemas/settings-list.json`; the CI check: `framework/core/settings-check.mjs` |
+| Rules (every rule and gate a build follows; a plugin on its own, with its own icon and window) | `plugins/rules/`, `framework/core/rules-store.ts`, `rules-book.ts`, `rules-commands.ts`; its screen: `framework/core/engines/panes.ts` |
+| Tests | `server/host.test.ts`, `framework/core/settings-page.test.ts`, `framework/core/settings-check.test.mjs`, `framework/core/amberx-edit.test.ts`, `plugins/sandbox/sandbox.test.ts`, `framework/core/amberx-apps.test.ts`, `deploy/dryrun/devconsole.sh`, `deploy/dryrun/sandbox.sh` |
 
 ## What it answers
 
@@ -205,6 +207,206 @@ denied is told on its pull request and by the commit status, and whatever builds
 there; a build that edits `.github/workflows` could write a status of its own from its branch, so the
 review calls such a build out ("Careful: it changes the CI workflows") and that change is one to read before approving.
 
+## Rules
+
+Every rule and every gate a build follows is a row of one store that belongs to the framework (rules-store@1,
+`framework/core/rules-store.ts`, in Postgres on axHub). **Rules** is the plugin on top of it. It names no app, so it
+stands on its own: its own icon on the desktop and its own window ("open rules"). It adds no navigation menu and no
+app menu. It keeps no rule itself: it asks the store through the shell's commands (`amberx.rules.*`,
+`framework/core/rules-commands.ts`), like any other plugin can.
+
+Only Brett changes a rule. Every request that reaches this shell came through axHub's sign-in wall as a signed-in hub
+admin, and the store refuses a change from anybody else whatever command is used. A build has two commands of its
+own, and neither changes a rule: it can **propose** one (it waits for his yes) and **report** how it did against one.
+
+| Say | Command | What it does |
+| --- | --- | --- |
+| "rules" / "show the rules" / "show the broken rules" | `rules.open` | the list: one line that says how things stand, the numbers (on, watching, off, broken now, words only), every row, what each filter would leave, the saved views. Takes `search`, `state`, `appliesTo`, `owner`, `kind`, `checked` (`checked` / `words`), `result` (`passed` / `broke` / `would-break`), `by`, `view` |
+| "are we good" | `rules.summary` | the one line: "32 rules and 21 gates, 53 on, 9 checked by CI, none broken this week." The same line is the top of the screen, with a word for it (All good, Broken, Not known), the five numbers under it (each a press that lists what it counts; a second press shows every rule again) and, when a rule is broken, a button to it |
+| "find rules about credentials" | `rules.find` | search as words, over names, texts and whys |
+| "show rule 13" / "what does rule 13 say" | `rules.show` | one rule: what it says, why, exactly what a build reads, its checks, versions, results, who changed what, warnings, the rule before and after |
+| "which rules have no check" | `rules.unchecked` | the rules that are words only |
+| "which rules are broken" | `rules.broken` | rules that are on and whose last build broke them |
+| "new rule" / "add a rule" | `rules.new` | the New rule form, where an opened rule would be (its own page on a phone). A rule started before and not saved comes back |
+| "new rule <name>, it says <what it says>" | `rules.add` | a spoken rule fills the same form in and is read back first, with any rule it repeats or contradicts; then "save the rule" (`rules.save`) or "discard the rule" (`rules.discard`). REST and MCP send `title`, `text`, `why`, `appliesTo`, `state` and it is saved as sent. A new rule starts on Watch unless said |
+| "set the new rule's why to …" / "… applies to screens and plugins" / "… state to on" | `rules.new.type` | a part of the new rule (name, what it says, why, applies to, state; the page sends `title`, `text`, `why`, `scope` to flip one of what it applies to, `state`). It answers what a build will read and what the rule runs into; by voice the whole rule is read back |
+| "rename rule 13 to …" / "change rule 13 to say …" | `rules.change` | change its name or text (`title`, `text`, `why`, `appliesTo`, `state` by REST and MCP) |
+| "copy rule 2" | `rules.copy` | a copy right under it, off until it is changed and turned on |
+| "move rule 13 to 2" / "… up" / "… down" / "… first" / "… last" | `rules.move` | its place in the list |
+| "turn on rule 13" / "watch rule 13" / "turn off rule 13" | `rules.on` / `rules.watch` / `rules.off` | On stops a build that breaks it; Watch says what it would have stopped and stops nothing; Off does nothing. One tap, and it can be undone. From Watch to On, a rule that would have stopped builds is not turned on yet: the screen shows which (each with its link) and asks; one that caught nothing goes on at once and says so |
+| "delete rule 5" | `rules.remove` | deletes it; "undo the rule change" brings it back whole, in its place |
+| "confirm the rule change" | `rules.confirm` | the yes to a question: switching off or deleting a rule that protects something (the old console, credentials, where data is stored, his approval) asks first and says what is no longer protected; and turning on a rule on Watch that would have stopped builds |
+| "leave the rule as it is" | `rules.keep` | the no to that question: nothing is changed |
+| "undo the rule change" | `rules.undo` | takes the last change back, one at a time; rules that were changed together (the ticked ones) go back together |
+| "reset rule 2" | `rules.reset` | a rule the framework ships goes back to its shipped words |
+| "history of rule 13" / "who changed the rules" | `rules.history` | who changed what and when, latest first |
+| "compare versions of rule 13" | `rules.compare` | two versions side by side (`a`, `b`; none named = the last change), the differing words marked |
+| "restore rule 13 to version 2" | `rules.revert` | the rule as it was in that version, as a new version |
+| "which builds broke rule 13" / "rule results" | `rules.results` | which builds passed, broke or would have broken it |
+| "which rules disagree" / "which plans go against the rules" | `rules.warnings` | two rules that say the same or the opposite, and parked plans that set out to do what a rule forbids |
+| "propose a rule …" | `rules.propose` | a proposal (`from`, `rule` or `target` + `patch`, `why`); it changes nothing |
+| "proposed rules" | `rules.proposals` | what waits for an answer |
+| "accept the proposal" / "decline the proposal because …" | `rules.accept` / `rules.decline` | his answer; an accepted rule starts on Watch |
+| "export the rules" | `rules.export` | every rule as one file (rules-export@1) |
+| "import rules" | `rules.import` | `file`: first a look at what would be new and what would change; nothing is brought in. With `show: true` (the page's Import) the look is put on the screen. With no file (by voice) the place to pick one is put on the screen. `apply: true` brings it in at once (REST and MCP). An import never deletes |
+| "bring the rules in" | `rules.import.apply` | yes to the file that was looked at: its rules are brought in; one Undo takes the whole import back |
+| "cancel the import" | `rules.import.cancel` | no: nothing is brought in |
+| "save this view as credentials" / "saved rule views" / "delete the rule view credentials" | `rules.view.save` / `rules.views` / `rules.view.delete` | the search and filters under a name; Broken, Words only, On watch and Off are always there |
+| "filter the rules by words only" / "… by screens" / "… by broke it" | `rules.filter.by` | puts that filter on, on top of the search and filters in use (said again, it comes off). The filters: Applies to, State, Checked (Checked / Words only), Last result, Changed by |
+| "take off the state filter" / "clear the rule search" | `rules.filter.off` | one filter in use comes off (`key`, and `value` for one of several); the rest stay |
+| "clear the rule filters" / "show every rule" | `rules.filter.clear` | the search and every filter off |
+| "rules settings" / "set rules row height to comfortable" | `rules.settings` / `rules.settings.set` | a new rule starts (Watch, On, Off), row height, ask before unprotecting, read a spoken rule back |
+| "tick rule 3" / "untick rule 3" / "tick all the rules" / "untick all the rules" | `rules.select` / `rules.unselect` / `rules.select.all` / `rules.select.none` | ticks rows of the list as shown (`id`, `ids`, a number or a name; `on: false` unticks). A filter that hides a ticked row unticks it |
+| "turn on the ticked rules" / "watch the ticked rules" / "turn off the ticked rules" | `rules.selected.on` / `.watch` / `.off` | every ticked rule at once; only the ones not in that state yet are changed, and said. Off asks first when one of them protects something |
+| "comfortable rule rows" / "compact rule rows" | `rules.rows.height` | the two row heights: compact (one line) or comfortable (what the rule says under its name); kept as its setting |
+| "next rule" / "previous rule" | `rules.next` / `rules.previous` | the rule after or before the open one, through the list as it is shown (its search and filters), without going back to the list |
+| "edit rule 13" / "edit the rule" | `rules.edit` | edit it where it is shown (the one named, else the open one). Changes that were typed and never saved come back |
+| "set the open rule's why to …" | `rules.edit.type` | a part of the rule being edited (name, what it says, why, good example, bad example, how to fix it; REST and MCP send `title`, `text`, `why`, `good`, `bad`, `fix`, `appliesTo`, or `scope` to flip one of what it applies to). Nothing is saved yet |
+| "save the changes" | `rules.edit.save` | saves what was changed as one change (one undo) |
+| "discard the changes" then "yes discard the changes" | `rules.edit.cancel` | stops editing; changes that are not saved are asked about first |
+| "keep editing" | `rules.edit.stay` | asked to go somewhere else with changes not saved: stay |
+| "compare the versions" / "what changed in rule 13" | `rules.compare` | two versions side by side in the opened rule (`a`, `b`; none named = the last change), the older one on the left |
+| "close the comparison" | `rules.compare.close` | |
+
+The list: a row holds its tick, its grip, the number and the name (strongest; a long one ends cleanly, shows in full
+on hover and when opened), what it applies to, its state as a word with its dot (On, Watch, Off), Checked or Words
+only, the last result with its time, the switch, and its ⋯ menu. Every cell sits in one column across the rows and
+the header names them; where the list is narrower (a rule open beside it, a phone) the screen says how much fits
+(`fit` of `rules.screen`: wide, mid, narrow) and what a dropped column said goes under the name. The switch is the
+usual press (On turns it off, asking first where it protects something; anything else turns it on). The rest is in
+the row's menu, the same on the ⋯ button, a right-click, the menu key and a hold-down: Open; State (On, Watch, Off);
+Move (up one, down one, to the top, to the bottom); Its record (who changed it, which builds passed or broke it);
+Copy; Put back on its default (a rule that was changed); Delete (asked first; undo brings it back). The grip drags a
+row to a new place among its owner's rules (`rules.move` with `to`); on the grip the up and down arrows move it one
+place, Home and End to the top and bottom. Ticked rows get a bar above the list with On, Watch and Off for all of
+them, each saying how many rules it would really change. The rule that is open stays marked in the list.
+
+On, Watch and Off. Each state has a word, a colour (its dot: green, amber, an empty ring) and a short line on what it
+does; the opened rule shows the three side by side with the one in force marked, since when and who put it there. A
+press on another puts the rule there in one tap and an Undo comes with it: in what the shell says back, beside the
+state, and in the list's tools (it says where the rule goes back to). A rule on Watch shows under its states what it
+would have stopped in the last builds that reported on it, each with a link to its build. Two changes are asked about
+first, and nothing changes until the answer (`question` of `rules.screen`: beside the rule it is about when that rule
+is on screen, else over the list; Escape is no; forgotten after two minutes): turning on a rule on Watch that would
+have stopped builds (the builds are listed again, with their links), and turning off a rule that protects something
+(it says what is no longer protected), one rule or the ticked ones together. A new rule, and one that comes from a
+proposal or an import without a state, starts on Watch (setting *A new rule starts*).
+
+The opened rule, top to bottom: its name, its state as a word with what that state does, On / Watch / Off and the
+switch; what it says; why; a good and a bad example; how to fix it; what a build reads (the name and what it says,
+exactly as a brief carries them); its checks, each with how it did last, when, and the build; the builds that passed
+it, broke it or would have, newest first, each a link to its build where the build gave one (`url` of
+`amberx.rules.report`); who changed what and when, one line per version. A part nobody wrote says so. Previous and
+Next step through the list as it is shown. Any version can be compared with the one before it or with now: the two
+sit side by side under the name, what went marked on the left and what is new on the right, and either can be picked
+again from its dropdown; an older one is restored from there or from its line (asked first; undo takes it back).
+
+**Edit** turns the same parts into fields, in place. What a build will read follows the typing at once, beside the
+name and the words where there is room. Save and Cancel stay under the rule, always in sight (Ctrl + Enter saves,
+Escape cancels), and say what is not saved or what is missing. What is typed is sent to the shell a moment after the
+last key and before any other press, and kept in the plugin's `drafts` table on axHub until it is saved or discarded:
+a reload, a lost connection or a restart loses nothing, and editing the rule again brings it back. Going to another
+rule, Next, Back or Close with changes that are not saved is asked first, in the same bar: Save and go on, Discard
+and go on, Keep editing. A rule someone else changed meanwhile says so before it is saved over. Good example, bad
+example and how to fix it are fields of the rule in the store (`good`, `bad`, `fix`), so they have history, undo,
+export and import like the rest.
+
+Adding a rule. **New rule** (the list's tools, or "new rule") opens one short form where an opened rule would be:
+its name, what it says, why, what it applies to, and the state it starts in (the three states, each with what it
+does; Watch unless the setting says otherwise). The rest (examples, how to fix it, its checks) is added after, in the
+saved rule's Edit. What a build will read is beside the name and the words and follows every key. Under the fields,
+*Before you save* follows the typing a moment later: a rule that says the same, one that says the opposite (with the
+sentence it says), and a parked plan that goes against it, each with the press that opens that rule or the link to
+that plan (a plan has a link when whoever told the plans gave one: `url` of `amberx.rules.plans.tell`, https only).
+A warning never blocks a save. What is typed is kept on axHub (the plugin's `drafts` table) until it is saved or
+discarded, so opening a warned rule, closing the form, a reload or a restart loses nothing: the button reads *New
+rule (not saved)* and brings it back. Save (Ctrl + Enter) adds the rule last in the list, opens it in the form's
+place and comes with Undo; Discard asks first once something is typed. By voice the same form is filled in ("new
+rule …", then "set the new rule's why to …") and read back; nothing is saved before "save the rule", and a second
+spoken rule never writes over the one being written.
+
+Import and Export are in the form's tools. Export saves every rule as one file (`rules-<date>.json`). Import opens
+the file picker; the file is read in the page and shown first, in the form's place: what is wrong with it (then it
+cannot be brought in), the rules it would add, and the rules it would change, each with what is here now beside what
+the file says and the differences marked. Nothing changes until **Bring in N rules**; Cancel drops the file. One
+Undo takes a whole import back. A file that is not JSON, or over 2 MB, is refused in the page with what to pick.
+
+On the screen the search and the filters are on the left (above the list on a phone, the filters in a sheet). The list
+follows the search as it is typed, over names, texts and whys, with the words found marked and, for a hit outside the
+name, the words around it. Beside each filter value is how many rules a press on it would leave, counted with the
+search and the other filters still on (`leaves` of `amberx.rules.list`); a value that would leave none cannot be
+pressed. The filters in use stay above the list as chips: a press takes that one off, Clear all takes them all off.
+The search and filters are in the page's address (`?rules.search=axhub&rules.state=on`), so a link opens the same list
+and the back button brings the last one back. A list that is no saved view yet can be saved under a name; his own
+views can be deleted (asked first), and each view shows how many rules it leaves.
+
+Every state of the screen says what happened and what to do next:
+
+| State | What shows | The way on |
+| --- | --- | --- |
+| Loading | Grey shapes where the real things will be, never a blank part: the desktop's icons before the shell's first answer; the list's rows (same grid, as many as were there, the column names and tools staying put) while a filter, a view or a number is asked for; the opened rule's name, states and parts while a rule is on its way. A rule's part is drawn where it will be and as wide as it will be (`layoutOpen` and `fitOpen` of `rules.screen`), so nothing moves when it comes. Shapes show only after 150 ms without an answer, so a quick answer never flashes them. They do not pulse with reduce motion on | none needed |
+| No rules | **No rules yet**, what a rule is, and that it can also be said (`emptyState` of `rules.open`, kind `none`) | **New rule** (the form opens with the keyboard in its name) |
+| Nothing found | **Nothing found**, what was searched and that filters are on | **Show every rule**; with a search and filters, also **Search every rule for "…"** |
+| One rule, 500 rules | The same list. A long list is drawn 60 rows at a time: the next stretch comes by itself as the end nears (or with **Show more**, which says "Showing 60 of 500"), added under the rows that are there. A long answer goes out gzipped | scroll, or Show more |
+| Very long text | A long name ends cleanly in the list (two lines on a phone) and wraps in full in the opened rule; a word with no spaces breaks instead of widening anything | open the rule to read it all |
+| An error | In the window: **Rules could not be shown**, that nothing was changed and that it is logged on axHub (the page's error log), and what the screen said word for word | **Try again** (`amberx.open`), **Back to the desktop** |
+| Offline, or the shell not answering | A strip at the top of the screen: **Offline** or **No answer**, the time the screen is from, that nothing is sent until it is back and what was typed is kept. What is on screen stays readable. It goes by itself when the shell answers | **Try now** (`rules.open`) |
+| The rules store away | The shipped rules, read only, with a note saying so (the top line says **Not known**) | **Try again** in the note (`retry` of `rules.open`) |
+| Not allowed | A screen that answers `not_allowed`: **You may not see Rules** and who may. A session that ended: **You are signed out**, nothing lost | **Back to the desktop**; **Sign in on axHub** (the page loaded again, through the sign-in) |
+
+A window too short for the top line and a list under it (a phone held sideways, a small window: `room: short` of
+`rules.screen`, under 560 px) puts the top line at the start of the list, where it scrolls away with the rows; the
+column names stay. How much of a row fits (`fit`) is counted for the default scale: after every draw the page
+measures the name's column and drops columns, the same steps and one more (the state under the name too), until the
+name has room, so a skin with a roomier scale or large text never squeezes the name out; the same way, where the top
+line leaves the list fewer than five rows it is put at the start of the list. A part's tools go under its title where they do not fit beside it. A row
+brought into sight by the keyboard never stops under the column names. Every press is at least 44 px on a touch
+screen, in both directions, whatever the skin's scale. A press made while the page is busy with its own housekeeping
+(fitting the windows, a search being typed) runs right after it; a double tap is still one press. The server sends a
+long answer gzipped.
+
+A rule is named by its number in the list ("13", "thirteen"), its id, or its name. Every command works the same by
+voice (`POST /api/shell/voice`, the route Phone Connect uses), REST (`POST /api/shell/run`) and MCP.
+
+What is kept about the rules is the framework's too (rules-book@1, `framework/core/rules-book.ts`, tables `history`,
+`results`, `proposals` and `plans` beside the rules): every change with how it was and how it is, each build's result
+against a rule (`amberx.rules.report`: `{ from, rule, result, build, check?, note?, url? }`), the proposals, and the
+parked plans as they were last told (`amberx.rules.plans.tell`: `{ from, plans: [{ id, title, text }] }`). The plugin's
+own rows are its saved views, the shape of its screen, changes to a rule that are not saved yet, and its settings; uninstalling it removes those and leaves the rules in force.
+
+If the store cannot be reached the list still shows: the rules the framework ships are in force, the screen says so,
+and nothing can be changed until it is back. On a host without the rules store every command answers that the rules
+are not available.
+
+### The screen
+
+The Rules window is drawn in the framework's panes@1 shape (`framework/core/engines/panes.ts`): the host asks the
+plugin for its screen (`rules.screen`, with the window's size; any app answering `<app>.screen` gets the same), and
+the page draws it with the framework's `fx-panes` classes (`framework/ui/axf.css`).
+
+- **Computer**: the filters on the left, the list in the middle, the opened rule on the right. Opening a rule makes
+  the list narrower and never covers it. The filters and the opened rule can be made wider or narrower (drag the edge,
+  or arrow keys on it) and folded away; the list can be folded while a rule is open, to read it wide. A short window
+  narrows the opened rule first, then the filters, then folds the filters for now (that is not kept).
+- **Phone**: the list full width; a rule opens as its own page with Back to the rules; the filters come up in a sheet.
+- **Kept**: each part's width and which parts are folded are one row of the plugin's own table on axHub
+  (`layout`); which rule is open and whether the sheet is up are not data and start fresh after a restart.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "show rule 13" | `rules.show` | a row of the list (the rule opens beside it, or as its page on a phone) |
+| "back to the rules" / "close the rule" | `rules.back` | the opened rule's close, Back to the rules on a phone |
+| "show the filters" / "close the filters" | `rules.filters` / `rules.filters.close` | the list's filters button; the sheet's close, a tap beside it |
+| "make the filters wider" / "make the rule narrower" | `rules.layout.wider` / `rules.layout.narrower` | arrow keys on an edge |
+| (a drag let go) | `rules.layout.resize` (`part`, `width`) | dragging an edge |
+| "fold the filters" / "unfold the list" | `rules.layout.fold` / `rules.layout.unfold` | each part's Fold, the list's Show list / Show rule |
+| "reset the rules layout" | `rules.layout.reset` | |
+
+What fills each part (the filters, the rows, the opened rule) is drawn from the same answers as `rules.open` and
+`rules.show`; the Layout sub-steps of the plan design each one. Not here yet: nothing tells
+the store the parked plans yet: Build Studio still lives in the old console, so "which plans go against the rules"
+checks only plans that were told with `amberx.rules.plans.tell`.
+
 ## App settings
 
 Every app has a settings screen, and no app builds it (amberx-app-settings@1, `framework/core/amberx-settings.ts`). It
@@ -248,8 +450,94 @@ store (`notifications.json`, a row in `amberx_docs`); a setting on its default h
 both. Which settings screen is open is the running shell's, like its windows. What the Override axHub switch saved
 before the dropdown still reads: an app that overrode keeps its theme as its skin.
 
-Not in this step: a plugin's own settings as further sections of its app's screen (they answer to
-"<plugin> settings" as before), and the level editor.
+Not in this step: the level editor.
+
+## Settings pages: every app and every plugin
+
+Rule (Brett, Dec 24 2026; `settings-page-from-the-list` in the rules store): every app and every plugin has a full
+settings page, and nobody builds one by hand. Each lists its settings in its manifest and the framework makes the page
+(settings-list@1 `framework/core/settings-list.ts`, settings-page@1 `framework/core/settings-page.ts`; the kinds, levels
+and Opens in choices are data in `framework/schemas/settings-list.json`).
+
+**The list.** `app.manifest.json` and `plugin.json` hold `settings`, or `noSettings`: one plain sentence saying why
+there are none.
+
+```json
+"settings": [
+  { "key": "rowHeight", "label": "Row height", "type": "choice", "options": ["compact", "comfortable"], "default": "compact", "level": "simple" },
+  { "key": "keep", "label": "History kept", "type": "number", "default": 20, "min": 1, "max": 500, "unit": "rows", "level": "administrator", "section": "History", "hint": "Older rows are forgotten.", "preview": "The newest {value} are kept." }
+]
+```
+
+Every entry has `key`, `label` (its plain name), `type`, `default` and `level` (simple, basic, developer or
+administrator). Optional: `hint`, `section` (General when it names none), `options`, `min` / `max` / `step` / `unit`,
+`accept`, `preview`.
+
+| `type` | Holds | Control on the page |
+| --- | --- | --- |
+| `boolean` | on or off | a switch |
+| `choice` | one of its `options` | two or three side by side, more in a dropdown |
+| `number` | a number inside `min` and `max` | a number field, with its unit |
+| `text` | text | a text field |
+| `color` | `#rrggbb` | a color picker; the color shows as it is picked |
+| `time` | `HH:MM`, 24 hours ("7 pm" by voice) | a time field |
+| `list` | words (`max` of them) | a chip per word with Remove, and a field that adds |
+| `file` | the id of a file in the owner's own files on axHub (amberx-files@1) | Choose a file; the upload goes up in pieces |
+| `secret` | a key, kept on axHub | Set or Not set, a field that takes a new one; the key is never sent back to a screen |
+
+**The page** is the default settings interface (above) with what the list adds:
+
+- **Whose page.** An app, and a plugin that stands on its own (Rules), have it in their own window: Appearance, then
+  their own sections, then the rest. A plugin of an app (Sandbox) has a page of its own shown in its app's window, with
+  the app's level toolbar: its own sections, Appearance (its app's look, and it says so), Opens in, Reset. An app's
+  page lists its plugins, each with the way to its page.
+- **Level toolbar.** A setting shows from its level up; the rest sit in "More settings".
+- **Search** filters every section a moment after the last key, through every level. **Changed only** shows the
+  settings that differ from their defaults; the page says how many do.
+- **Differs from the default.** A setting that differs says so, with what the default is and its own **Reset**.
+  Resetting one can be taken back (Undo); removing a key or a file asks first. **Reset settings** puts all of them
+  back, after a question.
+- **Live preview.** A skin, light or dark and a color apply as they are picked; a setting with `preview` says under
+  it what the value typed would do, before it is saved.
+- **Opens in** (a plugin with a screen): its own window, a tab (it fills the desktop, with a tab for each screen
+  opened that way) or a dialog (in the middle, over whatever is open, which is dimmed; a press beside it or Escape closes it), and **Icon on the desktop**,
+  on or off. A plugin of an app opens inside its app and says so. On a screen its window fills (a phone) all three look
+  the same. Brought over from the old console's placement@1 (`framework/core/engines/placement.ts`); a plugin on its
+  own cannot be placed inside an app yet, so that choice is not offered to it.
+
+**Where a page opens from:** the gear in its window; a right-click (or hold-down) on a window's title bar (its page,
+its plugins' pages in a submenu, all settings), on a desktop icon, and on a plugin's entry in its app's nav; the
+**Settings** button of the dock, which lists every app and plugin with the way to its page; and by voice.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "rules settings" / "sandbox settings" | `<plugin>.settings`, `amberx.settings.show` | the gear, the right-click menus, Open settings |
+| "all settings" / "close all settings" | `amberx.settings.all` / `amberx.settings.all.close` | the dock's Settings |
+| "set rules row height to comfortable" | `<plugin>.settings.set` | (a plugin's own words for its settings) |
+| "change the setting row height to comfortable" | `amberx.settings.set` | every control of a listed setting |
+| "reset the setting row height" | `amberx.settings.restore` | a setting's Reset; Reset <plugin> settings |
+| "search the settings for row" / "clear the settings search" | `amberx.settings.find` | the search field |
+| "show only changed settings" / "show every setting" | `amberx.settings.changed` | Changed only |
+| "opens in a dialog" / "opens in a tab" / "opens in its own window" | `amberx.settings.opens` | Where it opens |
+| "hide the desktop icon" / "show the desktop icon" | `amberx.settings.icon` | Icon on the desktop |
+| (a file is picked on the page) | `amberx.settings.file` | Choose a file |
+| "close the plugin settings" | `amberx.settings.hide` | Back, on a plugin's page |
+
+**Where it is saved.** On axHub only. A plugin's values are its own settings (`plugins/<id>`, a row per setting; the
+plugin hears every change as `<id>.settings.changed` and reads them through `ctx.settings`). An app's are a document
+under its own owner (`apps/<id>`, `listed-settings.json`). Where a plugin opens is a document of the plugin's
+(`settings-page.json`); whether its icon shows is the desktop's own arrangement. A setting on its default has no row.
+Uninstalling removes them with their owner. Which page shows, and what is typed in its search, is the running shell's.
+
+**The check.** `npx -y tsx framework/core/settings-check.mjs` (CI: `settings-check`) fails an app or plugin of the new
+console that lists no settings and does not say why, has a setting without a plain name, a default of its kind and a
+level, or draws a settings page of its own (a command of its own named settings, preferences or options, or code that
+draws a settings screen). `--list` shows what each lists. Tests: `framework/core/settings-check.test.mjs`,
+`framework/core/settings-page.test.ts`.
+
+What exists has its page: **Dev Console** (no settings of its own: its screens are plugins), **Sandbox** (Copy from
+branch, History kept) and **Rules** (A new rule starts, Row height, Ask before switching off, Read a spoken rule back,
+Rule numbers count the rules of).
 
 ## Files
 

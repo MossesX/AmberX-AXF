@@ -332,7 +332,7 @@ const text: string = fs.readFileSync(path.join(here, 'amberx-plugin-loader.ts'),
 const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 check('the loader stores nothing itself', !/\b(localStorage|sessionStorage|indexedDB|writeFileSync|writeFile|appendFileSync|appendFile|createWriteStream)\b|document\s*\.\s*cookie/.test(code));
 check('the loader loads no engine by itself', !/from\s+['"]\.\/engines\//.test(text) && !/import\(\s*['"`]\.\/engines\//.test(text));
-check('the loader reaches the shell only through what it exports, and the contract and bus only as their own files', (text.match(/^import .*from '\.\/[^']+';$|^} from '\.\/[^']+';$/gm) ?? []).every((l) => /amberx-(shell|engines|plugin-contract|plugin-bus)'/.test(l)));
+check('the loader reaches the shell only through what it exports, and the contract and bus only as their own files', (text.match(/^import .*from '\.\/[^']+';$|^} from '\.\/[^']+';$/gm) ?? []).every((l) => /amberx-(shell|engines|plugin-contract|plugin-bus)'|\.\/settings-list'/.test(l)));
 check('the loader names no plugin', !/plugins\/(?!\$\{|<)[a-z]/.test(code));
 
 console.log(`amberx-plugin-loader: ${passed} passed, ${failed} failed`);

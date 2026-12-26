@@ -20,6 +20,19 @@
 # axHub: with AXHUB_TOKEN at hand (env, else the console's env file) Claude gets an `axhub` MCP server whose requests
 # carry X-Axhub-Session: $AXF_SESSION.
 # Watch live: framework/cli/watch-live.mjs runs beside the session (AXF_WATCH_LIVE=off turns it off).
+# Rules: the launcher holds no rules of its own. It asks the one door of the rules store (rules-store@1, served through
+# axHub; framework/core/framework-rules.mjs rulesThroughDoor) for the pipeline's slice, says in the log which version
+# this run is under, and hands the session AXF_RULES_VERSION / AXF_RULES_SOURCE (store, or defaults = the framework's
+# shipped defaults, in force when axHub or the database cannot be reached). It never reads the table and holds no
+# database password. AXF_RULES=off skips it; AXF_RULES_URL names another door.
+# Rules in the brief (deploy/rules-brief.mjs, until Build Studio moves to the new console): the old console still writes
+# its own rules table into every brief. Just before the run starts, that part is taken out and the list the Rules plugin's
+# store holds now is put in, for what the step touches, with its version (one list, never two). Every start comes
+# through here: a step, a retry, a fix run, a CI fix and a conflict fix are all pipeline-v1 launcher.start_step → this
+# script with --brief. A brief with no rules part gets one when it is a pipeline run (pv1-…); other sessions are left
+# alone. The store cannot be reached: the run waits and Brett is told (AXF_RULES_WAIT_S caps it, then exit 75). The
+# swap itself fails: the run does not start (exit 70). The run's session-end line carries `rules` (the version) and
+# the log says it. AXF_RULES_BRIEF=off switches it off, =always puts the list in any brief.
 # When it finishes and nobody is attached, the tmux session ends after 2 minutes (logs kept); an attached client keeps it
 # open until Enter (up to a day). Without tmux it falls back to `nohup … &`.
 # Prints one line: "started <tmux session> in <folder>" (or "started pid …").
@@ -62,7 +75,8 @@ event() {   # $1 = session-start | session-login | session-end, $2 = tmux sessio
     const line = { event: e.EV, session: e.SES, name: e.NAME, agent: e.AGENT, model: e.MODEL, cwd: process.cwd(), log: e.LOGF,
       surface: e.AXF_SURFACE || "", at: new Date().toISOString(), ...(e.EXITC !== "" ? { exit: Number(e.EXITC) } : {}),
       ...(e.KIND ? { kind: e.KIND } : {}), ...(e.ACCT ? { account: e.ACCT, email: e.ACCT_EMAIL } : {}),
-      ...(e.EV === "session-end" && cost ? { costUsd: cost } : {}) };
+      ...(e.EV === "session-end" && cost ? { costUsd: cost } : {}),
+      ...(e.AXF_RULES_BRIEF_VERSION ? { rules: e.AXF_RULES_BRIEF_VERSION, rulesSource: e.AXF_RULES_BRIEF_SOURCE || "" } : {}) };
     fs.appendFileSync(path.join(e.HDIR, "events.jsonl"), JSON.stringify(line) + "\n");' 2>/dev/null || true
 }
 export HDIR
@@ -104,6 +118,48 @@ github_key_lines() {   # prints the `export …` lines of the session's key and 
   return 0
 }
 github_key_drop() { github_key_on && unset GH_TOKEN GITHUB_TOKEN GITHUB_TOKEN_PAT GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN; return 0; }
+
+RULES_JS="$HERE/../framework/core/framework-rules.mjs"
+rules_line=""
+launch_rules() {   # the pipeline's slice through the door: sets rules_line, exports AXF_RULES_VERSION / AXF_RULES_SOURCE; never stops the run
+  [[ "${AXF_RULES:-on}" == off ]] && return 0
+  command -v node >/dev/null && [[ -f "$RULES_JS" ]] || return 0
+  local out ver src n why
+  out="$(RULES_JS="$RULES_JS" timeout 12 node --input-type=module -e '
+    const { pathToFileURL } = await import("node:url"); const { resolve } = await import("node:path");
+    const m = await import(pathToFileURL(resolve(process.env.RULES_JS)).href);
+    const s = await m.rulesThroughDoor({ owner: "pipeline" }, { timeoutMs: 6000 });
+    const clean = (t) => String(t || "").replace(/[^\x20-\x7e]/g, " ").replace(/\t/g, " ").slice(0, 160);
+    console.log([clean(s.version), s.source === "store" ? "store" : "defaults", s.rules.length, clean(s.reason)].join("\t"));' 2>/dev/null | tail -1)" || out=""
+  IFS=$'\t' read -r ver src n why <<<"$out"
+  [[ "$ver" =~ ^[A-Za-z0-9._-]{1,80}$ && "$src" =~ ^(store|defaults)$ && "$n" =~ ^[0-9]+$ ]] || return 0
+  export AXF_RULES_VERSION="$ver" AXF_RULES_SOURCE="$src"
+  if [[ "$src" == store ]]; then rules_line="# rules: the pipeline's $n rules and gates from the rules store, version $ver"
+  else rules_line="# rules: the framework's shipped defaults are in force ($n for the pipeline, version $ver)${why:+: $why}"; fi
+  return 0
+}
+
+RULES_BRIEF_JS="$HERE/rules-brief.mjs"
+brief_in="" rules_brief_lines=""
+swap_rules() {   # the brief with the Rules plugin's list in it → $brief_in (a private copy; the pipeline's file is not written). Returns 75 = gave up waiting, 70 = the swap failed
+  brief_in="$brief"
+  [[ "${AXF_RULES_BRIEF:-on}" == off ]] && return 0
+  [[ -f "$RULES_BRIEF_JS" ]] || return 0
+  command -v node >/dev/null || { grep -q '^Rules every build follows (' "$brief" || return 0; rules_brief_lines="# rules: node is missing, so the rules in the brief cannot be checked against the Rules plugin"; return 70; }
+  local tmp out rc
+  tmp="$(mktemp "${TMPDIR:-/tmp}/axf-brief-rules.XXXXXX")"
+  # what it says while it waits goes to the screen and the log; its last lines are the result
+  out="$(node "$RULES_BRIEF_JS" swap --brief "$brief" --out "$tmp" --name "$name" 2> >(tee -a "$log" >&2))"; rc=$?
+  rules_brief_lines="$(grep -E '^# rules: ' <<<"$out")"
+  if (( rc == 75 )); then rm -f "$tmp"; return 75; fi
+  if (( rc != 0 )) || [[ ! -s "$tmp" ]]; then rm -f "$tmp"; rules_brief_lines="${rules_brief_lines:+$rules_brief_lines$'\n'}# rules: the swap of the brief's rules failed (exit $rc)"; return 70; fi
+  brief_in="$tmp"
+  if [[ "$out" =~ version\ ([A-Za-z0-9._-]{1,80}) ]]; then
+    export AXF_RULES_BRIEF_VERSION="${BASH_REMATCH[1]}"
+    if [[ "$out" == *"from the Rules plugin, version"* ]]; then export AXF_RULES_BRIEF_SOURCE=store; else export AXF_RULES_BRIEF_SOURCE=defaults; fi
+  fi
+  return 0
+}
 
 LOGIN_JS="$HERE/claude-login.mjs"
 TOKEN_JS="$HERE/claude-token-save.mjs"
@@ -167,6 +223,17 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
   act="$HERE/../apps/console-web/plugins/activity/activity.mjs"  # axf-plugin:activity
   command -v node >/dev/null && [[ -f "${act:-}" ]] && node "$act" hooks ensure >/dev/null 2>&1 || true  # axf-plugin:activity
   login_session="$ses"
+  # The rules this run reads, before a login or a worker is taken: a run that has to wait for them holds nothing.
+  swap_rules; rules_rc=$?
+  [[ -n "$rules_brief_lines" ]] && printf '\033[2m%s\033[0m\n' "$rules_brief_lines"
+  if (( rules_rc != 0 )); then
+    printf '%s\n' "$rules_brief_lines" >> "$log"
+    printf '\n\033[1m── not started (exit %s): this run has no rules to read · log: %s/%s ──\033[0m\n' "$rules_rc" "$(pwd)" "$log"
+    event session-end "$ses" "$rules_rc" crash
+    [[ -n "${mcp:-}" ]] && rm -f "$mcp"
+    sleep "${AXF_CLOSE_AFTER:-120}"
+    exit "$rules_rc"
+  fi
   # One build account (claude-workers build-account): every headless run uses it, an explicit --account included;
   # every other account is off for these runs. Read once here, so a change takes effect for the next run.
   build_pick="" pick_line=""
@@ -189,8 +256,11 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
       key_line="# warning: no GitHub key of its own: the GitHub App broker gave no installation token (node framework/cli/github-token.mjs status); git runs on the host's auth"; printf '\033[33m%s\033[0m\n' "$key_line"
     fi
   fi
+  launch_rules
+  [[ -n "$rules_line" ]] && printf '\033[2m%s\033[0m\n' "$rules_line"
   wl="$(start_watch_live "$ses")"
-  prompt="$(cat "$brief")"
+  prompt="$(cat "$brief_in")"
+  [[ "$brief_in" != "$brief" ]] && rm -f "$brief_in"
   [[ -n "$wl" ]] && prompt="$prompt"$'\n\n'"$WATCH_NOTE"
   # The prompt reaches claude on stdin from a file, never as one argv string (an argument over 128 KB is E2BIG).
   prompt_file="$(mktemp "${TMPDIR:-/tmp}/axf-brief.XXXXXX")"
@@ -204,7 +274,7 @@ if [[ -n "$inner" ]]; then   # inside tmux: run, show, keep the result on screen
     if command -v node >/dev/null; then
       meter=()
       hdir_ready && meter=(--meter "$HDIR/$ses.meter.json" --chain "$HDIR/$ses.chain.json" --session "$ses" --name "$name" --agent "$agent" --model "$model")
-      ( claude -p "$@" --output-format stream-json --verbose < "$prompt_file" 2>&1 | tee "$raw" | { [[ -n "$login_line" ]] && printf '%s\n' "$login_line"; [[ -n "$key_line" ]] && printf '%s\n' "$key_line"; node "$HERE/claude-stream.mjs" "${meter[@]}"; } | tee "$log"; exit "${PIPESTATUS[0]}" ) &
+      ( claude -p "$@" --output-format stream-json --verbose < "$prompt_file" 2>&1 | tee "$raw" | { [[ -n "$login_line" ]] && printf '%s\n' "$login_line"; [[ -n "$key_line" ]] && printf '%s\n' "$key_line"; [[ -n "$rules_brief_lines" ]] && printf '%s\n' "$rules_brief_lines"; node "$HERE/claude-stream.mjs" "${meter[@]}"; } | tee "$log"; exit "${PIPESTATUS[0]}" ) &
     else
       ( claude -p "$@" < "$prompt_file" 2>&1 | tee "$log"; exit "${PIPESTATUS[0]}" ) &
     fi
@@ -278,14 +348,16 @@ export AXF_SESSION="${AXF_SESSION:-${slug:-run}}"
 if ! command -v tmux >/dev/null; then
   login_session="$session"; [[ -z "$account" ]] && claim_worker; own_login "${account:-active}"
   github_key_drop; eval "$(github_key_lines)"   # sourced in this shell: nothing shows on a command line
-  fb_file="$(mktemp "${TMPDIR:-/tmp}/axf-brief.XXXXXX")"; cat "$brief" > "$fb_file"
+  swap_rules || { printf '%s\n' "$rules_brief_lines" | tee -a "$log" >&2; echo "claude-headless: not started, this run has no rules to read" >&2; exit 70; }
+  fb_file="$(mktemp "${TMPDIR:-/tmp}/axf-brief.XXXXXX")"; cat "$brief_in" > "$fb_file"
+  [[ "$brief_in" != "$brief" ]] && rm -f "$brief_in"
   nohup bash -c 'claude -p "${@:4}" < "$3" > "$2" 2>&1; st=$?; rm -f "$3"; [ -n "$1" ] && node "'"$LOGIN_JS"'" release --dir "$PWD" --session "'"$login_session"'" >/dev/null 2>&1; exit $st' _ "$login_dir" "$log" "$fb_file" "$@" &
   echo "started pid $! in $(pwd) (tmux missing: the console can't show it)"
   exit 0
 fi
 tmux has-session -t "=$session" 2>/dev/null && session="$session-$(date +%H%M%S)"
 envs=()   # tmux starts the command in its server's environment: pass what the run needs explicitly
-for v in PATH HOME AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_HEADLESS_DIR AXF_SESSION AXHUB_URL AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_WORKERS AXF_CLAUDE_WORKERS AXF_CLOSE_AFTER AXF_GITHUB_KEY AXF_GITHUB_BROKER AXF_GITHUB_APP_DIR AXF_ROOT; do
+for v in PATH HOME AXF_SURFACE AXF_MODEL AXF_AGENT AXF_AGENT_NAME AXF_HEADLESS_DIR AXF_SESSION AXHUB_URL AXF_WATCH_LIVE AXF_CLAUDE_ACCOUNT AXF_OWN_LOGIN AXF_CLAUDE_ACCOUNTS AXF_CLAUDE_HOME AXF_CLAUDE_GLOBAL AXF_CLAUDE_SEEN AXF_WORKERS AXF_CLAUDE_WORKERS AXF_CLOSE_AFTER AXF_GITHUB_KEY AXF_GITHUB_BROKER AXF_GITHUB_APP_DIR AXF_ROOT AXF_RULES AXF_RULES_URL AXF_RULES_BRIEF AXF_RULES_RETRY_S AXF_RULES_WAIT_S AXF_RULES_NOTIFY AXF_RULES_NOTIFY_CMD AXF_PIPELINE_CONSOLE; do
   [[ -n "${!v:-}" ]] && envs+=(-e "$v=${!v}")
 done
 # Secrets go through a private file, not tmux's command line: git auth and the axHub token (env, else the console's env file)

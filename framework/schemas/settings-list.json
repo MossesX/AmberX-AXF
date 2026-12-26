@@ -1,0 +1,40 @@
+{
+  "$axf": "settings-list@1",
+  "description": "The settings list: how an app or a plugin says which settings it has, so the framework makes its settings page (Brett, Dec 24 2026: \"every app and every plugin has a full settings page. Nobody builds one by hand: each lists its settings in its manifest, and the framework makes the page.\"). One file, read by the contract (framework/core/settings-list.ts), the page (framework/core/settings-page.ts) and the CI check (framework/core/settings-check.mjs). A manifest (amberx-app@1 app.manifest.json, amberx-plugin@1 plugin.json) holds `settings`: a list of entries, or `noSettings`: one plain sentence saying why it has none. An entry: key, label (its plain name), type (one of `kinds`), default (of its type), level (one of `levels`: the level of the toolbar it shows from), and optionally hint, section, options (choice), min / max / step / unit (number), max (list: how many), accept (file), preview (words shown under it as it is changed; {value} is what is picked).",
+  "manifests": { "list": "settings", "none": "noSettings" },
+  "levels": ["simple", "basic", "developer", "administrator"],
+  "required": ["key", "label", "type", "default", "level"],
+  "optional": ["hint", "section", "options", "min", "max", "step", "unit", "accept", "preview"],
+  "kinds": {
+    "boolean": { "label": "Switch", "control": "switch", "default": "true or false" },
+    "choice": { "label": "Choice", "control": "select", "default": "one of its options", "needs": ["options"] },
+    "number": { "label": "Number", "control": "number", "default": "a number, inside min and max where it has them" },
+    "text": { "label": "Text", "control": "text", "default": "text (empty is fine)" },
+    "color": { "label": "Color", "control": "color", "default": "a color as #rrggbb" },
+    "time": { "label": "Time", "control": "time", "default": "a time of day as HH:MM (24 hours)" },
+    "list": { "label": "List", "control": "words", "default": "a list of words (empty is fine)" },
+    "file": { "label": "File", "control": "file", "default": "empty: a file is picked on the page and kept in the owner's files on axHub (amberx-files@1); the setting holds its id" },
+    "secret": { "label": "Key kept on axHub", "control": "secret", "default": "empty: a key never ships in a manifest; it is typed on the page, kept on axHub and never sent back to a screen" }
+  },
+  "sections": {
+    "default": { "id": "general", "label": "General" },
+    "appearance": { "id": "appearance", "label": "Appearance", "on": "every settings page" },
+    "opens": { "id": "opens", "label": "Opens in", "on": "the page of a plugin with a screen" },
+    "plugins": { "id": "plugins", "label": "Plugins", "on": "the page of an app that has plugins" }
+  },
+  "placement": {
+    "key": "placement",
+    "icon": "desktopIcon",
+    "choices": [
+      { "id": "window", "label": "Its own window", "hint": "A window that floats over the desktop and can be moved, made bigger and minimized." },
+      { "id": "tab", "label": "A tab", "hint": "It fills the desktop as a tab, beside the other screens opened as tabs." },
+      { "id": "dialog", "label": "A dialog", "hint": "A box in the middle of the screen, over whatever is open; closing it gives that back." },
+      { "id": "app", "label": "Inside an app", "hint": "A screen of the app it belongs to, reached from that app." }
+    ]
+  },
+  "ownPage": {
+    "what": "Signs that an app or a plugin draws a settings page of its own instead of listing its settings.",
+    "commands": ["settings", "preferences", "options"],
+    "code": ["data-axf-settings\\b", "['\"`]settings-page:", "\\bdrawSettings\\s*\\(", "\\bSettings(?:Page|Screen|Dialog|Panel)\\b"]
+  }
+}

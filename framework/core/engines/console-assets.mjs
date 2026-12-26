@@ -39,6 +39,7 @@ export const CONSOLE_APP = 'devconsole';
 const SHELL = 'shell';
 const APP = `app:${CONSOLE_APP}`;
 const SANDBOX = 'plugin:sandbox';
+const RULES = 'plugin:rules';
 
 /** The refs of the console's own assets, by what they are (a drawing port names these, never a literal). */
 export const CONSOLE_ASSET_REFS = Object.freeze({
@@ -52,6 +53,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   sandboxReview: assetRef('page', 'sandbox.review'),
   sandboxReviews: assetRef('page', 'sandbox.reviews'),
   sandboxHistory: assetRef('page', 'sandbox.history'),
+  rules: assetRef('page', 'rules.screen'),
   settings: assetRef('settings-page', 'amberx.app-settings'),
   skinSample: assetRef('dialog', 'amberx.skin-preview-sample'),
   toast: assetRef('popup', 'amberx.toast'),
@@ -66,6 +68,12 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   glyphs: assetRef('icon', 'amberx.glyphs'),
   dockDot: assetRef('badge', 'amberx.dock-dot'),
   tweakState: assetRef('badge', 'amberx.tweak-state'),
+  rowMenu: assetRef('popup', 'rules.row-menu'),
+  rule: assetRef('page', 'rules.rule'),
+  newRule: assetRef('page', 'rules.new'),
+  settingsPlace: assetRef('page', 'amberx.settings-place'),
+  settingsSearch: assetRef('toolbar', 'amberx.settings-search'),
+  contextMenu: assetRef('popup', 'amberx.context-menu'),
 });
 const R = CONSOLE_ASSET_REFS;
 
@@ -101,17 +109,31 @@ const ENTRIES = Object.freeze([
     map: 'page', id: 'amberx.desktop', label: 'Desktop', owner: SHELL, in: R.app,
     parts: parts(['icons', 'Apps', 'container'], ['tile', 'App tile', 'button'], ['tile-label', 'App name', 'label'],
       ['offers', 'Apps to install', 'container'], ['offer', 'Install an app', 'button'], ['empty', 'Nothing installed', null, 'empty-state'],
-      ['away', 'The shell did not answer', null, 'empty-state']),
-    holds: [R.tileArt, R.skinPreview],
+      ['away', 'The shell did not answer', null, 'empty-state'], ['loading', 'Icons on their way, as grey shapes', null, 'status'],
+      ['signed-out', 'Signed out, or not allowed', null, 'empty-state'], ['state-title', 'What happened, in a word', 'heading'], ['state-text', 'What it means', 'text'],
+      ['try-now', 'Ask the shell again', 'button'], ['load-again', 'Load the page again (through the sign-in)', 'link']),
+    holds: [R.tileArt, R.skinPreview, R.settingsPlace],
     meta: { selector: '#amberx-view', address: 'desktop' },
+  },
+  {
+    // the Settings place (settings-page@1): every app and plugin, each with the way to its settings page
+    map: 'page', id: 'amberx.settings-place', label: 'Every settings page', owner: SHELL, in: R.desktop,
+    parts: parts(['heading', 'Settings', 'heading'], ['back', 'Back to desktop', 'button'], ['hint', 'How a page opens', 'text'],
+      ['row', 'An app or a plugin', 'container'], ['name', 'Its name', 'label'], ['words', 'What it lists', 'text'], ['open', 'Open its settings', 'button'],
+      ['empty', 'Nothing installed', null, 'empty-state']),
+    holds: [R.tileArt, R.glyphs],
+    meta: { selector: '[data-axf-settings-place]', address: 'desktop/tab:screen=settings' },
   },
   {
     map: 'page', id: 'amberx.window', label: 'App window', owner: SHELL, in: R.desktop,
     parts: parts(['title-bar', 'Title bar', null, 'window'], ['lights', 'Window buttons', 'container'], ['home', 'Back to the desktop', 'icon-button'],
       ['close', 'Close', 'icon-button'], ['minimize', 'Minimize', 'icon-button'], ['maximize', 'Maximize or restore', 'icon-button'],
       ['name', 'App name', 'label'], ['settings', 'Settings', 'icon-button'], ['pin', 'Pin to the dock', 'icon-button'],
-      ['menubar', 'App menu bar', 'menubar'], ['nav', 'App navigation', 'nav-menu'], ['body', 'Window body', 'container']),
-    holds: [R.tileArt, R.glyphs, R.editBar, R.comingSoon, R.settings, R.landing],
+      ['menubar', 'App menu bar', 'menubar'], ['nav', 'App navigation', 'nav-menu'], ['body', 'Window body', 'container'],
+      // an app's screen that failed, or that he may not see: what happened, what the screen said, and the way on
+      ['error', 'The screen could not be shown', null, 'empty-state'], ['not-allowed', 'He may not see this screen', null, 'empty-state'], ['error-detail', 'What the screen said', 'text'],
+      ['try-again', 'Ask for the screen again', 'button'], ['back-to-desktop', 'Back to the desktop', 'button']),
+    holds: [R.tileArt, R.glyphs, R.editBar, R.comingSoon, R.settings, R.landing, R.rules],
     meta: { selector: '[data-axf-window]', address: 'desktop/panel:{app}' },
   },
   {
@@ -162,6 +184,61 @@ const ENTRIES = Object.freeze([
     meta: { selector: '[data-axf-plugin="sandbox"] [data-axf-history]', address: 'desktop/panel:devconsole/view:sandbox/section:history' },
   },
 
+  {
+    // panes@1: the top line and its numbers, then the search and filters, the list (the filters in use as chips above it) and the opened rule side by side; pages and a sheet on a phone
+    // the list: one grid for the header and every row (tick, grip, number and name, what it applies to, state, checked, last result, switch, menu); a bar over ticked rows
+    map: 'page', id: 'rules.screen', label: 'Rules', owner: RULES, in: R.window,
+    parts: parts(['top', 'Are we good?', 'section'], ['status', 'Good, broken or not known', null, 'status'], ['line', 'How the rules stand', 'text'], ['to-broken', 'To what is broken', 'button'],
+      ['number', 'A number', 'button'], ['filters', 'Filters', 'section'], ['search', 'Search the rules', 'field'], ['search-clear', 'Clear the search', 'icon-button'],
+      ['filter', 'A filter and what it would leave', 'button'], ['view', 'A saved view', 'button'], ['view-delete', 'Delete a saved view', 'icon-button'], ['view-name', 'Name for a view', 'field'], ['view-save', 'Save this view', 'button'],
+      ['chips', 'Filters in use', 'section'], ['chip', 'A filter in use', 'button'], ['clear', 'Clear all filters', 'button'], ['mark', 'A word the search found', 'text'], ['hit', 'Where the search found it', 'text'], ['list', 'Rules', 'section'], ['row', 'A rule', 'table-row'],
+      ['head', 'Column names', 'table-row'], ['tick-all', 'Tick every rule shown', 'checkbox'], ['tick', 'Tick a rule', 'checkbox'], ['grip', 'Drag to move', 'icon-button'], ['open', 'Number and name', 'button'],
+      ['applies', 'What it applies to', 'text'], ['checked', 'Checked or Words only', 'text'], ['last', 'Last result and when', 'text'], ['switch', 'On or not', 'switch'],
+      ['more', 'More for this rule', 'icon-button'],
+      ['ticked', 'What to do with the ticked rules', 'toolbar'], ['ticked-action', 'On, Watch or Off for them all', 'button'], ['untick-all', 'Untick all', 'button'], ['row-height', 'Compact or comfortable rows', 'button'],
+      ['state', 'On, Watch or Off', null, 'status'], ['rule', 'The opened rule', 'section'], ['splitter', 'Resize edge', null, 'divider'],
+      ['fold', 'Fold a part away', 'button'], ['show-filters', 'Show the filters', 'icon-button'], ['back', 'Back to the rules', 'button'],
+      ['close', 'Close the rule', 'icon-button'], ['sheet', 'Filters sheet', null, 'dialog'], ['empty', 'Nothing to show', null, 'empty-state'],
+      // every state: no rules or nothing found (what happened, what it means, the way on), rows on their way as grey shapes, the shell away
+      ['empty-title', 'No rules yet, or Nothing found', 'heading'], ['empty-text', 'What it means and what to do', 'text'], ['empty-action', 'The way on: New rule, Show every rule', 'button'],
+      ['loading', 'Rows on their way, as grey shapes', null, 'status'], ['away', 'Offline, or the shell does not answer', 'note'], ['try-now', 'Ask the shell again', 'button'], ['store-retry', 'Ask the rules store again', 'button'],
+      ['notice', 'The store cannot be reached', 'note'], ['undo', 'Take the last change back', 'button'], ['new-rule', 'Start a new rule', 'button'],
+      ['ask', 'A change that waits for his answer', 'note'], ['ask-words', 'What it would have stopped, or what is no longer protected', 'text'], ['ask-go', 'Yes', 'button'], ['ask-keep', 'No, leave it', 'button']),
+    holds: [R.rowMenu, R.rule, R.newRule],
+    meta: { selector: '[data-axf-screen="rules"]', address: 'desktop/panel:rules/view:rules' },
+  },
+  {
+    // the opened rule (beside the list on a computer, its own page on a phone), top to bottom: its name, state and switch; what it says; why; a good and a bad example;
+    // how to fix it; what a build reads; its checks; the builds that passed or broke it; who changed what. Two versions side by side; edited in place with Save and Cancel under it
+    map: 'page', id: 'rules.rule', label: 'The opened rule', owner: RULES, in: R.rules,
+    parts: parts(['name', 'Its name', 'heading'], ['meta', 'What it applies to and who owns it', 'text'], ['edit', 'Edit it here', 'button'], ['state', 'On, Watch or Off, in a word', null, 'status'], ['does', 'What that state does', 'text'],
+      ['state-pick', 'On, Watch and Off, each with its word, its colour and what it does', 'segmented'], ['state-option', 'One state', 'button'], ['since', 'Since when, and who put it there', 'text'], ['state-undo', 'Take the state change back', 'button'],
+      ['watching', 'What it would have stopped while on Watch', 'section'], ['switch', 'On or not', 'switch'], ['previous', 'Previous rule', 'button'], ['next', 'Next rule', 'button'],
+      ['section', 'A part: what it says, why, an example, the fix', 'section'], ['section-label', 'The name of a part', 'heading'], ['prose', 'The words of a part', 'text'], ['none', 'Nothing written yet', 'text'],
+      ['reads', 'What a build reads', 'text'], ['warning', 'Rules that disagree with it', 'note'], ['check', 'A check and how it did last', 'table-row'], ['result', 'Passed, broke it or would have', null, 'status'],
+      ['build', 'A build that passed or broke it', 'table-row'], ['build-link', 'To that build', 'link'], ['when', 'When', 'text'], ['show-all', 'Show all of a long list', 'button'],
+      ['version', 'Who changed what and when', 'table-row'], ['what-changed', 'Compare a version with the one before', 'button'], ['compare-now', 'Compare a version with now', 'button'], ['restore', 'Restore an older version', 'button'],
+      ['compare', 'Two versions side by side', 'section'], ['compare-pick', 'Pick a version', 'select'], ['compare-cell', 'One side of a part that differs', 'text'], ['gone', 'Words that went', 'text'], ['new', 'Words that are new', 'text'], ['compare-close', 'Close the comparison', 'button'],
+      ['field', 'A part being edited', 'field'], ['scope', 'What it applies to, picked', 'button'], ['preview', 'What a build will read, as it is typed', 'section'],
+      ['edit-bar', 'Save or cancel', 'toolbar'], ['save', 'Save', 'button'], ['cancel', 'Cancel', 'button'], ['unsaved', 'Changes that are not saved', 'note'], ['notice', 'The store cannot be reached', 'note'],
+      ['loading', 'A rule on its way, as grey shapes', null, 'status']),
+    meta: { selector: '[data-axf-screen="rules"] .fx-panes__doc' },
+  },
+
+  {
+    // adding a rule (where an opened rule would be; its own page on a phone): one short form, what a build will read beside it as it is typed, what it runs into
+    // under it, Save and Discard under the part. Import and Export are in its tools; a picked file is shown here first (what it would add and change), then yes or no
+    map: 'page', id: 'rules.new', label: 'A new rule', owner: RULES, in: R.rules,
+    parts: parts(['note', 'Nothing changes until it is saved', 'text'], ['field', 'Its name, what it says, why', 'field'], ['hint', 'What a field is for', 'text'], ['preview', 'What a build will read, as it is typed', 'section'],
+      ['scope', 'What it applies to, picked', 'button'], ['state-pick', 'The state it starts in: On, Watch or Off, each with what it does', 'segmented'], ['state-option', 'One state', 'button'],
+      ['warnings', 'What it runs into, as it is typed', 'section'], ['warning', 'A rule that says the same or the opposite, or a parked plan that goes against it', 'note'], ['warning-link', 'To that rule or plan', 'link'], ['later', 'What can be added after', 'text'],
+      ['bar', 'Save or discard', 'toolbar'], ['save', 'Save rule', 'button'], ['discard', 'Discard, or close', 'button'], ['import', 'Import rules from a file', 'button'], ['export', 'Export the rules as a file', 'button'],
+      ['import-name', 'The file being looked at', 'heading'], ['import-words', 'What it would do, in a sentence', 'text'], ['import-problem', 'What is wrong with the file', 'note'], ['import-new', 'A rule it would add', 'table-row'],
+      ['import-change', 'A rule it would change: now beside the file', 'table-row'], ['gone', 'Words that would go', 'text'], ['new', 'Words that would be new', 'text'], ['show-all', 'Show all of a long list', 'button'],
+      ['import-bar', 'Bring the file in, or not', 'toolbar'], ['import-apply', 'Bring the rules in', 'button'], ['import-cancel', 'Cancel', 'button']),
+    meta: { selector: '[data-axf-screen="rules"] [data-axf-asset="page:rules.new"]' },
+  },
+
   /* ---------------- the settings page (every app's) ---------------- */
   {
     map: 'settings-page', id: 'amberx.app-settings', label: 'App settings', owner: SHELL, in: R.window,
@@ -179,8 +256,20 @@ const ENTRIES = Object.freeze([
   },
   {
     map: 'popup', id: 'amberx.toast', label: 'What the shell said', owner: SHELL, in: R.app,
-    parts: parts(['text', 'Message', 'text']),
+    parts: parts(['text', 'Message', 'text'], ['undo', 'Take it back', 'button']),
     meta: { selector: '#amberx-toasts .fx-toast' },
+  },
+  {
+    // the right-click menu of a desktop icon, a window's title bar and a plugin's nav entry: only what works there
+    map: 'popup', id: 'amberx.context-menu', label: 'Right-click menu', owner: SHELL, in: R.app,
+    parts: parts(['item', 'A press in it', 'button'], ['submenu', 'A group of presses', 'menu']),
+    meta: { selector: '[data-axf-ctxmenu]' },
+  },
+  {
+    // a rule's menu: the same on its ⋯ button, a right-click, the menu key and a hold-down; its groups are submenus
+    map: 'popup', id: 'rules.row-menu', label: 'A rule\'s menu', owner: RULES, in: R.rules,
+    parts: parts(['item', 'A press in it', 'button'], ['submenu', 'A group of presses', 'menu'], ['check', 'The state it is in', 'text']),
+    meta: { selector: '[data-axf-screen="rules"] .fx-panes__menu' },
   },
 
   /* ---------------- toolbars changed on their own ---------------- */
@@ -197,6 +286,12 @@ const ENTRIES = Object.freeze([
       ['name', 'New name', 'text-field'], ['hidden', 'Hidden pieces', 'button'], ['changes', 'Changes', 'button'], ['reset-all', 'Reset all', 'button'],
       ['done', 'Done', 'button']),
     meta: { selector: '[data-axf-edit-bar]', address: 'desktop/panel:{app}/toolbar:edit' },
+  },
+  {
+    // the search of a settings page (settings-page@1): what is typed filters every section; beside it, only what differs
+    map: 'toolbar', id: 'amberx.settings-search', label: 'Settings search', owner: SHELL, in: R.settings,
+    parts: parts(['search', 'Search settings', 'field'], ['changed', 'Changed only', 'button']),
+    meta: { selector: '[data-axf-toolbar$="-settings-search"]', address: 'desktop/panel:{app}/tab:screen=settings/toolbar:search' },
   },
   {
     map: 'toolbar', id: 'amberx.settings-level', label: 'Settings level', owner: SHELL, in: R.settings,

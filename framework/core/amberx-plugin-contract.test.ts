@@ -378,7 +378,7 @@ for (const file of ['amberx-plugin-contract.ts', 'amberx-plugin-bus.ts']) {
   const text: string = fs.readFileSync(path.join(here, file), 'utf8');
   const bare = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   check(`${file} stores nothing itself`, !new RegExp(`\\b(${[...stores, `indexed${'DB'}`, `${'write'}FileSync`, `${'write'}File`, `${'append'}FileSync`, `${'append'}File`].join('|')})\\b|document\\s*\\.\\s*cookie`).test(bare));
-  check(`${file} reaches nothing but the shell and the contract`, (text.match(/from '\.\/[^']+';$/gm) ?? []).every((l) => /amberx-(shell|engines|plugin-contract)'/.test(l)));
+  check(`${file} reaches nothing but the shell and the contract`, (text.match(/from '\.\/[^']+';$/gm) ?? []).every((l) => /amberx-(shell|engines|plugin-contract)'|\.\/settings-list'/.test(l)));
   check(`${file} names no plugin`, !/plugins\/(?!\$\{|<)[a-z]/.test(bare));
 }
 

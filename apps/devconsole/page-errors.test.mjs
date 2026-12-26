@@ -97,7 +97,9 @@ async function loadPage(shell) {
   process.on('unhandledRejection', onUncaught);
   const page = {
     view: ids['amberx-view'], dock: ids['amberx-dock'], toasts: ids['amberx-toasts'], window: win, document: doc, sent, uncaught, timers,
-    tiles: () => ids['amberx-view'].all((n) => n.tag === 'button'),
+    // (the desktop's app tiles; a state's own press, Try now, is not one)
+    tiles: () => ids['amberx-view'].all((n) => n.tag === 'button' && n.className.split(' ').includes('amberx-tile')),
+    presses: () => ids['amberx-view'].all((n) => n.tag === 'button' && !n.className.split(' ').includes('amberx-tile')),
     logged: () => sent.filter((s) => s.body?.command === PAGE_ERROR_COMMAND).map((s) => s.body.args),
     /** Run the timers that wait `ms` (the retry), as if the time had passed. */
     async pass(ms) { for (const t of timers.filter((x) => x.fn && x.ms === ms)) { const fn = t.fn; t.fn = null; fn(); } await settle(); },
@@ -124,6 +126,7 @@ export async function pageErrorChecks() {
     check('first load, no network: the page does not stop on an error nobody caught', page.uncaught.length === 0, String(page.uncaught[0]));
     check('first load, no network: the page says the shell did not answer instead of showing nothing', /did not answer/.test(page.view.said) && page.tiles().length === 0, page.view.said);
     check('first load, no network: it asks again by itself', page.timers.some((t) => t.fn && t.ms === retryDelay(1)));
+    check('first load, no network: it says what to do next, and has the press that asks now', /asked again by itself/.test(page.view.said) && page.presses().length === 1 && /Try now/.test(page.presses()[0].said), page.view.said);
     await page.pass(retryDelay(1));
     check('the shell is back: the desktop is drawn with no reload', page.tiles().length === 1 && /Dev Console/.test(page.view.said) && page.dock.childElementCount > 0, page.view.said);
     check('the shell is back: what happened is logged on axHub, once', page.logged().length === 1 && page.logged()[0].kind === 'shell' && /did not answer/.test(page.logged()[0].message), JSON.stringify(page.logged()));

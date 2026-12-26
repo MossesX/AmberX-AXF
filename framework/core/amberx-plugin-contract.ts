@@ -27,6 +27,10 @@
  */
 import { SHELL_ID, type OwnerFiles, type ShellResult } from './amberx-shell';
 import type { EngineHost } from './amberx-engines';
+import {
+  SETTING_KINDS, SETTING_LEVELS as LIST_LEVELS, coerceListedValue, listedValueProblem, settingEntryProblems,
+  type ListedSetting, type SettingKind, type SettingLevel, type SettingValue,
+} from './settings-list';
 
 export const PLUGIN_FRAME = 'amberx-plugin@1';
 /** The file the rules are written in, next to this one. */
@@ -39,11 +43,12 @@ export const PLUGIN_ENTRY = 'index.ts';
 export const PLUGIN_SETTINGS_DOC = 'settings.json';
 /** A plugin's table rows are `tables/<table>/<row>.json` in its own part of the store on axHub. */
 export const PLUGIN_TABLES_DIR = 'tables';
-export const SETTING_TYPES = Object.freeze(['boolean', 'number', 'text', 'choice'] as const);
-export type PluginSettingType = (typeof SETTING_TYPES)[number];
+/** The kinds of setting a plugin may list (settings-list@1, `settings-list.ts`: the same list an app uses). */
+export const SETTING_TYPES = SETTING_KINDS;
+export type PluginSettingType = SettingKind;
 /** The level toolbar every settings interface has; a setting shows from its level up. */
-export const SETTING_LEVELS = Object.freeze(['simple', 'basic', 'developer', 'administrator'] as const);
-export type PluginSettingLevel = (typeof SETTING_LEVELS)[number];
+export const SETTING_LEVELS = LIST_LEVELS;
+export type PluginSettingLevel = SettingLevel;
 /** Manifest keys that would make a plugin need another one. None is allowed. */
 export const DEPENDENCY_KEYS = Object.freeze(['dependsOn', 'depends', 'dependencies', 'requires', 'needs', 'plugins', 'peers'] as const);
 /** Local command ids the loader makes for a plugin's settings. A plugin's own commands may not use them. */
@@ -51,7 +56,7 @@ export const SETTINGS_COMMANDS = Object.freeze({ show: 'settings', set: 'setting
 /** The event the shell emits for a plugin when one of its settings changes (`<plugin id>.settings.changed`). */
 export const SETTINGS_EVENT = 'settings.changed';
 /** Every key a manifest may hold. Anything else is refused: what a plugin adds is what the contract names. */
-export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'entry', 'nav', 'commands', 'settings', 'tables', 'events', 'builtWith'] as const);
+export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'entry', 'nav', 'commands', 'settings', 'noSettings', 'tables', 'events', 'builtWith'] as const);
 
 /** The written rules, in the order of the document. Every finding names one. */
 export const CONTRACT_RULES = Object.freeze([
@@ -72,7 +77,6 @@ export type ContractRuleId = (typeof CONTRACT_RULES)[number]['id'];
 
 const ID_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const COMMAND_RE = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
-const SETTING_RE = /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)*$/;
 const CODE_RE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 /** The shell's own files: a plugin takes what they offer from its context, never by importing them. */
 const INTERNALS_RE = /(?:^|\/)(?:amberx-(?:shell|engines|desktop|apps|plugin-loader|plugin-contract|plugin-bus)(?:\.[a-z]+)?$|engines\/)/;
@@ -110,16 +114,8 @@ export interface PluginNavManifest {
   group?: string;
 }
 
-export interface PluginSettingManifest {
-  key: string;
-  label: string;
-  type: PluginSettingType;
-  default: boolean | number | string;
-  /** a choice's values */
-  options?: string[];
-  /** the level it shows from; none given = basic */
-  level?: PluginSettingLevel;
-}
+/** One entry of a plugin's settings list (settings-list@1); a loader takes one without a level as basic. */
+export type PluginSettingManifest = Omit<ListedSetting, 'level'> & { level?: PluginSettingLevel };
 
 export interface PluginTableManifest { id: string; label: string }
 
@@ -140,6 +136,8 @@ export interface PluginManifest {
   nav?: PluginNavManifest;
   commands?: PluginCommandManifest[];
   settings?: PluginSettingManifest[];
+  /** one plain sentence saying why it has no settings of its own (settings-list@1) */
+  noSettings?: string;
   tables?: PluginTableManifest[];
   /** the events it emits; once a manifest names any, the plugin may emit only those */
   events?: PluginEventManifest[];
@@ -160,9 +158,9 @@ export interface PluginTable {
 
 export interface PluginSettings {
   /** every setting with its value now (the default when nothing was saved) */
-  all(): Promise<Record<string, boolean | number | string>>;
-  get(key: string): Promise<boolean | number | string>;
-  set(key: string, value: unknown): Promise<boolean | number | string>;
+  all(): Promise<Record<string, SettingValue>>;
+  get(key: string): Promise<SettingValue>;
+  set(key: string, value: unknown): Promise<SettingValue>;
   /** one setting back to its default, or all of them */
   reset(key?: string): Promise<void>;
 }
@@ -224,23 +222,10 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const messages = (f: ContractFinding[]) => f.map((x) => x.message);
 
 /** What is wrong with a value for a setting ('' = nothing). Pure. */
-export function settingValueProblem(spec: PluginSettingManifest, value: unknown): string {
-  if (spec.type === 'boolean') return typeof value === 'boolean' ? '' : `"${spec.key}" is on or off`;
-  if (spec.type === 'number') return typeof value === 'number' && Number.isFinite(value) ? '' : `"${spec.key}" is a number`;
-  if (spec.type === 'text') return typeof value === 'string' ? '' : `"${spec.key}" is text`;
-  return typeof value === 'string' && (spec.options ?? []).includes(value) ? '' : `"${spec.key}" is one of: ${(spec.options ?? []).join(', ')}`;
-}
+export const settingValueProblem = (spec: PluginSettingManifest, value: unknown): string => listedValueProblem(spec, value);
 
 /** A spoken or typed value as the setting's own type; what it cannot read comes back unchanged and fails the check. Pure. */
-export function coerceSettingValue(spec: PluginSettingManifest, raw: unknown): unknown {
-  if (typeof raw !== 'string') return raw;
-  const s = raw.trim();
-  const low = s.toLowerCase();
-  if (spec.type === 'boolean') return ['on', 'true', 'yes', 'enabled'].includes(low) ? true : ['off', 'false', 'no', 'disabled'].includes(low) ? false : raw;
-  if (spec.type === 'number') return s !== '' && Number.isFinite(Number(s)) ? Number(s) : raw;
-  if (spec.type === 'choice') return (spec.options ?? []).find((o) => o.toLowerCase() === low) ?? raw;
-  return raw;
-}
+export const coerceSettingValue = (spec: PluginSettingManifest, raw: unknown): unknown => coerceListedValue(spec, raw);
 
 /** A path named from a file of the folder, as a path inside the folder; null when it leaves the folder. Pure. */
 export function insideFolder(fromFile: string, spec: string): string | null {
@@ -308,15 +293,11 @@ export function pluginManifestFindings(manifest: unknown, folder?: string): Cont
   if (m.settings !== undefined && !Array.isArray(m.settings)) add('settings', 'settings is a list');
   for (const s of list(m.settings)) {
     const key = isObj(s) && typeof s.key === 'string' ? s.key : '';
-    if (!isObj(s) || !SETTING_RE.test(key)) { add('settings', `setting key "${key}" must be letters and digits, dots between parts`); continue; }
-    if (keys.has(key)) add('settings', `setting "${key}" is there twice`);
+    for (const p of settingEntryProblems(s)) add('settings', p);
+    if (key && keys.has(key)) add('settings', `setting "${key}" is there twice`);
     keys.add(key);
-    if (!isWords(s.label)) add('settings', `setting "${key}" needs a label`);
-    if (!(SETTING_TYPES as readonly unknown[]).includes(s.type)) { add('settings', `setting "${key}" is one of: ${SETTING_TYPES.join(', ')}`); continue; }
-    if (s.type === 'choice' && (!Array.isArray(s.options) || !s.options.length || s.options.some((o) => !isWords(o)))) { add('settings', `setting "${key}" needs its options`); continue; }
-    if (s.level !== undefined && !(SETTING_LEVELS as readonly unknown[]).includes(s.level)) add('settings', `setting "${key}" has a level that is not one of: ${SETTING_LEVELS.join(', ')}`);
-    if (settingValueProblem(s as unknown as PluginSettingManifest, s.default)) add('settings', `setting "${key}" needs a default of its own type`);
   }
+  if (m.noSettings !== undefined && (!isWords(m.noSettings) || list(m.settings).length)) add('settings', 'noSettings is one sentence saying why the plugin has no settings, on a plugin that lists none');
 
   const tables = new Set<string>();
   if (m.tables !== undefined && !Array.isArray(m.tables)) add('tables', 'tables is a list');

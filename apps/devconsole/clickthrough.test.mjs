@@ -31,9 +31,11 @@
  *  12. open Skins and get back: the dock's Skins opens the preview; its Back to desktop (still on screen with the
  *      preview scrolled to its end), the dock's Desktop and "show the desktop" each close it and give the icons back;
  *      the sample dialog over the preview closes by its own button
- *  13. Build Studio, where the host ships it: "build studio", "show the orchestrator" and "pipeline status" by voice,
+ *  13. settings pages by voice: "all settings" lists every app and plugin with the way to its settings page and has
+ *      the way back, "show the desktop" closes the list
+ *  14. Build Studio, where the host ships it: "build studio", "show the orchestrator" and "pipeline status" by voice,
  *      and its entry in the app's nav pressed. Reading only: nothing is planned, queued or changed
- *  14. Build Studio's plans by voice, where this Build Studio drives the builds: "new plan …" adds one, "rename plan
+ *  15. Build Studio's plans by voice, where this Build Studio drives the builds: "new plan …" adds one, "rename plan
  *      … to …" changes it, "archive plan …" moves it to the archive; it is then deleted from the archive (asked
  *      twice), so nothing is left. While the old Build Studio drives, "new plan …" must be refused in plain words
  *      and add nothing; the run never flips the driver
@@ -426,6 +428,22 @@ async function pass(browser, base, token, vp, scheme, seen) {
     check(`[${tag}] skin preview by voice: "close the skin preview" puts the look in force back, and nothing was picked`,
       skinsShut.ok && (await shell()).skins?.open === false && (await shell()).look?.skin?.id === forceBefore && (await page.locator('[data-axf-skin-preview]').count()) === 0, JSON.stringify(skinsShut).slice(0, 160));
 
+    // 13. settings pages (settings-page@1), by voice: "all settings" lists every app and plugin with the way to its
+    //     page, and has the way back; "show the desktop" closes the list again. Nothing is changed.
+    const placeOpened = await say('all settings');
+    await page.reload({ waitUntil: 'networkidle' });
+    const placeRows = (await shell()).settingsPlace?.screen?.rows ?? [];
+    const placeDrawn = await page.locator('[data-axf-settings-place] [data-axf-row]').count();
+    check(`[${tag}] settings by voice: "all settings" lists every app and plugin with the way to its settings page`,
+      placeOpened.ok && placeRows.length > 0 && placeDrawn === placeRows.length && placeRows.some((r) => r.id === app.id) && placeRows.every((r) => r.open?.command === 'amberx.settings.show'),
+      `${JSON.stringify(placeOpened).slice(0, 160)}; ${placeDrawn} drawn of ${placeRows.length}`);
+    check(`[${tag}] nothing scrolls sideways in the list of settings pages`, await noSideScroll());
+    await wayBack('the list of settings pages (opened by voice)');
+    const placeShut = await say('show the desktop');
+    await page.reload({ waitUntil: 'networkidle' });
+    check(`[${tag}] settings by voice: "show the desktop" closes the list of settings pages`,
+      placeShut.ok && (await shell()).settingsPlace?.toggle?.on === false && (await page.locator('[data-axf-settings-place]').count()) === 0, JSON.stringify(placeShut).slice(0, 160));
+
     // 12. open Skins and get back: by its own Back to desktop (still there with the preview scrolled to its end), by
     //     the dock's Desktop, and by voice. Each time the preview closes, the icons come back and nothing was picked.
     const skinsButton = page.locator('#amberx-dock button[aria-label="Skins"]');
@@ -477,7 +495,7 @@ async function pass(browser, base, token, vp, scheme, seen) {
       await backFromSkins('voice ("show the desktop")');
     }
 
-    // 13. Build Studio, where the host ships it: by voice the way the phone does, and from its entry in the app's nav.
+    // 14. Build Studio, where the host ships it: by voice the way the phone does, and from its entry in the app's nav.
     //     Reading only (the overview, the orchestrator, the pipeline's status): nothing is planned, queued or changed.
     const buildStudio = (await shell()).commands?.some((c) => c.id === 'build-studio.open');
     if (buildStudio) {
@@ -507,7 +525,7 @@ async function pass(browser, base, token, vp, scheme, seen) {
       await runCommand('amberx.desktop', {});
       await page.reload({ waitUntil: 'networkidle' });
 
-      // 14. a plan added, renamed and archived by voice, then deleted from the archive, so the run leaves nothing.
+      // 15. a plan added, renamed and archived by voice, then deleted from the archive, so the run leaves nothing.
       //     Only where this Build Studio drives. While the old one drives, the same words must be refused in plain
       //     words and leave nothing here (the switch is Brett's: a run never flips it).
       const mark = `clickthrough ${vp.id} ${scheme} ${randomBytes(3).toString('hex')}`;
