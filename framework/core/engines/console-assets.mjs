@@ -57,6 +57,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   rules: assetRef('page', 'rules.screen'),
   settings: assetRef('settings-page', 'amberx.app-settings'),
   skinSample: assetRef('dialog', 'amberx.skin-preview-sample'),
+  deskTips: assetRef('dialog', 'amberx.desktop-tips'),
   toast: assetRef('popup', 'amberx.toast'),
   dock: assetRef('toolbar', 'amberx.dock'),
   editBar: assetRef('toolbar', 'amberx.edit-bar'),
@@ -129,7 +130,7 @@ const ENTRIES = Object.freeze([
       ['away', 'The shell did not answer', null, 'empty-state'], ['loading', 'Icons on their way, as grey shapes', null, 'status'],
       ['signed-out', 'Signed out, or not allowed', null, 'empty-state'], ['state-title', 'What happened, in a word', 'heading'], ['state-text', 'What it means', 'text'],
       ['try-now', 'Ask the shell again', 'button'], ['load-again', 'Load the page again (through the sign-in)', 'link']),
-    holds: [R.tileArt, R.skinPreview, R.settingsPlace],
+    holds: [R.tileArt, R.skinPreview, R.settingsPlace, R.deskTips],
     meta: { selector: '#amberx-view', address: 'desktop' },
   },
   {
@@ -307,6 +308,15 @@ const ENTRIES = Object.freeze([
     parts: parts(['heading', 'Title', 'heading'], ['body', 'Message', 'text'], ['close', 'Close', 'button'], ['primary', 'Primary action', 'button']),
     holds: [R.glyphs],
     meta: { selector: '.fx-dialog', address: 'desktop/view:skins/dialog:sample' },
+  },
+  {
+    // tips when the desktop opens (desktop-tips@1): a short list, each line with its icon and, where it helps, Show me
+    map: 'dialog', id: 'amberx.desktop-tips', label: 'Tips', owner: SHELL, in: R.desktop,
+    parts: parts(['heading', 'Title', 'heading'], ['count', 'Which tips these are', 'text'], ['text', 'What the tips are', 'text'], ['tips', 'The tips', 'container'],
+      ['tip', 'A tip', 'section'], ['tip-icon', 'Its icon', null, 'icon'], ['tip-text', 'Its one line', 'text'], ['show-me', 'Show me', 'button'],
+      ['empty', 'No tip for this device', null, 'empty-state'], ['actions', 'Its presses', 'container'], ['off', 'Don\'t show tips', 'button'], ['more', 'More tips', 'button'], ['close', 'Got it', 'button']),
+    holds: [R.glyphs],
+    meta: { selector: '[data-axf-tips-dialog]', address: 'desktop/dialog:tips' },
   },
   {
     // the dialog of a page@1 page, over the screen: its title, its blocks, its presses and its close

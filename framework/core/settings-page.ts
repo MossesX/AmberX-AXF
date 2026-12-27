@@ -47,6 +47,7 @@ import {
 import type { DockView } from './desktop-dock';
 import type { DeskLookView } from './desktop-look';
 import type { DeskLeaveView } from './desktop-leave';
+import { shippedTips, type DeskTipsView, type TipPerson, type TipsPolicy } from './desktop-tips';
 import { DESKTOP_SETTINGS_COMMANDS, DESKTOP_SETTINGS_OWNER, createDesktopSettings, matches, type DeskSkins, type DesktopMenu, type DesktopSettingsScreen, type PlaceAppearance } from './desktop-settings';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import type { SettingsLevel } from './engines/settingsui';
@@ -191,6 +192,10 @@ export interface SettingsPages extends AppSettings {
   deskLook(o?: { noPictures?: boolean }): Promise<DeskLookView>;
   /** leaving the desktop in the app (desktop-leave@1): whether a triple tap does, and the last leave a command asked */
   deskLeave(): Promise<DeskLeaveView>;
+  /** tips when the desktop opens (desktop-tips@1): the dialog while it is open, and whether they come up by themselves */
+  deskTips(): Promise<DeskTipsView>;
+  /** whether the tips dialog is open (nothing is read for it) */
+  deskTipsOpen(): boolean;
   /** a listed setting's value, for the host's own code (an app's key comes back as it is: never hand it to a screen; a plugin reads its own key through `ctx.settings`) */
   value(ownerId: string, key: string): Promise<SettingValue>;
   /** where an owner's window opens */
@@ -333,6 +338,8 @@ export function createSettingsPages(o: {
   store?: ShellStoreSource;
   /** the shell's skin preview (amberx-skin-preview@1), asked when it is used: what the Appearance box picks from */
   skins?: () => DeskSkins | null | undefined;
+  /** the desktop's tips (desktop-tips@1): whose desktop this is (none = the owner's), the owner's say for everybody else, axHub's address */
+  tips?: { who?: TipPerson; policy?: Pick<TipsPolicy, 'get'> & Partial<Pick<TipsPolicy, 'set'>>; hub?: () => string };
 }): SettingsPages {
   const { shell, settings } = o;
   const { cleanPhrase } = shell.engines.get('console-control-voice');
@@ -880,6 +887,8 @@ export function createSettingsPages(o: {
       return out;
     },
     openPlace: async () => { const r = await shell.run(command(PAGE_COMMANDS.all), {}); if (!r.ok) throw new ShellError(r.code, r.message); return r; },
+    // the tips an app or plugin on this desktop lists in its manifest come after the desktop's own; none over the Settings place
+    tips: { ...(o.tips ?? {}), shipped: () => owners().flatMap((ow) => shippedTips(ow.id, ow.manifest)), covered: () => placeOpen },
   });
   const desktopRow = (): SettingsPlaceRow => ({
     id: DESKTOP_SETTINGS_OWNER, label: 'Desktop settings', icon: 'home', kind: 'Desktop', where: 'This desktop',
@@ -993,6 +1002,8 @@ export function createSettingsPages(o: {
     dock: () => desk.dock(),
     deskLook: (v?: { noPictures?: boolean }) => desk.look(v),
     deskLeave: () => desk.leave(),
+    deskTips: () => desk.tips(),
+    deskTipsOpen: () => desk.tipsOpen(),
     value: async (ownerId: string, key: string) => {
       const ow = ownerOf(ownerId);
       if (!ow) throw new ShellError('not_available', `nothing called "${ownerId}" is installed`);

@@ -59,7 +59,7 @@ export const ROUTES: readonly AccessRoute[] = Object.freeze([
   route('/api/shell', READ, 'everyone', 'host', 'your own desktop as data'),
   route('/api/shell/run', ['POST'], 'everyone', 'host', 'run a command of your own shell; each command says who may use it'),
   route('/api/shell/voice', ['POST'], 'everyone', 'host', 'run what was said, on your own shell'),
-  route('/api/shell/leave', READ, 'everyone', 'host', 'whether a leave of your own desktop was asked (the page in the AXF Console app asks it every moment)'),
+  route('/api/shell/leave', READ, 'everyone', 'host', 'whether a leave of your own desktop was asked, and whether its tips are open (the page in the AXF Console app asks it every moment)'),
   route('/api/files', ['GET', 'HEAD', 'PUT'], 'everyone', 'relay', 'a file of your own, or a piece of your own upload: the link names its user', true),
   route('/health', READ, 'internal', 'files', 'whether the file service is up'),
   route('/v1', ['GET', 'HEAD', 'PUT', 'POST', 'DELETE'], 'internal', 'files', 'the file service: the console\'s host only, each call with an access for one user, one owner, one file and one use', true),
@@ -91,6 +91,8 @@ export const SHELL_COMMANDS: Readonly<Record<string, AccessWho>> = Object.freeze
   tile: 'everyone', tiles: 'everyone', window: 'everyone', windows: 'everyone',
   // your own settings and look: the skin and side, the dock, the windows' bar and buttons, the wallpaper
   settings: 'everyone', skins: 'everyone', appearance: 'everyone', dock: 'everyone', wallpaper: 'everyone',
+  // the tips of your own desktop; whether everybody else gets them is the owner's
+  tips: 'everyone', 'tips.users': 'owner',
   // what goes wrong on your own page, logged under your own id
   page: 'everyone',
   // your own files; the store's housekeeping is the owner's (below)

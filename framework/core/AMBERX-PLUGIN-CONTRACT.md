@@ -65,6 +65,7 @@ does not name.
 | `noSettings` | no | one plain sentence saying why it has no settings of its own; a plugin has `settings` or this |
 | `tables` | no | its data tables (rule `tables`) |
 | `events` | no | the events it emits (rule `events`) |
+| `tips` | no | the tips it ships for when the desktop opens (desktop-tips@1): `[{ id, text, icon, mouse?, show?: { command }, for?: "owner", where?: ["app", "browser"], needs?: { commands, features, apps, touch }, say? }]`. Each is one plain line (160 characters at most) with a glyph every icon pack has; Show me runs only a command of the plugin's own, and a command a tip names must be one the manifest lists. A tip shows only while the plugin is installed, to whom it is for, where it works |
 | `builtWith` | no | the model that built it and when |
 
 Any other key is refused.

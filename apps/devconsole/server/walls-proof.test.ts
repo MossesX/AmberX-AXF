@@ -38,6 +38,8 @@ import { request } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ACCESS_SHELL, ROUTES, accessFindings, routeOf, shellCommandWho, type AccessCommand } from '../../../framework/core/amberx-access';
+import { DESK_TIPS } from '../../../framework/core/desktop-tips';
+import { shippedTips, tipFindings, type DeskTip } from '../../../framework/core/tips-list';
 import { FILES_USER_COMMANDS } from '../../../framework/core/amberx-files-commands';
 import { REPO, stage, type Answer, type Who, type WallsStage } from './walls-stage';
 
@@ -129,12 +131,15 @@ async function main() {
     const audience: Record<string, string> = {};
     const appManifest = JSON.parse(readFileSync(join(REPO, 'apps/devconsole/app.manifest.json'), 'utf8'));
     audience[appManifest.id] = String(appManifest.audience ?? '');
+    // the tips the console ships (desktop-tips@1): the desktop's own, then the ones its app and plugins list
+    const shipTips: DeskTip[] = [...shippedTips(appManifest.id, appManifest)];
     for (const folder of readdirSync(join(REPO, 'apps/devconsole/plugins'))) {
       const file = join(REPO, 'apps/devconsole/plugins', folder, 'plugin.json');
       if (!existsSync(file)) continue;
       const m = JSON.parse(readFileSync(file, 'utf8'));
       // a plugin of an app is for whoever its app is for; one on its own says it itself
       audience[m.id] = m.app ? String(appManifest.id === m.app ? appManifest.audience ?? '' : '') : String(m.audience ?? '');
+      shipTips.push(...shippedTips(m.id, m));
     }
     check('every app and every plugin on its own that ships says who it is for', Object.values(audience).every((a) => a === 'owner' || a === 'everyone'), JSON.stringify(audience));
 
@@ -146,6 +151,11 @@ async function main() {
     check('the owner\'s shell is the whole console and a user\'s is a small part of it', ownerCommands.length > 300 && userCommands.length > 40 && userCommands.length < 140 && userCommands.length * 3 < ownerCommands.length, `${ownerCommands.length} / ${userCommands.length}`);
     const findings = accessFindings({ paths, owner: ownerCommands, user: userCommands, audience });
     check('every route and every command says who may use it, and a user has nothing of the owner\'s', findings.length === 0, findings.map((f) => f.message).join('\n     '));
+    // every tip that ships names commands the real console has (desktop-tips@1): one that names a command that does not exist fails
+    const tipProblems = tipFindings([...DESK_TIPS, ...shipTips], { commands: ownerCommands.map((c) => c.id) });
+    check('every tip the console ships names commands the console really has', tipProblems.length === 0, tipProblems.map((f) => `${f.tip}: ${f.problem}`).join('\n     '));
+    check('…and the check fails a tip that names a command that does not exist', tipFindings([{ id: 'ghost', text: 'Do the thing.', icon: 'star', show: { command: 'amberx.ghost.run' } }], { commands: ownerCommands.map((c) => c.id) }).length === 1);
+    check('a user\'s shell has the tips of their own desktop and not the owner\'s say for everybody', userCommands.some((c) => c.id === 'amberx.tips.show') && !userCommands.some((c) => c.id === 'amberx.tips.users') && ownerCommands.some((c) => c.id === 'amberx.tips.users'));
     // the check is shown to fail on each kind of thing that says nothing
     const caught = (more: Partial<Parameters<typeof accessFindings>[0]>, kind: string, id: string) => accessFindings({ paths, owner: ownerCommands, user: userCommands, audience, ...more }).some((f) => f.kind === kind && f.id === id);
     check('a new route that does not say who may use it fails the check', caught({ paths: [...paths, '/api/export'] }, 'route', '/api/export') && caught({ paths: [...paths, '/admin/'] }, 'route', '/admin/'));

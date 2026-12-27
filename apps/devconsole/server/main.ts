@@ -38,6 +38,7 @@ import { createAppEdit } from '../../../framework/core/amberx-edit';
 import { createEditLand, landedLive, type EditLanding } from '../../../framework/core/amberx-edit-land';
 import { createAppSettings } from '../../../framework/core/amberx-settings';
 import { createSettingsPages, type SettingsOwner, type SettingsPages } from '../../../framework/core/settings-page';
+import { createTipsPolicy } from '../../../framework/core/desktop-tips';
 import { FILES_MIN_SECRET, createAmberxFiles, type AmberxFiles } from '../../../framework/core/amberx-files';
 import { createFilesCommands, filesFamily } from '../../../framework/core/amberx-files-commands';
 import { createFilesRelay, httpTransport, type FilesRelay } from './files-relay';
@@ -196,7 +197,11 @@ async function main() {
   // that lists them all. The pages are made on top of the default interface, so they are handed to it late.
   let pages: SettingsPages | null = null;
   // Who may use AmberX besides Brett (amberx-users@1): one row of the console's own, read as the console.
-  const people = createUserHost({ db, files: () => fileStore, apps: files.apps, plugins: files.plugins, assets: files.assets, build: () => info.sha, accounts, as: (person, run) => asking.run(person, run) });
+  // Tips when the desktop opens (desktop-tips@1): whether everybody else gets them is one row of the console's own,
+  // set by the owner in his Desktop settings and only read by a user's desktop.
+  const tipsPolicy = createTipsPolicy({ store: () => (db ? db.store(SHELL_STORE_OWNER) : null), asConsole: (run) => asking.run(CONSOLE_PERSON, run) });
+  const hubAddress = () => hubBase(env(HOST_ENV.hub));
+  const people = createUserHost({ db, files: () => fileStore, apps: files.apps, plugins: files.plugins, assets: files.assets, build: () => info.sha, accounts, as: (person, run) => asking.run(person, run), tips: tipsPolicy, hub: hubAddress });
   const usersPolicy = people.policy;
   usersIn = async () => (await usersPolicy.get()).open;
   try { await usersPolicy.get(); } catch { /* read again on every request */ }
@@ -216,6 +221,8 @@ async function main() {
     shell, settings: defaults,
     // the Appearance box at the top of Settings picks the desktop's skin and side (the skin preview is made below)
     skins: () => skins,
+    // the owner's own tips switch, and his say for everybody else (Tips for users, Administrator level)
+    tips: { who: 'owner', policy: tipsPolicy, hub: hubAddress },
     // asked every time: an app or a plugin installed later has its page at once
     owners: (): SettingsOwner[] => [
       ...apps.apps().map((a): SettingsOwner => ({ id: a.id, label: a.name, ...(a.icon ? { icon: a.icon } : {}), kind: 'app', manifest: a })),

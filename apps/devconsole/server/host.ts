@@ -210,6 +210,10 @@ export interface HostOptions {
     deskLook?: (o?: { noPictures?: boolean }) => Promise<unknown>;
     /** leaving the desktop in the AXF Console app (desktop-leave@1): whether a triple tap does, and the last leave a command asked */
     deskLeave?: () => Promise<unknown>;
+    /** tips when the desktop opens (desktop-tips@1): the dialog while it is open, and whether they come up by themselves */
+    deskTips?: () => Promise<unknown>;
+    /** whether the tips dialog is open (asked every moment by the page in the app: nothing is read for it) */
+    deskTipsOpen?: () => boolean;
   };
   /** edit mode (amberx-edit@1): each open app's screen as edited, and what can be tapped and changed on it */
   edit?: AppEdit;
@@ -649,6 +653,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         ...(w.settings.deskLook ? { deskLook: await w.settings.deskLook(guard?.viewer ? { noPictures: true } : {}) } : {}),
         // leaving the desktop in the app: the triple tap's setting, and the last leave asked (nothing while only looking)
         ...(w.settings.deskLeave && !guard?.viewer ? { deskLeave: await w.settings.deskLeave() } : {}),
+        // tips when the desktop opens: the dialog while it is open (never while only looking at somebody's desktop)
+        ...(w.settings.deskTips && !guard?.viewer ? { deskTips: await w.settings.deskTips() } : {}),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
         ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),
@@ -659,7 +665,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     if (path === '/api/shell/leave') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'it is read with GET');
       if (guard?.viewer || !w.settings?.deskLeave) return answer(200, { ok: true, deskLeave: null });
-      return answer(200, { ok: true, deskLeave: await w.settings.deskLeave() });
+      // and whether the tips are open (desktop-tips@1): asked for somewhere else, the page draws the desktop again
+      return answer(200, { ok: true, deskLeave: await w.settings.deskLeave(), ...(w.settings.deskTipsOpen ? { tipsOpen: w.settings.deskTipsOpen() } : {}) });
     }
 
     if (path === '/api/shell/run' || path === '/api/shell/voice') {

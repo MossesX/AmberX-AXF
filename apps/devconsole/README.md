@@ -266,6 +266,50 @@ bubble (it mutes the console), and the tab bar's button stays the way out for pa
 | "leave the desktop" / "exit the desktop" / "put the desktop away" | `amberx.desktop.leave` | a triple tap; Back with nothing open; the hold menu's Leave the desktop |
 | "turn off the triple tap" / "turn on the triple tap" | `amberx.desktop.tripletap` | Desktop: Triple tap leaves the desktop |
 
+**Tips when the desktop opens** (Brett, Dec 26 2026: "every time you open the desktop, some tips will pop up. In the
+administrator settings, and every user's settings, you'll be able to enable or disable the tips."; desktop-tips@1,
+`framework/core/desktop-tips.ts`, the tips as data in `framework/core/tips-list.ts`). When somebody signs in or opens
+the desktop, one dialog shows **at most five tips**: one plain line each with its icon and, where it helps, **Show
+me**, which runs the tip's command or opens the menu the tip is about. Its buttons are **Got it** (also Escape, Back
+or a press beside it), **More tips** (the next ones) and **Don't show tips**. The important ones come first (the
+triple tap that leaves the desktop, the desktop's hold menu), then the ones the person has not seen, then the rest.
+It **never comes up over** a dialog, a menu, an open window, Desktop settings or the Settings place, and **a reload
+within the hour does not bring it back**; a desktop that opened under something else gets them on its next open.
+Come up by themselves, the tips show on the page the desktop opened on and not on the person's other pages; asked
+for, they show on all of them.
+
+A tip is data: `text` (and `mouse` where a computer does it another way: right-click for hold), `icon`, `show` (a
+command, or one of the desktop's menus), `for` (everybody, or the owner), `where` (the phone app, a browser) and
+`needs` (commands this desktop has, features the phone app announces, apps installed, a setting that is on). **A tip
+shows only where what it says works**, for that person on that device: a user never gets a tip about something only
+Brett has, a browser never gets the triple tap, an older phone app never gets what it cannot do. The page says where
+it runs when the desktop opens (`amberx.tips.arrive`: the app or a browser, touch or not, the app's features); the
+shell picks. `tipFindings` is the check: **a tip that names a command that does not exist fails** (also one without
+plain words, over 160 characters, with an icon the packs lack, or a spoken example nothing answers to); it runs on the
+real console in `server/walls-proof.test.ts` and on every plugin and app manifest.
+
+**An app or a plugin ships its own tips** in its manifest (`tips`, amberx-app@1 and amberx-plugin@1): `[{ id, text,
+icon, show?: { command }, for?, where?, needs?, say? }]`. They show only while it is installed, run only its own
+commands (an app's: its plugins'), and are never among the first. Phone Connect ships one (send a test notice).
+
+Two switches. Each person's own: Desktop settings → Desktop → **Show tips when the desktop opens** (Simple, on by
+default), kept in their own row on axHub (`desk-tips.json`, with the tips seen and when the dialog last came up).
+Brett's: **Tips for users**, at the Administrator level of his own Desktop settings: Each user chooses, or Off for
+everybody (one row of the console's own, `desk-tips-users.json`, only while off). Off there, a user's desktop opens
+with no tips and their own switch is greyed out and says why; his own tips follow his own switch, and tips anybody
+asks for still open. The desktop's hold menu has **Tips**. The dialog is the mapped asset
+`dialog:amberx.desktop-tips`. A browser driven by a test (`navigator.webdriver`) gets no tips by themselves.
+
+| Say | Command | Same as |
+|---|---|---|
+| "show me the tips" / "tips" / "open the tips" | `amberx.tips.show` | the hold menu's Tips |
+| "more tips" | `amberx.tips.more` | More tips |
+| "got it" / "close the tips" | `amberx.tips.close` | Got it |
+| "turn off the tips" / "don't show tips" / "turn on the tips" | `amberx.tips.on` | Don't show tips; Desktop: Show tips when the desktop opens |
+| "tips for users off" / "tips for users on" (the owner) | `amberx.tips.users` | Desktop: Tips for users |
+| "how do I change my password" | `amberx.tips.password` | the password tip's Show me (opens axHub) |
+| "show me the look tip" | `amberx.tips.do` | a tip's Show me |
+
 ## Apps
 
 An app is a manifest and nothing else (`app.manifest.json`, amberx-app@1):
