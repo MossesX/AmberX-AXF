@@ -29,8 +29,21 @@ import {
   PAGE_ERRORS_COMMAND, PAGE_ERRORS_FRAME, PAGE_ERRORS_KEPT, PAGE_ERRORS_PER_LOAD, PAGE_ERRORS_TABLE, PAGE_ERROR_COMMAND, PAGE_ERROR_FRAME,
   cleanPageError, createPageErrorLog, pageErrorCommands, pageErrorOf, retryDelay,
 } from './page-errors.mjs';
+import { joinParts } from './page-parts.mjs';
 
-const text = (name) => readFileSync(fileURLToPath(new URL(name, import.meta.url)), 'utf8');
+const file = (name) => readFileSync(fileURLToPath(new URL(name, import.meta.url)), 'utf8');
+/** A file of the page as it is served: the script is its start file with every part in place (amberx-page-parts@1). */
+const text = (name) => (name === 'main.mjs' ? joinParts(file(name), file) : file(name));
+/**
+ * The page's script as a module to load: the whole script, as the host serves it, with the one file it imports named
+ * in full (the script is loaded from its text here, not from a folder).
+ */
+const pageModule = (load) => {
+  const whole = text('main.mjs');
+  const errors = new URL('./page-errors.mjs', import.meta.url).href;
+  if (!whole.includes("from './page-errors.mjs';")) throw new Error('the page\'s script no longer imports ./page-errors.mjs as this test expects');
+  return `data:text/javascript;base64,${Buffer.from(`${whole.replace("from './page-errors.mjs';", `from ${JSON.stringify(errors)};`)}\n// load ${load}\n`).toString('base64')}`;
+};
 const tick = () => new Promise((r) => setImmediate(r));
 const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
 
@@ -105,7 +118,7 @@ async function loadPage(shell) {
     async pass(ms) { for (const t of timers.filter((x) => x.fn && x.ms === ms)) { const fn = t.fn; t.fn = null; fn(); } await settle(); },
     close() { process.off('unhandledRejection', onUncaught); for (const k of Object.keys(fakes)) delete globalThis[k]; Object.assign(globalThis, real); },
   };
-  await import(`${new URL('./main.mjs', import.meta.url).href}?load=${++loads}`);
+  await import(pageModule(++loads));
   await settle();
   return page;
 }

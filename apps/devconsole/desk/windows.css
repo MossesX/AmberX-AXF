@@ -1,0 +1,52 @@
+/* ------------------------------------------------------------------ windows: a slim title bar with icon controls */
+
+/* the windows stack among themselves: a window's own order (it grows with every focus) never lifts it over a menu or over what the shell says (the toasts) */
+#amberx-windows { position: relative; z-index: 50; }
+/* desktop-look@1: how tall a window's bar is. Its lights, buttons and name grow with it (Medium is what it starts at) */
+#amberx-windows .fx-window { --amberx-bar-scale: 1; }
+#amberx-windows .fx-window[data-amberx-bar='small'] { --amberx-bar-scale: 0.85; }
+#amberx-windows .fx-window[data-amberx-bar='large'] { --amberx-bar-scale: 1.35; }
+#amberx-windows .fx-window__title { padding-block: calc(var(--fx-dens-gap-lg) * var(--amberx-bar-scale)); font-size: calc(var(--fx-type-root-md) * var(--amberx-bar-scale)); }
+.amberx-winbtns .fx-iconbtn { width: calc(var(--fx-size-icon-button-size) * var(--amberx-bar-scale)); height: calc(var(--fx-size-icon-button-size) * var(--amberx-bar-scale)); }
+/* the window's buttons on the right: Settings and Pin go to the left end, the name stays in the middle of the rest */
+#amberx-windows .fx-window__title[data-amberx-buttons='right'] .amberx-titlebar { padding-inline-start: 0; }
+#amberx-windows .fx-window { border-radius: calc(var(--fx-radius-lg) * 1.6); }
+#amberx-windows .fx-window.is-maximized { border-radius: 0; }
+/* the Settings place: a row per app and plugin, its art at the size of a button, its words taking the room that is left */
+[data-axf-settings-place] .amberx-art { --amberx-tile: var(--fx-size-button-height); flex: none; box-shadow: none; }
+[data-axf-settings-place] [data-axf-row] > :first-child { min-width: 0; flex: 1 1 auto; }
+[data-axf-settings-place] [data-axf-row] > :last-child { flex: none; }
+.amberx-titlebar { display: flex; align-items: center; gap: var(--fx-dens-gap-lg); min-width: 0; flex: 1 1 auto; padding-inline-start: var(--fx-dens-gap-xl); }
+.amberx-titlebar .amberx-art { --amberx-tile: calc(var(--fx-font-size) * 1.4 * var(--amberx-bar-scale)); box-shadow: none; }
+.amberx-winbtns { display: flex; align-items: center; gap: var(--fx-dens-gap-xs); flex: none; }
+.amberx-winbtns .fx-icon { width: 64%; height: 64%; }
+.amberx-lights { display: flex; align-items: center; gap: var(--fx-dens-gap-xl); flex: none; }
+.amberx-light[data-fx-row] {
+  position: relative;
+  justify-content: center;
+  width: calc(var(--fx-font-size) * 1.05 * var(--amberx-bar-scale));
+  height: calc(var(--fx-font-size) * 1.05 * var(--amberx-bar-scale));
+  border-radius: 999px;
+  color: transparent;
+  background: var(--fx-muted);
+  box-shadow: inset 0 0 0 var(--fx-border-w) color-mix(in srgb, var(--fx-text) calc(var(--fx-opacity-tint) * 100%), transparent);
+}
+.amberx-light--close[data-fx-row] { background: var(--fx-danger); }
+.amberx-light--min[data-fx-row] { background: var(--fx-warning); }
+.amberx-light--max[data-fx-row] { background: var(--fx-success); }
+.amberx-light > .fx-icon { width: 70%; height: 70%; }
+.amberx-light--min::before, .amberx-light--max::before { content: ''; position: absolute; inset: 0; margin: auto; }
+.amberx-light--min::before { width: 55%; height: calc(var(--fx-border-w) * 1.6); background: currentColor; }
+.amberx-light--max::before { width: 42%; height: 42%; border: calc(var(--fx-border-w) * 1.4) solid currentColor; border-radius: var(--fx-radius-sm); box-sizing: border-box; }
+/* the glyphs show when the pointer is over the lights, or always on a touch screen */
+.amberx-lights:hover .amberx-light, .amberx-light:focus-visible { color: var(--fx-bg); }
+@media (hover: none) { .amberx-light[data-fx-row] { color: var(--fx-bg); } }
+
+/* an app with no screen of its own yet: its tile, its name and what it answers to, in the middle of the window */
+.amberx-blank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fx-dens-gap-lg); text-align: center; min-height: 100%; padding: var(--fx-dens-gap-3xl) var(--fx-dens-gap-xl); }
+.amberx-blank .amberx-art { --amberx-tile: calc(var(--fx-size-button-height) * 2.4); }
+.amberx-blank__chips { justify-content: center; }
+/* the two lists of the grid (installed, on offer) lay their tiles straight into it */
+.amberx-icons__list { display: contents; }
+.amberx-icons__cell { display: flex; justify-content: center; width: 100%; min-width: 0; }
+

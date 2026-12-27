@@ -1,0 +1,19 @@
+/* ------------------------------------------------------------------ tips when the desktop opens (desktop-tips@1) */
+
+/* a short list: each line is its icon on a tinted tile, its words and, where it has one, Show me at the end, at
+   every width (the words wrap beside it). Layout only: the buttons, the text and the dialog are the framework's. */
+.amberx-tips { display: grid; gap: var(--fx-dens-gap-3xl); margin: 0; padding: 0; list-style: none; }
+.amberx-tip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--fx-dens-gap-xl); row-gap: var(--fx-dens-gap-sm); }
+.amberx-tip__icon {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  inline-size: var(--fx-size-icon-button-size); block-size: var(--fx-size-icon-button-size); border-radius: var(--fx-radius-md);
+  color: var(--fx-accent); background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent);
+}
+.amberx-tip__icon > .fx-icon { width: 60%; height: 60%; }
+.amberx-tip__text { margin: 0; overflow-wrap: anywhere; }
+.amberx-tip__show { white-space: nowrap; }
+.amberx-tips__acts { margin-block-start: var(--fx-dens-gap-lg); }
+[data-axf-tips-dialog] > .fx-dialog__body { overflow-y: auto; overscroll-behavior: contain; }
+[data-axf-tips-dialog] > .fx-dialog__head { align-items: baseline; }
+/* a finger needs 44 px, whatever the skin's scale (the same floor the viewing note uses) */
+@media (pointer: coarse) { [data-axf-tips-dialog] .fx-btn { min-height: calc(var(--fx-size-button-height) * 1.7); min-width: calc(var(--fx-size-button-height) * 1.7); } }

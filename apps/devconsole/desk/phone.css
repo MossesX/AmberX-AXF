@@ -1,0 +1,82 @@
+/* ------------------------------------------------------------------ a phone, and any touch screen
+   An open app fills the screen above the dock (the shell maximizes a window the screen is too small for; the dock is
+   a row of its own under the room windows get, so it covers nothing). The window controls are icons in a box big
+   enough for a finger, the same size as a dock tile, and the first of them goes back to the desktop. The same rules
+   hold inside a tab of the Android console app: they key off the look's narrow viewport and the pointer, never the
+   browser. */
+
+/* the windows have a layer of their own beside the desktop, so the size is said on the controls themselves */
+/* (it grows with the window's bar, and is never smaller than a finger: a small bar on a phone keeps a finger's size) */
+.amberx-lights, .amberx-winbtns { --amberx-tap: max(calc(var(--fx-size-button-height) * 1.65), calc(var(--fx-size-button-height) * 1.65 * var(--amberx-bar-scale))); }
+
+:where([data-fx-narrow]) #amberx-windows .fx-window__title { gap: var(--fx-dens-gap-sm); padding: calc(var(--fx-dens-gap-sm) * var(--amberx-bar-scale)) var(--fx-dens-gap-md); cursor: default; }
+:where([data-fx-narrow]) .amberx-titlebar { padding-inline-start: var(--fx-dens-gap-md); }
+:where([data-fx-narrow]) .amberx-titlebar .amberx-art { --amberx-tile: calc(var(--fx-font-size) * 1.8 * var(--amberx-bar-scale)); }
+/* a window that fills a phone has no smaller size to go back to */
+:where([data-fx-narrow]) .amberx-light--max { display: none; }
+
+:where([data-fx-narrow]) .amberx-lights, :where([data-fx-narrow]) .amberx-winbtns { gap: 0; }
+:where([data-fx-narrow]) .amberx-lights .amberx-light[data-fx-row] {
+  width: var(--amberx-tap);
+  height: var(--amberx-tap);
+  border-radius: var(--fx-radius-md);
+  color: var(--fx-text);
+  background: transparent;
+  box-shadow: none;
+}
+:where([data-fx-narrow]) .amberx-lights .amberx-light--close[data-fx-row] { color: var(--fx-danger); }
+:where([data-fx-narrow]) .amberx-lights .amberx-light[data-fx-row]:active { background: color-mix(in srgb, var(--fx-text) calc(var(--fx-opacity-hover) * 100%), transparent); }
+:where([data-fx-narrow]) .amberx-light > .fx-icon { width: 50%; height: 50%; }
+:where([data-fx-narrow]) .amberx-light--min::before { width: 38%; height: calc(var(--fx-border-w) * 2); }
+:where([data-fx-narrow]) .amberx-winbtns .fx-iconbtn { width: var(--amberx-tap); height: var(--amberx-tap); }
+:where([data-fx-narrow]) .amberx-winbtns .fx-icon { width: 50%; height: 50%; }
+
+/* The corner of the skin preview (Use, Back to desktop): both stay on screen at any width. On a screen too narrow
+   for the two side by side they wrap, right-aligned, instead of hanging off the edge. Layout only. */
+[data-axf-toolbar="skin-preview-back"] { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; box-sizing: border-box; }
+
+@media (pointer: coarse) {
+  .amberx-lights, .amberx-winbtns { gap: 0; }
+  .amberx-lights .amberx-light[data-fx-row] {
+    width: var(--amberx-tap);
+    height: var(--amberx-tap);
+    border-radius: var(--fx-radius-md);
+    color: var(--fx-text);
+    background: transparent;
+    box-shadow: none;
+  }
+  .amberx-lights .amberx-light--close[data-fx-row] { color: var(--fx-danger); }
+  .amberx-lights .amberx-light[data-fx-row]:active { background: color-mix(in srgb, var(--fx-text) calc(var(--fx-opacity-hover) * 100%), transparent); }
+  .amberx-light > .fx-icon { width: 50%; height: 50%; }
+  .amberx-light--min::before { width: 38%; height: calc(var(--fx-border-w) * 2); }
+  .amberx-light--max::before { width: 34%; height: 34%; }
+  .amberx-winbtns .fx-iconbtn { width: var(--amberx-tap); height: var(--amberx-tap); }
+  .amberx-winbtns .fx-icon { width: 50%; height: 50%; }
+}
+
+/* The mark on somebody's desktop while the owner looks at it as they see it (amberx-people@1): one line over
+   everything, so it is in sight on a phone too, where a window fills the screen. The icons start under it. */
+.amberx-viewing { position: fixed; z-index: 80; inset-block-start: calc(var(--fx-safe-top) + var(--fx-dens-gap-lg)); inset-inline: var(--fx-dens-gap-xl); margin-inline: auto; max-width: var(--fx-dialog-w); display: flex; align-items: center; justify-content: space-between; gap: var(--fx-dens-gap-xl); padding: var(--fx-dens-gap-lg) var(--fx-dens-gap-xl); background: var(--fx-surface); color: var(--fx-text); border: var(--fx-border-w) solid var(--fx-warning); border-radius: var(--fx-radius-md); box-shadow: var(--fx-shadow-lg); }
+.amberx-viewing__text { margin: 0; }
+.amberx-viewing > .fx-btn { flex: none; }
+.amberx-screen:has(> .amberx-viewing) { padding-block-start: calc(var(--fx-size-button-height) * 2.5); }
+@media (pointer: coarse) { .amberx-viewing .fx-btn { min-height: calc(var(--fx-size-button-height) * 1.7); } }
+
+/* Every settings page on the desktop is a dialog over what is open (desktop-settings@1). Its body scrolls under its
+   head; on a phone it fills the screen, edge to edge. */
+[data-axf-settings-dialog] > .fx-dialog__body { overflow-y: auto; overscroll-behavior: contain; }
+:where([data-fx-narrow]) .fx-backdrop[data-axf-settings-dialog-of] { padding: 0; }
+:where([data-fx-narrow]) .fx-backdrop[data-axf-settings-dialog-of] > .fx-dialog { width: 100%; height: 100%; max-height: none; border-radius: 0; border: 0; }
+/* the Appearance box at the top of Settings: its two controls stand on their own under one heading */
+[data-axf-place-appearance] .fx-select, [data-axf-place-appearance] select { max-width: var(--fx-dialog-w); }
+/* one order of importance on a settings page: a section's heading is the biggest line in its box, and every setting's
+   name is the same size, whichever control it has (a switch row's name and a field's name were two sizes) */
+[data-axf-settings-section] > .fx-card__head h3 { font-size: var(--fx-type-scale-lg); }
+[data-axf-settings-section] .fx-field__label { font-size: inherit; }
+/* a finger needs 44 px, whatever the skin's scale (the same floor the viewing note and the tips use): every press,
+   field, choice and switch row of the Settings place and of a settings dialog. Layout only. */
+@media (pointer: coarse) {
+  :is([data-axf-settings-place], [data-axf-settings-dialog]) :is(.fx-btn, .fx-input, .fx-seg__opt, .fx-switchrow, select) { min-height: calc(var(--fx-size-button-height) * 1.7); }
+  :is([data-axf-settings-place], [data-axf-settings-dialog]) :is(.fx-btn, .fx-seg__opt) { min-width: calc(var(--fx-size-button-height) * 1.7); justify-content: center; }
+}
+

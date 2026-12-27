@@ -1,0 +1,74 @@
+/* ------------------------------------------------------------------ the wallpaper: edge to edge, behind everything */
+
+.amberx-desk {
+  position: fixed;
+  inset: 0;
+}
+/* the look's own wallpaper (desktop-look@1 as it starts), on the desktop and on its preview in Desktop settings */
+:is(.amberx-desk, .amberx-wallpreview) {
+  background:
+    radial-gradient(ellipse at 12% 8%, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 300%), transparent), transparent 55%),
+    radial-gradient(ellipse at 92% 18%, color-mix(in srgb, var(--fx-info) calc(var(--fx-opacity-tint) * 300%), transparent), transparent 50%),
+    radial-gradient(ellipse at 70% 105%, color-mix(in srgb, var(--fx-success) calc(var(--fx-opacity-tint) * 300%), transparent), transparent 55%),
+    radial-gradient(ellipse at 0% 100%, color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-tint) * 100%), transparent), transparent 45%),
+    linear-gradient(165deg, var(--fx-surface2), var(--fx-bg));
+  background-color: var(--fx-bg);
+}
+
+/* ---- desktop-look@1: each person's own wallpaper. A colour or a gradient is the look's own colours by name, so another
+   skin repaints it; a picture is a link to one of their files on axHub. How dim it is lays the look's page colour
+   over it, mixed by the look's transparency tokens. ---- */
+:is(.amberx-desk, .amberx-wallpreview) { --amberx-wall-dim: transparent; --amberx-wall-a: var(--fx-accent); --amberx-wall-b: var(--fx-info); }
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall-dim='light'] { --amberx-wall-dim: color-mix(in srgb, var(--fx-bg) calc(var(--fx-opacity-tint) * 200%), transparent); }
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall-dim='medium'] { --amberx-wall-dim: color-mix(in srgb, var(--fx-bg) calc(var(--fx-opacity-scrim) * 100%), transparent); }
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall-dim='strong'] { --amberx-wall-dim: color-mix(in srgb, var(--fx-bg) calc(var(--fx-opacity-muted) * 120%), transparent); }
+[data-amberx-wall-color='accent'] { --amberx-wall-a: var(--fx-accent); }
+[data-amberx-wall-color='info'] { --amberx-wall-a: var(--fx-info); }
+[data-amberx-wall-color='success'] { --amberx-wall-a: var(--fx-success); }
+[data-amberx-wall-color='warning'] { --amberx-wall-a: var(--fx-warning); }
+[data-amberx-wall-color='danger'] { --amberx-wall-a: var(--fx-danger); }
+[data-amberx-wall-color='surface2'] { --amberx-wall-a: var(--fx-surface2); }
+[data-amberx-wall-color='bg'] { --amberx-wall-a: var(--fx-bg); }
+[data-amberx-wall-gradient='dawn'] { --amberx-wall-a: var(--fx-accent); --amberx-wall-b: var(--fx-info); }
+[data-amberx-wall-gradient='sea'] { --amberx-wall-a: var(--fx-info); --amberx-wall-b: var(--fx-success); }
+[data-amberx-wall-gradient='ember'] { --amberx-wall-a: var(--fx-warning); --amberx-wall-b: var(--fx-danger); }
+[data-amberx-wall-gradient='dusk'] { --amberx-wall-a: var(--fx-accent); --amberx-wall-b: var(--fx-danger); }
+[data-amberx-wall-gradient='mist'] { --amberx-wall-a: var(--fx-surface2); --amberx-wall-b: var(--fx-bg); }
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='color'] { background: var(--amberx-wall-a); }
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='gradient'] { background: linear-gradient(160deg, var(--amberx-wall-a), var(--amberx-wall-b)); }
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='picture'] { background: var(--fx-bg); }
+/* a picture is the one thing under everything that is not painted by the stylesheet: an image of the person's own,
+   behind the desktop (it fills, fits, or sits in the middle at its own size) */
+.amberx-wallpic { position: absolute; inset: 0; z-index: -1; inline-size: 100%; block-size: 100%; object-fit: cover; object-position: center; pointer-events: none; user-select: none; }
+[data-amberx-wall-fit='fit'] > .amberx-wallpic { object-fit: contain; }
+[data-amberx-wall-fit='center'] > .amberx-wallpic { object-fit: none; }
+/* how dim: the look's page colour over the wallpaper, under the icons and windows */
+:is(.amberx-desk, .amberx-wallpreview)::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--amberx-wall-dim); pointer-events: none; }
+/* on anything but the look's own wallpaper an icon's name sits on a glass label of the look, so it reads on any picture or colour */
+:is(.amberx-desk, .amberx-wallpreview):not([data-amberx-wall='look']) .amberx-tile__label {
+  padding: 0 var(--fx-dens-gap-sm);
+  border-radius: var(--fx-radius-sm);
+  background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent);
+  text-shadow: none;
+}
+/* the preview in Desktop settings: a small desktop with one icon on it */
+.amberx-wallpreview {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  max-inline-size: calc(var(--fx-size-button-height) * 16);
+  aspect-ratio: 16 / 9;
+  border: var(--fx-border-w) solid var(--fx-border);
+  border-radius: var(--fx-radius-lg);
+  overflow: hidden;
+  --amberx-tile: calc(var(--fx-size-button-height) * 1.5);
+}
+.amberx-wallpreview .amberx-tile[data-fx-row] { inline-size: auto; pointer-events: none; }
+
+/* the screen and the dock's row let the wallpaper through */
+.amberx-desk > .fx-shell, .amberx-desk .fx-main { background: transparent; }
+.amberx-desk .fx-main__inner:has(> .amberx-screen > .amberx-icons) { max-width: none; }
+

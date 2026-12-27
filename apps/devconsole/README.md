@@ -8,7 +8,7 @@ here changes the old one.
 | Part | Where |
 | --- | --- |
 | Host (HTTP in front of the shell, amberx-host@1) | `server/host.ts` |
-| Page (the desktop in a browser: wallpaper, icon grid, floating dock, windows) | `index.html`, `main.mjs`, `desktop.css` (its layout, tokens of the look only) |
+| Page (the desktop in a browser: wallpaper, icon grid, floating dock, windows) | `index.html`, `main.mjs`, `desktop.css` (its layout, tokens of the look only); the script and the layout are kept as parts, a file per job, in `desk/` (amberx-page-parts@1: `main.mjs` and `desktop.css` start them, `page-parts.mjs` puts them together, the host serves each whole; what is in each part: `desk/README.md`) |
 | Page errors (amberx-page-errors@1: what goes wrong on the page is a row on axHub; a shell that does not answer is asked again) | `page-errors.mjs`, `page-errors.test.mjs` |
 | The app this host ships (amberx-app@1: a name, an icon, its plugins) | `app.manifest.json` |
 | App registration (install, uninstall, each app's nav and app menu) | `framework/core/amberx-apps.ts` |
