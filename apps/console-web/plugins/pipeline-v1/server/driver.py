@@ -113,13 +113,22 @@ BACK = "it runs again by itself when the account is back; nothing is failed and 
 LIMIT_BACK = "nothing is relaunched on it before then (no spin), nothing is failed and no try is used"
 
 
+SANDBOX = {
+    "denied": ("Brett denied it in the sandbox, so it does not merge. Nothing is rebuilt by itself: re-plan it in Build Studio with his "
+               "note (recall it, change the plan, send it again), or give up on it; a new commit on its branch goes back to the sandbox"),
+    "failed": "the sandbox gate could not put it in the sandbox; the gate tries again on its own tick. " + WAITS,
+}
+
+
 def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str], stuck: dict[str, dict],
-            events: list[dict] | None = None, fixing: dict[str, dict] | None = None, signin: dict[str, dict] | None = None) -> bool:
+            events: list[dict] | None = None, fixing: dict[str, dict] | None = None, signin: dict[str, dict] | None = None,
+            parked: dict[str, dict] | None = None) -> bool:
     """Move one build one notch (or several). Returns True when something was reported or started."""
     bid, st, title = b["id"], b.get("status"), b.get("title") or b["id"]
     moved = False
     fixing = {} if fixing is None else fixing
     signin = {} if signin is None else signin
+    parked = {} if parked is None else parked
     names = {x["id"]: x.get("title") or x["id"] for x in b.get("steps") or []}
 
     def hold(reason: str, why: Any, doing: str = WAITS, since: float | None = None) -> None:
@@ -145,7 +154,11 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
         nonlocal moved
         r = fn(*a, **k) or {}
         state = r.get("state")
-        if _bad(r) and r.get("github") and not r.get("refused"):
+        if state == "approval":   # the sandbox gate: parked until Brett answers, never stuck
+            parked[bid] = {"id": bid, "title": title, "why": str(r.get("note") or "")[:300], "gate": r.get("gate") or "pending"}
+        elif _bad(r) and r.get("gate") in SANDBOX:
+            hold(f"sandbox-{r['gate']}", r.get("note"), SANDBOX[r["gate"]])
+        elif _bad(r) and r.get("github") and not r.get("refused"):
             kind = str(r["github"]) if r["github"] in GITHUB else "gh"
             hold(f"github-{kind}", f"{name}: {r.get('note') or state}", GITHUB[kind])
         elif _bad(r):
@@ -288,6 +301,7 @@ def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
     stuck: dict[str, dict] = {}
     fixing: dict[str, dict] = {}
     signin: dict[str, dict] = {}
+    parked: dict[str, dict] = {}
     limited: set[str] = set()
     paused = False
     thr = _throttle(pv, did)
@@ -299,9 +313,10 @@ def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
         for gone in [k for k in (*stuck, *fixing) if k not in {b["id"] for b in running}]:  # it failed or landed in this pass
             stuck.pop(gone, None), fixing.pop(gone, None)
         signin.clear()  # each round says afresh who needs a sign-in
+        parked.clear()
         for b in running:
             stuck.pop(b["id"], None), fixing.pop(b["id"], None)  # each round says afresh what holds this build
-            moved = advance(pv, b, paused, now, did, stuck, events, fixing, signin) or moved
+            moved = advance(pv, b, paused, now, did, stuck, events, fixing, signin, parked) or moved
         waiting = sorted({x["account"] for x in signin.values() if x["state"] == "wait"})
         limited = {x["account"] for x in signin.values() if x.get("kind") == "usage"}
         # every slot full (or the line held by a stuck build): an emergency send at the head still starts at once, in
@@ -323,6 +338,8 @@ def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
     c = s.control()
     note = ("paused" + (f": {c['why']}" if c.get("why") else "")) if c.get("paused") else (
         f"{len(stuck)} stuck, holding the line" if stuck else f"waiting for an account ({', '.join(f'{a} is out on its usage limit' if a in limited else f'{a} needs a sign-in' for a in waiting)})" if waiting else (f"{len(fixing)} fixing itself" if fixing else (f"{c.get('active', 0)} of {c.get('cap')} running" if c.get("active") else "idle")))
+    if parked:
+        note += f"; {len(parked)} waiting for Brett in the sandbox"
     if c.get("held") and not c.get("paused"):
         note += "; " + "; ".join(f"{h['title']} held: {h['why']}" for h in c["held"][:3])
     sl = c.get("stepSlots") if isinstance(c.get("stepSlots"), dict) else None
@@ -331,7 +348,7 @@ def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
     if thr.get("on"):
         note += f"; throttled: {thr.get('runs', 0)} run{'' if thr.get('runs') == 1 else 's'} slowed evenly (load {thr.get('perCpu')} per CPU), nothing killed"
     return {"at": datetime.fromtimestamp(now, timezone.utc).isoformat().replace("+00:00", "Z"), "lane": lane, "did": did,
-            "stuck": list(stuck.values()), "fixing": list(fixing.values()), "signin": list(signin.values()), "events": events, "paused": bool(c.get("paused")), "note": note,
+            "stuck": list(stuck.values()), "fixing": list(fixing.values()), "signin": list(signin.values()), "parked": list(parked.values()), "events": events, "paused": bool(c.get("paused")), "note": note,
             **({"throttle": thr} if thr else {}),
             **({"stepSlots": {k: sl.get(k) for k in ("total", "used", "free")}} if sl else {})}
 

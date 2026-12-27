@@ -49,6 +49,8 @@ export function looks(st: Status): Rec[] {
     for (const x of (p.parked ?? []) as Rec[]) {
       const [word, tone, anim, doing] = x.gate === 'approved' ? ['Approved, merging', 'success', 'merging', 'nothing: the sandbox gate merges the commit you approved once its checks are green']
         : x.gate === 'queued' ? ['In line', 'muted', 'waiting', 'nothing: the sandbox shows one build at a time, and this one waits its turn']
+        : x.gate === 'unread' ? ['Gate not read', 'warning', 'waiting', 'nothing merges while the sandbox gate cannot be read; it is read again every pass']
+        : x.gate === 'off' ? ['Gate not on', 'warning', 'waiting', 'nothing merges without your approval; the sandbox gate has to be switched on on the host first']
           : ['Needs your answer', 'warning', 'waiting', 'nothing until you answer in the sandbox: it is parked, with no time cap'];
       out.push({ kind: 'parked', word, tone, anim, id: x.id, title: `${x.title || x.id}${tag}`, why: x.why, doing, giveUp: false });
     }

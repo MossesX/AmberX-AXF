@@ -143,7 +143,9 @@ case "$1 $2" in
   "pr close") exit 0 ;;
   "run list") f runs "[]" ;;
   "run view") case "$*" in *--log-failed*) printf 'console\\tbuild\\tError: a check failed\\n' ;; *) echo '{"jobs":[{"name":"console","conclusion":"failure"}]}' ;; esac ;;
-  "api "*) f statuses "[]" ;;
+  "api "*) [ -f "$AXF_HEADLESS_DIR/gh-api-fails" ] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }   # GitHub does not answer: the gate cannot be read
+           sha="$(echo "$2" | sed -n 's#.*commits/\\([0-9a-f]*\\)/statuses#\\1#p')"   # one commit's own statuses, else the ones every commit has
+           if [ -f "$AXF_HEADLESS_DIR/gh-statuses-$sha" ]; then cat "$AXF_HEADLESS_DIR/gh-statuses-$sha"; else f statuses "[]"; fi ;;
   *) exit 2 ;;
 esac
 """)
@@ -213,6 +215,12 @@ def new_plan(title: str, steps: list) -> tuple[str, list[str]]:
 
 def gh_set(name: str, value) -> None:
     (HD / f"gh-{name}").write_text(value if isinstance(value, str) else json.dumps(value))
+
+
+def gate_says(state: str, words: str, sha: str = "", by: str = "github-actions[bot]") -> None:
+    """What the fake GitHub answers for the sandbox gate's commit status (on one commit, or on every commit). A fake:
+    nothing here is an answer of Brett's, and nothing real is written."""
+    gh_set(f"statuses-{sha}" if sha else "statuses", [{"context": "Sandbox approval (Brett)", "state": state, "description": words, "creator": {"login": by}}])
 
 
 def head_of(bid: str) -> str:
@@ -288,13 +296,13 @@ st = run("pipeline.status")
 check(plan_of(p0)["status"] == "built" and "pr merge" not in (HD / "gh.log").read_text() and st["passes"]["live"]["parked"][0]["gate"] == "queued" and not st["passes"]["live"]["stuck"],
       "CI green: built. In line for the sandbox (the gate shows one build at a time): parked, no merge is even tried", st["passes"]["live"])
 os.environ["AXF_PIPELINE_GATE"] = ""
-gh_set("statuses", [{"context": "Sandbox approval (Brett)", "state": "pending", "description": "Waiting for Brett in the sandbox (parked, no time cap)"}])
+gate_says("pending", "Waiting for Brett in the sandbox (parked, no time cap)")
 a_pass()
 st = run("pipeline.status")
 check(plan_of(p0)["status"] == "built" and "pr merge" not in (HD / "gh.log").read_text() and st["passes"]["live"]["parked"] and not st["passes"]["live"]["stuck"]
       and "waiting for Brett in the sandbox" in st["passes"]["live"]["note"],
       "shown in the sandbox: it waits for Brett's answer, parked, not stuck, and nothing is merged", st["passes"]["live"])
-gh_set("statuses", [{"context": "Sandbox approval (Brett)", "state": "success", "description": "Brett approved this exact commit in the sandbox"}])
+gate_says("success", "Brett approved this exact commit in the sandbox")
 a_pass()
 check(plan_of(p0)["status"] == "built" and "pr merge" not in (HD / "gh.log").read_text() and run("pipeline.status")["passes"]["live"]["parked"][0]["gate"] == "approved",
       "approved: the sandbox gate merges that commit; the pipeline still merges nothing itself")
@@ -304,6 +312,114 @@ p = plan_of(p0)
 check(p["status"] == "landed" and not (PV1 / "worktrees" / p0).exists() and not refs() and any(a["key"] == f"pipeline:landed:{p0}" for a in run("pipeline.alerts")["alerts"]),
       "merged by the gate: the next pass reports it landed, removes its worktree and every marker, and says so", [p["status"], refs()])
 (HD / "gh-statuses").unlink()
+
+# 3c. the sandbox gate is the only door to main (Dec 27 2026, Brett: "everything has to get approved through the
+# sandbox. Everything."). Every status below is the fake GitHub's: nothing real is written and nothing is his answer.
+def to_built(title: str, file: str, emergency: bool = False) -> tuple[str, int]:
+    """A new build, queued (or sent as an emergency), built, its PR opened and its CI green: built, and one pass on."""
+    os.environ.update(STUB_TOUCH=file, STUB_HOLD="")
+    pid, _ = new_plan(title, [{"title": f"edit {file}", "files": [file]}])
+    sent = bs("emergency" if emergency else "queue", {"id": pid})
+    check(sent.get("ok") is True, f"({title}: sent to the queue{' as an emergency' if emergency else ''})", sent)
+    passes_until(lambda: plan_of(pid)["status"] == "testing")
+    n = plan_of(pid)["build"]["pr"]["number"]
+    green(pid); pr_view(n, pid)
+    passes_until(lambda: plan_of(pid)["status"] == "built", 4)
+    a_pass()
+    return pid, n
+
+
+def parked_of(pid: str) -> dict:
+    return next((x for x in run("pipeline.status")["passes"]["live"]["parked"] if x["id"] == pid), {})
+
+
+def stuck_ids() -> list[str]:
+    return [x["id"] for x in run("pipeline.status")["passes"]["live"]["stuck"]]
+
+
+def merges(n: int) -> list[str]:
+    return [ln for ln in (HD / "gh.log").read_text().splitlines() if ln.startswith(f"pr merge {n} ")]
+
+
+os.environ["AXF_PIPELINE_GATE"] = "off"   # a host where the gate is not switched on: still no way round
+ga, na = to_built("Gate A", "ga.py")
+check(plan_of(ga)["status"] == "built" and not merges(na) and parked_of(ga).get("gate") == "off" and ga not in stuck_ids() and "not switched on" in parked_of(ga).get("why", ""),
+      "green CI, no answer, and no gate on this host: nothing merges; the build is parked (not stuck, not failed) and says the gate has to be switched on", parked_of(ga))
+os.environ["GATE_MERGE"] = "off"
+a_pass()
+check(plan_of(ga)["status"] == "built" and not merges(na), "nor when the pipeline is the one that merges (GATE_MERGE=off): no approval, no merge")
+gate_says("success", "Brett approved this exact commit in the sandbox", by="amberx-server-token")
+a_pass()
+check(plan_of(ga)["status"] == "built" and not merges(na) and parked_of(ga).get("gate") == "off",
+      "a status of the gate's name that GitHub Actions did not write is not his answer: nothing merges", parked_of(ga))
+(HD / "gh-statuses").unlink()
+os.environ["AXF_PIPELINE_GATE"] = "on"
+(HD / "gh-api-fails").write_text("")
+a_pass()
+live = run("pipeline.status")["passes"]["live"]
+check(plan_of(ga)["status"] == "built" and not merges(na) and parked_of(ga).get("gate") == "unread" and "could not be read" in parked_of(ga).get("why", "") and ga not in stuck_ids(),
+      "the gate cannot be read (GitHub does not answer): nothing merges; it waits and says so, and is read again on the next pass", live)
+(HD / "gh-api-fails").unlink()
+ha = head_of(ga)
+gate_says("success", "Brett approved this exact commit in the sandbox", sha=ha)
+moved = "b" * 40   # a new commit on the branch after his approval (a fix, or main pulled in)
+gh_set(f"pr-view-{na}", {**json.loads((HD / f"gh-pr-view-{na}").read_text()), "headRefOid": moved})
+a_pass()
+check(plan_of(ga)["status"] == "built" and not merges(na) and parked_of(ga).get("gate") == "queued",
+      "a new commit after an approval is asked again: the approval was for the old commit, the new head has none, nothing merges", parked_of(ga))
+os.environ["GATE_MERGE"] = "on"
+pr_view(na, ga)   # the branch is back at the commit he approved
+gb, nb = to_built("Gate B", "gb.py", emergency=True)
+gate_says("pending", "Waiting for Brett in the sandbox (parked, no time cap)", sha=head_of(gb))
+a_pass()
+check(plan_of(gb)["status"] == "built" and not merges(nb) and parked_of(gb).get("gate") == "pending" and plan_of(gb).get("emergency") is True,
+      "an emergency build is asked like any other: built, parked for his answer, not merged", [plan_of(gb).get("emergency"), parked_of(gb)])
+check(plan_of(ga)["status"] == "built" and not merges(na) and parked_of(ga).get("gate") == "approved",
+      "approved, and the gate does the merging (the default): the pipeline merges nothing itself", parked_of(ga))
+os.environ.update(STUB_TOUCH="gc.py", STUB_HOLD="1")
+gc, _ = new_plan("Gate C", [{"title": "edit gc.py", "files": ["gc.py"]}])
+bs("queue", {"id": gc})
+passes_until(lambda: plan_of(gc)["status"] == "building" and step_of(gc)["status"] == "running", 6)
+live = run("pipeline.status")["passes"]["live"]
+check(plan_of(gc)["status"] == "building" and step_of(gc)["status"] == "running" and {x["id"] for x in live["parked"]} >= {ga, gb} and not live["stuck"]
+      and "2 waiting for Brett in the sandbox" in live["note"],
+      "two builds wait at the gate while a third is taken from the queue and built: waiting holds nobody up", live)
+os.environ["STUB_HOLD"] = ""
+(HD / f"go-pv1-{gc}-{plan_of(gc)['steps'][0]['id']}"[:51]).write_text("")
+os.environ["GATE_MERGE"] = "off"
+a_pass()
+p = plan_of(ga)
+check(p["status"] == "landed" and merges(na) == [f"pr merge {na} --merge --match-head-commit {ha}"] and not merges(nb),
+      "approve merges that commit only: the approved build's PR is merged at exactly the commit he approved; the build still waiting is not", [p["status"], merges(na), merges(nb)])
+os.environ["GATE_MERGE"] = "on"
+gate_says("failure", "Brett denied it in the sandbox: not as an emergency", sha=head_of(gb))
+a_pass()
+mine = [x for x in run("pipeline.status")["passes"]["live"]["stuck"] if x["id"] == gb]
+check(plan_of(gb)["status"] == "built" and not merges(nb) and mine and mine[0]["reason"] == "sandbox-denied" and "not as an emergency" in mine[0]["why"],
+      "deny: the build fails to land with his note and is never merged", mine)
+# the test's clean-up: the fake GitHub now says both PRs are merged, so the builds end and leave nothing behind
+passes_until(lambda: plan_of(gc)["status"] == "testing")
+nc = plan_of(gc)["build"]["pr"]["number"]
+green(gc); pr_view(nc, gc)
+for n in (nb, nc):
+    (HD / f"landed-{n}").write_text("")
+check(passes_until(lambda: plan_of(gb)["status"] == "landed" and plan_of(gc)["status"] == "landed", 6) and not refs() and not merges(nb) and not merges(nc),
+      "a PR the gate merged is found merged and reported landed; the pipeline itself merged neither", [plan_of(gb)["status"], plan_of(gc)["status"], refs()])
+for f in HD.glob("gh-statuses-*"):
+    f.unlink()
+os.environ.update(AXF_PIPELINE_GATE="", STUB_TOUCH="m.py")
+os.environ.pop("GATE_MERGE", None)
+src_new = (Path(__file__).resolve().parent / "host" / "__init__.py").read_text()
+old_dir = Path(__file__).resolve().parents[3] / "console-web" / "plugins" / "pipeline-v1" / "server"
+cut = lambda t, a, b: t[t.index(a):t.index(b, t.index(a))]  # noqa: E731
+A, B = "    # the sandbox gate (deploy/sandbox-gate.mjs): nothing merges", '    if b["status"] == "built":'
+G1, G2 = 'GATE_CONTEXT = "Sandbox approval (Brett)"', "\ndef _mine("
+if old_dir.is_dir():   # read only: the old console's copy waits in the very same words
+    check(cut(src_new, A, B) == cut((old_dir / "__init__.py").read_text(), A, B)
+          and cut((Path(__file__).resolve().parent / "host" / "prci.py").read_text(), G1, G2) == cut((old_dir / "prci.py").read_text(), G1, G2),
+          "both copies answer the same: the old console's Pipeline v1 reads the gate and waits with the very same code")
+check("--admin" not in cut(src_new, A, B) and "AXF_PIPELINE_GATE" not in cut(src_new, A, B) and src_new.count("prci.land(") == 1 and src_new.index("prci.gate(") < src_new.index("prci.land("),
+      "the one place that merges into main comes after the gate is read, and no switch turns the wait off")
 
 # 3b. the epoch ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 s = ST.ShellStudio(ST.Door())
@@ -597,7 +713,7 @@ check(D.LOCK == "/run/axf-pipeline-v1.lock", "the lock file is the one the old p
 pd = pj
 passes_until(lambda: plan_of(pd)["status"] == "testing")
 n = plan_of(pd)["build"]["pr"]["number"]
-gh_set("statuses", [{"context": "Sandbox approval (Brett)", "state": "failure", "description": "Brett denied it in the sandbox: the button is too small"}])
+gate_says("failure", "Brett denied it in the sandbox: the button is too small")
 green(pd); pr_view(n, pd)
 passes_until(lambda: plan_of(pd)["status"] == "built", 4)
 a_pass()

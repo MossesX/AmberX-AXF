@@ -646,6 +646,9 @@ case "$1 $2" in
   "run list") echo "${GH_RUNS:-[]}" ;;
   "run view") case "$*" in *--log-failed*) printf 'console\tbuild\tsome noise\nconsole\tbuild\tError: check-theme.mjs: 1 finding\n' ;;
               *) echo '{"jobs":[{"name":"console","conclusion":"failure"},{"name":"kernel","conclusion":"success"}]}' ;; esac ;;
+  "api "*) [ -n "$GH_API_ERR" ] && { echo "$GH_API_ERR" >&2; exit 1; }   # the sandbox gate's status on a commit: that commit's own, else every commit's
+           sha="$(echo "$2" | sed -n 's#.*commits/\\([0-9a-f]*\\)/statuses#\\1#p')"; v="GH_STATUSES_$sha"
+           if [ -n "${!v}" ]; then echo "${!v}"; else echo "${GH_STATUSES:-[]}"; fi ;;
   *) exit 2 ;;
 esac
 """)
@@ -921,11 +924,21 @@ bs("POST", "pipeline/report", {"id": wd["id"], "status": "failed", "note": "test
 check("fix 1 refused" in PV.cap_note(it, 3), "fix cap note: a refused attempt is named as refused")
 
 # 6g. land: a built build's PR is merged into main at the head whose CI went green, landing -> landed, cleaned up
-def to_built(title: str, pr: int) -> tuple[str, str, str]:
+def gate_says(state: str = "", words: str = "", sha: str = "", by: str = "github-actions[bot]") -> None:
+    """What the stub gh answers for the sandbox gate's commit status, on one commit or (no sha) on every commit; no
+    state = no status at all. A stand-in: nothing real is written and nothing here is an answer of Brett's."""
+    os.environ[f"GH_STATUSES_{sha}" if sha else "GH_STATUSES"] = json.dumps(
+        [{"context": "Sandbox approval (Brett)", "state": state, "description": words, "creator": {"login": by}}] if state else [])
+
+
+APPROVED = "Brett approved this exact commit in the sandbox"
+
+
+def to_built(title: str, pr: int, emergency: bool = False) -> tuple[str, str, str]:
     """A fresh one-step build taken all the way to built through the pieces (stub launcher, stub gh)."""
     x = bs("POST", "add", {"title": title, "steps": ["edit m"]})["item"]
     bs("POST", "step-edit", {"id": x["id"], "step": x["steps"][0]["id"], "patch": {"files": ["m.py"]}})
-    bs("POST", "send", {"id": x["id"], "to": "queued"})
+    bs("POST", "send", {"id": x["id"], "to": "queued", **({"emergency": True} if emergency else {})})
     pv("split-next", {})
     os.environ.update(STUB_TOUCH="m.py", STUB_EXIT="0", GH_PR_URL=f"https://github.com/o/r/pull/{pr}")
     pv("run-step", {"id": x["id"]})
@@ -939,6 +952,11 @@ def to_built(title: str, pr: int) -> tuple[str, str, str]:
 
 
 os.environ.update(GH_MERGE_INTO="", GH_MERGE_EXIT="0", GH_PR_VIEW_MERGED="")
+# The sandbox gate (Dec 27 2026): nothing merges before Brett approved that exact commit. The flows below that end
+# landed are about the merge itself, so for them the stub GitHub answers "approved" on every commit and the gate leaves
+# the merge to the pipeline (GATE_MERGE=off). The waits are in 6g2.
+gate_says("success", APPROVED)
+os.environ.update(GATE_MERGE="off", AXF_PIPELINE_GATE="on")
 lid, lhead, lbr = to_built("Land me", 90)
 check(item(lid)["status"] == "built", "land: a build goes split -> steps -> PR -> green -> built through the pieces")
 ex = (SCR / ".git/info/exclude").read_text()
@@ -947,8 +965,8 @@ check(all(x in ex for x in LN.OWN_FILES) and "pv1-" not in sh("status", "--porce
 check(pv("land", {"id": lid, "dryRun": True})["state"] == "plan" and item(lid)["status"] == "built", "land: dry run says what it would do, moves nothing")
 os.environ["GH_PR_VIEW"] = json.dumps({"state": "OPEN", "baseRefName": "main", "headRefName": lbr, "headRefOid": "f" * 40})
 r = pv("land", {"id": lid})
-check(r["state"] == "failed" and item(lid)["status"] == "built" and "moved since CI went green" in item(lid)["history"][-1].get("why", ""),
-      f"land: a PR whose head moved since CI went green is not merged, the build is built again with why ({r.get('note')})")
+check(r["state"] == "approval" and item(lid)["status"] == "built" and "merges once CI is green on that commit" in r["note"] and "pr merge 90" not in (HD / "gh.log").read_text(),
+      f"land: a PR whose head moved since CI went green is not merged: the approved commit waits for its own green CI ({r.get('note')})")
 os.environ.update(GH_PR_VIEW=json.dumps({"state": "OPEN", "baseRefName": "main", "headRefName": lbr, "headRefOid": lhead}),
                   GH_PR_VIEW_MERGED=json.dumps({"state": "MERGED", "baseRefName": "main", "headRefName": lbr, "headRefOid": lhead, "mergeCommit": {"oid": "c" * 40}}),
                   GH_MERGE_EXIT="1")
@@ -971,6 +989,86 @@ check(not (TMP / "pv1/worktrees" / lid).exists() and not sh("ls-remote", "--head
       f"land: its worktree, its branch and its fix branches are gone ({r.get('removed')})")
 check(pv("land", {})["state"] == "none", "land: nothing built = none")
 (HD / "landed").unlink()
+
+# 6g2. the sandbox gate is the only door to main (Dec 27 2026, Brett: "everything has to get approved through the
+# sandbox. Everything."): green CI alone merges nothing. Every status is the stub gh's; nothing is his answer.
+def merges(n: int) -> list[str]:
+    return [ln for ln in (HD / "gh.log").read_text().splitlines() if ln.startswith(f"pr merge {n} ")]
+
+
+def view(n: int, br: str, h: str) -> None:
+    os.environ[f"GH_PR_VIEW_{n}"] = json.dumps({"state": "OPEN", "baseRefName": "main", "headRefName": br, "headRefOid": h})
+    os.environ[f"GH_PR_VIEW_MERGED_{n}"] = json.dumps({"state": "MERGED", "baseRefName": "main", "headRefName": br, "headRefOid": h, "mergeCommit": {"oid": "a" * 40}})
+
+
+gate_says()   # no status anywhere
+gid, ghead, gbr = to_built("Gate me", 193)
+view(193, gbr, ghead)
+r = pv("land", {"id": gid})
+check(r["ok"] and r["state"] == "approval" and r["gate"] == "queued" and item(gid)["status"] == "built" and not merges(193),
+      f"gate: green CI with no answer does not merge: the build waits its turn at the gate, still built ({r.get('note')})")
+os.environ["AXF_PIPELINE_GATE"] = "off"
+r = pv("land", {"id": gid})
+check(r["state"] == "approval" and r["gate"] == "off" and "not switched on" in r["note"] and not merges(193),
+      "gate: on a host where the gate is not switched on there is still no way round: nothing merges, and it says the gate has to be switched on")
+os.environ["AXF_PIPELINE_GATE"] = "on"
+gate_says("success", APPROVED, by="amberx-server-token")
+r = pv("land", {"id": gid})
+check(r["state"] == "approval" and r["gate"] == "queued" and not merges(193), "gate: a status of the gate's name that GitHub Actions did not write is not his answer")
+gate_says()
+os.environ["GH_API_ERR"] = "HTTP 502: Bad Gateway"
+r = pv("land", {"id": gid})
+check(r["ok"] and r["state"] == "approval" and r["gate"] == "unread" and r.get("github") and "could not be read" in r["note"] and item(gid)["status"] == "built" and not merges(193),
+      f"gate: the gate cannot be read: nothing merges; it waits and says so ({r.get('note')})")
+os.environ["GH_API_ERR"] = ""
+gate_says("pending", "Waiting for Brett in the sandbox (parked, no time cap)", sha=ghead)
+r = pv("land", {"id": gid})
+check(r["state"] == "approval" and r["gate"] == "pending" and ghead[:8] in r["note"] and item(gid)["status"] == "built" and not merges(193),
+      "gate: shown in the sandbox: it waits for Brett's answer (parked, not failed), nothing merged")
+gate_says("success", APPROVED, sha=ghead)
+view(193, gbr, "9" * 40)   # a new commit on the branch after his approval
+r = pv("land", {"id": gid})
+check(r["state"] == "approval" and r["gate"] == "queued" and not merges(193), "gate: a new commit after an approval asks again: the new head has no answer, nothing merges")
+view(193, gbr, ghead)
+os.environ["GATE_MERGE"] = "on"
+r = pv("land", {"id": gid})
+check(r["state"] == "approval" and r["gate"] == "approved" and item(gid)["status"] == "built" and not merges(193),
+      "gate: approved, and the gate does the merging (the default): the pipeline merges nothing itself")
+os.environ["GATE_MERGE"] = "off"
+r = pv("land", {"id": gid})
+check(r["state"] == "landed" and item(gid)["status"] == "landed" and merges(193) == [f"pr merge 193 --merge --match-head-commit {ghead}"],
+      f"gate: approve merges that commit only: gh pr merge --match-head-commit <the commit he approved> ({r.get('note')})")
+gate_says()
+eid, ehead, ebr = to_built("Emergency", 194, emergency=True)
+view(194, ebr, ehead)
+r = pv("land", {"id": eid})
+check(item(eid)["emergency"] and r["state"] == "approval" and r["gate"] == "queued" and item(eid)["status"] == "built" and not merges(194),
+      "gate: an emergency build is asked like any other: green CI, no answer, nothing merged")
+gate_says("failure", "Brett denied it in the sandbox: not like this", sha=ehead)
+r = pv("land", {"id": eid})
+check(not r["ok"] and r["state"] == "failed" and r["gate"] == "denied" and "not like this" in r["note"] and item(eid)["status"] == "built" and not merges(194),
+      f"gate: deny: the build does not land, with his note ({r.get('note')})")
+os.environ[f"GH_STATUSES_{ehead}"] = ""
+(HD / "landed-194").write_text("")   # the gate merged it (the stub GitHub says the PR is merged)
+gate_says("success", APPROVED, sha=ehead)
+os.environ["GATE_MERGE"] = "on"
+r = pv("land", {"id": eid})
+check(r["state"] == "landed" and item(eid)["status"] == "landed" and not merges(194) and item(eid)["build"]["merged"]["sha"] == "a" * 40,
+      f"gate: a PR the gate merged is found merged and reported landed; the pipeline itself merged nothing ({r.get('note')})")
+os.environ["GATE_MERGE"] = "off"
+for k in [k for k in os.environ if k.startswith("GH_STATUSES_") or k in ("GH_PR_VIEW_193", "GH_PR_VIEW_MERGED_193", "GH_PR_VIEW_194", "GH_PR_VIEW_MERGED_194")]:
+    del os.environ[k]
+gate_says("success", APPROVED)   # the flows below are about the merge itself again
+new_dir = HERE.parents[2] / "devconsole" / "plugins" / "pipeline" / "host"
+cut = lambda t, a, b: t[t.index(a):t.index(b, t.index(a))]  # noqa: E731
+A, B = "    # the sandbox gate (deploy/sandbox-gate.mjs): nothing merges", '    if b["status"] == "built":'
+G1, G2 = 'GATE_CONTEXT = "Sandbox approval (Brett)"', "\ndef _mine("
+src_v1 = (HERE / "server/__init__.py").read_text()
+if new_dir.is_dir():   # read only
+    check(cut(src_v1, A, B) == cut((new_dir / "__init__.py").read_text(), A, B) and cut((HERE / "server/prci.py").read_text(), G1, G2) == cut((new_dir / "prci.py").read_text(), G1, G2),
+          "gate: both copies answer the same: the new console's pipeline reads the gate and waits with the very same code")
+check("--admin" not in cut(src_v1, A, B) and "AXF_PIPELINE_GATE" not in cut(src_v1, A, B) and src_v1.count("prci.land(") == 1 and src_v1.index("prci.gate(") < src_v1.index("prci.land("),
+      "gate: the one place that merges into main comes after the gate is read, and no switch turns the wait off")
 
 # 6h. the host guard: where gh or the headless launcher isn't (the console container), the hands answer refused
 gid, _, _ = (bs("POST", "add", {"title": "Guard me", "steps": ["edit m"]})["item"]["id"], 0, 0)
@@ -1077,8 +1175,17 @@ os.environ.update(GH_PR_VIEW_92=json.dumps({"state": "OPEN", "baseRefName": xbr,
                   GH_PR_VIEW_91=json.dumps({"state": "OPEN", "baseRefName": "main", "headRefName": xbr, "headRefOid": fh}),
                   GH_PR_VIEW_MERGED_91=json.dumps({"state": "MERGED", "baseRefName": "main", "headRefName": xbr, "headRefOid": fh, "mergeCommit": {"oid": "d" * 40}}),
                   STUB_EXIT="1", STUB_TOUCH="", STUB_HOLD="1")  # the next build's runs are held: each ends when the test lets it go
+gate_says()   # the fix is a new commit on the build's branch: nobody has approved it
 o = DR.drive(PV)
 it = item(x["id"])
+check(it["build"]["fixPrs"][-1]["state"] == "merged" and it["status"] == "built" and "pr merge 92 --merge" in (HD / "gh.log").read_text() and not merges(91)
+      and [p_["id"] for p_ in o["parked"]] == [x["id"]] and o["parked"][0]["gate"] == "queued" and not o["stuck"] and "1 waiting for Brett in the sandbox" in o["note"],
+      f"driver, a fix PR: it merges into the build's branch only (never main); the build's new head is asked at the gate: built, parked, not stuck, not merged ({o['did']}, {o['parked']})")
+gate_says("success", APPROVED, sha=fh)
+o = DR.drive(PV)
+it = item(x["id"])
+del os.environ[f"GH_STATUSES_{fh}"]
+gate_says("success", APPROVED)
 check(it["build"]["fixPrs"][-1]["state"] == "merged" and it["status"] == "landed" and it["build"]["merged"]["sha"] == "d" * 40,
       f"driver pass 5: fix PR green -> merged into the build's branch -> the build's CI green at that head -> built -> landing -> landed ({o['did']})")
 check([h["to"] for h in it["history"] if h.get("to")][-4:] == ["testing", "built", "landing", "landed"] and o["events"] and o["events"][0]["kind"] == "landed" and o["events"][0]["id"] == x["id"],
@@ -1132,10 +1239,10 @@ os.environ["STUB_HOLD"] = ""
 # a hold that is not a crashed step still holds the line and is listed stuck, with what the driver is doing about it
 h3 = sh("rev-parse", "HEAD", cwd=w3)
 os.environ["GH_RUNS"] = json.dumps([{"databaseId": 41, "status": "completed", "conclusion": "success", "url": "https://ci/41", "headSha": h3}])
-os.environ["GH_PR_VIEW_93"] = json.dumps({"state": "OPEN", "baseRefName": "main", "headRefName": f"claude/pv1-{q3['id']}", "headRefOid": "e" * 40})
+os.environ["GH_PR_VIEW_93"] = json.dumps({"state": "CLOSED", "baseRefName": "main", "headRefName": f"claude/pv1-{q3['id']}", "headRefOid": h3})   # approved, but its PR was closed
 o = DR.drive(PV)
 check(item(q3["id"])["status"] == "built" and o["stuck"] and o["stuck"][0]["id"] == q3["id"] and o["stuck"][0]["reason"] == "land" and o["stuck"][0]["doing"]
-      and "moved since CI went green" in o["stuck"][0]["why"], f"driver: a PR that can't land holds the line and is reported stuck with why, never skipped ({o['stuck']})")
+      and "is closed: nothing to land" in o["stuck"][0]["why"], f"driver: a PR that can't land holds the line and is reported stuck with why, never skipped ({o['stuck']})")
 o = DR.drive(PV)
 check(o["stuck"] and o["stuck"][0]["reason"] == "land" and "holding the line" in o["note"], "driver: a stuck build stays stuck pass after pass (one alert key per build and reason), nothing else is taken")
 PV.driver_seen({**o, "fixing": [{"id": "p-x", "title": "X", "why": "w", "doing": "try 2 of 3 is running"}], "host": "test"})
@@ -2367,6 +2474,38 @@ check(DR._emergency_head(_EmStudio({"id": "e", "emergency": True})) and not DR._
       and not DR._emergency_head(_EmStudio(None)), "driver: knows when the build handed out next is an emergency send")
 check('c.get("startable", c.get("room", 0)) > 0' in dsrc and "(not stuck or _emergency_head(s))" in dsrc,
       "driver: takes from the queue when anything may start (emergency lane included), and an emergency never waits behind a stuck build")
+
+
+# the sandbox gate: builds that wait for Brett's answer are parked, not stuck, so the next build is still taken and built
+class _GateStudio:
+    def control(self):
+        return {"paused": False, "startable": 1, "room": 1, "active": 2, "cap": 5}
+
+    def running(self):
+        return [{"id": "w1", "status": "built", "title": "Waiting one"}, {"id": "w2", "status": "built", "title": "Waiting two"}]
+
+    def next(self, n=1):
+        return []
+
+
+class _GatePv:
+    took = 0
+
+    def studio(self):
+        return _GateStudio()
+
+    def land(self, bid):
+        return {"ok": True, "id": bid, "state": "approval", "gate": "pending" if bid == "w1" else "queued", "note": f"{bid} waits at the sandbox gate"}
+
+    def split_next(self):
+        _GatePv.took += 1
+        return {"ok": True, "took": "w3", "title": "Third", "note": "split into 1 group"} if _GatePv.took == 1 else {"ok": True, "state": "none"}
+
+
+o = DR._drive(_GatePv(), None, "live")
+check(any("Third: taken from the queue" in d for d in o["did"]) and [p_["gate"] for p_ in o["parked"]] == ["pending", "queued"] and not o["stuck"]
+      and "2 waiting for Brett in the sandbox" in o["note"] and "stuck" not in o["note"],
+      f"driver: two builds wait at the sandbox gate while a third is taken from the queue to be built: waiting holds nobody up ({o['note']})")
 
 # 6t. the heavy-load throttle: every run slowed evenly, back to full speed when it clears, nothing stopped or killed
 nices = {101: 0, 102: 0, 201: 0, 202: 5, 301: None}

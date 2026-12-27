@@ -32,7 +32,9 @@ opens that attempt's own PR stacked on the build's branch and reports it (or the
 is open `check_ci()` reads the fix branch's CI; `merge_fix()` merges a green fix PR into the build's branch (gh pr merge
 --merge, the build's worktree fast-forwarded, CI dispatched once) and reports it merged, so check_ci reads the build
 branch again. `land()` merges a built build's PR into main (built -> landing -> landed, gh pr merge --merge
---match-head-commit, never admin) and removes its worktrees and branches; `give_up()` reports a stuck build failed
+--match-head-commit, never admin) and removes its worktrees and branches, but only the commit Brett approved in the
+sandbox (the sandbox gate: until then the build is parked, `approval`; by default the gate does the merge itself and
+`land()` only finds it merged); `give_up()` reports a stuck build failed
 when Brett says so (it frees the line; he re-plans it). `stop()` stops a running build Build Studio was asked to pull
 back (recall: `stop` on it): its runs stopped, its PRs closed, its branches, worktrees and briefs removed, nothing left
 behind, then it reports the build back to planned or pending.
@@ -934,7 +936,11 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> d
     conflicts with main (main moved while the build ran: prci.Conflict) reports landing -> fix-pr with ci.state
     `conflict`: the next fix run merges main into the build and resolves it (fixer.merge_main), its fix PR is merged into
     the build's branch like any fix, CI runs again and the build lands once green. Any other refusal (the PR moved, a
-    check) reports landing -> built with why, and the build holds the line until Brett looks. Refused while paused, and in the test lane for a test build that was not sent with land: true (a test
+    check) reports landing -> built with why, and the build holds the line until Brett looks. Nothing merges before
+    Brett approved that exact commit in the sandbox (the sandbox gate, deploy/sandbox-gate.mjs; prci.gate reads his
+    answer): no answer yet, waiting its turn, or a gate that cannot be read = state `approval` (parked: not stuck, not
+    failed, nothing merged); approved = the gate merges that commit and the next pass finds it merged and reports it
+    landed (GATE_MERGE=off: this piece merges the approved commit); denied = failed with his note. Refused while paused, and in the test lane for a test build that was not sent with land: true (a test
     build never lands on main unless the drill says so: built is its end). dry_run: say what would happen."""
     s = studio()
     b = _in(s, "landing", item_id) or _in(s, "built", item_id)
@@ -959,6 +965,46 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> d
     except RuntimeError:
         head = ""
     cwd = wt if wt.is_dir() else launcher.root()
+    # the sandbox gate (deploy/sandbox-gate.mjs): nothing merges until Brett approved that exact commit in the sandbox.
+    # A build that waits (for his answer, for its turn, for the gate to be read or switched on) is parked, never stuck
+    # and never failed, and holds no other build up; the gate merges the commit he approved, and this piece then finds
+    # the PR merged and reports it landed. One he denied holds the line with his note. There is no way round: a PR
+    # whose head commit carries no approval is never merged here, whatever CI says and whatever this host runs.
+    n = pr["number"]
+    try:
+        gate = prci.gate(n, cwd)
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return {"ok": True, "id": b["id"], "state": "approval", "gate": "unread", "sha": "", **_gh(e),
+                "note": f"the sandbox gate could not be read for PR #{n} ({str(e)[:200]}); nothing merges until it can be read, and it is read again every pass"}
+    if gate["state"] == "pending":
+        return {"ok": True, "id": b["id"], "state": "approval", "gate": "pending", "sha": gate["sha"],
+                "note": f"PR #{n} waits for Brett's answer in the sandbox (commit {gate['sha'][:8]}); nothing merges until he approves it"}
+    if gate["state"] == "none":   # no answer on this commit: not shown yet (the gate takes one build at a time), or no gate here
+        note = (f"PR #{n} waits its turn at the sandbox gate (it shows one build at a time); nothing merges until Brett approves its commit"
+                if prci.gate_installed() else
+                f"PR #{n} has no answer from the sandbox gate, and the gate is not switched on on this host (deploy/sandbox-gate.mjs --install); nothing merges without Brett's approval of its commit")
+        return {"ok": True, "id": b["id"], "state": "approval", "gate": "queued" if prci.gate_installed() else "off", "sha": gate["sha"], "note": note}
+    if gate["state"] in ("denied", "failed"):
+        note = (f"Brett denied PR #{n} in the sandbox" if gate["state"] == "denied" else f"PR #{n} could not be put in the sandbox") + (f": {gate['note']}" if gate.get("note") else "")
+        return {"ok": False, "id": b["id"], "state": "failed", "gate": gate["state"], "sha": gate["sha"], "note": note[:400]}
+    if gate["state"] == "approved":
+        if not prci.merges_itself():
+            return {"ok": True, "id": b["id"], "state": "approval", "gate": "approved", "sha": gate["sha"],
+                    "note": f"Brett approved commit {gate['sha'][:8]} of PR #{n} in the sandbox; the sandbox gate merges it once CI is green"}
+        # the gate leaves the merge to others (GATE_MERGE=off): the commit he approved is the one merged, and only
+        # once CI is green on that very commit (the gate may have pulled main into the branch since the build's CI ran)
+        if gate["sha"] != head:
+            try:
+                ci = prci.ci_state(f"claude/pv1-{b['id']}", gate["sha"], cwd)
+            except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+                ci = {"state": "unread", "note": str(e)[:200]}
+            if ci.get("state") != "green":
+                return {"ok": True, "id": b["id"], "state": "approval", "gate": "approved", "sha": gate["sha"],
+                        "note": f"Brett approved commit {gate['sha'][:8]} of PR #{n} in the sandbox; it merges once CI is green on that commit ({ci.get('note') or ci.get('state')})"[:400]}
+        head = gate["sha"]
+    elif gate["state"] != "merged":   # a state this piece does not know is never a yes
+        return {"ok": True, "id": b["id"], "state": "approval", "gate": "unread", "sha": gate.get("sha") or "",
+                "note": f"the sandbox gate answered something this pipeline does not know for PR #{n} ({str(gate['state'])[:40]}); nothing merges"}
     if b["status"] == "built":
         try:
             s.report({"id": b["id"], "status": "landing", "note": f"merging PR #{pr['number']} into main"}, by)
@@ -1086,12 +1132,13 @@ DRIVER_SILENT_S = 10 * 60
 
 
 def driver_seen(p: dict[str, Any], lane: str = "live") -> dict[str, Any]:
-    keep = {k: p.get(k) for k in ("at", "did", "stuck", "fixing", "signin", "note", "paused", "host") if k in p}
+    keep = {k: p.get(k) for k in ("at", "did", "stuck", "fixing", "signin", "parked", "note", "paused", "host") if k in p}
     if isinstance(p.get("throttle"), dict):  # the host's load and whether the throttle slowed the runs (server/throttle.py)
         keep["throttle"] = {k: p["throttle"][k] for k in ("on", "perCpu", "memAvailPct", "runs", "note") if k in p["throttle"]}
     keep["did"] = [str(x)[:300] for x in (keep.get("did") or [])][:20]
     keep["stuck"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "why", "doing")} for x in (keep.get("stuck") or []) if isinstance(x, dict)][:10]
     keep["fixing"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "why", "doing")} for x in (keep.get("fixing") or []) if isinstance(x, dict)][:10]
+    keep["parked"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "why", "gate")} for x in (keep.get("parked") or []) if isinstance(x, dict)][:10]   # waiting at the sandbox gate
     keep["signin"] = [{k: str(v)[:300] for k, v in x.items() if k in ("id", "title", "account", "state", "why", "doing", "kind")} for x in (keep.get("signin") or []) if isinstance(x, dict)][:10]
     keep["seenAt"] = time.time()
     d = TEST_DRIVER if lane == "test" else DRIVER

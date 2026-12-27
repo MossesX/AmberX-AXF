@@ -362,6 +362,53 @@ def land(item: dict[str, Any], number: int, head: str, cwd: Path) -> dict[str, A
     note = f"PR #{number} {'was already merged' if already else 'merged'} into {BASE}" + (f" ({sha[:8]})" if sha else "")
     return {"number": number, "sha": sha, "alreadyMerged": already, "note": note}
 
+GATE_CONTEXT = "Sandbox approval (Brett)"   # the commit status the sandbox gate writes (deploy/sandbox-gate.mjs)
+GATE_WRITER = "github-actions[bot]"         # who writes it: .github/workflows/merge-gate.yml, for an answer the VPS signed
+GATE_STATES = {"pending": "pending", "success": "approved", "failure": "denied", "error": "failed"}
+
+
+def merges_itself() -> bool:
+    """Whether the pipeline merges a commit Brett approved (GATE_MERGE=off: the gate leaves the merge to others). By
+    default the sandbox gate merges it, and the lander only finds it merged. Either way only an approved commit merges."""
+    return os.environ.get("GATE_MERGE", "on").strip().lower() == "off"
+
+
+def gate_installed() -> bool:
+    """Whether the sandbox gate runs on this host (its cron file, written by `deploy/sandbox-gate.mjs --install`).
+    AXF_PIPELINE_GATE=on | off says so by hand. It only changes what a waiting build says: a PR with no answer on its
+    head commit never merges, gate or no gate on this host (with the gate on it waits its turn there; with none it
+    waits for the gate to be switched on)."""
+    how = os.environ.get("AXF_PIPELINE_GATE", "").strip().lower()
+    if how in ("on", "off"):
+        return how == "on"
+    return (Path(os.environ.get("GATE_CRON_DIR") or "/etc/cron.d") / "sandbox-gate").is_file()
+
+
+def gate(number: int, cwd: Path) -> dict[str, Any]:
+    """Where a PR stands at the sandbox gate: {state: merged | none | pending | approved | denied | failed, sha, note}.
+    `none` = the gate has written no status for the PR's head (it has not seen the PR yet, or there is no gate).
+    Read from the PR's own head commit, since the gate may have pulled main into the branch: his answer is always for
+    one exact commit. Only a status GitHub Actions wrote counts (the merge gate's workflow is the one writer; a status
+    of the same name from a token is not his answer). Anything that cannot be read raises: the caller then merges
+    nothing."""
+    view = json.loads(_run([gh(), "pr", "view", str(number), "--json", "state,headRefOid"], cwd) or "{}")
+    if not isinstance(view, dict) or not view.get("state"):
+        raise RuntimeError(f"gh pr view {number} answered nothing the gate can be read from")
+    sha = str(view.get("headRefOid") or "")
+    if str(view.get("state") or "").upper() == "MERGED":
+        return {"state": "merged", "sha": sha, "note": ""}
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise RuntimeError(f"gh pr view {number} named no head commit")
+    rows = json.loads(_run([gh(), "api", f"repos/{{owner}}/{{repo}}/commits/{sha}/statuses"], cwd) or "null")
+    if not isinstance(rows, list):
+        raise RuntimeError(f"the statuses of commit {sha[:8]} could not be read")
+    mine = next((r for r in rows if isinstance(r, dict) and r.get("context") == GATE_CONTEXT
+                 and isinstance(r.get("creator"), dict) and r["creator"].get("login") == GATE_WRITER), None)
+    if mine is None:
+        return {"state": "none", "sha": sha, "note": ""}
+    words = str(mine.get("description") or "")
+    return {"state": GATE_STATES.get(str(mine.get("state")), "pending"), "sha": sha, "note": words.split(": ", 1)[1] if ": " in words else ""}
+
 
 def _mine(item: dict[str, Any], ref: str) -> bool:
     """Whether a branch is this build's: its own (claude/pv1-<id>) or one of its fix branches (…-fix<n>)."""
