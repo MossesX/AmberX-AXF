@@ -25,9 +25,9 @@ sub-tabs under Plugins.
 ## dropdown (`ai.amberx.axf.dropdown`)
 
 The framework's drop-down (dropdown@1, contract `framework/spec/DROPDOWN.md`), one library with a web half and an
-Android half that behave the same (one shared fixture). The web component is the framework's own, so every app already
-has it: `SelectField` and the settings library's fields draw `Dropdown` (`framework/react/components/Dropdown.tsx`) on
-the plain-JavaScript core `framework/core/dropdown.mjs`; `Select` takes a native `<select>`'s inputs, so a select moves
+Android half that behave the same (one shared fixture). The web component is the framework's own: new apps and the AmberX
+desktop use `Dropdown` / `Select` (`framework/react/components/Dropdown.tsx`) on the plain-JavaScript core `framework/core/dropdown.mjs` (`SelectField` and the settings library's fields, used only by the old console, stay a
+native select: rule 24, listed in `framework/schemas/rules-check-gaps.json`); `Select` takes a native `<select>`'s inputs, so a select moves
 over by its tag. One choice or many, search, groups, icons, disabled choices, a None choice, loading and empty states;
 the list is drawn in the page (never a window of its own, never cut off), a sheet on a phone for a long list;
 keyboard, Back, a tap outside, screen readers and voice (`target` / `dropdownAt(address).say(...)`). Also `askYesNo`,

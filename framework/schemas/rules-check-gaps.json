@@ -658,6 +658,60 @@
         "where": "framework/android/axf-ui/src/main/kotlin/ai/amberx/axf/ui/shell/AppShell.kt",
         "kind": "dialog",
         "count": 1
+      },
+      {
+        "where": "framework/libs/alerts/index.tsx",
+        "kind": "select",
+        "count": 2,
+        "why": "old console, not worked on"
+      },
+      {
+        "where": "framework/libs/mcp/index.tsx",
+        "kind": "select",
+        "count": 2,
+        "why": "old console, not worked on"
+      },
+      {
+        "where": "framework/libs/settings/index.tsx",
+        "kind": "confirm",
+        "count": 1,
+        "why": "old console, not worked on"
+      },
+      {
+        "where": "framework/libs/settings/index.tsx",
+        "kind": "select",
+        "count": 6,
+        "why": "old console, not worked on"
+      },
+      {
+        "where": "framework/libs/settings/skinwhere.tsx",
+        "kind": "select",
+        "count": 4,
+        "why": "old console, not worked on"
+      },
+      {
+        "where": "framework/libs/workspace/index.tsx",
+        "kind": "select",
+        "count": 2,
+        "why": "old console, not worked on"
+      },
+      {
+        "where": "framework/react/components/Forms.tsx",
+        "kind": "select",
+        "count": 1,
+        "why": "old console, not worked on"
+      },
+      {
+        "where": "framework/react/components/HubSkinLock.tsx",
+        "kind": "confirm",
+        "count": 1,
+        "why": "old console, not worked on"
+      },
+      {
+        "where": "framework/react/windows/WindowHost.tsx",
+        "kind": "select",
+        "count": 2,
+        "why": "old console, not worked on"
       }
     ]
   }

@@ -181,7 +181,7 @@ const ANDROID_TEST = /(^|\/)src\/(test|androidTest|testDebug|testRelease)\//;
 const ANDROID_LAYOUT = /(^|\/)res\/layout[^/]*\/[^/]+\.xml$/;
 
 const WEB_FIX = {
-  select: 'Use the framework\'s drop-down: web `createDropdown` (framework/core/dropdown.mjs), React `<Select>` / `<Dropdown>` or `SelectField`. Good: <Select options={sizes} value={size} onChange={setSize} />. Bad: <select onChange={…}><option>…</option></select>.',
+  select: 'Use the framework\'s drop-down: web `createDropdown` (framework/core/dropdown.mjs), React `<Select>` / `<Dropdown>` (framework/react/components/Dropdown.tsx). Good: <Select options={sizes} value={size} onChange={setSize} />. Bad: <select onChange={…}><option>…</option></select>.',
   datalist: 'Use the framework\'s drop-down with search (`search: true`) on the field instead of a <datalist>. Good: <Dropdown search options={names} …/>. Bad: <input list="names"><datalist id="names">…</datalist>.',
   'date-time': 'Use the framework\'s drop-down of kind date or time (`kind: \'date\'` opens a month to tap a day in, `kind: \'time\'` lists the times). Good: <Dropdown kind="date" value={day} onChange={setDay} />. Bad: <input type="date">.',
   alert: 'Use the framework\'s message box: `await tellMessage({ title, message })` (framework/core/dropdown.mjs), or the app\'s DialogHost. Good: await tellMessage({ title: \'Saved\', message: \'…\' }). Bad: alert(\'Saved\').',

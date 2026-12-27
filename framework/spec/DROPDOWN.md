@@ -6,7 +6,7 @@ cases (`spec/fixtures/dropdown.json`), replayed by both halves.
 
 | Half | Rules (pure) | Drawn by |
 | --- | --- | --- |
-| Web | `framework/core/dropdown.mjs` (plain JavaScript, no imports; types `dropdown.d.mts`) | the same file's DOM controller `createDropdown` (the AmberX desktop serves it as `/dropdown.mjs`); React: `framework/react/components/Dropdown.tsx` (`Dropdown`, `Select`), under `SelectField` (`Forms.tsx`) and the settings library's fields |
+| Web | `framework/core/dropdown.mjs` (plain JavaScript, no imports; types `dropdown.d.mts`) | the same file's DOM controller `createDropdown` (the AmberX desktop serves it as `/dropdown.mjs`); React: `framework/react/components/Dropdown.tsx` (`Dropdown`, `Select`) for new apps; `SelectField` (`Forms.tsx`) and the settings library's fields, used only by the old console, stay native (rule 24) |
 | Android | `ai.amberx.axf.kernel.dropdown.DropdownRules` (axf-kernel, pure Kotlin) | Compose: `AxfDropdown`, `AxfDropdownMany`, `AxfDropdownHost` (axf-ui; `AxfSelectField` opens it; `AxfRoot` hosts every app's layer); plain Views for overlay windows: `AxfDropdownView`, `AxfQuestionView` |
 
 Library entry: `framework/libs/dropdown` (`ai.amberx.axf.dropdown`, its settings: Settings → Plugins → Drop-downs).

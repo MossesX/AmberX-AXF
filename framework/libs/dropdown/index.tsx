@@ -1,7 +1,7 @@
 /**
  * lib-dropdown (ai.amberx.axf.dropdown): the framework's drop-down for web apps. The component is the framework's own
- * (framework/react/components/Dropdown.tsx on framework/core/dropdown.mjs), so every app already has it through
- * SelectField; this library adds its settings (Settings → Plugins → Drop-downs) and re-exports what an app uses.
+ * (framework/react/components/Dropdown.tsx on framework/core/dropdown.mjs), for new apps (SelectField, which only
+ * the old console's pieces use, stays a native select: rule 24); this library adds its settings (Settings → Plugins → Drop-downs) and re-exports what an app uses.
  * Contract: framework/spec/DROPDOWN.md. The Android half: axf-ui AxfDropdown / AxfDropdownView.
  */
 import type { AxfWebLibrary } from '../../react/library';

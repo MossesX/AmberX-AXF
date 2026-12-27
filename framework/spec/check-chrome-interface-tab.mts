@@ -130,19 +130,16 @@ for (const c of CASES) {
   }
   // a tab row picks its own asset on the same tab: `….asset`, this row only
   if (c.type === 'tab-group') {
-    // the asset pick is the framework's drop-down (dropdown@1): open it, then tap another asset in its list
-    const sel = panel()?.querySelector<HTMLElement>('[role="combobox"][data-axf-dropdown]');
-    // jsdom lays nothing out (every box is 0×0 at the corner) and a drop-down whose field can't be seen closes its list,
-    // so the field gets the box a browser would give it
-    if (sel) sel.getBoundingClientRect = () => ({ top: 100, left: 100, width: 240, height: 32, right: 340, bottom: 132, x: 100, y: 100, toJSON() {} }) as DOMRect;
-    if (sel) await act(async () => { click(sel); await sleep(2); });
-    const current = sel?.getAttribute('data-value') ?? '';
-    const pick = [...doc.querySelectorAll<HTMLElement>('.fx-pick__option[data-value]')].find((o) => { const v = o.getAttribute('data-value'); return v !== 'default' && v !== current && o.getAttribute('aria-disabled') !== 'true'; });
-    const other = pick?.getAttribute('data-value') ?? undefined;
+    const sel = panel()?.querySelector<HTMLSelectElement>('select');
+    const other = sel ? [...sel.options].map((o) => o.value).find((v) => v !== 'default' && v !== sel.value) : undefined;
     check(!!sel && !!other, `${name}: the Interface tab offers this row's asset`);
-    if (sel && pick && other) {
+    if (sel && other) {
       const before = JSON.stringify(c.rendered(rt));
-      await act(async () => { click(pick); await sleep(2); });
+      await act(async () => {
+        Object.getOwnPropertyDescriptor((W.HTMLSelectElement as unknown as { prototype: object }).prototype, 'value')!.set!.call(sel, other);
+        sel.dispatchEvent(new (W.Event as typeof Event)('change', { bubbles: true }));
+        await sleep(2);
+      });
       check(rt.settings.get(cs.CHROME_INSTANCE_ASSET_KEY(c.type, c.instance)) === other, `${name}: the asset pick writes ${cs.CHROME_INSTANCE_ASSET_KEY(c.type, c.instance)}`);
       check(JSON.stringify(c.rendered(rt)) !== before, `${name}: the row redraws with the picked asset`);
     }

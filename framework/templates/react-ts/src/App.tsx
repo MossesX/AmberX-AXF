@@ -20,8 +20,8 @@ const views: ViewMap = {
  * Libraries this app ships. Every app built by the build engine ships the settings interface (lib-settings: Appearance,
  * Account & security, Connections, Plugins, About). Plugins never get a settings screen of their own: they add groups,
  * panels or sub-tabs to Settings → Plugins through their `AxfWebLibrary`, and the Plugins tab lists every installed
- * library with its health (plugin inventory engine). lib-dropdown is the framework's drop-down (every SelectField and
- * settings field draws it; its settings are under Settings → Plugins → Drop-downs). Add more libraries to this list.
+ * library with its health (plugin inventory engine). lib-dropdown is the framework's drop-down (Dropdown, Select, askYesNo;
+ * its settings are under Settings → Plugins → Drop-downs). Add more libraries to this list.
  */
 const libraries = [settingsLibrary, toolbarsLibrary, dropdownLibrary];
 

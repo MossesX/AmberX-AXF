@@ -5,15 +5,14 @@
  * everywhere: Settings → Appearance, the skin picker, every-asset picker, Token Control, UI Manager, plugin themes.
  */
 import type { ReactNode } from 'react';
-import { askYesNo } from '../../core/dropdown.mjs';
 import { HUB_SKIN_LOCK_NOTE, HUB_SKIN_OVERRIDE_CONFIRM, type AxfRuntime } from '../../core';
 import { useAxfState, useRuntime } from '../AxfProvider';
 import { Button } from './Controls';
 import { Note } from './Forms';
 
-/** Ask once (the framework's own yes-or-no question, drawn in the page), then turn Override on (axHub-only off, editing unlocked). False when the user said no. */
-export async function askHubSkinOverride(rt: AxfRuntime): Promise<boolean> {
-  if (typeof globalThis.document !== 'undefined' && !(await askYesNo({ title: 'Override Skin from axHub only?', message: HUB_SKIN_OVERRIDE_CONFIRM, yes: 'Override' }))) return false;
+/** Ask once, then turn Override on (axHub-only off, editing unlocked). False when the user said no. */
+export function askHubSkinOverride(rt: AxfRuntime): boolean {
+  if (typeof globalThis.confirm === 'function' && !globalThis.confirm(HUB_SKIN_OVERRIDE_CONFIRM)) return false;
   return rt.setHubSkinOverride(true);
 }
 
@@ -25,7 +24,7 @@ export function HubSkinLockNote({ className }: { className?: string }) {
   return (
     <Note tone="info" icon="lock" className={`axf-hubskin-lock ${className ?? ''}`}>
       <span data-axf-hubskin-lock="">{HUB_SKIN_LOCK_NOTE} </span>
-      <Button tone="ghost" icon="edit" data-axf-hubskin-override="" disabled={!rt.mayChangeLook()} onClick={() => { void askHubSkinOverride(rt); }}>Click here to override</Button>
+      <Button tone="ghost" icon="edit" data-axf-hubskin-override="" disabled={!rt.mayChangeLook()} onClick={() => { askHubSkinOverride(rt); }}>Click here to override</Button>
     </Note>
   );
 }

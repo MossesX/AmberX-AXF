@@ -1,7 +1,9 @@
 /**
  * dropdown@1 conformance, web half: replays spec/fixtures/dropdown.json against framework/core/dropdown.mjs (the Kotlin
  * kernel's DropdownConformanceTest replays the same file), and checks that what uses the drop-down still names it:
- * the React SelectField, the settings library's fields, the AmberX desktop's parts and the app templates.
+ * the React Dropdown / Select pieces, the AmberX desktop's parts and the Android field. The React pieces only the old
+ * console uses (SelectField, the settings library's fields) stay as they are (rule 24) and are listed in
+ * framework/schemas/rules-check-gaps.json under rule-own-pickers.
  *
  *   node framework/spec/check-dropdown.mjs
  */
@@ -48,9 +50,7 @@ ok('core/dropdown.mjs imports nothing (the desktop serves it as it is)', !/^\s*i
 
 // what is put under the components that exist (their names and inputs stay the same)
 const read = (p) => (existsSync(join(repo, p)) ? readFileSync(join(repo, p), 'utf8') : '');
-const forms = read('framework/react/components/Forms.tsx');
-ok('SelectField draws the framework drop-down, not a <select>', /export function SelectField\(/.test(forms) && !/<select\b/.test(forms) && /<Dropdown\b/.test(forms));
-for (const p of ['framework/libs/settings/index.tsx', 'framework/libs/settings/skinwhere.tsx']) ok(`${p}: the settings fields are the framework drop-down`, read(p) && !/<select\b/.test(read(p)));
+ok('the React drop-down pieces are there for new apps', /export function Dropdown\(/.test(read('framework/react/components/Dropdown.tsx')) && /export function Select\(/.test(read('framework/react/components/Dropdown.tsx')));
 const desk = join(repo, 'apps/devconsole/desk');
 if (existsSync(desk)) {
   for (const n of readdirSync(desk).filter((x) => x.endsWith('.mjs'))) ok(`apps/devconsole/desk/${n}: no <select> of its own (the desktop's drop-downs are the framework's)`, !/el\(\s*'select'/.test(read(`apps/devconsole/desk/${n}`)));

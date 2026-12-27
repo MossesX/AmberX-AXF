@@ -15,7 +15,7 @@
 import { Fragment, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SettingsPanel } from '../../core';
 import { HELP_ACTIONS, HELP_INTROS_KEY, HELP_MODE_KEY, APPEARANCE_LOCK_KEY, HUB_SKIN_ONLY_GROUP, skinSwatches, ASSET_TYPES, assetTypeSpecs, hideable, PLACEMENT_LABELS, SKIN_COLOR_SLOT, arrangeSettingsTabs, filterSettingsGroup, normalizeSettingsUi, settingMatches, settingsShown, settingsUiGroups, SETTINGS_LEVEL_KEY, SETTINGS_LEVEL_BAR_KEY, SETTINGS_VISIBLE_KEY, SETTINGS_LEVEL_HINT, SETTINGS_LEVEL_LABEL, SETTINGS_LEVELS, settingsLevel, shownAtLevel, splitSettingsGroup, withSettingsVisible, hideableTypes, type SettingsLevel, type SettingsUi, type AssetType, type AxfRuntime, type SettingSpec, type SettingValue, type SettingsGroup } from '../../core';
-import { askYesNo, AssetsWithEdits, AssetToolbar, askBannerTab, BANNERS_VIEW, BannerSettingsPanel, bannerSettingsTabs, Button, Chip, Container, ControlScope, HubSkinLockNote, Icon, IconButton, ModelBadge, Note, setBannerOwnSettingsRenderer, Select, SelectField, settingTargetDef, Slider, Switch, useAsset, useAxfState, useControlTarget, useKnownBanners, useRuntime } from '../../react';
+import { AssetsWithEdits, AssetToolbar, askBannerTab, BANNERS_VIEW, BannerSettingsPanel, bannerSettingsTabs, Button, Chip, Container, ControlScope, HubSkinLockNote, Icon, IconButton, ModelBadge, Note, setBannerOwnSettingsRenderer, SelectField, settingTargetDef, Slider, Switch, useAsset, useAxfState, useControlTarget, useKnownBanners, useRuntime } from '../../react';
 import type { AxfWebLibrary } from '../../react/library';
 import { runtimeInventory } from '../../react/pluginRecords';
 import { TabGroup } from '../../react/components/TabGroup';
@@ -102,9 +102,9 @@ function SettingsLevelBar({ level, actions }: { level: SettingsLevel; actions?: 
     <div className="axf-settings__levelbar" role="toolbar" aria-label="Settings level" data-fx-ctx-target={SETTINGS_LEVEL_CTX} data-axf-anchor="settings-levelbar">
       <label className="axf-settings__levelpick">
         <span className="fx-muted">Level</span>
-        <Select className="axf-settings__field axf-settings__field--sm" aria-label="Settings level" value={level} onChange={(e) => rt.settings.set(SETTINGS_LEVEL_KEY, e.target.value as SettingsLevel)}>
+        <select className="axf-settings__field axf-settings__field--sm" aria-label="Settings level" value={level} onChange={(e) => rt.settings.set(SETTINGS_LEVEL_KEY, e.target.value as SettingsLevel)}>
           {SETTINGS_LEVELS.map((l) => <option key={l} value={l} title={SETTINGS_LEVEL_HINT[l]}>{SETTINGS_LEVEL_LABEL[l]}</option>)}
-        </Select>
+        </select>
       </label>
       <span className="fx-muted fx-look__levelhint axf-settings__levelhint">{SETTINGS_LEVEL_HINT[level]}</span>
       <span className="axf-settings__levelbar-actions">
@@ -157,7 +157,7 @@ function SettingControl({ spec, off = false }: { spec: SettingSpec; off?: boolea
     case 'section':
       return <h3 className="axf-settings__section">{spec.label}</h3>;
     case 'toggle':
-      control = <Switch hideLabel className="axf-settings__switch" label={spec.label} text={value === true ? 'On' : 'Off'} checked={value === true} disabled={locked} onChange={(on) => { if (on && spec.confirm) { void askYesNo({ title: spec.label, message: spec.confirm, yes: 'Turn on' }).then((yes) => { if (yes) set(on); }); return; } set(on); }} />;
+      control = <Switch hideLabel className="axf-settings__switch" label={spec.label} text={value === true ? 'On' : 'Off'} checked={value === true} disabled={locked} onChange={(on) => { if (on && spec.confirm && typeof globalThis.confirm === 'function' && !globalThis.confirm(spec.confirm)) return; set(on); }} />;
       break;
     case 'slider':
       return (
@@ -191,9 +191,9 @@ function SettingControl({ spec, off = false }: { spec: SettingSpec; off?: boolea
         break;
       }
       control = (
-        <Select className="axf-settings__field" aria-label={spec.label} value={typeof value === 'string' ? value : ''} disabled={locked} onChange={(e) => set(e.target.value)}>
+        <select className="axf-settings__field" aria-label={spec.label} value={typeof value === 'string' ? value : ''} disabled={locked} onChange={(e) => set(e.target.value)}>
           {(spec.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </Select>
+        </select>
       );
       break;
     case 'multi_choice': {
@@ -246,10 +246,10 @@ function AssetSlotControl({ type, label, locked }: { type: AssetType; label?: st
     if (v !== state.active[type]) rt.swap(type, v);
   };
   return (
-    <Select className="axf-settings__field" aria-label={label} value={hidden ? HIDDEN : state.active[type]} disabled={locked || options.length + (canHide ? 1 : 0) < 2} onChange={(e) => pick(e.target.value)}>
+    <select className="axf-settings__field" aria-label={label} value={hidden ? HIDDEN : state.active[type]} disabled={locked || options.length + (canHide ? 1 : 0) < 2} onChange={(e) => pick(e.target.value)}>
       {options.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
       {canHide && <option value={HIDDEN}>Hidden</option>}
-    </Select>
+    </select>
   );
 }
 
@@ -337,9 +337,9 @@ function RolePanel() {
       <div className="axf-settings__row">
         <div className="axf-settings__label"><span>Acting as</span><span className="fx-muted axf-settings__hint">Roles come from the active access policy ({policy.name}).</span></div>
         <div className="axf-settings__control">
-          <Select className="axf-settings__field" aria-label="Acting as" value={state.role} onChange={(e) => rt.setRole(e.target.value)}>
+          <select className="axf-settings__field" aria-label="Acting as" value={state.role} onChange={(e) => rt.setRole(e.target.value)}>
             {policy.data.roles.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-          </Select>
+          </select>
         </div>
       </div>
     </div>
@@ -656,10 +656,10 @@ export function AppearancePanel() {
           {!!hint && <span className="fx-muted axf-settings__hint">{hint}</span>}
         </div>
         <div className="axf-settings__control">
-          <Select className="axf-settings__field" aria-label={label} value={value} disabled={locked || !list.length} onChange={(e) => rt.swap(type as AssetType, e.target.value)}>
+          <select className="axf-settings__field" aria-label={label} value={value} disabled={locked || !list.length} onChange={(e) => rt.swap(type as AssetType, e.target.value)}>
             {!value && <option value="">—</option>}
             {list.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </Select>
+          </select>
           {isOver && <Button size="sm" tone="quiet" disabled={locked} onClick={() => back(type)}>Back to skin</Button>}
           {isColour && colour.picked && <Button size="sm" tone="quiet" disabled={locked} title="Back to the colour theme this skin came with" onClick={() => rt.setSkinColorTheme(null)}>Skin's colours</Button>}
         </div>
@@ -804,9 +804,9 @@ function SkinPickerDialog() {
             <span className="fx-muted axf-settings__hint">{colour.picked ? 'Switched inside this skin; the skin itself is unchanged.' : "This skin's own colours. Switching keeps the skin and makes no new one."}</span>
           </div>
           <div className="axf-settings__control axf-skin__action">
-            <Select className="axf-settings__field" aria-label="Colour theme inside this skin" value={colour.id} disabled={locked || picked !== applied || !colourThemes.length} onChange={(e) => rt.setSkinColorTheme(e.target.value)}>
+            <select className="axf-settings__field" aria-label="Colour theme inside this skin" value={colour.id} disabled={locked || picked !== applied || !colourThemes.length} onChange={(e) => rt.setSkinColorTheme(e.target.value)}>
               {colourThemes.map((a) => <option key={a.id} value={a.id}>{a.name}{a.id === colour.own ? ' (skin\'s own)' : ''}</option>)}
-            </Select>
+            </select>
             {colour.picked && <Button size="sm" tone="quiet" disabled={locked || picked !== applied} onClick={() => rt.setSkinColorTheme(null)}>Skin's colours</Button>}
           </div>
         </div>
