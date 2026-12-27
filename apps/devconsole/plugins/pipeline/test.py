@@ -376,6 +376,11 @@ bs("queue", {"id": pj})
 a_pass()
 check(step_of(pj)["status"] == "running" and step_of(pj)["result"].startswith("try 1 of 3") and launches()[-1] == namej and not refs("refs/pv1-jam"),
       "sent again: the step starts on its first try, and the end line of its old run (a moment ago, same name) is not taken for this one's", [step_of(pj), launches()[-3:]])
+# Ends of a re-used run name are read from the brief's time on (moved past the old end; end lines carry whole seconds).
+# A real run takes minutes; the stand-in may end at once, so it is let go only once the clock is past that time.
+_brief = Path((HD / f"{namej}.argv").read_text().splitlines()[3])
+while time.time() < _brief.stat().st_mtime + 0.05:
+    time.sleep(0.05)
 (HD / f"go-{namej}").write_text("")
 os.environ["STUB_HOLD"] = ""
 check(ended(namej, 2), "its run ends (exit 0)")
