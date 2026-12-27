@@ -69,7 +69,43 @@ Console by its name, expects no row for it in the Settings list, and closes the 
 
 ## Tests
 
-RESULTS
+| Test | Result |
+| --- | --- |
+| `npx -y tsx apps/devconsole/server/desktop-icons.test.ts` (new, CI `devconsole-desktop-icons`): a desktop that has the icon and the pin today, a new one, every way into Build Studio and Sandbox, the Settings list, a plugin added later, the Sandbox page in every state | 70 of 70 |
+| `npx -y tsx framework/core/amberx-apps.test.ts` (an app with no icon, on made-up plugins) | 88 checks |
+| `npx -y tsx apps/devconsole/plugins/sandbox/sandbox.test.ts` (its icon, page, visit, help; uninstall leaves nothing) | 88 of 88 |
+| `apps/devconsole/plugins/build-studio/screen.test.ts`, `server/host.test.ts`, `server/hub-service.test.ts`, `framework/core/engines/asset-map-e2e.test.mjs` (changed to match) | pass |
+| The CI checks for the changed files, run here (70 checks: every `amberx-*`, `devconsole-*`, `deploy-devconsole-*`, `deploy-sandbox-*`, the asset map, the settings pages, the rule checks) | 70 of 70 |
+| `node framework/cli/framework-rules.mjs check` | 25 rule checks pass |
+| **The sandbox end-to-end run** (the script of `sandbox-e2e.yml`, on this commit, real Docker, Postgres 16 and Chromium) | 25 of 25, three runs |
+| A break-it pass of the running screens (the two consoles the end-to-end run built; phone 412, laptop 1366 and 2560 wide, light and dark): icons, the Sandbox page, every press asked first where it destroys, a bad branch name, 44 px tap targets, keyboard focus, voice, the Dev Console by its name, the Settings list, no page error | 116 of 116 |
+| The live click-through (`clickthrough.test.mjs --must-run`) against the live console built from this commit | 324 pass, 2 fail (below) |
+
+Not run here: the four tests that need the `pg` package and a real Postgres (`db-own`, `db-users`, `db-walls`,
+`walls-proof`); CI runs them. They do not touch what this step changed.
+
+## Found on the way
+
+- **Menus opened behind windows on a console that had been up a while** (fixed here, `main.mjs`). The windows engine's
+  stacking number grows with every open and focus and was used as the window's z-index; past 80 it went over the
+  menus', so a page's drop-down opened under its own window and could not be pressed. The page now draws the order
+  alone (1, 2, 3…). Proof: engine z 177, drawn z-index 1, the drop-down item is tapped.
+- **The live click-through was stale in three places** beyond the icon: it expected exactly four settings sections
+  (the Dev Console has six), read "dark mode" from a page it had not read again, and left windows on top of icons.
+  Fixed in the script.
+- **Still failing in the live click-through, not this step's:** on a phone the skin preview's Use button is 36 to 41 px
+  tall under some skins (the check wants 44). It is on screen and works; it is the skin preview's, not touched here.
+
+## Screenshots
+
+`_claude/builds/reports/no-devconsole-icon/`: the desktop with no Dev Console icon (phone, laptop), the Sandbox page
+(live and sandbox, phone and laptop, light and dark), a build waiting with Approve armed, a reset asked, the Dev
+Console opened by voice, the Settings list.
+
+![The desktop, phone](no-devconsole-icon/live-phone-light-1-desktop.png)
+![Sandbox, a build waiting, phone](no-devconsole-icon/sandbox-phone-light-2-sandbox.png)
+![Sandbox in the sandbox, laptop, dark](no-devconsole-icon/sandbox-laptop-dark-2-sandbox.png)
+![The Dev Console, opened by voice](no-devconsole-icon/live-phone-light-7-dev-console.png)
 
 ## Phone Connect
 
