@@ -70,7 +70,7 @@ async function main() {
   check('the sandbox plugin is loaded with it', !!app && app.loaded.includes('sandbox') && app.missing.length === 0, JSON.stringify(app));
 
   const ids = shell.commands('sandbox').map((c) => c.id);
-  for (const c of ['open', 'where', 'reset', 'cancel', 'history', 'clear', 'visit', 'screen']) check(`sandbox.${c} is a registered command`, ids.includes(`sandbox.${c}`), ids.join(', '));
+  for (const c of ['open', 'where', 'reset', 'cancel', 'history', 'clear', 'visit', 'help', 'screen']) check(`sandbox.${c} is a registered command`, ids.includes(`sandbox.${c}`), ids.join(', '));
   for (const c of shell.commands('sandbox')) check(`${c.id} has a console-control@1 address and a phrase`, !!c.address && c.phrases.length > 0, JSON.stringify(c));
   const nav = JSON.stringify(apps.nav('devconsole'));
   check('the app nav lists the sandbox', nav.includes('sandbox.open'), nav);
@@ -86,6 +86,8 @@ async function main() {
   const viaNav = await shell.voice('open the sandbox') as any;
   check('by voice: "open the sandbox" opens it in its own window', viaNav.ok && viaNav.command === 'sandbox.open' && (await shell.workspace()).focused === 'sandbox', JSON.stringify(viaNav).slice(0, 200));
   await run('amberx.window.close', { app: 'sandbox' });
+  const helped = await shell.voice('what is the sandbox') as any;
+  check('by voice: "what is the sandbox" says what it is and how a build is approved', helped.ok && helped.command === 'sandbox.help' && /test copy/.test(helped.said) && /Approve or Deny/.test(helped.said), JSON.stringify(helped).slice(0, 200));
 
   const opened = await run('sandbox.open');
   check('open says this is the live one and where the sandbox is', opened.ok && opened.here === 'live' && opened.url === 'https://sandbox.amberxai.com' && opened.sha === '0123456789ab' && opened.pending === null, JSON.stringify(opened));

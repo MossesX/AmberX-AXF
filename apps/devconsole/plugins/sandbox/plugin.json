@@ -12,6 +12,7 @@
     { "id": "open", "label": "Show the sandbox", "phrases": ["sandbox", "open the sandbox", "show the sandbox"], "group": "Sandbox" },
     { "id": "screen", "label": "The Sandbox page", "phrases": ["sandbox page", "draw the sandbox page"], "group": "Sandbox" },
     { "id": "visit", "label": "Go to the sandbox", "phrases": ["go to the sandbox", "take me to the sandbox", "where is the sandbox"], "group": "Sandbox" },
+    { "id": "help", "label": "What the sandbox is", "phrases": ["sandbox help", "what is the sandbox", "how does the sandbox work"], "group": "Sandbox" },
     { "id": "where", "label": "Is this the sandbox", "phrases": ["is this the sandbox", "am i in the sandbox", "which console is this"], "group": "Sandbox" },
     { "id": "reset", "label": "Make a fresh test copy", "phrases": ["reset the sandbox", "fresh sandbox", "reset the sandbox from *", "make a fresh sandbox from *"], "group": "Sandbox" },
     { "id": "cancel", "label": "Cancel the sandbox reset", "phrases": ["cancel the sandbox reset", "stop the sandbox reset"], "group": "Sandbox" },

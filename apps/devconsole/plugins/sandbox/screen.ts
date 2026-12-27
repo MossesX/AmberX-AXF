@@ -4,7 +4,7 @@
  * One page, top to bottom in the order that matters:
  *
  *   head     which console this is (the sandbox, the live one, or not known) in a word and a sentence, with Go to
- *            the sandbox and Settings
+ *            the sandbox, Settings and Help
  *   note     a fresh test copy that is asked for or being made, with Cancel while nobody has started it
  *   section  the build waiting for an answer: what changed, the proof, its files, how many are queued behind it;
  *            Approve (asked first) and Deny with a note. Outside the sandbox the two say where a build is answered
@@ -101,7 +101,7 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
       fields: [{ id: 'note', kind: 'area', label: 'Why it is denied (optional)', arg: 'note', rows: 2, max: 300, wide: true, placeholder: 'What should be different in the next version', ...(inSandbox ? {} : { disabled: elsewhere }) }],
       actions: [
         act('approve', 'Approve', 'approve', {}, { tone: 'primary', say: true, hint: 'This exact commit merges and goes live',
-          confirm: `Approve ${cut(r.title || `pull request ${r.pr}`, 80)}? Commit ${r.sha} merges as it is and goes live. Press again to approve.`, ...(inSandbox ? {} : { disabled: elsewhere }) }),
+          confirm: `Approve ${cut(r.title || `pull request ${r.pr}`, 80)}? Commit ${r.sha} merges as it is and goes live.`, ...(inSandbox ? {} : { disabled: elsewhere }) }),
         act('deny', 'Deny', 'deny', {}, { tone: 'danger', say: true, fields: ['note'], hint: 'It does not merge; a different version comes back here', ...(inSandbox ? {} : { disabled: elsewhere }) }),
       ] },
   ] : [{
@@ -109,7 +109,6 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
     text: st.queued
       ? `${st.queued} ${st.queued === 1 ? 'build is' : 'builds are'} on the way into the sandbox, one at a time. The first shows here as soon as it runs.`
       : 'Every build runs in the sandbox before it merges. When one is ready it shows here with what changed and the proof it works, and your phone is told.',
-    ...(inSandbox ? {} : { actions: [go] }),
   }];
 
   /* ---------------- the test copy ---------------- */
@@ -125,7 +124,7 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
     kind: 'form', id: 'reset', label: 'Make a fresh test copy', inline: !narrow,
     fields: [{ id: 'branch', kind: 'text', label: 'Copy from branch', arg: 'branch', value: st.branch, max: 100, hint: 'A branch of the repo. Left as it is, the copy comes from the branch in Settings.', ...(p ? { disabled: 'A fresh copy is already on its way' } : {}) }],
     actions: [act('reset', 'Make a fresh test copy', 'reset', {}, { say: true, fields: ['branch'], hint: 'The sandbox is made again from that branch; whatever was tried in it is gone',
-      confirm: 'Make the sandbox again from this branch? Everything tried in it is gone, and a build waiting there is put back afterwards. Press again to ask for it.', ...(p ? { disabled: 'A fresh copy is already on its way' } : {}) })],
+      confirm: 'Make the sandbox again from this branch? Everything tried in it is gone, and a build waiting there is put back afterwards.', ...(p ? { disabled: 'A fresh copy is already on its way' } : {}) })],
   };
 
   /* ---------------- the two histories ---------------- */
@@ -180,6 +179,7 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
         actions: [
           ...(inSandbox ? [] : [{ ...go, tone: 'primary' }]),
           { id: 'settings', label: 'Settings', command: `${PLUGIN}.settings`, icon: 'settings', hint: 'The branch fresh copies come from, and how much history is kept' },
+          act('help', 'Help', 'help', {}, { say: true, tone: 'quiet', hint: 'What the sandbox is and how a build is approved' }),
         ] },
       ...(p ? [{ kind: 'note', id: 'pending', tone: 'accent', title: p.state === 'running' ? `A fresh test copy from ${cut(p.branch, 100)} is being made` : `A fresh test copy from ${cut(p.branch, 100)} is asked for`,
         text: p.state === 'running' ? 'The sandbox is being made again and comes back by itself in a few minutes. It can no longer be cancelled.' : `Asked ${ago(p.askedAt, now)}. The VPS starts it within five minutes; until then it can be cancelled.`,
@@ -188,7 +188,7 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
       { kind: 'section', id: 'copy', title: 'The test copy', blocks: [{ kind: 'facts', id: 'copy-facts', items: copyFacts }, resetForm] },
       { kind: 'section', id: 'reviews', title: 'Builds approved and denied', blocks: [reviewsGrid] },
       { kind: 'section', id: 'history', title: 'Fresh test copies',
-        ...(finished ? { actions: [act('clear', 'Clear', 'clear', {}, { say: true, hint: 'Forgets the finished resets; one that is waiting stays', confirm: 'Clear the finished resets from the list? Press again to clear them.' })] } : {}),
+        ...(finished ? { actions: [act('clear', 'Clear', 'clear', {}, { say: true, hint: 'Forgets the finished resets; one that is waiting stays', confirm: 'Clear the finished resets from the list?' })] } : {}),
         blocks: [historyGrid] },
     ],
     dialog: null,
