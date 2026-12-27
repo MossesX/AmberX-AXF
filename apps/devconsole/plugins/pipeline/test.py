@@ -280,7 +280,7 @@ check("Rules every build follows" in brief and "Framework engines only" in brief
       "the step's brief carries the rules of the rules store (handed to Build Studio), its files and Done means", brief[:300])
 check(PV.launcher.FENCE in brief and brief.index(PV.launcher.FENCE) > brief.index("Done means:"), "and says its file list is a hard fence, and that a merged branch's files are not counted")
 live = run("pipeline.status")["passes"]["live"]
-check(live["rules"]["count"] == 27 and live["rules"]["source"] == "defaults" and live["rules"]["version"].startswith("d27-") and live["epoch"] == pipe["driver"]["epoch"],
+check(live["rules"]["count"] == 28 and live["rules"]["source"] == "defaults" and live["rules"]["version"].startswith("d28-") and live["epoch"] == pipe["driver"]["epoch"],
       "the pass says which rules it handed in and the driver's epoch it reports under", live.get("rules"))
 (HD / f"go-{name0}").write_text("")
 os.environ["STUB_HOLD"] = ""

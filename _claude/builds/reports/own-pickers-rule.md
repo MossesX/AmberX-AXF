@@ -79,3 +79,14 @@ question).
   `node framework/cli/framework-rules.mjs check` (every rule check for this change), rules-store and the new console's
   Rules plugin tests (28 framework rules now), `node framework/cli/ci-scope.mjs tests --run` (results below).
 - Kotlin (`AxfQuestionView`, `AxfDialogHost`) is compiled by CI only (no JDK / Android SDK on the box).
+
+### ci-scope results on the box
+
+`node framework/cli/ci-scope.mjs tests --run`: 300 of 346 passed on the first run. The one real failure was the new
+console's pipeline host test pinning 27 rules (`apps/devconsole/plugins/pipeline/test.py`); it now pins 28 and
+`amberx-db-walls` passes in full (pipeline host 215 / 0, db-walls, no-disk-writes, e2e). The other 45 are this
+machine only: `python` is not on the path (only `python3`), Node 20 has no `--experimental-strip-types`, pip is
+locked (PEP 668), no docker, and another session's leftover `/tmp/sweep` stops `init-templates`. `token-control`
+(old console) fails the same way on the commit before this step. Rerun green after the changes: rules-checks.test
+135, check-framework-rules 47, rules-store 101, rules plugin 240, rules-brief 103, rules-book 74, check-dropdown 189,
+check-theme, plugin-lifecycle, framework-rules check.
