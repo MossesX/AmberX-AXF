@@ -106,6 +106,23 @@ where both copies exist.
   - `init-templates`: stopped in 0.1 s because `/tmp/sweep` on this host still holds another run's folders from
     Dec 26. It is a long sweep (installs and builds four templates), this build changes no template, and it was green
     in CI run 52106180529, so it was not run again here. CI runs it on the PR.
+- **A hole the merge opened, found and closed.** `apps/devconsole/server/host.test.ts` was marked ok in the run
+  above and had printed nothing: it stopped at check 256 of 265 and still ended with exit code 0. Cause: PR #1277's
+  `page-errors.test.mjs` loads the joined script from its text and named only the one file it imported; main's
+  script now also imports `./desktop-widget-rules.mjs`, the load threw, and the test's unfinished promise ended the
+  process quietly. `page-errors.test.mjs` now names every `./<name>.mjs` the script imports. After:
+  `page-errors.test.mjs` 38 checks, `host.test.ts` 265 checks (259 on PR #1277 plus main's six), both printing
+  their last line. No other check in the run printed nothing.
+- Run again after that fix: desktop-tips 166, desktop-widgets 113, desktop-leave 45, asset-map-e2e 9, the new
+  pipeline's `pipeline.test.ts` 122 and `test.py` 198: all pass.
 - `node framework/core/engines/asset-map-rules.test.mjs`: 15 passed with the widgets in a part of their own.
+- Not run: the browser click-throughs (`clickthrough.test.mjs`, `tips.clickthrough.test.ts`,
+  `widgets.clickthrough.test.ts`; none is in CI's list), so the joined page was run for real only on the small
+  stand-in browser of `page-errors.test.mjs`, not in Chromium.
 - Not run: the long sweeps, and nothing on the live consoles. No screen was changed by this step, so nothing went to
   UI Review: the desktop's pictures are in PR #1277's own report (`desktop-in-parts.md`) and the widgets' in theirs.
+
+## For Brett: one thing this turned up
+
+A test file that stops halfway can end with exit code 0 and count as passed (`host.test.ts` did, above). CI reads
+only the exit code. An idea, not built here: the check runner fails a test that ends without its last line.

@@ -35,14 +35,17 @@ const file = (name) => readFileSync(fileURLToPath(new URL(name, import.meta.url)
 /** A file of the page as it is served: the script is its start file with every part in place (amberx-page-parts@1). */
 const text = (name) => (name === 'main.mjs' ? joinParts(file(name), file) : file(name));
 /**
- * The page's script as a module to load: the whole script, as the host serves it, with the one file it imports named
+ * The page's script as a module to load: the whole script, as the host serves it, with the files it imports named
  * in full (the script is loaded from its text here, not from a folder).
  */
 const pageModule = (load) => {
   const whole = text('main.mjs');
   const errors = new URL('./page-errors.mjs', import.meta.url).href;
   if (!whole.includes("from './page-errors.mjs';")) throw new Error('the page\'s script no longer imports ./page-errors.mjs as this test expects');
-  return `data:text/javascript;base64,${Buffer.from(`${whole.replace("from './page-errors.mjs';", `from ${JSON.stringify(errors)};`)}\n// load ${load}\n`).toString('base64')}`;
+  // every file the script imports is beside it (`./<name>.mjs`: the page's error log, the desktop widgets' rules)
+  const named = whole.replace("from './page-errors.mjs';", `from ${JSON.stringify(errors)};`)
+    .replace(/from '(\.\/[\w-]+\.mjs)';/g, (_, rel) => `from ${JSON.stringify(new URL(rel, import.meta.url).href)};`);
+  return `data:text/javascript;base64,${Buffer.from(`${named}\n// load ${load}\n`).toString('base64')}`;
 };
 const tick = () => new Promise((r) => setImmediate(r));
 const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
