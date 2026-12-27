@@ -428,7 +428,11 @@ old_dir = Path(__file__).resolve().parents[3] / "console-web" / "plugins" / "pip
 cut = lambda t, a, b: t[t.index(a):t.index(b, t.index(a))]  # noqa: E731
 A, B = "    # the sandbox gate (deploy/sandbox-gate.mjs): nothing merges", '    if b["status"] == "built":'
 G1, G2 = 'GATE_CONTEXT = "Sandbox approval (Brett)"', "\ndef _mine("
-if old_dir.is_dir():   # read only: the old console's copy waits in the very same words
+old_has_gate = old_dir.is_dir() and A in (old_dir / "__init__.py").read_text() and G1 in (old_dir / "prci.py").read_text()
+if not old_has_gate:   # rule 24: the old console's half of the gate lands in a plan of its own, once Brett lets it past the rule
+    print("  · not compared with the old console's Pipeline v1: it has no gate code yet (rule 24, new console only, keeps "
+          "this build out of apps/console-web); the comparison runs again by itself as soon as it has")
+else:   # read only: the old console's copy waits in the very same words
     check(cut(src_new, A, B) == cut((old_dir / "__init__.py").read_text(), A, B)
           and cut((Path(__file__).resolve().parent / "host" / "prci.py").read_text(), G1, G2) == cut((old_dir / "prci.py").read_text(), G1, G2),
           "both copies answer the same: the old console's Pipeline v1 reads the gate and waits with the very same code")

@@ -56,8 +56,10 @@
  * below: main's copy of this file is the one the workflow runs, so changing it is itself a build he has to approve.
  *
  * While main is not protected (the server's GitHub token may not manage repository rules), GitHub itself stops
- * nobody: both pipelines still wait for his answer (their `land` reads this gate's status and merges nothing without
- * it), but a merge by hand or by another tool would go through. The tick says so ONCE, not every pass: one row
+ * nobody: the new console's pipeline still waits for his answer (its `land` reads this gate's status and merges
+ * nothing without it), but the old console's Pipeline v1 does not read the gate yet and still lands a build on green
+ * tests (its half is kept on branch claude/pv1-p-b8e1af14 until Brett lets it past rule 24), and a merge by hand or
+ * by another tool would go through. The tick says so ONCE, not every pass: one row
  * (`plugins/sandbox`, table `gate`, id `main`) that the Sandbox page shows as one plain line with what he has to do,
  * one notice to his phone through Phone Connect (`phone-connect.tell`, the same key is sent once), and one block in
  * the log. It says so again only when it changes (protected, switched off, not protected again). The moment the
@@ -687,7 +689,7 @@ export function protectLine(p = {}) {
   if (p.on) return 'Main is protected: nothing merges without your approval in the sandbox.';
   if (p.lost?.length) return `Main is not protected yet: its rules were not created, because they would wait for checks that CI does not report (${p.lost.join('; ')}) and no approved build could ever merge. This is fixed in the repo (REQUIRED_CHECKS in deploy/branch-protection.mjs), by a build you approve.`;
   if (p.off) return `Main is not protected: its rules ("${RULESET_NAME}") are there but switched off, so a change could reach main without your approval. Turn them back on, on the server: node deploy/branch-protection.mjs apply --yes`;
-  return `Main is not protected yet: the pipelines wait for your approval, but a merge by hand would still go through. Once, on github.com: ${WHERE[p.token] ?? WHERE.unknown}. Nothing is copied and no new token is made; the gate then protects main by itself within 5 minutes.`;
+  return `Main is not protected yet: the new console's pipeline waits for your approval, but the old console's pipeline still lands on green tests and a merge by hand would still go through. Once, on github.com: ${WHERE[p.token] ?? WHERE.unknown}. Nothing is copied and no new token is made; the gate then protects main by itself within 5 minutes.`;
 }
 
 /** The same, as the lines the installer prints. */

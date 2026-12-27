@@ -238,6 +238,9 @@ build, CI that never starts, stop with nothing left behind.
 Now `land` reads the gate's commit status on the PR's own head: waiting for Brett or approved = parked (no alert,
 nothing merged by the pipeline; the gate merges the commit he approved, and the next pass reports it landed). Denied =
 the build holds the line with his note. With `GATE_MERGE=off` the pipeline merges the approved commit itself.
+Only this pipeline waits for now: the old console's Pipeline v1 does not read the gate yet and still lands a build on
+green tests (rule 24 keeps this build out of `apps/console-web`; its half is kept on branch `claude/pv1-p-b8e1af14`,
+PR #1280, and lands in a plan of its own once Brett lets it past the rule).
 
 ## Three faults of Pipeline v1 that are not copied
 
