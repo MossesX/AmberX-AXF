@@ -233,7 +233,7 @@ const VOICE: Array<[string, string]> = [
   ['preview in light', SKIN_COMMANDS.scheme], ['show it in dark', SKIN_COMMANDS.scheme], ['list the skins', SKIN_COMMANDS.list], ['open the sample dialog', SKIN_COMMANDS.dialog],
   ['close the sample dialog', SKIN_COMMANDS.dialog], ['sample tab settings', SKIN_COMMANDS.tab], ['sample row danger zone', SKIN_COMMANDS.row], ['open the view sample menu', SKIN_COMMANDS.menu],
   ['close the sample menu', SKIN_COMMANDS.menu], ['press the sample button', SKIN_COMMANDS.press], ['use this skin', SKIN_COMMANDS.use], ['use the coral skin', SKIN_COMMANDS.use],
-  ['back to the default skin', SKIN_COMMANDS.reset], ['close the skin preview', SKIN_COMMANDS.close],
+  ['back to the default skin', SKIN_COMMANDS.reset], ['close the skin preview', SKIN_COMMANDS.close], ['wear the dark side', SKIN_COMMANDS.side],
 ];
 check('every command of the preview is reached by what is said', VOICE.every(([text, id]) => shell.match(text)?.command === `amberx.${id}`), VOICE.filter(([text, id]) => shell.match(text)?.command !== `amberx.${id}`).map(([text]) => `"${text}" -> ${shell.match(text)?.command}`).join(', '));
 check('every command of the preview has something said for it here', Object.values(SKIN_COMMANDS).every((id) => VOICE.some(([, c]) => c === id)));

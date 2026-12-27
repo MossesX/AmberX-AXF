@@ -48,7 +48,7 @@ export const SKIN_PREVIEW_FRAME = 'amberx-skin-preview@1';
 /** The shell's commands for the preview (registered as `amberx.<id>`). */
 export const SKIN_COMMANDS = Object.freeze({
   open: 'skins.open', close: 'skins.close', show: 'skins.show', next: 'skins.next', previous: 'skins.previous', scheme: 'skins.scheme',
-  use: 'skins.use', reset: 'skins.reset', list: 'skins.list', dialog: 'skins.dialog', tab: 'skins.tab', row: 'skins.row', menu: 'skins.menu', press: 'skins.press',
+  use: 'skins.use', reset: 'skins.reset', side: 'skins.side', list: 'skins.list', dialog: 'skins.dialog', tab: 'skins.tab', row: 'skins.row', menu: 'skins.menu', press: 'skins.press',
 } as const);
 /** The event told when a skin is picked or the pick is taken away (`amberx.skin.picked`: `{ skin }`, null = the default). */
 export const SKIN_PICKED_EVENT = 'skin.picked';
@@ -685,6 +685,28 @@ export function createSkinPreview(o: {
         ctx.emit(SKIN_PICKED_EVENT, { skin: null, side: 'system' });
         const v = await view();
         return { ...v, said: `The pick is taken away. ${v.inForce.name} is in force.`, pick: logged?.id ?? null };
+      },
+    },
+    {
+      // the side the whole desktop wears, whatever skin is in force: Light or Dark pins it, Device follows the device.
+      // With no skin picked, a side pins the default skin's side (and Device takes that away again)
+      id: SKIN_COMMANDS.side, label: 'Wear the light or dark side, or follow the device', group: 'Skins', address: at('side'),
+      phrases: ['wear the * side', 'use the * side of the skin', 'desktop in * mode'],
+      run: async (args, ctx) => {
+        const side = sideOf(args.side ?? args.scheme ?? args.words);
+        if (!side) throw new ShellError('invalid', `It is one of: ${SKIN_PREVIEW_SCHEMES.map((m) => m.label).join(', ')}.`);
+        const force = await inForce();
+        if (!force.id) throw new ShellError('not_available', 'this host ships no skins: there is no side to pick');
+        const label = SKIN_PREVIEW_SCHEMES.find((m) => m.id === side)!.label;
+        if (force.mode === side && (side !== 'system' || !force.picked || skins.some((s) => s.id === force.id))) return answer(side === 'system' ? 'The desktop follows the device already.' : `The desktop wears the ${side} side already.`);
+        const by = ctx.user()?.name ?? SKIN_PREVIEW_FRAME;
+        // the default skin that was only pinned to a side goes back to being no pick at all
+        const keep = force.picked && (side !== 'system' || skins.some((s) => s.id === force.id));
+        const skinId = keep || side !== 'system' ? force.id : null;
+        await pick(skinId, side, by);
+        const logged = await logPick(skinId, side, by);
+        ctx.emit(SKIN_PICKED_EVENT, { skin: skinId, side });
+        return { ...(await answer(side === 'system' ? `${force.name} follows the device.` : `${force.name}: ${label.toLowerCase()} side.`)), pick: logged?.id ?? null };
       },
     },
     {

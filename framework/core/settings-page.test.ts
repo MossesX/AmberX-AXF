@@ -308,9 +308,10 @@ check('something that is not installed answers not available, in words', !r.ok &
 check('the place is closed until asked for', (await pages.place()).toggle.on === false && !(await pages.place()).screen);
 r = await shell.voice('all settings');
 const place = await pages.place();
-check('"all settings" lists every app and plugin, apps first with their plugins', r.ok && place.toggle.on && same(place.screen!.rows.map((x) => [x.id, x.kind, x.where]), [['notes', 'App', 'An app'], ['helper', 'Plugin', 'Part of Notes'], ['quiet', 'Plugin', 'Part of Notes'], ['chimes', 'Plugin', 'A plugin on its own']]));
-check('each row says what it has', same(place.screen!.rows.map((x) => x.words), ['2 settings, 1 changed', '2 settings, all on their defaults', 'It only answers a ping and has nothing to choose.', '10 settings, all on their defaults']));
-r = await press(place.screen!.rows[3]!.open);
+check('"all settings" lists Desktop settings first, then every app and plugin, apps first with their plugins', r.ok && place.toggle.on && same(place.screen!.rows.map((x) => [x.id, x.kind, x.where]), [['amberx-desktop', 'Desktop', 'This desktop'], ['notes', 'App', 'An app'], ['helper', 'Plugin', 'Part of Notes'], ['quiet', 'Plugin', 'Part of Notes'], ['chimes', 'Plugin', 'A plugin on its own']]));
+check('each row says what it has', same(place.screen!.rows.slice(1).map((x) => x.words), ['2 settings, 1 changed', '2 settings, all on their defaults', 'It only answers a ping and has nothing to choose.', '10 settings, all on their defaults']));
+check('Appearance is first of all, in a box of its own, and names no app or plugin', place.screen!.appearance?.id === 'appearance' && !/notes|helper|quiet|chimes/i.test(JSON.stringify(place.screen!.appearance)));
+r = await press(place.screen!.rows[4]!.open);
 check('a row opens that page and the place closes', r.ok && (r as any).app === 'chimes' && !(await pages.place()).screen && (await pageOf('chimes')).open);
 await shell.voice('all settings');
 r = await shell.voice('close all settings');

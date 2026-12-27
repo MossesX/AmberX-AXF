@@ -19,7 +19,9 @@
  *   search         what is typed filters every section of the page, through every level
  *   differs        each setting says whether it differs from its default and has its own Reset; the page counts
  *                  them and can show only those. Reset settings (the app's) puts all of them back, after a question.
- *   the place      one Settings place lists every app and plugin with the way to its page (`place()`)
+ *   the place      one Settings place lists every app and plugin with the way to its page (`place()`). At its top,
+ *                  whatever the order of the rest: Appearance in a box of its own, then the desktop's own settings
+ *                  page (desktop-settings@1, `desktop-settings.ts`); a search of the place filters all of it
  *
  * Everything is a command of the shell (`amberx.settings.*`), so it works by a tap, by voice, REST and MCP.
  *
@@ -36,6 +38,7 @@ import {
   APP_SETTINGS_OPENED, appSettingsOwner, settingAddress, settingsButtonAddress, settingsPart,
   type AppSettings, type AppSettingsScreen, type SettingsAction, type SettingsItem, type SettingsOption, type SettingsSection,
 } from './amberx-settings';
+import { DESKTOP_SETTINGS_COMMANDS, DESKTOP_SETTINGS_OWNER, createDesktopSettings, matches, type DeskSkins, type DesktopSettingsScreen, type PlaceAppearance } from './desktop-settings';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import type { SettingsLevel } from './engines/settingsui';
 import {
@@ -51,7 +54,7 @@ export const PAGE_DOC = 'settings-page.json';
 /** The shell's commands for settings pages (registered as `amberx.<id>`). */
 export const PAGE_COMMANDS = Object.freeze({
   show: 'settings.show', hide: 'settings.hide', set: 'settings.set', restore: 'settings.restore', find: 'settings.find', changed: 'settings.changed',
-  opens: 'settings.opens', icon: 'settings.icon', file: 'settings.file', all: 'settings.all', allClose: 'settings.all.close',
+  opens: 'settings.opens', icon: 'settings.icon', file: 'settings.file', all: 'settings.all', allClose: 'settings.all.close', allFind: 'settings.all.find',
 } as const);
 /** The event told when a listed setting of an app changes (`amberx.settings.listed.changed`: `{ owner, key }`). */
 export const LISTED_EVENT = 'settings.listed.changed';
@@ -150,7 +153,13 @@ export interface SettingsPlaceRow {
 }
 export interface SettingsPlace {
   toggle: SettingsOption;
-  screen?: { label: string; address: string; hint: string; rows: SettingsPlaceRow[]; close: SettingsAction; empty?: string };
+  screen?: {
+    label: string; address: string; hint: string; rows: SettingsPlaceRow[]; close: SettingsAction; empty?: string;
+    /** first, in a box of its own: the desktop's skin and side (none while a search hides it) */
+    appearance?: PlaceAppearance;
+    /** the search of the place: what is typed hides every row (Appearance and Desktop settings too) that does not have it */
+    search: { text: string; placeholder: string; address: string; find: SettingsAction; clear: SettingsAction; found: number; none?: string };
+  };
 }
 
 export interface SettingsPages extends AppSettings {
@@ -163,6 +172,8 @@ export interface SettingsPages extends AppSettings {
   readonly listed: { changed(appId: string): Promise<boolean>; reset(appId: string): Promise<void> };
   /** the Settings place: its button and, while it shows, every app and plugin with the way to its page (`covered`: something else took the desktop, so it closes) */
   place(at?: { covered?: boolean }): Promise<SettingsPlace>;
+  /** the desktop's own settings page while it is open (desktop-settings@1, drawn in a dialog), else null */
+  desktop(): Promise<DesktopSettingsScreen | null>;
   /** a listed setting's value, for the host's own code (an app's key comes back as it is: never hand it to a screen; a plugin reads its own key through `ctx.settings`) */
   value(ownerId: string, key: string): Promise<SettingValue>;
   /** where an owner's window opens */
@@ -258,7 +269,11 @@ export function itemMatches(item: { label: string; hint?: string; value?: unknow
  * A page as it shows with a search or with only what differs: sections that hold nothing are left out, a setting
  * found shows whatever its level, and the page says how many differ. Pure.
  */
-export function pageView(screen: SettingsPageScreen, find: { text: string; changedOnly: boolean }, win: string): SettingsPageScreen {
+export function pageView(
+  screen: SettingsPageScreen, find: { text: string; changedOnly: boolean }, win: string,
+  /** the commands its search runs (the desktop's page has its own) */
+  cmds: { find: string; changed: string } = { find: PAGE_COMMANDS.find, changed: PAGE_COMMANDS.changed },
+): SettingsPageScreen {
   const text = find.text.trim();
   const filtering = !!text || find.changedOnly;
   let count = 0;
@@ -282,10 +297,10 @@ export function pageView(screen: SettingsPageScreen, find: { text: string; chang
     differs: { count, words: count ? `${plural(count, 'setting')} ${count === 1 ? 'differs' : 'differ'} from ${count === 1 ? 'its default' : 'their defaults'}` : 'Every setting is on its default' },
     search: {
       text, changedOnly: find.changedOnly, placeholder: 'Search settings', address: `${screen.address}/setting:search`, found,
-      find: { id: 'find', label: 'Search settings', command: command(PAGE_COMMANDS.find), args, address: `${screen.address}/setting:search` },
+      find: { id: 'find', label: 'Search settings', command: command(cmds.find), args, address: `${screen.address}/setting:search` },
       ...(none ? { none } : {}),
-      clear: { id: 'find-clear', label: find.changedOnly && !text ? 'Show every setting' : 'Clear the search', command: command(find.changedOnly && !text ? PAGE_COMMANDS.changed : PAGE_COMMANDS.find), args: find.changedOnly && !text ? { ...args, on: false } : { ...args, text: '' }, address: settingsButtonAddress(win, 'find-clear') },
-      only: { id: 'only-changed', label: 'Changed only', hint: find.changedOnly ? 'Show every setting again' : 'Show only the settings that differ from their defaults', on: find.changedOnly, command: command(PAGE_COMMANDS.changed), args: { ...args, on: !find.changedOnly }, address: settingsButtonAddress(win, 'only-changed') },
+      clear: { id: 'find-clear', label: find.changedOnly && !text ? 'Show every setting' : 'Clear the search', command: command(find.changedOnly && !text ? cmds.changed : cmds.find), args: find.changedOnly && !text ? { ...args, on: false } : { ...args, text: '' }, address: `${screen.address}/button:find-clear` },
+      only: { id: 'only-changed', label: 'Changed only', hint: find.changedOnly ? 'Show every setting again' : 'Show only the settings that differ from their defaults', on: find.changedOnly, command: command(cmds.changed), args: { ...args, on: !find.changedOnly }, address: `${screen.address}/button:only-changed` },
     },
   };
 }
@@ -299,6 +314,8 @@ export function createSettingsPages(o: {
   /** everything that has a page, asked every time: an app or plugin installed later has its page at once */
   owners: () => SettingsOwner[];
   store?: ShellStoreSource;
+  /** the shell's skin preview (amberx-skin-preview@1), asked when it is used: what the Appearance box picks from */
+  skins?: () => DeskSkins | null | undefined;
 }): SettingsPages {
   const { shell, settings } = o;
   const { cleanPhrase } = shell.engines.get('console-control-voice');
@@ -311,6 +328,8 @@ export function createSettingsPages(o: {
   /** where each plugin opens, as last read from axHub */
   const opens = new Map<string, OpensIn>();
   let placeOpen = false;
+  /** what is typed in the search of the Settings place */
+  let placeFind = '';
 
   const owners = (): SettingsOwner[] => {
     let list: SettingsOwner[] = [];
@@ -802,18 +821,54 @@ export function createSettingsPages(o: {
         // the place is on the desktop: the desktop shows (whatever else was drawn on it closes), then the place opens
         const r = await shell.run('amberx.desktop', {});
         if (!r.ok) throw new ShellError(r.code, r.message);
+        if (!placeOpen) placeFind = '';
         placeOpen = true;
         return { place: await place() };
       },
     },
     {
+      id: PAGE_COMMANDS.allFind, label: 'Search the list of settings pages', group: 'Settings', address: at('all-find'),
+      phrases: ['search all settings for *', 'find the settings of *', 'clear the search of all settings'],
+      run: async (args) => {
+        if (!placeOpen) {
+          const r = await shell.run('amberx.desktop', {});
+          if (!r.ok) throw new ShellError(r.code, r.message);
+          placeOpen = true;
+        }
+        placeFind = String(args.text ?? args.words ?? '').slice(0, 80);
+        const now = await place();
+        return { text: placeFind, found: now.screen?.search.found ?? 0, place: now };
+      },
+    },
+    {
       id: PAGE_COMMANDS.allClose, label: 'Close the list of settings pages', group: 'Settings', address: at('all-close'),
       phrases: ['close all settings', 'close the settings list', 'close the list of settings'],
-      run: async () => { placeOpen = false; return { place: await place() }; },
+      run: async () => { placeOpen = false; placeFind = ''; return { place: await place() }; },
     },
   ];
   const extended = shell.extend(specs);
   if (!extended.ok) throw new ShellError(extended.code, `the settings pages could not add their commands: ${extended.message}`);
+
+  /* ---------------- the desktop's own page (desktop-settings@1) ---------------- */
+
+  const desk = createDesktopSettings({
+    shell, store: o.store, ...(o.skins ? { skins: o.skins } : {}),
+    // how a window opens, where the desktop has a choice: a plugin on its own with a screen picks its own window, a tab or a dialog
+    opens: async () => {
+      const out = [];
+      for (const ow of owners().filter((x) => isStandalone(x) && hasScreen(x) && opensChoices(x).length > 1)) {
+        out.push({ id: ow.id, label: ow.label, now: await placement(ow), choices: opensChoices(ow), byDefault: opensDefault(ow) });
+      }
+      return out;
+    },
+    openPlace: async () => { const r = await shell.run(command(PAGE_COMMANDS.all), {}); if (!r.ok) throw new ShellError(r.code, r.message); return r; },
+  });
+  const desktopRow = (): SettingsPlaceRow => ({
+    id: DESKTOP_SETTINGS_OWNER, label: 'Desktop settings', icon: 'home', kind: 'Desktop', where: 'This desktop',
+    words: 'Which icons show and their order, what is pinned in the dock, and how windows open',
+    changed: 0,
+    open: { id: `open-${DESKTOP_SETTINGS_OWNER}`, label: 'Open settings', hint: 'Open the desktop settings', command: command(DESKTOP_SETTINGS_COMMANDS.open), args: {}, address: `${PLACE_ADDRESS}/button:open-${DESKTOP_SETTINGS_OWNER}` },
+  });
 
   /* ---------------- the Settings place ---------------- */
 
@@ -826,7 +881,8 @@ export function createSettingsPages(o: {
     };
     if (!placeOpen) return { toggle };
     const all = owners();
-    const rows: SettingsPlaceRow[] = [];
+    // Desktop settings is always the first row, whatever the order of the rest
+    const rows: SettingsPlaceRow[] = [desktopRow()];
     // apps first, each followed by its plugins; then the plugins that stand on their own
     // (an app with no icon on the desktop has no row here either: its plugins' rows stay, each with its own page)
     const noIcon = new Set(shell.apps().filter((a) => a.kind === 'app' && a.desktop === false).map((a) => a.id));
@@ -843,13 +899,26 @@ export function createSettingsPages(o: {
         open: { id: `open-${ow.id}`, label: 'Open settings', hint: `Open the settings of ${ow.label}`, command: command(PAGE_COMMANDS.show), args: { owner: ow.id }, address: `${PLACE_ADDRESS}/button:open-${ow.id}` },
       });
     }
+    // Appearance comes first of all, in a box of its own; a search hides it, and every row, that does not have what is typed
+    const look = await desk.appearance();
+    const text = placeFind.trim();
+    const lookShown = matches({ label: look.label, hint: look.hint, words: 'skin theme light dark device colour color mode look' }, text);
+    const found = rows.filter((r) => matches({ label: r.label, hint: `${r.kind} ${r.where} ${r.words}` }, text));
+    const nothing = text && !found.length && !lookShown;
     return {
       toggle,
       screen: {
-        label: 'Settings', address: PLACE_ADDRESS, hint: 'Every app and plugin has its settings page. Open one here, from the gear in its window, or say "<name> settings".', rows,
+        label: 'Settings', address: PLACE_ADDRESS, hint: 'Appearance for the whole desktop, the desktop\'s own settings, then every app and plugin with its settings page. Open one here, from the gear in its window, or say "<name> settings".', rows: found,
+        ...(lookShown ? { appearance: look } : {}),
         // the way back is the desktop's own command: showing the desktop closes the place (the dock's Desktop does the same)
         close: { id: 'close', label: 'Back to desktop', hint: 'Close the list of settings pages: the desktop and its icons come back.', command: 'amberx.desktop', args: {}, address: `${PLACE_ADDRESS}/button:desktop` },
-        ...(rows.length ? {} : { empty: 'Nothing is installed yet, so there is no settings page. Install an app from the desktop and it is listed here.' }),
+        ...(rows.length > 1 || text ? {} : { empty: 'No app or plugin is installed yet, so the desktop is the only thing with settings. Install an app from the desktop and it is listed here.' }),
+        search: {
+          text, placeholder: 'Search settings', address: `${PLACE_ADDRESS}/setting:search`, found: found.length + (lookShown ? 1 : 0),
+          find: { id: 'find', label: 'Search settings', command: command(PAGE_COMMANDS.allFind), args: {}, address: `${PLACE_ADDRESS}/setting:search` },
+          clear: { id: 'find-clear', label: 'Clear the search', command: command(PAGE_COMMANDS.allFind), args: { text: '' }, address: `${PLACE_ADDRESS}/button:find-clear` },
+          ...(nothing ? { none: `Nothing has "${text}" in its name. Try another word, or clear the search.` } : {}),
+        },
       },
     };
   }
@@ -874,9 +943,9 @@ export function createSettingsPages(o: {
     }),
     // the app's own settings screen was asked for: it shows, not a plugin's page that was in its window
     shell.on(`amberx.${APP_SETTINGS_OPENED}`, (d) => { const app = isObj(d) && typeof d.app === 'string' ? d.app : ''; if (app) showing.delete(app); }),
-    shell.on('signed.out', () => { showing.clear(); finds.clear(); placeOpen = false; }),
+    shell.on('signed.out', () => { showing.clear(); finds.clear(); placeOpen = false; placeFind = ''; desk.reset(); }),
     // the desktop was asked for (the dock's Desktop, "show the desktop", the place's own Back): the place closes
-    shell.on('desktop.shown', (d) => { if ((d as { by?: unknown } | null)?.by === 'amberx.desktop') placeOpen = false; }),
+    shell.on('desktop.shown', (d) => { if ((d as { by?: unknown } | null)?.by === 'amberx.desktop') { placeOpen = false; placeFind = ''; } }),
   ];
 
   return Object.freeze({
@@ -896,6 +965,12 @@ export function createSettingsPages(o: {
     views,
     screen: async (appId: string) => { const s = await settings.screen(appId); return s ? pageOf(appId, s) : null; },
     place,
+    desktop: async () => {
+      const page = await desk.screen();
+      if (!page) return null;
+      const f = desk.find();
+      return pageView(page as unknown as SettingsPageScreen, f, DESKTOP_SETTINGS_OWNER, { find: DESKTOP_SETTINGS_COMMANDS.find, changed: DESKTOP_SETTINGS_COMMANDS.changed }) as unknown as DesktopSettingsScreen;
+    },
     value: async (ownerId: string, key: string) => {
       const ow = ownerOf(ownerId);
       if (!ow) throw new ShellError('not_available', `nothing called "${ownerId}" is installed`);
@@ -913,6 +988,6 @@ export function createSettingsPages(o: {
       } catch (e) { if (unavailable(e)) return null; throw e; }
     },
     idle: async () => { await settings.idle(); await clearing; },
-    dispose: () => { for (const off of offs) off(); settings.dispose(); },
+    dispose: () => { for (const off of offs) off(); desk.dispose(); settings.dispose(); },
   });
 }

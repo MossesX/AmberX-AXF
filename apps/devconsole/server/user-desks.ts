@@ -90,14 +90,18 @@ export function createUserHost(o: {
       });
       const reg = createAppRegistry({ shell, catalog: userApps, loader, starter: () => starterOf(policy.last(), userApps()) });
       apps = reg;
+      let skinsOf: ReturnType<typeof createSkinPreview> | null = null;
       pages = createSettingsPages({
         shell, settings: defaults,
+        // the Appearance box at the top of Settings picks this user's own skin and side
+        skins: () => skinsOf,
         owners: (): SettingsOwner[] => [
           ...reg.apps().map((a): SettingsOwner => ({ id: a.id, label: a.name, ...(a.icon ? { icon: a.icon } : {}), kind: 'app', manifest: a })),
           ...loader.plugins().map((p): SettingsOwner => ({ id: p.id, label: p.label, kind: 'plugin', ...(p.app ? { app: p.app } : {}), manifest: manifestOf(p.folder) ?? {} })),
         ],
       });
       const skins = createSkinPreview({ shell, assets: o.assets });
+      skinsOf = skins;
       const r = await reg.restore();
       if (!r.ok) { pages.dispose(); skins.dispose(); reg.dispose(); loader.dispose(); shell.dispose(); throw new Error(r.message); }
       const ownPages = pages;

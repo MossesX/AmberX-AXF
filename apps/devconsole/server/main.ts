@@ -212,6 +212,8 @@ async function main() {
   const manifestOf = (folder: string) => files.plugins.find((f) => f.folder === folder)?.manifest;
   const settings = createSettingsPages({
     shell, settings: defaults,
+    // the Appearance box at the top of Settings picks the desktop's skin and side (the skin preview is made below)
+    skins: () => skins,
     // asked every time: an app or a plugin installed later has its page at once
     owners: (): SettingsOwner[] => [
       ...apps.apps().map((a): SettingsOwner => ({ id: a.id, label: a.name, ...(a.icon ? { icon: a.icon } : {}), kind: 'app', manifest: a })),

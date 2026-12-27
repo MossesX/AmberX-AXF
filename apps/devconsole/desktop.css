@@ -264,3 +264,11 @@
 .amberx-viewing > .fx-btn { flex: none; }
 .amberx-screen:has(> .amberx-viewing) { padding-block-start: calc(var(--fx-size-button-height) * 2.5); }
 @media (pointer: coarse) { .amberx-viewing .fx-btn { min-height: calc(var(--fx-size-button-height) * 1.7); } }
+
+/* Every settings page on the desktop is a dialog over what is open (desktop-settings@1). Its body scrolls under its
+   head; on a phone it fills the screen, edge to edge. */
+[data-axf-settings-dialog] > .fx-dialog__body { overflow-y: auto; overscroll-behavior: contain; }
+:where([data-fx-narrow]) .fx-backdrop[data-axf-settings-dialog-of] { padding: 0; }
+:where([data-fx-narrow]) .fx-backdrop[data-axf-settings-dialog-of] > .fx-dialog { width: 100%; height: 100%; max-height: none; border-radius: 0; border: 0; }
+/* the Appearance box at the top of Settings: its two controls stand on their own under one heading */
+[data-axf-place-appearance] .fx-select, [data-axf-place-appearance] select { max-width: var(--fx-dialog-w); }

@@ -342,7 +342,17 @@ async function pass(browser, base, token, vp, scheme, seen) {
         `dark: ${JSON.stringify(darkSaid).slice(0, 120)}; shown: ${darkOn || 'none'}; asked: ${askedFirst.needsConfirm === true}; reset: ${JSON.stringify(resetSaid).slice(0, 120)}`);
     } else console.log(`[${tag}] settings by voice left alone: ${app.label} has picks of its own, and a reset would lose them`);
     await shot('5-settings');
-    await wayBack(`${app.label}'s settings`);
+    // every settings page is a dialog over what is open, never the window's own body; on a phone it fills the screen.
+    // Its Back closes it and gives the window back, with the window's own way to the desktop
+    const settingsBox = await page.locator(`[data-axf-settings-dialog="${app.id}"]`).first().boundingBox().catch(() => null);
+    const inWindow = await page.locator(`[data-axf-window] [data-axf-settings="${app.id}"]`).count();
+    check(`[${tag}] ${app.label}'s settings open in a dialog over its window${vp.touch ? ', filling the screen' : ''}`,
+      !!settingsBox && inWindow === 0 && (!vp.touch || (settingsBox.width >= vp.width - 1 && settingsBox.height >= vp.height - 1)), `${JSON.stringify(settingsBox)}; in the window: ${inWindow}`);
+    const dialogBack = page.locator(`[data-axf-settings-dialog="${app.id}"] .fx-dialog__head button`).first();
+    await press(dialogBack).catch(() => {});
+    await page.locator(`[data-axf-settings-dialog="${app.id}"]`).first().waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+    check(`[${tag}] ${app.label}'s settings dialog closes by its own Back`, (await page.locator(`[data-axf-settings-dialog="${app.id}"]`).count()) === 0);
+    await wayBack(`${app.label} after its settings`);
     check(`[${tag}] nothing scrolls sideways`, await noSideScroll());
     const back = settings.locator('button[data-axf-command="amberx.settings.close"]').first();
     if (await back.count()) await press(back);
@@ -480,12 +490,35 @@ async function pass(browser, base, token, vp, scheme, seen) {
     await page.reload({ waitUntil: 'networkidle' });
     const placeRows = (await shell()).settingsPlace?.screen?.rows ?? [];
     const placeDrawn = await page.locator('[data-axf-settings-place] [data-axf-row]').count();
+    // (desktop-settings@1: Appearance in its own box first, then Desktop settings, then every app and plugin as before)
+    const appRows = placeRows.filter((r) => r.id !== 'amberx-desktop');
+    const lookFirst = await page.evaluate(() => {
+      const place = document.querySelector('[data-axf-settings-place]');
+      const look = place?.querySelector('[data-axf-place-appearance]');
+      const firstRow = place?.querySelector('[data-axf-row]');
+      return !!look && !!firstRow && !!(look.compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING) && firstRow.getAttribute('data-axf-row') === 'amberx-desktop'
+        && !!look.querySelector('select') && look.querySelectorAll('[role="radio"]').length === 3;
+    });
+    check(`[${tag}] the list of settings starts with Appearance in its own box (skin, light / dark / follow the device), then Desktop settings`,
+      lookFirst && placeRows[0]?.id === 'amberx-desktop' && placeRows[0]?.open?.command === 'amberx.desktop.settings');
     check(`[${tag}] settings by voice: "all settings" lists every app and plugin with the way to its settings page`,
-      placeOpened.ok && placeRows.length > 0 && placeDrawn === placeRows.length && placeRows.every((r) => r.open?.command === 'amberx.settings.show')
+      placeOpened.ok && appRows.length > 0 && placeDrawn === placeRows.length && appRows.every((r) => r.open?.command === 'amberx.settings.show')
         // an app with no icon has no row of its own here; each of its plugins keeps its row
         && (noIcon ? !placeRows.some((r) => r.id === app.id) && (before.apps ?? []).filter((a) => a.kind === 'plugin' && a.app === app.id).every((a) => placeRows.some((r) => r.id === a.id)) : placeRows.some((r) => r.id === app.id)),
       `${JSON.stringify(placeOpened).slice(0, 160)}; ${placeDrawn} drawn of ${placeRows.length}`);
     check(`[${tag}] nothing scrolls sideways in the list of settings pages`, await noSideScroll());
+    await shot('13-settings-list');
+    // the desktop's own settings page, by voice: a dialog over the list, with Desktop, Dock and Windows, and Back
+    const deskSaid = await say('desktop settings');
+    await page.reload({ waitUntil: 'networkidle' });
+    const deskDialog = page.locator('[data-axf-settings-dialog="amberx-desktop"]');
+    const deskSections = await deskDialog.locator('[data-axf-settings-section]').evaluateAll((n) => n.map((x) => x.getAttribute('aria-label'))).catch(() => []);
+    check(`[${tag}] "desktop settings" opens the desktop's own settings in a dialog: Desktop, Dock, Windows, and no Appearance`,
+      deskSaid.ok && (await deskDialog.count()) === 1 && ['Desktop', 'Dock', 'Windows'].every((x) => deskSections.includes(x)) && !deskSections.includes('Appearance'), `${JSON.stringify(deskSaid).slice(0, 120)}; ${deskSections.join(', ')}`);
+    await shot('13-desktop-settings');
+    await press(deskDialog.locator('.fx-dialog__head button').first()).catch(() => {});
+    await idle();
+    check(`[${tag}] the desktop settings close by their own Back, back to the list`, (await deskDialog.count()) === 0 && (await page.locator('[data-axf-settings-place]').count()) === 1);
     await wayBack('the list of settings pages (opened by voice)');
     const placeShut = await say('show the desktop');
     await page.reload({ waitUntil: 'networkidle' });
