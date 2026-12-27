@@ -2522,6 +2522,13 @@ NF = importlib.util.module_from_spec(_nf)
 _nf.loader.exec_module(NF)
 NF.run(PV, check, TMP)
 
+# two steps that change the same file anyway are caught and nothing is lost (Dec 27 2026): clash.py, kept word for word
+# the same in both copies of the pipeline
+_cl = importlib.util.spec_from_file_location("pipeline_clash", HERE / "clash.py")
+CL = importlib.util.module_from_spec(_cl)
+_cl.loader.exec_module(CL)
+CL.run(PV, check, TMP)
+
 # 7. reports only, never starts by itself, never names Build Studio's folder
 src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py", "fixer.py", "jam.py", "driver.py", "throttle.py"))
 check(not re.search(r"\.load\(|\.change\(|data_store|data-store|axf_data", src), "server code never reads or writes a store (reports only)")

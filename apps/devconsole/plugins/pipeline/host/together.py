@@ -14,7 +14,8 @@ without a word. So:
   - Different files, or changes to one file that git merges cleanly and that still pass the **quick checks** (`check`:
     no merge markers, a `.json` still parses, a `.py` still compiles, a `.js` / `.mjs` / `.cjs` still passes
     `node --check`; a file that was already broken on its own side is not the merge's fault): the merge stays, the
-    step is done, its worktree and branch are removed (its logs are moved to the build's worktree).
+    step is done, its worktree and branch are removed (its logs and its notes file, which git never commits, are
+    moved to the build's worktree first: `carry_notes`).
   - A **real conflict** (git can't merge a file both changed, or the merged file fails a quick check both sides
     passed): the merge is undone, so the step that finished first is kept exactly as it was. The other step's work is
     kept too, as a commit under `refs/pv1-clash/<step id>/<n>` (never dropped, never overwritten); its worktree is put
@@ -154,6 +155,31 @@ def make(bid: str, sid: str) -> Path:
     if out.returncode != 0:
         raise RuntimeError(f"git worktree add (the step's own) failed: {out.stderr.strip()[:200]}")
     return swt
+
+
+def carry_notes(bid: str, sid: str) -> list[str]:
+    """Copy the status and notes files a step wrote in its own worktree (`_claude/builds/notes/…`) into the build's
+    worktree. Git never commits that folder, so a merge does not carry them: without this a step's notes would go
+    with its worktree. A file that is already there with other words keeps both (the step's lines are added)."""
+    swt, bwt, out = step_dir(bid, sid), build_dir(bid), []
+    src = swt / notes.NOTES_DIR
+    if not src.is_dir():
+        return out
+    for f in sorted(x for x in src.rglob("*") if x.is_file()):
+        rel = f.relative_to(swt)
+        to = bwt / rel
+        body = f.read_text(errors="replace")
+        if to.is_file():
+            have = to.read_text(errors="replace")
+            mine = rel.name == f"{sid}.md"   # the step's own file: its latest words stand
+            if have == body or (not mine and body.strip() in have):
+                continue
+            if not mine:
+                body = have.rstrip() + "\n\n" + body
+        to.parent.mkdir(parents=True, exist_ok=True)
+        to.write_text(body)
+        out.append(str(rel))
+    return out
 
 
 def drop(bid: str, sid: str) -> list[str]:
@@ -331,6 +357,7 @@ def bring(item: dict[str, Any], sid: str) -> dict[str, Any]:
     checkpoint(bwt, "Work so far, before a step is brought in")
     base = _head(bwt)
     if _try(bwt, "merge-base", "--is-ancestor", head, base).returncode == 0:   # brought in before (a pass cut off)
+        carry_notes(bid, sid)
         return {"state": "in", "files": [], "both": [], "settled": [], "head": base, "already": True}
     fork = launcher._git(bwt, "merge-base", base, head)[0]
     mine = set(launcher._git(bwt, "diff", "--name-only", fork, head))
@@ -357,6 +384,7 @@ def bring(item: dict[str, Any], sid: str) -> dict[str, Any]:
     if _try(bwt, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0:
         launcher._git(bwt, "commit", "-q", "--no-verify", "-m", f"Bring in step: {title}")
     launcher._git(bwt, "update-ref", in_ref(sid), _head(bwt))
+    carry_notes(bid, sid)
     return {"state": "in", "files": sorted(mine), "both": [f for f in both if not notes.is_notes(f)], "settled": settled, "head": _head(bwt)}
 
 

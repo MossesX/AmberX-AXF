@@ -50,7 +50,8 @@ def scratch(tmp: Path) -> tuple[Path, Path, Path]:
     shutil.rmtree(base, ignore_errors=True)
     seed, bare, data, hd = base / "seed", base / "origin.git", base / "data", base / "headless"
     files = {"src/a.py": "a = 1\n", "src/b.py": "b = 1\n", "src/c.py": "c = 1\n", "src/shared.txt": SHARED,
-             "src/conf.json": '{\n  "a": 1\n}\n', "_claude/THREADS.md": "# Threads\n", "tracker.json": "{}\n"}
+             "src/conf.json": '{\n  "a": 1\n}\n', "_claude/THREADS.md": "# Threads\n", "tracker.json": "{}\n",
+             ".gitignore": "_claude/builds/*\n!_claude/builds/reports/\n"}
     for p, body in files.items():
         (seed / p).parent.mkdir(parents=True, exist_ok=True)
         (seed / p).write_text(body)
@@ -182,8 +183,9 @@ def run(PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
         # two steps the splitter put side by side (their forecasts share no file); both also change src/shared.txt,
         # which neither named, in different places
         s = build("p-clean", [{"id": "s1", "files": ["src/a.py"], "filesFrom": "splitter"}, {"id": "s2", "files": ["src/b.py"], "filesFrom": "splitter"}], [["s1", "s2"]])
-        cmd(n("p-clean", "s1"), "echo 'a = 2' > src/a.py; sed -i 's/^line 2$/line 2 by s1/' src/shared.txt")
-        cmd(n("p-clean", "s2"), "echo 'b = 2' > src/b.py; sed -i 's/^line 19$/line 19 by s2/' src/shared.txt")
+        nd = "_claude/builds/notes/p-clean"   # each step's status and notes file: a folder git never commits
+        cmd(n("p-clean", "s1"), f"echo 'a = 2' > src/a.py; sed -i 's/^line 2$/line 2 by s1/' src/shared.txt; mkdir -p {nd}; echo 'notes of s1' > {nd}/s1.md")
+        cmd(n("p-clean", "s2"), f"echo 'b = 2' > src/b.py; sed -i 's/^line 19$/line 19 by s2/' src/shared.txt; mkdir -p {nd}; echo 'notes of s2' > {nd}/s2.md")
         got = start(s, "s1", "s2")
         ck(all(g.get("state") == "started" for g in got.values()), "side by side: both steps start", got)
         launched(n("p-clean", "s1")); launched(n("p-clean", "s2"))
@@ -206,6 +208,8 @@ def run(PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
            and sh("branch", "--list", "claude/pv1-p-clean-step-*", cwd=seed) == "",
            "clean merge: the steps' own worktrees and branches are gone, the build's worktree is clean")
         ck((wt("p-clean") / f"{n('p-clean', 's1')}.log").exists(), "clean merge: a step's log is kept, in the build's worktree")
+        ck(read("p-clean", f"{nd}/s1.md") == "notes of s1\n" and read("p-clean", f"{nd}/s2.md") == "notes of s2\n",
+           "clean merge: each step's notes file (which git never commits) is carried into the build's worktree, not lost with the step's own")
         ck(T.clashes("s1") == 0 and T.clashes("s2") == 0 and not any("clash" in x for x in s.reports), "clean merge: no clash is counted or logged")
         digest["clean"] = sh_.count(" by ")
 
@@ -287,8 +291,7 @@ def run(PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
            "two conflicts in one round: the build's branch holds all three steps' work, none overwritten", read("p-two", "src/shared.txt"))
         ck(T.clashes("t3") == 2 and T.clashes("t2") == 1 and T.clashes("t1") == 0 and all(J.stage_of(wt("p-two"), x) == "t1" for x in ("t1", "t2", "t3")),
            "two conflicts in one round: clash re-runs are counted per step, and no step used a normal try for one")
-        ck(all("line 5 by t3" in sh("show", f"{T.clash_ref('t3', 1)}:src/shared.txt", cwd=seed) or True for _ in [0])
-           and "line 5 by t1 t3" in sh("show", f"{T.clash_ref('t3', 2)}:src/shared.txt", cwd=seed) and "line 5 by t3" in sh("show", f"{T.clash_ref('t3', 1)}:src/shared.txt", cwd=seed),
+        ck("line 5 by t1 t3" in sh("show", f"{T.clash_ref('t3', 2)}:src/shared.txt", cwd=seed) and "line 5 by t3" in sh("show", f"{T.clash_ref('t3', 1)}:src/shared.txt", cwd=seed),
            "two conflicts in one round: every piece of work that was set aside is kept under its own ref")
 
         # ── 4. a step that fails while another is being run again ────────────────────────────────────────────────────

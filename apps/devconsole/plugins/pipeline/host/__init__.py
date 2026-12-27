@@ -85,6 +85,15 @@ check_ci dispatches android.yml again, at most CI_DISPATCHES times, each recorde
 `redispatched <n>` (so it survives passes and shows in the test log); after that it answers failed with `github:
 ci-none` and the driver holds the line saying Actions may be off or the workflow disabled. A run that starts later is
 read as usual.
+
+**Two steps that change the same file anyway** (Dec 27 2026, host/together.py): the splitter's file list is a
+forecast, so a step sometimes changes a file it did not name. A step that runs side by side with others works in a
+worktree of its own (`run_step`), and `collect` brings each one into the build's branch in the order the runs ended,
+comparing what each really changed. Different files, or one file that merges cleanly and still passes the quick
+checks: it goes on. A real conflict: the step that finished first is kept, the other runs again on top of it with what
+clashed in its brief, counted apart from its tries (`_bring_in`). Nothing is overwritten and nothing dropped: the work
+set aside is kept under a ref. The report says in plain words what clashed, which step ran again and what it cost in
+time, and the files a step changed beyond the splitter's forecast are told with the step (`beyond`).
 """
 from __future__ import annotations
 

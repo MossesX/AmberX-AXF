@@ -60,6 +60,15 @@ check_ci dispatches android.yml again, at most CI_DISPATCHES times, each recorde
 `redispatched <n>` (so it survives passes and shows in the test log); after that it answers failed with `github:
 ci-none` and the driver holds the line saying Actions may be off or the workflow disabled. A run that starts later is
 read as usual.
+
+**Two steps that change the same file anyway** (Dec 27 2026, server/together.py): the splitter's file list is a
+forecast, so a step sometimes changes a file it did not name. A step that runs side by side with others works in a
+worktree of its own (`run_step`), and `collect` brings each one into the build's branch in the order the runs ended,
+comparing what each really changed. Different files, or one file that merges cleanly and still passes the quick
+checks: it goes on. A real conflict: the step that finished first is kept, the other runs again on top of it with what
+clashed in its brief, counted apart from its tries (`_bring_in`). Nothing is overwritten and nothing dropped: the work
+set aside is kept under a ref. The report says in plain words what clashed, which step ran again and what it cost in
+time, and the files a step changed beyond the splitter's forecast are told with the step (`beyond`).
 """
 from __future__ import annotations
 
@@ -76,7 +85,7 @@ import time
 from contextlib import contextmanager
 from typing import Iterator
 
-from . import fixer, jam, launcher, notes, prci, splitter, throttle
+from . import fixer, jam, launcher, notes, prci, splitter, throttle, together
 from .runner import plan_steps
 
 router = APIRouter()
@@ -331,15 +340,17 @@ def finish_step(item_id: str, step_id: str, since: str, ok: bool = True, result:
     if b is None:
         return {"ok": False, "state": "none", "note": f"{item_id or '(no id)'} is not building"}
     group = next((g for g in s.parallel_groups(b["id"]) if step_id in g), [])
-    wt = launcher.data_dir() / "worktrees" / b["id"]
+    wt = together.place(b["id"], step_id)   # its own worktree when it runs side by side, else the build's
     if not wt.is_dir():
         return {"ok": False, "id": b["id"], "state": "none", "note": f"{b['id']} has no worktree yet"}
     try:
         rep = launcher.finish_step(b, step_id, wt, since, ok=ok, result=result, siblings=[x for x in group if x != step_id])
     except (ValueError, RuntimeError) as e:
         return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
-    outside, noted = rep.pop("outside"), rep.pop(launcher.NOTES_TOO, [])
-    out = {"ok": True, "id": b["id"], "report": rep, "outside": outside, "notes": noted, "dryRun": dry_run}
+    outside, noted, beyond = rep.pop("outside"), rep.pop(launcher.NOTES_TOO, []), rep.pop("beyond", [])
+    if beyond and rep["steps"][0]["status"] == "done" and hasattr(s, "forecasts"):
+        rep["steps"][0]["beyond"] = beyond   # kept by a Build Studio that keeps them: the next split of a similar step knows better
+    out = {"ok": True, "id": b["id"], "report": rep, "outside": outside, "notes": noted, "beyond": beyond, "dryRun": dry_run}
     if not dry_run:
         try:
             s.report(rep, by)
@@ -463,8 +474,11 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline-v1") -> d
         return full
     if (busy := _files_busy(s, b["id"], step_id)):
         return busy
+    side = len(next((g for g in s.parallel_groups(b["id"]) if step_id in g), [])) > 1
+    if together.clashes(step_id):   # a step that is to do starts from a first try: an earlier trip's clash re-runs are not this one's
+        together.clear_step(b["id"], step_id)
     try:
-        lp = launcher.launch_plan(b, step_id)
+        lp = launcher.launch_plan(b, step_id, apart=side)   # side by side: a worktree of its own (server/together.py)
     except ValueError as e:
         # bad input (a model the policy refuses, no brief): no run starts and no try is used; the step is failed with
         # the reason, so the next pass reports the build failed (fail_blocked) and the line moves on
@@ -522,13 +536,12 @@ def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
     paused = bool(s.control().get("paused")) if builds else False
     for b in builds:
         wt = launcher.data_dir() / "worktrees" / b["id"]
-        for st in b.get("steps") or []:
-            if st.get("status") != "running" or not wt.is_dir():
-                continue
+        for st in _by_end(b, wt) if wt.is_dir() else []:   # in the order the runs ended: the first to finish is brought in first
             since = launcher.started(wt, st["id"])
             if not since:
                 continue
             lp = launcher.launch_plan(b, st["id"])
+            swt = Path(lp["worktree"])   # where its run works: its own worktree when it runs side by side, else the build's
             stage = jam.stage_of(wt, st["id"])
             name, brief = jam.run_name(lp["name"], stage), jam.brief_file(lp["briefFile"], stage)
             here = {"id": b["id"], "step": st["id"], "name": name, "stage": stage, "try": jam.label(stage)}
@@ -536,7 +549,7 @@ def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
             end = launcher.run_end(name, launched)
             if end is None:
                 on = jam.waits_on(st.get("result") or "", launched)
-                quiet = jam.quiet_s(wt, name, start=launched)
+                quiet = jam.quiet_s(swt, name, start=launched)
                 if on or paused or throttle.ACTIVE or quiet <= jam.HANG_S:  # throttled: a slowed run is never stopped
                     waiting.append({**here, "quietS": int(quiet), "why": st.get("result") or "", **({"throttled": True} if throttle.ACTIVE else {}),
                                     **({"accounts": [on["account"]], "account": on["state"], "kinds": {on["account"]: on.get("kind") or "auth"}} if on else {})})
@@ -545,7 +558,7 @@ def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
                 end = {"exit": jam.HUNG_EXIT, "kind": "hung", "stopped": jam.stop_run(name),
                        "note": f"the run wrote nothing for {int(quiet) // 60} min and was stopped"}
             code = end.get("exit")
-            dl = _login_dead(wt, jam.stage_plan(b, st["id"], stage, since), end, paused) if code and end.get("kind") != "hung" else None
+            dl = _login_dead(swt, jam.stage_plan(b, st["id"], stage, since), end, paused) if code and end.get("kind") != "hung" else None
             if dl:  # a dead login is not a crash: no try is counted, the same stage runs again or waits for an account
                 acc = {"accounts": dl["accounts"], "kinds": dl.get("kinds") or {}, "account": dl.get("kind") or dl["state"]}
                 if dl["state"] == "again":
@@ -571,6 +584,14 @@ def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
                 r = finish_step(b["id"], st["id"], since, ok=code == 0, result="" if code == 0 else end.get("note") or f"the run ended with exit {code} ({end.get('kind') or 'crash'})", dry_run=True, by=by)
                 rep = r.get("report") or {"id": b["id"], "steps": [{"id": st["id"], "status": "failed", "result": r.get("note") or "the step could not be read"}]}
                 sr = rep["steps"][0]
+                if sr["status"] == "done" and swt != wt:
+                    # a step that ran side by side: its work is brought into the build's branch, and what it really
+                    # changed is compared with what is there (server/together.py). A real conflict keeps the step that
+                    # finished first and runs this one again on top of it; nothing is overwritten, nothing dropped
+                    got = _bring_in(s, b, st, since, end, here, rep, paused, by)
+                    if got:
+                        (retried if got[0] == "retried" else finished if got[0] == "finished" else waiting).append(got[1])
+                        continue
                 nxt = jam.next_stage(stage)
                 if sr["status"] == "done" or nxt is None:
                     sr["result"] = ((f"{jam.label(stage)}: " if sr["status"] == "done" or stage == "t1" else
@@ -580,6 +601,8 @@ def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
                         s.report(rep, by)
                     except Exception as e:  # noqa: BLE001 — a refused report is answered, not raised
                         out.update(ok=False, refused=_refusal(e))
+                    if out["ok"] and sr["status"] == "done" and swt != wt:
+                        together.drop(b["id"], st["id"])   # its work is in the build's branch: its own worktree goes
                     finished.append(out)
                     continue
                 why = sr["result"]
@@ -602,6 +625,77 @@ def collect(item_id: str = "", by: str = "pipeline-v1") -> dict[str, Any]:
             retried.append(out)
     return {"ok": True, "finished": finished, "retried": retried, "waiting": waiting,
             "note": f"{len(finished)} finished, {len(retried)} re-run, {len(waiting)} still running" if finished or retried or waiting else "no launched step is running"}
+
+
+def _by_end(b: dict[str, Any], wt: Path) -> list[dict[str, Any]]:
+    """A build's running steps in the order their runs ended (the first to finish is brought in first, and is the one
+    kept in a clash); the ones still going come after them, in the plan's order."""
+    def key(st: dict[str, Any]) -> tuple[int, float]:
+        try:
+            lp = launcher.launch_plan(b, st["id"])
+            stage = jam.stage_of(wt, st["id"]) if wt.is_dir() else jam.STAGES[0]
+            bf = jam.brief_file(lp["briefFile"], stage)
+            end = launcher.run_end(jam.run_name(lp["name"], stage), bf.stat().st_mtime if bf.exists() else 0)
+        except (ValueError, OSError):
+            return (2, 0.0)
+        return (0, launcher._at(end.get("at"))) if end else (1, 0.0)
+    return sorted([st for st in b.get("steps") or [] if st.get("status") == "running"], key=key)
+
+
+def _bring_in(s: Any, b: dict[str, Any], st: dict[str, Any], since: str, end: dict[str, Any], here: dict[str, Any],
+              rep: dict[str, Any], paused: bool, by: str) -> tuple[str, dict[str, Any]] | None:
+    """Bring a finished side-by-side step into the build's branch (together.bring). None = it is in: `rep` (its done
+    report) says what merged and is reported by the caller. Else where its entry goes and the entry: `retried` (a real
+    conflict: the step that finished first is kept, this one runs again on top of it, counted apart from its tries),
+    `finished` (it clashed past the cap: failed, with the reason) or `waiting` (held: git trouble, paused, a launch
+    that failed; the next pass does it again)."""
+    sid, sr = st["id"], rep["steps"][0]
+    try:
+        c = together.bring(b, sid)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return "waiting", {**here, "held": f"its work could not be brought into the build yet, trying again on the next pass: {str(e)[:200]}", "why": sr["result"]}
+    n = together.clashes(sid)
+    if c["state"] == "in":
+        if c.get("both"):
+            sr["result"] += f" (merged cleanly with another step's changes to {', '.join(c['both'][:3])}{' …' if len(c['both']) > 3 else ''}; the quick checks pass)"
+        if c.get("settled"):
+            sr["result"] += f" (status and notes files settled: {', '.join(c['settled'][:3])})"
+        if n:   # it ran again after a clash: the log says what the re-run cost
+            took = together.took_s(b["id"], sid, end)
+            note = together.in_note(b, sid, n, took)
+            sr["result"] += f" ({n} re-run{'' if n == 1 else 's'} after a clash, not counted as a try)"
+            rep["note"] = note[:400]
+            if hasattr(s, "forecasts"):   # a Build Studio that keeps the clash log
+                rep["clash"] = {"step": sid, "state": "in", "again": n, "tookS": int(took), "text": note[:1000]}
+        return None
+    with_ = ", ".join(c.get("with") or []) or "work already in the build"
+    if paused:
+        return "waiting", {**here, "held": "paused", "why": f"it clashes with {with_} in {', '.join(c['files'][:3])}; it runs again once the pipeline is resumed"}
+    cost = together.took_s(b["id"], sid, end)
+    try:
+        run = together.again(b, sid, c, since)
+    except (RuntimeError, OSError, ValueError) as e:
+        if not getattr(e, "limit", False):
+            return "waiting", {**here, "held": f"the re-run after a clash could not start, trying again on the next pass: {str(e)[:200]}", "why": sr["result"]}
+        note = (f"failed: {e} (the last one with {with_} in {', '.join(c['files'][:5])}). Nothing was overwritten: the build's branch holds the other "
+                f"steps' work untouched, and this step's last work is kept at commit {c['kept'][:10]}")
+        out = {**here, "status": "failed", "ok": True, "clash": n, "files": c["files"], "note": note}
+        try:
+            s.report({"id": b["id"], "note": note[:400], "steps": [{"id": sid, "status": "failed", "result": note[:500]}],
+                      **({"clash": {"step": sid, "state": "failed", "again": n, "files": c["files"], "with": c.get("with") or [], "text": note[:1000]}} if hasattr(s, "forecasts") else {})}, by)
+        except Exception as e2:  # noqa: BLE001
+            out.update(ok=False, refused=_refusal(e2))
+        return "finished", out
+    note = together.clash_note(b, sid, c, run["n"], cost)
+    out = {**here, "clash": run["n"], "files": c["files"], "with": c.get("with") or [], "kept": c["kept"], "name": run["name"],
+           "try": f"re-run {run['n']} after a clash", "why": note, "note": note, "costS": int(cost)}
+    try:
+        s.report({"id": b["id"], "note": note[:400], "steps": [{"id": sid, "status": "running", "result": note[:500]}],
+                  **({"clash": {"step": sid, "state": "again", "again": run["n"], "kind": c["kind"], "files": c["files"], "with": c.get("with") or [],
+                                "kept": c["kept"], "costS": int(cost), "text": note[:1000]}} if hasattr(s, "forecasts") else {})}, by)
+    except Exception as e:  # noqa: BLE001
+        out.update(refused=_refusal(e))
+    return "retried", out
 
 
 def fail_blocked(item_id: str, by: str = "pipeline-v1") -> dict[str, Any]:
@@ -1055,7 +1149,7 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> d
     except Exception as e:  # noqa: BLE001 — refused report: the merge happened, the answer says so
         out.update(ok=False, refused=_refusal(e))
     try:
-        out["removed"] = launcher.cleanup(b["id"]) + prci.delete_branches(b, launcher.root())
+        out["removed"] = launcher.cleanup(b["id"]) + prci.delete_branches(b, launcher.root()) + together.clear_build(b)
     except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as e:
         out["removed"] = [f"clean-up failed: {str(e)[:200]}"]
     return out
@@ -1084,8 +1178,8 @@ def run_names(b: dict[str, Any]) -> list[str]:
     bid = b["id"]
     names = []
     for st in b.get("steps") or []:
-        base = f"pv1-{bid}-{st.get('id')}"[:launcher.NAME_MAX]
-        names += [jam.run_name(base, stage) for stage in jam.STAGES]
+        for base in together.names(bid, str(st.get("id"))):   # its first run and its runs after a clash
+            names += [jam.run_name(base, stage) for stage in jam.STAGES]
     names += [f"pv1-{bid}-{fixer.fix_step(n)}"[:launcher.NAME_MAX] for n in range(1, FIX_NAMES + 1)]
     return names
 
@@ -1127,7 +1221,7 @@ def stop(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> d
         return {"ok": False, "id": b["id"], "state": "failed", **_gh(e), "stoppedRuns": stopped, "closed": closed,
                 "note": f"stopping: {str(e)[:300]}; nothing reported, the next pass tries again"}
     try:
-        removed += launcher.cleanup(b["id"]) + launcher.remove_briefs(b["id"])
+        removed += launcher.cleanup(b["id"]) + launcher.remove_briefs(b["id"]) + together.clear_build(b)
         left = launcher.leftovers(b["id"]) + [f"session {x}" for x in jam.stop_runs(names)]
         left += [f"branch {x} on origin" for x in prci.remote_branches(b, r)]
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
