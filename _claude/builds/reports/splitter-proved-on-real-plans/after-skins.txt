@@ -1,0 +1,36 @@
+Skins: the whole desktop changes, a Skin Manager and fifteen new skins (p-ccf05508): 4 steps in 3 rounds, up to 2 side by side
+  round 1: step 1
+  round 2: step 2, 3 side by side
+  round 3: step 4
+  step 1 (round 1): A skin changes the whole desktop and every app on it: icons, title bars, window buttons, d
+      files (40): apps/devconsole/desktop.css, apps/devconsole/desk/windows.css, apps/devconsole/desk/dock.css, apps/devconsole/desk/icons.css, apps/devconsole/desk/menu.css, apps/devconsole/desk/phone.css, apps/devconsole/desk/tips.css, apps/devconsole/desk/wallpaper.css, apps/devconsole/desk/wallpaper.mjs, apps/devconsole/desk/look.mjs, apps/devconsole/desk/windows.mjs, apps/devconsole/desk/icons.mjs, apps/devconsole/desk/shell.mjs, framework/core/desktop-look.ts, framework/core/desktop-look.test.ts, framework/core/amberx-look.ts, framework/core/engines/skin.ts, framework/core/engines/skin-assets.mjs, framework/core/engines/skin-rules.mjs, framework/core/engines/skin-rules.d.mts, framework/core/engines/skin-coverage.mjs, framework/core/engines/skin-coverage.d.mts, framework/core/engines/skin-switch.mjs, framework/core/engines/skin-switch.d.mts, framework/core/engines/skin-layout.test.mjs, framework/core/engines/token-registry.mjs, framework/core/engines/token-registry.d.mts, framework/spec/check-skin-coverage.mjs, framework/assets/settings/default-skin.json, framework/assets/action-button/win-close.json, framework/assets/action-button/win-maximize.json, framework/assets/action-button/win-minimize.json, framework/assets/skin/amberx-house.json, framework/assets/skin/amberx-starter.json, framework/assets/skin/arctic.json, framework/assets/skin/atelier.json, framework/assets/skin/clinic.json, framework/assets/skin/control-room.json, framework/assets/skin/coral.json, framework/assets/skin/daybreak.json
+      Starts at once
+  step 2 (round 2): The Skin Manager, a desktop plugin: see every skin, try it on, use it
+      files (14): framework/core/amberx-skins.ts, apps/devconsole/plugins/skins/plugin.json, apps/devconsole/plugins/skins/index.ts, apps/devconsole/plugins/skins/screen.ts, apps/devconsole/plugins/skins/skins.test.ts, apps/devconsole/plugins/skins/README.md, framework/core/amberx-skins.test.ts, framework/core/engines/page.ts, framework/core/engines/page.test.ts, apps/devconsole/desk/page.mjs, apps/devconsole/desk/skins.mjs, apps/devconsole/desk/dock.mjs, apps/devconsole/desk/skin-cards.css, apps/devconsole/index.html
+      Waits for step 1: it needs that step's work
+  step 3 (round 2): Fifteen new skins: ten professional, five funny, every one driven by tokens
+      files (22): apps/devconsole/desktop.css, framework/assets/skin/graphite.json, framework/assets/skin/boardroom.json, framework/assets/skin/steel.json, framework/assets/skin/glass.json, framework/assets/skin/paper.json, framework/assets/skin/trading-floor.json, framework/assets/skin/stone-brass.json, framework/assets/skin/flat-bold.json, framework/assets/skin/oled-black.json, framework/assets/skin/workstation.json, framework/assets/skin/comic.json, framework/assets/skin/crayon.json, framework/assets/skin/nineties.json, framework/assets/skin/eight-bit.json, framework/assets/skin/diner.json, framework/core/engines/skin-assets.mjs, framework/core/engines/skin-layout.test.mjs, framework/spec/check-skin-coverage.mjs, framework/spec/check-theme-contrast.mjs, apps/devconsole/assets/skin-fonts.css, apps/devconsole/assets/README.md
+      Waits for step 1: both change apps/devconsole/desktop.css and 3 more
+  step 4 (round 3): Prove the skins on a phone and a computer, and leave nothing half done
+      files (7): deploy/dryrun/devconsole.sh, framework/cli/framework-rules.mjs, apps/devconsole/clickthrough.test.mjs, deploy/devconsole-desktop.drill.ts, apps/devconsole/plugins/skins/skins.test.ts, framework/core/amberx-skins.test.ts, framework/core/engines/skin-layout.test.mjs
+      Waits for step 3: both change framework/core/engines/skin-layout.test.mjs
+  model pass: named files and dependencies
+
+Split log:
+model pass: named files and dependencies
+model pass: the file list was cut to 1500 of 3316 files in the places it looks (small places whole, then the likeliest by the steps' words)
+round 1: step 1
+round 2: step 2, 3 side by side
+round 3: step 4
+step 1 (round 1): apps/devconsole/desktop.css, apps/devconsole/desk/windows.css, apps/devconsole/desk/dock.css, apps/devconsole/desk/icons.css +36 [its text and the model pass]; starts at once
+step 1: the plan's folders are where it looks and works, not files it shares: framework/, apps/devconsole/, apps/console-droid/, .github/ +1
+step 1: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 2 (round 2): framework/core/amberx-skins.ts, skins/plugin.json, skins/index.ts, skins/screen.ts +10 [its text and the model pass]; waits for step 1's work (Adds the Skin Manager desktop plugin, the skin card page block and try-on/Keep/Use in place of the dock preview; draws its live pictures from and applies the skin part tokens s1 makes.)
+step 2: the plan's folders are where it looks and works, not files it shares: framework/, apps/devconsole/, .github/, _claude/
+step 2: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 3 (round 2): apps/devconsole/desktop.css, framework/assets/skin/graphite.json, framework/assets/skin/boardroom.json, framework/assets/skin/steel.json +18 [its text and the model pass]; waits for step 1's work (Adds fifteen new token-driven skins with bundled free fonts and wallpapers; built on the skin parts and tokens s1 makes.); after step 1: both change apps/devconsole/desktop.css, framework/core/engines/skin-assets.mjs …
+step 3: the plan's folders are where it looks and works, not files it shares: framework/, apps/devconsole/, .github/, _claude/
+step 3: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 4 (round 3): deploy/dryrun/devconsole.sh, framework/cli/framework-rules.mjs, apps/devconsole/clickthrough.test.mjs, deploy/devconsole-desktop.drill.ts +3 [its text and the model pass]; waits for step 1, 2, 3's work (Proves all twenty-five skins on phone and computer, makes the contact sheet and runs the CI checks; needs the skin parts from s1, the Skin Manager from s2 and the new skins from s3.); after step 2: both change apps/devconsole/plugins/skins/skins.test.ts, framework/core/amberx-skins.test.ts
+step 4: the plan's folders are where it looks and works, not files it shares: framework/, apps/devconsole/, apps/console-droid/, deploy/ +2
+step 4: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json

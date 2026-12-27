@@ -1,0 +1,57 @@
+The desktop, tightened up: Desktop settings, hold menus, windows, wallpaper, triple tap and tips (p-912962bd): 9 steps in 9 rounds, one at a time
+  round 1: step 1
+  round 2: step 2
+  round 3: step 3
+  round 4: step 4
+  round 5: step 5
+  round 6: step 6
+  round 7: step 7
+  round 8: step 8
+  round 9: step 9
+  step 1 (round 1): No Dev Console icon on the desktop: its plugins each have their own
+      files (8): apps/devconsole/, framework/, deploy/, .github/, _claude/, changes/, sessions/, tracker.json
+      Starts at once
+  step 2 (round 2): The desktop's Settings list: Appearance in its own box at the top, then Desktop settings, 
+      files (6): apps/devconsole/, framework/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 3 (round 3): The desktop gets a context menu: right-click or hold on an empty spot
+      files (6): apps/devconsole/, framework/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 4 (round 4): Hold down on the bottom bar to set it up: icons, size, behavior, animations
+      files (6): apps/devconsole/, framework/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 5 (round 5): Windows and icons: close and minimize in the corner, sizes you can change, wallpaper, hold
+      files (6): apps/devconsole/, framework/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 6 (round 6): On the desktop, no app or plugin shows an Appearance section: the look is set only in the 
+      files (7): framework/, apps/devconsole/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 7 (round 7): Triple tap an empty spot to leave the desktop, with Back as the other way
+      files (7): apps/devconsole/, apps/console-droid/, framework/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 8 (round 8): Tips when the desktop opens, with a switch in everybody's settings
+      files (6): apps/devconsole/, framework/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 9 (round 9): Prove it on a phone and a computer
+      files (9): apps/devconsole/, apps/console-droid/, framework/, deploy/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+
+Split log:
+round 1: step 1
+round 2: step 2
+round 3: step 3
+round 4: step 4
+round 5: step 5
+round 6: step 6
+round 7: step 7
+round 8: step 8
+round 9: step 9
+step 1 (round 1): apps/devconsole/, framework/, deploy/, .github/ +4 [the plan's list]; starts at once
+step 2 (round 2): apps/devconsole/, framework/, _claude/, changes/ +2 [the plan's list]; waits for step 1's work; after step 1: both change _claude/, apps/devconsole/ …
+step 3 (round 3): apps/devconsole/, framework/, _claude/, changes/ +2 [the plan's list]; waits for step 2's work; after step 2: both change _claude/, apps/devconsole/ …
+step 4 (round 4): apps/devconsole/, framework/, _claude/, changes/ +2 [the plan's list]; waits for step 3's work; after step 3: both change _claude/, apps/devconsole/ …
+step 5 (round 5): apps/devconsole/, framework/, _claude/, changes/ +2 [the plan's list]; waits for step 4's work; after step 4: both change _claude/, apps/devconsole/ …
+step 6 (round 6): framework/, apps/devconsole/, .github/, _claude/ +3 [the plan's list]; waits for step 5's work; after step 5: both change _claude/, apps/devconsole/ …
+step 7 (round 7): apps/devconsole/, apps/console-droid/, framework/, _claude/ +3 [the plan's list]; waits for step 6's work; after step 6: both change _claude/, apps/devconsole/ …
+step 8 (round 8): apps/devconsole/, framework/, _claude/, changes/ +2 [the plan's list]; waits for step 7's work; after step 7: both change _claude/, apps/devconsole/ …
+step 9 (round 9): apps/devconsole/, apps/console-droid/, framework/, deploy/ +5 [the plan's list]; waits for step 8's work; after step 8: both change _claude/, apps/devconsole/ …

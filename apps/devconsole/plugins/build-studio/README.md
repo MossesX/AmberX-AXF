@@ -16,6 +16,7 @@ and menus), by voice from the phone, by REST (`POST /api/shell/run`) and by MCP.
 | The screen: a page@1 document (the nav bar with drop-downs, every section, the slot badges, the dialogs) and its own commands | `screen.ts` |
 | The Fix Library | `fixes.ts` |
 | What steps changed beyond their forecast, for the next split of a similar step | `forecast.ts` |
+| What a waiting step waits for, in one plain line on its row and by voice ("Waits for step 2: both change apps/devconsole/desk/dock.mjs"; that step's work; a step that lists no files and runs alone) | `waitLines` in `model.ts`, drawn in `screen.ts` |
 | Where it is kept: rows in Postgres on axHub, one write whole or not at all | `store.ts`, `rows.ts` |
 | Who drives the builds: the old Build Studio or this one, never both | `driver.ts` |
 | Reading the old Build Studio's plans, queue, history, archive, test runs, undo list and fix library into this one | `importer.ts`, `relay.ts` (the carrier, run outside the plugin), `deploy/build-studio-copy.mjs` (backup, copy, compare, timer) |

@@ -81,9 +81,44 @@ that wrote a whole file replaced another step's work without a word. Now (`host/
 Not checked by the quick checks: TypeScript and anything that needs a build or a test run. Two changes that merge
 cleanly and are each valid but wrong together are left to CI, as before.
 
+A made-up build in the test lane is part of `test.py` (section 9b): four steps, three on different files and one
+that changes another step's file without saying so. The four run at once, each in a worktree of its own; the clash is
+caught, the step that finished first is kept and the other runs again on top of it; all four steps' work is in one
+pull request; main is the commit it was, and no merge is asked.
+
 Tests: `clash.py` (the same file in both copies: a clean merge in one file, a real conflict, two conflicts in one
 round, a step that fails while another is being run again, the cap, the notes files, paused, a re-run that can't
 start, nothing left behind) and, in `test.py`, a real clash end to end with the real Build Studio.
+
+## The splitter's forecast, proved on real plans
+
+Each step's files are a forecast made before the build starts (`host/splitter.py`; the same code in Pipeline v1).
+On Dec 27 2026 it was run on copies of three real plans, and what that found was fixed:
+
+- **The model pass is asked for every step whose files the splitter itself has to say** (it lists none, or folders).
+  A step whose words named any file used to skip the pass: the words named one or two files for steps that changed
+  twenty. The words' files are kept and the model's are added. Files a person listed one by one, or worked out
+  before the build was taken, need no pass.
+- **The model is shown code, not pictures.** Its file list holds no pictures, archives, lock files or builds'
+  reports, the small places a plan works in go in whole, and a big one (`framework/`) is cut to the files likeliest
+  by the steps' words: 1,500 files in all. (Before, most of the 600 files shown for the skins plan were old
+  screenshots.)
+- **A file in a folder the build itself makes is kept** (a new plugin: `apps/devconsole/plugins/deals/model.ts`), so
+  the steps of a new app have files to compare. A path outside the repo's own folders is still dropped.
+- **"Prove it …" waits for every step before it**, with or without the model pass.
+
+A forecast is still a guess. On the desktop build it named 40 of the 172 files the steps really changed; the real
+cover is the merge when the steps come in (above). `dry_split.py` shows what a split would do, on a copy of a plan,
+without changing or starting anything:
+
+```bash
+python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json                 # a copy: what build-studio.plan answers
+python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json --model off     # the words alone, no model pass
+python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json --answers dir   # keep the model's answer and use it again
+```
+
+It prints the rounds, each step's files and, for every waiting step, Build Studio's own line on what it waits for.
+Report: `_claude/builds/reports/splitter-proved-on-real-plans.md`.
 
 ## It stays off until the switch, and there are never two
 

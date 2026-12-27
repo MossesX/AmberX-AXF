@@ -22,7 +22,7 @@ Typed shapes: `pipeline.ts`. Statuses and who may move them: `contract.ts`. The 
 | Command | What it answers |
 | --- | --- |
 | `pipeline.next` `{ limit?, lane?, rules?, queued? }` | the queued builds that may start now, in the order to take them: emergency sends first, then queue order. Nothing while paused, at most builds at once minus what is running. `queued: true` adds `queued`: every queued build of the lane (up to 20) with its steps, so the pipeline works out their real files before one is taken (a folder in a plan's list is a scope, not a file) and the hold between builds compares real files |
-| `pipeline.running` `{ lane?, rules? }` | the builds already in the pipeline (`splitting` … `landing`), each with its steps, their `status` and `result`, its `groups`, plus the brake and the steps asked to stop |
+| `pipeline.running` `{ lane?, rules? }` | the builds already in the pipeline (`splitting` … `landing`; a test build that is over, at `built` unless it was sent to land, is not listed: it is no longer the pipeline's to move), each with its steps, their `status` and `result`, its `groups`, plus the brake and the steps asked to stop |
 | `pipeline.groups` `{ id }` | the build's steps split into groups that run side by side |
 | `pipeline.slots` `{ id? }` | the step slots: total, used, free, what is in each; with `id`, what that build may take (`freeFor`, `ahead`, `reserved`) |
 | `pipeline.waits` `{ id, steps?, files? }` | the steps that may not start now because a run on the same files is going or due first |
