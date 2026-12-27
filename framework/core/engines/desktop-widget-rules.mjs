@@ -14,7 +14,13 @@
  *                    a press where it helps) and `buttons` (each runs a command)
  *   read             the command that answers what it shows now, in the same shape (`{ widget: { text, number, … } }`).
  *                    It is given the person's settings of the widget and its size. What `shows` says is drawn until it
- *                    answers, and in its place when it has no `read`
+ *                    answers, and in its place when it has no `read`. Only a read can also answer what makes a widget
+ *                    a small card that is paged and put away (the tips are the first; The Brief's cards are next):
+ *                    `icon` (the glyph beside its words), `pages` (which of how many this is, with the commands that
+ *                    go to the next and the one before: drawn as two presses, and swiped), `close` (the command its X
+ *                    runs), `menu` (up to four more lines in its menu), `snug` (its box ends where what it shows ends,
+ *                    and on a narrow screen it never takes the whole width while it has a narrower size) and `away`
+ *                    (it has nothing to show now and is not drawn; it stays on in the Widgets list)
  *   sizes            the sizes it can be, in cells of the desktop's grid (`WIDGET_SIZES`); the first is the one it starts at
  *   settings         its own settings, each a switch or a choice with a plain name and a default
  *   for              who it is for: everybody (as it starts) or the owner
@@ -64,7 +70,7 @@ export const WIDGET_ANCHOR_LABEL = Object.freeze({ 'top-left': 'Top left', 'top-
 export const WIDGET_FORMS = Object.freeze(['narrow', 'wide']);
 /** A grid with fewer columns than this is a narrow screen. */
 export const WIDGET_NARROW_BELOW = 6;
-export const WIDGET_LIMITS = Object.freeze({ name: 40, text: 240, label: 80, value: 40, rows: 24, buttons: 4, settings: 8, options: 8, refresh: Object.freeze([5, 86400]), widgets: 24 });
+export const WIDGET_LIMITS = Object.freeze({ name: 40, text: 240, label: 80, value: 40, rows: 24, buttons: 4, menu: 4, pages: 999, settings: 8, options: 8, refresh: Object.freeze([5, 86400]), widgets: 24 });
 export const WIDGET_ID_RE = /^[a-z][a-z0-9-]{0,39}$/;
 const KEY_RE = /^[a-z][a-zA-Z0-9]{0,29}$/;
 const COMMAND_RE = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+$/;
@@ -72,6 +78,7 @@ const COMMAND_RE = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+$/;
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const isWords = (v) => typeof v === 'string' && !!v.trim();
 const words = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+const whole = (v, min, max) => Math.max(min, Math.min(max, Math.round(Number.isFinite(Number(v)) ? Number(v) : min)));
 const plain = (v) => { try { return isObj(v) ? JSON.parse(JSON.stringify(v)) : {}; } catch { return {}; } };
 
 /** The form of a grid: narrow or wide. */
@@ -116,13 +123,37 @@ export function widgetContent(raw) {
     }
     if (buttons.length) out.buttons = buttons;
   }
-  return Object.keys(out).length ? out : null;
+  // a card: the glyph beside its words, its pages, its X, more lines in its menu, and a box that hugs what it shows
+  if (out.text && typeof r.icon === 'string' && WIDGET_ICONS.includes(r.icon)) out.icon = r.icon;
+  if (isObj(r.pages)) {
+    const of = whole(r.pages.of, 1, WIDGET_LIMITS.pages);
+    const next = press(r.pages.next); const previous = press(r.pages.previous);
+    if (next || previous) out.pages = { at: whole(r.pages.at, 1, of), of, ...(next ? { next } : {}), ...(previous ? { previous } : {}) };
+  }
+  const shut = press(r.close);
+  if (shut) out.close = { ...shut, label: isWords(r.close.label) ? words(r.close.label, WIDGET_LIMITS.value) : 'Close' };
+  if (Array.isArray(r.menu)) {
+    const menu = [];
+    for (const x of r.menu) {
+      const p = press(x);
+      if (!p || !isWords(x.label) || menu.length >= WIDGET_LIMITS.menu) continue;
+      menu.push({ id: typeof x.id === 'string' && WIDGET_ID_RE.test(x.id) ? x.id : `item-${menu.length + 1}`, label: words(x.label, WIDGET_LIMITS.value), ...(isWords(x.hint) ? { hint: words(x.hint, WIDGET_LIMITS.text) } : {}), ...p });
+    }
+    if (menu.length) out.menu = menu;
+  }
+  if (!Object.keys(out).length) return null;
+  if (r.snug === true) out.snug = true;
+  return out;
 }
 
-/** Every command what a widget shows would run (its rows' and its buttons'). */
+/** Whether what a read answered says the widget has nothing to show now and is not to be drawn (`away`). Pure. */
+export const widgetAway = (raw) => isObj(raw) && raw.away === true;
+
+/** Every command what a widget shows would run (its rows', its buttons', its pages', its X's and its menu's). */
 export function contentCommands(content) {
   const c = isObj(content) ? content : {};
-  return [...(Array.isArray(c.rows) ? c.rows : []), ...(Array.isArray(c.buttons) ? c.buttons : [])].map((x) => (isObj(x) && typeof x.command === 'string' ? x.command : '')).filter(Boolean);
+  return [...(Array.isArray(c.rows) ? c.rows : []), ...(Array.isArray(c.buttons) ? c.buttons : []), ...(Array.isArray(c.menu) ? c.menu : []), ...(isObj(c.pages) ? [c.pages.next, c.pages.previous] : []), c.close]
+    .map((x) => (isObj(x) && typeof x.command === 'string' ? x.command : '')).filter(Boolean);
 }
 
 /* ================================================================== one widget */
@@ -322,8 +353,6 @@ export function manifestWidgetProblems(owner, manifest, commands) {
 
 /* ================================================================== where they sit */
 
-const whole = (v, min, max) => Math.max(min, Math.min(max, Math.round(Number.isFinite(Number(v)) ? Number(v) : min)));
-
 /** A grid as a port reports it: how many cells across and down the desktop has above the dock (at least 1 by 1). */
 export function normalizeGrid(raw) {
   const r = isObj(raw) ? raw : {};
@@ -344,12 +373,16 @@ export function normalizePlace(raw) {
 
 /**
  * The size a widget is drawn at on a grid: the one asked when it fits, else the biggest of its sizes that does, else
- * its smallest cut to the grid. Answers `{ size, w, h }` in cells. Pure.
+ * its smallest cut to the grid. A `snug` one (a small card) never takes the whole width of a narrow screen while it
+ * has a size that does not. Answers `{ size, w, h }` in cells. Pure.
  */
-export function fitSize(sizes, asked, grid) {
+export function fitSize(sizes, asked, grid, snug = false) {
   const g = normalizeGrid(grid);
   const mine = sizesOf(sizes);
-  const list = mine.length ? mine : ['small'];
+  const all = mine.length ? mine : ['small'];
+  // a snug one on a narrow screen: only its sizes that leave a column free, while it has one
+  const slim = snug && widgetForm(g.cols) === 'narrow' ? all.filter((s) => WIDGET_SIZES[s].w < g.cols) : [];
+  const list = slim.length ? slim : all;
   const fits = (s) => WIDGET_SIZES[s].w <= g.cols && WIDGET_SIZES[s].h <= g.rows;
   const want = list.includes(asked) ? asked : list[0];
   const area = (s) => WIDGET_SIZES[s].w * WIDGET_SIZES[s].h;
@@ -360,7 +393,7 @@ export function fitSize(sizes, asked, grid) {
 const overlaps = (a, b) => a.col < b.col + b.w && b.col < a.col + a.w && a.row < b.row + b.h && b.row < a.row + a.h;
 
 /**
- * Where every widget sits on one screen. `items` = `[{ id, sizes, size, place?, rank? }]` in the order they were put on
+ * Where every widget sits on one screen. `items` = `[{ id, sizes, size, place?, rank?, snug? }]` in the order they were put on
  * (`rank`: the later a widget was placed by hand, the higher);
  * `grid` = the cells the desktop has above the dock; `taken` = cells something else has (the icons), which a widget
  * nobody placed keeps clear of. Rules, the same on every port:
@@ -391,7 +424,7 @@ export function layoutWidgets(items, grid, taken = []) {
   const rank = (it) => (typeof it.rank === 'number' && Number.isFinite(it.rank) ? it.rank : 0);
   const order = [...list.filter((it) => normalizePlace(it.place)).map((it, i) => ({ it, i })).sort((a, b) => rank(b.it) - rank(a.it) || a.i - b.i).map((x) => x.it), ...list.filter((it) => !normalizePlace(it.place))];
   for (const it of order) {
-    const { size, w, h } = fitSize(it.sizes, it.size, g);
+    const { size, w, h } = fitSize(it.sizes, it.size, g, it.snug === true);
     const p = normalizePlace(it.place);
     let want;
     if (p && p.anchor) {

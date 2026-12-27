@@ -46,8 +46,8 @@
  *      slot in a grid, the tapped row open and flashing, and it closes by its own button; Testing has the Fix
  *      Library; Settings has the way to the plugin's settings page; builds at once is not on the main screen.
  *      Looking only: nothing saved is changed
- *  17. tips by voice (desktop-tips@1): "show me the tips" opens the tips dialog (at most five lines), and its own
- *      Got it closes it. The run never gets tips by itself (a browser driven by a test is not somebody opening their
+ *  17. tips by voice (desktop-tips@1): "show me the tips" puts the tips card on the desktop (a small widget, one tip
+ *      at a time, no dialog and no backdrop), and its own X puts it away. The run never gets tips by itself (a browser driven by a test is not somebody opening their
  *      desktop), and the switch is left as it was
  *   and throughout: no sideways scroll, no page error, no failed request, and no screen without a way back. Every
  *   screen the run stands on (an app's window, its nav, its settings, edit mode, the selection matrix, the skin
@@ -528,20 +528,20 @@ async function pass(browser, base, token, vp, scheme, seen) {
     check(`[${tag}] settings by voice: "show the desktop" closes the list of settings pages`,
       placeShut.ok && (await shell()).settingsPlace?.toggle?.on === false && (await page.locator('[data-axf-settings-place]').count()) === 0, JSON.stringify(placeShut).slice(0, 160));
 
-    // 17. tips by voice (desktop-tips@1): "show me the tips" opens the dialog with at most five lines and Got it; its
-    //     own Got it closes it. A browser driven by a test never gets them by itself, and nothing of the switch is changed.
+    // 17. tips by voice (desktop-tips@1): "show me the tips" puts the card on the desktop: one tip, its X, no dialog and
+    //     no backdrop; its own X puts it away. A browser driven by a test never gets it by itself, and nothing of the switch is changed.
     if ((await shell()).commands?.some((c) => c.id === 'amberx.tips.show')) {
       const tipsSaid = await say('show me the tips');
       await page.reload({ waitUntil: 'networkidle' });
-      const tipsDialog = page.locator('[data-axf-tips-dialog]');
-      const tipLines = await tipsDialog.locator('[data-axf-tip]').count();
-      check(`[${tag}] tips by voice: "show me the tips" opens the tips, at most five lines, with Got it`,
-        tipsSaid.ok && (await tipsDialog.count()) === 1 && tipLines > 0 && tipLines <= 5 && (await tipsDialog.locator('[data-axf-part="close"]').count()) === 1, `${JSON.stringify(tipsSaid).slice(0, 120)}; ${tipLines} lines`);
-      check(`[${tag}] nothing scrolls sideways with the tips open`, await noSideScroll());
+      const tipsCard = page.locator('[data-axf-widget="tips"]');
+      const tipWords = (await tipsCard.locator('.amberx-widget__text').innerText().catch(() => '')).trim();
+      check(`[${tag}] tips by voice: "show me the tips" puts the tips card on the desktop: one tip, with its X, and no dialog over the screen`,
+        tipsSaid.ok && (await tipsCard.count()) === 1 && tipWords.length > 0 && (await tipsCard.locator('[data-axf-part="close"]').count()) === 1 && (await page.locator('.fx-backdrop').count()) === 0, `${JSON.stringify(tipsSaid).slice(0, 120)}; "${tipWords}"`);
+      check(`[${tag}] nothing scrolls sideways with the tips up`, await noSideScroll());
       await shot('17-tips');
-      await press(tipsDialog.locator('[data-axf-part="actions"] [data-axf-part="close"]').first()).catch(() => {});
+      await press(tipsCard.locator('[data-axf-part="close"]').first()).catch(() => {});
       await idle();
-      check(`[${tag}] the tips close by their own Got it`, (await tipsDialog.count()) === 0 && (await shell()).deskTips?.screen === null);
+      check(`[${tag}] the tips are put away by their own X`, (await tipsCard.count()) === 0 && (await shell()).deskTips?.card === null);
     }
 
     // 12. open Skins and get back: by its own Back to desktop (still there with the preview scrolled to its end), by

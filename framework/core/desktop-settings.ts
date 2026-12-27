@@ -417,10 +417,12 @@ export interface DesktopSettings {
   look(o?: { noPictures?: boolean }): Promise<DeskLookView>;
   /** leaving the desktop (desktop-leave@1): whether a triple tap does, and the last leave asked by a command */
   leave(): Promise<DeskLeaveView>;
-  /** tips when the desktop opens (desktop-tips@1): the dialog while it is open, and whether they come up by themselves */
+  /** tips when the desktop opens (desktop-tips@1): the card while it is on the desktop, and whether they come up by themselves */
   tips(): Promise<DeskTipsView>;
-  /** whether the tips dialog is open (nothing is read for it) */
+  /** whether the tips card is on the desktop (nothing is read for it) */
   tipsOpen(): boolean;
+  /** the tip the card is on ('' = away): a page knows by it that the card changed somewhere else */
+  tipsShowing(): string;
   /** the widgets on the desktop (desktop-widgets@1): each with what it shows now, its places and its menu */
   widgets(): Promise<DeskWidgetsView>;
   /** close it (the person signed out, or the desktop went away) */
@@ -471,10 +473,12 @@ export function createDesktopSettings(o: {
     ...(o.tips?.shipped ? { shipped: o.tips.shipped } : {}), ...(o.tips?.hub ? { hub: o.tips.hub } : {}),
     tripleTap: async () => (await deskLeave.prefs()).tripleTap,
     covered: () => open || Boolean(o.tips?.covered?.()),
+    // the card is a desktop widget: what it shows changed, so it is read again with the next draw
+    changed: () => deskWidgets.stale(deskTips.widget.id),
   });
 
   // widgets over the wallpaper, beside the icons: which are on, where, how big, their own settings (`amberx.widget.*`, `amberx.widgets.*`)
-  const deskWidgets = createDeskWidgets({ shell, ...(o.store ? { store: o.store } : {}), ...(o.tips?.who ? { who: o.tips.who } : {}), ...(o.widgets?.own ? { own: o.widgets.own } : {}), ...(o.widgets?.shipped ? { shipped: o.widgets.shipped } : {}) });
+  const deskWidgets = createDeskWidgets({ shell, ...(o.store ? { store: o.store } : {}), ...(o.tips?.who ? { who: o.tips.who } : {}), ...(o.widgets?.own ? { own: o.widgets.own } : {}), ...(o.widgets?.shipped ? { shipped: o.widgets.shipped } : {}), cards: () => [deskTips.widget] });
 
   const store = (): ShellStore | null => (o.store ? o.store(SHELL_STORE_OWNER) ?? null : shell.db ? shell.db.store(SHELL_STORE_OWNER) : null);
   const unavailable = (e: unknown) => (e instanceof ShellError && e.code === 'not_available') || (e as { code?: unknown } | null)?.code === 'unavailable';
@@ -646,6 +650,7 @@ export function createDesktopSettings(o: {
     leave: () => deskLeave.view(),
     tips: () => deskTips.view(),
     tipsOpen: () => deskTips.isOpen(),
+    tipsShowing: () => deskTips.showing(),
     widgets: () => deskWidgets.view(),
     reset: () => { open = false; finding = { text: '', changedOnly: false }; deskTips.reset(); },
     dispose: () => { for (const off of offs) off(); dockPrefs.dispose(); deskLook.dispose(); deskLeave.dispose(); deskTips.dispose(); deskWidgets.dispose(); },

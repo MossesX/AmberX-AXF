@@ -401,7 +401,7 @@
    name is the same size, whichever control it has (a switch row's name and a field's name were two sizes) */
 [data-axf-settings-section] > .fx-card__head h3 { font-size: var(--fx-type-scale-lg); }
 [data-axf-settings-section] .fx-field__label { font-size: inherit; }
-/* a finger needs 44 px, whatever the skin's scale (the same floor the viewing note and the tips use): every press,
+/* a finger needs 44 px, whatever the skin's scale (the same floor the viewing note and the widgets use): every press,
    field, choice and switch row of the Settings place and of a settings dialog. Layout only. */
 @media (pointer: coarse) {
   :is([data-axf-settings-place], [data-axf-settings-dialog]) :is(.fx-btn, .fx-input, .fx-seg__opt, .fx-switchrow, select) { min-height: calc(var(--fx-size-button-height) * 1.7); }
@@ -423,26 +423,6 @@
    menu taller than the screen scrolls inside it */
 [data-fx-narrow] .fx-ctx .fx-menu__sub { position: static; min-width: 0; box-shadow: none; border: 0; padding: 0 0 0 var(--fx-dens-gap-3xl); animation: none; }
 [data-fx-narrow] .fx-ctx { max-block-size: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
-
-/* ------------------------------------------------------------------ tips when the desktop opens (desktop-tips@1) */
-
-/* a short list: each line is its icon on a tinted tile, its words and, where it has one, Show me at the end, at
-   every width (the words wrap beside it). Layout only: the buttons, the text and the dialog are the framework's. */
-.amberx-tips { display: grid; gap: var(--fx-dens-gap-3xl); margin: 0; padding: 0; list-style: none; }
-.amberx-tip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: var(--fx-dens-gap-xl); row-gap: var(--fx-dens-gap-sm); }
-.amberx-tip__icon {
-  display: inline-flex; align-items: center; justify-content: center; flex: none;
-  inline-size: var(--fx-size-icon-button-size); block-size: var(--fx-size-icon-button-size); border-radius: var(--fx-radius-md);
-  color: var(--fx-accent); background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent);
-}
-.amberx-tip__icon > .fx-icon { width: 60%; height: 60%; }
-.amberx-tip__text { margin: 0; overflow-wrap: anywhere; }
-.amberx-tip__show { white-space: nowrap; }
-.amberx-tips__acts { margin-block-start: var(--fx-dens-gap-lg); }
-[data-axf-tips-dialog] > .fx-dialog__body { overflow-y: auto; overscroll-behavior: contain; }
-[data-axf-tips-dialog] > .fx-dialog__head { align-items: baseline; }
-/* a finger needs 44 px, whatever the skin's scale (the same floor the viewing note uses) */
-@media (pointer: coarse) { [data-axf-tips-dialog] .fx-btn { min-height: calc(var(--fx-size-button-height) * 1.7); min-width: calc(var(--fx-size-button-height) * 1.7); } }
 
 /* ------------------------------------------------------------------ widgets on the desktop (desktop-widgets@1) */
 
@@ -521,6 +501,29 @@
 .amberx-widget__state { display: flex; min-width: 0; }
 .amberx-widget__rest { font-size: var(--fx-type-root-xs); }
 .amberx-widget__buttons { flex: none; gap: var(--fx-dens-gap-md); overflow: hidden; }
+/* a card (what a read answers: pages, an X, snug; the tips are the first): which page it is on sits beside its name,
+   its X in its corner, the one before and the next at the start of its bottom line. Layout only. */
+.amberx-widget__count { flex: none; margin-inline-start: var(--fx-dens-gap-xl); font-size: var(--fx-type-root-xs); white-space: nowrap; }
+.amberx-widget__close, .amberx-widget__turn { flex: none; }
+.amberx-widget__close > .fx-icon { inline-size: var(--fx-type-root-md); block-size: var(--fx-type-root-md); }
+.amberx-widget__turn > .fx-text { font-size: var(--fx-type-scale-xl); line-height: 1; }
+/* a snug one ends where what it shows ends (never past its cells), and its words are whole: nothing of them is cut */
+.amberx-widget[data-amberx-wsnug] { height: auto; max-height: calc((100% - var(--amberx-wgap)) / var(--amberx-wrows) * var(--amberx-wh) - var(--amberx-wgap)); }
+.amberx-widget[data-amberx-wsnug]:not([data-amberx-wtight]) .amberx-widget__text { display: block; }
+.amberx-widget[data-amberx-wsnug] .amberx-widget__name { flex: 0 1 auto; }
+.amberx-widget[data-amberx-wsnug] .amberx-widget__count { margin-inline-end: auto; }
+/* a snug one that is wide is two lines at most: its presses share the top line with its name, its words go under */
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto auto; align-items: center; column-gap: var(--fx-dens-gap-md); }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) > .amberx-widget__head { display: contents; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) > .amberx-widget__buttons { grid-row: 1; grid-column: 4; flex-wrap: nowrap; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) .amberx-widget__icon { grid-row: 1; grid-column: 1; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) .amberx-widget__name { grid-row: 1; grid-column: 2; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) .amberx-widget__count { grid-row: 1; grid-column: 3; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) .amberx-widget__more { grid-row: 1; grid-column: 5; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) .amberx-widget__close { grid-row: 1; grid-column: 6; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) > .amberx-widget__body { grid-row: 2; grid-column: 1 / -1; }
+/* what a card says is for a screen reader only: out of sight, never in the way */
+.amberx-widgets__say { position: absolute; inline-size: var(--fx-border-w); block-size: var(--fx-border-w); margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* the smallest size is a glance: its name's icon steps aside for the words */
 .amberx-widget[data-amberx-wsize='small'] .amberx-widget__icon { display: none; }
 /* a finger needs 44 px, whatever the skin's scale (the same floor the viewing note and the tips use) */

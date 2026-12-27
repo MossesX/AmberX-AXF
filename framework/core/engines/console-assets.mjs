@@ -60,7 +60,6 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   rules: assetRef('page', 'rules.screen'),
   settings: assetRef('settings-page', 'amberx.app-settings'),
   skinSample: assetRef('dialog', 'amberx.skin-preview-sample'),
-  deskTips: assetRef('dialog', 'amberx.desktop-tips'),
   widget: assetRef('desktop-widget', 'amberx.widget'),
   toast: assetRef('popup', 'amberx.toast'),
   dock: assetRef('toolbar', 'amberx.dock'),
@@ -135,7 +134,7 @@ const ENTRIES = Object.freeze([
       ['signed-out', 'Signed out, or not allowed', null, 'empty-state'], ['state-title', 'What happened, in a word', 'heading'], ['state-text', 'What it means', 'text'],
       ['try-now', 'Ask the shell again', 'button'], ['load-again', 'Load the page again (through the sign-in)', 'link'],
       ['widgets', 'Widgets, over the wallpaper', 'container']),
-    holds: [R.tileArt, R.skinPreview, R.settingsPlace, R.deskTips, R.widget],
+    holds: [R.tileArt, R.skinPreview, R.settingsPlace, R.widget],
     meta: { selector: '#amberx-view', address: 'desktop' },
   },
   {
@@ -315,15 +314,6 @@ const ENTRIES = Object.freeze([
     meta: { selector: '.fx-dialog', address: 'desktop/view:skins/dialog:sample' },
   },
   {
-    // tips when the desktop opens (desktop-tips@1): a short list, each line with its icon and, where it helps, Show me
-    map: 'dialog', id: 'amberx.desktop-tips', label: 'Tips', owner: SHELL, in: R.desktop,
-    parts: parts(['heading', 'Title', 'heading'], ['count', 'Which tips these are', 'text'], ['text', 'What the tips are', 'text'], ['tips', 'The tips', 'container'],
-      ['tip', 'A tip', 'section'], ['tip-icon', 'Its icon', null, 'icon'], ['tip-text', 'Its one line', 'text'], ['show-me', 'Show me', 'button'],
-      ['empty', 'No tip for this device', null, 'empty-state'], ['actions', 'Its presses', 'container'], ['off', 'Don\'t show tips', 'button'], ['more', 'More tips', 'button'], ['close', 'Got it', 'button']),
-    holds: [R.glyphs],
-    meta: { selector: '[data-axf-tips-dialog]', address: 'desktop/dialog:tips' },
-  },
-  {
     // a widget on the desktop (desktop-widget@1): every widget is drawn from this one asset, over the wallpaper,
     // beside the icons and under every window; what it shows is data, its look is the skin's
     map: 'desktop-widget', id: 'amberx.widget', label: 'A widget on the desktop', owner: SHELL, in: R.desktop,
@@ -331,7 +321,9 @@ const ENTRIES = Object.freeze([
       ['text', 'Its words', 'text'], ['number', 'Its number', 'text'], ['number-label', 'What the number counts', 'label'], ['state', 'Its state, as a word', null, 'status'],
       ['rows', 'Its rows', 'container'], ['row', 'A row', 'section'], ['row-label', 'A row\'s words', 'text'], ['row-value', 'A row\'s value', 'text'], ['row-press', 'A row\'s press', 'button'], ['rest', 'How many more rows there are', 'text'],
       ['buttons', 'Its buttons', 'container'], ['button', 'A button', 'button'],
-      ['empty', 'Nothing to show', null, 'empty-state'], ['problem', 'It could not be read', null, 'empty-state'], ['again', 'Read it again', 'button']),
+      ['empty', 'Nothing to show', null, 'empty-state'], ['problem', 'It could not be read', null, 'empty-state'], ['again', 'Read it again', 'button'],
+      // a card (the tips are the first): which of its pages it is on, the one before and the next, and its X
+      ['count', 'Which page it is on', 'text'], ['previous', 'The one before', 'icon-button'], ['next', 'The next one', 'icon-button'], ['close', 'Its X', 'icon-button']),
     holds: [R.glyphs],
     meta: { selector: '[data-axf-widget]', address: 'desktop/panel:widget-{widget}' },
   },

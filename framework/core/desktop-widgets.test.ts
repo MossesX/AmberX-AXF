@@ -12,6 +12,9 @@
  *   - an app or a plugin that is removed leaves a widget, or anything saved about one, behind
  *   - two people see each other's widgets, places or settings; a user gets a widget that is the owner's
  *   - anything is kept anywhere but the person's own row on axHub
+ *   - a card (what a read answers: an icon, pages, an X, lines in its menu, snug, away) is taken from anything but a
+ *     read, runs a command that is not there, is drawn while it is away, is listed or removed like a widget, or
+ *     takes the whole width of a narrow screen while it has a narrower size
  */
 // @ts-nocheck -- node built-ins are typed by tsx at run time; the framework has no @types/node
 import fs from 'node:fs';
@@ -27,7 +30,7 @@ import {
   dropCell, fitSize, forgetWidgets, layoutWidgets, manifestWidgetProblems, normalizeDeskWidgets, normalizeWidget, shippedWidgets, widgetContent, widgetFindings, widgetsFromAssets, widgetsMenuItem, widgetsSettings,
   type DeskWidgetsView,
 } from './desktop-widgets';
-import { desktopWidgetErrors, widgetDataErrors } from './engines/desktop-widget-rules.mjs';
+import { contentCommands, desktopWidgetErrors, widgetAway, widgetDataErrors } from './engines/desktop-widget-rules.mjs';
 import { createFrameworkMaps, mapForAssetType } from './engines/asset-maps.mjs';
 import { consoleAsset, registerConsoleAssets } from './engines/console-assets.mjs';
 import { appearanceBox, desktopMenu, desktopSettingAddress, desktopSettingsButton, type DesktopMenuItem } from './desktop-settings';
@@ -316,6 +319,53 @@ check('…with no store, a change says it cannot be saved instead of pretending'
   return x.ok === false && x.code === 'not_available' && (await pages.deskWidgets()).list.length === 1;
 })());
 check('the sizes are whole cells, and every size has a name', WIDGET_SIZE_IDS.every((s) => Number.isInteger(WIDGET_SIZES[s].w) && Number.isInteger(WIDGET_SIZES[s].h) && WIDGET_SIZES[s].label) && normalizeWidget({ id: 'a', name: 'A', sizes: ['small'] })!.starts === 'off');
+
+/* ------------------------------------------------------------------ a card: what only a read answers */
+{
+  const card = widgetContent({ snug: true, text: 'One thing at a time.', icon: 'star', pages: { at: 2, of: 5, next: { command: 'cards.next' }, previous: { command: 'cards.previous', args: { by: 1 } } }, close: { command: 'cards.close', label: 'Close the cards' },
+    menu: [{ label: 'Don\'t show these', hint: 'They stay in the menu', command: 'cards.off', args: { on: false } }, { label: 'No command' }, { label: 'B', command: 'cards.b' }, { label: 'C', command: 'cards.c' }, { label: 'D', command: 'cards.d' }, { label: 'E', command: 'cards.e' }] })!;
+  check('a card: the glyph beside its words, which page of how many with the next and the one before, its X, lines for its menu, snug', card.icon === 'star' && same(card.pages, { at: 2, of: 5, next: { command: 'cards.next', args: {} }, previous: { command: 'cards.previous', args: { by: 1 } } })
+    && same(card.close, { command: 'cards.close', args: {}, label: 'Close the cards' }) && card.menu!.length === 4 && same(card.menu![0], { id: 'item-1', label: 'Don\'t show these', hint: 'They stay in the menu', command: 'cards.off', args: { on: false } }) && card.snug === true, JSON.stringify(card));
+  check('…made safe: a page past the end is the last, pages with no command are none, an X is called Close unless it says, an icon needs words', widgetContent({ text: 'A', pages: { at: 9, of: 3, next: { command: 'a.b' } } })!.pages!.at === 3 && !widgetContent({ text: 'A', pages: { at: 1, of: 3 } })!.pages
+    && widgetContent({ text: 'A', close: { command: 'a.b' } })!.close!.label === 'Close' && !widgetContent({ text: 'A', close: 'x' })!.close && widgetContent({ number: 3, icon: 'star' })!.icon === undefined && widgetContent({ text: 'A', icon: 'rocket' })!.icon === undefined && widgetContent({ snug: true }) === null);
+  check('…every command a card would run is named, so the check finds one that does not exist', same(contentCommands(card).sort(), ['cards.b', 'cards.c', 'cards.close', 'cards.d', 'cards.next', 'cards.off', 'cards.previous']));
+  check('away: a read says it has nothing to show now', widgetAway({ away: true }) && !widgetAway({ away: 'yes' }) && !widgetAway(null) && !widgetAway({ text: 'A' }));
+  check('MUST FAIL: a card is what a read answers, never what an asset or a manifest says it shows', widgetDataErrors({ sizes: ['small'], shows: { text: 'A', pages: { at: 1, of: 2, next: { command: 'a.b' } } } }).some((e) => /shows\.pages is not something a widget shows/.test(e)) && widgetDataErrors({ sizes: ['small'], shows: { text: 'A', close: { command: 'a.b' } } }).some((e) => /shows\.close/.test(e)));
+  check('a snug one never takes the whole width of a narrow screen while it has a narrower size; any other widget may', same(fitSize(['tall', 'wide'], 'wide', { cols: 4, rows: 8 }, true), { size: 'tall', w: 2, h: 4 }) && fitSize(['tall', 'wide'], 'wide', { cols: 4, rows: 8 }).size === 'wide' && fitSize(['wide'], 'wide', { cols: 4, rows: 8 }, true).size === 'wide'
+    && fitSize(['tall', 'wide'], 'wide', { cols: 12, rows: 8 }, true).size === 'wide' && layoutWidgets([{ id: 'a', sizes: ['tall', 'wide'], size: 'wide', snug: true }], { cols: 4, rows: 8 })[0]!.w === 2 && layoutWidgets([{ id: 'a', sizes: ['tall', 'wide'], size: 'wide' }], { cols: 4, rows: 8 })[0]!.w === 4);
+
+  // live: a card of the desktop's own, beside a widget that is listed
+  const { createDeskWidgets } = await import('./desktop-widgets');
+  const shell = createAmberxShell({ store: storeOf('cards') });
+  const state = { up: false, at: 1, reads: 0 };
+  shell.install({ id: 'cards', label: 'Cards', kind: 'app', commands: [] });
+  const CARD = normalizeWidget({ id: 'card', name: 'Card', icon: 'star', sizes: ['tall', 'wide'], read: { command: 'amberx.card.read' }, starts: 'on' })!;
+  const w = createDeskWidgets({ shell, store: storeOf('cards'), own: () => OWN, cards: () => [CARD] });
+  shell.extend([
+    { id: 'card.read', label: 'Read the card', effect: 'read', run: async () => { state.reads++; return { widget: state.up ? { snug: true, text: `Page ${state.at}`, icon: 'bell', pages: { at: state.at, of: 3, next: { command: 'amberx.card.next' }, previous: { command: 'amberx.ghost' } }, close: { command: 'amberx.card.close' }, menu: [{ label: 'Don\'t show these', command: 'amberx.card.close' }, { label: 'Ghost', command: 'amberx.ghost' }] } : { away: true } }; } },
+    { id: 'card.next', label: 'Next', run: async () => { state.at++; w.stale('card'); return {}; } },
+    { id: 'card.close', label: 'Close', run: async () => { state.up = false; w.stale('card'); return {}; } },
+  ]);
+  let v = await w.view();
+  check('a card that is away is not drawn, and is in no Widgets list: it has no switch', !v.widgets.some((x) => x.id === 'card') && !v.list.some((x) => x.id === 'card') && v.list.length === OWN.length && v.changed === false);
+  state.up = true; w.stale('card');
+  v = await w.view();
+  const c = v.widgets.find((x) => x.id === 'card')!;
+  check('…it says it is there, and is drawn with the others, as the desktop\'s own', !!c && c.owner === 'desktop' && c.content?.text === 'Page 1' && c.content.icon === 'bell' && c.content.snug === true && !v.list.some((x) => x.id === 'card'));
+  check('…only the presses that work: a page turn or a menu line that names a command the desktop lacks is left out', !!c.content!.pages?.next && !c.content!.pages?.previous && same(c.content!.menu!.map((m) => m.label), ['Don\'t show these']) && c.content!.close?.command === 'amberx.card.close');
+  check('…its menu has what it shows\' own lines, and no Remove or Read it again', same(c.menu.filter((m) => !m.separator).map((m) => m.label), ['Size', 'Move to', 'Don\'t show these']) && c.menu.find((m) => m.label === 'Don\'t show these')!.command === 'amberx.card.close');
+  let r = (await shell.run('amberx.widget.remove', { widget: 'card' })) as any;
+  check('MUST FAIL: a card is not removed or switched on like a widget', !r.ok && r.code === 'invalid' && /its X puts it away/.test(r.message) && ((await shell.run('amberx.widget.add', { widget: 'card' })) as any).ok === false && (await w.view()).widgets.some((x) => x.id === 'card'));
+  const reads = state.reads;
+  await shell.run('amberx.card.next');
+  check('whoever changes what a widget shows says so, and it is read again with the next draw (not held for the two seconds between reads)', (await w.view()).widgets.find((x) => x.id === 'card')!.content!.text === 'Page 2' && state.reads === reads + 1 && (await w.view()).widgets.find((x) => x.id === 'card')!.content!.text === 'Page 2' && state.reads === reads + 1);
+  r = (await shell.run('amberx.widget.move', { widget: 'card', to: 'bottom-left' })) as any;
+  check('a card is moved and sized like any widget, kept in the person\'s own row', r.ok && same((data.get(`cards|${SHELL_STORE_OWNER}|${DESK_WIDGETS_DOC}`) as any).places.narrow.card, { anchor: 'bottom-left' }) && ((await shell.run('amberx.widget.size', { widget: 'card', size: 'wide' })) as any).ok && (await w.view()).widgets.find((x) => x.id === 'card')!.size === 'wide' && (data.get(`cards|${SHELL_STORE_OWNER}|${DESK_WIDGETS_DOC}`) as any).on.card === undefined);
+  await shell.run('amberx.card.close');
+  v = await w.view();
+  check('its X ran: it is away again, the others are drawn as ever, and its place is kept for when it comes back', !v.widgets.some((x) => x.id === 'card') && same((data.get(`cards|${SHELL_STORE_OWNER}|${DESK_WIDGETS_DOC}`) as any).places.narrow.card, { anchor: 'bottom-left' }));
+  w.dispose();
+}
 void DESK_WIDGETS_COMMANDS;
 
 console.log(`desktop-widgets: ${passed} passed, ${failed} failed`);

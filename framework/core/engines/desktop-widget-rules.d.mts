@@ -18,7 +18,7 @@ export const WIDGET_ANCHORS: readonly WidgetAnchor[];
 export const WIDGET_ANCHOR_LABEL: Readonly<Record<WidgetAnchor, string>>;
 export const WIDGET_FORMS: readonly WidgetForm[];
 export const WIDGET_NARROW_BELOW: number;
-export const WIDGET_LIMITS: Readonly<{ name: number; text: number; label: number; value: number; rows: number; buttons: number; settings: number; options: number; refresh: readonly [number, number]; widgets: number }>;
+export const WIDGET_LIMITS: Readonly<{ name: number; text: number; label: number; value: number; rows: number; buttons: number; menu: number; pages: number; settings: number; options: number; refresh: readonly [number, number]; widgets: number }>;
 export const WIDGET_ID_RE: RegExp;
 
 export interface WidgetPress { command: string; args: Record<string, unknown> }
@@ -31,6 +31,17 @@ export interface WidgetContent {
   state?: { label: string; tone: WidgetTone };
   rows?: WidgetRow[];
   buttons?: WidgetButton[];
+  /** only a read answers the rest: what makes a widget a small card that is paged and put away */
+  /** the glyph beside its words */
+  icon?: string;
+  /** which of how many this is, and the commands that go to the next and the one before (two presses, and a swipe) */
+  pages?: { at: number; of: number; next?: WidgetPress; previous?: WidgetPress };
+  /** the command its X runs, and what the X is called */
+  close?: WidgetPress & { label: string };
+  /** more lines in its menu, before Remove */
+  menu?: Array<WidgetButton & { hint?: string }>;
+  /** its box ends where what it shows ends, and on a narrow screen it never takes the whole width while it has a narrower size */
+  snug?: true;
 }
 export type WidgetSetting =
   | { key: string; label: string; type: 'switch'; default: boolean; hint?: string }
@@ -59,6 +70,7 @@ export interface WidgetFinding { widget: string; problem: string }
 
 export function widgetForm(cols: number): WidgetForm;
 export function widgetContent(raw: unknown): WidgetContent | null;
+export function widgetAway(raw: unknown): boolean;
 export function contentCommands(content: unknown): string[];
 export function normalizeWidget(raw: unknown, envelope?: { id?: unknown; name?: unknown }): DesktopWidget | null;
 export function shippedWidgets(owner: string, manifest: unknown): DesktopWidget[];
@@ -71,6 +83,6 @@ export function widgetFindings(widgets: readonly unknown[], o?: { commands?: Rea
 export function manifestWidgetProblems(owner: string, manifest: unknown, commands?: readonly string[]): string[];
 export function normalizeGrid(raw: unknown): WidgetGrid;
 export function normalizePlace(raw: unknown): WidgetPlace | null;
-export function fitSize(sizes: readonly string[], asked: unknown, grid: unknown): { size: WidgetSize; w: number; h: number };
-export function layoutWidgets(items: ReadonlyArray<{ id: string; sizes: readonly string[]; size?: string; place?: unknown; rank?: number }>, grid: unknown, taken?: ReadonlyArray<{ col: number; row: number; w: number; h: number }>): WidgetBox[];
+export function fitSize(sizes: readonly string[], asked: unknown, grid: unknown, snug?: boolean): { size: WidgetSize; w: number; h: number };
+export function layoutWidgets(items: ReadonlyArray<{ id: string; sizes: readonly string[]; size?: string; place?: unknown; rank?: number; snug?: boolean }>, grid: unknown, taken?: ReadonlyArray<{ col: number; row: number; w: number; h: number }>): WidgetBox[];
 export function dropCell(col: number, row: number, w: number, h: number, grid: unknown): { col: number; row: number; cols: number; rows: number };

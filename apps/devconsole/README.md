@@ -268,15 +268,40 @@ bubble (it mutes the console), and the tab bar's button stays the way out for pa
 
 **Tips when the desktop opens** (Brett, Dec 26 2026: "every time you open the desktop, some tips will pop up. In the
 administrator settings, and every user's settings, you'll be able to enable or disable the tips."; desktop-tips@1,
-`framework/core/desktop-tips.ts`, the tips as data in `framework/core/tips-list.ts`). When somebody signs in or opens
-the desktop, one dialog shows **at most five tips**: one plain line each with its icon and, where it helps, **Show
-me**, which runs the tip's command or opens the menu the tip is about. Its buttons are **Got it** (also Escape, Back
-or a press beside it), **More tips** (the next ones) and **Don't show tips**. The important ones come first (the
-triple tap that leaves the desktop, the desktop's hold menu), then the ones the person has not seen, then the rest.
-It **never comes up over** a dialog, a menu, an open window, Desktop settings or the Settings place, and **a reload
-within the hour does not bring it back**; a desktop that opened under something else gets them on its next open.
-Come up by themselves, the tips show on the page the desktop opened on and not on the person's other pages; asked
-for, they show on all of them.
+`framework/core/desktop-tips.ts`, the tips as data in `framework/core/tips-list.ts`).
+
+**The tips are a small widget on the desktop, not a dialog** (Brett, Dec 27 2026: "They're supposed to just come up
+over the desktop, bro. They're not supposed to take up the whole" screen; "the tips should be a widget, dude."). The
+card is a desktop widget (desktop-widget@1, `TIPS_WIDGET` in `desktop-tips.ts`, read from `amberx.tips.widget`) that
+the desktop draws like any other: over the wallpaper, **under every window**, in a layer that takes no press itself.
+There is no backdrop and nothing is dimmed or blocked: the icons, the bottom bar and the desktop's hold menu work
+while it is up, and **it takes no keyboard focus when it comes up**. A screen reader is told quietly (one polite
+line with the tip, again when it is turned).
+
+- **One tip at a time**: the tip's icon, its words, which one it is ("2 of 9"), **Show me** where the tip has one
+  (it runs the tip's command or opens the menu the tip is about; the card stays), **the one before and the next**
+  (two presses, a swipe sideways over its words, the arrow keys, or "next tip" / "previous tip"), an **X** in its
+  corner, and a small menu (its More button, a hold or a right-click) with Size, Move to and **Don't show tips**.
+- **The X puts it away** until the next time the desktop opens under the rules below. Escape on the card and "close
+  the tips" do the same. It has no Remove and is in no Widgets list: it comes and goes by itself.
+- **It can be dragged** by finger or mouse to another spot (by its top line or anywhere that is not a button; a
+  sideways move over its words turns the page instead). It stays inside the screen and **never covers the dock**
+  (the widgets' layer ends where the dock begins), and **each person's spot is remembered** in their own row on axHub
+  (`desk-widgets.json`): one spot for a narrow screen and one for a wide one, carried to any other size of screen by
+  its share of the way across and down.
+- **Size**: on a phone held upright it is two of the screen's four columns (about half the width, never the full
+  width, even if Wide was picked on a computer) and as tall as its tip needs (about a fifth to a quarter of the
+  height); on a phone on its side it is half the width and two lines (its presses share the top line with its name);
+  on a computer it is a small card. Every press is at least 44 px for a finger. Its look is the skin's tokens only.
+- The first tip a card starts on is the first the person has not seen (the important ones first: the triple tap that
+  leaves the desktop, the desktop's hold menu); once they have seen them all it starts on the one seen longest ago.
+- It **does not come up by itself** while tips are off, under a dialog, a menu, an open window, Desktop settings or
+  the Settings place, or **within the hour** of the last time; a desktop that opened under something else gets it on
+  its next open. Asked for (the hold menu's **Tips**, "show me the tips") it always comes.
+
+What makes a widget such a card is part of desktop-widget@1 (`framework/core/engines/desktop-widget-rules.mjs`), for
+any widget: a read may answer `icon`, `pages` (`{ at, of, next, previous }`), `close`, `menu`, `snug` and `away`,
+and the desktop draws them. The Brief's cards use the same.
 
 A tip is data: `text` (and `mouse` where a computer does it another way: right-click for hold), `icon`, `show` (a
 command, or one of the desktop's menus), `for` (everybody, or the owner), `where` (the phone app, a browser) and
@@ -293,19 +318,26 @@ icon, show?: { command }, for?, where?, needs?, say? }]`. They show only while i
 commands (an app's: its plugins'), and are never among the first. Phone Connect ships one (send a test notice).
 
 Two switches. Each person's own: Desktop settings → Desktop → **Show tips when the desktop opens** (Simple, on by
-default), kept in their own row on axHub (`desk-tips.json`, with the tips seen and when the dialog last came up).
-Brett's: **Tips for users**, at the Administrator level of his own Desktop settings: Each user chooses, or Off for
-everybody (one row of the console's own, `desk-tips-users.json`, only while off). Off there, a user's desktop opens
-with no tips and their own switch is greyed out and says why; his own tips follow his own switch, and tips anybody
-asks for still open. The desktop's hold menu has **Tips**. The dialog is the mapped asset
-`dialog:amberx.desktop-tips`. A browser driven by a test (`navigator.webdriver`) gets no tips by themselves.
+default; the card's **Don't show tips** is the same switch), kept in their own row on axHub (`desk-tips.json`, with
+the tips seen and when the card last came up). Brett's: **Tips for users**, at the Administrator level of his own
+Desktop settings: Each user chooses, or Off for everybody (one row of the console's own, `desk-tips-users.json`, only
+while off). Off there, a user's desktop opens with no card and their own switch is greyed out and says why; his own
+tips follow his own switch, and tips anybody asks for still come. A browser driven by a test (`navigator.webdriver`)
+gets no tips by themselves. Settings dialogs are as they were.
+
+Tests: `npx -y tsx framework/core/desktop-tips.test.ts` (the card, its widget, both switches, the hour, voice, two
+people's spots), `npx -y tsx framework/core/desktop-widgets.test.ts` (what a card is, for any widget) and, in a real
+browser at phone size upright and on its side and at computer width, light and dark and with the text size turned up,
+`AXF_PLAYWRIGHT=<playwright-core> npx -y tsx apps/devconsole/tips.clickthrough.test.ts --must-run`.
 
 | Say | Command | Same as |
 |---|---|---|
 | "show me the tips" / "tips" / "open the tips" | `amberx.tips.show` | the hold menu's Tips |
-| "more tips" | `amberx.tips.more` | More tips |
-| "got it" / "close the tips" | `amberx.tips.close` | Got it |
-| "turn off the tips" / "don't show tips" / "turn on the tips" | `amberx.tips.on` | Don't show tips; Desktop: Show tips when the desktop opens |
+| "next tip" / "more tips" | `amberx.tips.more` | the card's next press; a swipe to the left |
+| "previous tip" / "the tip before" | `amberx.tips.previous` | the card's press for the one before; a swipe to the right |
+| "close the tips" / "got it" / "put the tips away" | `amberx.tips.close` | the card's X |
+| "turn off the tips" / "don't show tips" / "turn on the tips" | `amberx.tips.on` | Don't show tips in the card's menu; Desktop: Show tips when the desktop opens |
+| "move the tips widget to the bottom left" / "make the tips widget wide" | `amberx.widget.move.*` / `amberx.widget.size.*` | a drag; Size in the card's menu |
 | "tips for users off" / "tips for users on" (the owner) | `amberx.tips.users` | Desktop: Tips for users |
 | "how do I change my password" | `amberx.tips.password` | the password tip's Show me (opens axHub) |
 | "show me the look tip" | `amberx.tips.do` | a tip's Show me |

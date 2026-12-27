@@ -19,7 +19,10 @@
  *                      none while everything is as it started. Two people never see each other's.
  *   what one shows     what its `shows` says, or what its `read` command answers now, made safe to draw. It is read
  *                      again as often as it says. A read that fails, takes too long or answers nonsense is said on
- *                      that widget alone (`problem`): the others are drawn as ever.
+ *                      that widget alone (`problem`): the others are drawn as ever. A read may also answer a small
+ *                      card (`icon`, `pages`, `close`, `menu`, `snug`), or that it has nothing to show now (`away`):
+ *                      such a widget is not drawn until it has, and stays on in the Widgets list. Whoever changes
+ *                      what a widget shows says so (`stale`), and it is read again with the next draw.
  *   commands           everything is a command of the shell (`amberx.widget.*`, `amberx.widgets.*`), so it works by a
  *                      tap, a drag, voice ("add the tips widget", "make the tips widget large", "move the tips widget
  *                      to the top left"), REST and MCP.
@@ -34,7 +37,7 @@ import type { SettingsAction, SettingsItem } from './amberx-settings';
 import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import {
   DESKTOP_WIDGET_TYPE, WIDGET_ANCHORS, WIDGET_ANCHOR_LABEL, WIDGET_DESKTOP_OWNER, WIDGET_FORMS, WIDGET_NARROW_BELOW, WIDGET_SIZES, WIDGET_SIZE_IDS,
-  normalizePlace, widgetContent, widgetForm,
+  normalizePlace, widgetAway, widgetContent, widgetForm,
   type DesktopWidget, type WidgetAnchor, type WidgetContent, type WidgetForm, type WidgetPlace, type WidgetSize,
 } from './engines/desktop-widget-rules.mjs';
 import type { SettingsLevel } from './engines/settingsui';
@@ -212,20 +215,25 @@ export interface DeskWidgetsRunning {
   view(): Promise<DeskWidgetsView>;
   /** the Widgets list alone (nothing is read for it) */
   list(): Promise<{ list: DeskWidgetListed[]; changed: boolean }>;
+  /** what a widget shows changed (its own commands ran): it is read again with the next draw */
+  stale(id: string): void;
   dispose(): void;
 }
 
 /**
  * The desktop's widgets and their commands. Everything saved is the signed-in person's own row on axHub; what a widget
  * showed last is kept in memory only until it is due again. `own` are the desktop's own widgets (assets of the type),
- * `shipped` the ones the installed apps and plugins list in their manifests, both asked every time. `now` and
+ * `shipped` the ones the installed apps and plugins list in their manifests, both asked every time. `cards` are
+ * widgets of the desktop's own that come and go by themselves (the tips): each says when it is there (its read
+ * answers `away` when it is not), so it is in no Widgets list, has no switch and cannot be removed; a person still
+ * drags it, sizes it and sets it like any other. `now` and
  * `readMs` are for tests.
  */
 export function createDeskWidgets(o: {
   shell: AmberxShell; store?: ShellStoreSource;
   /** whose desktop this is (none = the owner's): a widget for the owner is never a user's */
   who?: 'owner' | 'user';
-  own?: () => DesktopWidget[]; shipped?: () => DesktopWidget[];
+  own?: () => DesktopWidget[]; shipped?: () => DesktopWidget[]; cards?: () => DesktopWidget[];
   now?: () => number; readMs?: number;
 }): DeskWidgetsRunning {
   const { shell } = o;
@@ -256,7 +264,7 @@ export function createDeskWidgets(o: {
     const installed = new Map(shell.apps().map((a) => [a.id, a]));
     const seen = new Set<string>();
     const out: DesktopWidget[] = [];
-    for (const w of [...listOf(o.own).map((x) => ({ ...x, owner: WIDGET_DESKTOP_OWNER })), ...listOf(o.shipped).filter((x) => x.owner !== WIDGET_DESKTOP_OWNER && installed.has(x.owner))]) {
+    for (const w of [...listOf(o.cards).map((x) => ({ ...x, owner: WIDGET_DESKTOP_OWNER })), ...listOf(o.own).map((x) => ({ ...x, owner: WIDGET_DESKTOP_OWNER })), ...listOf(o.shipped).filter((x) => x.owner !== WIDGET_DESKTOP_OWNER && installed.has(x.owner))]) {
       if (seen.has(w.id) || (w.for === 'owner' && who !== 'owner')) continue;
       seen.add(w.id);
       out.push(w);
@@ -265,7 +273,9 @@ export function createDeskWidgets(o: {
   };
   const ownerLabel = (w: DesktopWidget) => (w.owner === WIDGET_DESKTOP_OWNER ? 'Desktop' : shell.apps().find((a) => a.id === w.owner)?.label ?? w.owner);
   const startsOn = (w: DesktopWidget) => w.starts === 'on';
-  const isOn = (w: DesktopWidget, d: DeskWidgetsDoc) => d.on[w.id] ?? startsOn(w);
+  /** one that comes and goes by itself: on whatever was saved, in no list */
+  const isCard = (w: DesktopWidget) => w.owner === WIDGET_DESKTOP_OWNER && listOf(o.cards).some((c) => c.id === w.id);
+  const isOn = (w: DesktopWidget, d: DeskWidgetsDoc) => isCard(w) || (d.on[w.id] ?? startsOn(w));
   const sizeOf = (w: DesktopWidget, d: DeskWidgetsDoc): WidgetSize => (d.sizes[w.id] && w.sizes.includes(d.sizes[w.id]!) ? d.sizes[w.id]! : w.sizes[0]!);
   const valuesOf = (w: DesktopWidget, d: DeskWidgetsDoc): Record<string, boolean | string> => {
     const out: Record<string, boolean | string> = {};
@@ -279,12 +289,12 @@ export function createDeskWidgets(o: {
   const placed = (list: DesktopWidget[], d: DeskWidgetsDoc): DesktopWidget[] => {
     const by = new Map(list.map((w) => [w.id, w]));
     const attach = (w: DesktopWidget, i: number) => ({ type: DESKTOP_WIDGET_TYPE, id: w.id, at: side, order: i * 10, origin: w.owner });
-    const mine = list.filter((w) => startsOn(w) && d.on[w.id] !== false).map(attach);
-    const added = list.filter((w) => !startsOn(w) && d.on[w.id] === true).map((w, i) => attach(w, 100 + i));
+    const mine = list.filter((w) => isCard(w) || (startsOn(w) && d.on[w.id] !== false)).map(attach);
+    const added = list.filter((w) => !isCard(w) && !startsOn(w) && d.on[w.id] === true).map((w, i) => attach(w, 100 + i));
     const on = hosts.placeHost(DESK_WIDGETS_HOST.host, { [DESK_WIDGETS_HOST.field]: mine }, added, (_t: string, id: string) => by.has(id))[side] ?? [];
     return on.map((p: { id: string }) => by.get(p.id)!).filter(Boolean);
   };
-  const changedFrom = (list: DesktopWidget[], d: DeskWidgetsDoc) => list.some((w) => isOn(w, d) !== startsOn(w) || sizeOf(w, d) !== w.sizes[0] || d.places.narrow[w.id] || d.places.wide[w.id] || Object.keys(d.values[w.id] ?? {}).length);
+  const changedFrom = (list: DesktopWidget[], d: DeskWidgetsDoc) => list.some((w) => (!isCard(w) && isOn(w, d) !== startsOn(w)) || sizeOf(w, d) !== w.sizes[0] || d.places.narrow[w.id] || d.places.wide[w.id] || Object.keys(d.values[w.id] ?? {}).length);
 
   /* ---- what each shows: read as often as it says, never more than one read of a widget at a time ---- */
 
@@ -297,11 +307,19 @@ export function createDeskWidgets(o: {
     const ok = (id: string | undefined) => !!id && has.has(id) && mayRun(w, id);
     const rows = c.rows?.map((r) => (r.command && !ok(r.command) ? { id: r.id, label: r.label, ...(r.value ? { value: r.value } : {}), ...(r.icon ? { icon: r.icon } : {}) } : r));
     const buttons = c.buttons?.filter((b) => ok(b.command));
-    const { rows: _r, buttons: _b, ...rest } = c;
-    const out = { ...rest, ...(rows?.length ? { rows } : {}), ...(buttons?.length ? { buttons } : {}) };
-    return Object.keys(out).length ? out : null;
+    const menu = c.menu?.filter((m) => ok(m.command));
+    const next = c.pages?.next && ok(c.pages.next.command) ? c.pages.next : undefined;
+    const previous = c.pages?.previous && ok(c.pages.previous.command) ? c.pages.previous : undefined;
+    const { rows: _r, buttons: _b, menu: _m, pages: _p, close: _c, snug: _s, ...rest } = c;
+    const out: WidgetContent = {
+      ...rest, ...(rows?.length ? { rows } : {}), ...(buttons?.length ? { buttons } : {}), ...(menu?.length ? { menu } : {}),
+      ...(c.pages && (next || previous) ? { pages: { at: c.pages.at, of: c.pages.of, ...(next ? { next } : {}), ...(previous ? { previous } : {}) } } : {}),
+      ...(c.close && ok(c.close.command) ? { close: c.close } : {}),
+    };
+    if (!Object.keys(out).length) return null;
+    return c.snug ? { ...out, snug: true } : out;
   };
-  interface Read { at: number; key: string; content: WidgetContent | null; problem?: string }
+  interface Read { at: number; key: string; content: WidgetContent | null; problem?: string; /** it has nothing to show now and is not drawn */ away?: true }
   const reads = new Map<string, Read>();
   const reading = new Map<string, Promise<Read>>();
   const readOne = async (w: DesktopWidget, size: WidgetSize, values: Record<string, boolean | string>): Promise<Read> => {
@@ -321,7 +339,8 @@ export function createDeskWidgets(o: {
         const slow = new Promise<never>((_ok, no) => { timer = setTimeout(() => no(new Error(WIDGETS_WORDS.slow)), o.readMs ?? WIDGET_READ_MS); });
         const r = await Promise.race([shell.run(read.command, { ...read.args, widget: w.id, size, settings: values }), slow]).finally(() => clearTimeout(timer));
         if (!r.ok) throw new Error(r.message);
-        got = { at: now(), key, content: working(w, widgetContent(isObj(r.widget) ? r.widget : r)) };
+        const said = isObj(r.widget) ? r.widget : r;
+        got = widgetAway(said) ? { at: now(), key, content: null, away: true } : { at: now(), key, content: working(w, widgetContent(said)) };
       } catch (e) {
         // it is said on this widget alone; what it showed before is not kept, so nothing stale is taken for news
         got = { at: now(), key, content: null, problem: `${w.name} could not be read: ${e instanceof Error ? e.message : String(e)}` };
@@ -333,7 +352,7 @@ export function createDeskWidgets(o: {
     return ask;
   };
 
-  const menuOf = (w: DesktopWidget, d: DeskWidgetsDoc): WidgetMenuItem[] => {
+  const menuOf = (w: DesktopWidget, d: DeskWidgetsDoc, content: WidgetContent | null = null): WidgetMenuItem[] => {
     const size = sizeOf(w, d);
     const values = valuesOf(w, d);
     const items: WidgetMenuItem[] = [];
@@ -344,19 +363,24 @@ export function createDeskWidgets(o: {
       : { id: `set-${dashed(s.key)}`, label: s.label, ...(s.hint ? { hint: s.hint } : {}), items: s.options.map((x) => ({ id: `set-${dashed(s.key)}-${x.id}`, label: x.label, command: command(DESK_WIDGETS_COMMANDS.set), args: { widget: w.id, key: s.key, value: x.id }, on: values[s.key] === x.id })) }));
     if (settings.length) items.push({ id: 'settings-sep', label: '', separator: true }, ...settings);
     items.push({ id: 'more-sep', label: '', separator: true });
-    if (w.read) items.push({ id: 'read', label: 'Read it again', hint: 'Ask for what it shows now', command: command(DESK_WIDGETS_COMMANDS.read), args: { widget: w.id } });
-    items.push({ id: 'remove', label: 'Remove from the desktop', hint: 'It stays in the desktop\'s menu under Widgets, with its place and settings kept', command: command(DESK_WIDGETS_COMMANDS.remove), args: { widget: w.id } });
+    // what it shows may bring lines of its own (a card's Don't show these)
+    for (const m of content?.menu ?? []) items.push({ id: `own-${dashed(m.id)}`, label: m.label, ...(m.hint ? { hint: m.hint } : {}), command: m.command, args: m.args });
+    // (a card says itself when what it shows changed: it has no Read it again)
+    if (w.read && !isCard(w)) items.push({ id: 'read', label: 'Read it again', hint: 'Ask for what it shows now', command: command(DESK_WIDGETS_COMMANDS.read), args: { widget: w.id } });
+    if (!isCard(w)) items.push({ id: 'remove', label: 'Remove from the desktop', hint: 'It stays in the desktop\'s menu under Widgets, with its place and settings kept', command: command(DESK_WIDGETS_COMMANDS.remove), args: { widget: w.id } });
     return items;
   };
 
-  const listed = (list: DesktopWidget[], d: DeskWidgetsDoc): DeskWidgetListed[] => list.map((w) => ({ id: w.id, name: w.name, icon: w.icon, owner: w.owner, ownerLabel: ownerLabel(w), on: isOn(w, d), startsOn: startsOn(w) }));
+  const listed = (list: DesktopWidget[], d: DeskWidgetsDoc): DeskWidgetListed[] => list.filter((w) => !isCard(w)).map((w) => ({ id: w.id, name: w.name, icon: w.icon, owner: w.owner, ownerLabel: ownerLabel(w), on: isOn(w, d), startsOn: startsOn(w) }));
   const view = async (): Promise<DeskWidgetsView> => {
     const list = all();
     const d = await doc();
     // every widget is read on its own: one that fails or hangs never keeps the others from being drawn
-    const widgets = await Promise.all(placed(list, d).map(async (w): Promise<DeskWidgetView> => {
+    const drawn = await Promise.all(placed(list, d).map(async (w): Promise<DeskWidgetView | null> => {
       const size = sizeOf(w, d);
       const got = await readOne(w, size, valuesOf(w, d));
+      // one that says it has nothing to show now is not on the desktop until it has
+      if (got.away) return null;
       const places: Partial<Record<WidgetForm, WidgetPlace>> = {};
       for (const f of WIDGET_FORMS) if (d.places[f][w.id]) places[f] = d.places[f][w.id];
       return {
@@ -364,9 +388,10 @@ export function createDeskWidgets(o: {
         content: got.content, ...(got.problem ? { problem: got.problem } : {}),
         ...(w.read ? { again: { command: command(DESK_WIDGETS_COMMANDS.read), args: { widget: w.id } } } : {}),
         ...(w.read && w.refresh > 0 ? { dueMs: Math.max(0, got.at + w.refresh * 1000 - now()) } : {}),
-        menu: menuOf(w, d),
+        menu: menuOf(w, d, got.content),
       };
     }));
+    const widgets = drawn.filter((w): w is DeskWidgetView => w !== null);
     return { $axf: DESK_WIDGETS_MODULE, widgets, list: listed(list, d), changed: Boolean(changedFrom(list, d)), cells: WIDGET_SIZES, narrowBelow: WIDGET_NARROW_BELOW, move: command(DESK_WIDGETS_COMMANDS.move), asset: DESK_WIDGET_ASSET, words: WIDGETS_WORDS };
   };
 
@@ -383,7 +408,7 @@ export function createDeskWidgets(o: {
   };
   const answer = async (message: string, more: Record<string, unknown> = {}) => ({ ...more, deskWidgets: await view(), message });
   const change = async (fn: (d: DeskWidgetsDoc) => void) => { const d = await doc(); fn(d); await save(d); };
-  const moveTo = async (w: DesktopWidget, place: WidgetPlace, forms: readonly WidgetForm[]) => change((d) => { for (const f of forms) d.places[f][w.id] = place; d.moved = [...d.moved.filter((k) => k !== w.id), w.id]; if (!isOn(w, d)) { if (startsOn(w)) delete d.on[w.id]; else d.on[w.id] = true; } });
+  const moveTo = async (w: DesktopWidget, place: WidgetPlace, forms: readonly WidgetForm[]) => change((d) => { for (const f of forms) d.places[f][w.id] = place; d.moved = [...d.moved.filter((k) => k !== w.id), w.id]; if (!isOn(w, d) && !isCard(w)) { if (startsOn(w)) delete d.on[w.id]; else d.on[w.id] = true; } });
   const resize = async (w: DesktopWidget, size: WidgetSize) => {
     if (!w.sizes.includes(size)) throw new ShellError('invalid', `${w.name} can be ${w.sizes.map((s) => WIDGET_SIZES[s].label).join(', ')}.`);
     await change((d) => { if (size === w.sizes[0]) delete d.sizes[w.id]; else d.sizes[w.id] = size; });
@@ -412,6 +437,7 @@ export function createDeskWidgets(o: {
       phrases: [...named(['add', 'show', 'turn on']), 'put the * widget on the desktop'],
       run: async (args) => {
         const w = widgetArg(args);
+        if (isCard(w)) throw new ShellError('invalid', `${w.name} comes and goes by itself: it has no switch.`);
         await change((d) => { if (startsOn(w)) delete d.on[w.id]; else d.on[w.id] = true; });
         return answer(`${w.name} is on the desktop.`, { widget: w.id, on: true });
       },
@@ -421,6 +447,7 @@ export function createDeskWidgets(o: {
       phrases: [...named(['remove', 'hide', 'turn off']), 'take the * widget off the desktop', 'take the * widget off'],
       run: async (args) => {
         const w = widgetArg(args);
+        if (isCard(w)) throw new ShellError('invalid', `${w.name} comes and goes by itself: its X puts it away.`);
         await change((d) => { if (startsOn(w)) d.on[w.id] = false; else delete d.on[w.id]; });
         // (`said` and `undo`: what a port says back with the one press that takes it back, a command of the shell's own)
         const said = `${w.name} is off the desktop. It is in the desktop's menu under Widgets.`;
@@ -550,6 +577,7 @@ export function createDeskWidgets(o: {
   return Object.freeze({
     frame: DESK_WIDGETS_MODULE, all, view,
     list: async () => { const l = all(); const d = await doc(); return { list: listed(l, d), changed: Boolean(changedFrom(l, d)) }; },
+    stale: (id: string) => { reads.delete(id); },
     dispose: () => { for (const off of offs) off(); reads.clear(); },
   });
 }

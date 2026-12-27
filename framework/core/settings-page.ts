@@ -199,10 +199,12 @@ export interface SettingsPages extends AppSettings {
   deskLook(o?: { noPictures?: boolean }): Promise<DeskLookView>;
   /** leaving the desktop in the app (desktop-leave@1): whether a triple tap does, and the last leave a command asked */
   deskLeave(): Promise<DeskLeaveView>;
-  /** tips when the desktop opens (desktop-tips@1): the dialog while it is open, and whether they come up by themselves */
+  /** tips when the desktop opens (desktop-tips@1): the card while it is on the desktop, and whether they come up by themselves */
   deskTips(): Promise<DeskTipsView>;
   /** whether the tips dialog is open (nothing is read for it) */
   deskTipsOpen(): boolean;
+  /** the tip the card is on ('' = away) */
+  deskTipsShowing(): string;
   /** the widgets on the desktop (desktop-widgets@1): each with what it shows now, its places and its menu */
   deskWidgets(): Promise<DeskWidgetsView>;
   /** a listed setting's value, for the host's own code (an app's key comes back as it is: never hand it to a screen; a plugin reads its own key through `ctx.settings`) */
@@ -1062,6 +1064,7 @@ export function createSettingsPages(o: {
     deskLeave: () => desk.leave(),
     deskTips: () => desk.tips(),
     deskTipsOpen: () => desk.tipsOpen(),
+    deskTipsShowing: () => desk.tipsShowing(),
     deskWidgets: () => desk.widgets(),
     value: async (ownerId: string, key: string) => {
       const ow = ownerOf(ownerId);

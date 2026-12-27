@@ -211,10 +211,12 @@ export interface HostOptions {
     deskLook?: (o?: { noPictures?: boolean }) => Promise<unknown>;
     /** leaving the desktop in the AXF Console app (desktop-leave@1): whether a triple tap does, and the last leave a command asked */
     deskLeave?: () => Promise<unknown>;
-    /** tips when the desktop opens (desktop-tips@1): the dialog while it is open, and whether they come up by themselves */
+    /** tips when the desktop opens (desktop-tips@1): the card while it is on the desktop, and whether they come up by themselves */
     deskTips?: () => Promise<unknown>;
-    /** whether the tips dialog is open (asked every moment by the page in the app: nothing is read for it) */
+    /** whether the tips card is on the desktop (asked every moment by the page in the app: nothing is read for it) */
     deskTipsOpen?: () => boolean;
+    /** the tip the card is on ('' = away): paged or put away somewhere else, the page draws the desktop again */
+    deskTipsShowing?: () => string;
     /** the widgets on the desktop (desktop-widgets@1), each person's own: what each shows now, its places and its menu */
     deskWidgets?: () => Promise<unknown>;
   };
@@ -672,8 +674,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     if (path === '/api/shell/leave') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'it is read with GET');
       if (guard?.viewer || !w.settings?.deskLeave) return answer(200, { ok: true, deskLeave: null });
-      // and whether the tips are open (desktop-tips@1): asked for somewhere else, the page draws the desktop again
-      return answer(200, { ok: true, deskLeave: await w.settings.deskLeave(), ...(w.settings.deskTipsOpen ? { tipsOpen: w.settings.deskTipsOpen() } : {}) });
+      // and whether the tips card is there and which tip it is on (desktop-tips@1): changed somewhere else, the page draws the desktop again
+      return answer(200, { ok: true, deskLeave: await w.settings.deskLeave(), ...(w.settings.deskTipsOpen ? { tipsOpen: w.settings.deskTipsOpen() } : {}), ...(w.settings.deskTipsShowing ? { tipsShowing: w.settings.deskTipsShowing() } : {}) });
     }
 
     if (path === '/api/shell/run' || path === '/api/shell/voice') {
