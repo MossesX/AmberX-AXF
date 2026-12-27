@@ -200,7 +200,8 @@ input { font: 13px var(--mono); color: var(--fg); background: var(--bg); border:
       ['cd apps/demo && npx vite preview --host --port 4173', 'Preview the built demo'],
     ]],
     ['Git / CI', [
-      ['git push origin HEAD:main', 'Triggers the Android + console workflows and the site publish'],
+      ['gh pr create --base main --fill', 'Opens a pull request into main. It merges only after you approve that commit in the sandbox (sandbox.amberxai.com); nothing is pushed straight to main'],
+      ['gh workflow run android.yml --ref <branch>', 'Starts CI on a branch (a pull request alone starts none)'],
       ['gh run list --workflow android.yml --limit 5', 'Recent CI runs (APK, Maven repo and console-dist artifacts attach to each)'],
       ['gh run download <run-id> -n console-debug.apk', 'Pull the APK artifact with the GitHub CLI'],
     ]],

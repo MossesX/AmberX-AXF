@@ -407,6 +407,50 @@ function world() {
   const line = cronLine({ node: '/usr/bin/node', live: '/opt/axf', logFile: '/var/log/sandbox-gate.log' });
   check('the cron line runs the tick every 5 minutes, one at a time, only from a checkout that keeps the old ones out', /^2-59\/5 \* \* \* \* root grep -q GATE_OLD_UPTO \/opt\/axf\/deploy\/sandbox-gate\.mjs && flock -n \/run\/sandbox-gate\.lock \/usr\/bin\/node \/opt\/axf\/deploy\/sandbox-gate\.mjs --tick >> \/var\/log\/sandbox-gate\.log 2>&1\n$/.test(line), line);
   check('when the token may not protect main, it says so and what Brett does about it', /NOT protected/.test(PROTECT_STEPS[0]) && PROTECT_STEPS.some((l) => /Administration: Read and write/.test(l)));
+
+  // main is not protected: said once (the Sandbox page's row, his phone, the log), not every 5 minutes
+  const G = await import('./sandbox-gate.mjs');
+  const denied = { on: false, denied: true, token: 'fine', why: 'GitHub answered 403 to creating the ruleset' };
+  const oneLine = G.protectLine(denied);
+  check('the one line says what it means and what he does: the token permission on github.com, nothing copied, no new token', /^Main is not protected yet/.test(oneLine) && /github\.com/.test(oneLine) && /Fine-grained tokens/.test(oneLine) && /Administration: Read and write/.test(oneLine) && /no new token is made/.test(oneLine) && !oneLine.includes('\n'));
+  check('the line names the right place for the kind of token the server holds, read from its prefix only', /GitHub Apps/.test(G.protectLine({ on: false, token: 'app' })) && G.tokenKind('ghs_x') === 'app' && G.tokenKind(() => 'github_pat_x') === 'fine' && G.tokenKind('ghp_x') === 'classic' && G.tokenKind('') === 'unknown' && G.tokenKind(() => { throw new Error('x'); }) === 'unknown');
+  const t0 = Date.parse('2026-12-27T12:00:00.000Z');
+  const mk = (answers) => {
+    const st = { row: null, logs: [], phone: [], puts: 0, n: 0, phoneOk: true };
+    return { st, io: {
+      now: () => t0 + st.n * 300000, log: (l) => st.logs.push(l),
+      async protection() { const a = answers[Math.min(st.n, answers.length - 1)]; st.n += 1; if (a instanceof Error) throw a; return a; },
+      async note() { return st.row; }, async putNote(row) { st.row = row; st.puts += 1; },
+      async phone(notice) { st.phone.push(notice); return st.phoneOk ? { ok: true } : { ok: false, why: 'the console is away' }; },
+    } };
+  };
+  let m = mk([denied]);
+  for (let i = 0; i < 12; i++) await G.protect(m.io, { make: true, quiet: true });   // an hour of passes
+  check('an hour of passes while main is not protected: one line in the log, one row for the Sandbox page, one notice to his phone',
+    m.st.logs.filter((l) => /^Main is not protected yet/.test(l)).length === 1 && m.st.logs.filter((l) => /NOT protected/.test(l)).length === 1 && m.st.phone.length === 1 && m.st.puts === 2
+    && m.st.row.state === 'open' && m.st.row.protected === false && m.st.row.line === oneLine && m.st.row.toldAt && Date.parse(m.st.row.since) > 0);
+  check('the notice goes through Phone Connect as an approval, with a key that is sent once, and says the same line', m.st.phone[0].kind === 'approval' && m.st.phone[0].key === `main-not-protected:open:${m.st.row.since}` && m.st.phone[0].body === oneLine && /github\.com/.test(m.st.phone[0].title));
+  m = mk([denied]); m.st.phoneOk = false;
+  for (let i = 0; i < 3; i++) await G.protect(m.io, { make: true, quiet: true });
+  m.st.phoneOk = true;
+  for (let i = 0; i < 3; i++) await G.protect(m.io, { make: true, quiet: true });
+  check('a phone that could not be told is tried again with the same key until one notice went out, then never again',
+    m.st.phone.length === 4 && new Set(m.st.phone.map((x) => x.key)).size === 1 && m.st.row.toldAt && m.st.logs.filter((l) => /could not be told yet/.test(l)).length === 1);
+  m = mk([denied, denied, { on: true, made: true }, { on: true }, { on: true }]);
+  for (let i = 0; i < 5; i++) await G.protect(m.io, { make: true, quiet: true });
+  check('the moment the token may, the gate protects main by itself: said once, the row turns protected, and the phone is not told again',
+    m.st.logs.filter((l) => /main is protected now/.test(l)).length === 1 && m.st.row.state === 'protected' && m.st.row.protected === true && m.st.phone.length === 1 && !m.st.logs.some((l) => l === 'main is protected'));
+  m = mk([denied, new Error('fetch failed'), { on: false, unknown: true, why: 'GitHub answered 502' }, denied]);
+  for (let i = 0; i < 4; i++) await G.protect(m.io, { make: true, quiet: true });
+  check('a pass in which GitHub does not say changes nothing: nothing new is said, the row stays, the phone is not told again', m.st.puts === 2 && m.st.phone.length === 1 && m.st.logs.filter((l) => /NOT protected/.test(l)).length === 1 && m.st.row.state === 'open');
+  m = mk([denied, { on: false, off: true, why: 'the ruleset is there but switched off (disabled)' }, { on: false, off: true, why: 'x' }]);
+  for (let i = 0; i < 3; i++) await G.protect(m.io, { make: true, quiet: true });
+  check('switched off by hand is a new thing to say, once: what to run to turn it back on', m.st.row.state === 'off' && /branch-protection\.mjs apply --yes/.test(m.st.row.line) && m.st.phone.length === 2 && m.st.phone[1].key.startsWith('main-not-protected:off:'));
+  const lost = G.protectLine({ on: false, lost: ['Old job: no job of the workflow has this name'] });
+  check('rules that would wait for a check CI does not report are never created, and the line says why', /were not created/.test(lost) && /Old job/.test(lost)
+    && /notReporting\(readFileSync\(join\(live, '\.github\/workflows', GATE_CI_WORKFLOW\)/.test(src) && src.indexOf('notReporting(readFileSync') < src.indexOf("api('POST', '/rulesets'"));
+  check('the row is the Sandbox plugin\'s own (table gate, id main), and the phone is told by Phone Connect\'s own command, by no other road',
+    G.NOTE_TABLE === 'gate' && G.NOTE_ID === 'main' && /consoleDoor\(env\)\.run\('phone-connect\.tell'/.test(src) && !/hubCall|phone\.notify/.test(src));
   const gate = [src, readFileSync(join(HERE, 'branch-protection.mjs'), 'utf8'), readFileSync(join(HERE, '..', '.github/workflows/merge-gate.yml'), 'utf8')].join('\n');
   check('the old console is not touched: the gate names none of its code, container or data', !/console-web|axf-console|pipeline-v1|\/opt\/axf\/\.axf-console/.test(gate));
   check('a build that changes the gate itself is called out before he approves', /changes the merge gate itself/.test(describeBuild({ pull: { title: 'x' }, files: ['deploy/sandbox-gate.mjs'] }).look) && !/merge gate itself/.test(describeBuild({ pull: { title: 'x' }, files: ['deploy/install.sh'] }).look));

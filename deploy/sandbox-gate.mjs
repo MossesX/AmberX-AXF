@@ -55,6 +55,14 @@
  * (root only) and nowhere else. The public half, which can check an answer and never make one, is `GATE_PUBLIC_LINE`
  * below: main's copy of this file is the one the workflow runs, so changing it is itself a build he has to approve.
  *
+ * While main is not protected (the server's GitHub token may not manage repository rules), GitHub itself stops
+ * nobody: both pipelines still wait for his answer (their `land` reads this gate's status and merges nothing without
+ * it), but a merge by hand or by another tool would go through. The tick says so ONCE, not every pass: one row
+ * (`plugins/sandbox`, table `gate`, id `main`) that the Sandbox page shows as one plain line with what he has to do,
+ * one notice to his phone through Phone Connect (`phone-connect.tell`, the same key is sent once), and one block in
+ * the log. It says so again only when it changes (protected, switched off, not protected again). The moment the
+ * token may, the same pass creates the ruleset and the line goes away by itself.
+ *
  * Old pull requests: the ones that were open before the gate was switched on (`GATE_OLD_UPTO` and lower) get no row
  * and never reach his line, until he says what to do with them. Nothing closes them. `--old` lists them, grouped.
  *
@@ -62,7 +70,9 @@
  *   SANDBOX_STATE_DIR (/etc/devconsole-sandbox), GATE_DBS ("amberx_sandbox"), GATE_REPO (MossesX/AmberX-AXF),
  *   GATE_MERGE (on | off: off leaves the merge to the repo's merge queue), GATE_CRON_DIR (/etc/cron.d), GATE_LOG
  *   (/var/log/sandbox-gate.log), AXF_DATA_DB (axf-data-db), AXF_DATA_PG_ADMIN (axf), GATE_OLD_UPTO (a number: pull
- *   requests up to it are old; 0 lets them all in), GATE_LET_IN (numbers of old pull requests he let in). On GitHub:
+ *   requests up to it are old; 0 lets them all in), GATE_LET_IN (numbers of old pull requests he let in), GATE_NOTE_DBS ("amberx_sandbox amberx":
+ *   where the "main is not protected" line is written), GATE_PHONE (off: no phone notice; the console asked is
+ *   AXF_DEVCONSOLE_CONTAINER / AXF_DEVCONSOLE_DOMAIN, as in deploy/devconsole-phone.mjs). On GitHub:
  *   GITHUB_TOKEN, GITHUB_REPOSITORY, SANDBOX_GATE_PUBKEY (used only if this file names no key), GATE_PAYLOAD.
  *
  * Roll back: rm -f /etc/cron.d/sandbox-gate   (rows and the key stay; with the status still required nothing merges,
@@ -73,8 +83,9 @@ import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } 
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { REQUIRED_CHECKS, RULESET_NAME, ruleset } from './branch-protection.mjs';
+import { REQUIRED_CHECKS, RULESET_NAME, notReporting, ruleset } from './branch-protection.mjs';
 import { LAND_TABLE, checkLanding, landBranch } from './devconsole-land.mjs';
+import { door as consoleDoor } from './devconsole-phone.mjs';
 
 export const GATE_FRAME = 'sandbox-gate@1';
 export const REVIEW_FRAME = 'sandbox-review@1';
@@ -113,6 +124,11 @@ export const GATE_FRESH_MS = 60 * 60 * 1000;
 export const GATE_STUCK_MS = 60 * 60 * 1000;
 /** Finished rows kept. */
 export const GATE_KEEP = 200;
+
+/** The one row that says whether main is protected (the Sandbox page reads it): table, id and frame. */
+export const NOTE_TABLE = 'gate';
+export const NOTE_ID = 'main';
+export const NOTE_FRAME = 'sandbox-gate-note@1';
 
 /** What a signed answer may say, and the commit status each becomes. */
 export const GATE_STATES = Object.freeze({ pending: 'pending', approved: 'success', denied: 'failure', failed: 'error' });
@@ -505,6 +521,7 @@ function realIo(env) {
   const dbs = (env.GATE_DBS || 'amberx_sandbox').split(/\s+/).filter((d) => DB_RE.test(d));
   const oldUpTo = /^[0-9]+$/.test(env.GATE_OLD_UPTO ?? '') ? Number(env.GATE_OLD_UPTO) : GATE_OLD_UPTO;
   const letIn = (env.GATE_LET_IN || '').split(/[\s,]+/).filter((n) => /^[0-9]+$/.test(n)).map(Number);
+  const noteDbs = (env.GATE_NOTE_DBS || 'amberx_sandbox amberx').split(/\s+/).filter((d) => DB_RE.test(d));
   const container = env.AXF_DATA_DB || 'axf-data-db';
   const admin = env.AXF_DATA_PG_ADMIN || 'axf';
   const broker = join(live, 'framework/cli/github-token.mjs');
@@ -599,39 +616,141 @@ function realIo(env) {
       },
       async startCi(branch) { if (!branchOk(branch)) throw new Error('not a branch CI runs on'); await api('POST', `/actions/workflows/${GATE_CI_WORKFLOW}/dispatches`, { ref: branch }); },
     },
+    // the one row that says whether main is protected: read from the first database that has it, written to every one
+    // (the sandbox's and the live console's: his Sandbox page shows it in both). A database that is not there is skipped
+    async note() {
+      for (const db of noteDbs) {
+        try {
+          const text = psql(db, `SELECT data::text FROM amberx_rows WHERE owner = '${REVIEW_OWNER}' AND tbl = '${NOTE_TABLE}' AND id = '${NOTE_ID}';\n`).trim();
+          if (text) return JSON.parse(text.split('\n')[0]);
+        } catch { /* not there, or not JSON: the next one */ }
+      }
+      return null;
+    },
+    async putNote(row) {
+      let wrote = 0;
+      const at = `owner = '${REVIEW_OWNER}' AND tbl = '${NOTE_TABLE}' AND id = '${NOTE_ID}'`;
+      for (const db of noteDbs) {
+        try {
+          psql(db, `UPDATE amberx_rows SET data = ${quoted(row)}, updated_at = now() WHERE ${at};\nINSERT INTO amberx_rows (owner, tbl, id, data) SELECT '${REVIEW_OWNER}', '${NOTE_TABLE}', '${NOTE_ID}', ${quoted(row)} WHERE NOT EXISTS (SELECT 1 FROM amberx_rows WHERE ${at});\n`);
+          wrote += 1;
+        } catch { /* a database that is not there yet */ }
+      }
+      if (!wrote) throw new Error('no database took the row');
+    },
+    // his phone, through Phone Connect's own command in the live console (it sends the same key once, and keeps to
+    // his settings: notices off = not sent). Nothing is sent from here by another road
+    async phone(notice) {
+      if (env.GATE_PHONE === 'off') return { ok: false, why: 'GATE_PHONE=off' };
+      const r = await consoleDoor(env).run('phone-connect.tell', { ...notice, by: 'sandbox-gate' });
+      return r.ok === true ? { ok: true, why: plain(r.why ?? r.said ?? '', 160) } : { ok: false, why: plain(r.message || r.code || 'the console refused', 160) };
+    },
     // main's ruleset: what GitHub has now, and (make: true) create it when there is none. A ruleset somebody switched
     // off stays off: that is the emergency path of branch-protection.mjs, and only `apply` turns it on again
     async protection({ make = false } = {}) {
       const list = await api('GET', '/rulesets?includes_parents=false', null, { soft: true });
-      if (list.status !== 200 || !Array.isArray(list.data)) return { on: false, why: `GitHub answered ${list.status} when asked for main's rules` };
+      // GitHub did not say: nothing is known, so nothing is said or changed (the next pass asks again)
+      if (list.status !== 200 || !Array.isArray(list.data)) return { on: false, unknown: true, why: `GitHub answered ${list.status} when asked for main's rules` };
       const hit = list.data.find((x) => x.name === RULESET_NAME);
       if (hit) return hit.enforcement === 'active' ? { on: true } : { on: false, off: true, why: `the ruleset "${RULESET_NAME}" is there but switched off (${plain(hit.enforcement, 20)})` };
-      if (!make) return { on: false, why: `main has no ruleset "${RULESET_NAME}"` };
+      if (!make) return { on: false, token: tokenKind(token), why: `main has no ruleset "${RULESET_NAME}"` };
+      // never a ruleset that waits for a check CI does not report: every approved build would be blocked for good
+      let lost = [];
+      try { lost = notReporting(readFileSync(join(live, '.github/workflows', GATE_CI_WORKFLOW), 'utf8')); } catch { lost = [{ check: GATE_CI_WORKFLOW, why: 'the workflow file could not be read' }]; }
+      if (lost.length) return { on: false, lost: lost.map((x) => plain(`${x.check}: ${x.why}`, 160)), why: `the ruleset was not created: it would wait for checks CI does not report (${lost.map((x) => plain(x.check, 60)).join('; ')})` };
       const r = await api('POST', '/rulesets', ruleset(), { soft: true });
-      return r.status === 201 ? { on: true, made: true } : { on: false, denied: r.status === 403 || r.status === 404, why: `GitHub answered ${r.status} to creating the ruleset${r.data?.message ? ` (${plain(r.data.message, 100)})` : ''}` };
+      return r.status === 201 ? { on: true, made: true } : { on: false, denied: r.status === 403 || r.status === 404, unknown: r.status >= 500 || r.status === 429, token: tokenKind(token), why: `GitHub answered ${r.status} to creating the ruleset${r.data?.message ? ` (${plain(r.data.message, 100)})` : ''}` };
     },
   };
 }
 
-/** What Brett has to do by hand when the server's GitHub token may not protect main. One place, plain words. */
+/** Which kind of GitHub token the server holds, from its prefix only (never the token): app | fine | classic | unknown. */
+export const tokenKind = (token) => {
+  let t = '';
+  try { t = String(typeof token === 'function' ? token() : token ?? ''); } catch { return 'unknown'; }
+  return t.startsWith('ghs_') ? 'app' : t.startsWith('github_pat_') ? 'fine' : t.startsWith('ghp_') ? 'classic' : 'unknown';
+};
+
+/** Where on github.com the permission is given, by the kind of token the server holds. One place, plain words. */
+const WHERE = Object.freeze({
+  app: 'Settings > Developer settings > GitHub Apps > the app this server uses > Permissions & events > Repository permissions > Administration: Read and write > Save, then accept the new permission on its installation',
+  fine: 'Settings > Developer settings > Personal access tokens > Fine-grained tokens > the token this server uses > Edit > Repository permissions > Administration: Read and write > Save',
+  classic: 'Settings > Developer settings > Personal access tokens > the token this server uses > tick "repo" > Update token (the account has to be an admin of the repository)',
+  unknown: 'Settings > Developer settings > the token or GitHub App this server uses > Repository permissions > Administration: Read and write > Save',
+});
+
+/**
+ * The one plain line for Brett while main is not protected: what it means and what he has to do. `p` is what GitHub
+ * said (`protection()`). Pure.
+ */
+export function protectLine(p = {}) {
+  if (p.on) return 'Main is protected: nothing merges without your approval in the sandbox.';
+  if (p.lost?.length) return `Main is not protected yet: its rules were not created, because they would wait for checks that CI does not report (${p.lost.join('; ')}) and no approved build could ever merge. This is fixed in the repo (REQUIRED_CHECKS in deploy/branch-protection.mjs), by a build you approve.`;
+  if (p.off) return `Main is not protected: its rules ("${RULESET_NAME}") are there but switched off, so a change could reach main without your approval. Turn them back on, on the server: node deploy/branch-protection.mjs apply --yes`;
+  return `Main is not protected yet: the pipelines wait for your approval, but a merge by hand would still go through. Once, on github.com: ${WHERE[p.token] ?? WHERE.unknown}. Nothing is copied and no new token is made; the gate then protects main by itself within 5 minutes.`;
+}
+
+/** The same, as the lines the installer prints. */
 export const PROTECT_STEPS = Object.freeze([
-  'main is NOT protected yet: a build can still merge without his approval. The server\'s GitHub token may not change repository rules.',
-  'Brett, once, on github.com (signed in as the owner of the repository):',
-  '  1. Settings (your picture, top right) > Developer settings > Personal access tokens > Fine-grained tokens',
-  '  2. open the token the server uses for this repository > Edit',
-  '  3. Repository permissions > Administration: Read and write > Save (the token itself does not change, nothing is copied)',
+  'main is NOT protected yet: a merge by hand can still reach main without his approval. The server\'s GitHub token may not change repository rules.',
+  `Brett, once, on github.com (signed in as the owner of the repository): ${WHERE.unknown}`,
   'The gate\'s next pass (within 5 minutes) then protects main by itself. Or at once: node deploy/branch-protection.mjs apply --yes',
 ]);
+
+/**
+ * What to say about main's protection, and whether to say it: once when it changes, never every pass. `p` is what
+ * GitHub said now, `prev` the row written last time (or null). Answers `{ row, changed, tell }`: `row` is what the
+ * Sandbox page shows, `changed` whether it has to be written and logged, `tell` whether his phone is still to be
+ * told (only while main is not protected, and only until one notice went out for this spell). A read that says
+ * nothing (`unknown`) changes nothing. Pure.
+ */
+export function protectionNote(p, prev, now) {
+  const old = prev && typeof prev === 'object' && prev.$axf === NOTE_FRAME ? prev : null;
+  if (!p || p.unknown) return { row: old, changed: false, tell: false };
+  const state = p.on ? 'protected' : p.off ? 'off' : 'open';
+  const line = protectLine(p);
+  if (old && old.state === state && old.line === line) return { row: old, changed: false, tell: state !== 'protected' && !old.toldAt };
+  const row = { $axf: NOTE_FRAME, kind: 'gate', state, protected: state === 'protected', line, why: plain(p.why, 200), since: new Date(now).toISOString(), toldAt: '' };
+  return { row, changed: true, tell: state !== 'protected' };
+}
+
+/** The notice his phone gets, once per spell (Phone Connect sends the same key once). Pure. */
+export const protectNotice = (row) => ({
+  kind: 'approval', key: `main-not-protected:${row.state}:${row.since}`, url: SANDBOX_URL,
+  title: row.state === 'off' ? 'Main is not protected: its rules are switched off' : 'Main is not protected yet: one step on github.com',
+  body: row.line,
+});
 
 /** The cron line: it runs only once the live checkout's gate knows about the old pull requests (this version or later). */
 export const cronLine = ({ node, live, logFile }) => `2-59/5 * * * * root grep -q GATE_OLD_UPTO ${join(live, 'deploy/sandbox-gate.mjs')} && flock -n /run/sandbox-gate.lock ${node} ${join(live, 'deploy/sandbox-gate.mjs')} --tick >> ${logFile} 2>&1\n`;
 
-async function protect(io, { make, quiet = false }) {
-  let p = { on: false, why: 'GitHub could not be asked' };
-  try { p = await io.protection({ make }); } catch (e) { p = { on: false, why: plain(e?.message) }; }
-  if (p.on && quiet && !p.made) return p;
-  if (p.on) io.log(p.made ? `main is protected now: the ruleset "${RULESET_NAME}" was created (PRs only, CI green, up to date, "${GATE_CONTEXT}", no bypass)` : 'main is protected');
-  else { io.log(`main is NOT protected: ${p.why}`); if (!p.off) for (const line of PROTECT_STEPS) io.log(line); else io.log('turn it back on: node deploy/branch-protection.mjs apply --yes'); }
+/**
+ * Main's protection, every pass: created when there is none and the token may; said once when it is not there (the
+ * row the Sandbox page shows, his phone, the log), and once again when it is. `quiet` = a pass of the tick: nothing
+ * is logged unless something changed. Never throws.
+ */
+export async function protect(io, { make, quiet = false }) {
+  let p = { on: false, unknown: true, why: 'GitHub could not be asked' };
+  try { p = await io.protection({ make }); } catch (e) { p = { on: false, unknown: true, why: plain(e?.message) }; }
+  let prev = null;
+  try { prev = io.note ? await io.note() : null; } catch { prev = null; }
+  const n = protectionNote(p, prev, io.now());
+  const say = !quiet || n.changed || p.made === true;
+  if (say && p.on) io.log(p.made ? `main is protected now: the ruleset "${RULESET_NAME}" was created (PRs only, CI green, up to date, "${GATE_CONTEXT}", no bypass)` : 'main is protected');
+  else if (say && p.unknown) io.log(`whether main is protected is not known: ${p.why}`);
+  else if (say) { io.log(`main is NOT protected: ${p.why}`); io.log(protectLine(p)); }
+  if (!n.row || !io.putNote) return p;
+  let row = n.row;
+  if (n.changed) { try { await io.putNote(row); } catch (e) { io.log(`the line for the Sandbox page could not be written: ${plain(e?.message)}`); return p; } }
+  if (n.tell && io.phone) {
+    // told once: the row remembers it, and Phone Connect sends the same key once whatever happens here
+    let sent = { ok: false, why: '' };
+    try { sent = await io.phone(protectNotice(row)); } catch (e) { sent = { ok: false, why: plain(e?.message, 160) }; }
+    if (sent.ok) {
+      row = { ...row, toldAt: new Date(io.now()).toISOString() };
+      try { await io.putNote(row); io.log('his phone was told once that main is not protected (through Phone Connect)'); } catch { /* asked again with the same key: Phone Connect drops it */ }
+    } else if (n.changed) io.log(`his phone could not be told yet (${sent.why || 'no answer'}); it is tried again each pass until one notice went out`);
+  }
   return p;
 }
 

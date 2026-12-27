@@ -29,6 +29,11 @@
  *
  * The plugin only writes his answer into the row; it merges nothing and reaches nothing outside its table.
  *
+ * While main is not protected on GitHub (the server's token may not manage repository rules yet), the gate tick
+ * writes one row into its `gate` table (id `main`): one plain line with what Brett has to do. The page shows it at
+ * the top, `open` and `waiting` say it, and `protected` answers "is main protected". Once main is protected the row
+ * says so and the line goes away. The plugin only reads that row.
+ *
  * It has a page of its own (`screen`, a page@1 document: `screen.ts`) and its own icon and window on the desktop
  * (`"desktop": true`): everything above is a press on that page, and `visit` opens the sandbox in a new tab.
  *
@@ -47,6 +52,10 @@ interface ResetRow { kind: 'reset'; branch: string; state: string; askedAt: stri
 interface Here { here: 'sandbox' | 'live' | 'unknown'; domain?: string; sha?: string }
 
 const REVIEWS = 'reviews';
+/** The gate tick's one row about main's protection on GitHub (`deploy/sandbox-gate.mjs`: NOTE_TABLE, NOTE_ID). */
+const GATE = 'gate';
+const GATE_ROW = 'main';
+const LINE_MAX = 700;
 const NOTE_MAX = 300;
 
 interface ReviewRow {
@@ -54,6 +63,23 @@ interface ReviewRow {
   url?: string; changed?: string; look?: string; proof?: string; screens?: boolean; files?: { count: number; names: string[] };
   after?: string; note?: string; answeredAt?: string; shownAt?: string; doneAt?: string; mergedSha?: string;
 }
+
+export interface Protection { state: 'protected' | 'open' | 'off'; protected: boolean; line: string; since?: string }
+
+/**
+ * What the gate tick last wrote about main's protection, or null when it has written nothing yet (then nothing is
+ * claimed either way). Only a row in the gate's own shape counts; its line is shown as plain text.
+ */
+async function protectionOf(ctx: PluginContext): Promise<Protection | null> {
+  const row = (await ctx.table(GATE).get(GATE_ROW)) as Record<string, unknown> | null;
+  if (!row || typeof row !== 'object' || row.$axf !== 'sandbox-gate-note@1') return null;
+  const state = row.state === 'protected' || row.state === 'off' ? row.state : 'open';
+  const line = String(row.line ?? '').replace(/\s+/g, ' ').trim().slice(0, LINE_MAX);
+  if (!line) return null;
+  return { state, protected: state === 'protected', line, ...(typeof row.since === 'string' && row.since ? { since: row.since } : {}) };
+}
+/** The line to add to what is said, only while main is not protected. */
+const warn = (p: Protection | null) => (p && !p.protected ? ` ${p.line}` : '');
 
 const fail = (code: string, message: string) => Object.assign(new Error(message), { code });
 
@@ -139,11 +165,12 @@ async function answerable(ctx: PluginContext): Promise<{ id: string; row: Review
 
 const waiting: PluginRun = async (_args, ctx) => {
   const { showing, queued } = await waitingOf(ctx);
+  const open = warn(await protectionOf(ctx));
   const more = queued ? ` ${queued} more ${queued === 1 ? 'is' : 'are'} queued behind it.` : '';
-  if (!showing) return { review: null, queued, said: queued ? `${queued} ${queued === 1 ? 'build is' : 'builds are'} on the way into the sandbox; nothing is ready for an answer yet.` : 'No build is waiting for your answer.' };
+  if (!showing) return { review: null, queued, said: `${queued ? `${queued} ${queued === 1 ? 'build is' : 'builds are'} on the way into the sandbox; nothing is ready for an answer yet.` : 'No build is waiting for your answer.'}${open}` };
   const r = shown(showing);
   const again = r.round > 1 ? ` This is version ${r.round}${r.after ? `, after you said: ${r.after}` : ''}.` : '';
-  return { review: r, queued, said: `${r.title || `Pull request ${r.pr}`} is in the sandbox, waiting for your answer.${again} ${showing.row.look ?? ''} ${showing.row.proof ?? ''}${more} Say approve, or deny with a note.`.replace(/\s+/g, ' ').trim() };
+  return { review: r, queued, said: `${r.title || `Pull request ${r.pr}`} is in the sandbox, waiting for your answer.${again} ${showing.row.look ?? ''} ${showing.row.proof ?? ''}${more} Say approve, or deny with a note.${open}`.replace(/\s+/g, ' ').trim() };
 };
 
 const approve: PluginRun = async (_args, ctx) => {
@@ -165,8 +192,14 @@ const deny: PluginRun = async (args, ctx) => {
 
 const reviews: PluginRun = async (_args, ctx) => ({ reviews: (await reviewsOf(ctx)).reverse().map(shown) });
 
+/** Is main protected on GitHub: what the gate tick last found, in its one plain line. */
+const protectedCmd: PluginRun = async (_args, ctx) => {
+  const p = await protectionOf(ctx);
+  return { protection: p, said: p ? p.line : 'The sandbox gate has not said yet whether main is protected; it checks every five minutes.' };
+};
+
 const open: PluginRun = async (_args, ctx) => {
-  const [here, rows, wait] = [await hereOf(ctx), await rowsOf(ctx), await waitingOf(ctx)];
+  const [here, rows, wait, protection] = [await hereOf(ctx), await rowsOf(ctx), await waitingOf(ctx), await protectionOf(ctx)];
   return {
     screen: 'sandbox',
     url: SANDBOX_URL,
@@ -176,6 +209,7 @@ const open: PluginRun = async (_args, ctx) => {
     last: lastDoneOf(rows),
     review: wait.showing ? shown(wait.showing) : null,
     queued: wait.queued,
+    protection,
     note: here.here === 'sandbox'
       ? 'This is the sandbox: a test copy of the repo with its own database. Nothing done here touches anything live.'
       : `The sandbox is at ${SANDBOX_URL}: a test copy of the repo with its own database. Nothing done there touches anything live.`,
@@ -237,18 +271,19 @@ const help: PluginRun = async () => ({
     `The sandbox is a second console at ${SANDBOX_URL.replace(/^https:\/\//, '')}, running a test copy of the repo with its own database. Nothing done there touches anything live.`,
     'Every build runs there before it merges. When one is ready it shows on this page with what changed and the proof it works: open the sandbox, look at it, then press Approve or Deny (with a note). Approve merges that exact commit; Deny brings a different version back.',
     'Make a fresh test copy starts the sandbox over from a branch; it is made within five minutes and can be cancelled until it starts.',
-    'Say "what is waiting", "approve", "deny it because …", "reset the sandbox", "sandbox history" or "go to the sandbox".',
+    'Say "what is waiting", "approve", "deny it because …", "is main protected", "reset the sandbox", "sandbox history" or "go to the sandbox".',
   ].join(' '),
 });
 
 /** Its page (page@1): where this console stands, the build waiting for an answer, the test copy, and both histories. */
 const screen: PluginRun = async (args, ctx) => {
-  const [here, rows, wait] = [await hereOf(ctx), await rowsOf(ctx), await waitingOf(ctx)];
+  const [here, rows, wait, protection] = [await hereOf(ctx), await rowsOf(ctx), await waitingOf(ctx), await protectionOf(ctx)];
   return screenOf(args, ctx, {
+    protection,
     url: SANDBOX_URL, here, branch: String(await ctx.settings.get('branch')), pending: pendingOf(rows), last: lastDoneOf(rows),
     resets: [...rows].reverse(), review: wait.showing ? shown(wait.showing) : null, queued: wait.queued,
     reviews: [...wait.all].reverse().map((r) => ({ ...shown(r), askedAt: r.row.askedAt })),
   });
 };
 
-export const commands: PluginModule['commands'] = { open, where, reset, cancel, history, clear, waiting, approve, deny, reviews, visit, help, screen };
+export const commands: PluginModule['commands'] = { open, where, reset, cancel, history, clear, waiting, approve, deny, reviews, protected: protectedCmd, visit, help, screen };

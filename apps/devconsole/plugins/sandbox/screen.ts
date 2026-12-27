@@ -5,6 +5,7 @@
  *
  *   head     which console this is (the sandbox, the live one, or not known) in a word and a sentence, with Go to
  *            the sandbox, Settings and Help
+ *   note     while main is not protected on GitHub: one plain line with what Brett has to do (the gate tick's row)
  *   note     a fresh test copy that is asked for or being made, with Cancel while nobody has started it
  *   section  the build waiting for an answer: what changed, the proof, its files, how many are queued behind it;
  *            Approve (asked first) and Deny with a note. Outside the sandbox the two say where a build is answered
@@ -40,6 +41,8 @@ export interface SandboxStatus {
   queued: number;
   /** every build asked, newest first */
   reviews: Rec[];
+  /** what the gate tick last found about main's protection on GitHub; null = it has not said */
+  protection?: { state: string; protected: boolean; line: string; since?: string } | null;
 }
 
 const cut = (v: unknown, n: number): string => { const t = String(v ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
@@ -169,7 +172,8 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
   const text = inSandbox
     ? 'A test copy of the repo with its own database. Nothing done here touches anything live.'
     : `The sandbox is at ${st.url.replace(/^https:\/\//, '')}: a test copy of the repo with its own database. Nothing done there touches anything live.`;
-  const said = `${title}. ${r ? `${cut(r.title || `Pull request ${r.pr}`, 120)} is waiting for your answer.` : st.queued ? `${st.queued} ${st.queued === 1 ? 'build is' : 'builds are'} on the way into the sandbox.` : 'No build is waiting for your answer.'}${p ? ` A fresh copy from ${p.branch} is ${p.state === 'running' ? 'being made' : 'asked for'}.` : ''}`;
+  const open = st.protection && !st.protection.protected ? st.protection : null;
+  const said = `${open ? `${open.line} ` : ''}${title}. ${r ? `${cut(r.title || `Pull request ${r.pr}`, 120)} is waiting for your answer.` : st.queued ? `${st.queued} ${st.queued === 1 ? 'build is' : 'builds are'} on the way into the sandbox.` : 'No build is waiting for your answer.'}${p ? ` A fresh copy from ${p.branch} is ${p.state === 'running' ? 'being made' : 'asked for'}.` : ''}`;
 
   return {
     $axf: engine.PAGE_CONTRACT, kind: engine.PAGE_KIND, screen: PLUGIN, title: 'Sandbox', address: PAGE_ADDRESS, asset: PAGE_ASSET, narrow,
@@ -181,6 +185,8 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
           { id: 'settings', label: 'Settings', command: `${PLUGIN}.settings`, icon: 'settings', hint: 'The branch fresh copies come from, and how much history is kept' },
           act('help', 'Help', 'help', {}, { say: true, tone: 'quiet', hint: 'What the sandbox is and how a build is approved' }),
         ] },
+      ...(open ? [{ kind: 'note', id: 'not-protected', tone: 'warning', title: open.state === 'off' ? 'Main is not protected: its rules are switched off' : 'Main is not protected yet',
+        text: `${cut(open.line, 700)}${open.since ? ` Found ${ago(open.since, now)}.` : ''}` }] : []),
       ...(p ? [{ kind: 'note', id: 'pending', tone: 'accent', title: p.state === 'running' ? `A fresh test copy from ${cut(p.branch, 100)} is being made` : `A fresh test copy from ${cut(p.branch, 100)} is asked for`,
         text: p.state === 'running' ? 'The sandbox is being made again and comes back by itself in a few minutes. It can no longer be cancelled.' : `Asked ${ago(p.askedAt, now)}. The VPS starts it within five minutes; until then it can be cancelled.`,
         ...(p.state === 'asked' ? { actions: [act('cancel', 'Cancel the reset', 'cancel', {}, { say: true })] } : {}) }] : []),

@@ -215,6 +215,29 @@ async function main() {
   check('clearing the reset history leaves the reviews alone', (await run('sandbox.clear')).ok && (await run('sandbox.reviews')).reviews.length === 4);
   env.AMBERX_SHA = '0123456789abcdef0123';
 
+  // main is not protected on GitHub: the gate tick's one row is shown as one plain line, on the page and by voice
+  const noRow = await run('sandbox.protected');
+  check('before the gate has said anything, nothing is claimed either way', noRow.ok && noRow.protection === null && /has not said yet/.test(noRow.said) && !(await run('sandbox.screen', { width: 1000 })).blocks.some((b: any) => b.id === 'not-protected'), JSON.stringify(noRow));
+  const LINE = 'Main is not protected yet: the pipelines wait for your approval, but a merge by hand would still go through. Once, on github.com: Settings > Developer settings > the token this server uses > Administration: Read and write > Save.';
+  await sbx.set('tables/gate/main.json', { $axf: 'sandbox-gate-note@1', kind: 'gate', state: 'open', protected: false, line: LINE, why: 'GitHub answered 403', since: '2026-12-27T12:00:00.000Z', toldAt: '' });
+  for (const width of [1000, 380]) {
+    const pg = await run('sandbox.screen', { width, height: 700 });
+    const notes = pg.blocks.filter((b: any) => b.id === 'not-protected');
+    check(`the page (${width} wide) says main is not protected in one plain line, right under the head, with what he has to do`, pg.ok && notes.length === 1 && pg.blocks[1].id === 'not-protected' && notes[0].kind === 'note' && notes[0].tone === 'warning'
+      && notes[0].title === 'Main is not protected yet' && notes[0].text.startsWith(LINE) && /github\.com/.test(notes[0].text) && pg.said.startsWith(LINE), JSON.stringify(notes));
+  }
+  const mainSaid = await shell.voice('is main protected') as any;
+  check('by voice: "is main protected" says the same line', mainSaid.ok && mainSaid.said === LINE && mainSaid.protection.protected === false && mainSaid.protection.state === 'open', JSON.stringify(mainSaid));
+  check('what is waiting and the status say it too', (await run('sandbox.waiting')).said.endsWith(LINE) && (await run('sandbox.open')).protection?.line === LINE);
+  await sbx.set('tables/gate/main.json', { $axf: 'sandbox-gate-note@1', kind: 'gate', state: 'off', protected: false, line: 'Main is not protected: its rules are there but switched off. Turn them back on, on the server: node deploy/branch-protection.mjs apply --yes', since: '2026-12-27T13:00:00.000Z' });
+  check('rules switched off by hand: the page says that instead', (await run('sandbox.screen', { width: 1000 })).blocks.find((b: any) => b.id === 'not-protected')?.title === 'Main is not protected: its rules are switched off');
+  await sbx.set('tables/gate/main.json', { $axf: 'sandbox-gate-note@1', kind: 'gate', state: 'protected', protected: true, line: 'Main is protected: nothing merges without your approval in the sandbox.', since: '2026-12-27T14:00:00.000Z' });
+  const safe = await run('sandbox.screen', { width: 1000 });
+  check('once the gate has protected main the line is gone from the page, and asking says it is protected', !safe.blocks.some((b: any) => b.id === 'not-protected') && !/not protected/.test(safe.said) && /^Main is protected/.test((await run('sandbox.protected')).said) && !/not protected/.test((await run('sandbox.waiting')).said));
+  await sbx.set('tables/gate/main.json', { state: 'open', line: 'made up' });
+  check('a row that is not the gate\'s is not shown', (await run('sandbox.protected')).protection === null);
+  check('sandbox.protected is a registered command with words to say', shell.commands('sandbox').some((x: any) => x.id === 'sandbox.protected' && x.phrases.length > 0));
+
   const bare = createAmberxShell({ store: (o) => ownerStore(createDataStore({ backend: memoryBackend(), by: 'svc:test' }), o) });
   const bareLoader = createPluginLoader({ shell: bare, source: pluginSource(folders), store: (o) => ownerStore(createDataStore({ backend: memoryBackend(), by: 'svc:test' }), o) });
   await createAppRegistry({ shell: bare, catalog: [appManifest], loader: bareLoader }).restore();
