@@ -1,0 +1,7 @@
+{
+  "id": "rule-own-pickers",
+  "job": "engine",
+  "what": "rule \"Every app draws its own drop-downs and pop-ups\": no web code or page uses a <select>, <datalist>, native date or time input, alert(), confirm() or prompt(), and no Android code or layout uses a Spinner, PopupMenu, ListPopupWindow, PopupWindow, AlertDialog, DatePickerDialog, TimePickerDialog, DropdownMenu or a Compose dialog or popup in a window of its own; each finding names the file and line and the framework piece to use; what was there when the check was written is in rules-check-gaps.json and only comes down; follows the rule's state (On stops, Watch reports, Off does not run)",
+  "run": "node framework/core/rules-checks.mjs run rule-own-pickers",
+  "paths": ["apps/", "framework/", "services/"]
+}

@@ -7,7 +7,7 @@ cases (`spec/fixtures/dropdown.json`), replayed by both halves.
 | Half | Rules (pure) | Drawn by |
 | --- | --- | --- |
 | Web | `framework/core/dropdown.mjs` (plain JavaScript, no imports; types `dropdown.d.mts`) | the same file's DOM controller `createDropdown` (the AmberX desktop serves it as `/dropdown.mjs`); React: `framework/react/components/Dropdown.tsx` (`Dropdown`, `Select`), under `SelectField` (`Forms.tsx`) and the settings library's fields |
-| Android | `ai.amberx.axf.kernel.dropdown.DropdownRules` (axf-kernel, pure Kotlin) | Compose: `AxfDropdown`, `AxfDropdownMany`, `AxfDropdownHost` (axf-ui; `AxfSelectField` opens it; `AxfRoot` hosts every app's layer); a plain View for overlay windows: `AxfDropdownView` |
+| Android | `ai.amberx.axf.kernel.dropdown.DropdownRules` (axf-kernel, pure Kotlin) | Compose: `AxfDropdown`, `AxfDropdownMany`, `AxfDropdownHost` (axf-ui; `AxfSelectField` opens it; `AxfRoot` hosts every app's layer); plain Views for overlay windows: `AxfDropdownView`, `AxfQuestionView` |
 
 Library entry: `framework/libs/dropdown` (`ai.amberx.axf.dropdown`, its settings: Settings → Plugins → Drop-downs).
 Demo page (every state): `framework/libs/dropdown/demo/`, walked at phone and computer sizes, light and dark, by
@@ -61,7 +61,7 @@ Demo page (every state): `framework/libs/dropdown/demo/`, walked at phone and co
 
 - **Yes-or-no question and message box** stand in for `confirm` and `alert` (and a prompt is a field in a dialog):
   web `askYesNo({ title, message, yes, no, danger })` → `Promise<boolean>`, `tellMessage({ title, message, ok })`; Compose
-  `AxfQuestion`, `AxfMessage`. Drawn over the page in the framework's dialog classes (web) or in the window's layer
+  `AxfQuestion`, `AxfMessage`; a plain View `AxfQuestionView` (`ask`, `tell`) for overlay windows drawn without Compose. Drawn over the page in the framework's dialog classes (web) or in the window's layer
   (Compose), never a window of their own. Escape, Back or a tap beside it answers **no** (a message: OK); with `danger`
   the safe answer has the focus (`questionButtons`). A React app that already has the framework's `DialogHost` keeps
   using it for its own dialogs.
@@ -75,3 +75,12 @@ Demo page (every state): `framework/libs/dropdown/demo/`, walked at phone and co
 Change the rules in `framework/core/dropdown.mjs`, then `node framework/spec/gen-dropdown-fixture.mjs`, then make the
 Kotlin `DropdownRules` answer the same (its `DropdownConformanceTest` replays the file in CI). `node
 framework/spec/check-dropdown.mjs` is the web check (CI id `dropdown`).
+
+## The rule
+
+Framework rule *Every app draws its own drop-downs and pop-ups* (`own-dropdowns-and-popups` in
+`framework/schemas/framework-rules.json`): every drop-down, picker and question on a screen is this library's, never the
+browser's or the phone's. Its check is `node framework/core/rules-checks.mjs run rule-own-pickers` (CI id
+`rule-own-pickers`); what already broke it is on the shrink-only list in `framework/schemas/rules-check-gaps.json`. A
+line that has to keep a native one says why on it or the line above: `axf-own-pickers: allowed (<reason>)`; a test page
+that holds them on purpose says so in its first lines: `axf-own-pickers: allowed file (<reason>)`.

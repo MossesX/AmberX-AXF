@@ -38,6 +38,107 @@ const ci = [{ id: 'devconsole-notes-plugin', run: `npx -y tsx ${P}notes/notes.te
 // made of pieces so this file holds no key of its own
 const fakeToken = `${'gh'}p_${'a1B2c3D4e5F6'.repeat(3)}`;
 
+// rule-own-pickers: the framework's own pieces and what Android insists on showing itself pass; each forbidden one fails
+const WEB_BAD = 'apps/demo/src/Bad.tsx';
+const PAGE_BAD = 'apps/demo/public/old.html';
+const KT_BAD = 'apps/phone-connect/app/src/main/java/ai/amberx/x/Bad.kt';
+const JAVA_BAD = 'apps/console-droid/app/src/main/java/ai/amberx/x/Bad.java';
+const LAYOUT_BAD = 'apps/console-droid/app/src/main/res/layout/bad.xml';
+const PICKERS_OK = {
+  'apps/demo/src/Good.tsx': [
+    "import { Select, Dropdown, askYesNo, tellMessage } from '../axf/react';",
+    "const ok = await askYesNo({ title: 'Delete it?', danger: true }); await tellMessage({ title: 'Saved' });",
+    '<Select options={sizes} value={size} onChange={setSize} />',
+    '<Dropdown kind="date" value={day} onChange={setDay} /> <Dropdown kind="time" value={at} />',
+    '<input type="text" value={q} /> <input type="checkbox" />',
+    "if (await rt.confirm('x')) ui.alert('y'); dialogs.prompt('z');",
+    "const link = 'javascript:alert(1)';   // a link that is refused, not a call",
+    '// no <select> here, and no alert() or confirm()',
+    '/* <datalist> was here */',
+    '<select value={v}>   {/* axf-own-pickers: allowed (a picture of the old screen in the guide) */}',
+  ].join('\n'),
+  'apps/demo/src/Shadow.ts': "const confirm = (m: string) => askYesNo({ message: m });\nexport async function go() { if (await confirm('Go?')) prompt2(); }\nclass Box { alert(x: string) { return x; } }\n",
+  'apps/demo/src/Bad.test.tsx': '<select></select>; alert(1);\n',
+  'apps/demo/public/ok.html': '<label>Size <input class="fx-input" type="number"></label>\n',
+  'framework/spec/check-own.mjs': "ok('no <select>', !/<select\\b/.test(src));\n",
+  'apps/phone-connect/app/src/main/java/ai/amberx/x/Good.kt': [
+    'package ai.amberx.x',
+    'import ai.amberx.axf.ui.components.AxfDropdown',
+    'import ai.amberx.axf.ui.components.AxfQuestion',
+    'import ai.amberx.axf.ui.components.AxfDropdownView',
+    'import ai.amberx.axf.ui.components.AxfQuestionView',
+    'import android.content.Intent',
+    'import androidx.compose.ui.window.PopupProperties',
+    'fun screen() {',
+    '  AxfDropdown(open, options, value) { }',
+    '  AxfQuestion("Delete it?", "It cannot be brought back.", onAnswer = { }, danger = true)',
+    '  val dd = AxfDropdownView(context, theme, label = "Size")',
+    '  AxfQuestionView.ask(root, theme, "Leave?", "…") { }',
+    '  info.className = "android.widget.Spinner"   // what TalkBack hears, not a Spinner',
+    '  requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)   // the permission question',
+    '  startActivity(Intent(Intent.ACTION_OPEN_DOCUMENT))   // the file picker',
+    '  startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(apk, "application/vnd.android.package-archive"))   // the installer',
+    '  imm.showSoftInput(field, 0)   // the keyboard',
+    '  startActivity(Intent.createChooser(send, "Share"))   // the share sheet',
+    '  // an AlertDialog in a comment, and a Dialog( in a comment',
+    '}',
+    'fun Spinner(on: Boolean) {}   // our own busy circle, not android.widget.Spinner',
+  ].join('\n'),
+  'apps/phone-connect/app/src/test/java/ai/amberx/x/BadTest.kt': 'import android.app.AlertDialog\nval d = AlertDialog.Builder(ctx)\n',
+  'apps/console-droid/app/src/main/res/layout/ok.xml': '<LinearLayout><TextView android:text="Spinner" /></LinearLayout>\n',
+};
+const PICKERS_BAD = {
+  [WEB_BAD]: [
+    '<select value={v} onChange={(e) => set(e.target.value)}><option>A</option></select>',
+    '<input list="names" /><datalist id="names"><option value="A" /></datalist>',
+    '<input type="date" value={day} />',
+    "alert('Saved');",
+    "if (window.confirm('Delete it?')) go();",
+    "const name = prompt('Name');",
+    "const s = document.createElement('select');",
+  ].join('\n'),
+  [PAGE_BAD]: '<input type="time" step="900"><button onclick="confirm(\'Sure?\')">Go</button>\n',
+  [KT_BAD]: [
+    'package ai.amberx.x',
+    'import android.widget.Spinner',
+    'import android.widget.PopupMenu',
+    'import android.widget.ListPopupWindow',
+    'import androidx.compose.material3.*',
+    'import androidx.compose.ui.window.Dialog',
+    'import androidx.compose.ui.window.Popup',
+    'fun a() {',
+    '  val s = Spinner(context)',
+    '  PopupMenu(context, anchor).show()',
+    '  ListPopupWindow(context).show()',
+    '  DropdownMenu(expanded, onDismissRequest = { }) { }',
+    '  AlertDialog(onDismissRequest = { }, confirmButton = { })',
+    '  Dialog(onDismissRequest = { }) { }',
+    '  Popup(alignment = Alignment.Center) { }',
+    '  ModalBottomSheet(onDismissRequest = { }) { }',
+    '}',
+  ].join('\n'),
+  [JAVA_BAD]: [
+    'package ai.amberx.x;',
+    'import android.app.DatePickerDialog;',
+    'import android.app.TimePickerDialog;',
+    'import android.widget.PopupWindow;',
+    'class Bad {',
+    '  void a() {',
+    '    new DatePickerDialog(ctx, l, 2026, 11, 26).show();',
+    '    new TimePickerDialog(ctx, l, 10, 0, true).show();',
+    '    new PopupWindow(view).showAsDropDown(anchor);',
+    '    new android.app.AlertDialog.Builder(ctx).setMessage("Sure?").show();',
+    '  }',
+    '}',
+  ].join('\n'),
+  [LAYOUT_BAD]: '<LinearLayout>\n  <Spinner android:id="@+id/size" />\n</LinearLayout>\n',
+};
+const PICKER_KINDS = [
+  ['select', WEB_BAD], ['datalist', WEB_BAD], ['date-time', PAGE_BAD], ['alert', WEB_BAD], ['confirm', PAGE_BAD], ['prompt', WEB_BAD],
+  ['spinner', LAYOUT_BAD], ['popup-menu', KT_BAD], ['list-popup', KT_BAD], ['popup-window', JAVA_BAD], ['alert-dialog', JAVA_BAD], ['date-picker', JAVA_BAD],
+  ['time-picker', JAVA_BAD], ['dropdown-menu', KT_BAD], ['compose-dialog', KT_BAD], ['compose-popup', KT_BAD], ['dialog', KT_BAD],
+];
+
 /**
  * Each check: an example that keeps its rule and one that must fail, with the kind of finding and where it is.
  */
@@ -74,6 +175,11 @@ const EXAMPLES = {
     fail: memTree({ files: { ...goodPlugin, [`${P}notes/plugin.json`]: manifest('notes', [{ id: 'open', phrases: ['open the notes'] }, { id: 'wipe', phrases: [] }, { id: 'pin' }]), [`${P}notes/notes.test.ts`]: "await loader.uninstall('notes');\n" } }),
     kinds: { 'no-voice': `${P}notes/plugin.json`, 'voice-not-tested': `${P}notes/` },
   },
+  'rule-own-pickers': {
+    pass: memTree({ files: PICKERS_OK }),
+    fail: memTree({ files: PICKERS_BAD }),
+    kinds: Object.fromEntries(PICKER_KINDS.map(([kind, where]) => [kind, where])),
+  },
 };
 
 /* ------------------------------------------------------------------ each check: one that passes, one that must fail */
@@ -109,6 +215,27 @@ check('with no diff to read the old-console check says so instead of guessing', 
 const blind = runCheck('rule-new-console-only', { tree: memTree({ files: {}, changed: null, changedHow: 'no base commit here (origin/main)', inCi: true }), rows });
 check('in CI, not being able to tell what changed counts as failed', blind.result === 'broke' && blind.findings[0]?.kind === 'no-diff' && /counts as failed/.test(resultWords(blind)) && gapsProblems({ $axf: GAPS_FRAME, gaps: { 'rule-new-console-only': [{ where: '.git', kind: 'no-diff', count: 1 }] } }).length === 1);
 check('a comment or a test never counts as storing something', runCheck('rule-stored-on-axhub', { tree: memTree({ files: { 'apps/devconsole/a.ts': '/* localStorage\n writeFileSync( */\n// sessionStorage\nconst url = "https://x/y"; // indexedDB\n' } }), rows }).result === 'passed');
+
+// rule-own-pickers: every forbidden one is found on its own line, web and Android, and named with the piece to use
+{
+  const bad = runCheck('rule-own-pickers', { tree: memTree({ files: PICKERS_BAD }), rows });
+  const at = (where, line) => bad.findings.filter((f) => f.where === where && f.line === line).map((f) => f.kind).sort().join(',');
+  check('rule-own-pickers: each web one is found on its line', at(WEB_BAD, 1) === 'select' && at(WEB_BAD, 2) === 'datalist' && at(WEB_BAD, 3) === 'date-time' && at(WEB_BAD, 4) === 'alert' && at(WEB_BAD, 5) === 'confirm' && at(WEB_BAD, 6) === 'prompt' && at(WEB_BAD, 7) === 'select' && at(PAGE_BAD, 1) === 'confirm,date-time', bad.findings.map((f) => `${f.kind} ${f.where}:${f.line}`));
+  check('rule-own-pickers: each Android one is found on its line (an import alone is not a use)', at(KT_BAD, 9) === 'spinner' && at(KT_BAD, 10) === 'popup-menu' && at(KT_BAD, 11) === 'list-popup' && at(KT_BAD, 12) === 'dropdown-menu' && at(KT_BAD, 13) === 'alert-dialog' && at(KT_BAD, 14) === 'compose-dialog' && at(KT_BAD, 15) === 'compose-popup' && at(KT_BAD, 16) === 'dialog'
+    && at(JAVA_BAD, 7) === 'date-picker' && at(JAVA_BAD, 8) === 'time-picker' && at(JAVA_BAD, 9) === 'popup-window' && at(JAVA_BAD, 10) === 'alert-dialog' && at(LAYOUT_BAD, 2) === 'spinner' && !bad.findings.some((f) => f.where === KT_BAD && f.line < 9), bad.findings.map((f) => `${f.kind} ${f.where}:${f.line}`));
+  check('rule-own-pickers: every finding names the framework piece to use, with a good and a bad example', bad.findings.every((f) => /Good: .+ Bad: /.test(f.fix) && /(Select|Dropdown|askYesNo|tellMessage|DialogHost|AxfDropdown|AxfSelectField|AxfQuestion|AxfMessage|AxfDropdownView|AxfQuestionView)/.test(f.fix)));
+  const words = resultWords(bad);
+  check('rule-own-pickers: the failure says the file and the line', words.includes(`Where: ${WEB_BAD}:1`) && words.includes(`Where: ${KT_BAD}:13`) && words.includes(`Where: ${LAYOUT_BAD}:2`), words);
+  const ok = runCheck('rule-own-pickers', { tree: memTree({ files: PICKERS_OK }), rows });
+  check('rule-own-pickers: the framework\'s own pieces, the permission question, file picker, installer, keyboard and share sheet pass', ok.result === 'passed', ok.findings.map((f) => `${f.kind} ${f.where}:${f.line}`));
+  const marked = runCheck('rule-own-pickers', { tree: memTree({ files: { 'apps/demo/src/x.tsx': '// axf-own-pickers: allowed ()\n<select />\n' } }), rows });
+  check('rule-own-pickers: a marker without a reason lets nothing through', marked.result === 'broke');
+  const fileOk = runCheck('rule-own-pickers', { tree: memTree({ files: { 'framework/spec/page/index.html': '<!doctype html>\n<!-- axf-own-pickers: allowed file (a test page that holds the browser\'s pickers on purpose) -->\n<select></select>\n' } }), rows });
+  check('rule-own-pickers: a test page that says why in its first lines is let through', fileOk.result === 'passed');
+}
+const firstList = { $axf: GAPS_FRAME, gaps: { 'rule-own-pickers': [{ where: 'apps/demo/src/a.tsx', kind: 'select', count: 4 }] } };
+check('a new check brings its first gaps list; once main lists it, it only gets shorter', !gapsGrew({ $axf: GAPS_FRAME, gaps: {} }, firstList).length
+  && gapsGrew({ $axf: GAPS_FRAME, gaps: { 'rule-own-pickers': [] } }, firstList).some((p) => /was added/.test(p)));
 
 /* ------------------------------------------------------------------ a crash counts as failed */
 
@@ -150,7 +277,7 @@ const ghost = structuredClone(doc); ghost.store.rows.find((r) => r.id === 'r-268
 check('rule-checks-tied: a rule that names a check CI does not run must fail', tied({ 'framework/schemas/framework-rules.json': JSON.stringify(ghost) }).findings.some((f) => /names the check no-such-check, which CI does not run/.test(f.what)));
 const dropped = structuredClone(doc); dropped.store.rows.find((r) => r.id === 'r-2fce2d5c').checks = [];
 check('rule-checks-tied: taking a check off a protecting rule must fail', tied({ 'framework/schemas/framework-rules.json': JSON.stringify(dropped) }).findings.some((f) => /r-2fce2d5c/.test(f.what)));
-check('rule-checks-tied: a gaps list that grew against main must fail', tied({ [GAPS_REL]: JSON.stringify(one) }, { [GAPS_REL]: JSON.stringify({ $axf: GAPS_FRAME, gaps: {} }) }).findings.some((f) => f.kind === 'gaps-grew')
+check('rule-checks-tied: a gaps list that grew against main must fail', tied({ [GAPS_REL]: JSON.stringify(one) }, { [GAPS_REL]: JSON.stringify({ $axf: GAPS_FRAME, gaps: { 'rule-stored-on-axhub': [] } }) }).findings.some((f) => f.kind === 'gaps-grew')
   && tied({ [GAPS_REL]: JSON.stringify(one) }, { [GAPS_REL]: JSON.stringify(one) }).result === 'passed' && tied({ [GAPS_REL]: '{' }).findings.some((f) => f.kind === 'gaps'));
 check('rule-checks-tied is not tied to a rule a person can switch off', modeOf(CHECKS.find((c) => c.id === 'rule-checks-tied'), rows.map((r) => ({ ...r, state: 'off' }))) === 'on');
 

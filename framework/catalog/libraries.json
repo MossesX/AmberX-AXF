@@ -913,7 +913,7 @@
         {
           "id": "question",
           "label": "Yes-or-no question and message box",
-          "description": "Instead of the browser's confirm and alert: askYesNo, tellMessage (web), AxfQuestion (Android)."
+          "description": "Instead of the browser's confirm and alert: askYesNo, tellMessage (web), AxfQuestion and AxfMessage (Compose), AxfQuestionView (a plain View, for overlay windows)."
         },
         {
           "id": "time-date",
@@ -938,6 +938,7 @@
           "kernel": "ai.amberx.axf.kernel.dropdown.DropdownRules",
           "compose": "ai.amberx.axf.ui.components.AxfDropdown",
           "view": "ai.amberx.axf.ui.components.AxfDropdownView",
+          "questionView": "ai.amberx.axf.ui.components.AxfQuestionView",
           "webview": "ai.amberx.axf.webpick.WebPick"
         }
       },

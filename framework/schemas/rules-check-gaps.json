@@ -22,6 +22,643 @@
         "count": 3,
         "why": "made-up keys: the examples the redaction fixture is generated from"
       }
+    ],
+    "rule-own-pickers": [
+      {
+        "where": "apps/axhub-web/src/axf/libs/alerts/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/axhub-web/src/axf/libs/mcp/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/axhub-web/src/axf/libs/settings/index.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/axhub-web/src/axf/libs/settings/index.tsx",
+        "kind": "select",
+        "count": 6
+      },
+      {
+        "where": "apps/axhub-web/src/axf/libs/settings/skinwhere.tsx",
+        "kind": "select",
+        "count": 4
+      },
+      {
+        "where": "apps/axhub-web/src/axf/libs/workspace/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/axhub-web/src/axf/react/components/Forms.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/axhub-web/src/axf/react/components/HubSkinLock.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/axhub-web/src/axf/react/windows/WindowHost.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/axhub-web/src/views/ApprovalDetail.tsx",
+        "kind": "date-time",
+        "count": 1
+      },
+      {
+        "where": "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/JsDialogs.java",
+        "kind": "alert-dialog",
+        "count": 2
+      },
+      {
+        "where": "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/Opens.java",
+        "kind": "alert-dialog",
+        "count": 1
+      },
+      {
+        "where": "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/Perms.java",
+        "kind": "alert-dialog",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/agent-manager/web/forms.tsx",
+        "kind": "select",
+        "count": 15
+      },
+      {
+        "where": "apps/console-web/plugins/agent-manager/web/settings.tsx",
+        "kind": "select",
+        "count": 3
+      },
+      {
+        "where": "apps/console-web/plugins/agent-manager/web/views.tsx",
+        "kind": "confirm",
+        "count": 5
+      },
+      {
+        "where": "apps/console-web/plugins/agent-manager/web/views.tsx",
+        "kind": "select",
+        "count": 6
+      },
+      {
+        "where": "apps/console-web/plugins/agent-manager/web/wizards.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/agent-voice/web/console.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/agent-voice/web/console.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/ai-assistant/web/chat.tsx",
+        "kind": "select",
+        "count": 3
+      },
+      {
+        "where": "apps/console-web/plugins/ai-assistant/web/settings.tsx",
+        "kind": "confirm",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/plugins/ai-assistant/web/settings.tsx",
+        "kind": "datalist",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/plugins/ai-assistant/web/settings.tsx",
+        "kind": "select",
+        "count": 14
+      },
+      {
+        "where": "apps/console-web/plugins/ai-keys/web/index.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/axhub-approvals/web/ApprovalDetail.tsx",
+        "kind": "date-time",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/brand-library/web/BrandLibrary.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/plugins/claude-handoff/web/lookDialog.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/console-terminal/web/connections.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/container-access/web/panels.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/github-app/web/index.tsx",
+        "kind": "confirm",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/plugins/glossary-index/docs.mjs",
+        "kind": "prompt",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/hub-gallery/web/share.tsx",
+        "kind": "date-time",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/notes-browser/web/index.tsx",
+        "kind": "confirm",
+        "count": 3
+      },
+      {
+        "where": "apps/console-web/plugins/notify-control/web/index.tsx",
+        "kind": "date-time",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/plugins/notify-control/web/rules.tsx",
+        "kind": "date-time",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/plugins/plugin-manager/web/Detail.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/plugin-manager/web/InstallView.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/plugin-manager/web/PluginManager.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/plugins/snapshot-manager/web/panels.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/plugins/text-threads/web/TextThreadsView.tsx",
+        "kind": "date-time",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/theme-manager/web/ThemeManager.tsx",
+        "kind": "select",
+        "count": 3
+      },
+      {
+        "where": "apps/console-web/plugins/todo-manager/web/index.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/plugins/todo-manager/web/ui.tsx",
+        "kind": "confirm",
+        "count": 4
+      },
+      {
+        "where": "apps/console-web/plugins/todo-manager/web/ui.tsx",
+        "kind": "date-time",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/plugins/todo-manager/web/ui.tsx",
+        "kind": "prompt",
+        "count": 3
+      },
+      {
+        "where": "apps/console-web/plugins/todo-manager/web/ui.tsx",
+        "kind": "select",
+        "count": 4
+      },
+      {
+        "where": "apps/console-web/plugins/ui-review/web/screenshots.tsx",
+        "kind": "select",
+        "count": 4
+      },
+      {
+        "where": "apps/console-web/plugins/ui-review/web/ui.tsx",
+        "kind": "select",
+        "count": 6
+      },
+      {
+        "where": "apps/console-web/src/axf/libs/alerts/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/src/axf/libs/mcp/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/src/axf/libs/settings/index.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/src/axf/libs/settings/index.tsx",
+        "kind": "select",
+        "count": 6
+      },
+      {
+        "where": "apps/console-web/src/axf/libs/settings/skinwhere.tsx",
+        "kind": "select",
+        "count": 4
+      },
+      {
+        "where": "apps/console-web/src/axf/libs/workspace/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/src/axf/react/components/Forms.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/src/axf/react/components/HubSkinLock.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/src/axf/react/windows/WindowHost.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/console-web/src/views/Boilerplates.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/src/views/Explorer.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/src/views/Plan.tsx",
+        "kind": "datalist",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/src/views/Plan.tsx",
+        "kind": "select",
+        "count": 13
+      },
+      {
+        "where": "apps/console-web/src/views/Standards.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/console-web/src/views/Tracker.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/demo/src/axf/react/components/Forms.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/demo/src/axf/react/components/HubSkinLock.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/demo/src/axf/react/windows/WindowHost.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/expenses/src/modules/accounts/AdminAuditTab.tsx",
+        "kind": "date-time",
+        "count": 2
+      },
+      {
+        "where": "apps/expenses/src/modules/expenses/assistant/AssistantPanel.tsx",
+        "kind": "confirm",
+        "count": 2
+      },
+      {
+        "where": "apps/expenses/src/modules/expenses/expenses.commands.ts",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/molly/plugins/expenses/web/screens.tsx",
+        "kind": "date-time",
+        "count": 1
+      },
+      {
+        "where": "apps/molly/src/axf/libs/alerts/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/molly/src/axf/libs/mcp/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/molly/src/axf/libs/settings/index.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/molly/src/axf/libs/settings/index.tsx",
+        "kind": "select",
+        "count": 6
+      },
+      {
+        "where": "apps/molly/src/axf/libs/settings/skinwhere.tsx",
+        "kind": "select",
+        "count": 4
+      },
+      {
+        "where": "apps/molly/src/axf/libs/workspace/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/molly/src/axf/react/components/Forms.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/molly/src/axf/react/components/HubSkinLock.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/molly/src/axf/react/windows/WindowHost.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/text-threads/web/src/axf/libs/alerts/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/text-threads/web/src/axf/libs/mcp/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/text-threads/web/src/axf/libs/settings/index.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/text-threads/web/src/axf/libs/settings/index.tsx",
+        "kind": "select",
+        "count": 6
+      },
+      {
+        "where": "apps/text-threads/web/src/axf/libs/settings/skinwhere.tsx",
+        "kind": "select",
+        "count": 4
+      },
+      {
+        "where": "apps/text-threads/web/src/axf/libs/workspace/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/text-threads/web/src/axf/react/components/Forms.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/text-threads/web/src/axf/react/components/HubSkinLock.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/text-threads/web/src/axf/react/windows/WindowHost.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/text-threads/web/src/share/ShareDialog.tsx",
+        "kind": "date-time",
+        "count": 1
+      },
+      {
+        "where": "apps/text-threads/web/src/thread/search/SearchBar.tsx",
+        "kind": "date-time",
+        "count": 1
+      },
+      {
+        "where": "apps/walkthrough-studio/src/axf/libs/alerts/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/walkthrough-studio/src/axf/libs/mcp/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/walkthrough-studio/src/axf/libs/settings/index.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/walkthrough-studio/src/axf/libs/settings/index.tsx",
+        "kind": "select",
+        "count": 6
+      },
+      {
+        "where": "apps/walkthrough-studio/src/axf/libs/settings/skinwhere.tsx",
+        "kind": "select",
+        "count": 4
+      },
+      {
+        "where": "apps/walkthrough-studio/src/axf/libs/workspace/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/walkthrough-studio/src/axf/react/components/Forms.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/walkthrough-studio/src/axf/react/components/HubSkinLock.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/walkthrough-studio/src/axf/react/windows/WindowHost.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/walkthrough-studio/src/studio/panes/capture.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/walkthrough-studio/src/studio/panes/outline.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/walkthrough-studio/src/studio/panes/writing.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/xgallery-mockup/src/axf/libs/alerts/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/xgallery-mockup/src/axf/libs/mcp/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/xgallery-mockup/src/axf/libs/settings/index.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/xgallery-mockup/src/axf/libs/settings/index.tsx",
+        "kind": "select",
+        "count": 6
+      },
+      {
+        "where": "apps/xgallery-mockup/src/axf/libs/settings/skinwhere.tsx",
+        "kind": "select",
+        "count": 4
+      },
+      {
+        "where": "apps/xgallery-mockup/src/axf/libs/workspace/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/xgallery-mockup/src/axf/react/components/Forms.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/xgallery-mockup/src/axf/react/components/HubSkinLock.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/xgallery-mockup/src/axf/react/windows/WindowHost.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/xgallery-mockup/src/screens/shows/index.tsx",
+        "kind": "date-time",
+        "count": 2
+      },
+      {
+        "where": "apps/xgallery/src/axf/libs/alerts/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/xgallery/src/axf/libs/mcp/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/xgallery/src/axf/libs/settings/index.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/xgallery/src/axf/libs/settings/index.tsx",
+        "kind": "select",
+        "count": 6
+      },
+      {
+        "where": "apps/xgallery/src/axf/libs/settings/skinwhere.tsx",
+        "kind": "select",
+        "count": 4
+      },
+      {
+        "where": "apps/xgallery/src/axf/libs/workspace/index.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "apps/xgallery/src/axf/react/components/Forms.tsx",
+        "kind": "select",
+        "count": 1
+      },
+      {
+        "where": "apps/xgallery/src/axf/react/components/HubSkinLock.tsx",
+        "kind": "confirm",
+        "count": 1
+      },
+      {
+        "where": "apps/xgallery/src/axf/react/windows/WindowHost.tsx",
+        "kind": "select",
+        "count": 2
+      },
+      {
+        "where": "framework/android/axf-ui/src/main/kotlin/ai/amberx/axf/ui/components/Banner.kt",
+        "kind": "compose-popup",
+        "count": 1
+      },
+      {
+        "where": "framework/android/axf-ui/src/main/kotlin/ai/amberx/axf/ui/components/Chrome.kt",
+        "kind": "compose-popup",
+        "count": 1
+      },
+      {
+        "where": "framework/android/axf-ui/src/main/kotlin/ai/amberx/axf/ui/components/Menus.kt",
+        "kind": "compose-popup",
+        "count": 1
+      },
+      {
+        "where": "framework/android/axf-ui/src/main/kotlin/ai/amberx/axf/ui/components/Search.kt",
+        "kind": "compose-popup",
+        "count": 1
+      },
+      {
+        "where": "framework/android/axf-ui/src/main/kotlin/ai/amberx/axf/ui/shell/AppShell.kt",
+        "kind": "dialog",
+        "count": 1
+      }
     ]
   }
 }

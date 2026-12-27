@@ -120,6 +120,7 @@ export function toRequest(argv) {
       const [name, ...opt] = args;
       const option = flags.value !== undefined ? String(flags.value) : opt.join(' ');
       const q = query(name);
+      // axf-own-pickers: allowed (usage words: a drop-down named by its query, no element is drawn)
       if (!named(q) || !option) throw new Error('usage: axf console pick "<select>" "<option>"');
       return drive('pick', { query: q, value: option });
     }

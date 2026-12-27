@@ -58,7 +58,7 @@ const BROUGHT: Array<[string, string, string]> = [
 ];
 
 /** The framework rules added after the old table was brought over, in order (they were never in the old table). */
-const ADDED = ['settings-page-from-the-list'];
+const ADDED = ['settings-page-from-the-list', 'own-dropdowns-and-popups'];
 const FW = BROUGHT.length + ADDED.length;
 
 async function main() {
@@ -112,7 +112,7 @@ for (const q of [{}, { owner: 'framework' }, { owner: 'pipeline', kind: 'gate' }
 }
 check('a UI build gets the rules for everything and for screens, not the plugin-only ones', sliceRules(defaults, { owner: 'framework', appliesTo: 'ui' }).some((r) => r.id === 'token-driven-styling')
   && sliceRules(defaults, { owner: 'framework', appliesTo: 'ui' }).some((r) => r.appliesTo.includes('all')) && !sliceRules(defaults, { owner: 'framework', appliesTo: 'ui' }).some((r) => r.id === 'plugins-live-in-their-own-folder'));
-check('the brief numbers the rules that are on', rulesBrief(fw).includes('\n1. Framework engines only: ') && rulesBrief(fw).includes('\n26. One thing at a time, locked down before the next: ') && rulesBrief(fw).includes('\n27. Every app and plugin has a full settings page, built by the framework from its settings list: ') && !rulesBrief(fw).includes(`\n${FW + 1}. `) && rulesBrief([]) === '');
+check('the brief numbers the rules that are on', rulesBrief(fw).includes('\n1. Framework engines only: ') && rulesBrief(fw).includes('\n26. One thing at a time, locked down before the next: ') && rulesBrief(fw).includes('\n27. Every app and plugin has a full settings page, built by the framework from its settings list: ') && rulesBrief(fw).includes('\n28. Every app draws its own drop-downs and pop-ups: ') && !rulesBrief(fw).includes(`\n${FW + 1}. `) && rulesBrief([]) === '');
 
 // the compare the bring-over runs
 const asOld = (r: RuleRow): OldRule => ({ id: r.id, title: r.title, text: r.text, why: r.why, appliesTo: r.appliesTo, on: r.state === 'on', checks: r.checks });
@@ -218,7 +218,7 @@ const bare = createRulesStore({ db: createAmberxDb({ sql: standInWalls(standInDa
 await bare.seed();
 check('only Brett brings the old rules over', await codeOf(() => bare.bringOver(READER, fw.map(asOld), 'the old table')) === 'refused');
 const over = await bare.bringOver(BRETT, fw.map(asOld), 'the old table');
-check('brought over: his rows added, all of them the same, in the old order', over.added.length === FW - 8 && over.same.length === FW && !over.different.length && !over.missing.length
+check('brought over: his rows added, all of them the same, in the old order', over.added.length === FW - doc.rules.length && over.same.length === FW && !over.different.length && !over.missing.length
   && eq((await bare.slice({ owner: 'framework', state: 'any' })).rules.map((r) => r.id), [...BROUGHT.map((b) => b[0]), ...ADDED]), over.different);
 check('bringing over again adds nothing', (await bare.bringOver(BRETT, fw.map(asOld), 'the old table')).added.length === 0);
 

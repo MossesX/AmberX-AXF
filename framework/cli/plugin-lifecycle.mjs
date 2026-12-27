@@ -49,9 +49,10 @@ const CHANGES_DIR = join(ROOT, 'changes');
 const HANDOFF_DIR = join(ROOT, '_claude/handoff'); // the Claude handoff kit: a generated snapshot of the docs, like the rebuild reports
 const SESSIONS_DIR = join(ROOT, 'sessions'); // the session check-in archive (session-log@1): records of past sessions, history like the changes log
 // CI ratchet baselines (check-chrome-assets.mjs → framework/spec/chrome-baseline.json, check-json-data-writes.mjs →
-// framework/spec/json-data-writes.baseline.json): per-file counts of findings that may only shrink. A removed plugin's
-// line only lowers a count nobody can exceed, so it is not a stale reference.
-const RATCHET_BASELINE = /^framework\/spec\/(chrome-baseline|json-data-writes\.baseline)\.json$/;
+// framework/spec/json-data-writes.baseline.json, rules-checks.mjs → framework/schemas/rules-check-gaps.json): per-file
+// counts of findings that may only shrink. A removed plugin's line only lowers a count nobody can exceed, so it is not a
+// stale reference.
+const RATCHET_BASELINE = /^framework\/(spec\/(chrome-baseline|json-data-writes\.baseline)|schemas\/rules-check-gaps)\.json$/;
 // Generated fixtures that snapshot real data: the demonstration fixture generated from a glossary entry and the toolbar
 // fixtures. A plugin removed later only leaves a stale snapshot behind.
 const SNAPSHOT_FIXTURE = /^framework\/spec\/fixtures\/(demo|toolbar-actions|toolbar-migrate)\.json$/;

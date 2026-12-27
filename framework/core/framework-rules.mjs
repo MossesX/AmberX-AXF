@@ -75,8 +75,10 @@ const scopeList = (s) => (Array.isArray(s) ? s : typeof s === 'string' && s ? s.
 /** The rules a build reads: only rules that are on, in order, for `all` or one of the build's scopes (none named = every rule that is on). */
 export function rulesFor(doc, scopes = null) {
   const want = scopeList(scopes).filter((s) => s !== ALL);
+  // numbered as every brief numbers them: the place in the store's order (store.order), else the place in this list
+  const order = Array.isArray(doc.store?.order) ? doc.store.order : [];
   return doc.rules
-    .map((r, i) => ({ ...r, n: i + 1 }))
+    .map((r, i) => ({ ...r, n: order.includes(r.id) ? order.indexOf(r.id) + 1 : i + 1 }))
     .filter((r) => r.on && (!want.length || r.appliesTo.includes(ALL) || r.appliesTo.some((s) => want.includes(s))));
 }
 
