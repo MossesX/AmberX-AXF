@@ -58,6 +58,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   settings: assetRef('settings-page', 'amberx.app-settings'),
   skinSample: assetRef('dialog', 'amberx.skin-preview-sample'),
   deskTips: assetRef('dialog', 'amberx.desktop-tips'),
+  widget: assetRef('desktop-widget', 'amberx.widget'),
   toast: assetRef('popup', 'amberx.toast'),
   dock: assetRef('toolbar', 'amberx.dock'),
   editBar: assetRef('toolbar', 'amberx.edit-bar'),
@@ -129,8 +130,9 @@ const ENTRIES = Object.freeze([
       ['offers', 'Apps to install', 'container'], ['offer', 'Install an app', 'button'], ['empty', 'Nothing installed', null, 'empty-state'],
       ['away', 'The shell did not answer', null, 'empty-state'], ['loading', 'Icons on their way, as grey shapes', null, 'status'],
       ['signed-out', 'Signed out, or not allowed', null, 'empty-state'], ['state-title', 'What happened, in a word', 'heading'], ['state-text', 'What it means', 'text'],
-      ['try-now', 'Ask the shell again', 'button'], ['load-again', 'Load the page again (through the sign-in)', 'link']),
-    holds: [R.tileArt, R.skinPreview, R.settingsPlace, R.deskTips],
+      ['try-now', 'Ask the shell again', 'button'], ['load-again', 'Load the page again (through the sign-in)', 'link'],
+      ['widgets', 'Widgets, over the wallpaper', 'container']),
+    holds: [R.tileArt, R.skinPreview, R.settingsPlace, R.deskTips, R.widget],
     meta: { selector: '#amberx-view', address: 'desktop' },
   },
   {
@@ -317,6 +319,18 @@ const ENTRIES = Object.freeze([
       ['empty', 'No tip for this device', null, 'empty-state'], ['actions', 'Its presses', 'container'], ['off', 'Don\'t show tips', 'button'], ['more', 'More tips', 'button'], ['close', 'Got it', 'button']),
     holds: [R.glyphs],
     meta: { selector: '[data-axf-tips-dialog]', address: 'desktop/dialog:tips' },
+  },
+  {
+    // a widget on the desktop (desktop-widget@1): every widget is drawn from this one asset, over the wallpaper,
+    // beside the icons and under every window; what it shows is data, its look is the skin's
+    map: 'desktop-widget', id: 'amberx.widget', label: 'A widget on the desktop', owner: SHELL, in: R.desktop,
+    parts: parts(['frame', 'Its box', 'container'], ['head', 'Its top line', 'container'], ['icon', 'Its icon', null, 'icon'], ['name', 'Its name', 'heading'], ['more', 'Its menu', 'icon-button'],
+      ['text', 'Its words', 'text'], ['number', 'Its number', 'text'], ['number-label', 'What the number counts', 'label'], ['state', 'Its state, as a word', null, 'status'],
+      ['rows', 'Its rows', 'container'], ['row', 'A row', 'section'], ['row-label', 'A row\'s words', 'text'], ['row-value', 'A row\'s value', 'text'], ['row-press', 'A row\'s press', 'button'], ['rest', 'How many more rows there are', 'text'],
+      ['buttons', 'Its buttons', 'container'], ['button', 'A button', 'button'],
+      ['empty', 'Nothing to show', null, 'empty-state'], ['problem', 'It could not be read', null, 'empty-state'], ['again', 'Read it again', 'button']),
+    holds: [R.glyphs],
+    meta: { selector: '[data-axf-widget]', address: 'desktop/panel:widget-{widget}' },
   },
   {
     // the dialog of a page@1 page, over the screen: its title, its blocks, its presses and its close

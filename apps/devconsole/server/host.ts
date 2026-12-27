@@ -11,6 +11,7 @@
  *   GET  /main.mjs · /axf.css · /look.css · /desktop.css   the page's script, the framework's base stylesheet, the look's
  *                                          variables, the desktop's own layout (tokens only)
  *   GET  /page-errors.mjs   what the script imports to log the page's own errors on axHub (amberx-page-errors@1)
+ *   GET  /desktop-widget-rules.mjs   what the script imports to lay out the desktop's widgets (desktop-widget@1)
  *   GET  /api/shell         the shell as data: the desktop, its windows and dock, the installed apps, every command,
  *                           the engine ids, the look; with an app registry also the nav and app menu of every open
  *                           app (`appViews`) and the apps that can be installed (`available`); with app settings
@@ -170,7 +171,7 @@ export interface HostResponse { status: number; headers: Record<string, string>;
 export interface HostCaller { name: string; role: 'admin' | 'user'; uid?: string }
 
 /** The page, as text (read from the image when the process starts; the host itself opens no file). */
-export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string }
+export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; /** what the script imports to lay out the desktop's widgets: the framework's desktop-widget rules (desktop-widget@1) */ widgetRules?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string }
 
 /** What one desktop is drawn from: the owner's (the options below), or one account's own (amberx-users@1). */
 export interface HostWorld {
@@ -214,6 +215,8 @@ export interface HostOptions {
     deskTips?: () => Promise<unknown>;
     /** whether the tips dialog is open (asked every moment by the page in the app: nothing is read for it) */
     deskTipsOpen?: () => boolean;
+    /** the widgets on the desktop (desktop-widgets@1), each person's own: what each shows now, its places and its menu */
+    deskWidgets?: () => Promise<unknown>;
   };
   /** edit mode (amberx-edit@1): each open app's screen as edited, and what can be tapped and changed on it */
   edit?: AppEdit;
@@ -598,6 +601,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       '/': () => file('html', o.page!.html),
       '/main.mjs': () => file('js', o.page!.script),
       '/page-errors.mjs': () => file('js', o.page!.errorsScript ?? ''),
+      // the desktop widgets' rules, the framework's own file: the page lays the widgets out with the engine itself
+      '/desktop-widget-rules.mjs': () => file('js', o.page!.widgetRules ?? ''),
       '/axf.css': () => file('css', o.page!.baseCss),
       '/desktop.css': () => file('css', o.page!.desktopCss ?? ''),
       '/look.css': async () => {
@@ -655,6 +660,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         ...(w.settings.deskLeave && !guard?.viewer ? { deskLeave: await w.settings.deskLeave() } : {}),
         // tips when the desktop opens: the dialog while it is open (never while only looking at somebody's desktop)
         ...(w.settings.deskTips && !guard?.viewer ? { deskTips: await w.settings.deskTips() } : {}),
+        // the widgets on the desktop, beside the icons (while only looking: as they are, with no menu and no press)
+        ...(w.settings.deskWidgets ? { deskWidgets: await (async () => { const v = await w.settings.deskWidgets!() as { widgets?: Array<Record<string, unknown>> }; return guard?.viewer ? { ...v, list: [], widgets: (v.widgets ?? []).map((x) => ({ ...x, menu: [], again: undefined })) } : v; })() } : {}),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
         ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),

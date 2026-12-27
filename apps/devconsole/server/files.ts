@@ -24,6 +24,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOOK_ASSET_TYPES, type LookAsset, type LookAssets } from '../../../framework/core/amberx-look';
 import { LAND_TYPES } from '../../../framework/core/amberx-edit-land';
+import { DESKTOP_WIDGET_TYPE } from '../../../framework/core/engines/desktop-widget-rules.mjs';
 import type { HostPage } from './host';
 
 /** Where the landed tweaks of the apps this host ships are in the repo (`<type>/<id>.json`); a landing names no other folder. */
@@ -31,7 +32,11 @@ export const LANDED_DIR = 'apps/devconsole/assets';
 
 /** One plugin folder as it ships: its parsed manifest (null when it is not JSON) and the text of its code files. */
 export interface HostPluginFiles { folder: string; manifest: unknown; files: Record<string, string> }
-export interface HostFiles { page: HostPage; assets: LookAssets; assetCount: number; apps: unknown[]; plugins: HostPluginFiles[]; landed: unknown[] }
+export interface HostFiles {
+  page: HostPage; assets: LookAssets; assetCount: number; apps: unknown[]; plugins: HostPluginFiles[]; landed: unknown[];
+  /** the desktop's own widgets: every asset of the type `desktop-widget` that ships (desktop-widget@1), as it was read */
+  widgets: unknown[];
+}
 
 /** Every landed asset under `root` (`<type>/<id>.json` of the types a landing writes), as it was read. */
 export function readLanded(root: string): unknown[] {
@@ -100,11 +105,21 @@ export function loadHostFiles(): HostFiles {
   const apps: unknown[] = [];
   for (const f of appFiles) { try { apps.push(JSON.parse(read(f))); } catch { /* not JSON: not a manifest, never offered */ } }
 
+  // the desktop's own widgets (assets of the type desktop-widget): one that is not JSON is not a widget, never drawn
+  const widgets: unknown[] = [];
+  const widgetDir = join(assetDir, DESKTOP_WIDGET_TYPE);
+  if (existsSync(widgetDir)) {
+    for (const name of readdirSync(widgetDir).sort()) {
+      if (!name.endsWith('.json')) continue;
+      try { widgets.push(JSON.parse(read(join(widgetDir, name)))); } catch { /* not JSON */ }
+    }
+  }
+
   return {
-    apps,
+    apps, widgets,
     landed: readLanded(image ? join(here, 'landed') : resolve(here, '../assets')),
     plugins: readPluginFolders(image ? join(here, 'plugins') : resolve(here, '../plugins')),
-    page: { html: read(join(web, 'index.html')), script: read(join(web, 'main.mjs')), errorsScript: read(join(web, 'page-errors.mjs')), baseCss: read(css), desktopCss: read(join(web, 'desktop.css')) },
+    page: { html: read(join(web, 'index.html')), script: read(join(web, 'main.mjs')), widgetRules: read(image ? join(web, 'desktop-widget-rules.mjs') : resolve(here, '../../../framework/core/engines/desktop-widget-rules.mjs')), errorsScript: read(join(web, 'page-errors.mjs')), baseCss: read(css), desktopCss: read(join(web, 'desktop.css')) },
     assets: (type, id) => byRef.get(`${type}/${id}`) ?? null,
     assetCount: byRef.size,
   };

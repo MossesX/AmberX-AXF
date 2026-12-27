@@ -29,6 +29,7 @@
 import { SHELL_ID, type OwnerFiles, type ShellResult } from './amberx-shell';
 import type { EngineHost } from './amberx-engines';
 import { manifestTipProblems } from './tips-list';
+import { manifestWidgetProblems } from './widgets-list';
 import {
   SETTING_KINDS, SETTING_LEVELS as LIST_LEVELS, coerceListedValue, listedValueProblem, settingEntryProblems,
   type ListedSetting, type SettingKind, type SettingLevel, type SettingValue,
@@ -58,7 +59,7 @@ export const SETTINGS_COMMANDS = Object.freeze({ show: 'settings', set: 'setting
 /** The event the shell emits for a plugin when one of its settings changes (`<plugin id>.settings.changed`). */
 export const SETTINGS_EVENT = 'settings.changed';
 /** Every key a manifest may hold. Anything else is refused: what a plugin adds is what the contract names. */
-export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'audience', 'entry', 'nav', 'desktop', 'single', 'commands', 'settings', 'noSettings', 'tables', 'events', 'tips', 'builtWith'] as const);
+export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'audience', 'entry', 'nav', 'desktop', 'single', 'commands', 'settings', 'noSettings', 'tables', 'events', 'tips', 'widgets', 'builtWith'] as const);
 
 /** The written rules, in the order of the document. Every finding names one. */
 export const CONTRACT_RULES = Object.freeze([
@@ -179,6 +180,8 @@ export interface PluginManifest {
   events?: PluginEventManifest[];
   /** the tips it ships for when the desktop opens (desktop-tips@1): each one plain line, an icon, and a command of its own for Show me */
   tips?: unknown[];
+  /** the desktop widgets it ships (desktop-widget@1): each data only (what it shows, or a command of its own that answers it), never code */
+  widgets?: unknown[];
   /** the model that built it and when (build-defaults@1) */
   builtWith?: Record<string, unknown>;
 }
@@ -360,6 +363,8 @@ export function pluginManifestFindings(manifest: unknown, folder?: string): Cont
 
   // the tips it ships (desktop-tips@1): plain lines, and a command a tip names is one of its own that exists
   if (typeof m.id === 'string') for (const p of manifestTipProblems(m.id, m, [...commands].map((c) => `${m.id as string}.${c}`))) add('manifest', p);
+  // the desktop widgets it ships (desktop-widget@1): data only, and a command one names is one of its own that exists
+  if (typeof m.id === 'string') for (const p of manifestWidgetProblems(m.id, m, [...commands].map((c) => `${m.id as string}.${c}`))) add('manifest', p);
 
   const events = new Set<string>();
   if (m.events !== undefined && !Array.isArray(m.events)) add('events', 'events is a list');

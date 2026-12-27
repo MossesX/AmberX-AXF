@@ -39,6 +39,7 @@ import { createEditLand, landedLive, type EditLanding } from '../../../framework
 import { createAppSettings } from '../../../framework/core/amberx-settings';
 import { createSettingsPages, type SettingsOwner, type SettingsPages } from '../../../framework/core/settings-page';
 import { createTipsPolicy } from '../../../framework/core/desktop-tips';
+import { widgetsFromAssets } from '../../../framework/core/desktop-widgets';
 import { FILES_MIN_SECRET, createAmberxFiles, type AmberxFiles } from '../../../framework/core/amberx-files';
 import { createFilesCommands, filesFamily } from '../../../framework/core/amberx-files-commands';
 import { createFilesRelay, httpTransport, type FilesRelay } from './files-relay';
@@ -201,7 +202,7 @@ async function main() {
   // set by the owner in his Desktop settings and only read by a user's desktop.
   const tipsPolicy = createTipsPolicy({ store: () => (db ? db.store(SHELL_STORE_OWNER) : null), asConsole: (run) => asking.run(CONSOLE_PERSON, run) });
   const hubAddress = () => hubBase(env(HOST_ENV.hub));
-  const people = createUserHost({ db, files: () => fileStore, apps: files.apps, plugins: files.plugins, assets: files.assets, build: () => info.sha, accounts, as: (person, run) => asking.run(person, run), tips: tipsPolicy, hub: hubAddress });
+  const people = createUserHost({ db, files: () => fileStore, apps: files.apps, plugins: files.plugins, assets: files.assets, build: () => info.sha, accounts, as: (person, run) => asking.run(person, run), tips: tipsPolicy, widgets: () => widgetsFromAssets(files.widgets), hub: hubAddress });
   const usersPolicy = people.policy;
   usersIn = async () => (await usersPolicy.get()).open;
   try { await usersPolicy.get(); } catch { /* read again on every request */ }
@@ -217,12 +218,15 @@ async function main() {
   const apps = createAppRegistry({ shell, catalog: files.apps, loader });
   registry = apps;
   const manifestOf = (folder: string) => files.plugins.find((f) => f.folder === folder)?.manifest;
+  const deskWidgets = widgetsFromAssets(files.widgets);
   const settings = createSettingsPages({
     shell, settings: defaults,
     // the Appearance box at the top of Settings picks the desktop's skin and side (the skin preview is made below)
     skins: () => skins,
     // the owner's own tips switch, and his say for everybody else (Tips for users, Administrator level)
     tips: { who: 'owner', policy: tipsPolicy, hub: hubAddress },
+    // the desktop's own widgets: the assets of the type desktop-widget that ship (desktop-widget@1)
+    widgets: { own: () => deskWidgets },
     // asked every time: an app or a plugin installed later has its page at once
     owners: (): SettingsOwner[] => [
       ...apps.apps().map((a): SettingsOwner => ({ id: a.id, label: a.name, ...(a.icon ? { icon: a.icon } : {}), kind: 'app', manifest: a })),

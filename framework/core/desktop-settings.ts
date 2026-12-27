@@ -48,6 +48,7 @@ import type { SettingsLevel } from './engines/settingsui';
 import { OPENS_IN, type OpensIn } from './settings-list';
 import { createDockPrefs, dockResetItem, dockSettings, type DockState, type DockView } from './desktop-dock';
 import { createDeskLeave, leaveMenuItem, leaveSettings, type DeskLeavePrefs, type DeskLeaveView } from './desktop-leave';
+import { createDeskWidgets, widgetsMenuItem, widgetsSettings, type DeskWidgetListed, type DeskWidgetsView, type DesktopWidget } from './desktop-widgets';
 import { createDeskTips, tipsMenuItem, tipsSettings, type DeskTip, type DeskTipsView, type TipPerson, type TipsPolicy, type TipsSettingsState } from './desktop-tips';
 import { DESK_ICON_SIZES, DESK_LOOK_COMMANDS, DESK_LOOK_WORDS, createDeskLook, iconLookSettings, type DeskLook, wallpaperSettings, windowLookSettings, type DeskLookAt, type DeskLookState, type DeskLookView } from './desktop-look';
 
@@ -88,6 +89,7 @@ export const DESKTOP_SETTINGS_SECTIONS = Object.freeze({
   dock: { id: 'dock', label: 'Dock' },
   windows: { id: 'windows', label: 'Windows' },
   wallpaper: { id: 'wallpaper', label: 'Wallpaper' },
+  widgets: { id: 'widgets', label: 'Widgets' },
 } as const);
 export const DESKTOP_SETTINGS_LIST: readonly DesktopListed[] = Object.freeze([
   { key: 'icon', label: 'Show on the desktop', hint: 'Its icon is on the desktop.', level: 'simple', section: 'desktop', each: 'tile' },
@@ -114,6 +116,8 @@ export interface DeskState {
   leave?: DeskLeavePrefs;
   /** tips when the desktop opens (desktop-tips@1; none = no such setting): the person's switch, and for the owner Tips for users */
   tips?: TipsSettingsState;
+  /** the widgets there are for this desktop (desktop-widgets@1; none or empty = no Widgets section) */
+  widgets?: DeskWidgetListed[];
 }
 
 /** The skins the box offers and the one in force (amberx-skin-preview@1's `skins()` and `view().inForce`). */
@@ -219,6 +223,8 @@ export interface DesktopMenuState {
   leave?: boolean;
   /** the desktop has tips (desktop-tips@1): the menu has Tips, after the settings */
   tips?: boolean;
+  /** the widgets there are (desktop-widgets@1): the menu has Widgets, a switch for each, while there is one */
+  widgets?: { list: DeskWidgetListed[]; changed: boolean };
 }
 
 /** Whether the desktop differs from as it was: an icon hidden or shown against its default, or the icons out of A to Z order. Pure. */
@@ -257,6 +263,8 @@ export function desktopMenu(s: DesktopMenuState): DesktopMenu {
     { id: 'desktop-settings', label: 'Desktop settings', hint: 'Which icons show, their order, the dock and how windows open', command: command(C.open), args: {} },
     { id: 'all-settings', label: 'All settings', hint: 'Every settings page: the desktop, every app and plugin', command: 'amberx.settings.all', args: {} },
   );
+  const widgets = s.widgets ? widgetsMenuItem(s.widgets) : null;
+  if (widgets) items.push(widgets as DesktopMenuItem);
   if (s.tips) items.push(tipsMenuItem());
   const more: DesktopMenuItem[] = [];
   const hidden = s.tiles.filter((t) => !t.shown);
@@ -333,6 +341,12 @@ export function desktopSettingsScreen(state: DeskState, levels: ReadonlyArray<{ 
   } as unknown as SettingsItem);
   sections.push({ id: `desktop-${DESKTOP_SETTINGS_SECTIONS.desktop.id}`, label: DESKTOP_SETTINGS_SECTIONS.desktop.label, part: settingsPart('desktop-desktop'), settings: desk });
 
+  /* Widgets: a switch for each widget there is (the same as the desktop menu's Widgets); only while there is one */
+  if (state.widgets?.length) {
+    const widgetsAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key: string, level: SettingsLevel, section: 'widgets') => ({ key: `desktop.${key}`, level, shown: shown(level), address: desktopSettingAddress(key), part: settingsPart(`desktop-${section}`, key), owner: DESKTOP_SETTINGS_OWNER, setting: key }) };
+    sections.push({ id: `desktop-${DESKTOP_SETTINGS_SECTIONS.widgets.id}`, label: DESKTOP_SETTINGS_SECTIONS.widgets.label, part: settingsPart('desktop-widgets'), settings: widgetsSettings(state.widgets, widgetsAt) });
+  }
+
   /* Wallpaper: the look's own, a colour, a gradient or a picture of the person's own; one for dark if wanted */
   if (state.look) sections.push({ id: `desktop-${DESKTOP_SETTINGS_SECTIONS.wallpaper.id}`, label: DESKTOP_SETTINGS_SECTIONS.wallpaper.label, part: settingsPart('desktop-wallpaper'), settings: wallpaperSettings(state.look, lookAt) });
 
@@ -407,6 +421,8 @@ export interface DesktopSettings {
   tips(): Promise<DeskTipsView>;
   /** whether the tips dialog is open (nothing is read for it) */
   tipsOpen(): boolean;
+  /** the widgets on the desktop (desktop-widgets@1): each with what it shows now, its places and its menu */
+  widgets(): Promise<DeskWidgetsView>;
   /** close it (the person signed out, or the desktop went away) */
   reset(): void;
   dispose(): void;
@@ -426,6 +442,8 @@ export function createDesktopSettings(o: {
    * else, the tips its apps and plugins ship, whether a place of the desktop is open over it, and axHub's address
    */
   tips?: { who?: TipPerson; policy?: Pick<TipsPolicy, 'get'> & Partial<Pick<TipsPolicy, 'set'>>; shipped?: () => DeskTip[]; covered?: () => boolean; hub?: () => string };
+  /** the desktop's widgets (desktop-widgets@1): its own (assets of the type) and the ones its apps and plugins ship; whose desktop it is comes with `tips.who` */
+  widgets?: { own?: () => DesktopWidget[]; shipped?: () => DesktopWidget[] };
 }): DesktopSettings {
   // the dock's settings are the Dock section of this page: Dock settings opens it (commands `amberx.dock.*`)
   const dockPrefs = createDockPrefs({
@@ -454,6 +472,9 @@ export function createDesktopSettings(o: {
     tripleTap: async () => (await deskLeave.prefs()).tripleTap,
     covered: () => open || Boolean(o.tips?.covered?.()),
   });
+
+  // widgets over the wallpaper, beside the icons: which are on, where, how big, their own settings (`amberx.widget.*`, `amberx.widgets.*`)
+  const deskWidgets = createDeskWidgets({ shell, ...(o.store ? { store: o.store } : {}), ...(o.tips?.who ? { who: o.tips.who } : {}), ...(o.widgets?.own ? { own: o.widgets.own } : {}), ...(o.widgets?.shipped ? { shipped: o.widgets.shipped } : {}) });
 
   const store = (): ShellStore | null => (o.store ? o.store(SHELL_STORE_OWNER) ?? null : shell.db ? shell.db.store(SHELL_STORE_OWNER) : null);
   const unavailable = (e: unknown) => (e instanceof ShellError && e.code === 'not_available') || (e as { code?: unknown } | null)?.code === 'unavailable';
@@ -485,7 +506,7 @@ export function createDesktopSettings(o: {
       ...desk.hidden.map((t) => ({ id: t.id, label: t.label, shown: false, byDefault: byDefault(t.id), pinned: pinned.has(t.id) })),
     ];
     // (the pictures in the person's files are listed only while the page is open)
-    return { tiles, opens: await o.opens(), ...(await saved()), dock: await dockPrefs.state(), leave: await deskLeave.prefs(), tips: await deskTips.settings(), ...(open ? { look: await deskLook.state() } : {}) };
+    return { tiles, opens: await o.opens(), ...(await saved()), dock: await dockPrefs.state(), leave: await deskLeave.prefs(), tips: await deskTips.settings(), widgets: (await deskWidgets.list()).list, ...(open ? { look: await deskLook.state() } : {}) };
   };
   const screen = async () => (open ? desktopSettingsScreen(await state(), levels) : null);
   const answer = async (more: Record<string, unknown> = {}) => ({ ...more, open, desktopSettings: await screen() });
@@ -618,14 +639,15 @@ export function createDesktopSettings(o: {
     menu: async () => {
       const st = await state();
       const ws = await shell.workspace();
-      return desktopMenu({ appearance: await appearance(), tiles: st.tiles, windows: ws.windows.filter((w) => !w.minimized).length, look: await deskLook.prefs(), leave: true, tips: true });
+      return desktopMenu({ appearance: await appearance(), tiles: st.tiles, windows: ws.windows.filter((w) => !w.minimized).length, look: await deskLook.prefs(), leave: true, tips: true, widgets: await deskWidgets.list() });
     },
     dock: () => dockPrefs.view(),
     look: (v?: { noPictures?: boolean }) => deskLook.view(v),
     leave: () => deskLeave.view(),
     tips: () => deskTips.view(),
     tipsOpen: () => deskTips.isOpen(),
+    widgets: () => deskWidgets.view(),
     reset: () => { open = false; finding = { text: '', changedOnly: false }; deskTips.reset(); },
-    dispose: () => { for (const off of offs) off(); dockPrefs.dispose(); deskLook.dispose(); deskLeave.dispose(); deskTips.dispose(); },
+    dispose: () => { for (const off of offs) off(); dockPrefs.dispose(); deskLook.dispose(); deskLeave.dispose(); deskTips.dispose(); deskWidgets.dispose(); },
   });
 }

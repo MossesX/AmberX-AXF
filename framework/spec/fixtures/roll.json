@@ -53,6 +53,7 @@
     "book": false,
     "clip": false,
     "docs": false,
+    "desktop-widget": false,
     "uac-policy": false
   },
   "cases": {

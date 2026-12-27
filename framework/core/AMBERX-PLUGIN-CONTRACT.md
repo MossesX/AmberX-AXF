@@ -66,6 +66,7 @@ does not name.
 | `tables` | no | its data tables (rule `tables`) |
 | `events` | no | the events it emits (rule `events`) |
 | `tips` | no | the tips it ships for when the desktop opens (desktop-tips@1): `[{ id, text, icon, mouse?, show?: { command }, for?: "owner", where?: ["app", "browser"], needs?: { commands, features, apps, touch }, say? }]`. Each is one plain line (160 characters at most) with a glyph every icon pack has; Show me runs only a command of the plugin's own, and a command a tip names must be one the manifest lists. A tip shows only while the plugin is installed, to whom it is for, where it works |
+| `widgets` | no | the desktop widgets it ships (desktop-widget@1, `engines/desktop-widget-rules.mjs`): `[{ id, name, icon, sizes: ["small" \| "wide" \| "tall" \| "large"], shows?: { text, number, state, rows, buttons }, read?: { command, args }, settings?: [{ key, label, type: "switch" \| "choice", default, options? }], for?: "owner", refresh?: seconds, starts?: "on" }]`. Data only: the desktop draws them. Each becomes `<plugin>.<id>`, shows only while the plugin is installed and runs only the plugin's own commands (`read` answers `{ widget: { text, number, state, rows, buttons } }` and is given `settings` and `size`); the check fails one that names a command that does not exist |
 | `builtWith` | no | the model that built it and when |
 
 Any other key is refused.

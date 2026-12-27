@@ -12,6 +12,7 @@ import { layoutErrors } from './engines/layout-rules.mjs';
 import { helpErrors } from './engines/help-rules.mjs';
 import { agentCardErrors } from './engines/agent-card-rules.mjs';
 import { cardErrors } from './engines/card-rules.mjs';
+import { desktopWidgetErrors } from './engines/desktop-widget-rules.mjs';
 import { toolbarErrors } from './engines/toolbar-rules.mjs';
 import { toolbarMigrationErrors } from './engines/toolbar-migrate.mjs';
 import { demoAssetErrors } from './engines/demo-rules.mjs';
@@ -130,6 +131,8 @@ export function validateAsset(raw: unknown): ValidationResult {
   errors.push(...agentCardErrors(raw.type, data));
   // card@1: ONE validator shared with the build engine (core/engines/card-rules.mjs)
   errors.push(...cardErrors(raw.type, data));
+  // desktop-widget@1: ONE validator shared with the build engine (core/engines/desktop-widget-rules.mjs)
+  errors.push(...desktopWidgetErrors(raw.type, data));
   // page-toolbar@1: ONE validator shared with the build engine (core/engines/toolbar-rules.mjs); both toolbar shapes
   errors.push(...toolbarErrors(raw.type, data));
   // toolbar-list@1 → page-toolbar@1 (core/engines/toolbar-migrate.mjs): the migrated asset is valid and draws the same
