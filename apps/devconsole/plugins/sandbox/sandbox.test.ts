@@ -218,7 +218,7 @@ async function main() {
   // main is not protected on GitHub: the gate tick's one row is shown as one plain line, on the page and by voice
   const noRow = await run('sandbox.protected');
   check('before the gate has said anything, nothing is claimed either way', noRow.ok && noRow.protection === null && /has not said yet/.test(noRow.said) && !(await run('sandbox.screen', { width: 1000 })).blocks.some((b: any) => b.id === 'not-protected'), JSON.stringify(noRow));
-  const LINE = 'Main is not protected yet: the new console's pipeline waits for your approval, but the old console's pipeline still lands on green tests and a merge by hand would still go through. Once, on github.com: Settings > Developer settings > the token this server uses > Administration: Read and write > Save.';
+  const LINE = "Main is not protected yet: the new console's pipeline waits for your approval, but the old console's pipeline still lands on green tests and a merge by hand would still go through. Once, on github.com: Settings > Developer settings > the token this server uses > Administration: Read and write > Save.";
   await sbx.set('tables/gate/main.json', { $axf: 'sandbox-gate-note@1', kind: 'gate', state: 'open', protected: false, line: LINE, why: 'GitHub answered 403', since: '2026-12-27T12:00:00.000Z', toldAt: '' });
   for (const width of [1000, 380]) {
     const pg = await run('sandbox.screen', { width, height: 700 });
