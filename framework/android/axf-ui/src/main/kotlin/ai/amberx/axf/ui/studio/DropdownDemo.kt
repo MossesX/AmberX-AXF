@@ -8,7 +8,7 @@ import ai.amberx.axf.ui.components.AxfDropdownMany
 import ai.amberx.axf.ui.components.AxfField
 import ai.amberx.axf.ui.components.AxfMessage
 import ai.amberx.axf.ui.components.AxfQuestion
-import ai.amberx.axf.ui.kit.AxfButton
+import ai.amberx.axf.ui.components.AxfButton
 import ai.amberx.axf.ui.theme.Axf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement

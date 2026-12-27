@@ -35,6 +35,7 @@ import { PROJECT_MANIFEST_FILE, checkProject, requireProject } from './project.m
 import { writeCopies as writeChromeSettingsCopies } from './chrome-settings.mjs';
 import { APP_MENU_KINDS, APP_MENU_LABELS, menuDefaultId } from '../core/engines/app-menus-rules.mjs';
 import { failureMessage, loadRules, rulesFor } from '../core/framework-rules.mjs';
+import { runCheck as runRuleCheck } from '../core/rules-checks.mjs';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -776,6 +777,12 @@ const runCheck = (script, dir) => {
   return r.status === 0 ? [] : [(r.stdout || r.stderr || `${script} failed`).trim().split('\n').filter((l) => /\S/.test(l)).slice(0, 6).join('\n    ')];
 };
 const shellMissing = (shell, ...needs) => shell.missing.filter((x) => needs.includes(x.need)).map((x) => `${x.need}: ${x.message}`);
+/** The app's own files (relative paths), without what is baked or built into it (src/axf, node_modules, dist, build). */
+const appFiles = (root, rel = '') => readdirSync(join(root, rel), { withFileTypes: true }).flatMap((e) => {
+  const p = rel ? `${rel}/${e.name}` : e.name;
+  if (e.isDirectory()) return /^(node_modules|dist|build|\.git)$/.test(e.name) || p === 'src/axf' ? [] : appFiles(root, p);
+  return e.isFile() ? [p] : [];
+});
 
 /**
  * What each framework rule (framework/schemas/framework-rules.json, by id) checks on ONE app folder: the repo-wide CI
@@ -799,6 +806,12 @@ export const APP_RULE_PROBES = Object.freeze({
     for (const m of read('actions.ts').matchAll(/\bon\(\s*['"]([^'"]+)['"]/g))
       if (!cmds.has(m[1])) out.push(`action "${m[1]}" (src/actions.ts) has no command in src/commands.ts`);
     return out;
+  },
+  'own-dropdowns-and-popups': ({ root }) => {
+    const files = appFiles(root).sort();
+    const tree = { files, read: (p) => { try { return readFileSync(join(root, p), 'utf8'); } catch { return ''; } }, changed: null, changedHow: '', ci: [], inCi: false, base: () => null };
+    const r = runRuleCheck('rule-own-pickers', { tree, rows: [{ id: 'own-dropdowns-and-popups', state: 'on' }] });
+    return r.findings.map((f) => `${f.where}${f.line ? `:${f.line}` : ''}: ${f.what}`);
   },
 });
 

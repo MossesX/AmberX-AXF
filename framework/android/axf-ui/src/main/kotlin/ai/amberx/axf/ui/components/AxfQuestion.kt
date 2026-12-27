@@ -1,7 +1,6 @@
 package ai.amberx.axf.ui.components
 
 import ai.amberx.axf.kernel.dropdown.DropdownRules
-import ai.amberx.axf.ui.kit.AxfButton
 import ai.amberx.axf.ui.theme.Axf
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background

@@ -15,6 +15,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
 
 const PORT = Number(process.env.THEME_SWAP_PORT) || 7098;
+/** A slot's picker: a native <select> or the framework's drop-down field. */
+const PICKER = 'select, [data-axf-dropdown]';
 const lines = [];
 const log = (m) => { lines.push(m); console.log(m); };
 /** In CI, problems also become annotations so they're readable without downloading logs. */
@@ -67,16 +69,37 @@ try {
     const card = page.locator(`[data-axf-anchor="settings-slot:${type}"]`).first();
     if (!(await card.count())) {
       const probe = { 'color-theme': 'arctic-daylight', 'style-theme': 'glass-orbit' }[type];
-      return probe ? page.locator('select').filter({ has: page.locator(`option[value="${probe}"]`) }).first() : card.locator('select');
+      return probe ? page.locator('select').filter({ has: page.locator(`option[value="${probe}"]`) }).first() : card.locator(PICKER);
     }
     const toggle = card.locator('.fx-card__toggle').first();
     if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') { await toggle.click(); await page.waitForTimeout(300); }
-    return card.locator('select').first();
+    return card.locator(PICKER).first();
+  };
+  // A picker is a native <select> (the console's own rows) or the framework's drop-down (dropdown@1, which draws its
+  // list in the page only while it is open): read its choices and pick one either way.
+  const isNative = async (picker) => (await picker.evaluate((e) => e.tagName)) === 'SELECT';
+  const optionValues = async (picker) => {
+    if (!(await picker.count())) return [];
+    if (await isNative(picker)) return picker.locator('option').evaluateAll((o) => o.map((x) => x.value));
+    await picker.click();
+    const list = page.locator(`#${await picker.getAttribute('aria-controls')}`);
+    await list.waitFor({ state: 'attached', timeout: 2000 });
+    const vals = await list.locator('[role="option"]').evaluateAll((o) => o.map((x) => x.getAttribute('data-value')));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(150);
+    return vals;
+  };
+  const selectIn = async (picker, id) => {
+    if (await isNative(picker)) { await picker.selectOption(id); return; }
+    if ((await picker.getAttribute('data-value')) === id) return;
+    await picker.click();
+    const list = page.locator(`#${await picker.getAttribute('aria-controls')}`);
+    await list.locator(`[role="option"][data-value="${id}"]`).click();
   };
   // Pick an asset and make it the active one. The console's "Choose from every asset" rows stage a pick until Preview
   // (then Keep / Undo), so a bare selectOption there never swaps anything: press Keep, then Preview, when the row has them.
   const choose = async (picker, id) => {
-    await picker.selectOption(id);
+    await selectIn(picker, id);
     const row = picker.locator('xpath=ancestor::*[starts-with(@data-axf-anchor, "settings-slot:")][1]');
     if (!(await row.count())) return;
     const keep = row.getByRole('button', { name: 'Keep', exact: true });
@@ -88,7 +111,7 @@ try {
     await keep.click({ timeout: 2000 }).catch(() => {});
   };
   const pickers = [await slotPicker('color-theme'), await slotPicker('style-theme')];
-  const valuesOf = (i) => pickers[i].locator('option').evaluateAll((o) => o.map((x) => x.value));
+  const valuesOf = (i) => optionValues(pickers[i]);
   const snapshot = () => page.evaluate(() => {
     const out = {};
     [...document.querySelectorAll('body *')].forEach((e, i) => {
@@ -160,7 +183,7 @@ try {
   const SCALE = { typography: [['font-size'], 0.2], density: [['row-gap', 'column-gap', 'padding-top', 'padding-left'], 0.5], sizing: [['padding-top', 'padding-left', 'min-height', 'font-size'], 0.1] };
   for (const [type, [props, share]] of Object.entries(SCALE)) {
     const picker = await slotPicker(type);
-    const ids = (await picker.count()) ? await picker.locator('option').evaluateAll((o) => o.map((x) => x.value)) : [];
+    const ids = await optionValues(picker);
     if (ids.length < 2) { log(`✗ no ${type} picker with two or more assets`); failed = true; continue; }
     const shots = [];
     for (const id of ids) { await choose(picker, id); await page.waitForTimeout(300); shots.push(await sizes(props)); }
