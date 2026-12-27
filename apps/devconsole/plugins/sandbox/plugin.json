@@ -2,7 +2,7 @@
   "$axf": "amberx-plugin@1",
   "id": "sandbox",
   "label": "Sandbox",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A second Dev Console at sandbox.amberxai.com, running off a test copy of the repo with its own database, so nothing done in it touches anything live. It is also where every build is approved or denied before it merges. It has its own icon and window on the desktop.",
   "icon": "package",
   "app": "devconsole",
@@ -19,6 +19,7 @@
     { "id": "waiting", "label": "What is waiting for my answer", "phrases": ["what is waiting", "what needs my approval", "what is in the sandbox", "show the build"], "group": "Approvals" },
     { "id": "approve", "label": "Approve the build", "phrases": ["approve", "approve it", "approve the build", "approve and merge"], "group": "Approvals" },
     { "id": "deny", "label": "Deny the build", "phrases": ["deny", "deny it", "deny the build", "deny it because *", "deny the build because *", "deny it *"], "group": "Approvals" },
+    { "id": "protected", "label": "Is main protected", "phrases": ["is main protected", "is main locked", "can anything merge without me"], "group": "Approvals" },
     { "id": "reviews", "label": "Builds approved and denied", "phrases": ["approval history", "what did i approve", "builds approved and denied"], "group": "Approvals" },
     { "id": "history", "label": "Sandbox history", "phrases": ["sandbox history", "what happened in the sandbox"], "group": "History" },
     { "id": "clear", "label": "Clear the sandbox history", "phrases": ["clear the sandbox history"], "group": "History" }
@@ -29,7 +30,8 @@
   ],
   "tables": [
     { "id": "requests", "label": "Sandbox resets" },
-    { "id": "reviews", "label": "Builds waiting for an answer" }
+    { "id": "reviews", "label": "Builds waiting for an answer" },
+    { "id": "gate", "label": "Whether main is protected on GitHub" }
   ],
   "events": [
     { "id": "reset.asked", "label": "A fresh test copy was asked for" },

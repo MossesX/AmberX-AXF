@@ -1,0 +1,74 @@
+The desktop, tightened up: Desktop settings, hold menus, windows, wallpaper, triple tap and tips (p-912962bd): 9 steps in 7 rounds, up to 2 side by side
+  round 1: step 1, 2 side by side
+  round 2: step 3, 6 side by side
+  round 3: step 4
+  round 4: step 5
+  round 5: step 7
+  round 6: step 8
+  round 7: step 9
+  step 1 (round 1): No Dev Console icon on the desktop: its plugins each have their own
+      files (11): apps/devconsole/plugins/build-studio/plugin.json, .github/workflows/sandbox-e2e.yml, apps/devconsole/plugins/sandbox/plugin.json, apps/devconsole/plugins/sandbox/screen.ts, apps/devconsole/plugins/sandbox/index.ts, apps/devconsole/plugins/sandbox/sandbox.test.ts, apps/devconsole/app.manifest.json, apps/devconsole/server/plugins.ts, apps/devconsole/server/user-desks.ts, apps/devconsole/server/desktop-icons.test.ts, apps/devconsole/desk/icons.mjs
+      Starts at once
+  step 2 (round 1): The desktop's Settings list: Appearance in its own box at the top, then Desktop settings, 
+      files (8): framework/core/settings-page.ts, framework/core/amberx-desktop.ts, framework/core/settings-page.test.ts, framework/core/desktop-settings.test.ts, framework/core/desktop-look.test.ts, apps/devconsole/desk/settings-list.mjs, apps/devconsole/desk/settings.mjs, apps/devconsole/desk/look.mjs
+      Starts at once
+  step 3 (round 2): The desktop gets a context menu: right-click or hold on an empty spot
+      files (5): apps/devconsole/main.mjs, apps/devconsole/desk/desk-menu.mjs, apps/devconsole/desk/hold.mjs, apps/devconsole/desk/menus.mjs, apps/devconsole/desk/menu.css
+      Waits for step 2: it needs that step's work
+  step 4 (round 3): Hold down on the bottom bar to set it up: icons, size, behavior, animations
+      files (10): apps/devconsole/main.mjs, apps/devconsole/desktop.css, apps/devconsole/desk/dock.mjs, apps/devconsole/desk/dock-menu.mjs, apps/devconsole/desk/dock-hide.mjs, apps/devconsole/desk/dock.css, apps/devconsole/desk/hold.mjs, framework/core/amberx-desktop.ts, framework/core/desktop-dock.test.ts, apps/devconsole/server/dock-windows.test.ts
+      Waits for step 3: both change apps/devconsole/desk/hold.mjs and 1 more
+  step 5 (round 4): Windows and icons: close and minimize in the corner, sizes you can change, wallpaper, hold
+      files (11): apps/devconsole/main.mjs, apps/devconsole/desk/windows.mjs, apps/devconsole/desk/windows.css, apps/devconsole/desk/window-place.mjs, apps/devconsole/desk/icons.mjs, apps/devconsole/desk/icons.css, apps/devconsole/desk/wallpaper.mjs, apps/devconsole/desk/wallpaper.css, apps/devconsole/desk/edit.mjs, apps/devconsole/desk/files.mjs, framework/core/amberx-desktop.ts
+      Waits for step 4: both change apps/devconsole/main.mjs and 1 more
+  step 6 (round 2): On the desktop, no app or plugin shows an Appearance section: the look is set only in the 
+      files (12): framework/core/amberx-settings.ts, framework/core/settings-page.ts, framework/schemas/framework-rules.json, apps/devconsole/server/host.test.ts, apps/devconsole/server/files-store.test.ts, apps/devconsole/clickthrough.test.mjs, apps/devconsole/server/walls-proof.test.ts, framework/core/engines/default-settings.mjs, framework/core/engines/default-settings.test.mjs, framework/core/amberx-settings.test.ts, framework/core/settings-page.test.ts, apps/devconsole/desk/app-settings.mjs
+      Waits for step 2: both change framework/core/settings-page.test.ts and 1 more
+  step 7 (round 5): Triple tap an empty spot to leave the desktop, with Back as the other way
+      files (12): apps/devconsole/main.mjs, apps/devconsole/desk/leave.mjs, apps/devconsole/desk/desk-menu.mjs, apps/devconsole/desk/commands.mjs, framework/core/amberx-desktop.ts, framework/core/desktop-leave.test.ts, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/Leave.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/LeaveRules.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/NativeBridge.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ConsoleActivity.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayService.java, apps/console-droid/app/src/test/java/ai/amberx/consoleapp/LeaveRulesTest.java
+      Waits for step 5: both change apps/devconsole/main.mjs and 1 more
+  step 8 (round 6): Tips when the desktop opens, with a switch in everybody's settings
+      files (10): apps/devconsole/main.mjs, apps/devconsole/desk/tips.mjs, apps/devconsole/desk/tips.css, apps/devconsole/desk/desk-menu.mjs, apps/devconsole/desk/commands.mjs, framework/core/amberx-desktop.ts, framework/core/desktop-tips.test.ts, apps/devconsole/plugins/users/screen.ts, apps/devconsole/plugins/users/index.ts, apps/devconsole/plugins/users/users.test.ts
+      Waits for step 7: both change apps/devconsole/desk/commands.mjs and 3 more
+  step 9 (round 7): Prove it on a phone and a computer
+      files (4): deploy/dryrun/devconsole.sh, framework/cli/framework-rules.mjs, apps/devconsole/clickthrough.test.mjs, deploy/devconsole-desktop.drill.ts
+      Waits for step 8: it needs that step's work
+  model pass: named files and dependencies
+
+Split log:
+model pass: named files and dependencies
+model pass: the file list was cut to 1500 of 3262 files in the places it looks (small places whole, then the likeliest by the steps' words)
+round 1: step 1, 2 side by side
+round 2: step 3, 6 side by side
+round 3: step 4
+round 4: step 5
+round 5: step 7
+round 6: step 8
+round 7: step 9
+step 1 (round 1): build-studio/plugin.json, .github/workflows/sandbox-e2e.yml, sandbox/plugin.json, sandbox/screen.ts +7 [its text and the model pass]; starts at once
+step 1: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, deploy/, .github/ +1
+step 1: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 2 (round 1): framework/core/settings-page.ts, framework/core/amberx-desktop.ts, framework/core/settings-page.test.ts, framework/core/desktop-settings.test.ts +4 [its text and the model pass]; starts at once
+step 2: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, _claude/
+step 2: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 3 (round 2): apps/devconsole/main.mjs, apps/devconsole/desk/desk-menu.mjs, apps/devconsole/desk/hold.mjs, apps/devconsole/desk/menus.mjs +1 [its text and the model pass]; waits for step 2's work (Adds the context menu on an empty spot of the desktop; its Appearance and Desktop settings items use the box and page s2 makes.)
+step 3: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, _claude/
+step 3: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 4 (round 3): apps/devconsole/main.mjs, apps/devconsole/desktop.css, apps/devconsole/desk/dock.mjs, apps/devconsole/desk/dock-menu.mjs +6 [its text and the model pass]; waits for step 2, 3's work (Adds the dock's hold menu, the Dock settings and several windows of one app; fills the Dock section of s2's Desktop settings and builds on s3's hold handling in main.mjs and hold.mjs.); after step 3: both change apps/devconsole/desk/hold.mjs, apps/devconsole/main.mjs
+step 4: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, _claude/
+step 4: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 5 (round 4): apps/devconsole/main.mjs, apps/devconsole/desk/windows.mjs, apps/devconsole/desk/windows.css, apps/devconsole/desk/window-place.mjs +7 [its text and the model pass]; waits for step 1, 2, 4's work (Moves the window buttons, adds bar and icon sizes, wallpaper and hold-to-edit; adds to s2's Desktop settings list, to icons.mjs after s1, and to main.mjs and the dock and window work of s4.); after step 4: both change apps/devconsole/main.mjs, framework/core/amberx-desktop.ts
+step 5: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, _claude/
+step 5: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 6 (round 2): framework/core/amberx-settings.ts, framework/core/settings-page.ts, framework/schemas/framework-rules.json, apps/devconsole/server/host.test.ts +8 [its text and the model pass]; waits for step 2's work (Takes the Appearance section off every app's and plugin's settings page on the desktop and changes the rule; the look is then set only in the Appearance box s2 adds to settings-page.ts.); after step 2: both change framework/core/settings-page.test.ts, framework/core/settings-page.ts
+step 6: the plan's folders are where it looks and works, not files it shares: framework/, apps/devconsole/, .github/, _claude/
+step 6: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 7 (round 5): apps/devconsole/main.mjs, apps/devconsole/desk/leave.mjs, apps/devconsole/desk/desk-menu.mjs, apps/devconsole/desk/commands.mjs +8 [the model pass]; waits for step 2, 3, 5's work (Adds triple tap and Back to leave the desktop over the app bridge; its switch goes in s2's Desktop settings, Leave the desktop goes in s3's hold menu, and it changes main.mjs and amberx-desktop.ts after s5.); after step 5: both change apps/devconsole/main.mjs, framework/core/amberx-desktop.ts
+step 7: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, apps/console-droid/, framework/, _claude/
+step 7: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 8 (round 6): apps/devconsole/main.mjs, apps/devconsole/desk/tips.mjs, apps/devconsole/desk/tips.css, apps/devconsole/desk/desk-menu.mjs +6 [the model pass]; waits for step 2, 3, 7's work (Adds the tips dialog and its two switches; the user's switch goes in s2's Desktop settings, Tips goes in s3's hold menu, and the tips point at s7's triple tap and share main.mjs, desk-menu.mjs and commands.mjs with it.); after step 7: both change apps/devconsole/desk/commands.mjs, apps/devconsole/desk/desk-menu.mjs …
+step 8: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, _claude/
+step 8: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 9 (round 7): deploy/dryrun/devconsole.sh, framework/cli/framework-rules.mjs, apps/devconsole/clickthrough.test.mjs, deploy/devconsole-desktop.drill.ts [its text and the model pass]; waits for step 1, 2, 3, 4, 5, 6, 7, 8's work (Clicks through everything on a phone and a computer and runs what CI runs; needs every earlier step's work in place.); after step 6: both change apps/devconsole/clickthrough.test.mjs
+step 9: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, apps/console-droid/, framework/, deploy/ +2
+step 9: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json

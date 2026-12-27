@@ -157,7 +157,8 @@ if (a === 'pr' && b === 'merge') {
 if (a === 'pr' && b === 'close') { const pr = readPr(c); if (pr && pr.state === 'OPEN') writePr(c, { ...pr, state: 'CLOSED' }); process.exit(0); }
 if (a === 'api') {
   const sha = (b.match(/commits\\/([0-9a-f]+)\\/statuses/) || [])[1] || '';
-  try { const [state, ...words] = readFileSync(join(G, 'status-' + sha), 'utf8').trim().split('\\n'); out([{ context: 'Sandbox approval (Brett)', state, description: words.join(' ') }]); } catch { out([]); }
+  // as GitHub does: every status names who wrote it (the sandbox gate's answer is written by github-actions[bot])
+  try { const [state, by, ...words] = readFileSync(join(G, 'status-' + sha), 'utf8').trim().split('\\n'); out([{ context: 'Sandbox approval (Brett)', state, description: words.join(' '), creator: { login: by } }]); } catch { out([]); }
 }
 die('the stand-in for gh does not know: ' + argv.join(' '));
 `;
@@ -424,7 +425,7 @@ export async function drill(o) {
   const t0 = Date.now();
   const runName = (p, step) => `pv1-${p}-${step}`.slice(0, 48);
   /** Brett's answer in the sandbox, for the exact commit of a build's pull request. */
-  const gate = (pr, state, words) => { const text = readFileSync(join(s.gh, `pr-${pr}`), 'utf8'); const head = (text.match(/^head=(.*)$/m) ?? [])[1]; const sha = must('git', ['--git-dir', s.origin, 'rev-parse', `refs/heads/${head}`]); writeFileSync(join(s.gh, `status-${sha}`), `${state}\n${words}\n`); return sha; };
+  const gate = (pr, state, words, by = 'github-actions[bot]') => { const text = readFileSync(join(s.gh, `pr-${pr}`), 'utf8'); const head = (text.match(/^head=(.*)$/m) ?? [])[1]; const sha = must('git', ['--git-dir', s.origin, 'rev-parse', `refs/heads/${head}`]); writeFileSync(join(s.gh, `status-${sha}`), `${state}\n${by}\n${words}\n`); return sha; };
   /** Passes until `cond()` holds (a look between each). */
   const until = async (cond, max = 30, wait = gap) => { for (let i = 0; i < max; i++) { if (await cond()) return true; await s.pass(); if (await cond()) return true; await sleep(wait); } return false; };
 
@@ -542,6 +543,10 @@ export async function drill(o) {
   gate(prA, 'pending', 'Waiting for Brett in the sandbox (parked, no time cap)');
   await s.pass(); await s.pass();
   check('shown to him and not answered yet, it stays parked however many passes are made', (await plan(a)).status === 'built' && !main('proof/tap.md').includes(TAP_LINE));
+  // an approval somebody else wrote (not the gate's own writer) is no approval: the build stays parked, nothing merges
+  gate(prA, 'success', 'Brett approved this exact commit in the sandbox', 'amberx-server-token');
+  await s.pass(); await s.pass();
+  check('an approval written by anybody but the sandbox gate (github-actions[bot]) is not trusted: still parked, nothing merged', (await plan(a)).status === 'built' && !main('proof/tap.md').includes(TAP_LINE), [(await plan(a)).status, (await plan(a)).build?.pipeline?.note]);
   gate(prA, 'success', 'Brett approved this exact commit in the sandbox');
   const landedA = await until(async () => (await plan(a)).status === 'landed', 8);
   check('approved: that exact commit is merged, and the build is landed', landedA && main('proof/tap.md').includes(TAP_LINE) && !existsSync(join(s.pv1, 'worktrees', a)), [(await plan(a)).status, (await plan(a)).build?.pipeline?.note]);

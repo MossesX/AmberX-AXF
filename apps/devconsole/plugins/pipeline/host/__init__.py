@@ -17,8 +17,10 @@ lanes); what changed is who they talk to and three faults that are fixed here:
   that changed only because the step merged another branch in (main, usually) are not counted against its list.
 - **Steps asked to stop are stopped** (`kill_steps`: Build Studio's `pipeline.kills`, the time cap's Stop and the loop
   check): the run's session is ended and the step reported failed, which takes its normal retry path.
-- **The sandbox gate is known** (`land`): a built build whose PR waits for Brett's answer in the sandbox is parked, not
-  stuck; one he denied holds the line with his note.
+- **The sandbox gate is known, and there is no way round it** (`land`): a built build whose PR waits for Brett's
+  answer in the sandbox is parked, not stuck, and so is one whose turn has not come, one on a host where the gate is
+  not switched on, and one whose gate cannot be read: a PR whose head commit carries no approval is never merged
+  here. One he denied holds the line with his note.
 
 Nothing here starts by itself: `drive.py` (cron on the VPS host, deploy/install-devconsole.sh) calls `driver.drive`
 once per lane every two minutes, and only while the pipeline's switch is on (the plugin's `pipeline.switch`).
@@ -85,6 +87,15 @@ check_ci dispatches android.yml again, at most CI_DISPATCHES times, each recorde
 `redispatched <n>` (so it survives passes and shows in the test log); after that it answers failed with `github:
 ci-none` and the driver holds the line saying Actions may be off or the workflow disabled. A run that starts later is
 read as usual.
+
+**Two steps that change the same file anyway** (Dec 27 2026, host/together.py): the splitter's file list is a
+forecast, so a step sometimes changes a file it did not name. A step that runs side by side with others works in a
+worktree of its own (`run_step`), and `collect` brings each one into the build's branch in the order the runs ended,
+comparing what each really changed. Different files, or one file that merges cleanly and still passes the quick
+checks: it goes on. A real conflict: the step that finished first is kept, the other runs again on top of it with what
+clashed in its brief, counted apart from its tries (`_bring_in`). Nothing is overwritten and nothing dropped: the work
+set aside is kept under a ref. The report says in plain words what clashed, which step ran again and what it cost in
+time, and the files a step changed beyond the splitter's forecast are told with the step (`beyond`).
 """
 from __future__ import annotations
 
@@ -96,7 +107,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import fixer, jam, launcher, prci, splitter, throttle
+from . import fixer, jam, launcher, notes, prci, splitter, throttle, together
 from .runner import plan_steps
 
 FOLDER = "pipeline"
@@ -143,6 +154,18 @@ class _Lane:
     def control(self) -> dict:
         return self._s.control(lane=self.lane)
 
+    def queued(self) -> list[dict]:
+        """The lane's queued builds in queue order, with their steps (their real files are worked out before one is
+        taken). [] when this Build Studio can't list them."""
+        s = self._s
+        if hasattr(s, "queued"):
+            return list(s.queued(lane=self.lane) or [])
+        if hasattr(s, "state"):
+            st = s.state() or {}
+            by_id = {it.get("id"): it for it in st.get("items") or []}
+            return [by_id[i] for i in st.get("testQueue" if self.lane == "test" else "queue") or [] if i in by_id]
+        return []
+
     def __getattr__(self, name: str) -> Any:
         return getattr(self._s, name)
 
@@ -176,17 +199,90 @@ def groups_note(groups: list[list[str]], steps: list[dict]) -> str:
     return f"split into {len(groups)} group{'' if len(groups) == 1 else 's'}: " + " then ".join(parts) if groups else "no steps to split"
 
 
+PRESPLIT_MAX = 2   # queued builds whose real files are worked out per pass (each may take one model pass)
+_PRESPLIT: dict[str, str] = {}   # build id → its signature after the last work-out left a step unplaced: not asked again until it changes
+
+
+def work_out_queued(s: Any, by: str, but: str = "") -> list[dict[str, Any]]:
+    """Before a build is taken: the real files of the queued builds whose steps list a folder or nothing
+    (splitter.needs_files), worked out the same way as at the split and reported to Build Studio (filesFrom splitter),
+    so its hold between builds (a queued build waiting on a running one for the same files) compares real files, not
+    folders. A step it can't place keeps the plan's list (its folders still hold, to be safe) and the build is not asked
+    again until it changes. `but` = the build about to be taken (its split works it out). Nothing while the lane is
+    paused. → [{id, title, steps, by, error?, refused?}]"""
+    out: list[dict[str, Any]] = []
+    try:
+        if s.control().get("paused"):
+            return out
+        queued = s.queued()
+    except Exception:  # noqa: BLE001 — Build Studio can't list its queue: the split still works it out at the take
+        return out
+    repo = launcher.root()
+    for it in queued:
+        if len(out) >= PRESPLIT_MAX:
+            break
+        if it.get("id") == but or not it.get("steps") or not splitter.needs_files(it, repo) or _PRESPLIT.get(it.get("id")) == splitter.signature(it):
+            continue
+        res = splitter.split(it, repo)
+        learned(s, it, res, repo)   # what steps like these changed beyond their forecast before
+        status = {x["id"]: x.get("status") or "todo" for x in it["steps"]}
+        # a list a person named that held a status or notes file is told again without it (still the plan's list)
+        rep = [{"id": x["id"], "status": status[x["id"]], "files": x["files"], "filesFrom": "splitter" if x["filled"] else "plan", "after": x["after"]}
+               for x in res["steps"] if x["files"] and (x["filled"] or x.get("notes"))]
+        entry: dict[str, Any] = {"id": it["id"], "title": it.get("title", ""), "steps": len(rep), "by": res["by"],
+                                 **({"error": res["model"]["error"]} if res["model"].get("error") else {})}
+        if rep:
+            try:
+                s.report({"id": it["id"], "steps": rep}, by)
+            except Exception as e:  # noqa: BLE001 — refused: the split works it out again at the take
+                entry["refused"] = _refusal(e)
+        if sum(1 for r in rep if r["filesFrom"] == "splitter") < sum(1 for x in res["steps"] if x["filled"]) and "refused" not in entry:
+            told = {r["id"]: r for r in rep}
+            _PRESPLIT[it["id"]] = splitter.signature({**it, "steps": [{**st, **({"files": told[st["id"]]["files"], "filesFrom": told[st["id"]]["filesFrom"]} if st["id"] in told else {})} for st in it["steps"]]})
+        out.append(entry)
+    return out
+
+
+def learned(s: Any, item: dict[str, Any], res: dict[str, Any], repo: Path) -> list[str]:
+    """The splitter's forecast, made better by what happened before: for every step the splitter filled, the files
+    that steps like it changed beyond their forecast (Build Studio keeps them and hands them out on the step:
+    `forecast`, PIPELINE.md §8) are added to its files, so two steps that would meet in such a file are not put side
+    by side again. Only files that are in the checkout, never a status or notes file, never for a step whose list is
+    the plan's own or still empty. Changes `res` in place. → the split log's lines about it ([] when nothing is known)."""
+    got = {st.get("id"): st["forecast"] for st in item.get("steps") or [] if isinstance(st.get("forecast"), dict)}
+    num = {st["id"]: i for i, st in enumerate(item.get("steps") or [], 1)}
+    lines = []
+    for x in res.get("steps") or []:
+        k = got.get(x["id"])
+        if not isinstance(k, dict) or not x.get("filled") or not x.get("files"):
+            continue
+        add = [f for f in k.get("files") or [] if isinstance(f, str) and f not in x["files"] and not notes.is_notes(f)
+               and not f.startswith("/") and ".." not in f.split("/") and (repo / f).is_file()]
+        if not add:
+            continue
+        x["files"] = [*x["files"], *add]
+        like = next((m for m in k.get("like") or [] if isinstance(m, dict)), {})
+        lines.append(f"step {num.get(x['id'], x['id'])}: also {', '.join(add[:5])}{' …' if len(add) > 5 else ''}: a step like it "
+                     f"({str(like.get('title') or 'an earlier step')[:80]!r}) changed {'it' if len(add) == 1 else 'them'} beyond its forecast before")
+    return lines
+
+
 def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
     """Take the head of the queue (if the brake allows one) and split it: report splitting, then building with the
     groups. dry_run: work out the groups and report nothing. Returns {ok, took, groups, note, reports}."""
     s = studio()
     nxt = s.next(1)
+    # the queued builds it would not take now get their real files first (a folder in a plan's list held them, or a
+    # step listing nothing slipped past the hold); when that frees one ahead in line, the take is asked again
+    worked = [] if dry_run else work_out_queued(s, by, but=nxt[0]["id"] if nxt else "")
+    if any(w["steps"] and "refused" not in w for w in worked):
+        nxt = s.next(1)
     if not nxt:
         c = s.control()
         held = c.get("held") or []
         why = f"paused{': ' + c['why'] if c.get('why') else ''}" if c.get("paused") else ("full (cap reached)" if not c.get("room") else
               "; ".join(f"{h['title']!r} held: {h['why']}" for h in held[:3]) if held else "the queue is empty")
-        return {"ok": True, "took": None, "note": f"nothing to take: {why}", "control": c}
+        return {"ok": True, "took": None, "note": f"nothing to take: {why}", "control": c, **({"workedOut": worked} if worked else {})}
     item = nxt[0]
     if not item.get("steps"):
         # an empty plan: nothing to build. It is reported failed straight from the queue (never split, never held), so
@@ -213,14 +309,17 @@ def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
         return {"ok": True, "took": item["id"], "title": item.get("title", ""), "files": {g["id"]: g["files"] for g in found},
                 "rules": [r["id"] for r in item.get("rules") or []], "dryRun": True, "reports": [], "groups": groups,
                 "note": groups_note(groups, steps)}
-    res = splitter.split(item, launcher.root())
+    res = splitter.split(item, launcher.root(), keep=True)   # real files worked out before the take are kept
+    knew = learned(s, item, res, launcher.root())   # what steps like these changed beyond their forecast before
     status = {x["id"]: x.get("status") or "todo" for x in steps}
-    filled = [x for x, st in zip(res["steps"], steps) if splitter.fills(st)]
+    filled = [x for x in res["steps"] if x["filled"]]
     reported = [{"id": x["id"], "status": status[x["id"]], "after": x["after"],
-                 **({"files": x["files"], "filesFrom": "splitter"} if x in filled else {})} for x in res["steps"]]
+                 **({"files": x["files"], "filesFrom": "splitter"} if x["filled"] else
+                    {"files": x["files"], "filesFrom": "plan"} if x.get("notes") else {})} for x in res["steps"]]
     out: dict[str, Any] = {"ok": True, "took": item["id"], "title": item.get("title", ""), "files": {x["id"]: x["files"] for x in filled},
                            "after": {x["id"]: x["after"] for x in res["steps"] if x["after"]}, "by": res["by"],
-                           "rules": [r["id"] for r in item.get("rules") or []], "dryRun": False, "reports": []}
+                           "rules": [r["id"] for r in item.get("rules") or []], "dryRun": False, "reports": [],
+                           **({"workedOut": worked} if worked else {})}
     n = len(steps)
     told = sum(1 for x in filled if x["files"])
     waits = sum(1 for x in res["steps"] if x["after"])
@@ -238,7 +337,7 @@ def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
     groups = s.parallel_groups(item["id"])
     note = groups_note(groups, steps)
     now_steps = [{**st, **{k: x[k] for k in ("files", "after") if k in x}} for st, x in zip(steps, reported)]
-    log = splitter.explain(groups, now_steps, res)
+    log = splitter.explain(groups, now_steps, res) + knew
     out.update(groups=groups, note=note, log=log)
     try:
         r = s.report({"id": item["id"], "status": "building", "note": note, "split": {"how": res["by"], "lines": log}}, by)
@@ -296,15 +395,17 @@ def finish_step(item_id: str, step_id: str, since: str, ok: bool = True, result:
     if b is None:
         return {"ok": False, "state": "none", "note": f"{item_id or '(no id)'} is not building"}
     group = next((g for g in s.parallel_groups(b["id"]) if step_id in g), [])
-    wt = launcher.data_dir() / "worktrees" / b["id"]
+    wt = together.place(b["id"], step_id)   # its own worktree when it runs side by side, else the build's
     if not wt.is_dir():
         return {"ok": False, "id": b["id"], "state": "none", "note": f"{b['id']} has no worktree yet"}
     try:
         rep = launcher.finish_step(b, step_id, wt, since, ok=ok, result=result, siblings=[x for x in group if x != step_id])
     except (ValueError, RuntimeError) as e:
         return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
-    outside, merged = rep.pop("outside"), rep.pop("merged", [])
-    out = {"ok": True, "id": b["id"], "report": rep, "outside": outside, "merged": merged, "dryRun": dry_run}
+    outside, merged, noted, beyond = rep.pop("outside"), rep.pop("merged", []), rep.pop(launcher.NOTES_TOO, []), rep.pop("beyond", [])
+    if beyond and rep["steps"][0]["status"] == "done" and getattr(s, "keeps_clashes", False):
+        rep["steps"][0]["beyond"] = beyond   # kept by Build Studio: the next split of a similar step knows better
+    out = {"ok": True, "id": b["id"], "report": rep, "outside": outside, "merged": merged, "notes": noted, "beyond": beyond, "dryRun": dry_run}
     if not dry_run:
         try:
             s.report(rep, by)
@@ -428,8 +529,11 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline") -> dict
         return full
     if (busy := _files_busy(s, b["id"], step_id)):
         return busy
+    side = len(next((g for g in s.parallel_groups(b["id"]) if step_id in g), [])) > 1
+    if together.clashes(step_id):   # a step that is to do starts from a first try: an earlier trip's clash re-runs are not this one's
+        together.clear_step(b["id"], step_id)
     try:
-        lp = launcher.launch_plan(b, step_id)
+        lp = launcher.launch_plan(b, step_id, apart=side)   # side by side: a worktree of its own (host/together.py)
     except ValueError as e:
         # bad input (a model the policy refuses, no brief): no run starts and no try is used; the step is failed with
         # the reason, so the next pass reports the build failed (fail_blocked) and the line moves on
@@ -488,9 +592,7 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
     paused = bool(s.control().get("paused")) if builds else False
     for b in builds:
         wt = launcher.data_dir() / "worktrees" / b["id"]
-        for st in b.get("steps") or []:
-            if st.get("status") != "running":
-                continue
+        for st in _by_end(b, wt):   # in the order the runs ended: the step that finished first is brought in first
             since = launcher.started(wt, st["id"]) if wt.is_dir() else ""
             if not since:
                 # reported running, but nothing of a run is here (the pass that started it was cut off between the
@@ -500,7 +602,7 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
                     lp0 = launcher.launch_plan(b, st["id"])
                 except ValueError:
                     continue
-                if not paused and launcher.run_end(lp0["name"], 0) is None and jam.missing(wt, lp0["name"], Path(lp0["briefFile"])):
+                if not paused and launcher.run_end(lp0["name"], 0) is None and jam.missing(Path(lp0["worktree"]), lp0["name"], Path(lp0["briefFile"])):
                     note = "its run was never started (the pass that reported it was cut off); it starts again"
                     try:
                         s.report({"id": b["id"], "steps": [{"id": st["id"], "status": "todo", "result": note}]}, by)
@@ -509,12 +611,13 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
                         pass
                 continue
             lp = launcher.launch_plan(b, st["id"])
+            swt = Path(lp["worktree"])   # where its run works: its own worktree when it runs side by side, else the build's
             stage = jam.stage_of(wt, st["id"])
             name, brief = jam.run_name(lp["name"], stage), jam.brief_file(lp["briefFile"], stage)
             dropped = []
             # a marker for a run that was never started (no brief, no log, no session: a build stopped after a retry
             # and sent again) is taken back, and the stage before it is the one that is read
-            while stage != jam.STAGES[0] and launcher.run_end(name, 0) is None and jam.missing(wt, name, brief):
+            while stage != jam.STAGES[0] and launcher.run_end(name, 0) is None and jam.missing(swt, name, brief):
                 jam.drop_stage(wt, st["id"], stage)
                 dropped.append(stage)
                 stage = jam.STAGES[jam.STAGES.index(stage) - 1]
@@ -522,13 +625,13 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
             here = {"id": b["id"], "step": st["id"], "name": name, "stage": stage, "try": jam.label(stage), **({"dropped": dropped} if dropped else {})}
             launched = brief.stat().st_mtime if brief.exists() else 0
             end = launcher.run_end(name, launched)
-            if end is None and jam.missing(wt, name, brief):
+            if end is None and jam.missing(swt, name, brief):
                 # the step's own run is not there at all: read as a failed run (it takes the ladder), never waited on
                 end = {"exit": jam.MISSING_EXIT, "kind": "missing",
                        "note": "the run this step was waiting on was never started (no brief, no log and no session)"}
             if end is None:
                 on = jam.waits_on(st.get("result") or "", launched)
-                quiet = jam.quiet_s(wt, name, start=launched)
+                quiet = jam.quiet_s(swt, name, start=launched)
                 if on or paused or throttle.ACTIVE or quiet <= jam.HANG_S:  # throttled: a slowed run is never stopped
                     waiting.append({**here, "quietS": int(quiet), "why": st.get("result") or "", **({"throttled": True} if throttle.ACTIVE else {}),
                                     **({"accounts": [on["account"]], "account": on["state"], "kinds": {on["account"]: on.get("kind") or "auth"}} if on else {})})
@@ -537,7 +640,7 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
                 end = {"exit": jam.HUNG_EXIT, "kind": "hung", "stopped": jam.stop_run(name),
                        "note": f"the run wrote nothing for {int(quiet) // 60} min and was stopped"}
             code = end.get("exit")
-            dl = _login_dead(wt, jam.stage_plan(b, st["id"], stage, since), end, paused) if code and end.get("kind") not in ("hung", "missing") else None
+            dl = _login_dead(swt, jam.stage_plan(b, st["id"], stage, since), end, paused) if code and end.get("kind") not in ("hung", "missing") else None
             if dl:  # a dead login is not a crash: no try is counted, the same stage runs again or waits for an account
                 acc = {"accounts": dl["accounts"], "kinds": dl.get("kinds") or {}, "account": dl.get("kind") or dl["state"]}
                 if dl["state"] == "again":
@@ -563,6 +666,14 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
                 r = finish_step(b["id"], st["id"], since, ok=code == 0, result="" if code == 0 else end.get("note") or f"the run ended with exit {code} ({end.get('kind') or 'crash'})", dry_run=True, by=by)
                 rep = r.get("report") or {"id": b["id"], "steps": [{"id": st["id"], "status": "failed", "result": r.get("note") or "the step could not be read"}]}
                 sr = rep["steps"][0]
+                if sr["status"] == "done" and swt != wt:
+                    # a step that ran side by side: its work is brought into the build's branch, and what it really
+                    # changed is compared with what is there (host/together.py). A real conflict keeps the step that
+                    # finished first and runs this one again on top of it; nothing is overwritten, nothing dropped
+                    got = _bring_in(s, b, st, since, end, here, rep, paused, by)
+                    if got:
+                        (retried if got[0] == "retried" else finished if got[0] == "finished" else waiting).append(got[1])
+                        continue
                 nxt = jam.next_stage(stage)
                 if sr["status"] == "done" or nxt is None:
                     sr["result"] = ((f"{jam.label(stage)}: " if sr["status"] == "done" or stage == "t1" else
@@ -572,6 +683,8 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
                         s.report(rep, by)
                     except Exception as e:  # noqa: BLE001 — a refused report is answered, not raised
                         out.update(ok=False, refused=_refusal(e))
+                    if out["ok"] and sr["status"] == "done" and swt != wt:
+                        together.drop(b["id"], st["id"])   # its work is in the build's branch: its own worktree goes
                     finished.append(out)
                     continue
                 why = sr["result"]
@@ -596,6 +709,77 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
     return {"ok": True, "finished": finished, "retried": retried, "waiting": waiting, "requeued": requeued,
             "note": f"{len(finished)} finished, {len(retried)} re-run, {len(waiting)} still running" + (f", {len(requeued)} put back to start again" if requeued else "")
             if finished or retried or waiting or requeued else "no launched step is running"}
+
+
+def _by_end(b: dict[str, Any], wt: Path) -> list[dict[str, Any]]:
+    """A build's running steps in the order their runs ended (the first to finish is brought in first, and is the one
+    kept in a clash); the ones still going come after them, in the plan's order."""
+    def key(st: dict[str, Any]) -> tuple[int, float]:
+        try:
+            lp = launcher.launch_plan(b, st["id"])
+            stage = jam.stage_of(wt, st["id"]) if wt.is_dir() else jam.STAGES[0]
+            bf = jam.brief_file(lp["briefFile"], stage)
+            end = launcher.run_end(jam.run_name(lp["name"], stage), bf.stat().st_mtime if bf.exists() else 0)
+        except (ValueError, OSError):
+            return (2, 0.0)
+        return (0, launcher._at(end.get("at"))) if end else (1, 0.0)
+    return sorted([st for st in b.get("steps") or [] if st.get("status") == "running"], key=key)
+
+
+def _bring_in(s: Any, b: dict[str, Any], st: dict[str, Any], since: str, end: dict[str, Any], here: dict[str, Any],
+              rep: dict[str, Any], paused: bool, by: str) -> tuple[str, dict[str, Any]] | None:
+    """Bring a finished side-by-side step into the build's branch (together.bring). None = it is in: `rep` (its done
+    report) says what merged and is reported by the caller. Else where its entry goes and the entry: `retried` (a real
+    conflict: the step that finished first is kept, this one runs again on top of it, counted apart from its tries),
+    `finished` (it clashed past the cap: failed, with the reason) or `waiting` (held: git trouble, paused, a launch
+    that failed; the next pass does it again)."""
+    sid, sr = st["id"], rep["steps"][0]
+    try:
+        c = together.bring(b, sid)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return "waiting", {**here, "held": f"its work could not be brought into the build yet, trying again on the next pass: {str(e)[:200]}", "why": sr["result"]}
+    n = together.clashes(sid)
+    if c["state"] == "in":
+        if c.get("both"):
+            sr["result"] += f" (merged cleanly with another step's changes to {', '.join(c['both'][:3])}{' …' if len(c['both']) > 3 else ''}; the quick checks pass)"
+        if c.get("settled"):
+            sr["result"] += f" (status and notes files settled: {', '.join(c['settled'][:3])})"
+        if n:   # it ran again after a clash: the log says what the re-run cost
+            took = together.took_s(b["id"], sid, end)
+            note = together.in_note(b, sid, n, took)
+            sr["result"] += f" ({n} re-run{'' if n == 1 else 's'} after a clash, not counted as a try)"
+            rep["note"] = note[:400]
+            if getattr(s, "keeps_clashes", False):   # a Build Studio that keeps the clash log
+                rep["clash"] = {"step": sid, "state": "in", "again": n, "tookS": int(took), "text": note[:1000]}
+        return None
+    with_ = ", ".join(c.get("with") or []) or "work already in the build"
+    if paused:
+        return "waiting", {**here, "held": "paused", "why": f"it clashes with {with_} in {', '.join(c['files'][:3])}; it runs again once the pipeline is resumed"}
+    cost = together.took_s(b["id"], sid, end)
+    try:
+        run = together.again(b, sid, c, since)
+    except (RuntimeError, OSError, ValueError) as e:
+        if not getattr(e, "limit", False):
+            return "waiting", {**here, "held": f"the re-run after a clash could not start, trying again on the next pass: {str(e)[:200]}", "why": sr["result"]}
+        note = (f"failed: {e} (the last one with {with_} in {', '.join(c['files'][:5])}). Nothing was overwritten: the build's branch holds the other "
+                f"steps' work untouched, and this step's last work is kept at commit {c['kept'][:10]}")
+        out = {**here, "status": "failed", "ok": True, "clash": n, "files": c["files"], "note": note}
+        try:
+            s.report({"id": b["id"], "note": note[:400], "steps": [{"id": sid, "status": "failed", "result": note[:500]}],
+                      **({"clash": {"step": sid, "state": "failed", "again": n, "files": c["files"], "with": c.get("with") or [], "text": note[:1000]}} if getattr(s, "keeps_clashes", False) else {})}, by)
+        except Exception as e2:  # noqa: BLE001
+            out.update(ok=False, refused=_refusal(e2))
+        return "finished", out
+    note = together.clash_note(b, sid, c, run["n"], cost)
+    out = {**here, "clash": run["n"], "files": c["files"], "with": c.get("with") or [], "kept": c["kept"], "name": run["name"],
+           "try": f"re-run {run['n']} after a clash", "why": note, "note": note, "costS": int(cost)}
+    try:
+        s.report({"id": b["id"], "note": note[:400], "steps": [{"id": sid, "status": "running", "result": note[:500]}],
+                  **({"clash": {"step": sid, "state": "again", "again": run["n"], "kind": c["kind"], "files": c["files"], "with": c.get("with") or [],
+                                "kept": c["kept"], "costS": int(cost), "text": note[:1000]}} if getattr(s, "keeps_clashes", False) else {})}, by)
+    except Exception as e:  # noqa: BLE001
+        out.update(refused=_refusal(e))
+    return "retried", out
 
 
 def fail_blocked(item_id: str, by: str = "pipeline") -> dict[str, Any]:
@@ -700,11 +884,17 @@ def open_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> d
         return {"ok": True, "id": b["id"], "state": "plan", "branch": f"claude/pv1-{b['id']}", "dryRun": True,
                 "note": f"would commit, push claude/pv1-{b['id']}, open one PR against main and dispatch CI once"}
     try:
+        # the steps are brought together: each step's notes go into the shared status and notes files once, in step
+        # order, before the PR's commit takes the worktree (notes.fold; a pass that runs it again finds nothing to add)
+        folded = notes.fold(wt, b)
         pr = prci.open_pr(b, wt, launcher.data_dir() / "briefs" / f"{b['id']}-pr.md")
     except ValueError as e:
         return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
         return {"ok": False, "id": b["id"], "state": "failed", **_gh(e), "note": str(e)[:300]}
+    pr["notes"] = folded
+    if folded["added"] or folded["kept"]:
+        pr["note"] = f"{pr['note']}; {folded['note']}"
     rep = {"id": b["id"], "status": "testing", "branch": pr["branch"], "note": pr["note"],
            "pr": {"number": pr["number"], "url": pr["url"], "base": prci.BASE}, "ci": {"state": "pending"}}
     out = {"ok": True, "id": b["id"], "state": "opened", **pr}
@@ -984,6 +1174,9 @@ def merge_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline") ->
     return out
 
 
+GATE_CONFLICT_RE = re.compile(r"main cannot be pulled into the branch", re.I)   # the sandbox gate's words for a conflict with main
+
+
 def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
     """Land a built build: report built -> landing, merge its PR into main (prci.land: gh pr merge --merge
     --match-head-commit at the head whose CI went green, never admin), report landing -> landed with the merge commit,
@@ -991,7 +1184,11 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
     conflicts with main (main moved while the build ran: prci.Conflict) reports landing -> fix-pr with ci.state
     `conflict`: the next fix run merges main into the build and resolves it (fixer.merge_main), its fix PR is merged into
     the build's branch like any fix, CI runs again and the build lands once green. Any other refusal (the PR moved, a
-    check) reports landing -> built with why, and the build holds the line until Brett looks. Refused while paused, and in the test lane for a test build that was not sent with land: true (a test
+    check) reports landing -> built with why, and the build holds the line until Brett looks. Nothing merges before
+    Brett approved that exact commit in the sandbox (the sandbox gate, deploy/sandbox-gate.mjs; prci.gate reads his
+    answer): no answer yet, waiting its turn, or a gate that cannot be read = state `approval` (parked: not stuck, not
+    failed, nothing merged); approved = the gate merges that commit and the next pass finds it merged and reports it
+    landed (GATE_MERGE=off: this piece merges the approved commit); denied = failed with his note. Refused while paused, and in the test lane for a test build that was not sent with land: true (a test
     build never lands on main unless the drill says so: built is its end). dry_run: say what would happen."""
     s = studio()
     b = _in(s, "landing", item_id) or _in(s, "built", item_id)
@@ -1007,7 +1204,7 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
     if not isinstance(pr.get("number"), int):
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"{b['id']} has no PR to land"}
     if dry_run:
-        return {"ok": True, "id": b["id"], "state": "plan", "dryRun": True, "note": f"would merge PR #{pr['number']} into main and clean up"}
+        return {"ok": True, "id": b["id"], "state": "plan", "dryRun": True, "note": f"would merge PR #{pr['number']} into main once Brett has approved its commit in the sandbox, and clean up"}
     if (nh := _no_hands(b["id"])):
         return nh
     wt = launcher.data_dir() / "worktrees" / b["id"]
@@ -1017,25 +1214,54 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
         head = ""
     cwd = wt if wt.is_dir() else launcher.root()
     # the sandbox gate (deploy/sandbox-gate.mjs): nothing merges until Brett approved that exact commit in the sandbox.
-    # A build that waits for his answer is parked, never stuck; the gate merges the commit he approved, and this
-    # piece then finds the PR merged and reports it landed. One he denied holds the line with his note.
+    # A build that waits (for his answer, for its turn, for the gate to be read or switched on) is parked, never stuck
+    # and never failed, and holds no other build up; the gate merges the commit he approved, and this piece then finds
+    # the PR merged and reports it landed. One he denied holds the line with his note. There is no way round: a PR
+    # whose head commit carries no approval is never merged here, whatever CI says and whatever this host runs.
+    n = pr["number"]
     try:
-        gate = prci.gate(pr["number"], cwd)
+        gate = prci.gate(n, cwd)
     except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
-        return {"ok": False, "id": b["id"], "state": "failed", **_gh(e), "note": f"could not read PR #{pr['number']}: {str(e)[:300]}"}
-    if gate["state"] in ("pending", "approved") and not (gate["state"] == "approved" and prci.merges_itself()):
-        note = (f"PR #{pr['number']} waits for Brett's answer in the sandbox (commit {gate['sha'][:8]}); nothing merges until he approves it"
-                if gate["state"] == "pending" else
-                f"Brett approved commit {gate['sha'][:8]} of PR #{pr['number']} in the sandbox; the sandbox gate merges it once CI is green")
-        return {"ok": True, "id": b["id"], "state": "approval", "gate": gate["state"], "sha": gate["sha"], "note": note}
-    if gate["state"] == "none" and prci.gate_installed():   # not shown yet: the gate takes one build at a time
-        return {"ok": True, "id": b["id"], "state": "approval", "gate": "queued", "sha": gate["sha"],
-                "note": f"PR #{pr['number']} waits its turn at the sandbox gate (it shows one build at a time); nothing merges until Brett approves its commit"}
+        return {"ok": True, "id": b["id"], "state": "approval", "gate": "unread", "sha": "", **_gh(e),
+                "note": f"the sandbox gate could not be read for PR #{n} ({str(e)[:200]}); nothing merges until it can be read, and it is read again every pass"}
+    if gate["state"] == "pending":
+        return {"ok": True, "id": b["id"], "state": "approval", "gate": "pending", "sha": gate["sha"],
+                "note": f"PR #{n} waits for Brett's answer in the sandbox (commit {gate['sha'][:8]}); nothing merges until he approves it"}
+    if gate["state"] == "none":   # no answer on this commit: not shown yet (the gate takes one build at a time), or no gate here
+        note = (f"PR #{n} waits its turn at the sandbox gate (it shows one build at a time); nothing merges until Brett approves its commit"
+                if prci.gate_installed() else
+                f"PR #{n} has no answer from the sandbox gate, and the gate is not switched on on this host (deploy/sandbox-gate.mjs --install); nothing merges without Brett's approval of its commit")
+        return {"ok": True, "id": b["id"], "state": "approval", "gate": "queued" if prci.gate_installed() else "off", "sha": gate["sha"], "note": note}
+    if gate["state"] == "failed" and GATE_CONFLICT_RE.search(gate.get("note") or ""):
+        # the gate could not pull main into the branch (a conflict) and never tries that commit again: the fix run
+        # merges main in and resolves it, and the build's new head is a new commit, which goes back to the sandbox
+        note = f"PR #{n} could not be put in the sandbox ({gate['note'][:160]}); a fix run merges {prci.BASE} in and resolves the conflict, and the new commit is asked again"
+        try:
+            s.report({"id": b["id"], "status": "fix-pr", "note": note, "ci": {"state": fixer.CONFLICT, "url": ""}}, by)
+        except Exception as e2:  # noqa: BLE001
+            return {"ok": False, "id": b["id"], "state": "failed", "gate": "failed", "sha": gate["sha"], "note": f"{note}; the move to fix-pr was refused: {_refusal(e2)}"[:400]}
+        return {"ok": True, "id": b["id"], "state": "conflict", "reported": "fix-pr", "gate": "failed", "sha": gate["sha"], "note": note}
     if gate["state"] in ("denied", "failed"):
-        note = (f"Brett denied PR #{pr['number']} in the sandbox" if gate["state"] == "denied" else f"PR #{pr['number']} could not be put in the sandbox") + (f": {gate['note']}" if gate.get("note") else "")
+        note = (f"Brett denied PR #{n} in the sandbox" if gate["state"] == "denied" else f"PR #{n} could not be put in the sandbox") + (f": {gate['note']}" if gate.get("note") else "")
         return {"ok": False, "id": b["id"], "state": "failed", "gate": gate["state"], "sha": gate["sha"], "note": note[:400]}
-    if gate["state"] == "approved":   # the gate leaves the merge to others (GATE_MERGE=off): the commit he approved is the one merged
+    if gate["state"] == "approved":
+        if not prci.merges_itself():
+            return {"ok": True, "id": b["id"], "state": "approval", "gate": "approved", "sha": gate["sha"],
+                    "note": f"Brett approved commit {gate['sha'][:8]} of PR #{n} in the sandbox; the sandbox gate merges it once CI is green"}
+        # the gate leaves the merge to others (GATE_MERGE=off): the commit he approved is the one merged, and only
+        # once CI is green on that very commit (the gate may have pulled main into the branch since the build's CI ran)
+        if gate["sha"] != head:
+            try:
+                ci = prci.ci_state(f"claude/pv1-{b['id']}", gate["sha"], cwd)
+            except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+                ci = {"state": "unread", "note": str(e)[:200]}
+            if ci.get("state") != "green":
+                return {"ok": True, "id": b["id"], "state": "approval", "gate": "approved", "sha": gate["sha"],
+                        "note": f"Brett approved commit {gate['sha'][:8]} of PR #{n} in the sandbox; it merges once CI is green on that commit ({ci.get('note') or ci.get('state')})"[:400]}
         head = gate["sha"]
+    elif gate["state"] != "merged":   # a state this piece does not know is never a yes
+        return {"ok": True, "id": b["id"], "state": "approval", "gate": "unread", "sha": gate.get("sha") or "",
+                "note": f"the sandbox gate answered something this pipeline does not know for PR #{n} ({str(gate['state'])[:40]}); nothing merges"}
     if b["status"] == "built":
         try:
             s.report({"id": b["id"], "status": "landing", "note": f"merging PR #{pr['number']} into main"}, by)
@@ -1064,7 +1290,7 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
     except Exception as e:  # noqa: BLE001 — refused report: the merge happened, the answer says so
         out.update(ok=False, refused=_refusal(e))
     try:
-        out["removed"] = launcher.cleanup(b["id"]) + prci.delete_branches(b, launcher.root()) + jam.clear_build(b)
+        out["removed"] = launcher.cleanup(b["id"]) + prci.delete_branches(b, launcher.root()) + jam.clear_build(b) + together.clear_build(b)
     except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as e:
         out["removed"] = [f"clean-up failed: {str(e)[:200]}"]
     return out
@@ -1144,8 +1370,8 @@ def run_names(b: dict[str, Any]) -> list[str]:
     bid = b["id"]
     names = []
     for st in b.get("steps") or []:
-        base = f"pv1-{bid}-{st.get('id')}"[:launcher.NAME_MAX]
-        names += [jam.run_name(base, stage) for stage in jam.STAGES]
+        for base in together.names(bid, str(st.get("id"))):   # its first run and its runs after a clash
+            names += [jam.run_name(base, stage) for stage in jam.STAGES]
     names += [f"pv1-{bid}-{fixer.fix_step(n)}"[:launcher.NAME_MAX] for n in range(1, FIX_NAMES + 1)]
     return names
 
@@ -1190,9 +1416,10 @@ def stop(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
         removed += launcher.cleanup(b["id"]) + launcher.remove_briefs(b["id"])
         # the retry markers and start commits are refs of the shared repo: removing the worktree leaves them, and a
         # step sent again would be read as still on its old try (the jam of Dec 25 2026)
-        removed += jam.clear_build(b)
+        removed += jam.clear_build(b) + together.clear_build(b)
         left = launcher.leftovers(b["id"]) + [f"session {x}" for x in jam.stop_runs(names)]
         left += [f"marker {x}" for st in b.get("steps") or [] for x in jam.markers(str(st.get("id") or ""), start=True)]
+        left += [f"marker {x}" for x in together.markers(b)]
         left += [f"branch {x} on origin" for x in prci.remote_branches(b, r)]
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
         return {"ok": False, "id": b["id"], "state": "failed", **_gh(e), "stoppedRuns": stopped, "closed": closed, "removed": removed,

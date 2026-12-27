@@ -1,0 +1,27 @@
+Skins: the whole desktop changes, a Skin Manager and fifteen new skins (p-ccf05508): 4 steps in 4 rounds, one at a time
+  round 1: step 1
+  round 2: step 2
+  round 3: step 3
+  round 4: step 4
+  step 1 (round 1): A skin changes the whole desktop and every app on it: icons, title bars, window buttons, d
+      files (8): framework/, apps/devconsole/, apps/console-droid/, .github/, _claude/, changes/, sessions/, tracker.json
+      Starts at once
+  step 2 (round 2): The Skin Manager, a desktop plugin: see every skin, try it on, use it
+      files (7): framework/, apps/devconsole/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 3 (round 3): Fifteen new skins: ten professional, five funny, every one driven by tokens
+      files (7): framework/, apps/devconsole/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 4 (round 4): Prove the skins on a phone and a computer, and leave nothing half done
+      files (9): framework/, apps/devconsole/, apps/console-droid/, deploy/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+
+Split log:
+round 1: step 1
+round 2: step 2
+round 3: step 3
+round 4: step 4
+step 1 (round 1): framework/, apps/devconsole/, apps/console-droid/, .github/ +4 [the plan's list]; starts at once
+step 2 (round 2): framework/, apps/devconsole/, .github/, _claude/ +3 [the plan's list]; waits for step 1's work; after step 1: both change .github/, _claude/ …
+step 3 (round 3): framework/, apps/devconsole/, .github/, _claude/ +3 [the plan's list]; waits for step 2's work; after step 2: both change .github/, _claude/ …
+step 4 (round 4): framework/, apps/devconsole/, apps/console-droid/, deploy/ +5 [the plan's list]; waits for step 3's work; after step 3: both change .github/, _claude/ …

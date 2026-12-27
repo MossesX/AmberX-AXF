@@ -146,6 +146,8 @@ class ShellStudio:
 
     contract = "build-pipeline@1"
 
+    keeps_clashes = True   # this Build Studio keeps a report's `clash` and a step's `beyond` (PIPELINE.md §8)
+
     def __init__(self, door: Door, rules: list[dict[str, Any]] | None = None, adapter: str = "pipeline", label: str = "Pipeline"):
         self.door, self.adapter, self.label = door, adapter, label
         self.rules = slim(rules)
@@ -193,6 +195,10 @@ class ShellStudio:
 
     def next(self, limit: int = 1, lane: str = "live") -> list[dict[str, Any]]:
         return list(self._run("pipeline.next", self._rules({"limit": int(limit), "lane": lane})).get("builds") or [])
+
+    def queued(self, lane: str = "live") -> list[dict[str, Any]]:
+        """Every queued build of the lane with its steps (their real files are worked out before one is taken)."""
+        return list(self._run("pipeline.next", {"limit": 1, "lane": lane, "queued": True}).get("queued") or [])
 
     def running(self, lane: str = "live") -> list[dict[str, Any]]:
         return list(self._run("pipeline.running", self._rules({"lane": lane})).get("builds") or [])

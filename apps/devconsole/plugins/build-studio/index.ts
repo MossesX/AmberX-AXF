@@ -27,6 +27,7 @@ import * as A from './apps';
 import { CONTRACT } from './contract';
 import * as D from './driver';
 import * as F from './fixes';
+import * as FC from './forecast';
 import * as I from './importer';
 import * as M from './model';
 import { defaultOrder, queuedAt, shortStamp } from './orchorder';
@@ -751,8 +752,16 @@ const pipelineNext: PluginRun = async (args, ctx) => {
   const limit = Math.max(1, Math.min(Math.trunc(Number(args.limit)) || 1, 20));
   const rules = rulesOf(args);
   if (!D.drives(doc)) return { lane, builds: [], control: brakeView(doc, lane), driver: D.stamp(doc), said: `Nothing may start here. ${D.OFF_SAID}` };
-  const builds = M.take(doc, lane, limit).map((it) => P.forPipeline(it, rulesFor(rules, it)));
-  return { lane, builds, control: brakeView(doc, lane), driver: D.stamp(doc), said: builds.length ? `Next: ${builds.map((b) => b.title).join('; ')}.` : 'Nothing may start now.' };
+  // every step handed out carries what steps like it changed beyond their forecast before (`forecast`, forecast.ts;
+  // PIPELINE.md §8): the splitter adds those files to its own forecast, so the next split of a similar step knows better
+  const known = (it: M.Item, out: M.Item): M.Item => {
+    const got = FC.learned(doc, it);
+    return Object.keys(got).length ? { ...out, steps: (out.steps as Rec[]).map((st) => (got[st.id] ? { ...st, forecast: got[st.id] } : st)) } : out;
+  };
+  const builds = M.take(doc, lane, limit).map((it) => known(it, P.forPipeline(it, rulesFor(rules, it))));
+  // queued: every queued build of the lane with its steps, so the pipeline works out their real files before one is taken
+  const queued = args.queued ? M.queue(doc, lane).slice(0, 20).map((it) => known(it, P.forPipeline(it, []))) : undefined;
+  return { lane, builds, ...(queued ? { queued } : {}), control: brakeView(doc, lane), driver: D.stamp(doc), said: builds.length ? `Next: ${builds.map((b) => b.title).join('; ')}.` : 'Nothing may start now.' };
 };
 
 const pipelineRunning: PluginRun = async (args, ctx) => {
@@ -761,7 +770,8 @@ const pipelineRunning: PluginRun = async (args, ctx) => {
   const rules = rulesOf(args);
   // nothing is handed to a pipeline while the old Build Studio drives: its builds are its own pipeline's to move
   if (!D.drives(doc)) return { lane, builds: [], control: brakeView(doc, lane), kills: [], driver: D.stamp(doc), said: `Nothing is handed to a pipeline here. ${D.OFF_SAID}` };
-  const builds = M.inLane(doc, lane).filter((it) => M.IN_PIPELINE.has(it.status)).map((it): Rec => ({ ...P.forPipeline(it, rulesFor(rules, it)), groups: M.parallelGroups(it.steps) }));
+  // a test build that is over (built, unless it was sent to land) is no longer the pipeline's to move: listing it made the driver try to land it every pass and call the test lane stuck
+  const builds = M.activeIn(doc, lane).map((it): Rec => ({ ...P.forPipeline(it, rulesFor(rules, it)), groups: M.parallelGroups(it.steps) }));
   return { lane, builds, control: brakeView(doc, lane), kills: M.kills(doc), driver: D.stamp(doc), said: builds.length ? `In the pipeline: ${builds.map((b) => `${b.title} (${label(b.status).toLowerCase()})`).join('; ')}.` : 'Nothing is in the pipeline.' };
 };
 
@@ -798,8 +808,17 @@ const pipelineReport: PluginRun = async (args, ctx) => {
   if (!str(report.id)) throw refuse('a report names its build: { id, status?, steps?, pr?, ci?, fixPr?, merged?, note? }');
   const out = await change(ctx, (doc) => {
     D.mustBeNow(doc, report.epoch ?? args.epoch);
-    const was = M.find(doc, report.id).status;
+    const before = M.find(doc, report.id);
+    const was = before.status;
+    const listed: Record<string, string[]> = Object.fromEntries((before.steps as Rec[]).map((st) => [st.id, [...(st.files ?? [])]]));
     const it = M.pipelineReport(doc, report, str(args.by, 120) || 'pipeline');
+    // what a step changed beyond the splitter's forecast is kept, so the next split of a similar step knows better
+    for (const sr of (Array.isArray(report.steps) ? report.steps : []) as Rec[]) {
+      const st = (it.steps as Rec[]).find((x) => x.id === sr?.id);
+      if (st && sr.status === 'done' && Array.isArray(sr.beyond) && sr.beyond.length) {
+        FC.addMiss(doc, { title: st.title, app: it.app, listed: (listed[st.id] ?? []).filter((f) => !sr.beyond.includes(f)), beyond: sr.beyond, build: it.id, step: st.id });
+      }
+    }
     return { build: full(it), was };
   }, 'pipeline');
   if (out.was !== out.build.status) ctx.emit('build.status', { id: out.build.id, title: out.build.title, from: out.was, to: out.build.status });

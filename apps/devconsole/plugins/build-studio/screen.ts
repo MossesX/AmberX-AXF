@@ -345,12 +345,14 @@ export function createScreen(deps: ScreenDeps) {
     const editable = M.EDITABLE.has(it.status);
     const steps: Rec[] = it.steps;
     const total = steps.length;
+    const waits = M.waitLines(steps as M.Step[]);
     const rows = steps.map((st, i) => {
       const run = M.stepModel(it, st);
       const open = d.live.steps.has(st.id);
       const status = (st.status as string) || 'todo';
       const running = status === 'running';
-      const bits = [M.modelLabel(run.model), (st.files ?? []).length ? `${st.files.length} file${s(st.files.length)}` : '', running ? `running ${span(M.ranFor(st, d.at))}` : '', firstLine(st.result, 90)].filter(Boolean).join(' · ');
+      const wait = waits.get(st.id) ?? '';
+      const bits = [wait, M.modelLabel(run.model), (st.files ?? []).length ? `${st.files.length} file${s(st.files.length)}` : '', running ? `running ${span(M.ranFor(st, d.at))}` : '', firstLine(st.result, 90)].filter(Boolean).join(' · ');
       const menu: Rec[] = [act('open', open ? 'Close' : 'Open', 'step.show', { id: it.id, step: st.id })];
       if (editable) {
         menu.push(mut(d, act('done', st.done ? 'Mark not done' : 'Mark done', 'step.done', { id: it.id, step: st.id, done: !st.done })));
@@ -382,6 +384,7 @@ export function createScreen(deps: ScreenDeps) {
           detail.push({ kind: 'facts', items: [
             { label: 'Status', value: '', chip: stepChip(st) },
             { label: 'Model', value: `${M.modelLabel(run.model)}: ${run.why}` },
+            ...(wait ? [{ label: 'Waiting', value: wait }] : []),
             ...(running ? [{ label: 'Running for', value: `${span(M.ranFor(st, d.at))}${st.overtime ? `, past the ${M.stepCap(d.doc).minutes} minute cap` : ''}` }] : []),
             ...(st.kill ? [{ label: 'Asked to stop', value: `${st.kill.reason === 'loop' ? 'Stuck in a loop' : `by ${st.kill.by || 'someone'}`}${st.kill.at ? `, ${shortStamp(st.kill.at)}` : ''}` }] : []),
             ...(st.stuck ? [{ label: 'Stuck', value: str(st.stuck.what, 300) }] : []),
@@ -1150,7 +1153,7 @@ export function createScreen(deps: ScreenDeps) {
     const was = live.item === it.id && live.steps.has(st.id);
     if (live.item !== it.id) { live.item = it.id; live.steps.clear(); live.section = M.EDITABLE.has(it.status) ? 'plans' : M.laneOf(it) === 'test' ? 'test-lane' : 'builds'; }
     if (was && args.on !== true && args.words === undefined) live.steps.delete(st.id); else live.steps.add(st.id);
-    return { plan: it.id, step: st.id, open: live.steps.has(st.id), said: `Step ${i + 1} of ${it.title}: ${st.title}. It is ${(STEP_LABEL[st.status || 'todo'] ?? st.status).toLowerCase()}.${st.text ? ` ${cut(String(st.text), 300)}` : ''}` };
+    return { plan: it.id, step: st.id, open: live.steps.has(st.id), said: `Step ${i + 1} of ${it.title}: ${st.title}. It is ${(STEP_LABEL[st.status || 'todo'] ?? st.status).toLowerCase()}.${M.waitLines(it.steps as M.Step[]).get(st.id) ? ` ${M.waitLines(it.steps as M.Step[]).get(st.id)}.` : ''}${st.text ? ` ${cut(String(st.text), 300)}` : ''}` };
   };
 
   const stepsExpand: PluginRun = async (args, ctx) => {

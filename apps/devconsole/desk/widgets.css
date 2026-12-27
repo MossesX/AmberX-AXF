@@ -1,0 +1,109 @@
+/* ------------------------------------------------------------------ widgets on the desktop (desktop-widgets@1) */
+
+/* The widgets' layer: over the wallpaper and the icons' room, under every window, ending where the dock begins. It
+   takes no press itself, so nothing under it is blocked, and it dims nothing. Its grid is made from the look's tokens:
+   one cell and one gap; the page counts how many fit and the framework's layout says which cells a widget has
+   (--amberx-wcol / wrow / ww / wh are cells, never lengths). Layout only: every colour, size and radius is the look's. */
+.amberx-desk > .fx-shell { position: relative; }
+.amberx-widgets {
+  --amberx-wcell: calc(var(--fx-size-button-height) * 3);
+  --amberx-wgap: var(--fx-dens-gap-3xl);
+  --amberx-wcols: 1;
+  --amberx-wrows: 1;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.amberx-widgets[hidden] { display: none; }
+.amberx-widgets__probe { position: absolute; visibility: hidden; inline-size: var(--amberx-wcell); block-size: var(--amberx-wgap); }
+.amberx-widget {
+  position: absolute;
+  left: calc(var(--amberx-wgap) + (100% - var(--amberx-wgap)) / var(--amberx-wcols) * var(--amberx-wcol));
+  top: calc(var(--amberx-wgap) + (100% - var(--amberx-wgap)) / var(--amberx-wrows) * var(--amberx-wrow));
+  width: calc((100% - var(--amberx-wgap)) / var(--amberx-wcols) * var(--amberx-ww) - var(--amberx-wgap));
+  height: calc((100% - var(--amberx-wgap)) / var(--amberx-wrows) * var(--amberx-wh) - var(--amberx-wgap));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--fx-dens-gap-md);
+  min-width: 0;
+  padding: var(--fx-dens-gap-3xl) var(--fx-dens-gap-4xl);
+  overflow: hidden;
+  pointer-events: auto;
+  color: var(--fx-text);
+  border: var(--fx-border-w) solid var(--fx-border);
+  border-radius: var(--fx-radius-lg);
+  background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent);
+  backdrop-filter: blur(var(--fx-blur)) saturate(1.4);
+  -webkit-backdrop-filter: blur(var(--fx-blur)) saturate(1.4);
+  box-shadow: var(--fx-shadow-md);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition: left var(--fx-motion) ease, top var(--fx-motion) ease, box-shadow var(--fx-motion) ease;
+}
+.amberx-widget:focus-visible { outline: calc(var(--fx-border-w) * 2) solid var(--fx-accent); outline-offset: var(--fx-border-w); }
+.amberx-widget.is-dragging { z-index: 2; cursor: grabbing; box-shadow: var(--fx-shadow-lg); border-color: var(--fx-accent); }
+.amberx-widget[data-amberx-wstate='problem'] { border-color: var(--fx-warning); }
+.amberx-widget__head { flex: none; display: flex; align-items: center; gap: var(--fx-dens-gap-md); min-width: 0; }
+.amberx-widget__icon {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  inline-size: var(--fx-size-icon-button-size); block-size: var(--fx-size-icon-button-size); border-radius: var(--fx-radius-md);
+  color: var(--fx-accent); background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 100%), transparent);
+}
+.amberx-widget__icon > .fx-icon { width: 60%; height: 60%; }
+.amberx-widget__name { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--fx-type-root-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amberx-widget__more { flex: none; }
+.amberx-widget__body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-md); overflow: hidden; }
+.amberx-widget__body > * { flex: none; margin: 0; }
+.amberx-widget__text, .amberx-widget__problem { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.amberx-widget__number { display: flex; align-items: baseline; gap: var(--fx-dens-gap-md); min-width: 0; }
+.amberx-widget__value { font-size: var(--fx-type-scale-2xl); font-weight: var(--fx-type-weights-strong); line-height: 1; }
+.amberx-widget__rows { display: grid; gap: var(--fx-dens-gap-sm); margin: 0; padding: 0; list-style: none; }
+.amberx-widget[data-amberx-wtight] :is(.amberx-widget__text, .amberx-widget__problem) { -webkit-line-clamp: 1; }
+.amberx-widget__row, .amberx-widget__rowpress[data-fx-row] { display: flex; align-items: center; gap: var(--fx-dens-gap-md); min-width: 0; inline-size: 100%; text-align: start; }
+.amberx-widget__rowpress[data-fx-row] { cursor: pointer; border-radius: var(--fx-radius-sm); }
+.amberx-widget__rowpress[data-fx-row]:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-hover) * 100%), transparent); }
+.amberx-widget__rowicon { flex: none; display: inline-flex; inline-size: var(--fx-type-root-md); block-size: var(--fx-type-root-md); color: var(--fx-muted); }
+.amberx-widget__rowicon > .fx-icon { width: 100%; height: 100%; }
+.amberx-widget__rowlabel { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amberx-widget__rowvalue, .amberx-widget__rowbtn { flex: none; white-space: nowrap; }
+.amberx-widget__state { display: flex; min-width: 0; }
+.amberx-widget__rest { font-size: var(--fx-type-root-xs); }
+.amberx-widget__buttons { flex: none; gap: var(--fx-dens-gap-md); overflow: hidden; }
+/* a card (what a read answers: pages, an X, snug; the tips are the first): which page it is on sits beside its name,
+   its X in its corner, the one before and the next at the start of its bottom line. Layout only. */
+.amberx-widget__count { flex: none; margin-inline-start: var(--fx-dens-gap-xl); font-size: var(--fx-type-root-xs); white-space: nowrap; }
+.amberx-widget__close, .amberx-widget__turn { flex: none; }
+.amberx-widget__close > .fx-icon { inline-size: var(--fx-type-root-md); block-size: var(--fx-type-root-md); }
+.amberx-widget__turn > .fx-text { font-size: var(--fx-type-scale-xl); line-height: 1; }
+/* a snug one ends where what it shows ends (never past its cells), and its words are whole: nothing of them is cut */
+.amberx-widget[data-amberx-wsnug] { height: auto; max-height: calc((100% - var(--amberx-wgap)) / var(--amberx-wrows) * var(--amberx-wh) - var(--amberx-wgap)); }
+.amberx-widget[data-amberx-wsnug]:not([data-amberx-wtight]) .amberx-widget__text { display: block; }
+.amberx-widget[data-amberx-wsnug] .amberx-widget__name { flex: 0 1 auto; }
+.amberx-widget[data-amberx-wsnug] .amberx-widget__count { margin-inline-end: auto; }
+/* a snug one that is wide is two lines at most: its presses share the top line with its name, its words go under */
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto auto; align-items: center; column-gap: var(--fx-dens-gap-md); }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) > .amberx-widget__head { display: contents; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) > .amberx-widget__buttons { grid-row: 1; grid-column: 4; flex-wrap: nowrap; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) .amberx-widget__icon { grid-row: 1; grid-column: 1; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) .amberx-widget__name { grid-row: 1; grid-column: 2; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) .amberx-widget__count { grid-row: 1; grid-column: 3; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) .amberx-widget__more { grid-row: 1; grid-column: 5; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) .amberx-widget__close { grid-row: 1; grid-column: 6; }
+.amberx-widget[data-amberx-wsnug]:is([data-amberx-wsize='wide'], [data-amberx-wsize='large']) > .amberx-widget__body { grid-row: 2; grid-column: 1 / -1; }
+/* what a card says is for a screen reader only: out of sight, never in the way */
+.amberx-widgets__say { position: absolute; inline-size: var(--fx-border-w); block-size: var(--fx-border-w); margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* the smallest size is a glance: its name's icon steps aside for the words */
+.amberx-widget[data-amberx-wsize='small'] .amberx-widget__icon { display: none; }
+/* a finger needs 44 px, whatever the skin's scale (the same floor the viewing note and the tips use) */
+@media (pointer: coarse) {
+  .amberx-widget :is(.fx-btn, .fx-iconbtn) { min-height: calc(var(--fx-size-button-height) * 1.7); min-width: calc(var(--fx-size-button-height) * 1.7); }
+  .amberx-widget__row { min-height: calc(var(--fx-size-button-height) * 1.7); }
+  .amberx-widget__rowpress[data-fx-row] { min-height: inherit; }
+}
+@media (prefers-reduced-motion: reduce) { .amberx-widget { transition: none; } }

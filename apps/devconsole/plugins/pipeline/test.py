@@ -143,7 +143,9 @@ case "$1 $2" in
   "pr close") exit 0 ;;
   "run list") f runs "[]" ;;
   "run view") case "$*" in *--log-failed*) printf 'console\\tbuild\\tError: a check failed\\n' ;; *) echo '{"jobs":[{"name":"console","conclusion":"failure"}]}' ;; esac ;;
-  "api "*) f statuses "[]" ;;
+  "api "*) [ -f "$AXF_HEADLESS_DIR/gh-api-fails" ] && { echo "HTTP 502: Bad Gateway" >&2; exit 1; }   # GitHub does not answer: the gate cannot be read
+           sha="$(echo "$2" | sed -n 's#.*commits/\\([0-9a-f]*\\)/statuses#\\1#p')"   # one commit's own statuses, else the ones every commit has
+           if [ -f "$AXF_HEADLESS_DIR/gh-statuses-$sha" ]; then cat "$AXF_HEADLESS_DIR/gh-statuses-$sha"; else f statuses "[]"; fi ;;
   *) exit 2 ;;
 esac
 """)
@@ -213,6 +215,12 @@ def new_plan(title: str, steps: list) -> tuple[str, list[str]]:
 
 def gh_set(name: str, value) -> None:
     (HD / f"gh-{name}").write_text(value if isinstance(value, str) else json.dumps(value))
+
+
+def gate_says(state: str, words: str, sha: str = "", by: str = "github-actions[bot]") -> None:
+    """What the fake GitHub answers for the sandbox gate's commit status (on one commit, or on every commit). A fake:
+    nothing here is an answer of Brett's, and nothing real is written."""
+    gh_set(f"statuses-{sha}" if sha else "statuses", [{"context": "Sandbox approval (Brett)", "state": state, "description": words, "creator": {"login": by}}])
 
 
 def head_of(bid: str) -> str:
@@ -288,13 +296,13 @@ st = run("pipeline.status")
 check(plan_of(p0)["status"] == "built" and "pr merge" not in (HD / "gh.log").read_text() and st["passes"]["live"]["parked"][0]["gate"] == "queued" and not st["passes"]["live"]["stuck"],
       "CI green: built. In line for the sandbox (the gate shows one build at a time): parked, no merge is even tried", st["passes"]["live"])
 os.environ["AXF_PIPELINE_GATE"] = ""
-gh_set("statuses", [{"context": "Sandbox approval (Brett)", "state": "pending", "description": "Waiting for Brett in the sandbox (parked, no time cap)"}])
+gate_says("pending", "Waiting for Brett in the sandbox (parked, no time cap)")
 a_pass()
 st = run("pipeline.status")
 check(plan_of(p0)["status"] == "built" and "pr merge" not in (HD / "gh.log").read_text() and st["passes"]["live"]["parked"] and not st["passes"]["live"]["stuck"]
       and "waiting for Brett in the sandbox" in st["passes"]["live"]["note"],
       "shown in the sandbox: it waits for Brett's answer, parked, not stuck, and nothing is merged", st["passes"]["live"])
-gh_set("statuses", [{"context": "Sandbox approval (Brett)", "state": "success", "description": "Brett approved this exact commit in the sandbox"}])
+gate_says("success", "Brett approved this exact commit in the sandbox")
 a_pass()
 check(plan_of(p0)["status"] == "built" and "pr merge" not in (HD / "gh.log").read_text() and run("pipeline.status")["passes"]["live"]["parked"][0]["gate"] == "approved",
       "approved: the sandbox gate merges that commit; the pipeline still merges nothing itself")
@@ -304,6 +312,132 @@ p = plan_of(p0)
 check(p["status"] == "landed" and not (PV1 / "worktrees" / p0).exists() and not refs() and any(a["key"] == f"pipeline:landed:{p0}" for a in run("pipeline.alerts")["alerts"]),
       "merged by the gate: the next pass reports it landed, removes its worktree and every marker, and says so", [p["status"], refs()])
 (HD / "gh-statuses").unlink()
+
+# 3c. the sandbox gate is the only door to main (Dec 27 2026, Brett: "everything has to get approved through the
+# sandbox. Everything."). Every status below is the fake GitHub's: nothing real is written and nothing is his answer.
+def to_built(title: str, file: str, emergency: bool = False) -> tuple[str, int]:
+    """A new build, queued (or sent as an emergency), built, its PR opened and its CI green: built, and one pass on."""
+    os.environ.update(STUB_TOUCH=file, STUB_HOLD="")
+    pid, _ = new_plan(title, [{"title": f"edit {file}", "files": [file]}])
+    sent = bs("emergency" if emergency else "queue", {"id": pid})
+    check(sent.get("ok") is True, f"({title}: sent to the queue{' as an emergency' if emergency else ''})", sent)
+    passes_until(lambda: plan_of(pid)["status"] == "testing")
+    n = plan_of(pid)["build"]["pr"]["number"]
+    green(pid); pr_view(n, pid)
+    passes_until(lambda: plan_of(pid)["status"] == "built", 4)
+    a_pass()
+    return pid, n
+
+
+def parked_of(pid: str) -> dict:
+    return next((x for x in run("pipeline.status")["passes"]["live"]["parked"] if x["id"] == pid), {})
+
+
+def stuck_ids() -> list[str]:
+    return [x["id"] for x in run("pipeline.status")["passes"]["live"]["stuck"]]
+
+
+def merges(n: int) -> list[str]:
+    return [ln for ln in (HD / "gh.log").read_text().splitlines() if ln.startswith(f"pr merge {n} ")]
+
+
+os.environ["AXF_PIPELINE_GATE"] = "off"   # a host where the gate is not switched on: still no way round
+ga, na = to_built("Gate A", "ga.py")
+check(plan_of(ga)["status"] == "built" and not merges(na) and parked_of(ga).get("gate") == "off" and ga not in stuck_ids() and "not switched on" in parked_of(ga).get("why", ""),
+      "green CI, no answer, and no gate on this host: nothing merges; the build is parked (not stuck, not failed) and says the gate has to be switched on", parked_of(ga))
+os.environ["GATE_MERGE"] = "off"
+a_pass()
+check(plan_of(ga)["status"] == "built" and not merges(na), "nor when the pipeline is the one that merges (GATE_MERGE=off): no approval, no merge")
+gate_says("success", "Brett approved this exact commit in the sandbox", by="amberx-server-token")
+a_pass()
+check(plan_of(ga)["status"] == "built" and not merges(na) and parked_of(ga).get("gate") == "off",
+      "a status of the gate's name that GitHub Actions did not write is not his answer: nothing merges", parked_of(ga))
+(HD / "gh-statuses").unlink()
+os.environ["AXF_PIPELINE_GATE"] = "on"
+(HD / "gh-api-fails").write_text("")
+a_pass()
+live = run("pipeline.status")["passes"]["live"]
+check(plan_of(ga)["status"] == "built" and not merges(na) and parked_of(ga).get("gate") == "unread" and "could not be read" in parked_of(ga).get("why", "") and ga not in stuck_ids(),
+      "the gate cannot be read (GitHub does not answer): nothing merges; it waits and says so, and is read again on the next pass", live)
+(HD / "gh-api-fails").unlink()
+ha = head_of(ga)
+gate_says("success", "Brett approved this exact commit in the sandbox", sha=ha)
+moved = "b" * 40   # a new commit on the branch after his approval (a fix, or main pulled in)
+gh_set(f"pr-view-{na}", {**json.loads((HD / f"gh-pr-view-{na}").read_text()), "headRefOid": moved})
+a_pass()
+check(plan_of(ga)["status"] == "built" and not merges(na) and parked_of(ga).get("gate") == "queued",
+      "a new commit after an approval is asked again: the approval was for the old commit, the new head has none, nothing merges", parked_of(ga))
+os.environ["GATE_MERGE"] = "on"
+pr_view(na, ga)   # the branch is back at the commit he approved
+gb, nb = to_built("Gate B", "gb.py", emergency=True)
+gate_says("pending", "Waiting for Brett in the sandbox (parked, no time cap)", sha=head_of(gb))
+a_pass()
+check(plan_of(gb)["status"] == "built" and not merges(nb) and parked_of(gb).get("gate") == "pending" and plan_of(gb).get("emergency") is True,
+      "an emergency build is asked like any other: built, parked for his answer, not merged", [plan_of(gb).get("emergency"), parked_of(gb)])
+check(plan_of(ga)["status"] == "built" and not merges(na) and parked_of(ga).get("gate") == "approved",
+      "approved, and the gate does the merging (the default): the pipeline merges nothing itself", parked_of(ga))
+os.environ.update(STUB_TOUCH="gc.py", STUB_HOLD="1")
+gc, _ = new_plan("Gate C", [{"title": "edit gc.py", "files": ["gc.py"]}])
+bs("queue", {"id": gc})
+passes_until(lambda: plan_of(gc)["status"] == "building" and step_of(gc)["status"] == "running", 6)
+live = run("pipeline.status")["passes"]["live"]
+check(plan_of(gc)["status"] == "building" and step_of(gc)["status"] == "running" and {x["id"] for x in live["parked"]} >= {ga, gb} and not live["stuck"]
+      and "2 waiting for Brett in the sandbox" in live["note"],
+      "two builds wait at the gate while a third is taken from the queue and built: waiting holds nobody up", live)
+os.environ["STUB_HOLD"] = ""
+(HD / f"go-pv1-{gc}-{plan_of(gc)['steps'][0]['id']}"[:51]).write_text("")
+os.environ["GATE_MERGE"] = "off"
+a_pass()
+p = plan_of(ga)
+check(p["status"] == "landed" and merges(na) == [f"pr merge {na} --merge --match-head-commit {ha}"] and not merges(nb),
+      "approve merges that commit only: the approved build's PR is merged at exactly the commit he approved; the build still waiting is not", [p["status"], merges(na), merges(nb)])
+os.environ["GATE_MERGE"] = "on"
+gate_says("failure", "Brett denied it in the sandbox: not as an emergency", sha=head_of(gb))
+a_pass()
+mine = [x for x in run("pipeline.status")["passes"]["live"]["stuck"] if x["id"] == gb]
+check(plan_of(gb)["status"] == "built" and not merges(nb) and mine and mine[0]["reason"] == "sandbox-denied" and "not as an emergency" in mine[0]["why"],
+      "deny: the build fails to land with his note and is never merged", mine)
+# the test's clean-up: the fake GitHub now says both PRs are merged, so the builds end and leave nothing behind
+passes_until(lambda: plan_of(gc)["status"] == "testing")
+nc = plan_of(gc)["build"]["pr"]["number"]
+green(gc); pr_view(nc, gc)
+for n in (nb, nc):
+    (HD / f"landed-{n}").write_text("")
+check(passes_until(lambda: plan_of(gb)["status"] == "landed" and plan_of(gc)["status"] == "landed", 6) and not refs() and not merges(nb) and not merges(nc),
+      "a PR the gate merged is found merged and reported landed; the pipeline itself merged neither", [plan_of(gb)["status"], plan_of(gc)["status"], refs()])
+refs_before = set(refs())
+gd, nd = to_built("Gate D", "gd.py")
+gate_says("error", "It could not be put in the sandbox: main cannot be pulled into the branch (a conflict)", sha=head_of(gd))
+os.environ["STUB_HOLD"] = "1"   # the fix run it starts stays running, so the build is seen where it went
+a_pass()
+p = plan_of(gd)
+check("fix-pr" in [h.get("to") for h in p.get("history") or []] and p["status"] != "built" and not merges(nd) and gd not in stuck_ids() and not parked_of(gd),
+      "the gate cannot pull main into the branch: nothing merges, and the build goes to a fix run that merges main in (its new commit is asked again), never stuck",
+      [p["status"], [h.get("to") for h in p.get("history") or []], stuck_ids()])
+os.environ["STUB_HOLD"] = ""
+g = run("pipeline.give-up", {"id": gd, "confirm": True, "by": "test", "why": "gate conflict drill over"})
+check(g.get("gaveUp") == gd, "(the drill's build is given up on)", g)
+for ref in set(refs()) - refs_before:   # the drill's own markers (a given-up build keeps them for a look)
+    sh("update-ref", "-d", ref, cwd=SCR)
+for f in HD.glob("gh-statuses-*"):
+    f.unlink()
+os.environ.update(AXF_PIPELINE_GATE="", STUB_TOUCH="m.py")
+os.environ.pop("GATE_MERGE", None)
+src_new = (Path(__file__).resolve().parent / "host" / "__init__.py").read_text()
+old_dir = Path(__file__).resolve().parents[3] / "console-web" / "plugins" / "pipeline-v1" / "server"
+cut = lambda t, a, b: t[t.index(a):t.index(b, t.index(a))]  # noqa: E731
+A, B = "    # the sandbox gate (deploy/sandbox-gate.mjs): nothing merges", '    if b["status"] == "built":'
+G1, G2 = 'GATE_CONTEXT = "Sandbox approval (Brett)"', "\ndef _mine("
+old_has_gate = old_dir.is_dir() and A in (old_dir / "__init__.py").read_text() and G1 in (old_dir / "prci.py").read_text()
+if not old_has_gate:   # rule 24: the old console's half of the gate lands in a plan of its own, once Brett lets it past the rule
+    print("  · not compared with the old console's Pipeline v1: it has no gate code yet (rule 24, new console only, keeps "
+          "this build out of apps/console-web); the comparison runs again by itself as soon as it has")
+else:   # read only: the old console's copy waits in the very same words
+    check(cut(src_new, A, B) == cut((old_dir / "__init__.py").read_text(), A, B)
+          and cut((Path(__file__).resolve().parent / "host" / "prci.py").read_text(), G1, G2) == cut((old_dir / "prci.py").read_text(), G1, G2),
+          "both copies answer the same: the old console's Pipeline v1 reads the gate and waits with the very same code")
+check("--admin" not in cut(src_new, A, B) and "AXF_PIPELINE_GATE" not in cut(src_new, A, B) and src_new.count("prci.land(") == 1 and src_new.index("prci.gate(") < src_new.index("prci.land("),
+      "the one place that merges into main comes after the gate is read, and no switch turns the wait off")
 
 # 3b. the epoch ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 s = ST.ShellStudio(ST.Door())
@@ -429,6 +563,70 @@ passes_until(lambda: plan_of(pm)["status"] != "building")
 for x in (pk, pm):   # these two have shown what they were for: they leave the line
     run("pipeline.give-up", {"id": x, "confirm": True, "why": "test over"})
 
+# 4z. a folder in a plan's list is a scope, not a file (Dec 27 2026): split_scopes.py, kept word for word the same as Pipeline
+# v1's copy, so both splitters answer the same on the same plan
+_ss = importlib.util.spec_from_file_location("pipeline_split_scopes", HERE / "split_scopes.py")
+SS = importlib.util.module_from_spec(_ss)
+_ss.loader.exec_module(SS)
+SS.run(PV.splitter, PV, check, TMP)
+
+# the status and notes files every step writes no longer make steps wait (Dec 27 2026): notes_fold.py, kept word for word
+# the same in both copies of the pipeline, so both do the same on the same builds
+_nf = importlib.util.spec_from_file_location("pipeline_notes_fold", HERE / "notes_fold.py")
+NF = importlib.util.module_from_spec(_nf)
+_nf.loader.exec_module(NF)
+NF.run(PV, check, TMP)
+
+# two steps that change the same file anyway are caught and nothing is lost (Dec 27 2026): clash.py, kept word for word
+# the same in both copies of the pipeline
+_cl = importlib.util.spec_from_file_location("pipeline_clash", HERE / "clash.py")
+CL = importlib.util.module_from_spec(_cl)
+_cl.loader.exec_module(CL)
+CL.run(PV, check, TMP)
+
+# the real Build Studio: pipeline.next {queued} lists the queued builds with their steps, and a real-file report on a
+# queued build replaces its folder (what the hold between builds compares)
+pq, (sq,) = new_plan("Folder plan", [{"title": "edit q", "text": "edit q.py", "files": ["qdir/"]}])
+bs("queue", {"id": pq})
+sq_ = ST.ShellStudio(ST.Door())
+got = next((x for x in sq_.queued() if x["id"] == pq), {})
+check(got.get("steps") and got["steps"][0]["files"] == ["qdir/"], "pipeline.next {queued: true}: every queued build of the lane, with its steps", got)
+sq_.report({"id": pq, "steps": [{"id": sq, "status": "todo", "files": ["qdir/q.py"], "filesFrom": "splitter", "after": []}]}, "test")
+check(step_of(pq)["files"] == ["qdir/q.py"] and step_of(pq)["filesFrom"] == "splitter" and plan_of(pq)["status"] == "queued",
+      "a queued build's real files, worked out before the take, are kept by Build Studio (it stays queued)", step_of(pq))
+bs("recall", {"id": pq, "by": "test", "why": "test over"})
+
+# two steps side by side change a file neither named, with the real Build Studio and real passes: the first is kept,
+# the other runs again on top of it, the build's history says so, and the next split of a like step knows the file
+os.environ.update(STUB_TOUCH="", STUB_HOLD="", STUB_CMD='f=e.py; case "$name" in *"$CLASH_B"*) f=f.py;; esac; echo "by $name" > "$f"; echo "by $name" > a.py')
+pc, (ca, cb) = new_plan("Clash plan", [{"title": "Add the export button", "text": "edit e.py"}, {"title": "Tidy the footer links", "text": "edit f.py"}])
+os.environ["CLASH_B"] = cb
+bs("queue", {"id": pc})
+passes_until(lambda: all(x["status"] == "done" for x in plan_of(pc)["steps"]), 24)
+p = plan_of(pc)
+whys = [h.get("why") or "" for h in p.get("history") or []]
+check(all(x["status"] == "done" for x in p["steps"]) and any(w.startswith("Clash in a.py: step 2 runs again on top of step 1, which finished first and is kept. Cost:") for w in whys)
+      and any(w.startswith("Clash settled: step 2 ran again and is in.") for w in whys),
+      "a real clash, end to end: both steps end done and the build's history says what clashed, which step ran again and what it cost", [[x["status"] for x in p["steps"]], whys[-6:]])
+check([c.get("state") for c in (p.get("build") or {}).get("clashes") or []] == ["again", "in"] and "re-run after a clash" in p["steps"][1]["result"]
+      and f"pv1-{pc}-{cb}-c1" in launches() and not refs(f"refs/pv1-jam/{cb}"),
+      "the build keeps the clash with the pipeline's own words; the re-run is a run of its own name and no normal try was used", [(p.get("build") or {}).get("clashes"), p["steps"][1]["result"]])
+check(p["steps"][0].get("beyond") == ["a.py"] and p["steps"][1].get("beyond") == ["a.py"], "what each step changed beyond its forecast is kept by Build Studio", p["steps"])
+run("pipeline.give-up", {"id": pc, "confirm": True, "why": "test over"})
+os.environ.update(STUB_TOUCH="m.py", STUB_CMD="", STUB_HOLD="1")
+pl, (la, lb) = new_plan("Like plan", [{"title": "Add an export button", "text": "edit e.py"}, {"title": "Change the sort order", "text": "edit n.py"}])
+bs("queue", {"id": pl})
+known = {x["id"]: x.get("forecast") for x in next((b for b in ST.ShellStudio(ST.Door()).queued() if b["id"] == pl), {}).get("steps") or []}
+check(known.get(la, {}).get("files") == ["a.py"] and known.get(lb) is None, "a step like one seen before is handed out with the file that one changed beyond its forecast; another step is not", known)
+passes_until(lambda: plan_of(pl)["status"] == "building", 6)
+p = plan_of(pl)
+check(p["steps"][0]["files"] == ["e.py", "a.py"] and p["steps"][1]["files"] == ["n.py"] and any("also a.py" in ln and "beyond its forecast before" in ln for ln in ((p.get("build") or {}).get("split") or {}).get("lines") or []),
+      "the next split of a similar step knows better: the file is in its forecast, and the split log says where it came from", [p["steps"][0]["files"], ((p.get("build") or {}).get("split") or {}).get("lines")])
+for x in p["steps"]:
+    (HD / f"go-pv1-{pl}-{x['id']}"[:51]).write_text("")
+os.environ.update(STUB_HOLD="")
+run("pipeline.give-up", {"id": pl, "confirm": True, "why": "test over"})
+
 # 5. the file list is a hard fence; a merged branch's files are not the step's ───────────────────────────────────────────
 LN = PV.launcher
 W = TMP / "fence"
@@ -533,7 +731,7 @@ check(D.LOCK == "/run/axf-pipeline-v1.lock", "the lock file is the one the old p
 pd = pj
 passes_until(lambda: plan_of(pd)["status"] == "testing")
 n = plan_of(pd)["build"]["pr"]["number"]
-gh_set("statuses", [{"context": "Sandbox approval (Brett)", "state": "failure", "description": "Brett denied it in the sandbox: the button is too small"}])
+gate_says("failure", "Brett denied it in the sandbox: the button is too small")
 green(pd); pr_view(n, pd)
 passes_until(lambda: plan_of(pd)["status"] == "built", 4)
 a_pass()
@@ -554,6 +752,64 @@ g = run("pipeline.give-up", {"id": pd, "confirm": True, "by": "Brett", "why": "d
 a_pass()
 check(g.get("gaveUp") == pd and plan_of(pd)["status"] == "failed" and not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key],
       "given up on from the Pipeline plugin: Build Studio shows it failed and the alert closes on the next pass", g)
+
+# 9b. a made-up build in the test lane (Dec 27 2026): three steps on different files and one that changes another
+# step's file anyway. The four run at once, each in a worktree of its own; the clash is caught, the step that finished
+# first is kept and the other runs again on top of it; all the work is in ONE pull request; nothing lands on main
+main_before = sh("ls-remote", str(ORIGIN), "refs/heads/main").split()[0]
+gh_before = (HD / "gh.log").read_text()
+pm, (m1, m2, m3, m4) = new_plan("Made-up build", [{"title": "Alpha", "text": "edit a.py"}, {"title": "Bravo", "text": "edit b.py"},
+                                                   {"title": "Charlie", "text": "edit c.py"}, {"title": "Delta", "text": "edit d.py"}])
+nm = {k: f"pv1-{pm}-{k}"[:48] for k in (m1, m2, m3, m4)}
+os.environ.update(STUB_TOUCH="", STUB_HOLD="1", M1=m1, M2=m2, M3=m3, M4=m4, STUB_CMD='pwd > "$AXF_HEADLESS_DIR/$name.cwd"; case "$name" in '
+                  '*"$M1"*) echo "alpha was here" >> a.py;; *"$M2"*) echo "bravo was here" >> b.py;; *"$M3"*) echo "charlie was here" >> c.py;; '
+                  '*"$M4"*-c1) echo "delta was here" >> d.py; echo "delta too" >> a.py;; *"$M4"*) echo "delta was here" >> d.py; echo "delta first" >> a.py;; esac')
+check(bs("test-lane", {"id": pm}).get("ok") is True, "made-up build: sent to the test lane")
+passes_until(lambda: all(n in launches() for n in nm.values()), 6)
+p = plan_of(pm)
+cwds = {k: (HD / f"{n}.cwd").read_text().strip() if (HD / f"{n}.cwd").exists() else "" for k, n in nm.items()}
+check(p.get("lane", "test") == "test" and [x["status"] for x in p["steps"]] == ["running"] * 4 and len(set(cwds.values())) == 4
+      and all(c.endswith(f"{pm}-step-{k}") for k, c in cwds.items()) and not any(f'"name":"{n}"' in (HD / "events.jsonl").read_text() for n in nm.values()),
+      "made-up build: the three steps on different files and the fourth all run at once, each in a worktree of its own", [[x["status"] for x in p["steps"]], cwds])
+check([x["files"] for x in p["steps"]] == [["a.py"], ["b.py"], ["c.py"], ["d.py"]] and not any(M_.get("after") for M_ in p["steps"]),
+      "made-up build: the forecast put no two of them on the same file (the fourth changes a.py without saying so)", [x["files"] for x in p["steps"]])
+(HD / f"go-{nm[m4]}-c1").write_text("")   # the re-run, when it comes, ends at once
+for k in (m1, m2, m3, m4):                # Alpha ends first, Delta last
+    (HD / f"go-{nm[k]}").write_text("")
+    ended(nm[k])
+    time.sleep(1.1)                       # the order the runs ended in is read to the second
+os.environ["STUB_HOLD"] = ""
+passes_until(lambda: plan_of(pm)["status"] in ("testing", "built", "failed"), 24)
+p = plan_of(pm)
+whys = [h.get("why") or "" for h in p.get("history") or []]
+check(all(x["status"] == "done" for x in p["steps"]) and any(w.startswith("Clash in a.py: step 4 runs again on top of step 1, which finished first and is kept.") for w in whys)
+      and any(w.startswith("Clash settled: step 4 ran again and is in.") for w in whys) and f"{nm[m4]}-c1" in launches()
+      and [n for n in launches() if n.startswith(f"pv1-{pm}-")].count(nm[m1]) == 1,
+      "made-up build: the clash in a.py is caught; the step that finished first is kept and not run again, the other runs again on top of it", [[x["status"] for x in p["steps"]], whys[-6:]])
+check(p["steps"][3].get("beyond") == ["a.py"], "made-up build: the file the fourth step changed beyond its forecast is kept for the next split", p["steps"][3])
+made = [ln for ln in (HD / "gh.log").read_text()[len(gh_before):].splitlines() if ln.startswith("pr create") and f"claude/pv1-{pm}" in ln]
+branch = f"refs/heads/claude/pv1-{pm}"
+tip = (sh("ls-remote", str(ORIGIN), branch).split() or [""])[0]
+sh("fetch", "-q", "origin", branch, cwd=SCR)
+changed = sorted(sh("diff", "--name-only", f"{main_before}..{tip}", cwd=SCR).split())
+a_now = sh("show", f"{tip}:a.py", cwd=SCR).splitlines()
+check(p["status"] == "testing" and len(made) == 1 and (p.get("build") or {}).get("pr", {}).get("number") and changed == ["a.py", "b.py", "c.py", "d.py"]
+      and a_now == ["a.py", "alpha was here", "delta too"] and sh("show", f"{tip}:d.py", cwd=SCR).splitlines()[-1] == "delta was here",
+      "made-up build: all four steps' work is in ONE pull request (one branch, one `pr create`), the clashing file with both steps' lines", [p["status"], made, changed, a_now])
+n_pr = p["build"]["pr"]["number"]
+green(pm); pr_view(n_pr, pm)
+passes_until(lambda: plan_of(pm)["status"] == "built", 8)
+for _ in range(3):
+    a_pass()
+log_now = (HD / "gh.log").read_text()[len(gh_before):]
+check(plan_of(pm)["status"] == "built" and sh("ls-remote", str(ORIGIN), "refs/heads/main").split()[0] == main_before and f"pr merge {n_pr}" not in log_now
+      and not (HD / f"landed-{n_pr}").exists(),
+      "made-up build: CI green and it is over at built; nothing landed on main (main is the commit it was, no merge was asked)", [plan_of(pm)["status"], [ln for ln in log_now.splitlines() if "merge" in ln]])
+tl = run("pipeline.status")["passes"]["test"]
+left = [x.name for x in (PV1 / "worktrees").iterdir() if x.name.startswith(f"{pm}-step-")]
+check(tl["state"] != "stuck" and not tl["stuck"] and not left and not any(x["id"] == pm for x in ST.ShellStudio(ST.Door()).running("test")),
+      "made-up build: over at built it is no longer the pipeline's to move (the test lane is free, not stuck), and no step worktree is left", [tl.get("note"), tl.get("stuck"), left])
+os.environ.update(STUB_TOUCH="m.py", STUB_CMD="", STUB_HOLD="1")
 
 # 10. the test lane; off; the driver handed back ────────────────────────────────────────────────────────────────────────
 pt, (st_,) = new_plan("Drill", [{"title": "edit f", "files": ["f.py"]}])

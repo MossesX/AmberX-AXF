@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ACTIONS_APP_ID, GATE_CHECK, REQUIRED_CHECKS, jobNames, missingChecks, ruleset } from './branch-protection.mjs';
+import { ACTIONS_APP_ID, GATE_CHECK, REQUIRED_CHECKS, jobNames, jobsOf, missingChecks, notReporting, ruleset } from './branch-protection.mjs';
 import { GATE_CONTEXT } from './sandbox-gate.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -21,6 +21,19 @@ ok(names.length >= REQUIRED_CHECKS.length && names.includes('CI scope (what chan
 ok(missingChecks(yaml).length === 0, `every required check is a job of android.yml (${missingChecks(yaml).join('; ') || 'none missing'})`);
 ok(JSON.stringify(missingChecks(yaml, ['No such job'])) === '["No such job"]', 'a renamed job is caught before it blocks every merge');
 ok(JSON.stringify(jobNames('on: push\njobs:\n  a:\n    name: "Quoted: one"\n    steps:\n      - name: not a job\n  b:\n    runs-on: x\nother:\n  c:\n    name: nope\n')) === '["Quoted: one"]', 'job names: quotes stripped, step names and other sections ignored');
+
+// the ruleset names only checks that really report on a build's commit: one that never reports blocks approved builds for good
+ok(notReporting(yaml).length === 0, `every required check is reported on a build's branch: a named job, started by workflow_dispatch, no matrix, not kept to main (${notReporting(yaml).map((x) => `${x.check}: ${x.why}`).join('; ') || 'all report'})`);
+ok(/^ {2}workflow_dispatch:/m.test(yaml) && !/^ {2}pull_request:/m.test(yaml), 'CI starts on a branch by workflow_dispatch (what the pipelines and the gate send); a pull request alone starts none');
+const wf = (jobs, on = 'on:\n  push:\n    branches: [main]\n  workflow_dispatch:\n') => `name: x\n${on}jobs:\n${jobs}`;
+ok(notReporting(wf('  a:\n    name: Build\n    runs-on: x\n'), ['Build']).length === 0 && notReporting(wf('  a:\n    name: Build\n    if: ${{ needs.s.outputs.web == \'true\' }}\n'), ['Build']).length === 0,
+  'a job that only skips itself still reports (skipped counts as passed)');
+ok(/no job/.test(notReporting(wf('  a:\n    name: Other\n'), ['Build'])[0]?.why ?? ''), 'a renamed or removed job is caught');
+ok(/workflow_dispatch/.test(notReporting(wf('  a:\n    name: Build\n', 'on:\n  push:\n    branches: [main]\n'), ['Build'])[0]?.why ?? ''), 'a workflow that cannot be started on a branch is caught');
+ok(/matrix/.test(notReporting(wf('  a:\n    name: Build\n    strategy:\n      matrix:\n        os: [a, b]\n'), ['Build'])[0]?.why ?? ''), 'a matrix job (its checks are named per leg) is caught');
+ok(/push to main/.test(notReporting(wf("  a:\n    name: Build\n    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}\n"), ['Build'])[0]?.why ?? ''), 'a job kept to pushes on main is caught');
+ok(jobsOf(yaml).find((j) => j.name === 'Close the CI build errors issue (main is green)') && !REQUIRED_CHECKS.includes('Close the CI build errors issue (main is green)') && !REQUIRED_CHECKS.includes('Always-on cheap checks (validate, tracker, CI scope)'),
+  'jobs that do not report on every build (main only) are not required');
 
 const r = ruleset();
 const rule = (t) => r.rules.find((x) => x.type === t);

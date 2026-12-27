@@ -78,6 +78,54 @@ export function jobNames(yaml) {
 /** Required checks that no job of the workflow reports any more. Pure. */
 export const missingChecks = (yaml, checks = REQUIRED_CHECKS) => { const names = jobNames(yaml); return checks.filter((c) => !names.includes(c)); };
 
+/**
+ * Every job of a workflow file as far as a required check cares: `{ id, name, if, matrix }`. Pure (a line reader,
+ * enough for this repo's workflows: two-space jobs, four-space keys).
+ */
+export function jobsOf(yaml) {
+  const out = []; let inJobs = false; let job = null; let inStrategy = false;
+  for (const line of String(yaml).split('\n')) {
+    if (/^jobs:\s*$/.test(line)) { inJobs = true; continue; }
+    if (!inJobs) continue;
+    if (/^\S/.test(line)) break;
+    const j = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line);
+    if (j) { job = { id: j[1], name: j[1], if: '', matrix: false }; out.push(job); inStrategy = false; continue; }
+    if (!job) continue;
+    const key = /^ {4}([A-Za-z0-9_-]+):\s*(.*?)\s*$/.exec(line);
+    if (key) {
+      inStrategy = key[1] === 'strategy';
+      if (key[1] === 'name') job.name = key[2].replace(/^(['"])(.*)\1$/, '$2');
+      if (key[1] === 'if') job.if = key[2];
+    } else if (inStrategy && /^ {6}matrix:/.test(line)) job.matrix = true;
+  }
+  return out;
+}
+
+/**
+ * Required checks that would never report on a build's commit, each with why: then GitHub would wait for them for
+ * good and no approved build could merge. A check reports when a job of that exact name is in the workflow, the
+ * workflow can be started on a build's branch (`workflow_dispatch`: that is how the pipelines and the sandbox gate
+ * start CI; a pull request starts none), the job is not a matrix (its checks are then named per leg) and it is not
+ * kept to pushes or to main. A job that only skips itself (`if:` false) still reports "skipped", which GitHub counts
+ * as passed. Pure.
+ */
+export function notReporting(yaml, checks = REQUIRED_CHECKS) {
+  const text = String(yaml);
+  const on = /^on:\s*$([\s\S]*?)^(?=\S)/m.exec(text)?.[1] ?? '';
+  const dispatch = /^ {2}workflow_dispatch:/m.test(on);
+  const jobs = jobsOf(text);
+  const out = [];
+  for (const check of checks) {
+    const hit = jobs.filter((j) => j.name === check);
+    if (!hit.length) out.push({ check, why: 'no job of the workflow has this name' });
+    else if (hit.length > 1) out.push({ check, why: 'two jobs of the workflow have this name' });
+    else if (!dispatch) out.push({ check, why: 'the workflow cannot be started on a build\'s branch (no workflow_dispatch)' });
+    else if (hit[0].matrix) out.push({ check, why: 'the job is a matrix: its checks carry the leg in their name' });
+    else if (/github\.event_name\s*==\s*'push'|github\.ref\s*==\s*'refs\/heads\/main'/.test(hit[0].if)) out.push({ check, why: 'the job runs only on a push to main, never on a build\'s branch' });
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ GitHub
 
 const argv = process.argv.slice(2);
@@ -115,8 +163,8 @@ async function current(slug) {
 async function main() {
   const cmd = argv.find((a) => !a.startsWith('--') && a !== opt('why')) ?? 'show';
   const want = ruleset();
-  const lost = missingChecks(readFileSync(join(root(), '.github/workflows/android.yml'), 'utf8'));
-  if (lost.length) throw new Error(`required checks that .github/workflows/android.yml no longer reports (fix REQUIRED_CHECKS first, or every merge blocks): ${lost.join('; ')}`);
+  const lost = notReporting(readFileSync(join(root(), '.github/workflows/android.yml'), 'utf8'));
+  if (lost.length) throw new Error(`required checks that .github/workflows/android.yml would not report on a build's commit (fix REQUIRED_CHECKS first, or every merge blocks): ${lost.map((x) => `${x.check} (${x.why})`).join('; ')}`);
   const say = (o, text) => console.log(flag('json') ? JSON.stringify(o, null, 1) : text);
 
   if (cmd === 'show') {

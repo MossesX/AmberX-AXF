@@ -1,0 +1,92 @@
+# The desktop's parts (amberx-page-parts@1)
+
+The page's script (`/main.mjs`) and the desktop's layout (`/desktop.css`) are each kept as parts, one file per job, so
+two builds that change different things on the desktop change different files.
+
+- `../main.mjs` and `../desktop.css` are the short files that start them. A line `//@part desk/<name>.mjs` (in the
+  layout: the same in a one-line comment) is where that part goes.
+- The host puts every part in place of its line once, when it starts (`../server/files.ts` with `../page-parts.mjs`),
+  and serves the whole as `/main.mjs` and `/desktop.css`. The browser asks for the same two files as before: no new
+  path, no extra request, nothing to build.
+- The parts of the script are **one module**, in the order `main.mjs` names them. They share its names exactly as
+  when they were one file: a part imports nothing, exports nothing and names no part. A new import goes at the top of
+  `main.mjs`.
+- A line that starts `//@` (in the layout: a one-line comment that starts with `@`) is a note for whoever reads the
+  source and is never served.
+
+## Adding or changing a part
+
+- Change a part in its own file. Nothing else has to change.
+- A new part: add the file here, and its `//@part` line in `main.mjs` (or `desktop.css`) where it belongs in the
+  order. A file here that no line names fails `server/host.test.ts` (it would not be served); so does a part named
+  twice, a part that imports, or one that does not end with a new line.
+- Order matters where a part runs something when the page loads (it adds a listener, or reads a `const` or `let`
+  another part makes): keep such a part after the one it reads. Functions may be anywhere.
+- The image carries this folder (`Dockerfile`: `COPY apps/devconsole/desk ./web/desk`), and CI runs the desktop's
+  checks for a change here (`framework/cli/ci-checks.mjs` lists `apps/devconsole/desk/`).
+- An error on the page names a line of `/main.mjs` as it is served, not of a part. To see the served script:
+  `node -e "import('./apps/devconsole/page-parts.mjs').then(m=>{const fs=require('fs');const d='apps/devconsole/';process.stdout.write(m.joinParts(fs.readFileSync(d+'main.mjs','utf8'),p=>fs.readFileSync(d+p,'utf8')))})"`.
+
+## The script, in the order it is put together
+
+| Part | What it holds |
+| --- | --- |
+| `../main.mjs` (start) | The one import, `$` and `root`, the part lines, the two pieces listed under "Still in main.mjs", and the three lines that start the page |
+| `shell.mjs` | The page's own errors logged on axHub, `el`, and `ask` (the one place the shell is asked) |
+| `look.mjs` | The look in force: stamping it on the page and reading it again; drawing an icon; the bare tappable row |
+| `commands.mjs` | What is said back (`toast`), and commands: `run`, a command's button, busy while one runs |
+| `states.mjs` | States that are not the usual content: a state's block, the grey shapes while something loads |
+| `edit.mjs` | Edit mode (tap a piece, change it there) and the selection matrix |
+| `skins.mjs` | The skin preview's own state and its sample card and field |
+| `settings.mjs` | The Settings place (every app and plugin) and a settings page in a dialog |
+| `menus.mjs` | A right-click menu: only what works on what was clicked |
+| `icons.mjs` | The desktop: an icon per app |
+| `wallpaper.mjs` | The wallpaper (desktop-look@1) |
+| `window-place.mjs` | Where a window is (`place`: the one function that writes a rectangle on an element) |
+| `app-menus.mjs` | An app's own menu and nav: what is open, what is armed, pressing an item |
+| `app-settings.mjs` | An app's settings screen: an action's button and a switch |
+| `files.mjs` | Files (amberx-files@1): uploads in pieces |
+| `settings-list.mjs` | Listed settings (settings-list@1): a control per kind, what differs, Reset |
+| `panes.mjs` | An app's own screen (panes@1): filters, list, opened item, rows, the address |
+| `page.mjs` | A plugin's or an app's own page (page@1) |
+| `windows.mjs` | One open app in its window (`drawWindow`), and the nav of the app in it (`drawAppNav`) |
+| `dock.mjs` | The dock: pinned and open apps |
+| `draw.mjs` | The screen the windows fit on, `draw` (asking the shell and drawing again), keeping one's place, `paint` |
+| `desk-menu.mjs` | The desktop's own menu (desktop-menu@1): right-click, hold, the menu key |
+| `dock-menu.mjs` | The dock's menus (desktop-dock@1) |
+| `hold.mjs` | A finger held on anything else that has a right-click menu |
+| `dock-hide.mjs` | A dock that hides by itself and comes back at the bottom edge |
+| `menu-button.mjs` | The desktop menu's button for the keyboard and screen readers; the tap a hold lifts into |
+| `leave.mjs` | Leaving the desktop in the AXF Console app (desktop-leave@1): triple tap, Back, the hold menu, voice |
+| `tips.mjs` | Tips when the desktop opens (desktop-tips@1): saying the desktop opened; the tips are a card among the widgets |
+| `widgets.mjs` | Widgets on the desktop (desktop-widgets@1): the layer, the grid, drawing and moving a widget, `paintWidgets` |
+| `view.mjs` | `paintView` (what is on the desktop now), the note while looking at a user's desktop, the first load's grey shapes |
+
+## The layout, in the order it is put together
+
+| Part | What it holds |
+| --- | --- |
+| `../desktop.css` (start) | The heading comment and the part lines |
+| `wallpaper.css` | The wallpaper, edge to edge, and each person's own (desktop-look@1) |
+| `icons.css` | The icon grid |
+| `dock.css` | The dock, and each person's own dock (dock-prefs@1) |
+| `windows.css` | Windows: the slim title bar with icon controls |
+| `phone.css` | A phone, and any touch screen |
+| `menu.css` | The desktop's menu |
+| `widgets.css` | Widgets on the desktop (the tips are a card among them, so they have no layout of their own) |
+
+The order of the layout's parts is the order of its rules: a later part wins over an earlier one where both set the
+same thing, as before.
+
+## Still in main.mjs
+
+Two pieces could not be moved out safely in the build that made the parts (Dec 27 2026), and are in `main.mjs`:
+
+- `drawSkins` (the skin preview's screen) and `drawAppMenu` (an app's menu bar). The check that every drawn piece is a
+  mapped asset (`framework/core/engines/asset-map-rules.test.mjs`) keeps a short list of what is still drawn in code,
+  **by file name**: the preview's sample badge and menu, and the drop-down under a menu bar, are listed under
+  `apps/devconsole/main.mjs`. Moved to a part they would count as new and fail. They move out when those three are
+  registered as assets, or when that list is changed to name the part.
+
+For the same check `drawAppNav` is in `windows.mjs`, beside `drawWindow`: an app's nav passes as a named part of the
+window asset only in the file that draws the window.

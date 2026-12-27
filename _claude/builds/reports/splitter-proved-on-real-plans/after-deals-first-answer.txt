@@ -1,0 +1,74 @@
+Deals: James's deal tracker, with every view, menus, drag and drop and full voice (p-e30a258d): 9 steps in 7 rounds, up to 2 side by side
+  round 1: step 1
+  round 2: step 2
+  round 3: step 3, 4 side by side
+  round 4: step 5, 8 side by side
+  round 5: step 6
+  round 6: step 7
+  round 7: step 9
+  step 1 (round 1): The deal tracker is an app on the AmberX desktop, in James's own account
+      files (1): project.manifest.json
+      Starts at once
+  step 2 (round 2): The deals themselves: stages, people, papers, notes and a history of every change
+      files (9): apps/devconsole/plugins/deals/model.ts, apps/devconsole/plugins/deals/store.ts, apps/devconsole/plugins/deals/commands.ts, apps/devconsole/plugins/deals/people.ts, apps/devconsole/plugins/deals/papers.ts, apps/devconsole/plugins/deals/history.ts, apps/devconsole/plugins/deals/store.test.ts, apps/devconsole/plugins/deals/commands.test.ts, apps/devconsole/plugins/deals/index.ts
+      Waits for step 1: it needs that step's work
+  step 3 (round 3): Deadlines that work themselves out for Connecticut and Rhode Island, checklists and remind
+      files (6): apps/devconsole/plugins/deals/dates.ts, apps/devconsole/plugins/deals/templates.ts, apps/devconsole/plugins/deals/templates-ct.ts, apps/devconsole/plugins/deals/templates-ri.ts, apps/devconsole/plugins/deals/reminders.ts, apps/devconsole/plugins/deals/dates.test.ts
+      Waits for step 2: it needs that step's work
+  step 4 (round 3): The money: commission, splits, what he takes home, goals and a seller's net sheet
+      files (5): apps/devconsole/plugins/deals/money.ts, apps/devconsole/plugins/deals/money-reports.ts, apps/devconsole/plugins/deals/conveyance-tax.ts, apps/devconsole/plugins/deals/calculators.ts, apps/devconsole/plugins/deals/money.test.ts
+      Waits for step 2: it needs that step's work
+  step 5 (round 4): The screens: Today, Board, List, Calendar, Money and People, and a deal page that is a ple
+      files (12): apps/devconsole/plugins/deals/screen.ts, apps/devconsole/plugins/deals/deals.css, apps/devconsole/plugins/deals/views-today.ts, apps/devconsole/plugins/deals/views-board.ts, apps/devconsole/plugins/deals/views-list.ts, apps/devconsole/plugins/deals/views-calendar.ts, apps/devconsole/plugins/deals/views-money.ts, apps/devconsole/plugins/deals/views-people.ts, apps/devconsole/plugins/deals/deal-page.ts, apps/devconsole/plugins/deals/filters.ts, apps/devconsole/plugins/deals/screen.test.ts, apps/devconsole/plugins/deals/index.ts
+      Waits for step 4: it needs that step's work
+  step 6 (round 5): Powerful menus right where you press, and drag and drop
+      files (6): apps/devconsole/plugins/deals/menus.ts, apps/devconsole/plugins/deals/drag.ts, apps/devconsole/plugins/deals/menus.test.ts, apps/devconsole/plugins/deals/screen.ts, apps/devconsole/plugins/deals/deals.css, apps/devconsole/plugins/deals/index.ts
+      Waits for step 5: both change apps/devconsole/plugins/deals/deals.css and 2 more
+  step 7 (round 6): Fully voice controlled: everything the app does, by talking, with answers read back
+      files (5): apps/devconsole/plugins/deals/voice.ts, apps/devconsole/plugins/deals/voice-phrases.ts, apps/devconsole/plugins/deals/voice.test.ts, apps/devconsole/plugins/deals/screen.ts, apps/devconsole/plugins/deals/index.ts
+      Waits for step 6: both change apps/devconsole/plugins/deals/index.ts and 1 more
+  step 8 (round 4): API and command line for everything the app does, and a page a client can follow
+      files (12): apps/devconsole/plugins/deals/api.ts, apps/devconsole/plugins/deals/keys.ts, apps/devconsole/plugins/deals/mcp.ts, apps/devconsole/plugins/deals/cli.mjs, apps/devconsole/plugins/deals/follow.ts, apps/devconsole/plugins/deals/api.test.ts, apps/devconsole/plugins/deals/API.md, apps/devconsole/plugins/deals/settings.ts, apps/devconsole/plugins/deals/plugin.json, apps/devconsole/server/main.ts, framework/core/amberx-access.ts, apps/devconsole/server/walls-proof.test.ts
+      Waits for step 4: it needs that step's work
+  step 9 (round 7): Prove it: a broker's whole week in it, by tap, drag, voice, API and command line
+      files (8): deploy/dryrun/devconsole.sh, framework/cli/framework-rules.mjs, deploy/devconsole-deals.drill.ts, apps/devconsole/plugins/deals/GETTING-STARTED.md, apps/devconsole/plugins/deals/README.md, apps/devconsole/plugins/deals/screen.ts, apps/devconsole/plugins/deals/deals.css, apps/devconsole/plugins/deals/index.ts
+      Waits for step 7: both change apps/devconsole/plugins/deals/index.ts and 1 more
+  model pass: named files and dependencies
+
+Split log:
+model pass: named files and dependencies
+model pass: the file list was cut to 1500 of 3090 files in the places it looks (small places whole, then the likeliest by the steps' words)
+round 1: step 1
+round 2: step 2
+round 3: step 3, 4 side by side
+round 4: step 5, 8 side by side
+round 5: step 6
+round 6: step 7
+round 7: step 9
+step 1 (round 1): project.manifest.json [the plan's list]; starts at once
+step 1: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, deploy/, .github/ +1
+step 1: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 2 (round 2): deals/model.ts, deals/store.ts, deals/commands.ts, deals/people.ts +5 [the model pass]; waits for step 1's work (Adds the deal model, per-account store, the commands, people, papers, notes and history; registers them in the app plugin that s1 creates.)
+step 2: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, deploy/, .github/ +1
+step 2: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 3 (round 3): deals/dates.ts, deals/templates.ts, deals/templates-ct.ts, deals/templates-ri.ts +2 [the model pass]; waits for step 2's work (Adds self-calculating dates, Connecticut and Rhode Island templates, checklists and reminders in its own files; builds on s2's deal model, store and commands.)
+step 3: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, deploy/, .github/ +1
+step 3: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 4 (round 3): deals/money.ts, deals/money-reports.ts, deals/conveyance-tax.ts, deals/calculators.ts +1 [the model pass]; waits for step 2's work (Adds commission, splits, take-home, goals, export and the net sheet in its own files; builds on s2's deal model, store and commands.)
+step 4: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, deploy/, .github/ +1
+step 4: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 5 (round 4): deals/screen.ts, deals/deals.css, deals/views-today.ts, deals/views-board.ts +8 [the model pass]; waits for step 1, 2, 3, 4's work (Builds the six views and the deal page, and wires s3's and s4's commands into the plugin; uses s2's commands, s3's dates and tasks, s4's money numbers and s1's app window.); after step 2: both change apps/devconsole/plugins/deals/index.ts
+step 5: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, .github/, _claude/
+step 5: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 6 (round 5): deals/menus.ts, deals/drag.ts, deals/menus.test.ts, deals/screen.ts +2 [the model pass]; waits for step 5's work (Adds hold and right-click menus and drag and drop onto s5's screens, calling the commands s5 has wired.); after step 5: both change apps/devconsole/plugins/deals/deals.css, apps/devconsole/plugins/deals/index.ts …
+step 6: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, .github/, _claude/
+step 6: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 7 (round 6): deals/voice.ts, deals/voice-phrases.ts, deals/voice.test.ts, deals/screen.ts +1 [the model pass]; waits for step 5, 6's work (Adds the mic button, hands-free mode and phrases for every command; builds on s5's screens and s6's menu commands, and shares screen.ts and index.ts with s6.); after step 6: both change apps/devconsole/plugins/deals/index.ts, apps/devconsole/plugins/deals/screen.ts
+step 7: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, .github/, _claude/
+step 7: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 8 (round 4): deals/api.ts, deals/keys.ts, deals/mcp.ts, deals/cli.mjs +8 [the model pass]; waits for step 1, 2, 3, 4's work (Adds REST, MCP tools, the command-line tool, access keys and the client follow page; exposes the commands from s2, s3 and s4 and adds key settings to s1's settings list.)
+step 8: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, deploy/, .github/ +1
+step 8: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
+step 9 (round 7): deploy/dryrun/devconsole.sh, framework/cli/framework-rules.mjs, deploy/devconsole-deals.drill.ts, deals/GETTING-STARTED.md +4 [its text and the model pass]; waits for step 1, 2, 3, 4, 5, 6, 7, 8's work (Runs the whole-week proof by tap, drag, voice, API and command line, fixes what it finds and runs the CI checks; needs the finished app from every earlier step.); after step 7: both change apps/devconsole/plugins/deals/index.ts, apps/devconsole/plugins/deals/screen.ts
+step 9: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, deploy/, .github/ +1
+step 9: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json
