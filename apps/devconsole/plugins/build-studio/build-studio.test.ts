@@ -60,6 +60,10 @@ async function main() {
   check('two steps on one file never share a group, and keep their order', same(M.parallelGroups([st('a', ['x.ts']), st('b', ['y.ts']), st('c', ['x.ts'])]), [['a', 'b'], ['c']]));
   check('a step that lists no files runs alone', same(M.parallelGroups([st('a', ['x.ts']), st('b'), st('c', ['y.ts'])]), [['a'], ['b'], ['c']]));
   check('a listed folder meets every file in it', same(M.parallelGroups([st('a', ['plugins/p/']), st('b', ['plugins/p/index.ts']), st('c', ['plugins/q/index.ts'])]), [['a', 'c'], ['b']]));
+  check('status and notes files are never a clash: three steps that all list them run side by side',
+    same(M.parallelGroups([st('a', ['x.ts', '_claude/memory/STATUS.md', 'tracker.json']), st('b', ['y.ts', '_claude/memory/STATUS.md', '_claude/THREADS.md', 'changes/']), st('c', ['z.ts', '_claude/memory/decisions.md', 'sessions/2026/12/s.json', 'tracker.json'])]), [['a', 'b', 'c']]));
+  check('a folder that holds a notes file does not meet it; a real file in it still does',
+    !M.common(['_claude/'], ['_claude/THREADS.md', '_claude/builds/notes/p-1/s1.md']).size && M.common(['_claude/'], ['_claude/rules/RULES.md']).size === 1);
   check('a step goes after the group of a step it waits for', same(M.parallelGroups([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] })]), [['a'], ['b']]));
   let clashes = 0;
   let seed = 7;

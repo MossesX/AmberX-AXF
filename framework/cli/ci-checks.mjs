@@ -14,10 +14,18 @@
  * an unknown path is never skipped. Shared framework code (core, react, ui, schemas, libs, assets, spec fixtures) and
  * .github run everything. Console plugin tests are not listed here: ci-scope finds them in each plugin's folder.
  *
- * Adding a check: add an entry (unique id, job, what, run, paths); `node framework/spec/check-ci-scope.mjs` checks the
- * registry (ids, jobs, paths that exist) and the workflow wiring. Never name a console plugin folder here.
+ * Adding a check: add a file of its own, `framework/cli/ci-checks.d/<id>.json`, holding the one entry
+ * ({ "id": "<id>", "job", "what", "run", "paths" }; the id is the file's name). Do not add to the list below: it is
+ * in nearly every build, so two steps (or two builds) that each add a line to it wait for each other, and a file per
+ * check never clashes (Dec 27 2026). The entries below stay where they are; CHECKS is the list below followed by the
+ * files in name order. `node framework/spec/check-ci-scope.mjs` checks the whole registry (ids, jobs, paths that
+ * exist) and the workflow wiring. Never name a console plugin folder here.
  */
-export const CHECKS = Object.freeze([
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const LISTED = [
   { id: "axf-validate", job: "engine", always: true,
     what: "",
     run: "node framework/cli/axf.mjs validate --framework",
@@ -1028,5 +1036,34 @@ node framework/core/engines/default-settings.test.mjs`,
   { id: "rules-checks-test", job: "engine",
     what: "rules-checks@1 proven: each rule check with one example that passes and one that must fail; a failure names the rule, what broke it, where and how to fix it; Off does not run, Watch stops nothing, a crash counts as failed; the gaps list only gets shorter",
     run: "node framework/core/rules-checks.test.mjs",
-    paths: ["framework/core/rules-checks.mjs","framework/core/rules-checks.test.mjs","framework/schemas/rules-check-gaps.json","framework/schemas/framework-rules.json","framework/cli/ci-checks.mjs"] },
-]);
+    paths: ["framework/core/rules-checks.mjs","framework/core/rules-checks.test.mjs","framework/schemas/rules-check-gaps.json","framework/schemas/framework-rules.json","framework/cli/ci-checks"] },
+];
+
+export const PARTS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'ci-checks.d');
+
+/**
+ * The checks kept one per file in a folder (ci-checks.d): `<id>.json` = one entry whose id is the file's name. In name
+ * order. A file that is not one whole entry stops the load with its name: a check is never dropped quietly.
+ */
+export function partChecks(dir = PARTS_DIR) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => {
+    const at = `framework/cli/ci-checks.d/${f}`;
+    let c;
+    try { c = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch (e) { throw new Error(`${at} is not JSON: ${e.message}`); }
+    if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Error(`${at} must hold one check: { id, job, what, run, paths }`);
+    if (c.id !== f.slice(0, -5)) throw new Error(`${at}: its id must be the file's name ("${f.slice(0, -5)}"), not ${JSON.stringify(c.id)}`);
+    for (const k of ['job', 'run']) if (typeof c[k] !== 'string' || !c[k].trim()) throw new Error(`${at}: "${k}" is missing`);
+    if (!Array.isArray(c.paths) || !c.paths.length || c.paths.some((x) => typeof x !== 'string' || !x)) throw new Error(`${at}: "paths" must list the paths the check covers`);
+    return { what: '', ...c };
+  });
+}
+
+/** The list above and the checks in ci-checks.d, in that order; an id in both stops the load. */
+export function allChecks(listed = LISTED, parts = partChecks()) {
+  const ids = new Set(listed.map((c) => c.id));
+  for (const c of parts) if (ids.has(c.id)) throw new Error(`framework/cli/ci-checks.d/${c.id}.json: a check with the id "${c.id}" is already in framework/cli/ci-checks.mjs`);
+  return [...listed, ...parts];
+}
+
+export const CHECKS = Object.freeze(allChecks());

@@ -37,6 +37,10 @@ by the steps' words first, and the log says when it was cut). A dependency is st
 The same real files are worked out for a queued build before it is taken (`needs_files`), so the hold between builds
 compares real files too. If even the model pass can't tell (it is off, or not on the VPS host, or its answer doesn't
 pass), the step keeps no files and runs alone, as before, and the log says why.
+The status and notes files every step writes (`_claude/THREADS.md`, `_claude/memory/STATUS.md`,
+`_claude/memory/decisions.md`, `tracker.json`, `changes/`, `sessions/`: notes.py) are never a step's files (Dec 27
+2026): they are taken out of every list, the plan's own too, so they never put two steps in different rounds or hold a
+build behind another. A step writes its lines in a notes file of its own and the pipeline brings them together once.
 """
 from __future__ import annotations
 
@@ -48,6 +52,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any, Callable
+
+from . import notes
 
 PLUGINS = "apps/devconsole/plugins"   # the new console's plugins: every build goes there now
 PLUGIN_DIRS = [PLUGINS, "apps/console-web/plugins"]   # the old console's are still read, so a step that names one is placed
@@ -197,12 +203,13 @@ def _safe(p: str) -> bool:
 def plan_list(step: dict[str, Any], repo: Path | None = None) -> tuple[list[str], list[str]]:
     """A step's own list → (files named one by one, folders). A folder (it ends in `/`, it is a folder of the repo, or a
     glob such as `framework/cli/*.mjs`, read as the folder it starts in) is a scope: where the splitter looks and where
-    the step may work, never a file two steps fight over. Everything else is a file a person named, kept as it is."""
+    the step may work, never a file two steps fight over. Everything else is a file a person named, kept as it is.
+    The status and notes files every step writes (notes.is_notes) are in neither: they never count as a clash."""
     named: list[str] = []
     folders: list[str] = []
     for raw in step.get("files") or []:
         f = str(raw or "").strip().removeprefix("./")
-        if not f:
+        if not f or notes.is_notes(f):
             continue
         head = f.split("*", 1)[0]
         if "*" in f:
@@ -398,21 +405,25 @@ def read_answer(answer: Any, n: int, repo: Path, scopes: list[str]) -> dict[str,
 # ── the split ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
 def fills(step: dict[str, Any], repo: Path | None = None) -> bool:
-    """The splitter fills a step that lists no files, one it filled itself before, or one whose list holds a folder (a
-    scope, not a file). A list of files a person named, and nothing else, is kept as it is."""
-    return not step.get("files") or step.get("filesFrom") == "splitter" or bool(plan_list(step, repo)[1])
+    """The splitter fills a step that lists no files (or only the status and notes files, which are no one's), one it
+    filled itself before, or one whose list holds a folder (a scope, not a file). A list of files a person named, and
+    nothing else, is kept as it is."""
+    named, folders = plan_list(step, repo)
+    return (not named and not folders) or step.get("filesFrom") == "splitter" or bool(folders)
 
 
 def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[str, str]] | None = None,
           keep: bool = False) -> dict[str, Any]:
     """Every step's files and the steps it waits for, before the build starts.
-    → {steps: [{id, files, filesFrom, filled, after, from, why, scope, folders}], by: rules | rules+model,
+    → {steps: [{id, files, filesFrom, filled, after, from, why, scope, folders, notes}], by: rules | rules+model,
        model: {asked, error, dropped, index: {shown, total}}, log: []}
     `files` are repo files (or new files a step creates), never folders: a folder in the plan's list is a scope (where
     the splitter looks, `scope`), never a file. Files a person named are kept as they are (`from` plan). Every step left
     without a real file goes through the model pass with the file list of its scopes. `filled` = the step's files are
     the splitter's to report (filesFrom splitter); `after` = ids of earlier steps whose work it needs, whatever their
-    files. keep: a step the splitter filled before with real files keeps them (worked out before the build was taken)."""
+    files. keep: a step the splitter filled before with real files keeps them (worked out before the build was taken).
+    The status and notes files every step writes (notes.py) are never in `files`, whoever listed them: `notes` =
+    the ones taken out of the step's own list (its list is then told to Build Studio without them)."""
     steps = list(item.get("steps") or [])
     names = plugin_names(repo)
     plan_text = f"{item.get('title') or ''}\n{item.get('notes') or ''}"
@@ -472,6 +483,7 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
                 if filled[i] and src[i] in ("text", "") and ans["files"][i]:
                     known[i] = list(dict.fromkeys([*known[i], *ans["files"][i]]))[:MAX_FILES]
                     src[i] = "text+model" if src[i] == "text" else "model"
+    known = [notes.strip(k)[0] for k in known]   # a model that names a status or notes file: never a step's file
     r_deps = rules_deps([{"text": f"{s.get('title') or ''}\n{s.get('text') or ''}", "files": known[i]} for i, s in enumerate(steps)])
     pos = {s["id"]: i for i, s in enumerate(steps)}
     out_steps = []
@@ -481,7 +493,7 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
         after = sorted(set(r_deps[i]) | set(m_deps[i]) | set(own))
         out_steps.append({"id": s["id"], "files": known[i], "filesFrom": "splitter" if filled[i] else "plan", "filled": filled[i],
                           "after": [steps[j]["id"] for j in after], "from": src[i], "why": why[i],
-                          "scope": scopes[i], "folders": folders_of[i]})
+                          "scope": scopes[i], "folders": folders_of[i], "notes": notes.strip(s.get("files"))[1]})
     return {"steps": out_steps, "by": "rules+model" if model["asked"] and not model["error"] else "rules", "model": model,
             "log": []}
 
@@ -502,7 +514,7 @@ def signature(item: dict[str, Any]) -> str:
 def needs_files(item: dict[str, Any], repo: Path | None = None) -> bool:
     """A queued build whose steps don't all hold real files yet: one lists none, or lists a folder (a scope). Its real
     files are worked out before it is taken, so the hold between builds compares real files, not folders."""
-    return any(fills(s, repo) and s.get("filesFrom") != "splitter" for s in item.get("steps") or [])
+    return any((fills(s, repo) and s.get("filesFrom") != "splitter") or notes.strip(s.get("files"))[1] for s in item.get("steps") or [])
 
 
 def _short(f: str) -> str:
@@ -558,6 +570,9 @@ def explain(groups: list[list[str]], steps: list[dict[str, Any]], result: dict[s
         if x.get("folders"):
             lines.append(f"step {num[sid]}: the plan's folders are where it looks and works, not files it shares: "
                          + ", ".join(_short(f) for f in x["folders"][:4]) + (f" +{len(x['folders']) - 4}" if len(x["folders"]) > 4 else ""))
+        if x.get("notes"):
+            lines.append(f"step {num[sid]}: status and notes files are not counted, its lines go in its own notes file: "
+                         + ", ".join(x["notes"][:4]) + (f" +{len(x['notes']) - 4}" if len(x["notes"]) > 4 else ""))
     for sid, dr in (m.get("dropped") or {}).items():
         if sid in num:
             lines.append(f"step {num[sid]}: dropped from the model's list (a folder or not a repo path): {', '.join(dr)}")

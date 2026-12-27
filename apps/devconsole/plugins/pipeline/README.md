@@ -25,6 +25,25 @@ Nothing here imports, asks or needs the old console.
 | the driver off = nothing handed out | the pass asks first (`driver.on`); off, it takes, starts and reports nothing and says so on its page |
 | `pipeline.fixes` (the Fix Library) | put into the jam fix's fix run and into a CI fix run's brief |
 
+## Status and notes: a file per step, brought together once
+
+Every step used to add lines to the same few files (`_claude/THREADS.md`, `_claude/memory/STATUS.md`,
+`_claude/memory/decisions.md`, `tracker.json`), so steps with separate code still waited for each other. Now
+(`host/notes.py`, the same file in Pipeline v1):
+
+- every step's brief names a notes file of its own, `_claude/builds/notes/<build id>/<step id>.md`, with one
+  `## <shared file>` heading per file it has lines for. A step that fails and runs again writes the same file again;
+- when every step is done, `open_pr` adds each step's lines to the end of the shared files in step order, removes
+  the notes files and makes `tracker.json` again (`notes.fold`), then commits. A pass that runs it again adds
+  nothing twice; text under no heading goes to STATUS.md. The notes folder is one git never commits
+  (`_claude/builds/*` is ignored but for reports), so a notes file never reaches main;
+- these paths, and anything under `changes/` or `sessions/`, are taken out of every step's list by the splitter
+  (the plan's own lists too, and a queued build's before it is taken) and never fail a step for a file outside its
+  list. Reports and pictures already have names of their own and are left alone.
+
+Tests: `notes_fold.py` (the same file in both copies; three steps side by side, a step that fails and runs again,
+a build with one step).
+
 ## It stays off until the switch, and there are never two
 
 - **Off until switched on.** The switch is a row of the plugin's own table (`state/switch`), off until someone says

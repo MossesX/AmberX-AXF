@@ -115,6 +115,11 @@ each is set with its command below, and who changed one, when, from what to what
 - **Two builds over the same files.** A queued build that lists a file a build in the pipeline lists is held:
   `pipeline.next` hands out the next queued build that touches none of them, and a later build touching a held
   build's files waits behind it. Emergency sends and builds that list no files are never held.
+- **Status and notes files are never a clash.** `_claude/THREADS.md`, `_claude/memory/STATUS.md`,
+  `_claude/memory/decisions.md`, `tracker.json` and anything under `changes/`, `sessions/` or `_claude/builds/notes/`
+  never meet (`isNotes` in `model.ts`): not in the groups, not between step runs, not between builds. A step writes
+  its lines in a notes file of its own and the pipeline adds them to the shared files once, when the build's steps
+  are brought together; the pipeline also reports every step's list without them.
 - **The emergency lane.** An emergency send that finds every live slot full still starts, in one extra slot only
   emergency sends may take. Pause still stops it.
 - **Queue limit.** A send to the live queue that finds it full is refused ("Queue full") and nothing is queued;

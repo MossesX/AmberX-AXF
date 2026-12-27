@@ -42,6 +42,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from . import notes
+
 REPO = Path(__file__).resolve().parents[5]
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
@@ -114,7 +116,7 @@ def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
     argv = ["bash", str(headless()), "--name", name, "--brief", str(brief_file), "--log", f"{name}.log",
             "--", "--model", model_id, *CLAUDE_ARGS]
     return {"build": bid, "step": step_id, "model": model, "modelId": model_id, "branch": branch, "worktree": str(wt),
-            "base": BASE, "briefFile": str(brief_file), "brief": with_fence(step), "name": name,
+            "base": BASE, "briefFile": str(brief_file), "brief": with_notes(bid, step_id, with_fence(step)), "name": name,
             "prepare": prepare, "argv": argv, "cwd": str(wt)}
 
 
@@ -178,6 +180,9 @@ def finish_step(item: dict[str, Any], step_id: str, worktree: str | Path, since:
     everything = changed_files(Path(worktree), since)
     merged = set(merged_only(Path(worktree), since, everything, bid))   # a merged branch's files are not the step's doing
     changed = [f for f in everything if f not in merged]
+    # the status and notes files every step writes are no step's files: never outside a list, never a file it holds
+    noted = [f for f in changed if notes.is_notes(f)]
+    changed = [f for f in changed if f not in noted]
     own = list(step.get("files") or [])
     beyond: list[str] = []
     if own:
@@ -198,12 +203,25 @@ def finish_step(item: dict[str, Any], step_id: str, worktree: str | Path, since:
         status, res = "failed", f"touched files outside its list: {', '.join(outside[:10])}" + (" …" if len(outside) > 10 else "")
     else:
         status, res = "done", result or (f"changed {len(files)} file{'' if len(files) == 1 else 's'}" if files else "changed nothing")
+        if noted and not result:
+            res += f" (and its notes: {', '.join(noted[:3])}" + (" …)" if len(noted) > 3 else ")")
         if beyond:
             res += f" (also worked beyond the splitter's guess: {', '.join(beyond[:5])}" + (" …)" if len(beyond) > 5 else ")")
         if merged:
             res += f" ({len(merged)} more file{'' if len(merged) == 1 else 's'} came in with a merged branch and {'is' if len(merged) == 1 else 'are'} not counted)"
     return {"id": bid, "steps": [{"id": step_id, "status": status, "result": res[:500], "files": files}], "outside": outside,
-            "merged": sorted(merged)}
+            "merged": sorted(merged), NOTES_TOO: noted}
+
+
+NOTES_TOO = "notes"   # where a finish report says which status and notes files the step wrote (never in `files`)
+
+
+def with_notes(bid: str, step_id: str, brief: str) -> str:
+    """A step's brief as the run is given it, with where its status and notes lines go: a file of its own, named after
+    the build and the step (notes.brief). The pipeline brings every step's notes together once (notes.fold)."""
+    if not brief.strip() or notes.BRIEF_MARK in brief:
+        return brief
+    return brief.rstrip() + "\n\n" + notes.brief(bid, step_id) + "\n"
 
 
 def _within(f: str, listed: list[str]) -> bool:

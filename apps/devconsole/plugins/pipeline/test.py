@@ -436,6 +436,13 @@ SS = importlib.util.module_from_spec(_ss)
 _ss.loader.exec_module(SS)
 SS.run(PV.splitter, PV, check, TMP)
 
+# the status and notes files every step writes no longer make steps wait (Dec 27 2026): notes_fold.py, kept word for word
+# the same in both copies of the pipeline, so both do the same on the same builds
+_nf = importlib.util.spec_from_file_location("pipeline_notes_fold", HERE / "notes_fold.py")
+NF = importlib.util.module_from_spec(_nf)
+_nf.loader.exec_module(NF)
+NF.run(PV, check, TMP)
+
 # the real Build Studio: pipeline.next {queued} lists the queued builds with their steps, and a real-file report on a
 # queued build replaces its folder (what the hold between builds compares)
 pq, (sq,) = new_plan("Folder plan", [{"title": "edit q", "text": "edit q.py", "files": ["qdir/"]}])

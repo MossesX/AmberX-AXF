@@ -2515,6 +2515,13 @@ SS = importlib.util.module_from_spec(_ss)
 _ss.loader.exec_module(SS)
 SS.run(SP, PV, check, TMP)
 
+# the status and notes files every step writes no longer make steps wait (Dec 27 2026): notes_fold.py, kept word for word
+# the same in both copies of the pipeline, so both do the same on the same builds
+_nf = importlib.util.spec_from_file_location("pipeline_notes_fold", HERE / "notes_fold.py")
+NF = importlib.util.module_from_spec(_nf)
+_nf.loader.exec_module(NF)
+NF.run(PV, check, TMP)
+
 # 7. reports only, never starts by itself, never names Build Studio's folder
 src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py", "fixer.py", "jam.py", "driver.py", "throttle.py"))
 check(not re.search(r"\.load\(|\.change\(|data_store|data-store|axf_data", src), "server code never reads or writes a store (reports only)")

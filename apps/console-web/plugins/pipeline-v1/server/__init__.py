@@ -76,7 +76,7 @@ import time
 from contextlib import contextmanager
 from typing import Iterator
 
-from . import fixer, jam, launcher, prci, splitter, throttle
+from . import fixer, jam, launcher, notes, prci, splitter, throttle
 from .runner import plan_steps
 
 router = APIRouter()
@@ -187,8 +187,9 @@ def work_out_queued(s: Any, by: str, but: str = "") -> list[dict[str, Any]]:
             continue
         res = splitter.split(it, repo)
         status = {x["id"]: x.get("status") or "todo" for x in it["steps"]}
-        rep = [{"id": x["id"], "status": status[x["id"]], "files": x["files"], "filesFrom": "splitter", "after": x["after"]}
-               for x in res["steps"] if x["filled"] and x["files"]]
+        # a list a person named that held a status or notes file is told again without it (still the plan's list)
+        rep = [{"id": x["id"], "status": status[x["id"]], "files": x["files"], "filesFrom": "splitter" if x["filled"] else "plan", "after": x["after"]}
+               for x in res["steps"] if x["files"] and (x["filled"] or x.get("notes"))]
         entry: dict[str, Any] = {"id": it["id"], "title": it.get("title", ""), "steps": len(rep), "by": res["by"],
                                  **({"error": res["model"]["error"]} if res["model"].get("error") else {})}
         if rep:
@@ -196,9 +197,9 @@ def work_out_queued(s: Any, by: str, but: str = "") -> list[dict[str, Any]]:
                 s.report({"id": it["id"], "steps": rep}, by)
             except Exception as e:  # noqa: BLE001 — refused: the split works it out again at the take
                 entry["refused"] = _refusal(e)
-        if len(rep) < sum(1 for x in res["steps"] if x["filled"]) and "refused" not in entry:
+        if sum(1 for r in rep if r["filesFrom"] == "splitter") < sum(1 for x in res["steps"] if x["filled"]) and "refused" not in entry:
             told = {r["id"]: r for r in rep}
-            _PRESPLIT[it["id"]] = splitter.signature({**it, "steps": [{**st, **({"files": told[st["id"]]["files"], "filesFrom": "splitter"} if st["id"] in told else {})} for st in it["steps"]]})
+            _PRESPLIT[it["id"]] = splitter.signature({**it, "steps": [{**st, **({"files": told[st["id"]]["files"], "filesFrom": told[st["id"]]["filesFrom"]} if st["id"] in told else {})} for st in it["steps"]]})
         out.append(entry)
     return out
 
@@ -249,7 +250,8 @@ def split_next(dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]
     status = {x["id"]: x.get("status") or "todo" for x in steps}
     filled = [x for x in res["steps"] if x["filled"]]
     reported = [{"id": x["id"], "status": status[x["id"]], "after": x["after"],
-                 **({"files": x["files"], "filesFrom": "splitter"} if x in filled else {})} for x in res["steps"]]
+                 **({"files": x["files"], "filesFrom": "splitter"} if x["filled"] else
+                    {"files": x["files"], "filesFrom": "plan"} if x.get("notes") else {})} for x in res["steps"]]
     out: dict[str, Any] = {"ok": True, "took": item["id"], "title": item.get("title", ""), "files": {x["id"]: x["files"] for x in filled},
                            "after": {x["id"]: x["after"] for x in res["steps"] if x["after"]}, "by": res["by"],
                            "rules": [r["id"] for r in item.get("rules") or []], "dryRun": False, "reports": [],
@@ -336,8 +338,8 @@ def finish_step(item_id: str, step_id: str, since: str, ok: bool = True, result:
         rep = launcher.finish_step(b, step_id, wt, since, ok=ok, result=result, siblings=[x for x in group if x != step_id])
     except (ValueError, RuntimeError) as e:
         return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
-    outside = rep.pop("outside")
-    out = {"ok": True, "id": b["id"], "report": rep, "outside": outside, "dryRun": dry_run}
+    outside, noted = rep.pop("outside"), rep.pop(launcher.NOTES_TOO, [])
+    out = {"ok": True, "id": b["id"], "report": rep, "outside": outside, "notes": noted, "dryRun": dry_run}
     if not dry_run:
         try:
             s.report(rep, by)
@@ -704,11 +706,17 @@ def open_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -
         return {"ok": True, "id": b["id"], "state": "plan", "branch": f"claude/pv1-{b['id']}", "dryRun": True,
                 "note": f"would commit, push claude/pv1-{b['id']}, open one PR against main and dispatch CI once"}
     try:
+        # the steps are brought together: each step's notes go into the shared status and notes files once, in step
+        # order, before the PR's commit takes the worktree (notes.fold; a pass that runs it again finds nothing to add)
+        folded = notes.fold(wt, b)
         pr = prci.open_pr(b, wt, launcher.data_dir() / "briefs" / f"{b['id']}-pr.md")
     except ValueError as e:
         return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
         return {"ok": False, "id": b["id"], "state": "failed", **_gh(e), "note": str(e)[:300]}
+    pr["notes"] = folded
+    if folded["added"] or folded["kept"]:
+        pr["note"] = f"{pr['note']}; {folded['note']}"
     rep = {"id": b["id"], "status": "testing", "branch": pr["branch"], "note": pr["note"],
            "pr": {"number": pr["number"], "url": pr["url"], "base": prci.BASE}, "ci": {"state": "pending"}}
     out = {"ok": True, "id": b["id"], "state": "opened", **pr}

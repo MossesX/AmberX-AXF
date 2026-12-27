@@ -1321,11 +1321,20 @@ function logReport(doc: Doc, it: Item, report: Rec, srs: Rec[], by: string): voi
 /** Two listed paths meet: the same file, or one is a folder (ends in '/') the other is in. */
 const meets = (a: string, b: string) => a === b || (a.endsWith('/') && b.startsWith(a)) || (b.endsWith('/') && a.startsWith(b));
 
-/** The entries of `a` that meet an entry of `b`. Empty = the two touch nothing in common. */
+/**
+ * The status and notes files every step writes: the shared logs, the generated tracker, and the folders whose files each
+ * have a name of their own. They are no step's files: a step writes its lines in a notes file of its own and the
+ * pipeline brings them together once, so two steps (or two builds) that list one never wait for each other over it.
+ */
+const NOTES_FILES: readonly string[] = ['_claude/THREADS.md', '_claude/memory/STATUS.md', '_claude/memory/decisions.md', 'tracker.json'];
+const NOTES_DIRS: readonly string[] = ['changes/', 'sessions/', '_claude/builds/notes/'];
+export const isNotes = (p: string): boolean => NOTES_FILES.includes(p) || NOTES_DIRS.some((d) => p.startsWith(d) || `${p}/` === d);
+
+/** The entries of `a` that meet an entry of `b`. Empty = the two touch nothing in common. Status and notes files never meet. */
 export function common(a: Iterable<string>, b: Iterable<string>): Set<string> {
-  const bs = [...b];
+  const bs = [...b].filter((y) => !isNotes(y));
   const out = new Set<string>();
-  for (const x of a) if (bs.some((y) => meets(x, y))) out.add(x);
+  for (const x of a) if (!isNotes(x) && bs.some((y) => meets(x, y))) out.add(x);
   return out;
 }
 
