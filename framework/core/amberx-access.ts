@@ -53,6 +53,7 @@ export const ROUTES: readonly AccessRoute[] = Object.freeze([
   route('/', READ, 'everyone', 'host', 'the page: your own desktop (a user while AmberX is closed to users, or paused: one plain page)'),
   route('/main.mjs', READ, 'everyone', 'host', 'the page\'s script'),
   route('/page-errors.mjs', READ, 'everyone', 'host', 'what the script imports to log the page\'s own errors'),
+  route('/desktop-widget-rules.mjs', READ, 'everyone', 'host', 'what the script imports to lay out the widgets of the desktop: the framework\'s own rules, no data'),
   route('/axf.css', READ, 'everyone', 'host', 'the framework\'s stylesheet'),
   route('/desktop.css', READ, 'everyone', 'host', 'the desktop\'s layout'),
   route('/look.css', READ, 'everyone', 'host', 'the look you wear: your own pick'),
@@ -93,6 +94,8 @@ export const SHELL_COMMANDS: Readonly<Record<string, AccessWho>> = Object.freeze
   settings: 'everyone', skins: 'everyone', appearance: 'everyone', dock: 'everyone', wallpaper: 'everyone',
   // the tips of your own desktop; whether everybody else gets them is the owner's
   tips: 'everyone', 'tips.users': 'owner',
+  // the widgets of your own desktop: which are on, where, how big, their own settings
+  widget: 'everyone', widgets: 'everyone',
   // what goes wrong on your own page, logged under your own id
   page: 'everyone',
   // your own files; the store's housekeeping is the owner's (below)

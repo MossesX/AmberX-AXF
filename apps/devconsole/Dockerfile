@@ -40,6 +40,9 @@ COPY apps/devconsole/plugins ./plugins
 # The edit-mode tweaks that were landed (amberx-edit-landing@1): asset@1 documents, how the apps ship.
 COPY apps/devconsole/assets ./landed
 COPY framework/assets/skin ./assets/skin
+# the desktop's own widgets (desktop-widget@1) and the rules the page lays them out with
+COPY framework/assets/desktop-widget ./assets/desktop-widget
+COPY framework/core/engines/desktop-widget-rules.mjs ./web/desktop-widget-rules.mjs
 COPY framework/assets/color-theme ./assets/color-theme
 COPY framework/assets/style-theme ./assets/style-theme
 COPY framework/assets/layout ./assets/layout

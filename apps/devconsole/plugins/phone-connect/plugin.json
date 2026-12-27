@@ -2,7 +2,7 @@
   "$axf": "amberx-plugin@1",
   "id": "phone-connect",
   "label": "Phone Connect",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "What the console tells the phone: a build that waits for your answer, a step over its time cap, a stuck step, a failure, a landing. Each is kept as a row, sent to the paired phone through axHub's phone service, and shown here with whether it got there.",
   "icon": "bell",
   "audience": "owner",

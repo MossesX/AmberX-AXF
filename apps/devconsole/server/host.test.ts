@@ -194,7 +194,10 @@ async function main() {
   check('/desktop.css is the desktop\'s own layout', deskFile.status === 200 && /^text\/css/.test(deskFile.headers['content-type']) && deskFile.body === read('apps/devconsole/desktop.css'));
   const errorsFile = await get('/page-errors.mjs');
   check('/page-errors.mjs is what the script imports to log the page\'s errors', errorsFile.status === 200 && /^text\/javascript/.test(errorsFile.headers['content-type']) && errorsFile.body === read('apps/devconsole/page-errors.mjs') && read('apps/devconsole/main.mjs').includes("from './page-errors.mjs'"));
-  for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/axf.css', '/look.css', '/desktop.css']) {
+  const rulesFile = await get('/desktop-widget-rules.mjs');
+  check('/desktop-widget-rules.mjs is the framework\'s own rules, what the script imports to lay out the desktop\'s widgets', rulesFile.status === 200 && /^text\/javascript/.test(rulesFile.headers['content-type']) && rulesFile.body === read('framework/core/engines/desktop-widget-rules.mjs') && read('apps/devconsole/main.mjs').includes("from './desktop-widget-rules.mjs'") && !/^import /m.test(rulesFile.body));
+  check('the image carries the widgets\' rules beside the page and the desktop\'s own widgets', read('apps/devconsole/Dockerfile').includes('COPY framework/core/engines/desktop-widget-rules.mjs ./web/desktop-widget-rules.mjs') && read('apps/devconsole/Dockerfile').includes('COPY framework/assets/desktop-widget ./assets/desktop-widget'));
+  for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/axf.css', '/look.css', '/desktop.css']) {
     check(`signed out: ${path} is refused`, (await get(path, { host: HOST_DOMAIN })).status === 401);
     // a user's "not ready" page is drawn with the framework's stylesheet and the starter look: those two and nothing else
     check(`a user does not get ${path}`, (await get(path, session('conrad', 'user', ''))).status === (path === '/axf.css' || path === '/look.css' ? 200 : 403));
@@ -219,7 +222,10 @@ async function main() {
   const paneFn = /\nfunction placePane\(node, width\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
   // a right-click menu opens where the press was, the same way: one function, the two sides of a point
   const menuFn = /\nfunction placeMenu\(node, x, y\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
-  const jsRest = js.replace(placeFn, '').replace(paneFn, '').replace(menuFn, '');
+  // a widget on the desktop gets its cells of the grid, the same way: one function, counts as custom properties
+  const cellsFn = /\nfunction placeCells\(node, cells\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
+  const jsRest = js.replace(placeFn, '').replace(paneFn, '').replace(menuFn, '').replace(cellsFn, '');
+  check('a widget gets its cells of the desktop\'s grid as counts, and that is all it sets: never a length', cellsFn.length > 0 && (cellsFn.match(/\.style\./g) ?? []).length === 1 && /setProperty\(`--amberx-w\$\{k\}`, String\(Math\.round\(/.test(cellsFn) && !/px|rem|em\b/.test(cellsFn), cellsFn);
   check('a right-click menu is put where the press was, and that is all it sets', menuFn.length > 0 && (menuFn.match(/\.style\./g) ?? []).length === 1 && /\[\['left', x\], \['top', y\]\]/.test(menuFn), menuFn);
   check('a pane gets the width the panes engine gave it, and that is all it sets', paneFn.length > 0 && (paneFn.match(/\.style\./g) ?? []).length === 1 && /setProperty\('width', /.test(paneFn) && !/;\s*\S/.test(paneFn.trim().replace(/;$/, '')), paneFn);
   check('the page has no inline style or script', !/<style|\\sstyle=|\\son[a-z]+=|<script(?![^>]*\bsrc=)/i.test(html) && !/\.style\b|style\s*=|cssText|innerHTML|insertAdjacentHTML|document\.write/.test(jsRest));
@@ -617,7 +623,7 @@ async function main() {
   check('the image carries no secret, database address or env file', !instructions.some((l) => /SECRET|PASSWORD|TOKEN|DATABASE_URL|(^|[\s\/])\.env\b/i.test(l)));
   check('the image runs unprivileged on the host\'s port', instructions.some((l) => /^USER node$/.test(l.trim())) && instructions.some((l) => l.trim() === `EXPOSE ${HOST_PORT}`));
   const ignore = read('apps/devconsole/Dockerfile.dockerignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`)) && ignore.includes('**/*.env'));
+  check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`) || l === '!framework/assets/desktop-widget') && ignore.includes('**/*.env'));
 
   check('the image carries the plugin folders: bundled, and as text for the contract check', instructions.filter((l) => l.trim() === 'COPY apps/devconsole/plugins ./plugins').length === 2 && ignore.includes('!apps/devconsole/plugins') && ignore.includes('**/*.test.ts'));
   check('the image carries the app manifest', instructions.includes('COPY apps/devconsole/app.manifest.json ./apps/devconsole.json') && ignore.includes('!apps/devconsole/app.manifest.json'));

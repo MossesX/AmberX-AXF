@@ -30,9 +30,12 @@
  */
 
 import { assetRef } from './asset-map.mjs';
+import { DESKTOP_WIDGET_MAP } from './desktop-widget-rules.mjs';
 import { DEFAULT_SETTINGS_KNOWN, DEFAULT_SETTINGS_LAYOUT, defaultSettingsLayoutOf, defaultSettingsPartId, defaultSettingsParts, fillSettingsText } from './default-settings.mjs';
 
 export const CONSOLE_ASSETS_CONTRACT = 'console-assets@1';
+/** The maps of the asset types only this shell draws (asset-types.amberx.json): one map each, in the map of maps. */
+export const CONSOLE_OWN_MAPS = Object.freeze([DESKTOP_WIDGET_MAP]);
 /** The app these screens belong to (apps/devconsole/app.manifest.json). */
 export const CONSOLE_APP = 'devconsole';
 
@@ -57,7 +60,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   rules: assetRef('page', 'rules.screen'),
   settings: assetRef('settings-page', 'amberx.app-settings'),
   skinSample: assetRef('dialog', 'amberx.skin-preview-sample'),
-  deskTips: assetRef('dialog', 'amberx.desktop-tips'),
+  widget: assetRef('desktop-widget', 'amberx.widget'),
   toast: assetRef('popup', 'amberx.toast'),
   dock: assetRef('toolbar', 'amberx.dock'),
   editBar: assetRef('toolbar', 'amberx.edit-bar'),
@@ -129,8 +132,9 @@ const ENTRIES = Object.freeze([
       ['offers', 'Apps to install', 'container'], ['offer', 'Install an app', 'button'], ['empty', 'Nothing installed', null, 'empty-state'],
       ['away', 'The shell did not answer', null, 'empty-state'], ['loading', 'Icons on their way, as grey shapes', null, 'status'],
       ['signed-out', 'Signed out, or not allowed', null, 'empty-state'], ['state-title', 'What happened, in a word', 'heading'], ['state-text', 'What it means', 'text'],
-      ['try-now', 'Ask the shell again', 'button'], ['load-again', 'Load the page again (through the sign-in)', 'link']),
-    holds: [R.tileArt, R.skinPreview, R.settingsPlace, R.deskTips],
+      ['try-now', 'Ask the shell again', 'button'], ['load-again', 'Load the page again (through the sign-in)', 'link'],
+      ['widgets', 'Widgets, over the wallpaper', 'container']),
+    holds: [R.tileArt, R.skinPreview, R.settingsPlace, R.widget],
     meta: { selector: '#amberx-view', address: 'desktop' },
   },
   {
@@ -310,13 +314,18 @@ const ENTRIES = Object.freeze([
     meta: { selector: '.fx-dialog', address: 'desktop/view:skins/dialog:sample' },
   },
   {
-    // tips when the desktop opens (desktop-tips@1): a short list, each line with its icon and, where it helps, Show me
-    map: 'dialog', id: 'amberx.desktop-tips', label: 'Tips', owner: SHELL, in: R.desktop,
-    parts: parts(['heading', 'Title', 'heading'], ['count', 'Which tips these are', 'text'], ['text', 'What the tips are', 'text'], ['tips', 'The tips', 'container'],
-      ['tip', 'A tip', 'section'], ['tip-icon', 'Its icon', null, 'icon'], ['tip-text', 'Its one line', 'text'], ['show-me', 'Show me', 'button'],
-      ['empty', 'No tip for this device', null, 'empty-state'], ['actions', 'Its presses', 'container'], ['off', 'Don\'t show tips', 'button'], ['more', 'More tips', 'button'], ['close', 'Got it', 'button']),
+    // a widget on the desktop (desktop-widget@1): every widget is drawn from this one asset, over the wallpaper,
+    // beside the icons and under every window; what it shows is data, its look is the skin's
+    map: 'desktop-widget', id: 'amberx.widget', label: 'A widget on the desktop', owner: SHELL, in: R.desktop,
+    parts: parts(['frame', 'Its box', 'container'], ['head', 'Its top line', 'container'], ['icon', 'Its icon', null, 'icon'], ['name', 'Its name', 'heading'], ['more', 'Its menu', 'icon-button'],
+      ['text', 'Its words', 'text'], ['number', 'Its number', 'text'], ['number-label', 'What the number counts', 'label'], ['state', 'Its state, as a word', null, 'status'],
+      ['rows', 'Its rows', 'container'], ['row', 'A row', 'section'], ['row-label', 'A row\'s words', 'text'], ['row-value', 'A row\'s value', 'text'], ['row-press', 'A row\'s press', 'button'], ['rest', 'How many more rows there are', 'text'],
+      ['buttons', 'Its buttons', 'container'], ['button', 'A button', 'button'],
+      ['empty', 'Nothing to show', null, 'empty-state'], ['problem', 'It could not be read', null, 'empty-state'], ['again', 'Read it again', 'button'],
+      // a card (the tips are the first): which of its pages it is on, the one before and the next, and its X
+      ['count', 'Which page it is on', 'text'], ['previous', 'The one before', 'icon-button'], ['next', 'The next one', 'icon-button'], ['close', 'Its X', 'icon-button']),
     holds: [R.glyphs],
-    meta: { selector: '[data-axf-tips-dialog]', address: 'desktop/dialog:tips' },
+    meta: { selector: '[data-axf-widget]', address: 'desktop/panel:widget-{widget}' },
   },
   {
     // the dialog of a page@1 page, over the screen: its title, its blocks, its presses and its close
@@ -485,6 +494,13 @@ export function consoleAsset(ref) {
  * `{ ok, problems }`; nothing is registered when it is not ok.
  */
 export function registerConsoleAssets(maps) {
+  // the shell's own asset types (framework/schemas/asset-types.amberx.json) are in no shared registry, so their maps
+  // are defined here, before anything lands in them; defining one again the same way changes nothing
+  for (const map of CONSOLE_OWN_MAPS) {
+    if (maps.types().some((t) => t.id === map.id)) continue;
+    const r = maps.defineMap({ ...map, assetTypes: [...map.assetTypes] });
+    if (!r.ok) return { ok: false, problems: r.problems };
+  }
   return maps.register(consoleAssetEntries());
 }
 

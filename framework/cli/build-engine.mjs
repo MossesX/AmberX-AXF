@@ -11,6 +11,7 @@ import { helpErrors } from '../core/engines/help-rules.mjs';
 import { navStyleErrors, navStyleSchemaProperties } from '../core/engines/navstyle-rules.mjs';
 import { AGENT_CARD_TYPE, agentCardErrors, agentCardSchemaProperties } from '../core/engines/agent-card-rules.mjs';
 import { CARD_TYPE, cardErrors, cardSchemaProperties } from '../core/engines/card-rules.mjs';
+import { DESKTOP_WIDGET_TYPE, desktopWidgetErrors, desktopWidgetSchemaProperties } from '../core/engines/desktop-widget-rules.mjs';
 import { toolbarErrors, toolbarItemSchema, toolbarSchemaProperties } from '../core/engines/toolbar-rules.mjs';
 import { toolbarMigrationErrors } from '../core/engines/toolbar-migrate.mjs';
 import { partsErrors as skinPartsErrors } from '../core/engines/skin-coverage.mjs';
@@ -48,6 +49,11 @@ const customizeSpec = readJson(join(FRAMEWORK_DIR, 'schemas/customize.json'));
 const ANDROID_SPEC = join(FRAMEWORK_DIR, 'schemas/asset-types.android.json');
 if (existsSync(ANDROID_SPEC)) {
   for (const [id, t] of Object.entries(readJson(ANDROID_SPEC).types)) spec.types[id] ??= { ...t, optional: true };
+}
+/** Asset types only the AmberX shell draws (desktop-widget first), layered the same way: validated and given a schema, never shared. */
+const AMBERX_SPEC = join(FRAMEWORK_DIR, 'schemas/asset-types.amberx.json');
+if (existsSync(AMBERX_SPEC)) {
+  for (const [id, t] of Object.entries(readJson(AMBERX_SPEC).types)) spec.types[id] ??= { ...t, optional: true };
 }
 export const structure = readJson(join(FRAMEWORK_DIR, 'schemas/app-structure.json'));
 
@@ -191,6 +197,8 @@ export function validateAsset(raw) {
   errors.push(...agentCardErrors(raw.type, raw.data));
   // card@1: ONE validator shared with core (core/engines/card-rules.mjs)
   errors.push(...cardErrors(raw.type, raw.data));
+  // desktop-widget@1: ONE validator shared with core (core/engines/desktop-widget-rules.mjs)
+  errors.push(...desktopWidgetErrors(raw.type, raw.data));
   // page-toolbar@1: ONE validator shared with core (core/engines/toolbar-rules.mjs); both toolbar shapes
   errors.push(...toolbarErrors(raw.type, raw.data));
   // toolbar-list@1 → page-toolbar@1 (core/engines/toolbar-migrate.mjs): the migrated asset is valid and draws the same
@@ -1066,6 +1074,7 @@ export function writeSchemas(outDir = join(FRAMEWORK_DIR, 'schemas/json')) {
     if (isLayoutType(type)) Object.assign(props, layoutSchemaProperties());
     if (type === AGENT_CARD_TYPE) Object.assign(props, agentCardSchemaProperties());
     if (type === CARD_TYPE) Object.assign(props, cardSchemaProperties());
+    if (type === DESKTOP_WIDGET_TYPE) Object.assign(props, desktopWidgetSchemaProperties());
     // page-toolbar@1: scope, groups (items through $defs.toolbarItem) and overflow
     if (type === 'toolbar') Object.assign(props, toolbarSchemaProperties());
     if (DEMO_TYPES.includes(type)) Object.assign(props, demoSchemaProperties(type));

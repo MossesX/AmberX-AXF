@@ -16,6 +16,7 @@
 !framework/schemas
 !framework/ui/axf.css
 !framework/assets/skin
+!framework/assets/desktop-widget
 !framework/assets/color-theme
 !framework/assets/style-theme
 !framework/assets/layout

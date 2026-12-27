@@ -50,6 +50,7 @@ import * as controlTokens from './engines/control-tokens.mjs';
 import * as customize from './engines/customize';
 import * as defaultSettings from './engines/default-settings.mjs';
 import * as demoRules from './engines/demo-rules.mjs';
+import * as desktopWidgetRules from './engines/desktop-widget-rules.mjs';
 import * as dock from './engines/dock';
 import * as embed from './engines/embed';
 import * as helpRules from './engines/help-rules.mjs';
@@ -148,6 +149,7 @@ export const ENGINE_MODULES = Object.freeze({
   customize,
   'default-settings': defaultSettings,
   'demo-rules': demoRules,
+  'desktop-widget-rules': desktopWidgetRules,
   dock,
   embed,
   'help-rules': helpRules,

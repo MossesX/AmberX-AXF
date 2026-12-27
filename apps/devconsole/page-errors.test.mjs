@@ -47,6 +47,7 @@ class FakeNode {
   remove() { if (this.parent) this.parent.children = this.parent.children.filter((c) => c !== this); }
   addEventListener(type, fn) { this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]); }
   fire(type, event = {}) { for (const fn of this.listeners.get(type) ?? []) fn({ stopPropagation() {}, preventDefault() {}, target: this, ...event }); }
+  get parentElement() { return this.parent; }
   get childElementCount() { return this.children.filter((c) => c instanceof FakeNode).length; }
   get classList() { return { toggle: () => {}, add: () => {}, remove: () => {} }; }
   all(match, out = []) { for (const c of this.children) if (c instanceof FakeNode) { if (match(c)) out.push(c); c.all(match, out); } return out; }
@@ -73,6 +74,8 @@ const notJson = (status) => ({ ok: false, status, json: async () => { throw new 
 let loads = 0;
 async function loadPage(shell) {
   const ids = Object.fromEntries(['amberx-view', 'amberx-dock', 'amberx-windows', 'amberx-toasts', 'amberx-main', 'amberx-look'].map((id) => [id, new FakeNode('div')]));
+  // the page's frame holds its main part (index.html): what is laid over the desktop, the widgets, is put beside it
+  new FakeNode('div').append(ids['amberx-main']);
   const timers = [];
   const sent = [];
   const uncaught = [];

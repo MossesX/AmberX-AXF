@@ -69,6 +69,12 @@ owner's, like the plugin, and shows only while Phone Connect is installed. The d
 (`amberx.tips.*`: "show me the tips", "turn off the tips") are shell commands with phrases, so the phone's voice
 reaches them like every other command; nothing else of Phone Connect changed.
 
+Version 1.0.2 keeps up with the tips becoming a small widget on the desktop (Dec 27 2026): its tip is shown on that
+card, one tip at a time, with **Send a test** as the card's Show me. By voice from the phone the card is turned and
+put away with the shell's own commands: "next tip", "previous tip" (`amberx.tips.more`, `amberx.tips.previous`),
+"close the tips", "show me the tips", "turn off the tips", and "move the tips widget to the bottom left". Nothing of
+Phone Connect's own code changed.
+
 ## The carrier
 
 ```bash

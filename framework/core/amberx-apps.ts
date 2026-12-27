@@ -37,6 +37,7 @@ import type { PluginLoader, PluginNavEntry } from './amberx-plugin-loader';
 import { notificationTypeProblems, notificationTypesOf, type NotificationTypeSpec } from './engines/notification-store.mjs';
 import { settingsListOf, settingsListProblems, type ListedSetting } from './settings-list';
 import { manifestTipProblems } from './tips-list';
+import { manifestWidgetProblems } from './widgets-list';
 
 export const APP_FRAME = 'amberx-app@1';
 /** The file an app is: its manifest. */
@@ -44,7 +45,7 @@ export const APP_MANIFEST = 'app.manifest.json';
 /** Where the shell keeps the list of installed apps, relative to its part of the store. */
 export const APPS_DOC = 'apps.json';
 /** Every key a manifest may hold. Anything else is refused. */
-export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications', 'settings', 'noSettings', 'audience', 'desktop', 'single', 'tips'] as const);
+export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications', 'settings', 'noSettings', 'audience', 'desktop', 'single', 'tips', 'widgets'] as const);
 /**
  * Who an app is for (amberx-users@1). `owner`, the default: Brett's own tools (the Dev Console and everything like it),
  * never offered to a user, and refused to one by command and by address. `everyone`: an app any signed-in account may
@@ -119,6 +120,8 @@ export interface AppManifest {
   single?: boolean;
   /** the tips it ships for when the desktop opens (desktop-tips@1): each one plain line, an icon, and for Show me a command of one of its plugins */
   tips?: unknown[];
+  /** the desktop widgets it ships (desktop-widget@1): each data only, running only commands of its own plugins */
+  widgets?: unknown[];
 }
 
 /** What is wrong with an app manifest (empty = it may be installed). Pure. */
@@ -148,6 +151,8 @@ export function appManifestProblems(raw: unknown): string[] {
   if (raw.settings !== undefined || raw.noSettings !== undefined) out.push(...settingsListProblems(raw, { strict: false }));
   // the tips it ships (desktop-tips@1); that a command a tip names exists is checked where its plugins are known
   if (typeof raw.id === 'string') out.push(...manifestTipProblems(raw.id, raw));
+  // the desktop widgets it ships (desktop-widget@1); that a command one names exists is checked where its plugins are known
+  if (typeof raw.id === 'string') out.push(...manifestWidgetProblems(raw.id, raw));
   return out;
 }
 
@@ -161,6 +166,7 @@ const clean = (m: AppManifest): AppManifest => ({
   ...(m.desktop === false ? { desktop: false as const } : {}),
   ...(m.single === true ? { single: true as const } : {}),
   ...(Array.isArray(m.tips) && m.tips.length ? { tips: JSON.parse(JSON.stringify(m.tips)) as unknown[] } : {}),
+  ...(Array.isArray(m.widgets) && m.widgets.length ? { widgets: JSON.parse(JSON.stringify(m.widgets)) as unknown[] } : {}),
 });
 
 /* ================================================================== nav and app menu */
