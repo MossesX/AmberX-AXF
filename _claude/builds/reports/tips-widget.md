@@ -114,7 +114,7 @@ Computer (1440 x 900), light and dark:
 - **`framework-rules check` on this machine** names rule 8 (the check `plugin-lifecycle`) for a line in
   `apps/text-threads/_claude/shared/rules/RULES.md`. That file is a git-ignored copy `claude-sync` wrote when this
   session started; it is not in the repo and CI does not have it. On a clean copy of this commit the same check
-  passes (CLEAN_COPY).
+  passes (64 plugins checked).
 - **The 59 checks of the CI sweep that did not pass here** are the old console's and the other apps', and fail on
   this machine for its own reasons: no `python`, Node 20 (`--experimental-strip-types`, `jsdom` and `react` not
   installed), `/tmp/sweep` left by another run, and the same git-ignored `apps/*/_claude/shared/` copies
