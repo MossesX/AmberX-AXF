@@ -59,11 +59,13 @@ does not name.
 | `nav` | no | its navigation entry (rule `nav`) |
 | `audience` | no | who a plugin that stands on its own is for: `owner` or `everyone` (amberx-access@1). A plugin of an app is for whoever its app is for and does not say it. A plugin on its own that does not say is the owner's, and the access check fails until it says |
 | `desktop` | no | a plugin of an app with a screen of its own (a `screen` command): `true` puts its icon on the desktop until it is taken off. None = off until it is put on (Show on desktop) |
+| `single` | no | `true` = it runs in one window only: the dock never offers it New window, even with "Same window more than once" on. None = it may be open in more than one window, each keeping its own place (which page, scroll, what is typed) and sharing its data and settings |
 | `commands` | no | its actions (rule `commands`) |
 | `settings` | no | its settings (rule `settings`) |
 | `noSettings` | no | one plain sentence saying why it has no settings of its own; a plugin has `settings` or this |
 | `tables` | no | its data tables (rule `tables`) |
 | `events` | no | the events it emits (rule `events`) |
+| `tips` | no | the tips it ships for when the desktop opens (desktop-tips@1): `[{ id, text, icon, mouse?, show?: { command }, for?: "owner", where?: ["app", "browser"], needs?: { commands, features, apps, touch }, say? }]`. Each is one plain line (160 characters at most) with a glyph every icon pack has; Show me runs only a command of the plugin's own, and a command a tip names must be one the manifest lists. A tip shows only while the plugin is installed, to whom it is for, where it works |
 | `builtWith` | no | the model that built it and when |
 
 Any other key is refused.
@@ -114,6 +116,11 @@ on the desktop", "take build studio off the desktop"). `"desktop": true` in the 
 off. Turning it off takes away the icon and nothing else; the icon's place is kept for when it comes back. A plugin
 with no `screen` command is not offered the switch.
 
+**An app with no icon** (Brett, Dec 26 2026). An app whose manifest says `"desktop": false` (amberx-app@1) has no icon
+and no pin of its own: every plugin of it with a `screen` command has its icon on by itself (a manifest that says
+nothing of `desktop` counts as on; `"desktop": false` on the plugin still keeps it off), its nav command opens the
+plugin's own window, and its page is never drawn in the app's window. The app still opens by its name.
+
 ### `settings`: settings
 
 Every setting of a plugin is in its manifest (settings-list@1, `settings-list.ts`, the same list an app uses): `key`,
@@ -138,8 +145,9 @@ A plugin that has no settings of its own says why in `noSettings`. CI fails a pl
 (`node framework/core/settings-check.mjs`).
 
 A plugin ships no settings screen and stores no setting. The framework makes its settings page from the list
-(settings-page@1, `settings-page.ts`): the level toolbar, its sections, search, reset, Appearance and, for a plugin
-with a screen, Opens in. The shell keeps the values on axHub and makes three commands for every plugin that has
+(settings-page@1, `settings-page.ts`): the level toolbar, its sections, search, reset and, for a plugin with a
+screen, Opens in. On the desktop a plugin's page has no Appearance: the look is set once, in the box at the top of
+the desktop's Settings, and a plugin never lists the skin or light or dark as a setting of its own. The shell keeps the values on axHub and makes three commands for every plugin that has
 settings, so each one works by voice too:
 
 | Command | What it does |

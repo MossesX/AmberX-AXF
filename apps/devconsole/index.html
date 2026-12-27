@@ -19,16 +19,20 @@
     <div id="root" class="fx-frame amberx-desk">
       <div class="fx-shell">
         <main class="fx-main" id="amberx-main" data-axf-target="view:amberx-desktop">
+          <!-- The desktop's menu for the keyboard and screen readers: the page's first stop, shown while it has the focus. -->
+          <button class="fx-btn amberx-deskmenu" type="button" id="amberx-deskmenu" hidden aria-haspopup="menu" aria-expanded="false" data-axf-menu-for="view:amberx-desktop" data-axf-target="view:amberx-desktop/button:menu" title="The desktop's menu: appearance, settings and more">Desktop menu</button>
           <div class="fx-main__inner">
             <section class="amberx-screen" id="amberx-view" aria-live="polite" aria-label="AmberX desktop"></section>
           </div>
         </main>
       </div>
       <!-- The dock: floats at the bottom with the pinned and open apps. Windows may use everything above it. -->
-      <div class="amberx-dockrow">
+      <div class="amberx-dockrow" id="amberx-dockrow">
         <div class="amberx-dock" id="amberx-dock" role="toolbar" aria-label="Dock" data-axf-toolbar="dock" data-axf-target="view:amberx-desktop/toolbar:dock"></div>
       </div>
     </div>
+    <!-- The bottom edge while the dock hides by itself: the pointer or a finger there brings the dock back. -->
+    <div class="amberx-dockedge" id="amberx-dockedge" hidden aria-hidden="true"></div>
     <!-- Open apps, each in its window, placed by the framework's windows engine (the shell runs it). -->
     <div id="amberx-windows"></div>
     <div class="fx-toasts" id="amberx-toasts" role="status" aria-live="polite"></div>

@@ -199,7 +199,7 @@ test('the map of maps is sound and holds every screen of the console', () => {
   }
 });
 
-test('the console starts as it ships: the page and its files, the starter skin, the desktop with an icon per app', async () => {
+test('the console starts as it ships: the page and its files, the starter skin, the desktop with an icon per plugin of the app', async () => {
   live = await consoleHost();
   for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/axf.css', '/desktop.css', '/look.css']) {
     const r = await live.page(path);
@@ -208,8 +208,8 @@ test('the console starts as it ships: the page and its files, the starter skin, 
   }
   const view = await live.view();
   assert.equal(view.look.skin.id, STARTER_SKIN);
-  // an icon per app, and Build Studio's own (Show on desktop, on in its manifest: Brett, Dec 25 2026)
-  assert.deepEqual(view.desktop.tiles.map((t) => t.id), ['build-studio', APP]);
+  // the Dev Console has no icon (Brett, Dec 26 2026): each of its plugins has its own, and it still opens by its name
+  assert.deepEqual(view.desktop.tiles.map((t) => t.id), ['build-studio', 'sandbox']);
   assert.deepEqual(view.workspace.windows, []);
   await live.say('open dev console');
   assert.equal((await live.view()).workspace.focused, APP);

@@ -61,6 +61,14 @@ the rest are veto calls.
 Settings (the page is made by the framework): send notices to my phone; each kind; tries before a notice is given up
 on (5); notices kept in the list (100).
 
+## Its tip
+
+Version 1.0.1 ships one tip for when the desktop opens (desktop-tips@1, `tips` in `plugin.json`): "Not sure your
+phone gets the console's notices? Send it a test one.", with **Send a test** (`phone-connect.test`). It is the
+owner's, like the plugin, and shows only while Phone Connect is installed. The desktop's own tip commands
+(`amberx.tips.*`: "show me the tips", "turn off the tips") are shell commands with phrases, so the phone's voice
+reaches them like every other command; nothing else of Phone Connect changed.
+
 ## The carrier
 
 ```bash

@@ -59,6 +59,8 @@ export const EDIT_COMMANDS = Object.freeze({
   earlier: 'edit.earlier', later: 'edit.later', rename: 'edit.rename', hide: 'edit.hide', show: 'edit.show',
   nav: 'edit.nav', menubar: 'edit.menubar', reset: 'edit.reset', resetAll: 'edit.reset-all', changes: 'edit.changes',
   color: 'edit.color', space: 'edit.space', size: 'edit.size', move: 'edit.move', screen: 'edit.screen',
+  /** Edit this (a hold or right-click on a menu, a menu item, a nav section or entry): edit mode on with that piece picked */
+  this: 'edit.this',
 } as const);
 /** One logged tweak: its own row in the app's `changes` table on axHub. */
 export const EDIT_CHANGE_FRAME = 'amberx-edit-change@1';
@@ -1458,6 +1460,21 @@ export function createAppEdit(o: { shell: AmberxShell; apps?: AppRegistry | null
         const p = pieceOf(app, allPieces(app, base, e), { piece: args.piece }, args.words ?? args.name, (x) => !x.hidden, 'be picked while it is hidden');
         picked = { app: app.id, piece: p.id };
         return { app: app.id, piece: p.id, name: p.name, changes: p.actions.map((a) => a.label), edit: appEditView(app, base, e, stateOf(app.id)) };
+      },
+    },
+    {
+      // a hold or a right-click on a piece offers Edit this: edit mode comes on with that piece picked, in one press
+      id: EDIT_COMMANDS.this, label: 'Edit this piece: edit mode on with it picked', group: 'Edit', address: at('this'),
+      phrases: ['start editing the *', 'edit mode for the *', 'edit mode on the *'],
+      run: async (args) => {
+        const app = target(args.app);
+        const base = await baseOf(app);
+        const e = await editsOn(app.id, base);
+        const p = pieceOf(app, allPieces(app, base, e), { piece: args.piece }, args.words ?? args.name, (x) => !x.hidden, 'be picked while it is hidden');
+        const was = on;
+        on = true;
+        picked = { app: app.id, piece: p.id };
+        return { app: app.id, piece: p.id, name: p.name, on, changes: p.actions.map((a) => a.label), edit: appEditView(app, base, e, stateOf(app.id)), message: `${was ? '' : 'Edit mode is on. '}${p.name} is picked: ${p.actions.map((a) => a.label).join(', ') || 'nothing to change on it'}.` };
       },
     },
     {

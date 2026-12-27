@@ -65,7 +65,8 @@ async function main() {
   store = createAmberxFiles({ db, service: transport, secret: SECRET, family: filesFamily(shell) });
   const ui = createFilesCommands({ shell, files: store });
   check('the file store\'s commands are added to the shell', shell.extend(ui.specs).ok);
-  const settings = createAppSettings({ shell, sections: async (app, shown) => [await ui.section(app, shown)] });
+  // (the host is the desktop: no app's settings have Appearance, so Files comes first)
+  const settings = createAppSettings({ shell, desktop: true, sections: async (app, shown) => [await ui.section(app, shown)] });
   let pluginCtx: ShellContext | null = null;
   shell.install({ id: 'notes', label: 'Notes' });
   shell.install({ id: 'notes-list', label: 'Notes list', kind: 'plugin', app: 'notes', start: (ctx) => { pluginCtx = ctx; } });
@@ -198,7 +199,7 @@ async function main() {
     const view = await (await fetch(`${base}/api/shell`, { headers: session() })).json() as any;
     const section = view.appSettings.notes.sections.find((s: any) => s.id === FILES_SECTION);
     const items: Record<string, SettingsItem> = Object.fromEntries((section?.settings ?? []).map((s: SettingsItem) => [s.key, s]));
-    check('every app\'s settings have a Files section, after Appearance', view.appSettings.notes.sections.map((s: any) => s.id).join() === 'appearance,files,notifications,about,reset' && section.label === 'Files');
+    check('every app\'s settings have a Files section, first: on the desktop there is no Appearance before it', view.appSettings.notes.sections.map((s: any) => s.id).join() === 'files,notifications,about,reset' && section.label === 'Files' && !JSON.stringify(view.appSettings.notes.sections).includes('appearance.'));
     check('it says how much the app uses against its limit', /of 5\.00 GB \(0 %\)$/.test(String(items['files.use']?.value)) && /3 files: Notes .*, plugin notes-list .*\. .* of it is in the trash\./.test(items['files.use']!.hint), items['files.use']);
     check('the limit, the warning level and the room kept free are picked by a tap', items['files.limit']!.options!.find((x) => x.on)?.label === '5.00 GB' && items['files.warn']!.options!.find((x) => x.on)?.label === '90 %' && items['files.reserve']!.options!.find((x) => x.on)?.label === '30.0 GB');
     check('the biggest files are listed, each with Delete', items['files.biggest']!.rows![0]!.label === 'keeper.jpg' && items['files.biggest']!.rows![0]!.actions[0]!.label === 'Delete' && items['files.biggest']!.rows!.length === 3);
@@ -223,7 +224,7 @@ async function main() {
     service.close();
     await new Promise((r) => setTimeout(r, 100));
     const away = (await settings.screen('notes'))!.sections.find((s) => s.id === FILES_SECTION)!;
-    check('with the file service away the section says so and the settings screen still draws', away.settings.length === 1 && away.settings[0]!.value === 'Not available now' && (await settings.screen('notes'))!.sections.length === 5);
+    check('with the file service away the section says so and the settings screen still draws', away.settings.length === 1 && away.settings[0]!.value === 'Not available now' && (await settings.screen('notes'))!.sections.length === 4);
     check('and a command says the store is not available', (await rest('amberx.files.usage')).code === 'not_available');
 
     /* ---------------- the host's own code keeps nothing ---------------- */

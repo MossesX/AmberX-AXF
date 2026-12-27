@@ -9,8 +9,12 @@
  *     own, or a spoken value is not read as its kind
  *   - a manifest that lists no settings and does not say why, or a setting without a plain name, default or level,
  *     passes the rule
- *   - an app, a plugin of an app or a plugin on its own has no page, or its page lacks its listed sections,
- *     Appearance, or (a plugin with a screen) Opens in
+ *   - an app, a plugin of an app or a plugin on its own has no page, or its page lacks its listed sections or
+ *     (a plugin with a screen) Opens in
+ *   - on the desktop any page shows Appearance (the shared Skin and Light or dark): an app's, a plugin's on its own,
+ *     a plugin's of an app, an app added later; a look an app was given before is worn there, or is deleted; a
+ *     setting an owner lists that only happens to be about looks is taken off its page; or an app opened on its
+ *     own, outside the desktop, loses its Appearance
  *   - a listed setting is not drawn with the control of its kind, does not say whether it differs from its default,
  *     or has no Reset of its own when it does
  *   - a key kept on axHub is ever sent to a screen
@@ -139,12 +143,17 @@ shell.extend([
 shell.install({ id: 'notes', label: 'Notes', kind: 'app' });
 const loader = createPluginLoader({ shell, source: () => folders, store });
 let pagesLate: ReturnType<typeof createSettingsPages> | null = null;
+// (the pages are the desktop's: the app settings under them are made for the desktop)
+// Notes was given a look of its own before the desktop set the look for everything on it
+data.set('apps/notes|settings.json', { 'appearance.mode': 'dark' });
 const appSettings = createAppSettings({
-  shell, store, sections: async (app, shown) => (pagesLate ? pagesLate.sections(app, shown) : []),
+  shell, store, desktop: true, sections: async (app, shown) => (pagesLate ? pagesLate.sections(app, shown) : []),
   listed: { changed: async (id) => (pagesLate ? pagesLate.listed.changed(id) : false), reset: async (id) => { await pagesLate?.listed.reset(id); } },
 });
+const laterOwners: SettingsOwner[] = [];
 const ownersNow = (): SettingsOwner[] => [
   { id: 'notes', label: 'Notes', kind: 'app', manifest: NOTES },
+  ...laterOwners,
   ...folders.map((f): SettingsOwner => { const m = f.manifest as any; return { id: m.id, label: m.label, kind: 'plugin', ...(m.app ? { app: m.app } : {}), ...(m.icon ? { icon: m.icon } : {}), manifest: m }; }),
 ];
 const pages = createSettingsPages({ shell, settings: appSettings, owners: ownersNow, store });
@@ -161,6 +170,8 @@ const windows = async () => (await shell.workspace()).windows.map((w) => ({ app:
 const pageOf = async (win: string) => (await pages.views(await windows()))[win] as SettingsPageScreen;
 const items = (p: SettingsPageScreen) => p.sections.flatMap((s) => s.settings as unknown as ListedItem[]);
 const item = (p: SettingsPageScreen, key: string) => items(p).find((i) => i.key === key)!;
+/** No shared look on a page: no Appearance section, and no Skin or Light or dark setting in any section. */
+const noLook = (pg: SettingsPageScreen | null | undefined) => !!pg && !pg.sections.some((s) => s.id === 'appearance' || s.label === 'Appearance') && !pg.sections.some((s) => s.settings.some((i) => i.key.startsWith('appearance.'))) && pg.skin === null && pg.mode === null;
 const press = async (a: { command: string; args: Record<string, unknown> }, more: Record<string, unknown> = {}) => run(a.command, { ...a.args, ...more });
 
 /* ------------------------------------------------------------------ a plugin on its own: its page in its own window */
@@ -169,7 +180,9 @@ let r = await shell.voice('chimes settings');
 check('"chimes settings" opens the page in its own window', r.ok && (r as any).page === true && (await shell.workspace()).windows.some((w) => w.app === 'chimes'), JSON.stringify(r).slice(0, 300));
 let p = await pageOf('chimes');
 check('the page is open, with the level toolbar', p.open && p.levelBar && p.levels.length === 4 && p.owner.id === 'chimes' && p.owner.kind === 'plugin');
-check('its sections: Appearance, its own (General, Sound), Opens in, then the rest', same(p.sections.map((s) => s.id).slice(0, 4), ['appearance', 'chimes-general', 'chimes-sound', 'chimes-opens']) && p.sections.some((s) => s.id === 'reset'), p.sections.map((s) => s.id).join(','));
+check('its sections: its own (General, Sound), Opens in, then the rest', same(p.sections.map((s) => s.id).slice(0, 3), ['chimes-general', 'chimes-sound', 'chimes-opens']) && p.sections.some((s) => s.id === 'reset'), p.sections.map((s) => s.id).join(','));
+check('on the desktop a plugin on its own has no Appearance', noLook(p), p.sections.map((s) => s.id).join(','));
+check('a setting of its own that only happens to be about looks (its tint) stays on its page', item(p, 'chimes.tint')?.kind === 'color' && p.sections.some((s) => s.id === 'chimes-general' && s.settings.some((i) => i.key === 'chimes.tint')));
 const kinds = Object.fromEntries(items(p).filter((i) => i.owner === 'chimes').map((i) => [i.setting, i.kind]));
 check('each kind has its control', same(kinds, { sound: 'switch', side: 'segmented', minutes: 'number', title: 'text', tint: 'color', quiet: 'time', days: 'words', sample: 'file', apiKey: 'secret', tone: 'select', placement: 'segmented', desktopIcon: 'switch' }), JSON.stringify(kinds));
 check('a setting shows from its level up', item(p, 'chimes.sound').shown && item(p, 'chimes.minutes').shown && !item(p, 'chimes.tint').shown && !item(p, 'chimes.apiKey').shown);
@@ -268,7 +281,9 @@ check('confirmed, every listed setting and Opens in are back on their defaults, 
 
 r = await shell.voice('notes settings');
 p = await pageOf('notes');
-check('an app\'s page has its listed section and lists its plugins', r.ok && p.open && p.owner.kind === 'app' && same(p.sections.map((s) => s.id).slice(0, 3), ['appearance', 'notes-general', 'notes-plugins']) && !p.sections.some((s) => s.id.endsWith('-opens')), p.sections.map((s) => s.id).join(','));
+check('an app\'s page has its listed section and lists its plugins', r.ok && p.open && p.owner.kind === 'app' && same(p.sections.map((s) => s.id).slice(0, 2), ['notes-general', 'notes-plugins']) && !p.sections.some((s) => s.id.endsWith('-opens')), p.sections.map((s) => s.id).join(','));
+check('on the desktop an app has no Appearance', noLook(p), p.sections.map((s) => s.id).join(','));
+check('the look the app was given before is not worn on the desktop, and not deleted', same(await pages.looks(), {}) && same(await pages.skins(), {}) && same(await pages.ownLooks(), { notes: { skin: null, mode: 'dark' } }) && same(data.get('apps/notes|settings.json'), { 'appearance.mode': 'dark' }));
 check('each plugin of the app has the way to its page, and says what it has', same(items(p).filter((i) => i.setting === 'page').map((i) => [i.owner, i.hint]), [['helper', 'Helper: 2 settings of its own.'], ['quiet', 'Quiet: It only answers a ping and has nothing to choose.']]));
 r = await press(item(p, 'notes.autosave').flip!);
 await run('amberx.settings.set', { owner: 'notes', key: 'token', value: 'tok-9' });
@@ -281,7 +296,8 @@ check('back on its default, the row is gone', same(data.get(`apps/notes|${LISTED
 r = await press(item(p, 'helper.page').action!);
 p = await pageOf('notes');
 check('a plugin of an app has its page in the app\'s window', r.ok && (r as any).app === 'notes' && p.open && p.label === 'Helper settings' && p.owner.id === 'helper' && p.owner.app === 'notes');
-check('its sections: its own, Appearance (its app\'s), Opens in, Reset', same(p.sections.map((s) => s.id), ['helper-general', 'appearance', 'helper-opens', 'helper-reset']) && /wears its look/.test(p.sections[1]!.settings[0]!.hint));
+check('its sections: its own, Opens in, Reset', same(p.sections.map((s) => s.id), ['helper-general', 'helper-opens', 'helper-reset']));
+check('on the desktop a plugin of an app has no Appearance', noLook(p));
 check('it opens inside its app and says so', item(p, 'helper.placement').kind === 'info' && item(p, 'helper.placement').value === 'Inside Notes' && p.placement === 'app');
 check('the app\'s level toolbar is the page\'s', p.levels.length === 4 && !item(p, 'helper.depth').shown && item(p, 'helper.tips').shown);
 await press(item(p, 'helper.tips').flip!);
@@ -299,7 +315,7 @@ check('a right-click on the window offers its page, its plugins\' pages in a sub
 check('the app\'s own gear shows the app\'s page again', (await pageOf('notes')).owner.id === 'notes' && (await pageOf('notes')).open);
 r = await shell.voice('quiet settings');
 p = await pageOf('notes');
-check('a plugin with no settings has its page too, and says why it has none', r.ok && p.label === 'Quiet settings' && p.none === 'It only answers a ping and has nothing to choose.' && same(p.sections.map((s) => s.id), ['appearance']));
+check('a plugin with no settings has its page too, and says why it has none', r.ok && p.label === 'Quiet settings' && p.none === 'It only answers a ping and has nothing to choose.' && same(p.sections.map((s) => s.id), []) && noLook(p));
 r = await run('amberx.settings.show', { owner: 'nobody' });
 check('something that is not installed answers not available, in words', !r.ok && r.code === 'not_available' && /all settings/.test(r.message));
 
@@ -308,10 +324,35 @@ check('something that is not installed answers not available, in words', !r.ok &
 check('the place is closed until asked for', (await pages.place()).toggle.on === false && !(await pages.place()).screen);
 r = await shell.voice('all settings');
 const place = await pages.place();
-check('"all settings" lists every app and plugin, apps first with their plugins', r.ok && place.toggle.on && same(place.screen!.rows.map((x) => [x.id, x.kind, x.where]), [['notes', 'App', 'An app'], ['helper', 'Plugin', 'Part of Notes'], ['quiet', 'Plugin', 'Part of Notes'], ['chimes', 'Plugin', 'A plugin on its own']]));
-check('each row says what it has', same(place.screen!.rows.map((x) => x.words), ['2 settings, 1 changed', '2 settings, all on their defaults', 'It only answers a ping and has nothing to choose.', '10 settings, all on their defaults']));
-r = await press(place.screen!.rows[3]!.open);
-check('a row opens that page and the place closes', r.ok && (r as any).app === 'chimes' && !(await pages.place()).screen && (await pageOf('chimes')).open);
+check('"all settings" lists Desktop settings first, then every app and plugin, apps first with their plugins', r.ok && place.toggle.on && same(place.screen!.rows.map((x) => [x.id, x.kind, x.where]), [['amberx-desktop', 'Desktop', 'This desktop'], ['notes', 'App', 'An app'], ['helper', 'Plugin', 'Part of Notes'], ['quiet', 'Plugin', 'Part of Notes'], ['chimes', 'Plugin', 'A plugin on its own']]));
+check('each row says what it has', same(place.screen!.rows.slice(1).map((x) => x.words), ['2 settings, 1 changed', '2 settings, all on their defaults', 'It only answers a ping and has nothing to choose.', '10 settings, all on their defaults']));
+check('Appearance is first of all, in a box of its own, and names no app or plugin', place.screen!.appearance?.id === 'appearance' && !/notes|helper|quiet|chimes/i.test(JSON.stringify(place.screen!.appearance)));
+r = await press(place.screen!.rows[4]!.open);
+// its window is not open: the page comes up by itself, a dialog over the list, which stays; a window is made only to carry it
+const chimesWindows = async () => (await shell.workspace()).windows.filter((w) => w.app === 'chimes');
+check('a row opens that page by itself, over the place, which stays open', r.ok && (r as any).app === 'chimes' && Boolean((await pages.place()).screen) && (await pageOf('chimes')).open && (await pageOf('chimes')).alone?.made === true && (await pageOf('chimes')).close.hint === 'Back to Settings' && (await chimesWindows()).length === 1, JSON.stringify((await pageOf('chimes')).alone));
+r = await press((await pageOf('chimes')).close);
+check('its Back closes the page and the window made for it: nothing anybody did not ask for is left open, and the place is still there', r.ok && (await chimesWindows()).length === 0 && Boolean((await pages.place()).screen), JSON.stringify(await chimesWindows()));
+r = await press(place.screen!.rows[4]!.open);
+r = await shell.voice('close settings');
+check('"close settings" does the same', r.ok && (await chimesWindows()).length === 0 && Boolean((await pages.place()).screen), JSON.stringify([r.message, await chimesWindows()]));
+// a window that was put away (the place puts every window away) is put away again
+await run('amberx.open', { app: 'chimes' });
+await shell.voice('all settings');
+r = await press(place.screen!.rows[4]!.open);
+check('a window that was put away carries the page without coming up', r.ok && (await pageOf('chimes')).alone?.made === false);
+r = await press((await pageOf('chimes')).close);
+check('and is put away again when the page closes', r.ok && !(await pageOf('chimes')).open && (await chimesWindows()).length === 1 && (await chimesWindows()).every((w) => w.minimized), JSON.stringify(await chimesWindows()));
+for (const w of await chimesWindows()) await run('amberx.window.close', { window: w.key ?? w.app });
+r = await press(place.screen!.rows[4]!.open);
+r = await press(place.screen!.rows[1]!.open);
+check('one settings page at a time: the next one replaces it, and the window made for the first goes', r.ok && (await chimesWindows()).length === 0 && (await pageOf((r as any).app)).open, JSON.stringify(await chimesWindows()));
+await press((await pageOf((r as any).app)).close);
+await run('amberx.open', { app: 'chimes' });
+r = await run('amberx.settings.show', { owner: 'chimes' });
+check('asked for while its window is in sight, the page is over its window as before (not by itself), and the place closes', r.ok && (await pageOf('chimes')).open && (await pageOf('chimes')).alone === undefined && !(await pages.place()).screen);
+await press((await pageOf('chimes')).close);
+check('and closing it leaves that window open', (await chimesWindows()).some((w) => !w.minimized));
 await shell.voice('all settings');
 r = await shell.voice('close all settings');
 check('"close all settings" closes it', r.ok && !(await pages.place()).screen);
@@ -320,6 +361,33 @@ const back = (await pages.place()).screen!.close;
 check('its Back to desktop is the desktop\'s own command, and showing the desktop closes it', back.command === 'amberx.desktop' && (await press(back)).ok && !(await pages.place()).screen);
 await shell.voice('all settings');
 check('something else on the desktop (the skin preview) closes it', !(await pages.place({ covered: true })).screen && !(await pages.place()).screen);
+
+/* ------------------------------------------------------------------ on the desktop the look is the desktop's alone */
+
+// an app added later has no Appearance either
+shell.install({ id: 'later', label: 'Later', kind: 'app' });
+laterOwners.push({ id: 'later', label: 'Later', kind: 'app', manifest: { id: 'later', name: 'Later', settings: [{ key: 'rowHeight', label: 'Row height', type: 'choice', options: ['compact', 'comfortable'], default: 'compact', level: 'simple' }] } });
+r = await shell.voice('later settings');
+p = await pageOf('later');
+check('an app added later has its page on the desktop with no Appearance', r.ok && p.open && noLook(p) && same(p.sections.map((s) => s.id), ['later-general', 'notifications', 'about', 'reset']), p?.sections.map((s) => s.id).join(','));
+check('its own row height, which only happens to be about looks, is on its page', item(p, 'later.rowHeight')?.kind === 'segmented');
+// every page there is, one after the other: none shows it
+{
+  const shows: string[] = [];
+  for (const ow of pages.owners()) {
+    const opened = await run('amberx.settings.show', { owner: ow.id });
+    const pg = (opened as any).settings as SettingsPageScreen | null;
+    if (!opened.ok || !pg?.open || pg.owner.id !== ow.id || !noLook(pg)) shows.push(ow.id);
+  }
+  check('no settings page on the desktop shows Appearance: every app and every plugin', same(shows, []) && pages.owners().length === 5, shows.join(','));
+}
+check('Appearance is only at the top of the Settings place', ((await run('amberx.settings.all')) as any).place.screen.appearance?.id === 'appearance' && appSettings.onDesktop === true && pages.onDesktop === true);
+// by voice the skin and the side are the whole desktop's: the app on top is not given one
+r = await run('amberx.settings.mode', { app: 'notes', mode: 'light' });
+check('"dark mode" for an app is the desktop\'s now: this desktop has no skins, so it says so and the app\'s own stays as it was', !r.ok && r.code === 'not_available' && same(data.get('apps/notes|settings.json'), { 'appearance.mode': 'dark' }), JSON.stringify(r).slice(0, 200));
+await shell.uninstall('later');
+laterOwners.length = 0;
+await pages.idle();
 
 /* ------------------------------------------------------------------ what leaves, leaves whole */
 
@@ -356,7 +424,7 @@ check('the Opens in choices are the four of the list', same(OPENS_IN.map((c) => 
   sh.install({ id: 'studio', label: 'Studio', kind: 'app' });
   const ld = createPluginLoader({ shell: sh, source: () => folders2, store: store2 });
   let late: ReturnType<typeof createSettingsPages> | null = null;
-  const as2 = createAppSettings({ shell: sh, store: store2, sections: async (app, shown) => (late ? late.sections(app, shown) : []), listed: { changed: async () => false, reset: async () => {} } });
+  const as2 = createAppSettings({ shell: sh, store: store2, desktop: true, sections: async (app, shown) => (late ? late.sections(app, shown) : []), listed: { changed: async () => false, reset: async () => {} } });
   const owners2 = (): SettingsOwner[] => [
     { id: 'studio', label: 'Studio', kind: 'app', manifest: { id: 'studio', name: 'Studio', noSettings: 'Its screens are plugins.' } },
     ...folders2.map((f): SettingsOwner => { const m = f.manifest as any; return { id: m.id, label: m.label, kind: 'plugin', app: 'studio', manifest: m }; }),
@@ -416,6 +484,40 @@ check('the Opens in choices are the four of the list', same(OPENS_IN.map((c) => 
   await sh.uninstall('studio');
   const arr = data2.get('plugins/amberx-shell|desktop.json') as any;
   check('uninstalled: no icon, window or saved place of its plugins is left', (await sh.desktop()).tiles.length === 0 && (await ws()).windows.length === 0 && !JSON.stringify(arr ?? {}).match(/board|pad/), JSON.stringify(arr));
+}
+
+/* ------------------------------------------------------------------ opened on its own, outside the desktop: Appearance stays */
+
+{
+  const data3 = new Map<string, unknown>([['apps/notes|settings.json', { 'appearance.mode': 'dark' }]]);
+  const store3 = (owner: string): ShellStore & { list(o?: { prefix?: string }): Promise<{ items: Array<{ path: string }> }> } => ({
+    value: async (rel, fallback = null) => (data3.has(`${owner}|${rel}`) ? JSON.parse(JSON.stringify(data3.get(`${owner}|${rel}`))) : fallback),
+    set: async (rel, v) => { data3.set(`${owner}|${rel}`, JSON.parse(JSON.stringify(v))); },
+    delete: async (rel) => { data3.delete(`${owner}|${rel}`); },
+    list: async (o = {}) => ({ items: [...data3.keys()].filter((k) => k.startsWith(`${owner}|${o.prefix ?? ''}`)).map((k) => ({ path: k.slice(owner.length + 1) })) }),
+  });
+  const sh = createAmberxShell({ store: store3 });
+  sh.install({ id: 'notes', label: 'Notes', kind: 'app' });
+  const ld = createPluginLoader({ shell: sh, source: () => [helper, quiet], store: store3 });
+  let late: ReturnType<typeof createSettingsPages> | null = null;
+  // no `desktop`: the app is opened on its own
+  const own = createAppSettings({ shell: sh, store: store3, sections: async (app, shown) => (late ? late.sections(app, shown) : []), listed: { changed: async () => false, reset: async () => {} } });
+  const pg = createSettingsPages({
+    shell: sh, settings: own, store: store3,
+    owners: () => [{ id: 'notes', label: 'Notes', kind: 'app', manifest: NOTES }, ...[helper, quiet].map((f): SettingsOwner => { const m = f.manifest as any; return { id: m.id, label: m.label, kind: 'plugin', app: m.app, manifest: m }; })],
+  });
+  late = pg;
+  await ld.loadAll();
+  const at = async () => (await pg.views((await sh.workspace()).windows.map((w) => ({ app: w.app })))).notes as SettingsPageScreen;
+  await sh.voice('notes settings');
+  let q = await at();
+  check('on its own: the app\'s page keeps Appearance, first, with the look it was given', own.onDesktop === false && q.sections[0]!.id === 'appearance' && same(q.sections[0]!.settings.map((i) => i.key), ['appearance.skin', 'appearance.mode']) && q.mode === 'dark' && same(await pg.looks(), { notes: { skin: null, mode: 'dark' } }), q.sections.map((x) => x.id).join(','));
+  await sh.run('amberx.settings.show', { owner: 'helper' });
+  q = await at();
+  check('on its own: a plugin of the app has its app\'s Appearance, and says a change changes the app', same(q.sections.map((x) => x.id), ['helper-general', 'appearance', 'helper-opens', 'helper-reset']) && /wears its look/.test(q.sections[1]!.settings[0]!.hint));
+  const lit = await sh.run('amberx.settings.mode', { app: 'notes', mode: 'light' });
+  check('on its own: light or dark is the app\'s own pick', lit.ok && same(data3.get('apps/notes|settings.json'), { 'appearance.mode': 'light' }));
+  pg.dispose(); ld.dispose(); sh.dispose();
 }
 
 console.log(`settings-page: ${passed} passed, ${failed} failed`);

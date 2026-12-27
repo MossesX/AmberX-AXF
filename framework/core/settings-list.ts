@@ -9,8 +9,8 @@
  *
  *   settings     a list of entries: key, label (its plain name), type, default, level, and optionally hint, section,
  *                options (choice), min / max / step / unit (number), max (list), accept (file), preview
- *   noSettings   one plain sentence saying why it has none (its page still has Appearance and, for a plugin with a
- *                screen, Opens in)
+ *   noSettings   one plain sentence saying why it has none (its page still has, for a plugin with a screen, Opens
+ *                in; and Appearance where the app is opened on its own, never on the desktop)
  *
  * The kinds, the levels, the sections every page has and the Opens in choices are data: `schemas/settings-list.json`.
  *

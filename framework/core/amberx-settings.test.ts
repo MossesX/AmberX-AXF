@@ -6,7 +6,10 @@
  *
  * Fails when:
  *   - an installed app has no settings screen, or it is not the default settings interface: Appearance (a skin
- *     dropdown and light or dark, nothing else), Notifications, About, Reset
+ *     dropdown and light or dark, nothing else), Notifications, About, Reset (an app opened on its own)
+ *   - on the desktop (`desktop: true`) an app's settings show Appearance, an app wears a look of its own, a look it
+ *     was given before is deleted (by the page, by voice or by Reset), or "dark mode" and "use the * skin" by voice
+ *     are anything but the whole desktop's
  *   - Notifications is not made from the types the app's manifest lists, a type added later does not show up by
  *     itself, or a switch is kept anywhere but the app's own notification store
  *   - About does not say the app's name, version and build number
@@ -333,6 +336,67 @@ const starterDark = assets('color-theme', ownLook.themes.dark)!.data.tokens as R
 check('its stylesheet is for its own window only, light and dark', !scoped.includes(':root') && scoped.split('[data-axf-window="notes"] {').length === 4 && scoped.includes(`--fx-bg: ${starterLight.bg};`) && scoped.split('@media (prefers-color-scheme: dark)')[1]!.includes(`--fx-bg: ${starterDark.bg};`));
 check('the look everything else is drawn with is untouched', lookCss(rootLook) === lookCss(shellLook(assets, hub)) && !lookCss(rootLook).includes('data-axf-window'));
 check('a scope that is not an app\'s window writes nothing', lookCss(ownLook, { scope: 'body, [data-axf-window="x"]' }) === '' && lookCss(ownLook, { scope: '[data-axf-window="x"] } html { display: none' }) === '');
+
+/* ------------------------------------------------------------------ on the desktop: no Appearance, the look is the desktop's */
+
+{
+  const pg2 = postgres();
+  const db2 = createAmberxDb({ sql: pg2.sql });
+  const desk = createAmberxShell({ db: db2 });
+  desk.install({ id: 'notes', label: 'Notes', kind: 'app' });
+  // Notes was given a look of its own before the desktop set the look for everything on it
+  const given = { [APP_SETTING_KEYS.mode]: 'dark', [APP_SETTING_KEYS.skin]: 'clinic' };
+  await db2.store(appSettingsOwner('notes')).set(APP_SETTINGS_DOC, given);
+  const rows2 = () => Object.fromEntries(pg2.settings().filter((r) => r[0] === appSettingsOwner('notes')).map((r) => r.slice(1)));
+  const ds = createAppSettings({ shell: desk, desktop: true, assets, presets: PRESETS, info: () => ({ name: 'Notes', notifications: NOTES_TYPES }) });
+  let scr = (await ds.screen('notes')) as AppSettingsScreen;
+  const keysOf = (x: AppSettingsScreen) => x.sections.flatMap((sec) => sec.settings.map((i) => i.key));
+  check('desktop: the app\'s settings are Notifications, About and Reset: no Appearance', ds.onDesktop === true && same(scr.sections.map((x) => x.id), ['notifications', 'about', 'reset']) && !keysOf(scr).some((k) => k.startsWith('appearance.')) && !JSON.stringify(scr.sections).includes('Appearance'), scr.sections.map((x) => x.id).join(','));
+  check('desktop: the app wears no look of its own, whatever it was given', scr.skin === null && scr.mode === null && same(await ds.looks(), {}) && same(await ds.skins(), {}));
+  check('desktop: what it was given is kept, as it was saved', same(await ds.ownLooks(), { notes: { skin: 'clinic', mode: 'dark' } }) && same(rows2(), given));
+  check('desktop: Reset asks only about what it puts back', (() => { const c = itemOf(scr, 'reset').action!.confirm ?? ''; return /notifications and settings level/.test(c) && !/skin|light or dark/i.test(c); })());
+  check('desktop: with only its kept look saved, there is nothing to reset', (await desk.run('amberx.settings.reset', { app: 'notes', confirm: true }) as any).reset === false && same(rows2(), given));
+
+  // by voice the skin and the side are the desktop's: with no desktop look commands here it says where the look is
+  await desk.run('amberx.open', { app: 'notes' });
+  let v = (await desk.voice('dark mode')) as any;
+  check('desktop: "dark mode" is not the app\'s any more; where the desktop has no look to set it says where it is set', v.ok === false && v.code === 'not_available' && /Appearance at the top of Settings/.test(v.message) && same(rows2(), given), JSON.stringify(v).slice(0, 200));
+  const handed: unknown[] = [];
+  desk.extend([
+    { id: 'appearance.skin', label: 'Pick the desktop\'s skin', group: 'Settings', address: 'view:amberx-desktop/function:test-skin', phrases: [], run: async (args) => { handed.push(['skin', args.skin]); return { message: 'The desktop wears it.' }; } },
+    { id: 'appearance.side', label: 'Light or dark for the desktop', group: 'Settings', address: 'view:amberx-desktop/function:test-side', phrases: [], run: async (args) => { handed.push(['side', args.side]); return { message: 'The desktop is dark.' }; } },
+  ]);
+  v = (await desk.voice('dark mode')) as any;
+  check('desktop: "dark mode" by voice is the whole desktop\'s side', v.ok === true && v.command === 'amberx.settings.mode' && v.desktop === true && v.message === 'The desktop is dark.' && v.settings === undefined && same(handed, [['side', 'dark']]), JSON.stringify(v).slice(0, 200));
+  v = (await desk.voice('use the clinic skin')) as any;
+  check('desktop: "use the clinic skin" by voice is the whole desktop\'s skin', v.ok === true && v.command === 'amberx.settings.skin' && v.desktop === true && same(handed[1], ['skin', 'clinic']), JSON.stringify(v).slice(0, 200));
+  v = (await desk.run('amberx.settings.skin', { app: 'notes', skin: DEFAULT_SKIN_OPTION })) as any;
+  check('desktop: Default, and naming an app, are the desktop\'s too', v.ok === true && same(handed[2], ['skin', 'default']));
+  check('desktop: a skin that does not ship and a side that is neither are refused as before', (await desk.voice('use the windows skin')).ok === false && (await desk.voice('purple mode')).ok === false && handed.length === 3);
+  check('desktop: none of it touched what the app was given', same(rows2(), given) && same(await ds.looks(), {}));
+
+  // Reset on the desktop puts the app's other settings back and leaves the look it was given
+  await desk.run('amberx.settings.notify', { app: 'notes', type: 'shared', on: true });
+  await desk.run('amberx.settings.level', { app: 'notes', level: 'developer' });
+  const asked = (await desk.voice('reset settings')) as any;
+  const wiped = (await desk.voice('confirm reset settings')) as any;
+  check('desktop: Reset asks first, then puts the level and the notifications back and keeps the look the app was given', asked.needsConfirm === true && !/skin/i.test(asked.message) && wiped.reset === true && wiped.settings.level === APP_SETTINGS_LEVEL && same(rows2(), given) && pg2.docs().filter((d) => d[0] === appSettingsOwner('notes')).length === 0, JSON.stringify(rows2()));
+  scr = (await ds.screen('notes')) as AppSettingsScreen;
+  check('desktop: the page is the same after it all: no Appearance', same(scr.sections.map((x) => x.id), ['notifications', 'about', 'reset']));
+
+  // the same rows, the app opened on its own (a restart with no desktop): it wears what it was given, and its settings keep Appearance
+  ds.dispose();
+  const alone = createAmberxShell({ db: db2 });
+  alone.install({ id: 'notes', label: 'Notes', kind: 'app' });
+  const as = createAppSettings({ shell: alone, assets, presets: PRESETS });
+  const own = (await as.screen('notes')) as AppSettingsScreen;
+  check('on its own: the app wears the look it was given, and its settings keep Appearance', as.onDesktop === false && own.sections[0]!.id === 'appearance' && own.skin === 'clinic' && own.mode === 'dark' && same(await as.looks(), { notes: { skin: 'clinic', mode: 'dark' } }) && same(await as.looks(), await as.ownLooks()));
+
+  // a layout a skin rearranged: Light or dark moved into About is still not on the desktop's page
+  const moved = createAppSettings({ shell: (() => { const x = createAmberxShell(); x.install({ id: 'notes', label: 'Notes', kind: 'app' }); return x; })(), desktop: true, layout: { sections: [{ id: 'about', label: 'This app', settings: ['about.name', 'appearance.mode'] }] } });
+  const m = (await moved.screen('notes')) as AppSettingsScreen;
+  check('desktop: wherever a skin moved Skin or Light or dark, neither is on the page', !keysOf(m).some((k) => k.startsWith('appearance.')) && !m.sections.some((x) => x.id === 'appearance') && m.sections[0]!.id === 'about', m.sections.map((x) => `${x.id}:${x.settings.map((i) => i.key).join('+')}`).join(' '));
+}
 
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `✓ ${APP_SETTINGS_FRAME}: ${passed} checks`);
 if (failed) (globalThis as any).process.exit(1);

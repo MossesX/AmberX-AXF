@@ -31,11 +31,12 @@ import {
   SHELL_FRAME, SHELL_ID, SHELL_STORE_OWNER, ShellError, shellFailure,
   type AmberxShell, type ShellAppSpec, type ShellCommand, type ShellCommandSpec, type ShellResult, type ShellStore, type ShellStoreSource,
 } from './amberx-shell';
-import { DESKTOP_ADDRESS, findApp, windowAddress } from './amberx-desktop';
+import { DESKTOP_ADDRESS, findApp, keyParts, windowAddress } from './amberx-desktop';
 import { DB_UNINSTALL_NOTE } from './amberx-db';
 import type { PluginLoader, PluginNavEntry } from './amberx-plugin-loader';
 import { notificationTypeProblems, notificationTypesOf, type NotificationTypeSpec } from './engines/notification-store.mjs';
 import { settingsListOf, settingsListProblems, type ListedSetting } from './settings-list';
+import { manifestTipProblems } from './tips-list';
 
 export const APP_FRAME = 'amberx-app@1';
 /** The file an app is: its manifest. */
@@ -43,7 +44,7 @@ export const APP_MANIFEST = 'app.manifest.json';
 /** Where the shell keeps the list of installed apps, relative to its part of the store. */
 export const APPS_DOC = 'apps.json';
 /** Every key a manifest may hold. Anything else is refused. */
-export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications', 'settings', 'noSettings', 'audience'] as const);
+export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications', 'settings', 'noSettings', 'audience', 'desktop', 'single', 'tips'] as const);
 /**
  * Who an app is for (amberx-users@1). `owner`, the default: Brett's own tools (the Dev Console and everything like it),
  * never offered to a user, and refused to one by command and by address. `everyone`: an app any signed-in account may
@@ -105,6 +106,19 @@ export interface AppManifest {
   noSettings?: string;
   /** who it is for (APP_AUDIENCES); none = the owner's */
   audience?: AppAudience;
+  /**
+   * `false` = it has no icon on the desktop and no pin in the dock: each of its plugins that has a page has its own
+   * icon and window instead, one added later too (Brett, Dec 26 2026: the Dev Console). The app stays installed and
+   * still opens by its name ("open <name>") and by command. Left out = it has its icon, as every app does.
+   */
+  desktop?: boolean;
+  /**
+   * `true` = it runs in one window only: the dock never offers it New window, even with "Same window more than once"
+   * on (Brett, Dec 26 2026). Left out = it may be open in more than one window, each with its own place in it.
+   */
+  single?: boolean;
+  /** the tips it ships for when the desktop opens (desktop-tips@1): each one plain line, an icon, and for Show me a command of one of its plugins */
+  tips?: unknown[];
 }
 
 /** What is wrong with an app manifest (empty = it may be installed). Pure. */
@@ -126,10 +140,14 @@ export function appManifestProblems(raw: unknown): string[] {
     if (new Set(raw.plugins).size !== raw.plugins.length) out.push('plugins names a plugin twice');
     if (typeof raw.id === 'string' && raw.plugins.includes(raw.id)) out.push('an app is not its own plugin');
   }
+  if (raw.desktop !== undefined && raw.desktop !== false) out.push('desktop is only ever false (the app has no icon: its plugins each have their own); an app has its icon when it is left out');
+  if (raw.single !== undefined && raw.single !== true) out.push('single is only ever true (it runs in one window only); an app may be open more than once when it is left out');
   if (raw.audience !== undefined && !(APP_AUDIENCES as readonly unknown[]).includes(raw.audience)) out.push(`audience is ${APP_AUDIENCES.map((a) => `"${a}"`).join(' or ')}`);
   out.push(...notificationTypeProblems(raw.notifications));
   // its settings list (settings-list@1); that it has one, or says why not, is CI's to hold it to (settings-check@1)
   if (raw.settings !== undefined || raw.noSettings !== undefined) out.push(...settingsListProblems(raw, { strict: false }));
+  // the tips it ships (desktop-tips@1); that a command a tip names exists is checked where its plugins are known
+  if (typeof raw.id === 'string') out.push(...manifestTipProblems(raw.id, raw));
   return out;
 }
 
@@ -140,6 +158,9 @@ const clean = (m: AppManifest): AppManifest => ({
   ...(m.notifications?.length ? { notifications: notificationTypesOf(m.notifications).map((t) => ({ id: t.id, label: t.label, ...(t.hint ? { hint: t.hint } : {}), ...(t.default ? {} : { default: false }) })) } : {}),
   ...(m.settings?.length ? { settings: settingsListOf(m).settings } : {}), ...(m.noSettings ? { noSettings: m.noSettings.trim() } : {}),
   ...(m.audience === 'everyone' ? { audience: 'everyone' as const } : m.audience === 'owner' ? { audience: 'owner' as const } : {}),
+  ...(m.desktop === false ? { desktop: false as const } : {}),
+  ...(m.single === true ? { single: true as const } : {}),
+  ...(Array.isArray(m.tips) && m.tips.length ? { tips: JSON.parse(JSON.stringify(m.tips)) as unknown[] } : {}),
 });
 
 /* ================================================================== nav and app menu */
@@ -189,7 +210,7 @@ export function appNav(appId: string, entries: readonly PluginNavEntry[]): AppNa
  * Uninstall), a submenu per group of its plugins' commands, and Window. A command that only works with words said
  * after it (every phrase takes an argument) is left to voice: a menu press could not give it any. Pure.
  */
-export function appMenu(app: { id: string; name: string }, pluginCommands: readonly ShellCommand[], shellCommands: readonly ShellCommand[], win: AppWindowState = {}): AppMenu {
+export function appMenu(app: { id: string; name: string; desktop?: boolean }, pluginCommands: readonly ShellCommand[], shellCommands: readonly ShellCommand[], win: AppWindowState = {}): AppMenu {
   const at = (menu: string, item: string) => `${windowAddress(app.id)}/button:menu-${menu}-${item}`;
   const has = (id: string) => shellCommands.some((c) => c.id === id);
   // (a plugin's page command, `<plugin>.screen`, is the shell's to run when it draws the window: never a menu item)
@@ -219,7 +240,8 @@ export function appMenu(app: { id: string; name: string }, pluginCommands: reado
   const windowItems: Array<[string, string, string]> = [
     ['minimize', 'Minimize', 'amberx.window.minimize'],
     ['maximize', win.maximized ? 'Restore' : 'Maximize', 'amberx.window.maximize'],
-    win.pinned ? ['unpin', 'Unpin from the dock', 'amberx.unpin'] : ['pin', 'Pin to the dock', 'amberx.pin'],
+    // (an app with no icon on the desktop has no pin in the dock either)
+    ...(app.desktop === false ? [] : [win.pinned ? ['unpin', 'Unpin from the dock', 'amberx.unpin'] : ['pin', 'Pin to the dock', 'amberx.pin']] as Array<[string, string, string]>),
     ['close', 'Close', 'amberx.window.close'],
   ];
   const windowMenu: AppSubmenu = {
@@ -283,11 +305,12 @@ export interface AppRegistry {
   /**
    * The page showing in an app's window: the plugin whose nav entry was run last (by a tap, by voice, by REST), else
    * the first of its plugins that answers a page. Null for an app with no plugin in its nav. Which page shows is the
-   * running shell's, like its open windows: nothing of it is saved, and a restart starts on the first page.
+   * running shell's, like its open windows: nothing of it is saved, and a restart starts on the first page. Null too
+   * for an app with no icon on the desktop (`desktop: false`): its plugins' pages show in their own windows only.
    */
-  page(id: string): AppPage | null;
+  page(key: string): AppPage | null;
   /** the nav and app menu of every app that has a window open, as a port draws them inside it, and the page showing */
-  views(windows: ReadonlyArray<{ app: string; pinned?: boolean; maximized?: boolean }>): Record<string, AppView>;
+  views(windows: ReadonlyArray<{ app: string; key?: string; pinned?: boolean; maximized?: boolean }>): Record<string, AppView>;
   leftovers(id: string): Promise<AppLeftovers>;
   /** resolves once nothing is being saved in the background */
   idle(): Promise<void>;
@@ -359,20 +382,29 @@ export function createAppRegistry(o: {
   /* ---------------- what an app has ---------------- */
 
   const pluginsOf = (id: string) => (loader ? loader.plugins().filter((p) => p.app === id) : []);
-  /** app id → the plugin whose page shows in its window (the running shell's; never saved) */
+  /**
+   * window key → the plugin whose page shows in that window (the running shell's; never saved). An app's first window
+   * has the app's id as its key; each other window of it (New window) has its own, so two windows of one app each keep
+   * their own page.
+   */
   const pageOf = new Map<string, string>();
   const hasScreen = (plugin: string) => shell.commands(plugin).some((c) => c.id === `${plugin}.${PLUGIN_SCREEN_COMMAND}`);
-  const page = (id: string): AppPage | null => {
+  const page = (key: string): AppPage | null => {
+    const id = keyParts(key).app;
     if (!registered.has(id) || !loader) return null;
+    // an app with no icon of its own shows no plugin's page in its window: each page is in its plugin's own window,
+    // so nothing is drawn (and addressed) twice. Its window keeps the nav and the menu: the ways to them.
+    if (registered.get(id)!.manifest.desktop === false) return null;
     const entries = loader.nav(id);
     // the one asked for last, while its plugin is still there; else the first that has a page; else the first entry
-    const e = entries.find((x) => x.plugin === pageOf.get(id)) ?? entries.find((x) => hasScreen(x.plugin)) ?? entries[0];
+    const e = entries.find((x) => x.plugin === pageOf.get(key)) ?? entries.find((x) => hasScreen(x.plugin)) ?? entries[0];
     if (!e) return null;
     return { plugin: e.plugin, label: e.label, ...(e.icon ? { icon: e.icon } : {}), screen: hasScreen(e.plugin) };
   };
-  const navOf = (id: string): AppNav => {
+  const navOf = (key: string): AppNav => {
+    const id = keyParts(key).app;
     const nav = appNav(id, loader ? loader.nav(id) : []);
-    const now = page(id)?.plugin;
+    const now = page(key)?.plugin;
     if (now) for (const s of nav.sections) for (const item of s.items) if (item.plugin === now) item.current = true;
     return nav;
   };
@@ -423,7 +455,7 @@ export function createAppRegistry(o: {
   /** Put an app into the shell with its plugins; nothing is saved here. */
   async function put(m: AppManifest): Promise<ShellResult> {
     if (registered.has(m.id)) return shellFailure('invalid', `"${m.id}" is already installed: one instance per app`);
-    const spec: ShellAppSpec = { id: m.id, label: m.name, ...(m.icon ? { icon: m.icon } : {}), kind: 'app', commands: commandsOf(m) };
+    const spec: ShellAppSpec = { id: m.id, label: m.name, ...(m.icon ? { icon: m.icon } : {}), kind: 'app', ...(m.desktop === false ? { desktop: false } : {}), ...(m.single === true ? { single: true } : {}), commands: commandsOf(m) };
     const r = shell.install(spec);
     if (!r.ok) return r;
     const entry: Registered = { manifest: m, missing: [] };
@@ -573,9 +605,15 @@ export function createAppRegistry(o: {
     if (typeof args?.by === 'string' && args.by.trim()) return;
     const e = loader.nav().find((x) => x.command === command && x.app && registered.has(x.app));
     if (!e?.app) return;
-    pageOf.set(e.app, e.plugin);
+    // an app with no icon of its own: the plugin's page opens in the plugin's own window, as its icon opens it
+    if (registered.get(e.app)?.manifest.desktop === false) { if (hasScreen(e.plugin)) await shell.run('amberx.open', { app: e.plugin }); return; }
+    // the window it shows in: the app's one on top when that is where it was asked, else its first
+    const top = shell.state();
+    const key = top.app === e.app && top.window ? top.window : e.app;
+    pageOf.set(key, e.plugin);
     if (!hasScreen(e.plugin)) return;
-    await shell.run('amberx.open', { app: e.app });
+    if (key === e.app) await shell.run('amberx.open', { app: e.app });
+    else await shell.run('amberx.window.show', { window: key });
     // the app's settings screen covers its page while it is open: a page that is asked for is shown, so it closes
     // (on a shell that has settings; one that has none answers not available, and nothing is in the way)
     // (a plugin's settings page shown there is closed by its own command, which closes the screen too)
@@ -587,11 +625,20 @@ export function createAppRegistry(o: {
   // plugins left with it (the shell's doing) and the loader clears what they saved.
   const off = shell.on('app.uninstalled', (d) => {
     const id = isObj(d) && typeof d.id === 'string' ? d.id : '';
-    pageOf.delete(id);
+    for (const k of [...pageOf.keys()]) if (keyParts(k).app === id) pageOf.delete(k);
     if (!registered.has(id) || leaving.has(id)) return;
     registered.delete(id);
     saving = saving.then(() => save()).then(() => undefined, () => undefined);
   });
+
+  // a new window of an app starts on the page of the window it came from; a closed one forgets its page
+  const offWin = [
+    shell.on('window.opened', (d) => {
+      const r = isObj(d) ? d : {};
+      if (typeof r.window === 'string' && typeof r.from === 'string' && pageOf.has(r.from)) pageOf.set(r.window, pageOf.get(r.from)!);
+    }),
+    shell.on('window.closed', (d) => { const r = isObj(d) ? d : {}; if (typeof r.window === 'string' && r.window !== r.app) pageOf.delete(r.window); }),
+  ];
 
   return Object.freeze({
     frame: APP_FRAME,
@@ -601,11 +648,12 @@ export function createAppRegistry(o: {
     nav: (id: string) => (registered.has(id) ? navOf(id) : null),
     menu: (id: string, win?: AppWindowState) => { const r = registered.get(id); return r ? menuOf(r, win) : null; },
     page,
-    views: (windows: ReadonlyArray<{ app: string; pinned?: boolean; maximized?: boolean }>): Record<string, AppView> => Object.fromEntries(windows.filter((w) => registered.has(w.app)).map((w) => {
-      const now = page(w.app);
-      return [w.app, { nav: navOf(w.app), menu: menuOf(registered.get(w.app)!, { pinned: w.pinned, maximized: w.maximized }), ...(now ? { page: now } : {}) }];
+    views: (windows: ReadonlyArray<{ app: string; key?: string; pinned?: boolean; maximized?: boolean }>): Record<string, AppView> => Object.fromEntries(windows.filter((w) => registered.has(w.app)).map((w) => {
+      const key = w.key ?? w.app;
+      const now = page(key);
+      return [key, { nav: navOf(key), menu: menuOf(registered.get(w.app)!, { pinned: w.pinned, maximized: w.maximized }), ...(now ? { page: now } : {}) }];
     })),
     idle: async () => { await saving; await loader?.idle(); },
-    dispose: () => { off(); offRan(); },
+    dispose: () => { off(); offRan(); for (const o2 of offWin) o2(); },
   });
 }

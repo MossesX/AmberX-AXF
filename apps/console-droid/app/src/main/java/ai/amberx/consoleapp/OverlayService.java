@@ -494,13 +494,10 @@ public class OverlayService extends Service {
     private void openFull() {
         if (full == null) {
             full = new FrameLayout(this) {
-                /** Back: one page back while there is history, else fold to the toolbar. */
+                /** Back: the page first (the desktop closes what it has open), else one page back, else fold to the toolbar (LeaveRules). */
                 @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
                     if (e.getKeyCode() != android.view.KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e);
-                    if (e.getAction() == android.view.KeyEvent.ACTION_UP) {
-                        android.webkit.WebView w = WebHost.current();
-                        if (w != null && w.canGoBack()) w.goBack(); else show(OverlayRules.TOOLBAR);
-                    }
+                    if (e.getAction() == android.view.KeyEvent.ACTION_UP) Leave.back();
                     return true;
                 }
             };

@@ -180,11 +180,20 @@ jobs:
               run: (command, args) => page.evaluate(async ([c, a]) => (await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: c, args: a }) })).json(), [command, args]),
               say: (text) => page.evaluate(async (t) => (await fetch('api/shell/voice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t }) })).json(), text),
               reload: async () => { await page.reload({ waitUntil: 'networkidle' }); await idle(); },
-              /** The app's window with its navigation showing, opened the way a person does: its icon, then the nav button. */
+              /**
+               * The app's window with its navigation showing. The Dev Console has no icon on the desktop (its plugins each
+               * have their own), so it is opened by its address: the command "open the dev console" runs, never the
+               * place of an icon. Then the nav button, the way a person presses it.
+               */
               async app() {
                 await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+                await idle();
                 const win = page.locator(`#amberx-windows [data-axf-window="${APP}"]`);
-                if (!(await win.count())) await s.press(page.locator('#amberx-view [role="list"][aria-label="Apps"] [role="listitem"] button').first());
+                if (!(await win.count())) {
+                  const opened = await s.run('amberx.open', { app: APP });
+                  if (!opened.ok) throw new Error(`${APP} could not be opened by its address: ${opened.message ?? JSON.stringify(opened)}`);
+                  await s.reload();
+                }
                 await win.waitFor({ state: 'visible', timeout: 10000 });
                 await idle();
                 if (!(await page.locator('nav[data-axf-nav]').count())) {

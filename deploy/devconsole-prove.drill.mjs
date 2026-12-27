@@ -386,7 +386,7 @@ export async function browserOn(s, dir, env = process.env) {
   return {
     phone, errors,
     /** Build Studio's page in the phone, at a section. */
-    studio: async (to = 'plans') => { await show(phone, [['amberx.open', { app: 'devconsole' }], [`${BS}.open`], [`${BS}.go`, { to }]]); return phone.locator('[data-axf-page="build-studio"]').first(); },
+    studio: async (to = 'plans') => { await show(phone, [[`${BS}.open`], [`${BS}.go`, { to }]]); return phone.locator('[data-axf-page="build-studio"]').first(); },
     /** A picture of what the console shows now, at a phone's and a laptop's size, light and dark where asked. */
     shot: async (name, commands, o = {}) => {
       const out = [];
@@ -503,7 +503,7 @@ export async function drill(o) {
   const sb = (await plan(b)).steps?.[0]?.id ?? '';
   const shots = [];
   const picture = async (name, commands, more) => { if (web) shots.push(...await web.shot(name, commands, more)); };
-  const studioAt = (to) => [['amberx.open', { app: 'devconsole' }], [`${BS}.open`], [`${BS}.go`, { to }]];
+  const studioAt = (to) => [[`${BS}.open`], [`${BS}.go`, { to }]];
   const pipelineAt = [['amberx.open', { app: 'pipeline' }], [`${PL}.open`]];
   await picture('01-two-plans-sent', studioAt('plans'));
 

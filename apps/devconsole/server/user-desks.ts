@@ -24,6 +24,7 @@ import { SHELL_STORE_OWNER, createAmberxShell, type AmberxShell, type ShellComma
 import { createSkinPreview } from '../../../framework/core/amberx-skins';
 import { createUserDesks, createUsersPolicy, starterOf, userCatalog, usersCommands, type AccountApps, type UserDesks, type UserWorld, type UsersPolicyStore } from '../../../framework/core/amberx-users';
 import { createSettingsPages, type SettingsOwner, type SettingsPages } from '../../../framework/core/settings-page';
+import type { TipsPolicy } from '../../../framework/core/desktop-tips';
 import { pageErrorCommands } from '../page-errors.mjs';
 import type { HostPluginFiles } from './files';
 import type { HostUsers, HostWorld } from './host';
@@ -55,6 +56,10 @@ export function createUserHost(o: {
   accounts: Pick<Accounts, 'list'>;
   /** runs a part of the console's own work as the console */
   as: <T>(person: Person, run: () => Promise<T>) => Promise<T>;
+  /** the owner's Tips for users (desktop-tips@1): a user's desktop only reads it */
+  tips?: Pick<TipsPolicy, 'get'>;
+  /** axHub's address: where a person changes their password */
+  hub?: () => string;
   idleMs?: number;
   max?: number;
 }): UserHost {
@@ -83,21 +88,28 @@ export function createUserHost(o: {
       const loader = createPluginLoader({ shell, source: pluginSource(userPluginFolders()) });
       let apps: ReturnType<typeof createAppRegistry> | null = null;
       let pages: SettingsPages | null = null;
+      // (a user's desktop is a desktop too: no app or plugin of theirs has Appearance, their look is their own box's)
       const defaults = createAppSettings({
-        shell, assets: o.assets, info: (id) => apps?.apps().find((a) => a.id === id) ?? null, build: o.build,
+        shell, desktop: true, assets: o.assets, info: (id) => apps?.apps().find((a) => a.id === id) ?? null, build: o.build,
         sections: async (app, shown) => [...(pages ? await pages.sections(app, shown) : []), ...(filesUi ? [await filesUi.section(app, shown)] : [])],
         listed: { changed: async (id) => (pages ? pages.listed.changed(id) : false), reset: async (id) => { await pages?.listed.reset(id); } },
       });
       const reg = createAppRegistry({ shell, catalog: userApps, loader, starter: () => starterOf(policy.last(), userApps()) });
       apps = reg;
+      let skinsOf: ReturnType<typeof createSkinPreview> | null = null;
       pages = createSettingsPages({
         shell, settings: defaults,
+        // the Appearance box at the top of Settings picks this user's own skin and side
+        skins: () => skinsOf,
+        // their own tips switch; whether tips come up at all for users is the owner's say, read here and never set
+        tips: { who: 'user', ...(o.tips ? { policy: { get: () => o.tips!.get() } } : {}), ...(o.hub ? { hub: o.hub } : {}) },
         owners: (): SettingsOwner[] => [
           ...reg.apps().map((a): SettingsOwner => ({ id: a.id, label: a.name, ...(a.icon ? { icon: a.icon } : {}), kind: 'app', manifest: a })),
           ...loader.plugins().map((p): SettingsOwner => ({ id: p.id, label: p.label, kind: 'plugin', ...(p.app ? { app: p.app } : {}), manifest: manifestOf(p.folder) ?? {} })),
         ],
       });
       const skins = createSkinPreview({ shell, assets: o.assets });
+      skinsOf = skins;
       const r = await reg.restore();
       if (!r.ok) { pages.dispose(); skins.dispose(); reg.dispose(); loader.dispose(); shell.dispose(); throw new Error(r.message); }
       const ownPages = pages;

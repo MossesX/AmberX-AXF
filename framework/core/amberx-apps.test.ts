@@ -231,6 +231,90 @@ const brokenRegistry = createAppRegistry({ shell: broken, store: failing });
 const refused = await brokenRegistry.install(TODO);
 check('an install that cannot be saved leaves nothing behind', refused.ok === false && refused.code === 'failed' && broken.apps().length === 0 && (await brokenRegistry.leftovers('todo')).installed === false && !broken.commands().some((c) => c.owner === 'todo'));
 
+/* ------------------------------------------------------------------ an app with no icon: its plugins each have their own */
+
+{
+  // a desktop as it was before the app's icon went: the app in the tile order, hidden once, and pinned to the dock
+  const oldData = createDataStore({ backend: memoryBackend(), by: 'svc:test' });
+  const oldStore = (owner: string): PluginStore => ownerStore(oldData, owner);
+  const SUITE: AppManifest = { $axf: APP_FRAME, id: 'suite', name: 'Suite', icon: 'layers', plugins: ['suite-board', 'suite-log', 'suite-quiet'] };
+  const page = (id: string) => ({ kind: 'page', screen: id, title: id, address: `view:amberx-desktop/panel:${id}`, blocks: [] });
+  const suiteFolders: PluginFolder[] = [
+    { folder: 'suite-board', manifest: manifest({ id: 'suite-board', label: 'Board', app: 'suite', desktop: true, nav: { label: 'Board', command: 'open' }, commands: [{ id: 'open', label: 'Open the board', phrases: ['board'] }, { id: 'screen', label: 'The board page', phrases: ['board page'] }] }),
+      files: { 'index.ts': '' }, load: (): PluginModule => ({ commands: { open: () => ({}), screen: () => page('suite-board') } }) },
+    // says nothing of the desktop: on by itself, because its app has no icon
+    { folder: 'suite-log', manifest: manifest({ id: 'suite-log', label: 'Log', app: 'suite', nav: { label: 'Log', command: 'open' }, commands: [{ id: 'open', label: 'Open the log', phrases: ['log'] }, { id: 'screen', label: 'The log page', phrases: ['log page'] }] }),
+      files: { 'index.ts': '' }, load: (): PluginModule => ({ commands: { open: () => ({}), screen: () => page('suite-log') } }) },
+    // no page of its own: nothing to put on the desktop
+    { folder: 'suite-quiet', manifest: manifest({ id: 'suite-quiet', label: 'Quiet', app: 'suite', commands: [{ id: 'ping', label: 'Ping', phrases: ['ping the suite'] }] }),
+      files: { 'index.ts': '' }, load: (): PluginModule => ({ commands: { ping: () => ({}) } }) },
+  ];
+  const start = async (m: AppManifest) => {
+    const sh = createAmberxShell({ store: oldStore });
+    const ld = createPluginLoader({ shell: sh, source: () => suiteFolders, store: oldStore });
+    const reg = createAppRegistry({ shell: sh, catalog: [m], loader: ld, store: oldStore });
+    const r = await reg.restore();
+    return { sh, reg, r };
+  };
+  const tilesOf = async (sh: ReturnType<typeof createAmberxShell>) => (await sh.desktop()).tiles.map((t) => t.id);
+
+  const before = await start(SUITE);
+  await before.sh.run('amberx.pin', { app: 'suite' });
+  await before.sh.run('amberx.pin', { app: 'suite-board' });
+  await before.sh.run('amberx.tile.first', { app: 'suite' });
+  check('before: the app has its icon and its pin, and a plugin its own only where its manifest says so', before.r.ok === true && same(await tilesOf(before.sh), ['suite', 'suite-board']) && same((await before.sh.workspace()).dock.map((d) => d.id), ['suite', 'suite-board']));
+  before.sh.dispose();
+
+  check('a manifest may say desktop: false, and nothing else', appManifestProblems({ ...SUITE, desktop: false }).length === 0 && appManifestProblems({ ...SUITE, desktop: true }).length === 1 && appManifestProblems({ ...SUITE, desktop: 'no' }).length === 1);
+
+  // the same saved desktop, started on the manifest that takes the icon away
+  const NOICON: AppManifest = { ...SUITE, desktop: false };
+  const { sh, reg, r } = await start(NOICON);
+  check('the app is still installed, with its plugins', r.ok === true && same(r.installed, ['suite']) && r.first === false && sh.apps().some((a) => a.id === 'suite' && a.kind === 'app' && a.desktop === false) && same(reg.apps()[0]!.loaded.sort(), ['suite-board', 'suite-log', 'suite-quiet']));
+  const desk = await sh.desktop();
+  check('a desktop that had its icon has it no more, shown or hidden', !desk.tiles.some((t) => t.id === 'suite') && !desk.hidden.some((t) => t.id === 'suite'), JSON.stringify(desk));
+  check('each of its plugins with a page has its own icon; one with no page has none', same(desk.tiles.map((t) => t.id), ['suite-board', 'suite-log']), JSON.stringify(desk.tiles));
+  check('its pin is gone from the dock and the others stay', same((await sh.workspace()).dock.map((d) => d.id), ['suite-board']));
+  const reset = await sh.voice('reset the desktop');
+  check('putting the desktop back does not bring the icon back', reset.ok === true && same(await tilesOf(sh), ['suite-board', 'suite-log']));
+  for (const [said, command] of [['show suite', 'amberx.tile.show'], ['pin suite', 'amberx.pin'], ['move suite to the front', 'amberx.tile.first'], ['put suite on the desktop', 'amberx.tile.show']] as const) {
+    const no = await sh.voice(said);
+    check(`"${said}" is refused and says where its screens are`, no.ok === false && no.command === command && no.code === 'not_available' && /no icon/.test(no.message) && /Board and Log each have their own/.test(no.message), JSON.stringify(no));
+  }
+  check('and nothing of that was saved', same(await tilesOf(sh), ['suite-board', 'suite-log']) && same((await sh.workspace()).dock.map((d) => d.id), ['suite-board']));
+  await sh.run('amberx.pin', { app: 'suite-log' });
+  const dockDoc = JSON.stringify(await ownerStore(oldData, SHELL_STORE_OWNER).value('dock.json', null));
+  check('the next save of the dock drops the old pin for good', !dockDoc.includes('"suite"') && dockDoc.includes('suite-board') && dockDoc.includes('suite-log'), dockDoc);
+
+  // every way in
+  const top = async () => (await sh.workspace()).focused;
+  const openOf = async () => (await sh.workspace()).windows.map((w) => w.app).sort();
+  check('a plugin\'s icon opens it in its own window', (await sh.run('amberx.open', { app: 'suite-log' })).ok === true && (await top()) === 'suite-log');
+  const navRun = await sh.voice('board');
+  check('its nav command, by voice, opens the plugin\'s own window, not the app\'s', navRun.ok === true && navRun.command === 'suite-board.open' && (await top()) === 'suite-board' && same(await openOf(), ['suite-board', 'suite-log']), JSON.stringify(navRun));
+  const byWho = await sh.run('suite-log.open', { by: 'pipeline' });
+  check('a command that names who asked moves no window', byWho.ok === true && (await top()) === 'suite-board');
+  const named = await sh.voice('open suite');
+  check('"open suite" by voice still opens the app', named.ok === true && (await top()) === 'suite' && same(await openOf(), ['suite', 'suite-board', 'suite-log']), JSON.stringify(named));
+  const work = await sh.workspace();
+  check('while it is open it is in the dock, unpinned, so there is a way back to it', work.dock.some((d) => d.id === 'suite' && d.open && !d.pinned));
+  const view = reg.views(work.windows).suite!;
+  check('its window shows no plugin\'s page (each is in its own window)', reg.page('suite') === null && view.page === undefined);
+  check('its window keeps the nav and the menu, without Pin to the dock', view.nav.sections.flatMap((x) => x.items).length === 2 && !JSON.stringify(view.menu).includes('amberx.pin') && JSON.stringify(view.menu).includes('amberx.window.close'));
+  check('the app is still listed as an app', ((await sh.run('amberx.apps')) as any).apps.some((a: any) => a.id === 'suite'));
+
+  // a new desktop: nothing saved before
+  const newData = createDataStore({ backend: memoryBackend(), by: 'svc:test' });
+  const newStore = (owner: string): PluginStore => ownerStore(newData, owner);
+  const sh2 = createAmberxShell({ store: newStore });
+  const reg2 = createAppRegistry({ shell: sh2, catalog: [NOICON], loader: createPluginLoader({ shell: sh2, source: () => suiteFolders, store: newStore }), store: newStore });
+  const first2 = await reg2.restore();
+  check('a new desktop starts with the plugins\' icons and no icon or pin of the app', first2.ok === true && first2.first === true && same(await tilesOf(sh2), ['suite-board', 'suite-log']) && (await sh2.workspace()).dock.length === 0);
+  check('a plugin\'s icon can still be taken off and put back by hand', (await sh2.voice('take log off the desktop')).ok === true && same(await tilesOf(sh2), ['suite-board']) && (await sh2.voice('put log back on the desktop')).ok === true && same(await tilesOf(sh2), ['suite-board', 'suite-log']));
+  const gone = await sh2.voice('confirm uninstall suite');
+  check('uninstalling it still removes everything', gone.ok === true && (await reg2.leftovers('suite')).clean && (await tilesOf(sh2)).length === 0, JSON.stringify(gone));
+}
+
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `✓ amberx-app@1: ${passed} checks`);
 if (failed) (globalThis as any).process.exit(1);
 }

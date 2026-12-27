@@ -16,8 +16,8 @@ android {
         versionCode buildNumber
         // The build number is shown next to it in the app ("0.3.0+<build>", BuildConfigInfo), so the name itself stays
         // a plain release version. 0.3.0 (Dec 26 2026): the app opens the new desktop, with the Opens switch back to
-        // the old console.
-        versionName "0.3.0"
+        // the old console. 0.4.0 (Dec 27 2026): the desktop can be left (a triple tap, Back, its hold menu, voice).
+        versionName "0.4.0"
         // Release history the old console reads from this file (apps/console-web/src/native/nativeRules.test.mjs looks
         // for the release that first had the page dialogs, by this exact text; keep the line when the version moves):
         //   dialogs first shipped in versionName "0.2.0"

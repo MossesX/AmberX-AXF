@@ -316,6 +316,18 @@ r = await say('show the share menu');
 check('"show the share menu" brings a hidden menu back', r.ok && r.command === `amberx.${EDIT_COMMANDS.show}` && menuIds(await viewOf('todo')).includes('share'), JSON.stringify(r).slice(0, 300));
 r = await say('hide the menu bar');
 check('"hide the menu bar" hides it; "show the menu bar" shows it', r.ok && r.command === `amberx.${EDIT_COMMANDS.menubar}` && (await viewOf('todo')).layout.showMenubar === false && (await say('show the menu bar')).ok && (await viewOf('todo')).layout.showMenubar === true);
+/* ------------------------------------------------------------------ Edit this: a hold or right-click on a piece */
+
+await say('edit mode off');
+r = await run(EDIT_COMMANDS.this, { app: 'todo', piece: pieceIds.menu('window') });
+check('Edit this, with edit mode off: it comes on with that piece picked, and says what can be done to it', r.ok && edit.on() === true && (r as any).piece === pieceIds.menu('window') && (await viewOf('todo')).picked === pieceIds.menu('window') && /Edit mode is on\. .* is picked/.test(String((r as any).message)), JSON.stringify(r).slice(0, 300));
+r = await run(EDIT_COMMANDS.this, { app: 'todo', piece: pieceIds.navSection('share') });
+check('Edit this again, already editing: the other piece is picked', r.ok && (await viewOf('todo')).picked === pieceIds.navSection('share') && !/Edit mode is on/.test(String((r as any).message)));
+r = await run(EDIT_COMMANDS.this, { app: 'todo', piece: 'menu:nothing-here' });
+check('Edit this on a piece that is not there: refused, nothing picked anew', !r.ok && (await viewOf('todo')).picked === pieceIds.navSection('share'));
+await say('edit mode off');
+r = await say('start editing the share section');
+check('by voice: "start editing the share section" turns edit mode on with it picked', r.ok && r.command === `amberx.${EDIT_COMMANDS.this}` && edit.on() && (await viewOf('todo')).picked === pieceIds.navSection('share'), JSON.stringify(r).slice(0, 300));
 check('the desktop\'s own words still mean the desktop', shell.match('hide notes')?.command === 'amberx.tile.hide' && shell.match('move notes first')?.command === 'amberx.tile.first' && shell.match('show the to do menu')?.command === 'todo.menu');
 
 /* ------------------------------------------------------------------ put it back */

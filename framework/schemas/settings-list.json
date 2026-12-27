@@ -18,7 +18,7 @@
   },
   "sections": {
     "default": { "id": "general", "label": "General" },
-    "appearance": { "id": "appearance", "label": "Appearance", "on": "every settings page" },
+    "appearance": { "id": "appearance", "label": "Appearance", "on": "the page of an app opened on its own, outside the desktop; on the desktop no app's or plugin's page has it (the look is set in the Appearance box at the top of the desktop's Settings)" },
     "opens": { "id": "opens", "label": "Opens in", "on": "the page of a plugin with a screen" },
     "plugins": { "id": "plugins", "label": "Plugins", "on": "the page of an app that has plugins" }
   },

@@ -57,6 +57,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   rules: assetRef('page', 'rules.screen'),
   settings: assetRef('settings-page', 'amberx.app-settings'),
   skinSample: assetRef('dialog', 'amberx.skin-preview-sample'),
+  deskTips: assetRef('dialog', 'amberx.desktop-tips'),
   toast: assetRef('popup', 'amberx.toast'),
   dock: assetRef('toolbar', 'amberx.dock'),
   editBar: assetRef('toolbar', 'amberx.edit-bar'),
@@ -68,6 +69,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   tileArt: assetRef('icon', 'amberx.tile-art'),
   glyphs: assetRef('icon', 'amberx.glyphs'),
   dockDot: assetRef('badge', 'amberx.dock-dot'),
+  dockCount: assetRef('badge', 'amberx.dock-count'),
   tweakState: assetRef('badge', 'amberx.tweak-state'),
   rowMenu: assetRef('popup', 'rules.row-menu'),
   rule: assetRef('page', 'rules.rule'),
@@ -128,7 +130,7 @@ const ENTRIES = Object.freeze([
       ['away', 'The shell did not answer', null, 'empty-state'], ['loading', 'Icons on their way, as grey shapes', null, 'status'],
       ['signed-out', 'Signed out, or not allowed', null, 'empty-state'], ['state-title', 'What happened, in a word', 'heading'], ['state-text', 'What it means', 'text'],
       ['try-now', 'Ask the shell again', 'button'], ['load-again', 'Load the page again (through the sign-in)', 'link']),
-    holds: [R.tileArt, R.skinPreview, R.settingsPlace],
+    holds: [R.tileArt, R.skinPreview, R.settingsPlace, R.deskTips],
     meta: { selector: '#amberx-view', address: 'desktop' },
   },
   {
@@ -179,25 +181,25 @@ const ENTRIES = Object.freeze([
       ['branch', 'Copy from branch', 'text'], ['pending', 'Reset waiting', 'note'], ['last', 'Last reset', 'text'],
       ['reset', 'Make a fresh test copy', 'button'], ['cancel', 'Cancel the reset', 'button'], ['open', 'Open the sandbox', 'link']),
     holds: [R.sandboxReview, R.sandboxHistory, R.sandboxReviews],
-    meta: { selector: '[data-axf-plugin="sandbox"]', address: 'desktop/panel:devconsole/view:sandbox' },
+    meta: { selector: '[data-axf-page="sandbox"]', address: 'desktop/panel:sandbox/tab:page=sandbox' },
   },
   {
     map: 'page', id: 'sandbox.review', label: 'Build waiting for an answer', owner: SANDBOX, in: R.sandbox,
     parts: parts(['heading', 'Build', 'heading'], ['changed', 'What changed', 'text'], ['proof', 'Proof it works', 'text'],
       ['files', 'Files', 'text'], ['queued', 'Builds queued', null, 'status'], ['approve', 'Approve', 'button'], ['deny', 'Deny', 'button'],
       ['note', 'Why it is denied', 'text-field'], ['empty', 'Nothing waiting', null, 'empty-state']),
-    meta: { selector: '[data-axf-plugin="sandbox"] [data-axf-review]', address: 'desktop/panel:devconsole/view:sandbox/section:review' },
+    meta: { selector: '[data-axf-page="sandbox"] [data-axf-section="review"]', address: 'desktop/panel:sandbox/tab:page=sandbox/section:review' },
   },
   {
     map: 'page', id: 'sandbox.reviews', label: 'Builds approved and denied', owner: SANDBOX, in: R.sandbox,
     parts: parts(['heading', 'Reviews', 'heading'], ['list', 'Reviews', 'table'], ['row', 'A review', 'table-row'], ['empty', 'None yet', null, 'empty-state']),
-    meta: { selector: '[data-axf-plugin="sandbox"] [data-axf-reviews]', address: 'desktop/panel:devconsole/view:sandbox/section:reviews' },
+    meta: { selector: '[data-axf-page="sandbox"] [data-axf-section="reviews"]', address: 'desktop/panel:sandbox/tab:page=sandbox/section:reviews' },
   },
   {
     map: 'page', id: 'sandbox.history', label: 'Sandbox history', owner: SANDBOX, in: R.sandbox,
     parts: parts(['heading', 'History', 'heading'], ['list', 'Resets', 'table'], ['row', 'A reset', 'table-row'], ['clear', 'Clear the history', 'button'],
       ['empty', 'None yet', null, 'empty-state']),
-    meta: { selector: '[data-axf-plugin="sandbox"] [data-axf-history]', address: 'desktop/panel:devconsole/view:sandbox/section:history' },
+    meta: { selector: '[data-axf-page="sandbox"] [data-axf-section="history"]', address: 'desktop/panel:sandbox/tab:page=sandbox/section:history' },
   },
 
   {
@@ -308,6 +310,15 @@ const ENTRIES = Object.freeze([
     meta: { selector: '.fx-dialog', address: 'desktop/view:skins/dialog:sample' },
   },
   {
+    // tips when the desktop opens (desktop-tips@1): a short list, each line with its icon and, where it helps, Show me
+    map: 'dialog', id: 'amberx.desktop-tips', label: 'Tips', owner: SHELL, in: R.desktop,
+    parts: parts(['heading', 'Title', 'heading'], ['count', 'Which tips these are', 'text'], ['text', 'What the tips are', 'text'], ['tips', 'The tips', 'container'],
+      ['tip', 'A tip', 'section'], ['tip-icon', 'Its icon', null, 'icon'], ['tip-text', 'Its one line', 'text'], ['show-me', 'Show me', 'button'],
+      ['empty', 'No tip for this device', null, 'empty-state'], ['actions', 'Its presses', 'container'], ['off', 'Don\'t show tips', 'button'], ['more', 'More tips', 'button'], ['close', 'Got it', 'button']),
+    holds: [R.glyphs],
+    meta: { selector: '[data-axf-tips-dialog]', address: 'desktop/dialog:tips' },
+  },
+  {
     // the dialog of a page@1 page, over the screen: its title, its blocks, its presses and its close
     map: 'dialog', id: 'amberx.page-dialog', label: 'A page\'s dialog', owner: SHELL, in: R.pluginPage,
     parts: parts(['heading', 'Title', 'heading'], ['close', 'Close', 'icon-button'], ['text', 'What it is about', 'text'], ['body', 'Its blocks', 'container'], ['actions', 'Its presses', 'container']),
@@ -374,8 +385,8 @@ const ENTRIES = Object.freeze([
   {
     map: 'toolbar', id: 'amberx.dock', label: 'Dock', owner: SHELL, in: R.desktop,
     parts: parts(['desktop', 'Desktop', 'button'], ['edit', 'Edit mode', 'button'], ['skins', 'Skins', 'button'],
-      ['separator', 'Separator', 'divider'], ['apps', 'Pinned and open apps', 'container'], ['app', 'An app', 'button']),
-    holds: [R.tileArt, R.dockDot],
+      ['settings', 'Settings', 'button'], ['separator', 'Separator', 'divider'], ['apps', 'Pinned and open apps', 'container'], ['app', 'An app', 'button']),
+    holds: [R.tileArt, R.dockDot, R.dockCount],
     meta: { selector: '#amberx-dock', address: 'desktop/toolbar:dock' },
   },
   {
@@ -431,6 +442,11 @@ const ENTRIES = Object.freeze([
   {
     map: 'badge', id: 'amberx.dock-dot', label: 'Open app dot', owner: SHELL, in: R.dock,
     meta: { selector: '.amberx-dock__dot' },
+  },
+  {
+    // how many windows of one app are open, on its dock icon (desktop-dock@1: the same window more than once)
+    map: 'badge', id: 'amberx.dock-count', label: 'Windows open', owner: SHELL, in: R.dock,
+    meta: { selector: '.amberx-dock__count' },
   },
   {
     // a status badge of a page (a step slot): its name, what it says or what it is doing scrolling across, animated as its status

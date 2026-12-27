@@ -4,14 +4,15 @@
  *
  *   node framework/core/engines/default-settings.test.mjs
  *
- * Fails when the default interface is anything but Appearance (skin, light or dark), Notifications, About, Reset;
+ * Fails when the default interface is anything but Appearance (skin, light or dark), Notifications, About, Reset,
+ * or the layout the desktop shows still holds Skin or Light or dark;
  * when a layout from an asset can lose a setting; when a notification type list is not checked; or when the
  * notification store keeps anything but what differs from a default, or keeps it anywhere but the store handed in.
  */
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_SETTINGS_LAYOUT, DEFAULT_SETTING_KEYS, NOTIFICATION_SETTINGS, aboutOf, defaultSettingKind, defaultSettingsLayoutOf, defaultSettingsPartId,
-  defaultSettingsParts, fillSettingsText, notificationSettingKey,
+  DEFAULT_LOOK_SETTINGS, DEFAULT_SETTINGS_LAYOUT, DEFAULT_SETTING_KEYS, NOTIFICATION_SETTINGS, aboutOf, defaultSettingKind, defaultSettingsLayoutOf, defaultSettingsPartId,
+  defaultSettingsParts, desktopSettingsLayoutOf, fillSettingsText, notificationSettingKey,
 } from './default-settings.mjs';
 import {
   NOTIFICATIONS_DOC, createNotificationStore, notificationAllowed, notificationRows, notificationTypeProblems, notificationTypesOf, notificationValues,
@@ -53,6 +54,22 @@ await test('a layout from an asset can move and rename, never lose: a left-out s
   assert.equal(moved.text.reset.bogus, undefined);
   assert.equal(moved.text.reset.confirm, DEFAULT_SETTINGS_LAYOUT.text.reset.confirm);
   for (const broken of [null, {}, { sections: [] }, { sections: [{ id: 'Bad Id', label: 'x' }] }, { sections: [{ id: 'a', label: 'A' }, { id: 'a', label: 'B' }] }]) assert.equal(defaultSettingsLayoutOf(broken), DEFAULT_SETTINGS_LAYOUT);
+});
+
+await test('on the desktop the layout has no Appearance: the look settings are gone wherever they were put, the rest stays', () => {
+  assert.deepEqual([...DEFAULT_LOOK_SETTINGS], [DEFAULT_SETTING_KEYS.skin, DEFAULT_SETTING_KEYS.mode]);
+  const desk = desktopSettingsLayoutOf();
+  assert.deepEqual(desk.sections.map((s) => [s.id, s.settings]), [['notifications', [NOTIFICATION_SETTINGS]], ['about', ['about.name', 'about.version', 'about.build']], ['reset', ['reset']]]);
+  // the default itself is untouched: an app opened on its own keeps all four
+  assert.deepEqual(DEFAULT_SETTINGS_LAYOUT.sections.map((s) => s.id), ['appearance', 'notifications', 'about', 'reset']);
+  // a layout a skin rearranged: Light or dark moved into About, Skin left in a renamed section of its own
+  const moved = desktopSettingsLayoutOf(defaultSettingsLayoutOf({ sections: [{ id: 'about', label: 'This app', settings: ['about.name', 'appearance.mode'] }, { id: 'look', label: 'Look', settings: ['appearance.skin'] }] }));
+  assert.deepEqual(moved.sections.map((s) => [s.id, s.settings]), [['about', ['about.name', 'about.version', 'about.build']], ['notifications', [NOTIFICATION_SETTINGS]], ['reset', ['reset']]]);
+  for (const l of [desk, moved]) assert.ok(!l.sections.some((s) => s.settings.some((k) => DEFAULT_LOOK_SETTINGS.includes(k))));
+  // Reset asks only about what it puts back there
+  assert.match(desk.text.reset.confirm, /notifications and settings level/);
+  assert.doesNotMatch(desk.text.reset.confirm, /skin|light or dark/i);
+  assert.match(DEFAULT_SETTINGS_LAYOUT.text.reset.confirm, /skin, light or dark/);
 });
 
 await test('words fill in names; About never makes a number up', () => {

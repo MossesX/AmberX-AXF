@@ -52,7 +52,7 @@ final class NativeBridge {
     @JavascriptInterface public String info() {
         if (!allowed()) return DENIED;
         return ok("\"shell\":\"console-droid\",\"version\":" + JSONObject.quote(BuildConfigInfo.version(app))
-            + ",\"features\":[\"overlay\",\"notifications\",\"mic\",\"permissions\",\"openUrl\",\"wake\",\"insets\",\"update\",\"device\",\"" + DialogRules.FEATURE + "\",\"" + TabRules.FEATURE + "\",\"" + ShotRules.FEATURE + "\",\"" + OpensRules.FEATURE + "\"]"
+            + ",\"features\":[\"overlay\",\"notifications\",\"mic\",\"permissions\",\"openUrl\",\"wake\",\"insets\",\"update\",\"device\",\"" + DialogRules.FEATURE + "\",\"" + TabRules.FEATURE + "\",\"" + ShotRules.FEATURE + "\",\"" + OpensRules.FEATURE + "\",\"" + LeaveRules.FEATURE + "\"]"
             + ",\"opens\":" + OpensRules.stateJson(OpensRules.current)
             + ",\"device\":" + DeviceLink.stateJson());
     }
@@ -138,6 +138,18 @@ final class NativeBridge {
         if (OpensRules.STATE.equals(v)) return ok("\"opens\":" + OpensRules.stateJson(OpensRules.current));
         ui.post(() -> Opens.choose(app, v));
         return ok("\"opens\":" + OpensRules.stateJson(v));
+    }
+
+    // ---- leaving the desktop ----
+    /**
+     * Puts the app away ({@link LeaveRules}): the expanded overlay folds to its floating button, the app goes to what
+     * was behind it. Tabs, voice and open windows stay as they were. Asked by the desktop (a triple tap on empty
+     * desktop, Leave the desktop in its hold menu, "leave the desktop" by voice); answers how it left, or why not.
+     */
+    @JavascriptInterface public String leave() {
+        if (!allowed()) return DENIED;
+        String how = onUi(Leave::now);
+        return LeaveRules.answer(how);
     }
 
     // ---- tabs ----

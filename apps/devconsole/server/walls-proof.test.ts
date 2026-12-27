@@ -38,6 +38,8 @@ import { request } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ACCESS_SHELL, ROUTES, accessFindings, routeOf, shellCommandWho, type AccessCommand } from '../../../framework/core/amberx-access';
+import { DESK_TIPS } from '../../../framework/core/desktop-tips';
+import { shippedTips, tipFindings, type DeskTip } from '../../../framework/core/tips-list';
 import { FILES_USER_COMMANDS } from '../../../framework/core/amberx-files-commands';
 import { REPO, stage, type Answer, type Who, type WallsStage } from './walls-stage';
 
@@ -129,12 +131,15 @@ async function main() {
     const audience: Record<string, string> = {};
     const appManifest = JSON.parse(readFileSync(join(REPO, 'apps/devconsole/app.manifest.json'), 'utf8'));
     audience[appManifest.id] = String(appManifest.audience ?? '');
+    // the tips the console ships (desktop-tips@1): the desktop's own, then the ones its app and plugins list
+    const shipTips: DeskTip[] = [...shippedTips(appManifest.id, appManifest)];
     for (const folder of readdirSync(join(REPO, 'apps/devconsole/plugins'))) {
       const file = join(REPO, 'apps/devconsole/plugins', folder, 'plugin.json');
       if (!existsSync(file)) continue;
       const m = JSON.parse(readFileSync(file, 'utf8'));
       // a plugin of an app is for whoever its app is for; one on its own says it itself
       audience[m.id] = m.app ? String(appManifest.id === m.app ? appManifest.audience ?? '' : '') : String(m.audience ?? '');
+      shipTips.push(...shippedTips(m.id, m));
     }
     check('every app and every plugin on its own that ships says who it is for', Object.values(audience).every((a) => a === 'owner' || a === 'everyone'), JSON.stringify(audience));
 
@@ -142,9 +147,15 @@ async function main() {
     check('the owner opens AmberX to users by voice', (await say(OWNER, 'open amberx to users')).data.open === true);
     const ownerCommands = await commandsOf(OWNER);
     const userCommands = await commandsOf(ANN);
-    check('the owner\'s shell is the whole console and a user\'s is a small part of it', ownerCommands.length > 300 && userCommands.length > 40 && userCommands.length < 80, `${ownerCommands.length} / ${userCommands.length}`);
+    // (a user's own desktop has the desktop's own settings too: its dock, appearance, window bar, icons and wallpaper)
+    check('the owner\'s shell is the whole console and a user\'s is a small part of it', ownerCommands.length > 300 && userCommands.length > 40 && userCommands.length < 140 && userCommands.length * 3 < ownerCommands.length, `${ownerCommands.length} / ${userCommands.length}`);
     const findings = accessFindings({ paths, owner: ownerCommands, user: userCommands, audience });
     check('every route and every command says who may use it, and a user has nothing of the owner\'s', findings.length === 0, findings.map((f) => f.message).join('\n     '));
+    // every tip that ships names commands the real console has (desktop-tips@1): one that names a command that does not exist fails
+    const tipProblems = tipFindings([...DESK_TIPS, ...shipTips], { commands: ownerCommands.map((c) => c.id) });
+    check('every tip the console ships names commands the console really has', tipProblems.length === 0, tipProblems.map((f) => `${f.tip}: ${f.problem}`).join('\n     '));
+    check('…and the check fails a tip that names a command that does not exist', tipFindings([{ id: 'ghost', text: 'Do the thing.', icon: 'star', show: { command: 'amberx.ghost.run' } }], { commands: ownerCommands.map((c) => c.id) }).length === 1);
+    check('a user\'s shell has the tips of their own desktop and not the owner\'s say for everybody', userCommands.some((c) => c.id === 'amberx.tips.show') && !userCommands.some((c) => c.id === 'amberx.tips.users') && ownerCommands.some((c) => c.id === 'amberx.tips.users'));
     // the check is shown to fail on each kind of thing that says nothing
     const caught = (more: Partial<Parameters<typeof accessFindings>[0]>, kind: string, id: string) => accessFindings({ paths, owner: ownerCommands, user: userCommands, audience, ...more }).some((f) => f.kind === kind && f.id === id);
     check('a new route that does not say who may use it fails the check', caught({ paths: [...paths, '/api/export'] }, 'route', '/api/export') && caught({ paths: [...paths, '/admin/'] }, 'route', '/admin/'));
@@ -201,21 +212,24 @@ async function main() {
       check(`${name} gets a link to it, and it opens for them`, link.data.ok === true && (await ask(who, 'GET', String(link.data.url))).text.includes(secret));
       things[name] = { app, account: '', file: String(up.data.file?.id), fileOwner: `apps/${app}`, secret, link: String(link.data.url), needles: [] };
     }
-    // the look: each picks a skin for their own desktop, by the press their own settings screen offers
+    // the look: each picks a skin for their own desktop, by the press the Appearance box at the top of their own
+    // Settings offers (no app's settings have Appearance on the desktop: the look is set there and nowhere else)
     const skinPress = async (who: Who, nth: number) => {
       const name = nameOf(who);
-      await run(who, 'amberx.settings.open', { app: things[name]!.app });
-      const screen = (await view(who)).appSettings?.[things[name]!.app];
-      const skin = (screen?.sections ?? []).flatMap((x: any) => x.settings ?? []).find((i: any) => i.key === 'appearance.skin');
+      await run(who, 'amberx.settings.all', {});
+      const skin = (await view(who)).settingsPlace?.screen?.appearance?.skin;
       const options: Array<{ command: string; args: Record<string, unknown>; on?: boolean; label: string }> = skin?.options ?? [];
       const pick = options.filter((x) => !x.on)[nth];
+      await run(who, 'amberx.settings.open', { app: things[name]!.app });
+      const screen = (await view(who)).appSettings?.[things[name]!.app];
       const files = (screen?.sections ?? []).find((x: any) => x.id === 'files');
       return { pick, files, screen };
     };
     for (const [who, nth] of [[OWNER, 0], [ANN, 1], [CY, 2]] as Array<[Who, number]>) {
-      const { pick, files } = await skinPress(who, nth);
+      const { pick, files, screen } = await skinPress(who, nth);
       const r = pick ? await run(who, pick.command, pick.args) : null;
-      check(`${nameOf(who)} picks a look for their app (${pick?.label ?? 'no option'})`, !!r && r.status === 200, r?.text.slice(0, 200));
+      check(`${nameOf(who)} picks a look for their own desktop (${pick?.label ?? 'no option'})`, !!r && r.status === 200 && r.data.ok === true, r?.text.slice(0, 200));
+      check(`${nameOf(who)}'s app has no Appearance in its settings on the desktop`, !!screen && !(screen.sections as any[]).some((x) => x.id === 'appearance' || (x.settings ?? []).some((i: any) => String(i.key).startsWith('appearance.'))), JSON.stringify((screen?.sections ?? []).map((x: any) => x.id)));
       check(`${nameOf(who)}'s settings have a Files section with their own file in it`, !!files && JSON.stringify(files).includes(`${WORD[nameOf(who)]}-diary.txt`), JSON.stringify(files ?? null).slice(0, 300));
     }
     const userFiles = (await skinPress(ANN, 0)).files;

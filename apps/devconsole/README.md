@@ -129,11 +129,186 @@ in the Opens in section of the plugin's settings page, on a right-click (or hold
 of its window's title bar, and by voice. A plugin with no page of its own is not offered it. Which plugins are on is in
 the desktop's arrangement on axHub (`desktop.json`: `hidden`, and `shown` for the ones put on by hand).
 
+**An app with no icon** (Brett, Dec 26 2026: "let's get rid of the dev console icon altogether"). An app whose manifest
+says `"desktop": false` has no icon on the desktop and no pin in the dock, on a desktop that had them and on a new one,
+and resetting the desktop does not bring it back. Each of its plugins that has a page has its own icon and window
+instead (one that says nothing of `desktop` is on by itself, so a plugin added later needs nothing). The Dev Console
+is such an app: Build Studio and Sandbox each have their icon. The app stays installed with everything it saved, and
+"open the dev console" still opens its window: its nav and its menu, the ways to its plugins. A plugin's nav command
+(a tap, "build studio", "open the sandbox", REST) opens the plugin's own window; no plugin's page is drawn in the
+app's window, so nothing is on screen twice. The desktop's Settings list has no row for the app and keeps its
+plugins' rows; "dev console settings page" still opens the app's own page. "pin dev console" and "put dev console on
+the desktop" are refused and say where its screens are.
+
 | Say | Command | On the page |
 | --- | --- | --- |
 | "put build studio on the desktop" | `amberx.tile.show` | Show on desktop (settings, right-click on the nav entry) |
 | "take build studio off the desktop" | `amberx.tile.hide` | Take off the desktop (right-click on the icon, the nav entry or the window) |
 | "open build studio" from the icon | `amberx.open` `{ app: "build-studio" }` | its icon, its dock button |
+
+**The desktop's menu** (Brett, Dec 26 2026: "There's no context menu on the desktop."; desktop-menu@1,
+`desktopMenu()` in `framework/core/desktop-settings.ts`). A right-click on an empty spot of the desktop, a hold there
+(half a second, in a browser and in the AXF Console app), the menu key or Shift+F10, or the hidden *Desktop menu*
+button (the page's first Tab stop, for the keyboard and screen readers) opens the shell's own menu where the pointer or
+finger is, pulled inside the screen. The shell says what is in it (`desktopMenu` in `GET /api/shell`), only what works
+now: **Appearance** (a submenu: the skins, then Light, Dark, Follow the device, the ones in force ticked), **Desktop
+settings**, **All settings**, then **Show a hidden icon** (a submenu, only when an icon is hidden), **Put the desktop
+back as it was** (only when it differs; the first press asks, the second does it), **Fit the windows to the screen**
+(only while a window is on screen). A user's menu is made from their own desktop; nobody's while only looking at it.
+A hold picks no text, starts no drag and shows no browser menu, and the tap the finger lifts into is not a press.
+Escape, Back, or a press beside it closes it. By voice each item is its own command: "appearance", "make the desktop
+dark", "desktop skin harbor", "desktop settings", "all settings", "show rules", "put the desktop back", "fit the
+windows".
+
+**Setting up the dock** (Brett, Dec 26 2026: "I want to be able to hold down on the navigation menu at the bottom and
+configure that, like the icons, the behavior, animations."; desktop-dock@1, `framework/core/desktop-dock.ts`). A hold
+or a right-click on the dock (or the menu key on one of its buttons) opens its menu, upward from the dock: **Icon
+size** (Small, Medium, Large), **Hides by itself**, **Animations** (Off, Light, Full), **Desktop buttons** (Desktop,
+Edit, Skins, Settings), **Same window more than once**, then **Dock settings** and, when anything differs, **Put the
+dock back as it was** (asked first). A hold on one app's icon opens that app's menu: Open (or Show), its windows when
+it has more than one, **New window** where it can, Pin or Unpin, Close (and Close all, asked first).
+
+Dock settings is the Dock section of Desktop settings: icon size; each of the desktop's buttons on or off and which
+end of the dock they sit at; the order of everything on it (the buttons among themselves, the pinned apps among
+themselves); spacing (Tight, Normal, Roomy); always there or hides by itself (the pointer or a finger at the bottom
+edge brings it back; while hidden, windows get the whole height); animations (Light drops the lift and press-in, Off
+moves nothing, and a device that asks for less motion gets none whatever is picked); the same window more than once;
+what is pinned; and the dock back as it was. A pick shows on the dock at once. **Desktop and Settings never both come
+off** (the second one is locked and says why), and the settings stay reachable whatever is hidden: a hold on an empty
+spot of the desktop (Desktop settings) and "dock settings" by voice. Each person has their own dock: one row in their
+own part of the store on axHub (`dock-prefs.json`, dock-prefs@1), none while it is as it started. On a narrow phone a
+large dock is held inside the screen's width, and every dock button stays at least 44 px.
+
+**The same window more than once** is a switch, off at first. On, New window opens another window of an app or a
+plugin: it starts on the page of the window it came from, then keeps its own place (which page, the scroll, what is
+typed) and shares the app's data and settings. Windows are keyed per window: the first keeps the app's id
+(`view:amberx-desktop/panel:<app>`), the next ones are `<app>--2`, `<app>--3` (at most 9). The dock shows one icon with
+the count; a press on it lists the windows (the one picked comes to the top) and New window. Turning the switch off
+leaves windows that are open alone. An app or plugin that cannot run twice says `"single": true` in its manifest and
+is never offered New window: on this host **Build Studio, Rules and Users** (their open item, dialogs and typed drafts
+are held by the plugin, not per window, so a second window would show and change the very same thing). Sandbox,
+Pipeline and Phone Connect may be open twice.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "dock settings" | `amberx.dock.settings` | the dock's menu: Dock settings |
+| "make the dock icons large" / "dock icons small" | `amberx.dock.size` | Icon size |
+| "hide the dock" / "always show the dock" | `amberx.dock.hide` / `amberx.dock.keep` (`amberx.dock.show`) | Hides by itself |
+| "dock animations off" | `amberx.dock.motion` | Animations |
+| "dock spacing roomy" | `amberx.dock.spacing` | Spacing (Dock settings) |
+| "hide the edit button" / "show the edit button on the dock" | `amberx.dock.button.hide` / `.show` (`amberx.dock.button`) | Desktop buttons |
+| "put the dock buttons at the end" | `amberx.dock.side` | Where the buttons sit |
+| "move settings to the front of the dock" | `amberx.dock.first` / `amberx.dock.last` (`amberx.dock.move`, `amberx.pin.move`) | Order on the dock |
+| "allow more than one window" / "turn off more than one window" | `amberx.dock.multi` | Same window more than once |
+| "new notes window" | `amberx.window.new` | an icon's menu: New window; a window's title bar menu |
+| "next notes window" | `amberx.window.show` | the list a press on an icon with a count shows |
+| "put the dock back" | `amberx.dock.reset` | Put the dock back as it was |
+
+**Windows, icons and wallpaper** (Brett, Dec 26 2026: "move the close and minimize buttons ... all the way to one side
+... change the size of the icons on the desktop. Change the size of the bar at the top that has the X and the minus."
+and "definitely wallpaper"; desktop-look@1, `framework/core/desktop-look.ts`). A window's bar has **Close in the
+corner, then Minimize, then Maximize**, nothing outside them: on the left (as it starts) or on the right, with Settings
+and Pin at the other end. The way back to the desktop is the dock's: a window's bar has it only while the dock can't be
+seen (it hides by itself, or its Desktop button is off), and then at the Settings end, never in the corner. The bar is
+Small, Medium (as it was) or Large; its lights, buttons and name grow with it, and on a phone every button stays at
+least a finger's size (44 px). The desktop's icons are Small, Medium (as they were), Large or Extra large, with or
+without their names (a screen reader still says them); the grid makes room by itself. The **wallpaper** is the look's
+own (as it starts), one plain colour of the look, a gradient of two of its colours, or a picture of the person's own
+from their files on axHub (amberx-files@1: the pictures already there, no upload and no file manager here), with Fill,
+Fit or Centre and how dim (none, a little, half, a lot); the same for light and dark or one of each. Colours are the
+look's tokens by name, so another skin repaints them; a picture shows from a link that runs out and is made again
+(kept until shortly before it does), and a picture that left their files shows the look's own wallpaper and says so.
+On anything but the look's own wallpaper an icon's name sits on a glass label of the look. All of it is in Desktop
+settings (Desktop: icon size and names; Wallpaper: a preview, the wallpaper, a different one for dark, put it back;
+Windows: the buttons and the bar), shows as it is picked, and the desktop's menu has Icon size, Names under the icons
+and Wallpaper…. Each person's own: one row in their part of the store on axHub (`desk-look.json`, desk-look@1), none
+while everything is as it started. A settings page's dialog now stays scrolled where it was after a pick.
+
+**Edit this.** A hold or right-click on a menu of an app's menu bar, an item of it, a nav section or a nav entry offers
+**Edit this**: edit mode comes on with that piece picked, and the edit bar shows what can be done to it
+(`amberx.edit.this`). A list row that has a menu of its own keeps it, with Edit this at the end, where the row is a
+piece of the app's own screen.
+
+| Say | Command | Same as |
+|---|---|---|
+| "put the window buttons on the right" / "move the close button to the left" | `amberx.window.buttons` | Windows: Close, Minimize and Maximize |
+| "make the window bar large" / "title bar slim" | `amberx.window.bar` | Windows: Window bar |
+| "make the desktop icons extra large" / "desktop icons small" | `amberx.desktop.icons` | Desktop: Icon size; the desktop's menu |
+| "hide icon names" / "show the icon names" | `amberx.desktop.names` | Desktop: Names under the icons |
+| "wallpaper cool" / "set the wallpaper to the sea gradient" / "wallpaper picture sunset hills" / "wallpaper the look's own" | `amberx.wallpaper` | Wallpaper |
+| "dim the wallpaper a lot" / "wallpaper fit the screen" / "centre the wallpaper" | `amberx.wallpaper.dim` / `amberx.wallpaper.fit` | How dim / How it fills the screen |
+| "use a different wallpaper for dark" / "the same wallpaper for light and dark" | `amberx.wallpaper.split` | A different one for dark |
+| "dark wallpaper plain" | `amberx.wallpaper.dark` | Wallpaper (dark) |
+| "wallpaper settings" / "which pictures can be the wallpaper" / "put the wallpaper back" | `amberx.wallpaper.settings` / `.pictures` / `.reset` | the desktop's menu: Wallpaper… |
+| "start editing the share section" | `amberx.edit.this` | Edit this |
+
+**Leaving the desktop** (Brett, Dec 26 2026: "I want another way to exit out of the desktop. ... Triple. Triple tap.";
+desktop-leave@1, `framework/core/desktop-leave.ts`). In the AXF Console app, **three quick taps on an empty spot** of
+the desktop put the app away, whichever way it was opened: the floating full screen folds to its small floating
+button, the ordinary app goes to what was behind it. Tabs, voice and open windows stay as they were. Only empty
+desktop counts: never an icon, a window, the dock, a dialog or the Settings place, and never while something is
+dragged or held; one or two taps do nothing, and taps that are slow (over 450 ms apart) or far apart start the count
+again. The phone's **Back** does the same once the desktop has nothing left to close: the app asks the page first
+(`window.axfDesktopBack()`), which closes a menu, then a dialog (an unsaved settings page asks first, as its Close
+does), then puts away the window on top, and only then answers `leave`. The desktop's hold menu ends with **Leave the
+desktop**. Desktop settings → Desktop → **Triple tap leaves the desktop** (Basic, on by default) turns the triple tap
+off; Back and the menu item work either way. Each person's own: one row on axHub (`desk-leave.json`) only while it is
+off. By voice, **"leave the desktop"** (`amberx.desktop.leave`) from anywhere: the page in the app reads
+`GET /api/shell/leave` every 2 s while it is on screen and leaves if the ask is new and under 10 s old. It all goes
+over the bridge the page and the app share: the app announces feature `leave` and answers `leave()`
+(`{ok, left: "fold" | "away"}`); an older app (0.3.0 and before) has neither, and the page says plainly to install
+the newest one from axHub's Apps page. **In a plain browser there is nothing to leave to**: the menu item and the
+setting carry `onlyIn: 'app'` and are left out, and taps do nothing. This is not the triple tap on the Phone Connect
+bubble (it mutes the console), and the tab bar's button stays the way out for pages that are not the desktop.
+
+| Say | Command | Same as |
+|---|---|---|
+| "leave the desktop" / "exit the desktop" / "put the desktop away" | `amberx.desktop.leave` | a triple tap; Back with nothing open; the hold menu's Leave the desktop |
+| "turn off the triple tap" / "turn on the triple tap" | `amberx.desktop.tripletap` | Desktop: Triple tap leaves the desktop |
+
+**Tips when the desktop opens** (Brett, Dec 26 2026: "every time you open the desktop, some tips will pop up. In the
+administrator settings, and every user's settings, you'll be able to enable or disable the tips."; desktop-tips@1,
+`framework/core/desktop-tips.ts`, the tips as data in `framework/core/tips-list.ts`). When somebody signs in or opens
+the desktop, one dialog shows **at most five tips**: one plain line each with its icon and, where it helps, **Show
+me**, which runs the tip's command or opens the menu the tip is about. Its buttons are **Got it** (also Escape, Back
+or a press beside it), **More tips** (the next ones) and **Don't show tips**. The important ones come first (the
+triple tap that leaves the desktop, the desktop's hold menu), then the ones the person has not seen, then the rest.
+It **never comes up over** a dialog, a menu, an open window, Desktop settings or the Settings place, and **a reload
+within the hour does not bring it back**; a desktop that opened under something else gets them on its next open.
+Come up by themselves, the tips show on the page the desktop opened on and not on the person's other pages; asked
+for, they show on all of them.
+
+A tip is data: `text` (and `mouse` where a computer does it another way: right-click for hold), `icon`, `show` (a
+command, or one of the desktop's menus), `for` (everybody, or the owner), `where` (the phone app, a browser) and
+`needs` (commands this desktop has, features the phone app announces, apps installed, a setting that is on). **A tip
+shows only where what it says works**, for that person on that device: a user never gets a tip about something only
+Brett has, a browser never gets the triple tap, an older phone app never gets what it cannot do. The page says where
+it runs when the desktop opens (`amberx.tips.arrive`: the app or a browser, touch or not, the app's features); the
+shell picks. `tipFindings` is the check: **a tip that names a command that does not exist fails** (also one without
+plain words, over 160 characters, with an icon the packs lack, or a spoken example nothing answers to); it runs on the
+real console in `server/walls-proof.test.ts` and on every plugin and app manifest.
+
+**An app or a plugin ships its own tips** in its manifest (`tips`, amberx-app@1 and amberx-plugin@1): `[{ id, text,
+icon, show?: { command }, for?, where?, needs?, say? }]`. They show only while it is installed, run only its own
+commands (an app's: its plugins'), and are never among the first. Phone Connect ships one (send a test notice).
+
+Two switches. Each person's own: Desktop settings → Desktop → **Show tips when the desktop opens** (Simple, on by
+default), kept in their own row on axHub (`desk-tips.json`, with the tips seen and when the dialog last came up).
+Brett's: **Tips for users**, at the Administrator level of his own Desktop settings: Each user chooses, or Off for
+everybody (one row of the console's own, `desk-tips-users.json`, only while off). Off there, a user's desktop opens
+with no tips and their own switch is greyed out and says why; his own tips follow his own switch, and tips anybody
+asks for still open. The desktop's hold menu has **Tips**. The dialog is the mapped asset
+`dialog:amberx.desktop-tips`. A browser driven by a test (`navigator.webdriver`) gets no tips by themselves.
+
+| Say | Command | Same as |
+|---|---|---|
+| "show me the tips" / "tips" / "open the tips" | `amberx.tips.show` | the hold menu's Tips |
+| "more tips" | `amberx.tips.more` | More tips |
+| "got it" / "close the tips" | `amberx.tips.close` | Got it |
+| "turn off the tips" / "don't show tips" / "turn on the tips" | `amberx.tips.on` | Don't show tips; Desktop: Show tips when the desktop opens |
+| "tips for users off" / "tips for users on" (the owner) | `amberx.tips.users` | Desktop: Tips for users |
+| "how do I change my password" | `amberx.tips.password` | the password tip's Show me (opens axHub) |
+| "show me the look tip" | `amberx.tips.do` | a tip's Show me |
 
 ## Apps
 
@@ -142,6 +317,9 @@ An app is a manifest and nothing else (`app.manifest.json`, amberx-app@1):
 ```json
 { "$axf": "amberx-app@1", "id": "notes", "name": "Notes", "icon": "layers", "plugins": ["notes-list", "notes-tags"] }
 ```
+
+(`"desktop": false` takes the app's own icon away and gives each of its plugins with a page its own: see "An app with
+no icon" above.)
 
 Installing it gives the app, with nothing more written:
 
@@ -505,11 +683,19 @@ makes the page. It opens from the window's Settings button, from <Name> → Sett
 
 - **Level toolbar**: Simple / Basic / Developer / Administrator (the framework's settings levels), on by default and
   hideable. A setting shows from its level up; the rest sit in a folded "More settings" container.
-- **Appearance** holds exactly two things:
-  - **Skin**: one compact dropdown listing Default (the skin axHub names) and every skin the host ships
-    (`PRESET_SKINS`, see Skins below). A pick applies at once, in the app's own window only (`/look.css` carries it
-    for `[data-axf-window="<app>"]`).
-  - **Light or dark**: which side of the skin the app wears. Until one is picked it follows the device.
+- **No Appearance on the desktop.** No app's and no plugin's settings show an Appearance section here (Brett, Dec 26
+  2026): the look is set once, in the **Appearance** box at the top of the desktop's Settings (the dock's Settings
+  button, "all settings" or "appearance" by voice; see The desktop), and everything on the desktop wears it. Each user's pick is their own. This host is the desktop, so it
+  makes its app settings with `desktop: true` (`server/main.ts`, and `server/user-desks.ts` for every user's own
+  desktop); an app or plugin added later has none either. CI fails a page on the desktop that shows it
+  (`settings-check`, `settings-page-test`, `app-settings-test`, `devconsole-host`).
+  - An app that was given a look of its own before wears the desktop's look here. What was picked for it is not
+    deleted (its rows `appearance.skin` and `appearance.mode` under `apps/<app>` stay, and Reset settings leaves them
+    as they are): it is what the app wears when it is opened on its own, outside the desktop, where its settings keep
+    their Appearance (Skin: Default and every skin the host ships; Light or dark). The host says at start which apps
+    have one.
+  - A setting an app lists itself that only happens to be about looks (a row height, a chart's colours) is the app's
+    own and stays on its page.
 - **Notifications**: the app's own notification store (notification-store@1,
   `framework/core/engines/notification-store.mjs`). The app's manifest lists its notification types
   (`"notifications": [{ "id": "due", "label": "Due today", "hint": "A task is due.", "default": true }]`) and each is
@@ -524,8 +710,8 @@ makes the page. It opens from the window's Settings button, from <Name> → Sett
 | --- | --- | --- |
 | "notes settings" / "open settings" (the app on top) | `amberx.settings.open` | the window's Settings, <Name> → Settings |
 | "close notes settings" / "close settings" | `amberx.settings.close` | Back |
-| "use the harbor skin" / "use the default skin" | `amberx.settings.skin` | the Skin dropdown |
-| "dark mode" / "light mode" | `amberx.settings.mode` | Light / Dark |
+| "use the harbor skin" / "use the default skin" | `amberx.settings.skin` (the whole desktop: it hands over to `amberx.appearance.skin`) | Settings → Appearance → Skin |
+| "dark mode" / "light mode" | `amberx.settings.mode` (the whole desktop: it hands over to `amberx.appearance.side`) | Settings → Appearance → Light or dark |
 | "turn off due today notifications" / "turn on all notifications" | `amberx.settings.notify` | a notification switch |
 | "reset settings", then "confirm reset settings" | `amberx.settings.reset` | Reset settings (press it twice) |
 | "settings level simple" | `amberx.settings.level` | the level toolbar |
@@ -574,17 +760,18 @@ administrator). Optional: `hint`, `section` (General when it names none), `optio
 
 **The page** is the default settings interface (above) with what the list adds:
 
-- **Whose page.** An app, and a plugin that stands on its own (Rules), have it in their own window: Appearance, then
-  their own sections, then the rest. A plugin of an app (Sandbox) has a page of its own shown in its app's window, with
-  the app's level toolbar: its own sections, Appearance (its app's look, and it says so), Opens in, Reset. An app's
-  page lists its plugins, each with the way to its page.
+- **Whose page.** An app, and a plugin that stands on its own (Rules), have it in their own window: their own
+  sections, then the rest. A plugin of an app (Sandbox) has a page of its own shown in its app's window, with the
+  app's level toolbar: its own sections, Opens in, Reset. An app's page lists its plugins, each with the way to its
+  page. None of them has Appearance on the desktop (above).
 - **Level toolbar.** A setting shows from its level up; the rest sit in "More settings".
 - **Search** filters every section a moment after the last key, through every level. **Changed only** shows the
   settings that differ from their defaults; the page says how many do.
 - **Differs from the default.** A setting that differs says so, with what the default is and its own **Reset**.
   Resetting one can be taken back (Undo); removing a key or a file asks first. **Reset settings** puts all of them
   back, after a question.
-- **Live preview.** A skin, light or dark and a color apply as they are picked; a setting with `preview` says under
+- **Live preview.** A color applies as it is picked (and, in the Appearance box of the Settings place, a skin and
+  light or dark); a setting with `preview` says under
   it what the value typed would do, before it is saved.
 - **Opens in** (a plugin with a screen): its own window, a tab (it fills the desktop, with a tab for each screen
   opened that way) or a dialog (in the middle, over whatever is open, which is dimmed; a press beside it or Escape closes it), and **Show on desktop**,
@@ -618,9 +805,13 @@ Uninstalling removes them with their owner. Which page shows, and what is typed 
 
 **The check.** `npx -y tsx framework/core/settings-check.mjs` (CI: `settings-check`) fails an app or plugin of the new
 console that lists no settings and does not say why, has a setting without a plain name, a default of its kind and a
-level, or draws a settings page of its own (a command of its own named settings, preferences or options, or code that
-draws a settings screen). `--list` shows what each lists. Tests: `framework/core/settings-check.test.mjs`,
-`framework/core/settings-page.test.ts`.
+level, draws a settings page of its own (a command of its own named settings, preferences or options, or code that
+draws a settings screen), or puts Appearance on a page on the desktop: a listed setting in a section called
+Appearance, one that is the skin or light or dark itself, or a host of the desktop (`apps/<app>/server/`) that makes
+app settings without `desktop: true`. `--list` shows what each lists. Tests: `framework/core/settings-check.test.mjs`,
+`framework/core/settings-page.test.ts` (every page on the desktop, read one after the other, shows no Appearance),
+`framework/core/amberx-settings.test.ts`, `framework/core/desktop-settings.test.ts`, `server/host.test.ts` and the
+click-through (`clickthrough.test.mjs`, step 5).
 
 What exists has its page: **Dev Console** (no settings of its own: its screens are plugins), **Sandbox** (Copy from
 branch, History kept) and **Rules** (A new rule starts, Row height, Ask before switching off, Read a spoken rule back,
@@ -836,8 +1027,8 @@ this image does not ship, the starter is drawn. A colour theme picked inside the
 ## Skins
 
 Ten preset skins ship with the framework (`framework/assets/skin/`), each a whole look with a light and a dark colour
-theme. They are the preset themes every app offers in its Appearance settings (`PRESET_SKINS`), and the ones the skin
-preview tries on. No two share a colour theme or a style theme.
+theme. They are the skins the Appearance box at the top of the desktop's Settings offers, the ones an app opened on
+its own offers in its Appearance settings (`PRESET_SKINS`), and the ones the skin preview tries on. No two share a colour theme or a style theme.
 
 | Skin | Light / dark | Style | In a line |
 | --- | --- | --- | --- |
@@ -860,9 +1051,9 @@ menus, tabs, a dialog, a toolbar and cards. **Device / Light / Dark** shows eith
 Closing it puts back the look in force. Nothing is saved by looking.
 
 **Use <skin>** picks the skin tried on: it becomes the shell-wide skin in axHub's appearance@1 document (one row in
-Postgres, the shell's part of the store, `appearance.json`), so the shell and every app that follows axHub wear it.
-**Back to the default** takes the pick away. An app that should wear a different one picks it in its own settings
-(the Skin dropdown, above).
+Postgres, the shell's part of the store, `appearance.json`), so the desktop and everything on it wear it.
+**Back to the default** takes the pick away. No app wears a different one on the desktop; an app opened on its own
+wears the one picked in its own settings.
 
 What is picked is what is on screen: the skin on the side it is shown in. Picked under **Light** or **Dark** it stays
 on that side after the preview is closed (that side's colour theme is saved inside the pick); under **Device** it
@@ -1004,6 +1195,7 @@ live connection or the file service itself, or when a route or a command does no
 npx -y tsx framework/core/amberx-access.test.ts
 npx -y tsx apps/devconsole/server/walls-proof.test.ts      # needs docker (a throwaway Postgres 16) or AMBERX_WALLS_PG
 npx -y tsx deploy/devconsole-walls.drill.ts --shots <dir>  # the live run: a real browser behind a scratch copy of axHub (VPS only)
+npx -y tsx deploy/devconsole-desktop.drill.ts --shots <dir>  # the desktop clicked through in a real browser: phone, laptop, very wide; light and dark; tap, hold, voice; the owner and a second user (VPS only: docker + a Playwright package)
 ```
 
 Report: `_claude/builds/reports/walls-proof.md`.

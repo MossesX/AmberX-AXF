@@ -13,8 +13,9 @@
  *   2. an icon opens its app in a window, and the window fits the screen
  *   3. the dock shows the open app
  *   4. the app's nav shows: drawn in its window (a strip above the screen on a phone), or opened by its nav button
- *   5. settings open as the default interface: the level toolbar, Appearance (one skin dropdown, light or dark),
- *      Notifications, About, Reset; "dark mode" by voice picks the dark side, "confirm reset settings" puts it back
+ *   5. settings open as the default interface: the level toolbar, Notifications, About, Reset, and no Appearance
+ *      (on the desktop the look is set once, in the box at the top of Settings); "dark mode" by voice makes the
+ *      whole desktop dark, with no app given a look of its own, and the run puts the side back as it found it
  *   6. light and dark both render: the scheme's own background, text readable on it (WCAG AA)
  *   7. one action by voice: "open <app>" (the route Phone Connect uses), then "close <app>"
  *   8. edit mode: the dock's Edit flips it on, a tap on a piece picks it and the bar shows its changes; a section is
@@ -45,6 +46,9 @@
  *      slot in a grid, the tapped row open and flashing, and it closes by its own button; Testing has the Fix
  *      Library; Settings has the way to the plugin's settings page; builds at once is not on the main screen.
  *      Looking only: nothing saved is changed
+ *  17. tips by voice (desktop-tips@1): "show me the tips" opens the tips dialog (at most five lines), and its own
+ *      Got it closes it. The run never gets tips by itself (a browser driven by a test is not somebody opening their
+ *      desktop), and the switch is left as it was
  *   and throughout: no sideways scroll, no page error, no failed request, and no screen without a way back. Every
  *   screen the run stands on (an app's window, its nav, its settings, edit mode, the selection matrix, the skin
  *   preview) must show a button that runs `amberx.desktop`: drawn, inside the screen, and on top where a press lands.
@@ -216,9 +220,14 @@ async function pass(browser, base, token, vp, scheme, seen) {
       `content-type "${type}", ${count} app icon(s); the page says: ${(await page.locator('body').innerText().catch(() => '')).slice(0, 160)}`);
     if (!count) { await shot('1-desktop'); return; }
     const before = await shell();
-    // the first app's icon: a plugin's own icon (Show on desktop, e.g. Build Studio) opens a window with no app nav or app settings
+    // the app the run works on, found by what it is, never by where its icon sits: the app whose plugins each have
+    // their own icon (the Dev Console: no icon of its own, opened by its name); on a host with no such app, the
+    // first app's icon (a plugin's own icon, e.g. Build Studio, opens a window with no app nav or app settings)
     const kindOf = new Map((before.apps ?? []).map((a) => [a.id, a.kind]));
-    const app = before.desktop.tiles.find((t) => kindOf.get(t.id) !== 'plugin') ?? before.desktop.tiles[0];
+    const iconless = (before.apps ?? []).find((a) => a.kind === 'app' && a.desktop === false);
+    const noIcon = Boolean(iconless);
+    const app = iconless ? { id: iconless.id, label: iconless.label, address: `view:amberx-desktop/panel:${iconless.id}` }
+      : before.desktop.tiles.find((t) => kindOf.get(t.id) !== 'plugin') ?? before.desktop.tiles[0];
     const tile = page.locator(`#amberx-view [data-axf-target="${app.address}"]`).first();
     const wasOpen = before.workspace.windows.some((w) => w.app === app.id);
     seen.app = app;
@@ -238,14 +247,45 @@ async function pass(browser, base, token, vp, scheme, seen) {
       `data-fx-scheme "${paint.scheme}", background ${bg} (token --fx-bg ${paint.bgToken}), text ${paint.fg}, contrast ${ratio.toFixed(2)}`);
 
     // 2. an icon opens its app in a window
-    await press(tile);
+    if (noIcon) {
+      // the app has no icon and no pin: nothing of it is on the desktop or in the dock until it is opened
+      check(`[${tag}] ${app.label} has no icon on the desktop and no pin in the dock; each of its plugins with a page has its own icon`,
+        (await page.locator(`#amberx-view [data-axf-target="view:amberx-desktop/button:${app.id}"]`).count()) === 0 && !before.workspace.dock.some((d) => d.id === app.id && d.pinned)
+          && (before.apps ?? []).filter((a) => a.kind === 'plugin' && a.app === app.id && a.screen && a.desktop).every((a) => before.desktop.tiles.some((t) => t.id === a.id)),
+        `tiles: ${before.desktop.tiles.map((t) => t.id).join(', ')}; dock: ${before.workspace.dock.map((d) => d.id).join(', ') || 'empty'}`);
+      // an icon still opens what it stands for, in its own window: each plugin of the app, by its icon
+      for (const t of before.desktop.tiles.filter((x) => (before.apps ?? []).some((a) => a.id === x.id && a.kind === 'plugin' && a.app === app.id))) {
+        const wasUp = before.workspace.windows.some((w) => w.app === t.id);
+        // the desktop first: a window left up from before must not sit on the icon
+        await page.evaluate(async () => { await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: 'amberx.desktop', args: {} }) }); });
+        await page.reload({ waitUntil: 'networkidle' });
+        await press(page.locator(`#amberx-view [data-axf-target="${t.address}"]`).first());
+        const own = page.locator(`#amberx-windows [data-axf-window="${t.id}"]`);
+        const up = await own.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
+        await page.waitForFunction(() => !document.getElementById('amberx-view').hasAttribute('aria-busy'), null, { timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(400);
+        const now = await shell();
+        check(`[${tag}] the ${t.label} icon opens it in its own window, with its own page, and ${app.label} does not open`,
+          up && now.workspace.focused === t.id && now.appScreens?.[t.id]?.ok === true && (await own.locator(`[data-axf-page="${t.id}"]`).count()) === 1 && !now.workspace.windows.some((w) => w.app === app.id && !before.workspace.windows.some((b) => b.app === app.id)),
+          `on top: ${now.workspace.focused ?? 'nothing'}; its page: ${JSON.stringify(now.appScreens?.[t.id] ?? null).slice(0, 160)}`);
+        await shot(`2-${t.id}`);
+        await wayBack(`${t.label} open from its icon`);
+        // it is left as it was found: closed again, unless it was open when the run began
+        if (!wasUp) await page.evaluate(async (id) => { await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: 'amberx.window.close', args: { app: id } }) }); }, t.id);
+        await page.reload({ waitUntil: 'networkidle' });
+      }
+      // the app itself is opened by its name, the way voice and a link do
+      const named = await page.evaluate(async (t) => (await fetch('api/shell/voice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t }) })).json(), `open the ${app.label}`);
+      check(`[${tag}] by voice: "open the ${app.label}" still opens it`, named.ok === true, JSON.stringify(named).slice(0, 200));
+      await page.reload({ waitUntil: 'networkidle' });
+    } else await press(tile);
     const win = page.locator(`#amberx-windows [data-axf-window="${app.id}"]`);
     await win.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
     await page.waitForFunction(() => !document.getElementById('amberx-view').hasAttribute('aria-busy'), null, { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(400);                                  // the page tells the shell the screen size, then draws again
     const box = await win.boundingBox().catch(() => null);
     const fits = box && box.x >= -1 && box.y >= -1 && box.x + box.width <= vp.width + 1 && box.y + box.height <= vp.height + 1;
-    check(`[${tag}] the ${app.label} icon opens it in a window that fits the screen`, Boolean(box) && fits && (await win.getAttribute('role')) === 'dialog',
+    check(`[${tag}] ${noIcon ? `${app.label}, opened by its name, is` : `the ${app.label} icon opens it`} in a window that fits the screen`, Boolean(box) && fits && (await win.getAttribute('role')) === 'dialog',
       box ? `window at ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)} on a ${vp.width}x${vp.height} screen` : 'no window was drawn');
     await shot('2-window');
     await wayBack(`${app.label} open`);
@@ -278,32 +318,44 @@ async function pass(browser, base, token, vp, scheme, seen) {
     await settings.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
     const sections = await settings.locator('[data-axf-settings-section]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-axf-settings-section'))).catch(() => []);
     const levels = await settings.locator('[role="toolbar"] .fx-seg__opt').allInnerTexts().catch(() => []);
-    // the default settings interface: one compact skin dropdown and light or dark, the app's notifications, About, Reset
-    const appearance = settings.locator('[data-axf-settings-section="appearance"]');
-    const skins = await appearance.locator('select.fx-input option').count().catch(() => 0);
-    const sides = await appearance.locator('[role="radio"]').allInnerTexts().catch(() => []);
-    const cards = await appearance.locator('.fx-choice').count().catch(() => 0);
+    // the default settings interface on the desktop: the app's notifications, About, Reset, and no Appearance: no
+    // section of that name, no skin dropdown, no Light or dark anywhere on an app's or a plugin's page
+    const lookSections = await settings.locator('[data-axf-settings-section="appearance"]').count().catch(() => -1);
+    const lookSettings = await settings.locator('[data-axf-target*="/setting:appearance."]').count().catch(() => -1);
     const about = await settings.locator('[data-axf-settings-section="about"] .fx-label').allInnerTexts().catch(() => []);
     const resetButton = await settings.locator('[data-axf-settings-section="reset"] button[data-axf-command="amberx.settings.reset"]').count().catch(() => 0);
-    check(`[${tag}] settings are the default interface: the level toolbar, Appearance (a skin dropdown, light or dark, no theme grid), Notifications, About, Reset`,
-      sections.join() === 'appearance,notifications,about,reset' && levels.join('/') === 'Simple/Basic/Developer/Administrator' && skins > 1 && sides.join('/') === 'Light/Dark' && cards === 0 && about.join('/') === 'Name/Version/Build' && resetButton === 1,
-      `sections: ${sections.join(', ') || 'none'}; levels: ${levels.join('/') || 'none'}; skins in the dropdown: ${skins}; sides: ${sides.join('/') || 'none'}; theme cards: ${cards}; about: ${about.join('/') || 'none'}; reset buttons: ${resetButton}`);
-    // by voice (the route Phone Connect uses): the dark side is picked and shows at once, then the settings are reset
-    // after the question, so the run leaves the app as it found it
+    check(`[${tag}] settings are the default interface: the level toolbar, Notifications, About, Reset, and no Appearance on the desktop`,
+// (an app's own sections, e.g. its plugins' pages and Users, come before Notifications: the three of the default interface are there, in their order)
+      sections.filter((x) => ['appearance', 'notifications', 'about', 'reset'].includes(x)).join() === 'notifications,about,reset' && levels.join('/') === 'Simple/Basic/Developer/Administrator' && lookSections === 0 && lookSettings === 0 && about.join('/') === 'Name/Version/Build' && resetButton === 1,
+      `sections: ${sections.join(', ') || 'none'}; levels: ${levels.join('/') || 'none'}; Appearance sections: ${lookSections}; skin or light / dark settings: ${lookSettings}; about: ${about.join('/') || 'none'}; reset buttons: ${resetButton}`);
+    // by voice (the route Phone Connect uses), with the app's settings open on top: "dark mode" is the whole desktop's
+    // now, no app is given a look of its own, and the app's page still has no Appearance. The side is put back as it
+    // was found, so the run leaves the desktop as it was.
     const voice = (text) => page.evaluate(async (t) => (await fetch('api/shell/voice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t }) })).json(), text);
-    // an app with picks of its own is left alone: Reset itself says whether there is anything to lose
-    const probe = await page.evaluate(async (id) => (await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: 'amberx.settings.reset', args: { app: id } }) })).json(), app.id).catch(() => ({}));
-    if (probe.ok && probe.reset === false) {
-      const darkSaid = await voice('dark mode');
-      const darkOn = await appearance.locator('[role="radio"][aria-checked="true"]').innerText({ timeout: 10000 }).catch(() => '');
-      const askedFirst = await voice('reset settings');
-      const resetSaid = await voice('confirm reset settings');
-      check(`[${tag}] settings by voice: "dark mode" picks the dark side at once; "reset settings" asks first and "confirm reset settings" puts it back`,
-        darkSaid.ok && darkSaid.settings?.mode === 'dark' && darkOn === 'Dark' && askedFirst.needsConfirm === true && resetSaid.ok && resetSaid.settings?.mode === null,
-        `dark: ${JSON.stringify(darkSaid).slice(0, 120)}; shown: ${darkOn || 'none'}; asked: ${askedFirst.needsConfirm === true}; reset: ${JSON.stringify(resetSaid).slice(0, 120)}`);
-    } else console.log(`[${tag}] settings by voice left alone: ${app.label} has picks of its own, and a reset would lose them`);
+    const sideWas = (await shell()).skins?.inForce?.mode ?? 'system';
+    const darkSaid = await voice('dark mode');
+    // (said, not pressed: the page is read again, as it is when the phone says it)
+    await page.reload({ waitUntil: 'networkidle' });
+    const darkView = await shell();
+    const stillNoLook = await page.locator(`[data-axf-settings="${app.id}"] [data-axf-settings-section="appearance"]`).count().catch(() => -1);
+    const sideBack = await page.evaluate(async (side) => (await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: 'amberx.appearance.side', args: { side } }) })).json(), sideWas).catch(() => ({}));
+    await page.reload({ waitUntil: 'networkidle' });
+    const sideNow = (await shell()).skins?.inForce?.mode ?? 'system';
+    check(`[${tag}] by voice: "dark mode" makes the whole desktop dark, gives no app a look of its own, and the side goes back as it was`,
+      darkSaid.ok && darkSaid.command === 'amberx.settings.mode' && darkSaid.desktop === true && darkView.skins?.inForce?.mode === 'dark' && Object.keys(darkView.appLooks ?? {}).length === 0 && stillNoLook === 0 && sideBack.ok === true && sideNow === sideWas,
+      `dark: ${JSON.stringify(darkSaid).slice(0, 160)}; the desktop's side: ${darkView.skins?.inForce?.mode}; apps with a look of their own: ${Object.keys(darkView.appLooks ?? {}).join(', ') || 'none'}; Appearance on the app's page: ${stillNoLook}; back to ${sideWas}: ${sideNow}`);
     await shot('5-settings');
-    await wayBack(`${app.label}'s settings`);
+    // every settings page is a dialog over what is open, never the window's own body; on a phone it fills the screen.
+    // Its Back closes it and gives the window back, with the window's own way to the desktop
+    const settingsBox = await page.locator(`[data-axf-settings-dialog="${app.id}"]`).first().boundingBox().catch(() => null);
+    const inWindow = await page.locator(`[data-axf-window] [data-axf-settings="${app.id}"]`).count();
+    check(`[${tag}] ${app.label}'s settings open in a dialog over its window${vp.touch ? ', filling the screen' : ''}`,
+      !!settingsBox && inWindow === 0 && (!vp.touch || (settingsBox.width >= vp.width - 1 && settingsBox.height >= vp.height - 1)), `${JSON.stringify(settingsBox)}; in the window: ${inWindow}`);
+    const dialogBack = page.locator(`[data-axf-settings-dialog="${app.id}"] .fx-dialog__head button`).first();
+    await press(dialogBack).catch(() => {});
+    await page.locator(`[data-axf-settings-dialog="${app.id}"]`).first().waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+    check(`[${tag}] ${app.label}'s settings dialog closes by its own Back`, (await page.locator(`[data-axf-settings-dialog="${app.id}"]`).count()) === 0);
+    await wayBack(`${app.label} after its settings`);
     check(`[${tag}] nothing scrolls sideways`, await noSideScroll());
     const back = settings.locator('button[data-axf-command="amberx.settings.close"]').first();
     if (await back.count()) await press(back);
@@ -441,15 +493,56 @@ async function pass(browser, base, token, vp, scheme, seen) {
     await page.reload({ waitUntil: 'networkidle' });
     const placeRows = (await shell()).settingsPlace?.screen?.rows ?? [];
     const placeDrawn = await page.locator('[data-axf-settings-place] [data-axf-row]').count();
+    // (desktop-settings@1: Appearance in its own box first, then Desktop settings, then every app and plugin as before)
+    const appRows = placeRows.filter((r) => r.id !== 'amberx-desktop');
+    const lookFirst = await page.evaluate(() => {
+      const place = document.querySelector('[data-axf-settings-place]');
+      const look = place?.querySelector('[data-axf-place-appearance]');
+      const firstRow = place?.querySelector('[data-axf-row]');
+      return !!look && !!firstRow && !!(look.compareDocumentPosition(firstRow) & Node.DOCUMENT_POSITION_FOLLOWING) && firstRow.getAttribute('data-axf-row') === 'amberx-desktop'
+        && !!look.querySelector('select') && look.querySelectorAll('[role="radio"]').length === 3;
+    });
+    check(`[${tag}] the list of settings starts with Appearance in its own box (skin, light / dark / follow the device), then Desktop settings`,
+      lookFirst && placeRows[0]?.id === 'amberx-desktop' && placeRows[0]?.open?.command === 'amberx.desktop.settings');
     check(`[${tag}] settings by voice: "all settings" lists every app and plugin with the way to its settings page`,
-      placeOpened.ok && placeRows.length > 0 && placeDrawn === placeRows.length && placeRows.some((r) => r.id === app.id) && placeRows.every((r) => r.open?.command === 'amberx.settings.show'),
+      placeOpened.ok && appRows.length > 0 && placeDrawn === placeRows.length && appRows.every((r) => r.open?.command === 'amberx.settings.show')
+        // an app with no icon has no row of its own here; each of its plugins keeps its row
+        && (noIcon ? !placeRows.some((r) => r.id === app.id) && (before.apps ?? []).filter((a) => a.kind === 'plugin' && a.app === app.id).every((a) => placeRows.some((r) => r.id === a.id)) : placeRows.some((r) => r.id === app.id)),
       `${JSON.stringify(placeOpened).slice(0, 160)}; ${placeDrawn} drawn of ${placeRows.length}`);
     check(`[${tag}] nothing scrolls sideways in the list of settings pages`, await noSideScroll());
+    await shot('13-settings-list');
+    // the desktop's own settings page, by voice: a dialog over the list, with Desktop, Dock and Windows, and Back
+    const deskSaid = await say('desktop settings');
+    await page.reload({ waitUntil: 'networkidle' });
+    const deskDialog = page.locator('[data-axf-settings-dialog="amberx-desktop"]');
+    const deskSections = await deskDialog.locator('[data-axf-settings-section]').evaluateAll((n) => n.map((x) => x.getAttribute('aria-label'))).catch(() => []);
+    check(`[${tag}] "desktop settings" opens the desktop's own settings in a dialog: Desktop, Dock, Windows, and no Appearance`,
+      deskSaid.ok && (await deskDialog.count()) === 1 && ['Desktop', 'Dock', 'Windows'].every((x) => deskSections.includes(x)) && !deskSections.includes('Appearance'), `${JSON.stringify(deskSaid).slice(0, 120)}; ${deskSections.join(', ')}`);
+    await shot('13-desktop-settings');
+    await press(deskDialog.locator('.fx-dialog__head button').first()).catch(() => {});
+    await idle();
+    check(`[${tag}] the desktop settings close by their own Back, back to the list`, (await deskDialog.count()) === 0 && (await page.locator('[data-axf-settings-place]').count()) === 1);
     await wayBack('the list of settings pages (opened by voice)');
     const placeShut = await say('show the desktop');
     await page.reload({ waitUntil: 'networkidle' });
     check(`[${tag}] settings by voice: "show the desktop" closes the list of settings pages`,
       placeShut.ok && (await shell()).settingsPlace?.toggle?.on === false && (await page.locator('[data-axf-settings-place]').count()) === 0, JSON.stringify(placeShut).slice(0, 160));
+
+    // 17. tips by voice (desktop-tips@1): "show me the tips" opens the dialog with at most five lines and Got it; its
+    //     own Got it closes it. A browser driven by a test never gets them by itself, and nothing of the switch is changed.
+    if ((await shell()).commands?.some((c) => c.id === 'amberx.tips.show')) {
+      const tipsSaid = await say('show me the tips');
+      await page.reload({ waitUntil: 'networkidle' });
+      const tipsDialog = page.locator('[data-axf-tips-dialog]');
+      const tipLines = await tipsDialog.locator('[data-axf-tip]').count();
+      check(`[${tag}] tips by voice: "show me the tips" opens the tips, at most five lines, with Got it`,
+        tipsSaid.ok && (await tipsDialog.count()) === 1 && tipLines > 0 && tipLines <= 5 && (await tipsDialog.locator('[data-axf-part="close"]').count()) === 1, `${JSON.stringify(tipsSaid).slice(0, 120)}; ${tipLines} lines`);
+      check(`[${tag}] nothing scrolls sideways with the tips open`, await noSideScroll());
+      await shot('17-tips');
+      await press(tipsDialog.locator('[data-axf-part="actions"] [data-axf-part="close"]').first()).catch(() => {});
+      await idle();
+      check(`[${tag}] the tips close by their own Got it`, (await tipsDialog.count()) === 0 && (await shell()).deskTips?.screen === null);
+    }
 
     // 12. open Skins and get back: by its own Back to desktop (still there with the preview scrolled to its end), by
     //     the dock's Desktop, and by voice. Each time the preview closes, the icons come back and nothing was picked.
@@ -534,7 +627,8 @@ async function pass(browser, base, token, vp, scheme, seen) {
       //     changes nothing that is saved.
       const bsPage = page.locator('[data-axf-page="build-studio"]').first();
       const pageShows = inNav && await bsPage.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
-      check(`[${tag}] Build Studio's screen: pressing its nav entry shows its own page in ${app.label}'s window (not "still being built")`, pageShows, 'no [data-axf-page="build-studio"] was drawn');
+      check(`[${tag}] Build Studio's screen: pressing its nav entry shows its own page in ${noIcon ? 'its own window, once on screen' : `${app.label}'s window`} (not "still being built")`,
+        pageShows && (await page.locator('[data-axf-page="build-studio"]').count()) === 1 && (!noIcon || (await shell()).workspace.focused === 'build-studio'), 'no [data-axf-page="build-studio"] was drawn, or it was drawn twice');
       if (pageShows) {
         const before16 = errors.length;
         const navBar = bsPage.locator('nav[data-axf-nav="build-studio-nav"]');
@@ -670,6 +764,8 @@ async function pass(browser, base, token, vp, scheme, seen) {
       closed.ok && !afterClose.workspace.windows.some((w) => w.app === app.id) && opened.ok && afterOpen.workspace.windows.some((w) => w.app === app.id && w.focused),
       `close: ${JSON.stringify(closed).slice(0, 140)}; open: ${JSON.stringify(opened).slice(0, 140)}`);
     if (!wasOpen) await say(`close ${app.label}`);
+    // a plugin's own window the run opened on the way (Build Studio's, from the app's nav and by voice) is closed again
+    for (const w of (await shell()).workspace.windows) if (w.app !== app.id && !before.workspace.windows.some((b) => b.app === w.app)) await runCommand('amberx.window.close', { app: w.app });
     // showing the desktop put every window away: the ones that were up when the run began come back, in their order
     const wereUp = before.workspace.windows.filter((w) => !w.minimized && w.app !== app.id).sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
     for (const w of wereUp) await runCommand('amberx.open', { app: w.app });

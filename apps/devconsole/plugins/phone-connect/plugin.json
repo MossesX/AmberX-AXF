@@ -2,7 +2,7 @@
   "$axf": "amberx-plugin@1",
   "id": "phone-connect",
   "label": "Phone Connect",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "What the console tells the phone: a build that waits for your answer, a step over its time cap, a stuck step, a failure, a landing. Each is kept as a row, sent to the paired phone through axHub's phone service, and shown here with whether it got there.",
   "icon": "bell",
   "audience": "owner",
@@ -44,6 +44,9 @@
     { "id": "notice.sent", "label": "A notice reached the phone" },
     { "id": "notice.failed", "label": "A notice could not be sent to the phone" },
     { "id": "switched", "label": "The phone notices were switched on or off" }
+  ],
+  "tips": [
+    { "id": "test-notice", "text": "Not sure your phone gets the console's notices? Send it a test one.", "icon": "bell", "show": { "command": "phone-connect.test", "label": "Send a test" } }
   ],
   "builtWith": { "model": "claude-fable-5-2", "builtAt": "2026-12-26" }
 }

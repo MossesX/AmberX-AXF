@@ -29,9 +29,13 @@
  *
  * The plugin only writes his answer into the row; it merges nothing and reaches nothing outside its table.
  *
+ * It has a page of its own (`screen`, a page@1 document: `screen.ts`) and its own icon and window on the desktop
+ * (`"desktop": true`): everything above is a press on that page, and `visit` opens the sandbox in a new tab.
+ *
  * It stores nothing by itself (its rows and settings are on axHub) and imports nothing: the contract's types only.
  */
 import type { PluginContext, PluginModule, PluginRun } from '../../../../framework/core/amberx-plugin-contract';
+import { screenOf } from './screen';
 
 const SANDBOX_URL = 'https://sandbox.amberxai.com';
 const TABLE = 'requests';
@@ -220,4 +224,31 @@ const clear: PluginRun = async (_args, ctx) => {
   return { cleared: done.length };
 };
 
-export const commands: PluginModule['commands'] = { open, where, reset, cancel, history, clear, waiting, approve, deny, reviews };
+/** Go to the sandbox: the page opens it in a new tab (`openUrl`); said, it tells where it is. */
+const visit: PluginRun = async (_args, ctx) => {
+  const here = await hereOf(ctx);
+  if (here.here === 'sandbox') return { url: SANDBOX_URL, ...here, said: 'This is the sandbox: you are in it.' };
+  return { url: SANDBOX_URL, openUrl: SANDBOX_URL, ...here, said: `The sandbox is at ${SANDBOX_URL}.` };
+};
+
+/** What the Sandbox is and how it is used, in plain words (the page's Help, and "sandbox help"). */
+const help: PluginRun = async () => ({
+  said: [
+    `The sandbox is a second console at ${SANDBOX_URL.replace(/^https:\/\//, '')}, running a test copy of the repo with its own database. Nothing done there touches anything live.`,
+    'Every build runs there before it merges. When one is ready it shows on this page with what changed and the proof it works: open the sandbox, look at it, then press Approve or Deny (with a note). Approve merges that exact commit; Deny brings a different version back.',
+    'Make a fresh test copy starts the sandbox over from a branch; it is made within five minutes and can be cancelled until it starts.',
+    'Say "what is waiting", "approve", "deny it because …", "reset the sandbox", "sandbox history" or "go to the sandbox".',
+  ].join(' '),
+});
+
+/** Its page (page@1): where this console stands, the build waiting for an answer, the test copy, and both histories. */
+const screen: PluginRun = async (args, ctx) => {
+  const [here, rows, wait] = [await hereOf(ctx), await rowsOf(ctx), await waitingOf(ctx)];
+  return screenOf(args, ctx, {
+    url: SANDBOX_URL, here, branch: String(await ctx.settings.get('branch')), pending: pendingOf(rows), last: lastDoneOf(rows),
+    resets: [...rows].reverse(), review: wait.showing ? shown(wait.showing) : null, queued: wait.queued,
+    reviews: [...wait.all].reverse().map((r) => ({ ...shown(r), askedAt: r.row.askedAt })),
+  });
+};
+
+export const commands: PluginModule['commands'] = { open, where, reset, cancel, history, clear, waiting, approve, deny, reviews, visit, help, screen };
