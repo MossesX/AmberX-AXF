@@ -61,6 +61,23 @@ message box (`askYesNo`, `tellMessage`; Compose `AxfQuestion`, `AxfMessage`) and
   it (`android.yml`).
 - `ci-scope tests --run` and `framework-rules check`: see the results section below.
 
+### CI's test list for this change (ci-scope, 344 tests)
+
+The first full run: 293 of 344 passed. Each of the 51 red ones was run again, here and on main (69f9c90a1) side by
+side, in pieces in the foreground:
+
+| What | Count | Result |
+| --- | --- | --- |
+| Plugin `test.mts` files: host Node is 20, they need Node 22 (`--experimental-strip-types`) | 14 | all pass on Node 22, here and on main |
+| Hub plugin `test.py` (need the console's node packages, esbuild) | 5 | all pass once the packages are linked, here and on main |
+| Python tests and workflow plugin steps that need pip packages (the host's pip is locked, PEP 668) | 26 | 25 pass in a private venv; `console-server-test-wall-users` fails the same on main ("the page itself") |
+| `init-templates` (`/tmp/sweep` held by another run; pip) | 1 | passes in a private folder with a venv: every template made, next-ts and web-fastapi-wall built, server self-test 29 |
+| `axf-data-service`, `axf-data-postgres`, `deploy-helpers` (pip / Docker Postgres) | 3 | machine only; nothing this change touches |
+| `step:token-control:161` (reads the hub's live build-studio grants) | 1 | same failures on main |
+| `check-chrome-interface-tab` | 1 | **real, fixed**: it drove a native `<select>`, and the tab-row asset pick is now the framework drop-down. The check now opens the drop-down and taps another asset (giving the field the box a browser would, since jsdom lays nothing out and a list whose field can't be seen closes): 296 passed, 0 failed |
+
+`node framework/cli/framework-rules.mjs check`: 25 rule checks passed for 62 changed files.
+
 ## The old console (apps/console-web): nothing touched, nothing broke
 
 Rule 24: no file of the old console changed. CI re-bakes the framework into it when it builds, so the drop-downs it
@@ -88,3 +105,4 @@ runner first lived in `framework/libs/dropdown/demo/`, which apps bake, and brok
 - The desktop's drop-downs were checked by the host tests and the shared demo walk, not by a click-through on a running
   devconsole container (that needs the sandbox; rule 23's approval round shows it running).
 - `apps/demo` and other apps with an older baked framework get it on their next re-bake.
+- Rules version: d27-e5782169 (the framework's shipped defaults).
