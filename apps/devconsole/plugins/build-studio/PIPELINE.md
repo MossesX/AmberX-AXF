@@ -21,8 +21,8 @@ Typed shapes: `pipeline.ts`. Statuses and who may move them: `contract.ts`. The 
 
 | Command | What it answers |
 | --- | --- |
-| `pipeline.next` `{ limit?, lane?, rules? }` | the queued builds that may start now, in the order to take them: emergency sends first, then queue order. Nothing while paused, at most builds at once minus what is running |
-| `pipeline.running` `{ lane?, rules? }` | the builds already in the pipeline (`splitting` … `landing`), each with its steps, their `status` and `result`, its `groups`, plus the brake and the steps asked to stop |
+| `pipeline.next` `{ limit?, lane?, rules?, queued? }` | the queued builds that may start now, in the order to take them: emergency sends first, then queue order. Nothing while paused, at most builds at once minus what is running. `queued: true` adds `queued`: every queued build of the lane (up to 20) with its steps, so the pipeline works out their real files before one is taken (a folder in a plan's list is a scope, not a file) and the hold between builds compares real files |
+| `pipeline.running` `{ lane?, rules? }` | the builds already in the pipeline (`splitting` … `landing`; a test build that is over, at `built` unless it was sent to land, is not listed: it is no longer the pipeline's to move), each with its steps, their `status` and `result`, its `groups`, plus the brake and the steps asked to stop |
 | `pipeline.groups` `{ id }` | the build's steps split into groups that run side by side |
 | `pipeline.slots` `{ id? }` | the step slots: total, used, free, what is in each; with `id`, what that build may take (`freeFor`, `ahead`, `reserved`) |
 | `pipeline.waits` `{ id, steps?, files? }` | the steps that may not start now because a run on the same files is going or due first |
@@ -115,6 +115,11 @@ each is set with its command below, and who changed one, when, from what to what
 - **Two builds over the same files.** A queued build that lists a file a build in the pipeline lists is held:
   `pipeline.next` hands out the next queued build that touches none of them, and a later build touching a held
   build's files waits behind it. Emergency sends and builds that list no files are never held.
+- **Status and notes files are never a clash.** `_claude/THREADS.md`, `_claude/memory/STATUS.md`,
+  `_claude/memory/decisions.md`, `tracker.json` and anything under `changes/`, `sessions/` or `_claude/builds/notes/`
+  never meet (`isNotes` in `model.ts`): not in the groups, not between step runs, not between builds. A step writes
+  its lines in a notes file of its own and the pipeline adds them to the shared files once, when the build's steps
+  are brought together; the pipeline also reports every step's list without them.
 - **The emergency lane.** An emergency send that finds every live slot full still starts, in one extra slot only
   emergency sends may take. Pause still stops it.
 - **Queue limit.** A send to the live queue that finds it full is refused ("Queue full") and nothing is queued;
@@ -219,3 +224,27 @@ A fix run reads it before it starts, so a known failure is never worked out twic
   builds. It is one part of the plugin's document on axHub (`fixes`), never a file in a checkout.
 
 **Locked by a test:** `screen.test.ts`.
+
+## 8. Clashes and forecasts
+
+The splitter's file list for a step is a forecast. Steps that share no forecast file run side by side, each in a
+worktree of its own, and the pipeline compares what each really changed when it brings them together.
+
+- A step's done report may carry `beyond`: the files it changed beyond the splitter's forecast (never for a step
+  whose list is the plan's own: that list is a fence). They are kept on the step and in this Build Studio's document
+  (`forecasts`, one row of the state table on axHub; `forecast.ts`): the step's name, its app, what was forecast and
+  what it changed beyond it. The newest 300 are kept.
+- Every build `pipeline.next` hands out (taken or `queued`) carries `forecast` `{ files, like }` on each step whose
+  files are the splitter's to work out and whose name is like a step seen before (half its words or more, the same
+  app): the files that step changed beyond its forecast, and which steps they come from. The splitter adds the ones
+  that exist to its own forecast before the groups are made. No command of its own: nothing new is asked.
+- A report may carry `clash`: `{ step, state: "again" | "in" | "failed", again, files, with, kind, kept, costS,
+  tookS, text }`. `again` = two steps changed the same file and could not be put together: the step that finished
+  first (`with`) is kept, `step` runs again on top of it (`again` = which re-run, never one of its tries; `costS` =
+  the run that has to be done again; `kept` = the commit its first work is kept at). `in` = the step that ran again
+  is in (`tookS` = how long the re-run took). `failed` = it still clashed after the cap. Each is a line of the
+  build's history in plain words (what clashed, which step is kept, which runs again, the cost in time), is kept on
+  the build (`build.clashes`, the pipeline's own words in `text`) and, for a test build, is an event of the test log.
+
+**Locked by a test:** `build-studio.test.ts`.
+

@@ -14,10 +14,18 @@
  * an unknown path is never skipped. Shared framework code (core, react, ui, schemas, libs, assets, spec fixtures) and
  * .github run everything. Console plugin tests are not listed here: ci-scope finds them in each plugin's folder.
  *
- * Adding a check: add an entry (unique id, job, what, run, paths); `node framework/spec/check-ci-scope.mjs` checks the
- * registry (ids, jobs, paths that exist) and the workflow wiring. Never name a console plugin folder here.
+ * Adding a check: add a file of its own, `framework/cli/ci-checks.d/<id>.json`, holding the one entry
+ * ({ "id": "<id>", "job", "what", "run", "paths" }; the id is the file's name). Do not add to the list below: it is
+ * in nearly every build, so two steps (or two builds) that each add a line to it wait for each other, and a file per
+ * check never clashes (Dec 27 2026). The entries below stay where they are; CHECKS is the list below followed by the
+ * files in name order. `node framework/spec/check-ci-scope.mjs` checks the whole registry (ids, jobs, paths that
+ * exist) and the workflow wiring. Never name a console plugin folder here.
  */
-export const CHECKS = Object.freeze([
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const LISTED = [
   { id: "axf-validate", job: "engine", always: true,
     what: "",
     run: "node framework/cli/axf.mjs validate --framework",
@@ -848,7 +856,7 @@ command -v ffmpeg >/dev/null 2>&1 || { sudo apt-get update -qq && sudo apt-get i
 npx -y tsx framework/core/amberx-files.test.ts
 npx -y tsx services/amberx-files/service.test.ts
 npx -y tsx apps/devconsole/server/files-store.test.ts`,
-    paths: ["apps/devconsole/main.mjs","apps/devconsole/server/files-relay.ts","apps/devconsole/server/files-store.test.ts","apps/devconsole/server/main.ts","deploy/amberx-files-backup.sh","framework/core/amberx-db.ts","framework/core/amberx-db-standin.ts","framework/core/amberx-files.ts","framework/core/amberx-files.test.ts","framework/core/amberx-files-commands.ts","framework/core/amberx-files-service.ts","framework/core/amberx-settings.ts","framework/core/amberx-shell.ts","services/amberx-files/"] },
+    paths: ["apps/devconsole/main.mjs","apps/devconsole/desk/","apps/devconsole/page-parts.mjs","apps/devconsole/server/files-relay.ts","apps/devconsole/server/files-store.test.ts","apps/devconsole/server/main.ts","deploy/amberx-files-backup.sh","framework/core/amberx-db.ts","framework/core/amberx-db-standin.ts","framework/core/amberx-files.ts","framework/core/amberx-files.test.ts","framework/core/amberx-files-commands.ts","framework/core/amberx-files-service.ts","framework/core/amberx-settings.ts","framework/core/amberx-shell.ts","services/amberx-files/"] },
   { id: "devconsole-host", job: "console",
     what: "the Dev Console host (amberx-host@1): the wall, the page, edit mode and the selection matrix over HTTP, the image",
     run: "npx -y tsx apps/devconsole/server/host.test.ts",
@@ -912,7 +920,7 @@ npx -y tsx apps/devconsole/server/files-store.test.ts`,
   { id: "devconsole-users-desktop", job: "console",
     what: "each user gets their own desktop on the new console (amberx-users@1): closed to users by default (the not-ready page), and once Brett opens it every account has its own shell, apps, tiles, dock, windows, app settings, skin and side, saved in its own rows; installing or removing changes only that account's desktop; a new account starts with exactly Brett's short starter set and later changes to it touch nobody who has a desktop; an app a user builds is on their desktop only until Brett shares it; none of Brett's tools is offered to a user, and naming one by command, by voice, by app, by address or by manifest id is refused with not_allowed; a user's own commands run by voice",
     run: "npx -y tsx apps/devconsole/server/users-desktop.test.ts",
-    paths: ["apps/devconsole/server/","apps/devconsole/app.manifest.json","apps/devconsole/main.mjs","framework/core/amberx-users.ts","framework/core/amberx-apps.ts","framework/core/amberx-shell.ts","framework/core/amberx-desktop.ts","framework/core/amberx-settings.ts","framework/core/amberx-skins.ts","framework/core/settings-page.ts","framework/core/amberx-db.ts","framework/core/amberx-db-standin.ts","framework/core/amberx-accounts.ts"] },
+    paths: ["apps/devconsole/server/","apps/devconsole/app.manifest.json","apps/devconsole/main.mjs","apps/devconsole/desk/","apps/devconsole/page-parts.mjs","framework/core/amberx-users.ts","framework/core/amberx-apps.ts","framework/core/amberx-shell.ts","framework/core/amberx-desktop.ts","framework/core/amberx-settings.ts","framework/core/amberx-skins.ts","framework/core/settings-page.ts","framework/core/amberx-db.ts","framework/core/amberx-db-standin.ts","framework/core/amberx-accounts.ts"] },
   { id: "devconsole-desktop-icons", job: "console",
     what: "no Dev Console icon on the desktop, its plugins each have their own: a desktop that has the icon and the pin today loses both and keeps everything saved, a new desktop never gets them, resetting the desktop does not bring the icon back; Build Studio and Sandbox open in their own window from every way in (icon, dock, name by voice, nav command, REST); 'open the dev console' still opens the app; the Settings list drops its row and keeps its plugins'; a plugin added later gets its own icon; the Sandbox's page is a page@1 document whose every press is a registered command, in every state",
     run: "npx -y tsx apps/devconsole/server/desktop-icons.test.ts",
@@ -920,7 +928,7 @@ npx -y tsx apps/devconsole/server/files-store.test.ts`,
   { id: "devconsole-users-screen", job: "console",
     what: "the new console's Users screen (amberx-people@1): add a person with a temporary password that is shown once and kept in no row, log or command answer; reset a password, sign out everywhere, pause (stops sign-in, keeps everything), room for files, an app installed for one person, a look at their desktop that is marked, read only, written down and ends by itself; removing asks first, offers a copy, touches nothing here when axHub refused, and leaves no row behind; axHub is called only with the owner's own session, its Origin, its CSRF value and JSON, and never without that session; a user reaches none of it; every press is a registered command with words to say; uninstalled it leaves nothing behind",
     run: "npx -y tsx apps/devconsole/plugins/users/users.test.ts",
-    paths: ["apps/devconsole/plugins/users/","apps/devconsole/server/","apps/devconsole/main.mjs","framework/core/amberx-people.ts","framework/core/amberx-accounts.ts","framework/core/amberx-users.ts","framework/core/amberx-files.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/engines/page.ts"] },
+    paths: ["apps/devconsole/plugins/users/","apps/devconsole/server/","apps/devconsole/main.mjs","apps/devconsole/desk/","apps/devconsole/page-parts.mjs","framework/core/amberx-people.ts","framework/core/amberx-accounts.ts","framework/core/amberx-users.ts","framework/core/amberx-files.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/engines/page.ts"] },
   { id: "amberx-walls-proof", job: "console",
     what: "the proof of the walls between users, on the real console process, a real Postgres 16 and the real file service: two test users and the owner; every route and every command says who may use it (amberx-access@1) and a new one that does not fails; closed to users a user gets only the not-ready page; every command of the owner's (Build Studio, the pipeline, the sandbox, the rules, Phone Connect, the Users screen, the shell's own) is refused to a user by REST and by every phrase it has; a user's own shell pointed at another's app, file, upload, settings or id gets nothing; links (another's, a changed one, a made-up one), the owner's pass to look at a desktop, claims to be somebody else in a header, a query, a body or a cookie, axHub's door, a live connection and the file service itself all refuse; every answer of the run is searched for anything of another's and for the console's secrets; Postgres row by row and the disk byte by byte show nothing of anybody else's changed; paused, closed again and after a restart the walls stand; removing a test user leaves nothing an app reads and touches nobody else",
     run: `npm --prefix apps/devconsole ci --silent --no-audit --no-fund
@@ -1016,15 +1024,15 @@ node framework/core/engines/default-settings.test.mjs`,
   { id: "desktop-leave-test", job: "console",
     what: "desktop-leave@1 and desk-leave@1: leaving the desktop in the AXF Console app; the triple tap (three quick taps close together on empty desktop; one or two, slow ones, far ones and taps on an icon, a window or the dock do nothing), Back's order (a menu, a dialog, the window on top, then leave), what the page makes of the bridge (a plain browser offers nothing, an older app gets a clear answer) and of the app's answer, Leave the desktop in the hold menu, the Triple tap leaves the desktop setting (one row on axHub only while off, inside the app only), \"leave the desktop\" by voice heard by the page in the app; a second person's setting is their own",
     run: "npx -y tsx framework/core/desktop-leave.test.ts",
-    paths: ["framework/core/desktop-leave.ts","framework/core/desktop-leave.test.ts","framework/core/desktop-settings.ts","framework/core/settings-page.ts","framework/core/amberx-desktop.ts","framework/core/amberx-shell.ts","apps/devconsole/main.mjs","apps/devconsole/server/host.ts"] },
+    paths: ["framework/core/desktop-leave.ts","framework/core/desktop-leave.test.ts","framework/core/desktop-settings.ts","framework/core/settings-page.ts","framework/core/amberx-desktop.ts","framework/core/amberx-shell.ts","apps/devconsole/main.mjs","apps/devconsole/desk/","apps/devconsole/page-parts.mjs","apps/devconsole/server/host.ts"] },
   { id: "desktop-tips-test", job: "console",
     what: "desktop-tips@1, tips-list@1 and desk-tips@1: tips when the desktop opens; a tip is data (one plain line, an icon, Show me, who it is for, where it works, what it needs) and shows only where what it says works, for that person on that device; at most five at a time, the important first, then the ones not seen; a first sign-in, a reload within the hour, an hour later; never over a dialog, a menu, a window, Desktop settings or the Settings place; both switches (each person's own, and the owner's Tips for users at the Administrator level); a phone and a computer; Got it, More tips, Don't show tips with its undo, Show me; every command by voice; a tip an app or plugin ships in its manifest; MUST FAIL: a tip that names a command that does not exist; a user never sees the owner's tips",
     run: "npx -y tsx framework/core/desktop-tips.test.ts",
-    paths: ["framework/core/desktop-tips.ts","framework/core/tips-list.ts","framework/core/desktop-tips.test.ts","framework/core/desktop-settings.ts","framework/core/desktop-leave.ts","framework/core/settings-page.ts","framework/core/amberx-desktop.ts","framework/core/amberx-shell.ts","framework/core/amberx-access.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-contract.ts","apps/devconsole/main.mjs","apps/devconsole/server/host.ts","apps/devconsole/plugins/"] },
+    paths: ["framework/core/desktop-tips.ts","framework/core/tips-list.ts","framework/core/desktop-tips.test.ts","framework/core/desktop-settings.ts","framework/core/desktop-leave.ts","framework/core/settings-page.ts","framework/core/amberx-desktop.ts","framework/core/amberx-shell.ts","framework/core/amberx-access.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-contract.ts","apps/devconsole/main.mjs","apps/devconsole/desk/","apps/devconsole/page-parts.mjs","apps/devconsole/server/host.ts","apps/devconsole/plugins/"] },
   { id: "desktop-widgets-test", job: "console",
     what: "desktop-widget@1 (the asset type) and desktop-widgets@1 (the running half): desktop-widget is in the registry of the types only the AmberX shell draws (asset-types.amberx.json; the shared registry and its fixtures are as they were) with its schema, its map, its default settings interface and one validator for core and the build engine; a widget is data (what it shows, or the command that answers it, its sizes, its settings, who it is for, how often it is read again) and one that names a command that does not exist fails; every widget stays whole inside the screen, apart from the others, when it is dropped, sized, sent to a corner and when the screen turns or changes size; add, move, size, remove and a widget's own settings are commands that work by voice and are kept in the person's own row on axHub; a widget that cannot be read, or never answers, says so on itself and the others are drawn; a removed app takes its widgets and what was saved about them with it; two people never see each other's; a user is never offered the owner's",
     run: "npx -y tsx framework/core/desktop-widgets.test.ts",
-    paths: ["framework/core/desktop-widgets.ts","framework/core/desktop-widgets.test.ts","framework/core/widgets-list.ts","framework/core/engines/desktop-widget-rules.mjs","framework/core/engines/widgets.ts","framework/core/engines/console-assets.mjs","framework/core/desktop-settings.ts","framework/core/settings-page.ts","framework/core/amberx-shell.ts","framework/core/amberx-access.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-contract.ts","framework/core/validate.ts","framework/cli/build-engine.mjs","framework/schemas/asset-types.amberx.json","framework/cli/shared-assets.mjs","framework/assets/desktop-widget/","framework/assets/settings/default-desktop-widget.json","apps/devconsole/main.mjs","apps/devconsole/server/host.ts","apps/devconsole/plugins/"] },
+    paths: ["framework/core/desktop-widgets.ts","framework/core/desktop-widgets.test.ts","framework/core/widgets-list.ts","framework/core/engines/desktop-widget-rules.mjs","framework/core/engines/widgets.ts","framework/core/engines/console-assets.mjs","framework/core/desktop-settings.ts","framework/core/settings-page.ts","framework/core/amberx-shell.ts","framework/core/amberx-access.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-contract.ts","framework/core/validate.ts","framework/cli/build-engine.mjs","framework/schemas/asset-types.amberx.json","framework/cli/shared-assets.mjs","framework/assets/desktop-widget/","framework/assets/settings/default-desktop-widget.json","apps/devconsole/main.mjs","apps/devconsole/desk/","apps/devconsole/page-parts.mjs","apps/devconsole/server/host.ts","apps/devconsole/plugins/"] },
   { id: "devconsole-dock-windows", job: "console",
     what: "the dock and the same window more than once on the Dev Console's own plugins: Build Studio, Rules and Users run in one window only, Sandbox, Pipeline and Phone Connect may be open twice; two Sandbox windows each get their own page and address, grouped under one dock icon; New window only where it can be, by tap and by voice",
     run: "npx -y tsx apps/devconsole/server/dock-windows.test.ts",
@@ -1032,5 +1040,34 @@ node framework/core/engines/default-settings.test.mjs`,
   { id: "rules-checks-test", job: "engine",
     what: "rules-checks@1 proven: each rule check with one example that passes and one that must fail; a failure names the rule, what broke it, where and how to fix it; Off does not run, Watch stops nothing, a crash counts as failed; the gaps list only gets shorter",
     run: "node framework/core/rules-checks.test.mjs",
-    paths: ["framework/core/rules-checks.mjs","framework/core/rules-checks.test.mjs","framework/schemas/rules-check-gaps.json","framework/schemas/framework-rules.json","framework/cli/ci-checks.mjs"] },
-]);
+    paths: ["framework/core/rules-checks.mjs","framework/core/rules-checks.test.mjs","framework/schemas/rules-check-gaps.json","framework/schemas/framework-rules.json","framework/cli/ci-checks"] },
+];
+
+export const PARTS_DIR = join(dirname(fileURLToPath(import.meta.url)), 'ci-checks.d');
+
+/**
+ * The checks kept one per file in a folder (ci-checks.d): `<id>.json` = one entry whose id is the file's name. In name
+ * order. A file that is not one whole entry stops the load with its name: a check is never dropped quietly.
+ */
+export function partChecks(dir = PARTS_DIR) {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => {
+    const at = `framework/cli/ci-checks.d/${f}`;
+    let c;
+    try { c = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch (e) { throw new Error(`${at} is not JSON: ${e.message}`); }
+    if (!c || typeof c !== 'object' || Array.isArray(c)) throw new Error(`${at} must hold one check: { id, job, what, run, paths }`);
+    if (c.id !== f.slice(0, -5)) throw new Error(`${at}: its id must be the file's name ("${f.slice(0, -5)}"), not ${JSON.stringify(c.id)}`);
+    for (const k of ['job', 'run']) if (typeof c[k] !== 'string' || !c[k].trim()) throw new Error(`${at}: "${k}" is missing`);
+    if (!Array.isArray(c.paths) || !c.paths.length || c.paths.some((x) => typeof x !== 'string' || !x)) throw new Error(`${at}: "paths" must list the paths the check covers`);
+    return { what: '', ...c };
+  });
+}
+
+/** The list above and the checks in ci-checks.d, in that order; an id in both stops the load. */
+export function allChecks(listed = LISTED, parts = partChecks()) {
+  const ids = new Set(listed.map((c) => c.id));
+  for (const c of parts) if (ids.has(c.id)) throw new Error(`framework/cli/ci-checks.d/${c.id}.json: a check with the id "${c.id}" is already in framework/cli/ci-checks.mjs`);
+  return [...listed, ...parts];
+}
+
+export const CHECKS = Object.freeze(allChecks());

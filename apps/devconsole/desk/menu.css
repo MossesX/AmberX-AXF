@@ -1,0 +1,16 @@
+/* ------------------------------------------------------------------ the desktop's menu */
+
+/* a hold on an empty spot opens the desktop's menu: it picks no text and shows no browser callout */
+#amberx-main { -webkit-touch-callout: none; }
+.amberx-icons, .amberx-empty { -webkit-user-select: none; user-select: none; }
+/* the keyboard's and a screen reader's way in: out of sight until it has the focus, then at the top of the desktop */
+.amberx-deskmenu[hidden] { display: none; }
+.amberx-deskmenu:not(:focus-visible) { position: absolute; inline-size: var(--fx-border-w); block-size: var(--fx-border-w); padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.amberx-deskmenu:focus-visible { position: absolute; inset-block-start: var(--fx-dens-gap-md); inset-inline-start: var(--fx-dens-gap-md); z-index: 2; }
+/* a submenu with no room on the right opens on the left */
+.fx-ctx[data-amberx-flip] .fx-menu__sub { left: auto; right: 100%; }
+/* on a phone a submenu opens in place under its item (the framework's narrow layout, which a later rule hid), and a
+   menu taller than the screen scrolls inside it */
+[data-fx-narrow] .fx-ctx .fx-menu__sub { position: static; min-width: 0; box-shadow: none; border: 0; padding: 0 0 0 var(--fx-dens-gap-3xl); animation: none; }
+[data-fx-narrow] .fx-ctx { max-block-size: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
+

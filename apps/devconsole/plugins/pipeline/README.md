@@ -24,6 +24,103 @@ Nothing here imports, asks or needs the old console.
 | the rules handed in as `rules` | read through the rules store's one door (`node deploy/rules-brief.mjs list`) once a pass and handed in with every `next` and `running`; Build Studio writes them into each brief. The launcher's swap at the start of a run stays, so a run always starts under the list in force then, with its version |
 | the driver off = nothing handed out | the pass asks first (`driver.on`); off, it takes, starts and reports nothing and says so on its page |
 | `pipeline.fixes` (the Fix Library) | put into the jam fix's fix run and into a CI fix run's brief |
+| `forecast` on a step of `pipeline.next` (files steps like it changed beyond their forecast) | added to the splitter's forecast of that step (`learned`) |
+
+## Status and notes: a file per step, brought together once
+
+Every step used to add lines to the same few files (`_claude/THREADS.md`, `_claude/memory/STATUS.md`,
+`_claude/memory/decisions.md`, `tracker.json`), so steps with separate code still waited for each other. Now
+(`host/notes.py`, the same file in Pipeline v1):
+
+- every step's brief names a notes file of its own, `_claude/builds/notes/<build id>/<step id>.md`, with one
+  `## <shared file>` heading per file it has lines for. A step that fails and runs again writes the same file again;
+- when every step is done, `open_pr` adds each step's lines to the end of the shared files in step order, removes
+  the notes files and makes `tracker.json` again (`notes.fold`), then commits. A pass that runs it again adds
+  nothing twice; text under no heading goes to STATUS.md. The notes folder is one git never commits
+  (`_claude/builds/*` is ignored but for reports), so a notes file never reaches main;
+- these paths, and anything under `changes/` or `sessions/`, are taken out of every step's list by the splitter
+  (the plan's own lists too, and a queued build's before it is taken) and never fail a step for a file outside its
+  list. Reports and pictures already have names of their own and are left alone.
+
+Tests: `notes_fold.py` (written here; the old console's pipeline does not have it yet: its half is kept on branch
+`claude/pv1-p-5e602cfa`, PR #1277, and lands by itself; three steps side by side, a step that fails and runs again,
+a build with one step).
+
+## Two steps that change the same file anyway: caught, nothing lost
+
+The splitter's file list is a forecast, so a step sometimes changes a file it did not name. Until Dec 27 2026 the
+steps of one round all worked in the build's one worktree: nobody could tell which step had changed what, and a step
+that wrote a whole file replaced another step's work without a word. Now (`host/together.py`):
+
+- **A step that runs side by side has a worktree of its own**: `<data>/worktrees/<build id>-step-<step id>`, on its
+  own branch off the build's branch as it stands then. A step that runs alone works in the build's worktree, as before.
+  The brief, the launcher, the retry ladder and the file check are the same, in that folder.
+- **`collect` brings each finished step into the build's branch, in the order the runs ended**, and compares what each
+  one really changed (a git merge of the step's branch):
+  - different files, or changes to one file that merge cleanly and still pass the **quick checks** (no merge markers;
+    a `.json` still parses, a `.py` still compiles, a `.js` / `.mjs` / `.cjs` still passes `node --check`): it goes
+    on. The step's result says which file merged cleanly with another step's change;
+  - a **real conflict** (git can't merge it, or the merged file fails a quick check both sides passed): the merge is
+    undone, so the step that finished first is kept exactly. The other step's work is kept as a commit
+    (`refs/pv1-clash/<step id>/<n>`), its worktree is put on the build's branch as it stands now, and it **runs again
+    on top of it** under its own run name (`…-c<n>`) with what clashed, with which step, and where its first work is
+    at the end of its brief. This is counted apart from the step's normal tries (the ladder starts over for it);
+    after 3 such re-runs the step is failed with the reason. While paused nothing runs again; a re-run that can't
+    start puts everything back and is tried again on the next pass.
+- **The build's log says it in plain words**: what clashed, which step is kept, which ran again and what it cost in
+  time (the run that has to be done again, then how long the re-run took). It is the step's result, the build's note,
+  a line of the build's history in Build Studio (`clash` on the report, PIPELINE.md §8) and, for a test build, an
+  event of the test log.
+- **Files a step changed beyond its forecast are kept** (`beyond` on the step's done report): Build Studio keeps them
+  and hands them back on like steps (`forecast` on a step of `pipeline.next`), and the splitter adds them to the forecast of a step with a like name in a later build
+  (`learned`; the split log says where the file came from), so the two are not put side by side again.
+- Status and notes files never clash (both sides' lines are kept), and each step's notes file, which git never
+  commits, is carried into the build's worktree before the step's own worktree is removed.
+- Stop, land and a step's first try remove what is left of it: the steps' worktrees and branches, the clash refs and
+  the clash notes.
+
+Not checked by the quick checks: TypeScript and anything that needs a build or a test run. Two changes that merge
+cleanly and are each valid but wrong together are left to CI, as before.
+
+A made-up build in the test lane is part of `test.py` (section 9b): four steps, three on different files and one
+that changes another step's file without saying so. The four run at once, each in a worktree of its own; the clash is
+caught, the step that finished first is kept and the other runs again on top of it; all four steps' work is in one
+pull request; main is the commit it was, and no merge is asked.
+
+Tests: `clash.py` (written here; the old console's pipeline does not have it yet: its half is kept on branch
+`claude/pv1-p-5e602cfa`, PR #1277, and lands by itself: a clean merge in one file, a real conflict, two conflicts in one
+round, a step that fails while another is being run again, the cap, the notes files, paused, a re-run that can't
+start, nothing left behind) and, in `test.py`, a real clash end to end with the real Build Studio.
+
+## The splitter's forecast, proved on real plans
+
+Each step's files are a forecast made before the build starts (`host/splitter.py`; the same code in Pipeline v1).
+On Dec 27 2026 it was run on copies of three real plans, and what that found was fixed:
+
+- **The model pass is asked for every step whose files the splitter itself has to say** (it lists none, or folders).
+  A step whose words named any file used to skip the pass: the words named one or two files for steps that changed
+  twenty. The words' files are kept and the model's are added. Files a person listed one by one, or worked out
+  before the build was taken, need no pass.
+- **The model is shown code, not pictures.** Its file list holds no pictures, archives, lock files or builds'
+  reports, the small places a plan works in go in whole, and a big one (`framework/`) is cut to the files likeliest
+  by the steps' words: 1,500 files in all. (Before, most of the 600 files shown for the skins plan were old
+  screenshots.)
+- **A file in a folder the build itself makes is kept** (a new plugin: `apps/devconsole/plugins/deals/model.ts`), so
+  the steps of a new app have files to compare. A path outside the repo's own folders is still dropped.
+- **"Prove it …" waits for every step before it**, with or without the model pass.
+
+A forecast is still a guess. On the desktop build it named 40 of the 172 files the steps really changed; the real
+cover is the merge when the steps come in (above). `dry_split.py` shows what a split would do, on a copy of a plan,
+without changing or starting anything:
+
+```bash
+python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json                 # a copy: what build-studio.plan answers
+python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json --model off     # the words alone, no model pass
+python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json --answers dir   # keep the model's answer and use it again
+```
+
+It prints the rounds, each step's files and, for every waiting step, Build Studio's own line on what it waits for.
+Report: `_claude/builds/reports/splitter-proved-on-real-plans.md`.
 
 ## It stays off until the switch, and there are never two
 

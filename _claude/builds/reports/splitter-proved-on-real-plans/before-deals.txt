@@ -1,0 +1,57 @@
+Deals: James's deal tracker, with every view, menus, drag and drop and full voice (p-e30a258d): 9 steps in 9 rounds, one at a time
+  round 1: step 1
+  round 2: step 2
+  round 3: step 3
+  round 4: step 4
+  round 5: step 5
+  round 6: step 6
+  round 7: step 7
+  round 8: step 8
+  round 9: step 9
+  step 1 (round 1): The deal tracker is an app on the AmberX desktop, in James's own account
+      files (9): apps/devconsole/, framework/, deploy/, .github/, _claude/, changes/, sessions/, tracker.json, project.manifest.json
+      Starts at once
+  step 2 (round 2): The deals themselves: stages, people, papers, notes and a history of every change
+      files (8): apps/devconsole/, framework/, deploy/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 3 (round 3): Deadlines that work themselves out for Connecticut and Rhode Island, checklists and remind
+      files (8): apps/devconsole/, framework/, deploy/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 4 (round 4): The money: commission, splits, what he takes home, goals and a seller's net sheet
+      files (8): apps/devconsole/, framework/, deploy/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 5 (round 5): The screens: Today, Board, List, Calendar, Money and People, and a deal page that is a ple
+      files (7): apps/devconsole/, framework/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 6 (round 6): Powerful menus right where you press, and drag and drop
+      files (7): apps/devconsole/, framework/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 7 (round 7): Fully voice controlled: everything the app does, by talking, with answers read back
+      files (7): apps/devconsole/, framework/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 8 (round 8): API and command line for everything the app does, and a page a client can follow
+      files (8): apps/devconsole/, framework/, deploy/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+  step 9 (round 9): Prove it: a broker's whole week in it, by tap, drag, voice, API and command line
+      files (8): apps/devconsole/, framework/, deploy/, .github/, _claude/, changes/, sessions/, tracker.json
+      Runs when its round comes
+
+Split log:
+round 1: step 1
+round 2: step 2
+round 3: step 3
+round 4: step 4
+round 5: step 5
+round 6: step 6
+round 7: step 7
+round 8: step 8
+round 9: step 9
+step 1 (round 1): apps/devconsole/, framework/, deploy/, .github/ +5 [the plan's list]; starts at once
+step 2 (round 2): apps/devconsole/, framework/, deploy/, .github/ +4 [the plan's list]; waits for step 1's work; after step 1: both change .github/, _claude/ …
+step 3 (round 3): apps/devconsole/, framework/, deploy/, .github/ +4 [the plan's list]; waits for step 2's work; after step 2: both change .github/, _claude/ …
+step 4 (round 4): apps/devconsole/, framework/, deploy/, .github/ +4 [the plan's list]; waits for step 3's work; after step 3: both change .github/, _claude/ …
+step 5 (round 5): apps/devconsole/, framework/, .github/, _claude/ +3 [the plan's list]; waits for step 4's work; after step 4: both change .github/, _claude/ …
+step 6 (round 6): apps/devconsole/, framework/, .github/, _claude/ +3 [the plan's list]; waits for step 5's work; after step 5: both change .github/, _claude/ …
+step 7 (round 7): apps/devconsole/, framework/, .github/, _claude/ +3 [the plan's list]; waits for step 6's work; after step 6: both change .github/, _claude/ …
+step 8 (round 8): apps/devconsole/, framework/, deploy/, .github/ +4 [the plan's list]; waits for step 7's work; after step 7: both change .github/, _claude/ …
+step 9 (round 9): apps/devconsole/, framework/, deploy/, .github/ +4 [the plan's list]; waits for step 8's work; after step 8: both change .github/, _claude/ …

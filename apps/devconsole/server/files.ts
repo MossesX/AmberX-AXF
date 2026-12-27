@@ -6,9 +6,14 @@
  * Read only: this file opens files that ship in the image and never makes or changes one (the container's file
  * system is read-only). Nothing here is data, a setting or a credential; those are rows in Postgres on axHub.
  *
- *   image    <host.mjs's folder>/web/{index.html,main.mjs,page-errors.mjs,desktop.css,axf.css},  /assets/<type>/<id>.json,  /apps/<id>.json,
+ *   image    <host.mjs's folder>/web/{index.html,main.mjs,page-errors.mjs,desktop.css,axf.css,desk/},  /assets/<type>/<id>.json,  /apps/<id>.json,
  *            /plugins/<folder>/{plugin.json,<code>}  and  /landed/<type>/<id>.json
- *   checkout apps/devconsole/{index.html,main.mjs,page-errors.mjs,desktop.css,app.manifest.json,plugins/,assets/}, framework/ui/axf.css, framework/assets/<type>/<id>.json
+ *   checkout apps/devconsole/{index.html,main.mjs,page-errors.mjs,desktop.css,desk/,app.manifest.json,plugins/,assets/}, framework/ui/axf.css, framework/assets/<type>/<id>.json
+ *
+ * The page's script and the desktop's layout are kept as parts (amberx-page-parts@1: `main.mjs` and `desktop.css`
+ * start them, each part is a file in `desk/`). They are put together here, once, and served whole as `/main.mjs` and
+ * `/desktop.css`: the browser asks for the same two files as when each was one file. A part that is named and not
+ * there stops the host from starting, so a page with a piece missing is never served.
  *
  * `apps` are the app manifests the host ships (amberx-app@1), as they were read: the app registry checks them and
  * installs them on a first start. Which apps are installed afterwards is a row in Postgres, never a file here.
@@ -25,6 +30,7 @@ import { fileURLToPath } from 'node:url';
 import { LOOK_ASSET_TYPES, type LookAsset, type LookAssets } from '../../../framework/core/amberx-look';
 import { LAND_TYPES } from '../../../framework/core/amberx-edit-land';
 import { DESKTOP_WIDGET_TYPE } from '../../../framework/core/engines/desktop-widget-rules.mjs';
+import { joinParts } from '../page-parts.mjs';
 import type { HostPage } from './host';
 
 /** Where the landed tweaks of the apps this host ships are in the repo (`<type>/<id>.json`); a landing names no other folder. */
@@ -87,6 +93,8 @@ export function loadHostFiles(): HostFiles {
   const css = image ? join(here, 'web/axf.css') : resolve(here, '../../../framework/ui/axf.css');
   const assetDir = image ? join(here, 'assets') : resolve(here, '../../../framework/assets');
   const read = (file: string) => readFileSync(file, 'utf8');
+  // a start file with its parts in place (amberx-page-parts@1): what the browser is sent
+  const whole = (file: string) => joinParts(read(join(web, file)), (part: string) => read(join(web, part)));
 
   const byRef = new Map<string, LookAsset>();
   for (const type of LOOK_ASSET_TYPES) {
@@ -119,7 +127,7 @@ export function loadHostFiles(): HostFiles {
     apps, widgets,
     landed: readLanded(image ? join(here, 'landed') : resolve(here, '../assets')),
     plugins: readPluginFolders(image ? join(here, 'plugins') : resolve(here, '../plugins')),
-    page: { html: read(join(web, 'index.html')), script: read(join(web, 'main.mjs')), widgetRules: read(image ? join(web, 'desktop-widget-rules.mjs') : resolve(here, '../../../framework/core/engines/desktop-widget-rules.mjs')), errorsScript: read(join(web, 'page-errors.mjs')), baseCss: read(css), desktopCss: read(join(web, 'desktop.css')) },
+    page: { html: read(join(web, 'index.html')), script: whole('main.mjs'), widgetRules: read(image ? join(web, 'desktop-widget-rules.mjs') : resolve(here, '../../../framework/core/engines/desktop-widget-rules.mjs')), errorsScript: read(join(web, 'page-errors.mjs')), baseCss: read(css), desktopCss: whole('desktop.css') },
     assets: (type, id) => byRef.get(`${type}/${id}`) ?? null,
     assetCount: byRef.size,
   };

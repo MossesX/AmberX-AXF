@@ -1,0 +1,106 @@
+/* ------------------------------------------------------------------ the dock: floats at the bottom, icons only */
+
+.amberx-dockrow {
+  /* the dock's own settings (dock-prefs@1) change these three; medium and normal are what it starts at */
+  --amberx-dock-scale: 1;
+  --amberx-dock-gap: var(--fx-dens-gap-lg);
+  --amberx-dock-gap-narrow: var(--fx-dens-gap-md);
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: var(--fx-dens-gap-md) var(--fx-dens-gap-lg) max(var(--fx-dens-gap-xl), var(--fx-safe-bottom));
+  pointer-events: none;
+}
+.amberx-dock {
+  --amberx-tile: calc(var(--fx-size-button-height) * 1.75 * var(--amberx-dock-scale));
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--amberx-dock-gap);
+  flex-wrap: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--fx-dens-gap-lg) var(--fx-dens-gap-xl) var(--fx-dens-gap-sm);
+  border-radius: calc(var(--amberx-tile) * 0.5);
+  border: var(--fx-border-w) solid var(--fx-border);
+  background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * var(--fx-opacity-toolbar) * 100%), transparent);
+  backdrop-filter: blur(var(--fx-blur)) saturate(1.4);
+  -webkit-backdrop-filter: blur(var(--fx-blur)) saturate(1.4);
+  box-shadow: var(--fx-shadow-lg);
+}
+:where([data-fx-narrow]) .amberx-dock { --amberx-tile: calc(var(--fx-size-button-height) * 1.6 * var(--amberx-dock-scale)); gap: var(--amberx-dock-gap-narrow); }
+.amberx-dock__group { display: flex; flex: none; flex-wrap: nowrap; align-items: flex-end; gap: inherit; }
+/* one row, always: when the apps do not all fit, they scroll sideways (snapping to an app) and Desktop, Edit and Skins
+   stay put. The room above the row is the scroller's own, so a lifted tile is not clipped. */
+.amberx-dock__apps {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  margin-block-start: calc(var(--fx-dens-gap-lg) * -1);
+  padding-block-start: var(--fx-dens-gap-lg);
+}
+.amberx-dock__apps::-webkit-scrollbar { display: none; }
+.amberx-dock__apps > .amberx-dock__item { scroll-snap-align: center; }
+.amberx-dock__sep { flex: none; align-self: stretch; width: var(--fx-border-w); margin: var(--fx-dens-gap-xs) var(--fx-dens-gap-2xs) var(--fx-dens-gap-lg); background: var(--fx-border); }
+.amberx-dock__item[data-fx-row] { flex-direction: column; align-items: center; gap: var(--fx-dens-gap-xs); flex: none; min-inline-size: calc(var(--fx-size-button-height) * 1.65); }
+@media (hover: hover) { .amberx-dock__item[data-fx-row]:hover .amberx-art { transform: translateY(calc(var(--fx-border-w) * -3)) scale(1.06); } }
+.amberx-dock__item[data-fx-row]:active .amberx-art { transform: scale(0.92); }
+.amberx-dock__item[aria-pressed='true'] .amberx-art[data-tone='system'] { color: var(--fx-accent-text); background: var(--fx-accent); box-shadow: var(--fx-shadow-sm); }
+/* which apps are open: a dot under each, wider and in the accent for the one on top */
+.amberx-dock__dot { width: calc(var(--fx-font-size) * 0.36); height: calc(var(--fx-font-size) * 0.36); border-radius: 999px; background: transparent; transition: width var(--fx-motion) ease, background var(--fx-motion) ease; }
+.amberx-dock__item.is-open .amberx-dock__dot { background: var(--fx-muted); }
+.amberx-dock__item.is-top .amberx-dock__dot { width: calc(var(--fx-font-size) * 1.1); background: var(--fx-accent); }
+.amberx-dock__item.is-minimized .amberx-art { opacity: var(--fx-opacity-muted); }
+/* an app open in more than one window: one icon, the count on its corner (its label says it too) */
+.amberx-dock__art { position: relative; display: inline-flex; }
+.amberx-dock__count { position: absolute; inset-block-start: calc(var(--fx-dens-gap-xs) * -1); inset-inline-end: calc(var(--fx-dens-gap-xs) * -1); box-shadow: var(--fx-shadow-sm); pointer-events: none; }
+
+/* a menu that opens upward from the dock is out of sight for the one frame it takes to know its height */
+[data-amberx-placing] { visibility: hidden; }
+
+/* ---- dock-prefs@1: each person's own dock. How big, how far apart, whether it hides and how much it moves; the
+   look's tokens only, scaled. A size changes as it is picked. ---- */
+.amberx-dockrow[data-amberx-dock-size='small'] { --amberx-dock-scale: 0.82; }
+.amberx-dockrow[data-amberx-dock-size='large'] { --amberx-dock-scale: 1.25; }
+/* (a phone keeps a large dock inside its width: the desktop's four buttons and an app always fit) */
+:where([data-fx-narrow]) .amberx-dockrow[data-amberx-dock-size='large'] { --amberx-dock-scale: 1.12; }
+.amberx-dockrow[data-amberx-dock-spacing='tight'] { --amberx-dock-gap: var(--fx-dens-gap-sm); --amberx-dock-gap-narrow: var(--fx-dens-gap-xs); }
+.amberx-dockrow[data-amberx-dock-spacing='roomy'] { --amberx-dock-gap: var(--fx-dens-gap-2xl); --amberx-dock-gap-narrow: var(--fx-dens-gap-lg); }
+/* hides by itself: the row floats over the windows at the bottom, out of sight until the pointer or a finger comes
+   to the bottom edge (a strip with a small handle), or the keyboard goes into it */
+.amberx-dockrow[data-amberx-dock-show='auto'] {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 55;
+  transform: translateY(100%);
+  transition: transform var(--fx-motion) ease;
+}
+.amberx-dockrow[data-amberx-dock-show='auto']:is(.is-revealed, :focus-within) { transform: none; }
+.amberx-dockedge { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 56; height: max(calc(var(--fx-size-button-height) * 0.5), var(--fx-safe-bottom)); }
+.amberx-dockedge[hidden] { display: none; }
+.amberx-dockedge::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-end: max(var(--fx-dens-gap-sm), var(--fx-safe-bottom));
+  width: calc(var(--fx-size-button-height) * 1.5);
+  height: calc(var(--fx-border-w) * 4);
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--fx-muted);
+  opacity: var(--fx-opacity-muted);
+}
+/* how much it moves: Light keeps the short fades and drops the lift and the press-in; Off, or a device that asks for
+   less motion, moves nothing */
+.amberx-dockrow[data-amberx-dock-motion='light'] .amberx-dock__item[data-fx-row]:is(:hover, :active) .amberx-art { transform: none; }
+.amberx-dockrow[data-amberx-dock-motion='off'], .amberx-dockrow[data-amberx-dock-motion='off'] .amberx-dock * { transition: none; }
+.amberx-dockrow[data-amberx-dock-motion='off'] .amberx-dock__item[data-fx-row]:is(:hover, :active) .amberx-art { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .amberx-dockrow, .amberx-dockrow .amberx-dock * { transition: none; }
+  .amberx-dock__item[data-fx-row]:is(:hover, :active) .amberx-art { transform: none; }
+}
+

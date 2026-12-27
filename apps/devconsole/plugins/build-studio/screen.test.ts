@@ -220,6 +220,16 @@ async function main() {
   check('and Undo is on the plans bar', pageActions(await page()).some((a) => a.command === `${ID}.undo`));
   await run('undo');
 
+  // a waiting step says, in one plain line on its row, what it waits for: the step and the file
+  {
+    const ids = (await run('plan', { id: made.plan.id, by: 'test' })).plan.steps.map((x: any) => x.id);
+    for (const x of ids) await run('step.edit', { id: made.plan.id, step: x, files: ['framework/core/shared.ts', `framework/core/${x}.ts`], by: 'test' });
+    const rows = block(await page(), 'grid', 'steps').rows;
+    check('a waiting step shows what it waits for on its row: the step and the file', !/Waits for/.test(rows[0].cells[0].sub) && rows[1].cells[0].sub.startsWith('Waits for step 1: both change framework/core/shared.ts · ') && rows.slice(1).every((r: any, i: number) => r.cells[0].sub.startsWith(`Waits for step ${i + 1}: `)), rows.map((r: any) => r.cells[0].sub));
+    const heard = await run('step.show', { id: made.plan.id, step: ids[1] });
+    check('and says it by voice ("show step 2 of …")', /Waits for step 1: both change framework\/core\/shared\.ts\./.test(heard.said), heard.said);
+    if (!block(await page(), 'grid', 'steps').rows[1].open) await run('step.show', { id: made.plan.id, step: ids[1] });
+  }
   for (const x of (await run('plan', { id: made.plan.id, by: 'test' })).plan.steps) await run('step.edit', { id: made.plan.id, step: x.id, files: [`framework/core/${x.id}.ts`], by: 'test' });
   const second = await run('plan.add', { title: 'Add a queue limit to Media Drop', app: 'media-drop', steps: ['Schema', 'Setting'], by: 'test' });
   const third = await run('plan.add', { title: 'New app: Notes Vault', by: 'test' });

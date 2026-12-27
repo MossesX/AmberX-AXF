@@ -211,7 +211,8 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
             if account(f, f"step {names.get(f.get('step'), f.get('step'))}"):
                 continue
             fixing[bid] = {"id": bid, "title": title, "reason": f"step-{f.get('step')}", "why": f"step {names.get(f.get('step'), f.get('step'))}: {f.get('why') or 'the fix run ended'}"[:300],
-                           "doing": _doing(f.get("try"))}
+                           "doing": ("it runs again on top of the step that finished first, with what clashed in its brief; the first step's work is kept as it is "
+                                     "and this step's first work is kept too. Not counted as a try") if f.get("clash") else _doing(f.get("try"))}
         for w in r.get("waiting") or []:
             step = names.get(w.get("step"), w.get("step"))
             if account(w, f"step {step}") and w.get("account") in ("wait", "paused"):

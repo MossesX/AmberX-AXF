@@ -1,0 +1,7 @@
+{
+  "id": "ci-checks-parts",
+  "job": "engine",
+  "what": "ci-checks.d: a check kept in a file of its own is in the registry after the listed ones, in name order; a file that is not one whole entry, whose id is not its name, or whose id is already listed stops the load and is named",
+  "run": "node framework/cli/ci-checks.test.mjs",
+  "paths": ["framework/cli/ci-checks"]
+}

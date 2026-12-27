@@ -32,7 +32,7 @@
  *     published container, a secret passed as a docker argument, or anything of the old console's touched
  */
 import { createHmac } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_FRAME, appManifestProblems, appMenuId, appNavId, createAppRegistry } from '../../../framework/core/amberx-apps';
@@ -51,11 +51,17 @@ import { LANDED_DIR, loadHostFiles, readLanded } from './files';
 import { pluginSource } from './plugins';
 import { PAGE_ERRORS_COMMAND, PAGE_ERRORS_TABLE, PAGE_ERROR_COMMAND, PAGE_ERROR_FRAME, pageErrorCommands } from '../page-errors.mjs';
 import { pageErrorChecks } from '../page-errors.test.mjs';
+import { PARTS_DIR, joinParts, partProblems, partsOf } from '../page-parts.mjs';
 import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, PAGE_CSP, SANDBOX_DOMAIN, createHost, hostCommands, hostInfo, wallSign, wallVerify, type HostRequest } from './host';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(here, '../../..');
 const read = (rel: string) => readFileSync(resolve(ROOT, rel), 'utf8');
+/**
+ * The page's script or the desktop's layout as it is served: its start file with every part in place
+ * (amberx-page-parts@1). Every check on what the script or the layout holds reads all of it, part by part.
+ */
+const whole = (rel: string) => joinParts(read(rel), (part: string) => read(`apps/devconsole/${part}`));
 
 let failed = 0;
 let passed = 0;
@@ -187,15 +193,30 @@ async function main() {
   check('/ is the page', page.status === 200 && /^text\/html/.test(page.headers['content-type']) && page.body === read('apps/devconsole/index.html'));
   check('the page may load only this host\'s own files and cannot be framed', page.headers['content-security-policy'] === PAGE_CSP && /default-src 'none'/.test(PAGE_CSP) && !/unsafe|https?:|\*/.test(PAGE_CSP) && /frame-ancestors 'none'/.test(PAGE_CSP));
   const script = await get('/main.mjs');
-  check('/main.mjs is the page\'s script', script.status === 200 && /^text\/javascript/.test(script.headers['content-type']) && script.body === read('apps/devconsole/main.mjs'));
+  check('/main.mjs is the page\'s script', script.status === 200 && /^text\/javascript/.test(script.headers['content-type']) && script.body === whole('apps/devconsole/main.mjs'));
   const base = await get('/axf.css');
   check('/axf.css is the framework\'s base stylesheet, untouched', base.status === 200 && /^text\/css/.test(base.headers['content-type']) && base.body === read('framework/ui/axf.css'));
   const deskFile = await get('/desktop.css');
-  check('/desktop.css is the desktop\'s own layout', deskFile.status === 200 && /^text\/css/.test(deskFile.headers['content-type']) && deskFile.body === read('apps/devconsole/desktop.css'));
+  check('/desktop.css is the desktop\'s own layout', deskFile.status === 200 && /^text\/css/.test(deskFile.headers['content-type']) && deskFile.body === whole('apps/devconsole/desktop.css'));
+  // the script and the layout are kept as parts and served whole (amberx-page-parts@1): every part is in, once, and nothing else
+  const partFiles = readdirSync(resolve(ROOT, 'apps/devconsole', PARTS_DIR)).sort().map((n) => `${PARTS_DIR}/${n}`);
+  for (const [start, served, kind] of [['main.mjs', script.body, 'mjs'], ['desktop.css', deskFile.body, 'css']] as const) {
+    const startText = read(`apps/devconsole/${start}`);
+    const named = partsOf(startText);
+    const problems = partProblems(startText, (part: string) => read(`apps/devconsole/${part}`), partFiles.filter((f) => f.endsWith(`.${kind}`)));
+    check(`${start} names every part of its kind in ${PARTS_DIR}/, each once, and each is a part (no import, no part of its own)`, named.length >= 2 && problems.length === 0, problems.join('; '));
+    check(`/${start} is served whole: every part's text is in it, in the order ${start} names them, and no part line is left`, named.every((part, i) => served.indexOf(read(`apps/devconsole/${part}`)) >= 0 && (i === 0 || served.indexOf(read(`apps/devconsole/${part}`)) > served.indexOf(read(`apps/devconsole/${named[i - 1]}`)))) && !/^(?:\/\/@|\/\*@)/m.test(served) && served.length === startText.split('\n').filter((l) => !/^(?:\/\/@|\/\*@)/.test(l)).join('\n').length + named.reduce((n, part) => n + read(`apps/devconsole/${part}`).length, 0));
+  }
+  check('a file in the parts folder is a part of the script, a part of the layout, or says what the parts are', partFiles.every((f) => /\.(?:mjs|css)$/.test(f) || f === `${PARTS_DIR}/README.md`), partFiles.join());
+  let gone = '';
+  try { joinParts('//@part desk/not-there.mjs\n', () => { throw new Error('no such file'); }); } catch (e) { gone = String(e); }
+  let outside = '';
+  try { joinParts('//@part ../server/host.ts\n', () => 'x'); } catch (e) { outside = String(e); }
+  check('a part that is not there, or a path outside the parts folder, is never served', /no such file/.test(gone) && /not a part's path/.test(outside));
   const errorsFile = await get('/page-errors.mjs');
-  check('/page-errors.mjs is what the script imports to log the page\'s errors', errorsFile.status === 200 && /^text\/javascript/.test(errorsFile.headers['content-type']) && errorsFile.body === read('apps/devconsole/page-errors.mjs') && read('apps/devconsole/main.mjs').includes("from './page-errors.mjs'"));
+  check('/page-errors.mjs is what the script imports to log the page\'s errors', errorsFile.status === 200 && /^text\/javascript/.test(errorsFile.headers['content-type']) && errorsFile.body === read('apps/devconsole/page-errors.mjs') && whole('apps/devconsole/main.mjs').includes("from './page-errors.mjs'"));
   const rulesFile = await get('/desktop-widget-rules.mjs');
-  check('/desktop-widget-rules.mjs is the framework\'s own rules, what the script imports to lay out the desktop\'s widgets', rulesFile.status === 200 && /^text\/javascript/.test(rulesFile.headers['content-type']) && rulesFile.body === read('framework/core/engines/desktop-widget-rules.mjs') && read('apps/devconsole/main.mjs').includes("from './desktop-widget-rules.mjs'") && !/^import /m.test(rulesFile.body));
+  check('/desktop-widget-rules.mjs is the framework\'s own rules, what the script imports to lay out the desktop\'s widgets', rulesFile.status === 200 && /^text\/javascript/.test(rulesFile.headers['content-type']) && rulesFile.body === read('framework/core/engines/desktop-widget-rules.mjs') && whole('apps/devconsole/main.mjs').includes("from './desktop-widget-rules.mjs'") && !/^import /m.test(rulesFile.body));
   check('the image carries the widgets\' rules beside the page and the desktop\'s own widgets', read('apps/devconsole/Dockerfile').includes('COPY framework/core/engines/desktop-widget-rules.mjs ./web/desktop-widget-rules.mjs') && read('apps/devconsole/Dockerfile').includes('COPY framework/assets/desktop-widget ./assets/desktop-widget'));
   for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/axf.css', '/look.css', '/desktop.css']) {
     check(`signed out: ${path} is refused`, (await get(path, { host: HOST_DOMAIN })).status === 401);
@@ -204,11 +225,11 @@ async function main() {
     check(`${path} is only read`, (await pageHost.handle({ method: 'POST', url: path, headers: session(), body: '{}' } as HostRequest)).status === 405);
   }
   const html = read('apps/devconsole/index.html');
-  const js = read('apps/devconsole/main.mjs');
+  const js = whole('apps/devconsole/main.mjs');
   const loaded = [...html.matchAll(/(?:href|src)="([^"]*)"/g)].map((m) => m[1]);
   check('the page loads the base stylesheet, then the look, then the desktop\'s layout, then its script, and nothing else', loaded.join() === 'axf.css,look.css,desktop.css,main.mjs');
   // the desktop's own stylesheet lays things out with the look's tokens only: no colour, size or font of its own, no token defined
-  const deskCss = read('apps/devconsole/desktop.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const deskCss = whole('apps/devconsole/desktop.css').replace(/\/\*[\s\S]*?\*\//g, '');
   const deskLiteral = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(|\b\d+(?:\.\d+)?(?:px|rem|em|pt)\b|font-family|--fx-[a-z0-9-]+\s*:|var\([^)]*,/i;
   check('the desktop\'s stylesheet uses the look\'s tokens only (no literal colour, size or font, no fallback, no token of its own)', !deskLiteral.test(deskCss.replace(/999px/g, '')), deskLiteral.exec(deskCss)?.[0]);
   const deskClasses = new Set([...html.matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).concat([...js.matchAll(/\bel\('[a-z0-9]+', [`']([a-z][a-z0-9_ -]*)/g), ...js.matchAll(/, [`']((?:amberx-[a-z0-9_-]+ ?)+)/g)].flatMap((m) => m[1].trim().split(/\s+/))).filter((c) => c.startsWith('amberx-')));
@@ -346,8 +367,9 @@ async function main() {
   }
   // the page keeps nothing in the browser, and the one file that opens files only reads them
   const fsWords = [`node:${'fs'}`, `'${'fs'}'`];
-  for (const file of ['apps/devconsole/server/files.ts', 'apps/devconsole/main.mjs', 'apps/devconsole/index.html', 'framework/core/amberx-look.ts', 'framework/core/amberx-settings.ts']) {
-    const text = read(file);
+  for (const file of ['apps/devconsole/server/files.ts', 'apps/devconsole/page-parts.mjs', 'apps/devconsole/main.mjs', 'apps/devconsole/index.html', 'framework/core/amberx-look.ts', 'framework/core/amberx-settings.ts']) {
+    // (the script is read whole: its start file and every part)
+    const text = file.endsWith('/main.mjs') ? whole(file) : read(file);
     const hit = WRITERS.filter((w) => text.includes(w) && !(file.endsWith('files.ts') && fsWords.includes(w)));
     check(`${file} cannot write a file, set a cookie or use browser storage`, hit.length === 0, hit.join(', '));
   }
@@ -628,6 +650,7 @@ async function main() {
   check('the image carries the plugin folders: bundled, and as text for the contract check', instructions.filter((l) => l.trim() === 'COPY apps/devconsole/plugins ./plugins').length === 2 && ignore.includes('!apps/devconsole/plugins') && ignore.includes('**/*.test.ts'));
   check('the image carries the app manifest', instructions.includes('COPY apps/devconsole/app.manifest.json ./apps/devconsole.json') && ignore.includes('!apps/devconsole/app.manifest.json'));
   check('the image carries the page, the desktop\'s layout, the base stylesheet and every asset type of the look', /COPY apps\/devconsole\/index\.html apps\/devconsole\/main\.mjs apps\/devconsole\/page-errors\.mjs apps\/devconsole\/desktop\.css framework\/ui\/axf\.css \.\/web\/$/m.test(docker) && ignore.includes('!apps/devconsole/desktop.css') && LOOK_ASSET_TYPES.every((t) => instructions.includes(`COPY framework/assets/${t} ./assets/${t}`) && ignore.includes(`!framework/assets/${t}`)));
+  check('the image carries the parts of the script and of the layout, and what puts them together', instructions.includes(`COPY apps/devconsole/${PARTS_DIR} ./web/${PARTS_DIR}`) && ignore.includes(`!apps/devconsole/${PARTS_DIR}`) && instructions.includes('COPY apps/devconsole/page-parts.mjs ./page-parts.mjs') && ignore.includes('!apps/devconsole/page-parts.mjs') && /from '\.\.\/page-parts\.mjs'/.test(read('apps/devconsole/server/files.ts')));
 
   /* ------------------------------------------------------------------ what goes wrong on the page is logged on axHub */
   const errRows = new Map<string, unknown>();

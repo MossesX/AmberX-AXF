@@ -69,7 +69,7 @@
     { "id": "app.remove", "label": "Take an app off the list", "effect": "change", "phrases": ["remove app *"], "group": "Apps" },
     { "id": "pipeline.status", "label": "Pipeline status", "effect": "read", "phrases": ["pipeline status", "is the pipeline running"], "group": "Pipeline" },
     { "id": "pipeline.hello", "label": "A pipeline says it is there", "effect": "host", "phrases": ["pipeline hello"], "group": "Pipeline" },
-    { "id": "pipeline.next", "label": "What the pipeline takes next", "effect": "read", "takes": "{ limit?, lane? }", "phrases": ["what does the pipeline take next"], "group": "Pipeline" },
+    { "id": "pipeline.next", "label": "What the pipeline takes next", "effect": "read", "takes": "{ limit?, lane?, queued? }", "phrases": ["what does the pipeline take next"], "group": "Pipeline" },
     { "id": "pipeline.running", "label": "What is in the pipeline", "effect": "read", "takes": "{ lane?: live | test }", "phrases": ["what is in the pipeline"], "group": "Pipeline" },
     { "id": "pipeline.groups", "label": "The step groups of a build", "effect": "read", "takes": "{ id }", "phrases": ["show the step groups of *"], "group": "Pipeline" },
     { "id": "pipeline.slots", "label": "Show the step slots", "effect": "read", "takes": "{ id? }", "phrases": ["show the step slots"], "group": "Pipeline" },

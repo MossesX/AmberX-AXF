@@ -28,6 +28,7 @@ import { createAppRegistry } from '../../../../framework/core/amberx-apps';
 import { readPluginFolders } from '../../server/files';
 import { pluginSource } from '../../server/plugins';
 import { CONTRACT, MODEL_POLICY } from './contract';
+import * as FC from './forecast';
 import * as M from './model';
 import { stepBrief } from './pipeline';
 import { KNOBS } from './rows';
@@ -60,7 +61,55 @@ async function main() {
   check('two steps on one file never share a group, and keep their order', same(M.parallelGroups([st('a', ['x.ts']), st('b', ['y.ts']), st('c', ['x.ts'])]), [['a', 'b'], ['c']]));
   check('a step that lists no files runs alone', same(M.parallelGroups([st('a', ['x.ts']), st('b'), st('c', ['y.ts'])]), [['a'], ['b'], ['c']]));
   check('a listed folder meets every file in it', same(M.parallelGroups([st('a', ['plugins/p/']), st('b', ['plugins/p/index.ts']), st('c', ['plugins/q/index.ts'])]), [['a', 'c'], ['b']]));
+  check('status and notes files are never a clash: three steps that all list them run side by side',
+    same(M.parallelGroups([st('a', ['x.ts', '_claude/memory/STATUS.md', 'tracker.json']), st('b', ['y.ts', '_claude/memory/STATUS.md', '_claude/THREADS.md', 'changes/']), st('c', ['z.ts', '_claude/memory/decisions.md', 'sessions/2026/12/s.json', 'tracker.json'])]), [['a', 'b', 'c']]));
+  check('a folder that holds a notes file does not meet it; a real file in it still does',
+    !M.common(['_claude/'], ['_claude/THREADS.md', '_claude/builds/notes/p-1/s1.md']).size && M.common(['_claude/'], ['_claude/rules/RULES.md']).size === 1);
   check('a step goes after the group of a step it waits for', same(M.parallelGroups([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] })]), [['a'], ['b']]));
+  // a waiting step says in one plain line what it waits for: the step and the file
+  const wl = (steps: M.Rec[]) => Object.fromEntries(M.waitLines(steps));
+  check('a step that waits says the step and the file: both change it', same(wl([st('a', ['x.ts', 'k.ts']), st('b', ['y.ts']), st('c', ['x.ts', 'k.ts', 'z.ts'])]), { c: 'Waits for step 1: both change k.ts and 1 more' })
+    && same(wl([st('a', ['plugins/p/']), st('b', ['plugins/p/index.ts'])]), { b: 'Waits for step 1: both work in plugins/p/' }), wl([st('a', ['x.ts', 'k.ts']), st('b', ['y.ts']), st('c', ['x.ts', 'k.ts', 'z.ts'])]));
+  check('a step that needs another step\'s work says so; one that lists no files says it runs alone, and so does the step behind it',
+    same(wl([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] }), st('c'), st('d', ['z.ts'])]),
+      { b: "Waits for step 1: it needs that step's work", c: 'Waits for step 2: this step lists no files, so it runs alone', d: 'Waits for step 3: that step lists no files, so it runs alone' }), wl([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] }), st('c'), st('d', ['z.ts'])]));
+  check('it names the nearest step that holds it, never one that is done; steps due now, running or done say nothing',
+    same(wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'running' }), st('c', ['x.ts']), st('d', ['q.ts'])]), { c: 'Waits for step 2: both change x.ts' })
+    && same(wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'done' })]), {}) && same(wl([st('a', ['x.ts']), st('b', ['y.ts'])]), {}),
+    wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'running' }), st('c', ['x.ts']), st('d', ['q.ts'])]));
+  // two steps that change the same file anyway: the clash is a line of the build's history, and what a step changed
+  // beyond its forecast is kept for the next split of a similar step (forecast.ts)
+  {
+    const doc = M.normalize({ items: [
+      { id: 'p-one', title: 'One', app: 'devconsole', status: 'building', steps: [{ id: 'a', title: 'Add the export button to the grid', files: ['grid.ts'], filesFrom: 'splitter', status: 'running' }, { id: 'b', title: 'Sort the grid', files: ['sort.ts'], filesFrom: 'splitter', status: 'running' }] },
+      { id: 'p-two', title: 'Two', app: 'devconsole', status: 'queued', steps: [{ id: 'c', title: 'Add an export button to the list grid' }, { id: 'd', title: 'Write the help page' }, { id: 'e', title: 'Add the export button to the grid', files: ['only.ts'], filesFrom: 'plan' }] },
+      { id: 'p-three', title: 'Three', app: 'expenses', status: 'queued', steps: [{ id: 'f', title: 'Add the export button to the grid' }] },
+    ] });
+    const it = M.pipelineReport(doc, { id: 'p-one', note: 'x', clash: { step: 'a', state: 'again', again: 1, kind: 'conflict', files: ['shared.ts'], with: ['b'], kept: 'abc', costS: 720, text: 'Clash: in plain words' } });
+    const h = it.history[it.history.length - 1];
+    check('a clash is a line of the build\'s history: what clashed, which step is kept, which runs again, the cost in time',
+      h.from === 'building' && h.to === 'building' && h.why === 'Clash in shared.ts: step 1 runs again on top of step 2, which finished first and is kept. Cost: 12 min to do again (re-run 1, not a try).', h);
+    check('the clash is kept on the build with its own words', it.build.clashes.length === 1 && it.build.clashes[0].text === 'Clash: in plain words' && it.build.clashes[0].costS === 720 && same(it.build.clashes[0].with, ['b']), it.build.clashes);
+    M.pipelineReport(doc, { id: 'p-one', clash: { step: 'a', state: 'in', again: 1, tookS: 540 } });
+    check('and so is the step that ran again being in, with what the re-run took', it.history[it.history.length - 1].why === 'Clash settled: step 1 ran again and is in. The re-run took 9 min (1 after a clash, not counted as a try).', it.history[it.history.length - 1]);
+    const n = it.history.length;
+    M.pipelineReport(doc, { id: 'p-one', clash: { step: 'nobody', state: 'again' } });
+    M.pipelineReport(doc, { id: 'p-one', clash: { step: 'a', state: 'whatever' } });
+    check('a clash that names no step of the build, or no known state, is not logged', it.history.length === n && it.build.clashes.length === 2);
+    M.pipelineReport(doc, { id: 'p-one', steps: [{ id: 'a', status: 'done', files: ['grid.ts', 'shared.ts'], beyond: ['shared.ts'] }] });
+    check('what a step changed beyond its forecast is kept on the step', same(it.steps[0].beyond, ['shared.ts']));
+    check('nothing is known before anything was kept', same(FC.learned(doc, doc.items[1]!), {}) && FC.misses(doc).length === 0);
+    FC.addMiss(doc, { title: it.steps[0].title, app: it.app, listed: ['grid.ts'], beyond: ['shared.ts'], build: it.id, step: 'a' });
+    const got = FC.learned(doc, doc.items[1]!);
+    check('the next split of a similar step knows better: a step with a like name gets the files that one changed beyond its forecast',
+      same(Object.keys(got), ['c']) && same(got.c!.files, ['shared.ts']) && got.c!.like[0]!.title === 'Add the export button to the grid', got);
+    check('a step that is not alike gets nothing, and a step whose files a person named is a fence, never a forecast', !got.d && !got.e);
+    check('another app\'s steps are not alike, and a build never learns from itself', same(FC.learned(doc, doc.items[2]!), {}) && same(FC.learned(doc, doc.items[0]!), {}));
+    FC.addMiss(doc, { title: it.steps[0].title, app: it.app, listed: ['grid.ts'], beyond: ['shared.ts', 'more.ts'], build: it.id, step: 'a' });
+    check('the same step told again replaces its entry; nothing beyond the forecast keeps nothing',
+      FC.misses(doc).length === 1 && same(FC.misses(doc)[0]!.beyond, ['shared.ts', 'more.ts']) && FC.addMiss(doc, { title: 'x', beyond: [], build: 'p', step: 's' }) === null);
+    check('how alike two step names are', FC.alike('Add the export button to the grid', 'Add an export button to the list grid') >= FC.LIKE_MIN && FC.alike('Write the help page', 'Add the export button') === 0 && FC.alike('', 'x') === 0);
+  }
   let clashes = 0;
   let seed = 7;
   const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
