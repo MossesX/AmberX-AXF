@@ -3227,7 +3227,11 @@ function paintView() {
   const topTab = tabbed.reduce((top, w) => (!top || w.z > top.z ? w : top), null);
   const shownWindows = open.filter((w) => !tabbed.includes(w) || w === topTab);
   const covered = shownWindows.some((w) => w.focused && (w.maximized || w === topTab));
-  $('amberx-windows').replaceChildren(...shownWindows.flatMap((w) => drawWindow(view, commands, w, tabbed)), ...(skinBack && !covered ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []), ...pageOverlays, ...(ctxMenu ? [drawCtx()] : []));
+  // the windows engine's stacking numbers only ever grow (every open and every focus adds one); what is drawn is the
+  // order alone (1, 2, 3…), so a window never climbs over the menus, dialogs and toasts that sit above every window
+  const stack = [...shownWindows].sort((a, b) => a.z - b.z);
+  const stacked = shownWindows.map((w) => ({ ...w, z: stack.indexOf(w) + 1 }));
+  $('amberx-windows').replaceChildren(...stacked.flatMap((w) => drawWindow(view, commands, w, tabbed)), ...(skinBack && !covered ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []), ...pageOverlays, ...(ctxMenu ? [drawCtx()] : []));
   fit(view, commands);
   syncAddress(view);
   schedulePageRefresh(view);

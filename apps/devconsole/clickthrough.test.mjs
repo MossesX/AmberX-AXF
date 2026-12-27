@@ -252,6 +252,9 @@ async function pass(browser, base, token, vp, scheme, seen) {
       // an icon still opens what it stands for, in its own window: each plugin of the app, by its icon
       for (const t of before.desktop.tiles.filter((x) => (before.apps ?? []).some((a) => a.id === x.id && a.kind === 'plugin' && a.app === app.id))) {
         const wasUp = before.workspace.windows.some((w) => w.app === t.id);
+        // the desktop first: a window left up from before must not sit on the icon
+        await page.evaluate(async () => { await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: 'amberx.desktop', args: {} }) }); });
+        await page.reload({ waitUntil: 'networkidle' });
         await press(page.locator(`#amberx-view [data-axf-target="${t.address}"]`).first());
         const own = page.locator(`#amberx-windows [data-axf-window="${t.id}"]`);
         const up = await own.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
@@ -319,7 +322,8 @@ async function pass(browser, base, token, vp, scheme, seen) {
     const about = await settings.locator('[data-axf-settings-section="about"] .fx-label').allInnerTexts().catch(() => []);
     const resetButton = await settings.locator('[data-axf-settings-section="reset"] button[data-axf-command="amberx.settings.reset"]').count().catch(() => 0);
     check(`[${tag}] settings are the default interface: the level toolbar, Appearance (a skin dropdown, light or dark, no theme grid), Notifications, About, Reset`,
-      sections.join() === 'appearance,notifications,about,reset' && levels.join('/') === 'Simple/Basic/Developer/Administrator' && skins > 1 && sides.join('/') === 'Light/Dark' && cards === 0 && about.join('/') === 'Name/Version/Build' && resetButton === 1,
+// (an app's own sections, e.g. its plugins' pages and Users, sit between Appearance and Notifications: the four of the default interface are there, in their order)
+      sections.filter((x) => ['appearance', 'notifications', 'about', 'reset'].includes(x)).join() === 'appearance,notifications,about,reset' && levels.join('/') === 'Simple/Basic/Developer/Administrator' && skins > 1 && sides.join('/') === 'Light/Dark' && cards === 0 && about.join('/') === 'Name/Version/Build' && resetButton === 1,
       `sections: ${sections.join(', ') || 'none'}; levels: ${levels.join('/') || 'none'}; skins in the dropdown: ${skins}; sides: ${sides.join('/') || 'none'}; theme cards: ${cards}; about: ${about.join('/') || 'none'}; reset buttons: ${resetButton}`);
     // by voice (the route Phone Connect uses): the dark side is picked and shows at once, then the settings are reset
     // after the question, so the run leaves the app as it found it
@@ -328,6 +332,8 @@ async function pass(browser, base, token, vp, scheme, seen) {
     const probe = await page.evaluate(async (id) => (await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: 'amberx.settings.reset', args: { app: id } }) })).json(), app.id).catch(() => ({}));
     if (probe.ok && probe.reset === false) {
       const darkSaid = await voice('dark mode');
+      // (said, not pressed: the page is read again, as it is when the phone says it)
+      await page.reload({ waitUntil: 'networkidle' });
       const darkOn = await appearance.locator('[role="radio"][aria-checked="true"]').innerText({ timeout: 10000 }).catch(() => '');
       const askedFirst = await voice('reset settings');
       const resetSaid = await voice('confirm reset settings');
