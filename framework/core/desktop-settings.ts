@@ -7,7 +7,8 @@
  *
  *   the place's top     the Settings place (settings-page@1 `place()`) starts with two things, whatever the order of
  *                       the rest: Appearance in a box of its own (`appearance()`: the skin, and light, dark or follow
- *                       the device, for the whole desktop; nothing of any app or plugin), then a Desktop settings row
+ *                       the device, for the whole desktop; nothing of any app or plugin, and the only place the look
+ *                       is set: no app's or plugin's page on the desktop has an Appearance section), then a Desktop settings row
  *                       like the others (`row()`). A search of the place hides them like any row (`matches`).
  *   the page            the desktop has a settings page like every app, made from a settings list
  *                       (`DESKTOP_SETTINGS_LIST`) and drawn by the framework's settings page: the level toolbar,
@@ -164,7 +165,7 @@ export function appearanceBox(skins: { list: Array<{ id: string; name: string; c
   const picked = force.picked && list.some((s) => s.id === force.id) ? force.id : APPEARANCE_DEFAULT;
   const part = (k: string) => settingsPart('appearance', k);
   const skin: SettingsItem = {
-    key: 'desktop.skin', label: 'Skin', hint: picked === APPEARANCE_DEFAULT ? `Default: ${force.name || 'the skin axHub names'}. The desktop and every app that follows it wear it.` : 'The desktop and every app that follows it wear it.',
+    key: 'desktop.skin', label: 'Skin', hint: picked === APPEARANCE_DEFAULT ? `Default: ${force.name || 'the skin axHub names'}. The desktop and everything on it wear it.` : 'The desktop and everything on it wear it.',
     kind: 'select', level: 'simple', shown: true, value: picked, address: `${address}/setting:skin`, part: part('skin'),
     options: [
       { id: APPEARANCE_DEFAULT, label: force.name && picked === APPEARANCE_DEFAULT ? `Default (${force.name})` : 'Default', hint: 'The skin axHub names', on: picked === APPEARANCE_DEFAULT, command: command(C.skin), args: { skin: APPEARANCE_DEFAULT }, address: `${address}/button:skin-${APPEARANCE_DEFAULT}` },
@@ -179,7 +180,7 @@ export function appearanceBox(skins: { list: Array<{ id: string; name: string; c
   const locked = !skins || !list.length ? 'This desktop has no skins to pick from: it wears the look axHub names.' : undefined;
   return {
     id: 'appearance', label: 'Appearance', address,
-    hint: 'The skin, and light, dark or follow the device, for the whole desktop. A pick shows at once and is kept on axHub.',
+    hint: 'The skin, and light, dark or follow the device, for the whole desktop: every app and plugin on it wears it. A pick shows at once and is kept on axHub.',
     skin: locked ? { ...skin, locked } : skin, side: locked ? { ...side, locked } : side, ...(locked ? { locked } : {}),
   };
 }

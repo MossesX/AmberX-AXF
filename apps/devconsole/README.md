@@ -615,11 +615,19 @@ makes the page. It opens from the window's Settings button, from <Name> → Sett
 
 - **Level toolbar**: Simple / Basic / Developer / Administrator (the framework's settings levels), on by default and
   hideable. A setting shows from its level up; the rest sit in a folded "More settings" container.
-- **Appearance** holds exactly two things:
-  - **Skin**: one compact dropdown listing Default (the skin axHub names) and every skin the host ships
-    (`PRESET_SKINS`, see Skins below). A pick applies at once, in the app's own window only (`/look.css` carries it
-    for `[data-axf-window="<app>"]`).
-  - **Light or dark**: which side of the skin the app wears. Until one is picked it follows the device.
+- **No Appearance on the desktop.** No app's and no plugin's settings show an Appearance section here (Brett, Dec 26
+  2026): the look is set once, in the **Appearance** box at the top of the desktop's Settings (the dock's Settings
+  button, "all settings" or "appearance" by voice; see The desktop), and everything on the desktop wears it. Each user's pick is their own. This host is the desktop, so it
+  makes its app settings with `desktop: true` (`server/main.ts`, and `server/user-desks.ts` for every user's own
+  desktop); an app or plugin added later has none either. CI fails a page on the desktop that shows it
+  (`settings-check`, `settings-page-test`, `app-settings-test`, `devconsole-host`).
+  - An app that was given a look of its own before wears the desktop's look here. What was picked for it is not
+    deleted (its rows `appearance.skin` and `appearance.mode` under `apps/<app>` stay, and Reset settings leaves them
+    as they are): it is what the app wears when it is opened on its own, outside the desktop, where its settings keep
+    their Appearance (Skin: Default and every skin the host ships; Light or dark). The host says at start which apps
+    have one.
+  - A setting an app lists itself that only happens to be about looks (a row height, a chart's colours) is the app's
+    own and stays on its page.
 - **Notifications**: the app's own notification store (notification-store@1,
   `framework/core/engines/notification-store.mjs`). The app's manifest lists its notification types
   (`"notifications": [{ "id": "due", "label": "Due today", "hint": "A task is due.", "default": true }]`) and each is
@@ -634,8 +642,8 @@ makes the page. It opens from the window's Settings button, from <Name> → Sett
 | --- | --- | --- |
 | "notes settings" / "open settings" (the app on top) | `amberx.settings.open` | the window's Settings, <Name> → Settings |
 | "close notes settings" / "close settings" | `amberx.settings.close` | Back |
-| "use the harbor skin" / "use the default skin" | `amberx.settings.skin` | the Skin dropdown |
-| "dark mode" / "light mode" | `amberx.settings.mode` | Light / Dark |
+| "use the harbor skin" / "use the default skin" | `amberx.settings.skin` (the whole desktop: it hands over to `amberx.appearance.skin`) | Settings → Appearance → Skin |
+| "dark mode" / "light mode" | `amberx.settings.mode` (the whole desktop: it hands over to `amberx.appearance.side`) | Settings → Appearance → Light or dark |
 | "turn off due today notifications" / "turn on all notifications" | `amberx.settings.notify` | a notification switch |
 | "reset settings", then "confirm reset settings" | `amberx.settings.reset` | Reset settings (press it twice) |
 | "settings level simple" | `amberx.settings.level` | the level toolbar |
@@ -684,17 +692,18 @@ administrator). Optional: `hint`, `section` (General when it names none), `optio
 
 **The page** is the default settings interface (above) with what the list adds:
 
-- **Whose page.** An app, and a plugin that stands on its own (Rules), have it in their own window: Appearance, then
-  their own sections, then the rest. A plugin of an app (Sandbox) has a page of its own shown in its app's window, with
-  the app's level toolbar: its own sections, Appearance (its app's look, and it says so), Opens in, Reset. An app's
-  page lists its plugins, each with the way to its page.
+- **Whose page.** An app, and a plugin that stands on its own (Rules), have it in their own window: their own
+  sections, then the rest. A plugin of an app (Sandbox) has a page of its own shown in its app's window, with the
+  app's level toolbar: its own sections, Opens in, Reset. An app's page lists its plugins, each with the way to its
+  page. None of them has Appearance on the desktop (above).
 - **Level toolbar.** A setting shows from its level up; the rest sit in "More settings".
 - **Search** filters every section a moment after the last key, through every level. **Changed only** shows the
   settings that differ from their defaults; the page says how many do.
 - **Differs from the default.** A setting that differs says so, with what the default is and its own **Reset**.
   Resetting one can be taken back (Undo); removing a key or a file asks first. **Reset settings** puts all of them
   back, after a question.
-- **Live preview.** A skin, light or dark and a color apply as they are picked; a setting with `preview` says under
+- **Live preview.** A color applies as it is picked (and, in the Appearance box of the Settings place, a skin and
+  light or dark); a setting with `preview` says under
   it what the value typed would do, before it is saved.
 - **Opens in** (a plugin with a screen): its own window, a tab (it fills the desktop, with a tab for each screen
   opened that way) or a dialog (in the middle, over whatever is open, which is dimmed; a press beside it or Escape closes it), and **Show on desktop**,
@@ -728,9 +737,13 @@ Uninstalling removes them with their owner. Which page shows, and what is typed 
 
 **The check.** `npx -y tsx framework/core/settings-check.mjs` (CI: `settings-check`) fails an app or plugin of the new
 console that lists no settings and does not say why, has a setting without a plain name, a default of its kind and a
-level, or draws a settings page of its own (a command of its own named settings, preferences or options, or code that
-draws a settings screen). `--list` shows what each lists. Tests: `framework/core/settings-check.test.mjs`,
-`framework/core/settings-page.test.ts`.
+level, draws a settings page of its own (a command of its own named settings, preferences or options, or code that
+draws a settings screen), or puts Appearance on a page on the desktop: a listed setting in a section called
+Appearance, one that is the skin or light or dark itself, or a host of the desktop (`apps/<app>/server/`) that makes
+app settings without `desktop: true`. `--list` shows what each lists. Tests: `framework/core/settings-check.test.mjs`,
+`framework/core/settings-page.test.ts` (every page on the desktop, read one after the other, shows no Appearance),
+`framework/core/amberx-settings.test.ts`, `framework/core/desktop-settings.test.ts`, `server/host.test.ts` and the
+click-through (`clickthrough.test.mjs`, step 5).
 
 What exists has its page: **Dev Console** (no settings of its own: its screens are plugins), **Sandbox** (Copy from
 branch, History kept) and **Rules** (A new rule starts, Row height, Ask before switching off, Read a spoken rule back,
@@ -946,8 +959,8 @@ this image does not ship, the starter is drawn. A colour theme picked inside the
 ## Skins
 
 Ten preset skins ship with the framework (`framework/assets/skin/`), each a whole look with a light and a dark colour
-theme. They are the preset themes every app offers in its Appearance settings (`PRESET_SKINS`), and the ones the skin
-preview tries on. No two share a colour theme or a style theme.
+theme. They are the skins the Appearance box at the top of the desktop's Settings offers, the ones an app opened on
+its own offers in its Appearance settings (`PRESET_SKINS`), and the ones the skin preview tries on. No two share a colour theme or a style theme.
 
 | Skin | Light / dark | Style | In a line |
 | --- | --- | --- | --- |
@@ -970,9 +983,9 @@ menus, tabs, a dialog, a toolbar and cards. **Device / Light / Dark** shows eith
 Closing it puts back the look in force. Nothing is saved by looking.
 
 **Use <skin>** picks the skin tried on: it becomes the shell-wide skin in axHub's appearance@1 document (one row in
-Postgres, the shell's part of the store, `appearance.json`), so the shell and every app that follows axHub wear it.
-**Back to the default** takes the pick away. An app that should wear a different one picks it in its own settings
-(the Skin dropdown, above).
+Postgres, the shell's part of the store, `appearance.json`), so the desktop and everything on it wear it.
+**Back to the default** takes the pick away. No app wears a different one on the desktop; an app opened on its own
+wears the one picked in its own settings.
 
 What is picked is what is on screen: the skin on the side it is shown in. Picked under **Light** or **Dark** it stays
 on that side after the preview is closed (that side's colour theme is saved inside the pick); under **Device** it

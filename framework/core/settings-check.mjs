@@ -10,6 +10,12 @@
  *   entry       has a setting without a plain name, a default of its kind, or a level
  *   own-page    draws a settings page of its own: a command of its own named settings, preferences or options, or
  *               code that draws a settings screen instead of listing settings
+ *   desktop-look  puts the shared look back on a page on the desktop (Brett, Dec 26 2026: no app or plugin shows an
+ *               Appearance section there; the look is set once, in the box at the top of the desktop's Settings):
+ *               a manifest that lists a setting in a section called Appearance, or one that is the skin or light
+ *               or dark itself; or a host of the desktop (`apps/<app>/server/`) that makes the app settings without
+ *               saying they are the desktop's (`createAppSettings({ … desktop: true … })`). A setting of an app's
+ *               own that only happens to be about looks (a row height, a chart's colours) is not one.
  *
  * The rules of the list are settings-list@1 (`settings-list.ts`, `framework/schemas/settings-list.json`), never a
  * copy. A finding names the rule, what broke it, where, and how to fix it. A check that crashes counts as failed.
@@ -35,8 +41,37 @@ const TEST = /(^|\/)(test\.[^/]+|[^/]+[._-](test|bench|drill)\.[^/]+)$|\.d\.(ts|
 const FIX = Object.freeze({
   'no-list': `List its settings in "${SETTINGS_LIST_KEY}" (key, label, type, default, level), or say in "${NO_SETTINGS_KEY}", in one plain sentence, why it has none. The framework makes the page.`,
   entry: 'Give the setting a plain name (label), a default of its kind and a level (simple, basic, developer or administrator).',
-  'own-page': `Take the settings screen out and list the settings in "${SETTINGS_LIST_KEY}": the framework makes the page, with the level toolbar, search, reset, Appearance and Opens in.`,
+  'own-page': `Take the settings screen out and list the settings in "${SETTINGS_LIST_KEY}": the framework makes the page, with the level toolbar, search, reset and Opens in.`,
+  'desktop-look': 'Take it out: on the desktop the skin and light or dark are set once, in the Appearance box at the top of Settings, and no app or plugin has them. A host of the desktop makes its app settings with `desktop: true`. A setting of the app\'s own that is only about looks (a row height, a chart\'s colours) goes in a section of its own name.',
 });
+
+/** What makes a listed setting the shared look itself: its section, its key, or its plain name. */
+const LOOK_SECTION = /^appearance$/i;
+const LOOK_KEY = /^(appearance\.|skin$|theme$|colou?rScheme$|darkMode$|lightOrDark$)/;
+const LOOK_LABEL = /^(skin|theme|light or dark|dark mode|light mode|colou?r scheme)$/i;
+/** A host of the desktop makes app settings: every call says they are the desktop's. */
+const MAKES_SETTINGS = /createAppSettings\(\{/g;
+const DESKTOP_SETTINGS = /createAppSettings\(\{[^;]*?\bdesktop: true\b/;
+
+/**
+ * What a host's code breaks: app settings made for the desktop without `desktop: true`. `code` is the text of the
+ * host's files by path. Pure.
+ */
+export function hostFindings(where, code = {}) {
+  const out = [];
+  for (const [file, text] of Object.entries(code)) {
+    if (!CODE.test(file) || TEST.test(file)) continue;
+    const src = bare(String(text));
+    for (const m of src.matchAll(MAKES_SETTINGS)) {
+      // the call's own arguments: up to the statement's end
+      const call = src.slice(m.index, src.indexOf(';', m.index) + 1 || undefined);
+      if (DESKTOP_SETTINGS.test(call)) continue;
+      const line = src.slice(0, m.index).split('\n').length;
+      out.push({ rule: RULE, kind: 'desktop-look', where: `${where}${file}:${line}`, what: 'it makes app settings that are not the desktop\'s: every app and plugin page would show Appearance on the desktop', fix: FIX['desktop-look'] });
+    }
+  }
+  return out;
+}
 
 /* ================================================================== what is checked */
 
@@ -51,6 +86,14 @@ export function manifestFindings(where, manifest, code = {}) {
   const out = [];
   const add = (kind, what, at = where) => out.push({ rule: RULE, kind, where: at, what, fix: FIX[kind] });
   for (const p of settingsListProblems(manifest, { strict: true })) add(/^setting "/.test(p) && !/the framework's own/.test(p) ? 'entry' : 'no-list', p);
+  for (const st of Array.isArray(manifest?.[SETTINGS_LIST_KEY]) ? manifest[SETTINGS_LIST_KEY] : []) {
+    if (!st || typeof st !== 'object') continue;
+    const key = typeof st.key === 'string' ? st.key : '';
+    const label = typeof st.label === 'string' ? st.label.trim() : '';
+    const section = typeof st.section === 'string' ? st.section.trim() : '';
+    if (LOOK_SECTION.test(section)) add('desktop-look', `setting "${key}" is in a section called Appearance: no page on the desktop has one`);
+    else if (LOOK_KEY.test(key) || LOOK_LABEL.test(label)) add('desktop-look', `setting "${key}" (${label || 'no name'}) is the shared look itself: the skin and light or dark are the desktop's`);
+  }
   const own = new Set(OWN_PAGE_SIGNS.commands);
   for (const c of Array.isArray(manifest?.commands) ? manifest.commands : []) {
     const id = typeof c?.id === 'string' ? c.id : '';
@@ -75,6 +118,20 @@ function codeOf(dir, rel = '', out = {}) {
     const at = rel ? `${rel}/${e.name}` : e.name;
     if (e.isDirectory()) codeOf(dir, at, out);
     else if (CODE.test(e.name) && !TEST.test(e.name)) out[at] = readFileSync(join(dir, at), 'utf8');
+  }
+  return out;
+}
+
+/** The hosts of the desktop in a checkout (an app's `server/` folder beside its amberx-app@1 manifest): `{ where, code }`. */
+export function repoHosts(root = ROOT) {
+  const out = [];
+  const apps = join(root, 'apps');
+  if (!existsSync(apps)) return out;
+  for (const app of readdirSync(apps).sort()) {
+    const dir = join(apps, app, 'server');
+    const m = existsSync(join(apps, app, 'app.manifest.json')) ? readJson(join(apps, app, 'app.manifest.json')) : null;
+    if (m?.$axf !== APP_FRAME || !existsSync(dir)) continue;
+    out.push({ where: `apps/${app}/server/`, code: codeOf(dir) });
   }
   return out;
 }
@@ -107,8 +164,9 @@ export function repoOwners(root = ROOT) {
 }
 
 /** The whole check over a list of owners. */
-export function check(owners) {
+export function check(owners, hosts = []) {
   const findings = [];
+  for (const h of hosts) findings.push(...hostFindings(h.where, h.code));
   for (const o of owners) {
     if (o.manifest === null || typeof o.manifest !== 'object') { findings.push({ rule: RULE, kind: 'no-list', where: o.where, what: 'the manifest is not JSON, so its settings cannot be read', fix: 'Make the manifest valid JSON.' }); continue; }
     findings.push(...manifestFindings(o.where, o.manifest, o.code));
@@ -118,7 +176,7 @@ export function check(owners) {
 
 /** A result in plain words: the rule, what broke it, where, and how to fix it. */
 export function resultWords(r) {
-  if (r.ok) return `settings-check: ${r.checked} app(s) and plugin(s) of the new console list their settings, or say why they have none.`;
+  if (r.ok) return `settings-check: ${r.checked} app(s) and plugin(s) of the new console list their settings, or say why they have none; none puts Appearance on a page on the desktop.`;
   const lines = [`Rule broken: ${RULE_TITLE}.`];
   for (const f of r.findings) lines.push(`  ${f.where}: ${f.what}\n    Fix: ${f.fix}`);
   lines.push(`${r.findings.length} finding(s) in ${r.checked} app(s) and plugin(s).`);
@@ -138,7 +196,7 @@ function main(argv) {
     }
     return 0;
   }
-  const r = check(owners);
+  const r = check(owners, repoHosts(root));
   console.log(argv.includes('--json') ? JSON.stringify(r, null, 2) : resultWords(r));
   return r.ok ? 0 : 1;
 }

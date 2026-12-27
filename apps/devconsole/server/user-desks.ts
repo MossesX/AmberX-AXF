@@ -83,8 +83,9 @@ export function createUserHost(o: {
       const loader = createPluginLoader({ shell, source: pluginSource(userPluginFolders()) });
       let apps: ReturnType<typeof createAppRegistry> | null = null;
       let pages: SettingsPages | null = null;
+      // (a user's desktop is a desktop too: no app or plugin of theirs has Appearance, their look is their own box's)
       const defaults = createAppSettings({
-        shell, assets: o.assets, info: (id) => apps?.apps().find((a) => a.id === id) ?? null, build: o.build,
+        shell, desktop: true, assets: o.assets, info: (id) => apps?.apps().find((a) => a.id === id) ?? null, build: o.build,
         sections: async (app, shown) => [...(pages ? await pages.sections(app, shown) : []), ...(filesUi ? [await filesUi.section(app, shown)] : [])],
         listed: { changed: async (id) => (pages ? pages.listed.changed(id) : false), reset: async (id) => { await pages?.listed.reset(id); } },
       });

@@ -66,7 +66,7 @@ async function main() {
     const loader = createPluginLoader({ shell, source: async () => [...(await shipped()), ...more], store });
     const apps = createAppRegistry({ shell, catalog: [manifest], loader, store });
     let late: ReturnType<typeof createSettingsPages> | null = null;
-    const defaults = createAppSettings({ shell, store, sections: async (app, shown) => (late ? late.sections(app, shown) : []), listed: { changed: async (id) => (late ? late.listed.changed(id) : false), reset: async (id) => { await late?.listed.reset(id); } } });
+    const defaults = createAppSettings({ shell, store, desktop: true, sections: async (app, shown) => (late ? late.sections(app, shown) : []), listed: { changed: async (id) => (late ? late.listed.changed(id) : false), reset: async (id) => { await late?.listed.reset(id); } } });
     const manifestOf = (folder: string) => all.find((f) => f.folder === folder)?.manifest as any;
     const pages = createSettingsPages({
       shell, settings: defaults, store,

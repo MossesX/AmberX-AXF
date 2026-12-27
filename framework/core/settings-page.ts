@@ -9,8 +9,8 @@
  *   whose page     an app's and a plugin's that stands on its own: the settings screen of its own window, with the
  *                  settings it lists as further sections. A plugin of an app: a page of its own, shown in its app's
  *                  window (it has no window), with the app's level toolbar.
- *   sections       the list's own (`section` on a setting; General when it names none), then on every page
- *                  Appearance, and for a plugin with a screen Opens in: its own window, a tab, a dialog or inside an
+ *   sections       the list's own (`section` on a setting; General when it names none), and for a plugin with a
+ *                  screen Opens in: its own window, a tab, a dialog or inside an
  *                  app (what the plugin can do), and Show on desktop: its icon on the desktop, on or off (a plugin of an
  *                  app has it when it has a screen of its own; the icon opens it in its own window). An app's page also lists its
  *                  plugins, each with the way to its page.
@@ -19,6 +19,12 @@
  *   search         what is typed filters every section of the page, through every level
  *   differs        each setting says whether it differs from its default and has its own Reset; the page counts
  *                  them and can show only those. Reset settings (the app's) puts all of them back, after a question.
+ *   no Appearance  on the desktop no page has it: not an app's, not a plugin's on its own, not a plugin's of an app
+ *                  (Brett, Dec 26 2026). The look is set once, in the box at the top of the place, and everything
+ *                  on the desktop wears it. The pages are the desktop's, so they are made on app settings that
+ *                  are the desktop's (`desktop: true`, `amberx-settings.ts`). On ones that are not (an app opened
+ *                  on its own, outside the desktop) a page keeps its Appearance. A setting an owner lists that only happens to be about looks (a row height, a
+ *                  chart's colours) is its own and stays on its page.
  *   the place      one Settings place lists every app and plugin with the way to its page (`place()`). At its top,
  *                  whatever the order of the rest: Appearance in a box of its own, then the desktop's own settings
  *                  page (desktop-settings@1, `desktop-settings.ts`); a search of the place filters all of it
@@ -561,7 +567,8 @@ export function createSettingsPages(o: {
     const shown = levelShown(host);
     const list = listOf(ow);
     const listed = await listedSections(ow, shown);
-    // it wears its app's look: the app's two Appearance settings are here, and a change changes the app
+    // on the desktop it has no Appearance: its app has none there. Where its app is opened on its own it wears its
+    // app's look: the app's two Appearance settings are here, and a change changes the app
     const look = host.sections.find((s) => s.id === SETTINGS_SECTIONS.appearance.id);
     const appearance: SettingsSection[] = look ? [{
       ...look,

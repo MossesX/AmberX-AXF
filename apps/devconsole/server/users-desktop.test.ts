@@ -151,10 +151,16 @@ async function main() {
   await run(KIM, 'amberx.tile.show', { app: 'notes' });
 
   // settings and the look: each user's own
-  check('a user sets an app of theirs to dark', (await run(SAM, 'amberx.settings.mode', { app: 'todo', mode: 'dark' })).status === 200);
+  // (on the desktop the look is the desktop's: "dark mode" with an app on top makes that user's whole desktop dark,
+  // and no app of anybody's has a look, or an Appearance section, of its own)
+  const darkened = await run(SAM, 'amberx.settings.mode', { app: 'todo', mode: 'dark' });
+  check('a user says dark mode with an app of theirs on top: their whole desktop goes dark', darkened.status === 200 && darkened.data.ok === true && darkened.data.desktop === true, JSON.stringify(darkened.data).slice(0, 200));
   await run(KIM, 'amberx.app.install', { app: 'todo' });
-  const modeOf = async (who: [string, 'admin' | 'user']) => { await run(who, 'amberx.settings.open', { app: 'todo' }); await run(who, 'amberx.open', { app: 'todo' }); return (await view(who)).appSettings?.todo?.mode ?? null; };
-  check('that setting is theirs alone', (await modeOf(SAM)) === 'dark' && (await modeOf(KIM)) === null && (await modeOf(BRETT)) === null);
+  const pageOf = async (who: [string, 'admin' | 'user']) => { await run(who, 'amberx.settings.open', { app: 'todo' }); await run(who, 'amberx.open', { app: 'todo' }); const v = await view(who); return { side: v.skins?.inForce?.mode ?? null, app: v.appSettings?.todo, looks: JSON.stringify(v.appLooks ?? {}) }; };
+  const [samPage, kimPage, brettPage] = [await pageOf(SAM), await pageOf(KIM), await pageOf(BRETT)];
+  check('that side is theirs alone', samPage.side === 'dark' && kimPage.side !== 'dark' && brettPage.side !== 'dark', `${samPage.side} ${kimPage.side} ${brettPage.side}`);
+  check('no app on anybody\'s desktop has a look or an Appearance section of its own', !!samPage.app && !!kimPage.app && [samPage, kimPage, brettPage].every((x) => x.looks === '{}' && (!x.app || (x.app.mode === null && x.app.skin === null && !(x.app.sections as Array<{ id: string; settings: Array<{ key: string }> }>).some((sec) => sec.id === 'appearance' || sec.settings.some((i) => i.key.startsWith('appearance.')))))));
+  await run(SAM, 'amberx.appearance.side', { side: 'system' });
   const skin = files.assets ? ['marine', 'graphite', 'meadow', 'ember'].find((id) => files.assets!('skin', id)) : undefined;
   if (skin) {
     const used = await run(SAM, 'amberx.skins.use', { skin, scheme: 'dark' });

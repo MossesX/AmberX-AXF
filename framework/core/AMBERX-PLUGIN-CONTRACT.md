@@ -144,8 +144,9 @@ A plugin that has no settings of its own says why in `noSettings`. CI fails a pl
 (`node framework/core/settings-check.mjs`).
 
 A plugin ships no settings screen and stores no setting. The framework makes its settings page from the list
-(settings-page@1, `settings-page.ts`): the level toolbar, its sections, search, reset, Appearance and, for a plugin
-with a screen, Opens in. The shell keeps the values on axHub and makes three commands for every plugin that has
+(settings-page@1, `settings-page.ts`): the level toolbar, its sections, search, reset and, for a plugin with a
+screen, Opens in. On the desktop a plugin's page has no Appearance: the look is set once, in the box at the top of
+the desktop's Settings, and a plugin never lists the skin or light or dark as a setting of its own. The shell keeps the values on axHub and makes three commands for every plugin that has
 settings, so each one works by voice too:
 
 | Command | What it does |

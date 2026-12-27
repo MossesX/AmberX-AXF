@@ -15,9 +15,11 @@
  *     font of its own, or has a button that is not one of the shell's commands (reachable by voice)
  *   - an app is anything more than a manifest: installing the one this host ships does not give it its icon, window,
  *     nav, app menu and voice commands, or uninstalling it (asked twice) leaves any of them behind
- *   - an app has no settings screen of its own (Appearance first: the preset themes and Override axHub), a press on it
- *     is not a command that also runs by voice, a setting is saved anywhere but the app's rows on axHub, or an app that
- *     overrides axHub is not drawn with its own theme in its own window only
+ *   - an app has no settings screen of its own, a press on it is not a command that also runs by voice, or a
+ *     setting is saved anywhere but the app's rows on axHub
+ *   - on the desktop an app's settings show Appearance, an app that was given a look of its own is drawn with it (it
+ *     wears the desktop's look there), what was picked for it is deleted, or "dark mode" and "use the * skin" by
+ *     voice are anything but the whole desktop's; or the same app, opened on its own, loses its look or its Appearance
  *   - edit mode cannot be flipped on from the page, a piece of an open app's screen cannot be picked and changed by a
  *     press and by voice, the change is not in the very next answer, or it is saved as anything but an asset change in
  *     the app's row on axHub
@@ -41,6 +43,7 @@ import { validateAsset } from '../../../framework/core/validate';
 import { HUB_DEFAULT_THEME, LOOK_ASSET_TYPES, LOOK_DOC, LOOK_FRAME, STARTER_SKIN, lookCss, previewLook, shellLook } from '../../../framework/core/amberx-look';
 import { SKIN_COMMANDS, SKIN_PREVIEW_FRAME, createSkinPreview } from '../../../framework/core/amberx-skins';
 import { APP_SETTINGS_DOC, APP_SETTINGS_FRAME, APP_SETTING_KEYS, PRESET_SKINS, appSettingsOwner, createAppSettings } from '../../../framework/core/amberx-settings';
+import { createSettingsPages, type SettingsOwner } from '../../../framework/core/settings-page';
 import { DOCK_DOC, WORKSPACE_FRAME } from '../../../framework/core/amberx-desktop';
 import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
@@ -393,66 +396,97 @@ async function main() {
   // wired the way the process wires it: what an app's manifest says, and the build of this host
   const SET_SHA = '89abcdef0123456789abcdef0123456789abcdef';
   let setRegistry: ReturnType<typeof createAppRegistry> | null = null;
-  const setSettings = createAppSettings({ shell: setShell, assets: files.assets, info: (id) => setRegistry?.apps().find((a) => a.id === id) ?? null, build: () => SET_SHA });
+  // this host is the desktop: its app settings are made for the desktop, with the settings pages and the skin preview on top
+  const setDefaults = createAppSettings({ shell: setShell, desktop: true, assets: files.assets, info: (id) => setRegistry?.apps().find((a) => a.id === id) ?? null, build: () => SET_SHA });
   const setApps = createAppRegistry({ shell: setShell, catalog: files.apps });
   setRegistry = setApps;
+  let setSkins: ReturnType<typeof createSkinPreview> | null = null;
+  const setSettings = createSettingsPages({
+    shell: setShell, settings: setDefaults, skins: () => setSkins,
+    owners: (): SettingsOwner[] => [...setApps.apps().map((a): SettingsOwner => ({ id: a.id, label: a.name, kind: 'app', manifest: a })), { id: 'notes', label: 'Notes', kind: 'app', manifest: { noSettings: 'Notes has nothing to choose.' } }],
+  });
+  setSkins = createSkinPreview({ shell: setShell, assets: files.assets });
   await setApps.restore();
   setShell.install({ id: 'notes', label: 'Notes', kind: 'app' } as never);
-  const setHost = createHost({ shell: setShell, apps: setApps, settings: setSettings, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  const setHost = createHost({ shell: setShell, apps: setApps, settings: setSettings, skins: setSkins, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
   const setView = async () => JSON.parse((await setHost.handle({ method: 'GET', url: '/api/shell', headers: session(), body: '' } as HostRequest)).body);
   const setCss = async () => (await setHost.handle({ method: 'GET', url: '/look.css?turn=1', headers: session(), body: '' } as HostRequest)).body;
   const setPost = async (url: string, body: unknown) => JSON.parse((await setHost.handle({ method: 'POST', url, headers: { ...session(), origin: `https://${HOST_DOMAIN}` }, body: JSON.stringify(body) } as HostRequest)).body);
   const settingRows = () => [...rows.keys()].filter((k) => k.startsWith('apps/')).sort();
+  type SetSection = { id: string; label: string; note?: string; settings: Array<{ key: string; kind: string; value: string; flip?: unknown; action?: unknown; options?: unknown[] }> };
+  const sectionOf = (screen: { sections: SetSection[] }, id: string) => screen.sections.find((x) => x.id === id)!;
+  /** No shared look on a settings page: no Appearance section, no Skin or Light or dark setting anywhere on it. */
+  const noLook = (screen: { sections: SetSection[]; skin: unknown; mode: unknown }) => !screen.sections.some((x) => x.id === 'appearance' || x.label === 'Appearance' || x.settings.some((i) => i.key.startsWith('appearance.'))) && screen.skin === null && screen.mode === null;
   let sv = await setView();
   check('with no window open no settings screen is sent, and no app has a look of its own', JSON.stringify(sv.appSettings) === '{}' && JSON.stringify(sv.appLooks) === '{}' && typeof sv.lookKey === 'string');
   const css1 = await setCss();
-  check('/look.css is the look in force alone while every app follows axHub', css1 === lookCss(shellLook(files.assets, null)) && !css1.includes('data-axf-window'));
+  check('/look.css is the look in force alone: everything on the desktop wears it', css1 === lookCss(shellLook(files.assets, null)) && !css1.includes('data-axf-window'));
   const setOpened = await setPost('/api/shell/voice', { text: 'dev console settings' });
   sv = await setView();
   const devScreen = sv.appSettings[shipped.id];
   check('by voice: "dev console settings" opens the app\'s own settings screen in its window', setOpened.ok === true && setOpened.command === 'amberx.settings.open' && devScreen?.$axf === APP_SETTINGS_FRAME && devScreen.open === true && sv.workspace.focused === shipped.id, JSON.stringify(setOpened));
-  check('it is the default settings interface: Appearance (a skin dropdown of Default and the ten skins, then light or dark), Notifications, About, Reset', devScreen.sections.map((s: { id: string }) => s.id).join() === 'appearance,notifications,about,reset' && devScreen.sections[0].settings.map((s: { key: string; kind: string }) => `${s.key}:${s.kind}`).join() === `${APP_SETTING_KEYS.skin}:select,${APP_SETTING_KEYS.mode}:segmented` && devScreen.sections[0].settings[0].options.map((x: { id: string }) => x.id).join() === ['default', ...PRESET_SKINS].join() && PRESET_SKINS.length === 10 && !PRESET_SKINS.includes(STARTER_SKIN));
-  check('About says what is running: the name, the version of its manifest and the build of this host', devScreen.sections[2].settings.map((s: { value: string }) => s.value).join() === `${shipped.name},${shipped.version},${SET_SHA.slice(0, 7)}` && devScreen.sections[1].note === `${shipped.name} sends no notifications.`, JSON.stringify(devScreen.sections[2].settings.map((s: { value: string }) => s.value)));
+  check('on the desktop it is the default settings interface without Appearance: Notifications, About, Reset', devScreen.sections.map((s: { id: string }) => s.id).filter((x: string) => ['appearance', 'notifications', 'about', 'reset'].includes(x)).join() === 'notifications,about,reset' && noLook(devScreen), devScreen.sections.map((s: { id: string }) => s.id).join());
+  check('About says what is running: the name, the version of its manifest and the build of this host', sectionOf(devScreen, 'about').settings.map((s) => s.value).join() === `${shipped.name},${shipped.version},${SET_SHA.slice(0, 7)}` && sectionOf(devScreen, 'notifications').note === `${shipped.name} sends no notifications.`, JSON.stringify(sectionOf(devScreen, 'about').settings.map((s) => s.value)));
   check('it has the level toolbar', devScreen.levelBar === true && devScreen.levels.map((l: { label: string }) => l.label).join() === 'Simple,Basic,Developer,Administrator');
   const setCommands = new Map<string, { phrases: string[]; address: string }>(sv.commands.map((c: { id: string }) => [c.id, c]));
-  const setPresses = [devScreen.close, ...devScreen.levels, ...devScreen.sections.flatMap((s: { settings: Array<{ flip?: unknown; action?: unknown; options?: unknown[] }> }) => s.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.action ? [i.action] : []), ...(i.options ?? [])]))] as Array<{ command: string; address: string }>;
-  check('everything pressed on the settings screen is one of the shell\'s commands, with words to say', setPresses.length >= 9 && setPresses.every((a) => (setCommands.get(a.command)?.phrases.length ?? 0) > 0 && a.address.startsWith(`${devScreen.address}/`)));
+  const setPresses = [devScreen.close, ...devScreen.levels, ...devScreen.sections.flatMap((s: SetSection) => s.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.action ? [i.action] : []), ...(i.options ?? [])]))] as Array<{ command: string; address: string }>;
+  check('everything pressed on the settings screen is one of the shell\'s commands, with words to say', setPresses.length >= 6 && setPresses.every((a) => (setCommands.get(a.command)?.phrases.length ?? 0) > 0 && a.address.startsWith(`${devScreen.address}/`)));
   check('the app\'s own menu has its Settings entry', sv.appViews[shipped.id].menu.menus[0].items.some((i: { id: string; command: string; args: { app: string } }) => i.id === 'settings' && i.command === 'amberx.settings.open' && i.args.app === shipped.id));
   check('nothing was saved by looking', settingRows().length === 0);
-  const tapped2 = await setPost('/api/shell/run', devScreen.sections[0].settings[0].options[1]);
+  // the look is set once, in the Appearance box at the top of the desktop's Settings
+  await setPost('/api/shell/run', { command: 'amberx.settings.all', args: {} });
   sv = await setView();
-  check('a pick in the skin dropdown is saved under the app\'s own owner on axHub, and nowhere else', tapped2.ok === true && settingRows().join() === `${appSettingsOwner(shipped.id)}/${APP_SETTINGS_DOC}` && JSON.stringify(rows.get(settingRows()[0])) === JSON.stringify({ [APP_SETTING_KEYS.skin]: PRESET_SKINS[0] }), settingRows().join());
-  check('the app wears its skin at once, and the page is told the look changed', sv.appLooks[shipped.id].skin.id === PRESET_SKINS[0] && sv.appLooks[shipped.id].source === 'app' && sv.appLooks[shipped.id].mode === 'system' && sv.appSettings[shipped.id].skin === PRESET_SKINS[0] && sv.lookKey.includes(`${shipped.id}=${PRESET_SKINS[0]}`) && !sv.appLooks.notes);
+  check('Appearance is at the top of the desktop\'s Settings, by itself', sv.settingsPlace.screen.appearance.id === 'appearance' && sv.settingsPlace.screen.appearance.skin.options.map((x: { id: string }) => x.id).join() === ['default', ...PRESET_SKINS].join() && PRESET_SKINS.length === 10 && !PRESET_SKINS.includes(STARTER_SKIN) && sv.settingsPlace.screen.appearance.side.options.length === 3);
+  await setPost('/api/shell/run', { command: 'amberx.desktop', args: {} });
+  // an app that was given a look of its own before: it wears the desktop's look here, and what was picked is kept
+  const ownRow = `${appSettingsOwner(shipped.id)}/${APP_SETTINGS_DOC}`;
+  const given = { [APP_SETTING_KEYS.skin]: PRESET_SKINS[1], [APP_SETTING_KEYS.mode]: 'dark' };
+  rows.set(ownRow, { ...given });
+  await setPost('/api/shell/voice', { text: 'dev console settings' });
+  sv = await setView();
+  const cssOwn = await setCss();
+  check('an app given a look of its own wears the desktop\'s look on the desktop: no window has a stylesheet or a skin of its own', JSON.stringify(sv.appLooks) === '{}' && !cssOwn.includes('data-axf-window') && cssOwn === css1 && !sv.lookKey.includes(`${shipped.id}=`) && noLook(sv.appSettings[shipped.id]));
+  check('what was picked for it is not deleted', JSON.stringify(rows.get(ownRow)) === JSON.stringify(given) && JSON.stringify(await setDefaults.ownLooks()) === JSON.stringify({ [shipped.id]: { skin: PRESET_SKINS[1], mode: 'dark' } }));
   const keyBefore = sv.lookKey;
   const darkSaid = await setPost('/api/shell/voice', { text: 'dark mode' });
   sv = await setView();
   const darkCss = await setCss();
-  const darkAt = darkCss.indexOf(`[data-axf-window="${shipped.id}"]`);
-  const ownDark = asset('color-theme', asset('skin', PRESET_SKINS[0]).data.colorThemes.dark).data.tokens.bg;
-  check('by voice: "dark mode" pins the app\'s window to the dark side of its skin, whatever the device is on', darkSaid.ok === true && darkSaid.command === 'amberx.settings.mode' && sv.appLooks[shipped.id].mode === 'dark' && sv.lookKey !== keyBefore && darkAt > 0 && darkCss.slice(darkAt).includes(`--fx-bg: ${ownDark};`) && !darkCss.slice(darkAt).includes('prefers-color-scheme'), JSON.stringify(darkSaid).slice(0, 200));
-  await setPost('/api/shell/run', { command: 'amberx.settings.skin', args: { app: shipped.id, skin: 'default' } });
+  check('by voice: "dark mode" with an app on top makes the whole desktop dark, whatever the device is on', darkSaid.ok === true && darkSaid.command === 'amberx.settings.mode' && darkSaid.desktop === true && sv.look.mode === 'dark' && sv.lookKey !== keyBefore && JSON.stringify(sv.appLooks) === '{}' && !darkCss.includes('data-axf-window') && !darkCss.includes('prefers-color-scheme'), JSON.stringify(darkSaid).slice(0, 200));
+  const deskSkinSaid = await setPost('/api/shell/voice', { text: `use the ${asset('skin', PRESET_SKINS[0]).name} skin` });
   sv = await setView();
-  check('with light or dark picked and no skin, the app wears the skin axHub names on that side', sv.appSettings[shipped.id].skin === null && sv.appLooks[shipped.id].skin.id === sv.look.skin.id && sv.appLooks[shipped.id].mode === 'dark');
-  await setPost('/api/shell/run', { command: 'amberx.settings.skin', args: { app: shipped.id, skin: PRESET_SKINS[0] } });
-  await setPost('/api/shell/run', { command: 'amberx.settings.mode', args: { app: shipped.id, mode: 'light' } });
-  // axHub names another skin: everything follows it but the window of the app that overrides
+  const deskSkinCss = await setCss();
+  const deskDark = asset('color-theme', asset('skin', PRESET_SKINS[0]).data.colorThemes.dark).data.tokens.bg;
+  check('by voice: "use the <skin> skin" puts the whole desktop in it, on the side it was on', deskSkinSaid.ok === true && deskSkinSaid.command === 'amberx.settings.skin' && sv.look.skin.id === PRESET_SKINS[0] && sv.look.mode === 'dark' && deskSkinCss.includes(`--fx-bg: ${deskDark};`) && !deskSkinCss.includes('data-axf-window') && JSON.stringify(sv.appLooks) === '{}', JSON.stringify(deskSkinSaid).slice(0, 200));
+  check('the pick is the desktop\'s, kept in the shell\'s own part of the store; the app\'s own is as it was', (rows.get(`${SHELL_STORE_OWNER}/${LOOK_DOC}`) as { skin?: { id?: string } })?.skin?.id === PRESET_SKINS[0] && JSON.stringify(rows.get(ownRow)) === JSON.stringify(given) && settingRows().join() === ownRow);
+  // axHub names another skin: everything follows it, the window of the app that was given a look too
   rows.set(`${SHELL_STORE_OWNER}/${LOOK_DOC}`, { $axf: 'appearance@1', defaultSkin: { id: 'clinic' } });
   const css2 = await setCss();
-  const scopeAt = css2.indexOf(`[data-axf-window="${shipped.id}"]`);
   const clinicBg = asset('color-theme', asset('skin', 'clinic').data.colorThemes.light).data.tokens.bg;
-  const ownBg = asset('color-theme', asset('skin', PRESET_SKINS[0]).data.colorThemes.light).data.tokens.bg;
-  check('axHub\'s skin is drawn everywhere, and the app\'s own skin in its own window only', scopeAt > 0 && css2.slice(0, scopeAt).includes(`--fx-bg: ${clinicBg};`) && css2.slice(scopeAt).includes(`--fx-bg: ${ownBg};`) && !css2.slice(scopeAt).includes(':root') && !css2.includes('[data-axf-window="notes"]') && (await setView()).look.skin.id === 'clinic');
+  check('axHub\'s skin is drawn everywhere, in every window', css2.includes(`--fx-bg: ${clinicBg};`) && !css2.includes('data-axf-window') && (await setView()).look.skin.id === 'clinic');
+  const nothing = await setPost('/api/shell/voice', { text: 'confirm reset settings' });
+  check('with only its kept look saved the app has nothing to reset', nothing.ok === true && nothing.reset === false && JSON.stringify(rows.get(ownRow)) === JSON.stringify(given));
+  await setPost('/api/shell/run', { command: 'amberx.settings.level', args: { app: shipped.id, level: 'developer' } });
   const resetAsked = await setPost('/api/shell/voice', { text: 'reset settings' });
-  check('by voice: "reset settings" asks first and changes nothing', resetAsked.ok === true && resetAsked.needsConfirm === true && settingRows().length === 1);
+  check('by voice: "reset settings" asks first and changes nothing, and does not speak of a skin', resetAsked.ok === true && resetAsked.needsConfirm === true && !/skin|light or dark/i.test(resetAsked.message) && settingRows().length === 1 && (rows.get(ownRow) as Record<string, unknown>).level === 'developer');
   const followed = await setPost('/api/shell/voice', { text: 'confirm reset settings' });
-  check('"confirm reset settings" puts it back: the rows are gone and the window wears what axHub names again', followed.ok === true && followed.command === 'amberx.settings.reset' && followed.reset === true && settingRows().length === 0 && !(await setCss()).includes('data-axf-window') && JSON.stringify((await setView()).appLooks) === '{}');
-  await setPost('/api/shell/run', { command: 'amberx.settings.skin', args: { app: shipped.id, skin: PRESET_SKINS[0] } });
+  check('"confirm reset settings" puts its settings back and leaves the look it was given as it is', followed.ok === true && followed.command === 'amberx.settings.reset' && followed.reset === true && JSON.stringify(rows.get(ownRow)) === JSON.stringify(given) && !(await setCss()).includes('data-axf-window') && JSON.stringify((await setView()).appLooks) === '{}', JSON.stringify(rows.get(ownRow)));
+  // the same rows read by an app opened on its own, outside the desktop: it wears what it was given, and its settings keep Appearance
+  {
+    const alone = createAmberxShell({ db: rowDb as never });
+    alone.install({ id: shipped.id, label: shipped.name, kind: 'app' } as never);
+    const own = createAppSettings({ shell: alone, assets: files.assets });
+    const screen = await own.screen(shipped.id);
+    check('opened on its own the app wears the look it was given, and its settings keep Appearance', screen?.sections[0]?.id === 'appearance' && screen.skin === PRESET_SKINS[1] && screen.mode === 'dark' && JSON.stringify(await own.looks()) === JSON.stringify({ [shipped.id]: { skin: PRESET_SKINS[1], mode: 'dark' } }));
+    own.dispose(); alone.dispose();
+  }
   const setGone = await setPost('/api/shell/run', { command: `${shipped.id}.uninstall`, args: { confirm: true } });
   await setSettings.idle();
   sv = await setView();
   check('uninstalling the app removes its settings rows and its look', setGone.ok === true && settingRows().length === 0 && (await setSettings.leftovers(shipped.id)).clean && JSON.stringify(sv.appLooks) === '{}' && !sv.appSettings[shipped.id]);
   check('the page draws the settings screen with the framework\'s controls', ['view.appSettings', 'view.appLooks', 'fx-switch__input', 'fx-input fx-field__input', 'fx-seg__opt', 'screen.levelBar', 'item.locked', 'section.note', 'pressItem(a)', "role: 'toolbar'"].every((w) => js.includes(w)) && /id="amberx-look"/.test(html));
-  check('the process gives every app its settings before the apps are installed', mainText.includes('createAppSettings({ shell, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha') && mainText.indexOf('createAppSettings(') < mainText.indexOf('createAppRegistry(') && mainText.includes('createHost({ shell, apps, settings,'));
+  check('the process gives every app its settings before the apps are installed, as the desktop\'s: no Appearance on any page', mainText.includes('createAppSettings({ shell, desktop: true, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha') && mainText.indexOf('createAppSettings(') < mainText.indexOf('createAppRegistry(') && mainText.includes('createHost({ shell, apps, settings,'));
+  check('every user\'s own desktop is made the same way', /createAppSettings\(\{\s*shell, desktop: true,/.test(read('apps/devconsole/server/user-desks.ts')));
+  check('no host of this console makes app settings that are not the desktop\'s', ['apps/devconsole/server/main.ts', 'apps/devconsole/server/user-desks.ts'].every((f) => { const t = read(f); const made = t.split('createAppSettings({').length - 1; return made >= 1 && made === t.split(/createAppSettings\(\{\s*shell, desktop: true,/).length - 1; }));
   check('a host with no app settings answers as before', view.data.appSettings === undefined && view.data.appLooks === undefined && view.data.lookKey === undefined);
 
   /* ------------------------------------------------------------------ edit mode: tap a piece, change it there */
@@ -575,7 +609,7 @@ async function main() {
   check('the page draws Use beside Back to desktop, where it stays on screen on a phone', js.includes('screen.pick') && js.includes("'data-axf-toolbar': 'skin-preview-back'"));
   check('the page draws the preview with the framework\'s controls: buttons, fields, a table, collapsible cards, a menu, tabs, a dialog, a toolbar and cards', ['drawSkins', 'view.skins?.toggle', 'data-axf-skin-preview', 'fx-btn--primary', 'fx-btn--danger', 'fx-field__input', 'fx-table', 'data-fx-collapsible', 'fx-menu__item', 'fx-tabs', 'fx-dialog__head', 'fx-backdrop', "role: 'toolbar', 'aria-label': 'Sample toolbar'", 'fx-card__actions', 'fx-note', 'fx-switch__input', 'fx-check'].every((x) => js.includes(x)));
   check('the process gives the host the skin preview', mainText.includes('createSkinPreview({ shell, assets: files.assets, landed: () => files.landed })') && mainText.includes('skins.adopt()') && mainText.includes('createHost({ shell, apps, settings, edit, land, skins,'));
-  check('a host with no skin preview answers as before', sv.skins === undefined);
+  check('a host with no skin preview answers as before', view.data.skins === undefined);
 
   const docker = read('apps/devconsole/Dockerfile');
   const instructions = docker.split('\n').filter((l) => l.trim() && !l.trim().startsWith('#'));

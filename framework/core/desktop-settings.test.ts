@@ -97,7 +97,7 @@ function desktopOf() {
     list: async (o = {}) => ({ items: [...data.keys()].filter((k) => k.startsWith(`${owner}|${o.prefix ?? ''}`)).map((k) => ({ path: k.slice(owner.length + 1) })), next: '' }),
   });
   const shell = createAmberxShell({ store });
-  const appSettings = createAppSettings({ shell, store, assets });
+  const appSettings = createAppSettings({ shell, store, assets, desktop: true });
   const owners: SettingsOwner[] = [];
   let skins: ReturnType<typeof createSkinPreview> | null = null;
   const pages = createSettingsPages({ shell, settings: appSettings, owners: () => owners, store, skins: () => skins });
@@ -220,6 +220,23 @@ check('Default keeps the side that was worn', r.ok && look.skin.value === 'defau
 r = await run('amberx.appearance.side', { side: 'system' });
 look = (await A.pages.place()).screen!.appearance!;
 check('Follow the device with Default takes the pick away altogether', r.ok && look.side.value === 'system' && look.skin.value === 'default' && !(A.data.get(`${SHELL_STORE_OWNER}|${LOOK_DOC}`) as any)?.skin);
+
+// "dark mode" and "use the harbor skin" by voice mean the whole desktop, with an app open on top too: no app is given a look
+await run('amberx.open', { app: A.owners[0]!.id });
+const topApp = A.owners[0]!.id;
+r = await A.shell.voice('dark mode');
+look = (await A.pages.place()).screen!.appearance!;
+check('"dark mode" by voice, an app on top: the whole desktop goes dark, the app is given nothing', r.ok && (r as any).command === 'amberx.settings.mode' && (r as any).desktop === true && look.side.value === 'dark' && !A.data.has(`apps/${topApp}|settings.json`), JSON.stringify(r).slice(0, 200));
+r = await A.shell.voice('use the harbor skin');
+look = (await A.pages.place()).screen!.appearance!;
+check('"use the harbor skin" by voice: the whole desktop wears it, its side kept', r.ok && (r as any).command === 'amberx.settings.skin' && look.skin.value === 'harbor' && look.side.value === 'dark' && (A.data.get(`${SHELL_STORE_OWNER}|${LOOK_DOC}`) as any)?.skin?.id === 'harbor' && !A.data.has(`apps/${topApp}|settings.json`), JSON.stringify(r).slice(0, 200));
+check('no app on this desktop wears a look of its own, and no page of one has Appearance', same(await A.pages.looks(), {}) && (await A.pages.screen(topApp))!.sections.every((x) => x.id !== 'appearance' && x.settings.every((i) => !i.key.startsWith('appearance.'))));
+r = await A.shell.voice('use the default skin');
+await A.shell.voice('light mode');
+await run('amberx.appearance.side', { side: 'system' });
+look = (await A.pages.place()).screen!.appearance!;
+check('"use the default skin" and back to follow the device: the pick is gone again', r.ok && look.skin.value === 'default' && look.side.value === 'system' && !(A.data.get(`${SHELL_STORE_OWNER}|${LOOK_DOC}`) as any)?.skin, look.skin.value + look.side.value);
+await run('amberx.window.close', { app: topApp });
 
 /* ------------------------------------------------------------------ the desktop's menu, live */
 

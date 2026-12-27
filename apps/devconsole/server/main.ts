@@ -184,9 +184,11 @@ async function main() {
   // (amberx-plugin@1): the loader checks each one's contract and loads it when its app is installed; one that is not
   // there or is refused is reported as not available and the app installs without it.
   const loader = createPluginLoader({ shell, source: pluginSource(files.plugins) });
-  // Every app gets the default settings interface (amberx-app-settings@1): Appearance (a skin dropdown, light or
-  // dark), Files when the file store is here, Notifications from the app's own notification store, About and Reset,
-  // saved in Postgres. What an app has (its notification types, version and build) is read from its manifest every
+  // Every app gets the default settings interface (amberx-app-settings@1): Files when the file store is here,
+  // Notifications from the app's own notification store, About and Reset, saved in Postgres. This host is the
+  // desktop (`desktop: true`), so no app's or plugin's page has Appearance: the look is set once, in the Appearance
+  // box at the top of the desktop's Settings, and everything on the desktop wears it. A look an app was given for
+  // itself before is kept on axHub for when it is opened on its own, and not worn here. What an app has (its notification types, version and build) is read from its manifest every
   // time, so a type added later is there. Made before the apps are installed, so each app's menu has its Settings entry.
   let registry: ReturnType<typeof createAppRegistry> | null = null;
   // Every app and every plugin has a full settings page, made from the settings its manifest lists (settings-list@1,
@@ -198,7 +200,7 @@ async function main() {
   const usersPolicy = people.policy;
   usersIn = async () => (await usersPolicy.get()).open;
   try { await usersPolicy.get(); } catch { /* read again on every request */ }
-  const defaults = createAppSettings({ shell, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha,
+  const defaults = createAppSettings({ shell, desktop: true, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha,
     sections: async (app, shown) => [
       ...(pages ? await pages.sections(app, shown) : []), ...(filesUi ? [await filesUi.section(app, shown)] : []),
       // who else may use AmberX and what they start with: on the Users plugin's settings page (its own icon and gear),
@@ -234,6 +236,12 @@ async function main() {
     const r = await loader.load(folder);
     log(r.ok ? `plugin ${folder} loaded on its own (${(r.commands as unknown[]).length} commands)` : `plugin ${folder} could not be loaded: ${r.message}`);
   }
+  // Said once at start, with everything installed: the apps that were given a look of their own. The desktop does
+  // not wear it any more and keeps it for when the app is opened on its own.
+  try {
+    const kept = Object.keys(await defaults.ownLooks());
+    if (kept.length) log(`${kept.length} ${kept.length === 1 ? 'app has' : 'apps have'} a look of ${kept.length === 1 ? 'its' : 'their'} own (${kept.join(', ')}): kept on axHub for when ${kept.length === 1 ? 'it is' : 'they are'} opened on ${kept.length === 1 ? 'its' : 'their'} own, not worn on the desktop`);
+  } catch { /* the store is away: nothing to say */ }
   // Edit mode (amberx-edit@1): flip it on, tap a piece of an app's screen and change it there. Each change is an
   // asset change, a row in Postgres under the app's own owner; nothing is built and nothing is written here.
   // The tweaks that were landed (asset@1 documents that came with the image) are how the apps ship.

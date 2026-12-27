@@ -17,6 +17,19 @@
  *   About           the app's name, version and build number.
  *   Reset           every setting of the app back to its default, after a question.
  *
+ * On the desktop no app has Appearance (Brett, Dec 26 2026: "when I'm using the desktop, I don't need the appearance
+ * sections in every settings interface"). A host that is the desktop makes these settings with `desktop: true`:
+ *
+ *   the page        the same screen without the Appearance section (`desktopSettingsLayoutOf`), for every app, every
+ *                   plugin and every app added later. The look is set once, in the Appearance box at the top of the
+ *                   desktop's Settings (desktop-settings@1), and everything on the desktop wears it.
+ *   by voice        "dark mode" and "use the harbor skin" mean the whole desktop: the two commands hand over to the
+ *                   desktop's own (`amberx.appearance.side`, `amberx.appearance.skin`).
+ *   what was picked a skin or a side an app was given before is not deleted and not worn on the desktop (`looks()`
+ *                   names no app there). It is still in `ownLooks()`, and it is what the app wears when it is opened
+ *                   on its own, outside the desktop, where its settings keep their Appearance. A reset on the desktop
+ *                   leaves it as it is.
+ *
  * What the screen holds, in what order and with what words, is its mapped asset (console-assets@1, the settings-page
  * map's `amberx.app-settings`, whose layout is the default settings interface's): this file builds the data from that
  * entry and draws nothing of its own.
@@ -39,7 +52,7 @@ import { assetRef } from './engines/asset-map.mjs';
 import { APP_SETTINGS_LAYOUT, CONSOLE_ASSET_REFS, consoleAsset, type SettingsLayout } from './engines/console-assets.mjs';
 import {
   DEFAULT_SETTINGS_MODES, DEFAULT_SETTING_KEYS, DEFAULT_SKIN_OPTION, NOTIFICATION_SETTINGS, aboutOf, defaultSettingsLayoutOf, defaultSettingsPartId,
-  fillSettingsText, notificationSettingKey,
+  desktopSettingsLayoutOf, fillSettingsText, notificationSettingKey,
 } from './engines/default-settings.mjs';
 import { NOTIFICATIONS_DOC, notificationRows, notificationTypesOf, notificationValues, type NotificationType } from './engines/notification-store.mjs';
 
@@ -75,6 +88,8 @@ export const APP_SETTINGS_EVENT = 'app.settings.changed';
 export const APP_SETTINGS_OPENED = 'app.settings.opened';
 /** The command that opens the settings page of anything that is not an app (settings-page@1), where the host has it. */
 export const SETTINGS_PAGE_SHOW = 'amberx.settings.show';
+/** The desktop's own look commands (desktop-settings@1): what "use the * skin" and "* mode" hand over to on the desktop. */
+export const DESKTOP_LOOK_COMMANDS = Object.freeze({ skin: 'amberx.appearance.skin', side: 'amberx.appearance.side' } as const);
 
 /** console-control@1 addresses: the settings screen inside an app's window, a setting on it, a button of it. */
 export const settingsAddress = (appId: string) => `${windowAddress(appId)}/tab:screen=settings`;
@@ -179,12 +194,12 @@ export interface AppSettingsScreen {
   /** the level toolbar: shown or hidden, and a button per level */
   levelBar: boolean;
   levels: SettingsOption[];
-  /** Appearance, Notifications, About, Reset (the asset's order) */
+  /** Appearance, Notifications, About, Reset (the asset's order); on the desktop there is no Appearance */
   sections: SettingsSection[];
   close: SettingsAction;
-  /** the skin the app wears by its own pick, or null: the skin axHub names */
+  /** the skin the app wears by its own pick, or null: the skin axHub names (on the desktop always null: it wears the desktop's) */
   skin: string | null;
-  /** the side it wears by its own pick, or null: it follows the device */
+  /** the side it wears by its own pick, or null: it follows the device (on the desktop always null) */
   mode: 'light' | 'dark' | null;
 }
 
@@ -192,6 +207,8 @@ export interface AppSettingsLeftovers { id: string; clean: boolean; open: boolea
 
 export interface AppSettings {
   readonly frame: typeof APP_SETTINGS_FRAME;
+  /** whether these are the settings of apps on the desktop: no page has Appearance, and no app wears a look of its own */
+  readonly onDesktop: boolean;
   /** the skins this host ships, in the order the dropdown lists them */
   presets(): PresetTheme[];
   /** an app's settings as saved on axHub; what was never picked is its default */
@@ -200,10 +217,15 @@ export interface AppSettings {
   screen(appId: string): Promise<AppSettingsScreen | null>;
   /** the settings screen of every app that has a window, as a port draws it inside that window */
   views(windows: ReadonlyArray<{ app: string }>): Promise<Record<string, AppSettingsScreen>>;
-  /** the skin each installed app wears by its own pick; an app with no pick is not named */
+  /** the skin each installed app wears by its own pick; an app with no pick is not named (on the desktop: none) */
   skins(): Promise<Record<string, string>>;
-  /** the look each installed app picked for itself: its skin, its side, or both; an app with neither is not named */
+  /** the look each installed app wears by its own pick: its skin, its side, or both; an app with neither is not named (on the desktop: none) */
   looks(): Promise<Record<string, { skin: string | null; mode: 'light' | 'dark' | null }>>;
+  /**
+   * the look each installed app was given for itself, as saved on axHub, worn or not: on the desktop it is kept and
+   * not worn; opened on its own the app wears it
+   */
+  ownLooks(): Promise<Record<string, { skin: string | null; mode: 'light' | 'dark' | null }>>;
   /** the notification types an app lists, as its manifest says now */
   notificationTypes(appId: string): NotificationType[];
   /** may this app send a notification of this type? (off, or a type it does not list = no) */
@@ -321,12 +343,17 @@ export function appSettingsScreen(
 
 /* ================================================================== the settings of every app */
 
-/** Sections other parts of the framework add to every app's settings screen (the file store's Files), after Appearance. */
+/** Sections other parts of the framework add to every app's settings screen (the file store's Files): after Appearance, or first where there is none. */
 export type AppSettingsSections = (app: ShellApp, shown: (level: SettingsLevel) => boolean) => Promise<SettingsSection[]>;
 
 export function createAppSettings(o: {
   shell: AmberxShell; assets?: LookAssets; presets?: readonly string[]; store?: ShellStoreSource;
-  /** sections other parts of the framework add (the file store's Files), drawn after Appearance */
+  /**
+   * the host is the desktop: no app's page has Appearance, no app wears a look of its own, and the skin and the side
+   * said by voice are the whole desktop's. Absent = an app opened on its own, which keeps its Appearance.
+   */
+  desktop?: boolean;
+  /** sections other parts of the framework add (the file store's Files), drawn after Appearance (first on the desktop) */
   sections?: AppSettingsSections;
   /** the settings-page asset as its map holds it (an asset-map@1 entry, or its layout); absent = the console's mapped default */
   layout?: unknown;
@@ -342,7 +369,10 @@ export function createAppSettings(o: {
 }): AppSettings {
   const { shell } = o;
   // the screen's layout and words come from its mapped asset; one that is not sound falls back to the default
-  const layout = defaultSettingsLayoutOf(o.layout ?? consoleAsset(APP_SETTINGS_ASSET)) as SettingsLayout;
+  const onDesktop = o.desktop === true;
+  const whole = defaultSettingsLayoutOf(o.layout ?? consoleAsset(APP_SETTINGS_ASSET)) as SettingsLayout;
+  // on the desktop the look is the desktop's: the two look settings are on no app's page, wherever the asset put them
+  const layout = (onDesktop ? desktopSettingsLayoutOf(whole) : whole) as SettingsLayout;
   // the shell's engines, never a copy: the levels are the framework's, phrases are cleaned the way the shell cleans them
   const { SETTINGS_LEVELS, SETTINGS_LEVEL_LABEL, SETTINGS_LEVEL_HINT, settingsLevelOf } = shell.engines.get('settingsui');
   const { cleanPhrase } = shell.engines.get('console-control-voice');
@@ -442,7 +472,8 @@ export function createAppSettings(o: {
     else if ((await s.value(APP_NOTIFICATIONS_DOC, null)) !== null) await s.delete(APP_NOTIFICATIONS_DOC);
   };
 
-  const plain = (app: ShellApp, v: AppSettingsValues) => appSettingsScreen(app, v, presets, open.has(app.id), levels, layout, typesOf(app.id), aboutFor(app));
+  // (on the desktop the screen says no look of the app's own: what was picked for it is kept on axHub, not worn here)
+  const plain = (app: ShellApp, v: AppSettingsValues) => appSettingsScreen(app, onDesktop ? { ...v, skin: '', mode: '' } : v, presets, open.has(app.id), levels, layout, typesOf(app.id), aboutFor(app));
   /** The screen with the sections others add (only while it shows: they ask the store and its service). */
   const screenOf = async (app: ShellApp, v: AppSettingsValues): Promise<AppSettingsScreen> => {
     const screen = plain(app, v);
@@ -450,7 +481,9 @@ export function createAppSettings(o: {
     const rank = (l: SettingsLevel) => levels.findIndex((x) => x.id === l);
     let extra: SettingsSection[] = [];
     try { extra = await o.sections(app, (l) => rank(v.level) >= levels.length - 1 || rank(l) <= rank(v.level)); } catch { extra = []; }
-    return { ...screen, sections: [screen.sections[0]!, ...extra, ...screen.sections.slice(1)] };
+    // after Appearance; where the page has none (the desktop), first
+    const after = screen.sections.findIndex((s) => s.settings.some((i) => i.key === APP_SETTING_KEYS.skin || i.key === APP_SETTING_KEYS.mode)) + 1;
+    return { ...screen, sections: [...screen.sections.slice(0, after), ...extra, ...screen.sections.slice(after)] };
   };
 
   /* ---------------- commands ---------------- */
@@ -497,6 +530,18 @@ export function createAppSettings(o: {
     throw new ShellError('invalid', 'It is light or dark: say "light mode" or "dark mode".');
   };
 
+  /**
+   * On the desktop the skin and the side are the whole desktop's: the command hands over to the desktop's own
+   * (desktop-settings@1), which saves the signed-in person's pick. Where the desktop has none, it says where the look is.
+   */
+  const handOver = async (id: string, args: Record<string, unknown>) => {
+    if (!shell.commands().some((c) => c.id === id)) throw new ShellError('not_available', 'On the desktop the look is set for everything at once, in Appearance at the top of Settings, and this desktop has no look to pick there.');
+    const r = await shell.run(id, args);
+    if (!r.ok) throw new ShellError(r.code, r.message);
+    const { $axf: _f, ok: _o, command: _c, ...rest } = r;
+    return { ...rest, desktop: true };
+  };
+
   const at = (fn: string) => `${DESKTOP_ADDRESS}/function:app-settings-${fn}`;
   const specs: ShellCommandSpec[] = [
     {
@@ -531,9 +576,13 @@ export function createAppSettings(o: {
     },
     {
       // a pick applies at once: the app's window is drawn with it on the next look, in the side that is picked
-      id: SETTINGS_COMMANDS.skin, label: 'Pick an app\'s skin', group: 'Settings', address: at('skin'),
+      // (on the desktop it is the whole desktop's skin: no app has one of its own there)
+      id: SETTINGS_COMMANDS.skin, label: onDesktop ? 'Pick the skin' : 'Pick an app\'s skin', group: 'Settings', address: at('skin'),
       phrases: ['use the * skin', 'switch to the * skin', 'pick the * skin', 'use the * theme', 'switch to the * theme'],
       run: async (args, ctx) => {
+        if (onDesktop) {
+          return handOver(DESKTOP_LOOK_COMMANDS.skin, { skin: skinOf(args.skin ?? args.theme ?? args.words) || DEFAULT_SKIN_OPTION });
+        }
         const app = target(args.app);
         const skin = skinOf(args.skin ?? args.theme ?? args.words);
         return change(app, ctx, (v) => ({ ...v, skin }));
@@ -544,6 +593,8 @@ export function createAppSettings(o: {
       phrases: ['* mode', 'switch to * mode', 'use * mode'],
       run: async (args, ctx) => {
         const mode = modeOf(args.mode ?? args.words);
+        // (on the desktop it is the whole desktop's side)
+        if (onDesktop) return handOver(DESKTOP_LOOK_COMMANDS.side, { side: mode });
         return change(target(args.app), ctx, (v) => ({ ...v, mode }));
       },
     },
@@ -578,7 +629,8 @@ export function createAppSettings(o: {
         const named = (SETTINGS_CONFIRM_WORDS as readonly string[]).includes(said[0] ?? '') ? said.slice(1).join(' ') : said.join(' ');
         const app = target(args.app ?? named);
         const was = await values(app.id);
-        const d = defaults(typesOf(app.id));
+        // on the desktop the look is not this page's: what the app was given for itself stays as it is
+        const d = onDesktop ? { ...defaults(typesOf(app.id)), skin: was.skin, mode: was.mode } : defaults(typesOf(app.id));
         const listed = o.listed ? await o.listed.changed(app.id) : false;
         if (JSON.stringify(was) === JSON.stringify(d) && !listed) return { app: app.id, reset: false, message: say(resetWords.clean, app), settings: await screenOf(app, was) };
         if (!confirmed) return { app: app.id, needsConfirm: true, message: `${say(resetWords.confirm, app)} Say "confirm reset settings" to do it.`, settings: await screenOf(app, was) };
@@ -639,14 +691,18 @@ export function createAppSettings(o: {
     return { id: appId, clean: !open.has(appId) && !saved, open: open.has(appId), saved };
   }
 
-  const looks = async () => {
+  /** what each app was given for itself, as saved on axHub */
+  const ownLooks = async () => {
     const out: Record<string, { skin: string | null; mode: 'light' | 'dark' | null }> = {};
     for (const app of apps()) { const v = await values(app.id); if (v.skin || v.mode) out[app.id] = { skin: v.skin || null, mode: v.mode || null }; }
     return out;
   };
+  /** what each app wears by its own pick: on the desktop none does, everything there wears the desktop's look */
+  const looks = async () => (onDesktop ? {} : ownLooks());
 
   return Object.freeze({
     frame: APP_SETTINGS_FRAME,
+    onDesktop,
     presets: () => presets.map((p) => ({ ...p })),
     values,
     screen: async (appId: string) => { const app = apps().find((a) => a.id === appId); return app ? await screenOf(app, await values(appId)) : null; },
@@ -660,6 +716,7 @@ export function createAppSettings(o: {
     },
     skins: async () => Object.fromEntries(Object.entries(await looks()).flatMap(([app, l]) => (l.skin ? [[app, l.skin]] : []))),
     looks,
+    ownLooks,
     notificationTypes: typesOf,
     notificationAllowed: async (appId: string, typeId: string) => (await values(appId)).notifications[typeId] === true,
     leftovers,

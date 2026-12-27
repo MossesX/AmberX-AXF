@@ -196,7 +196,7 @@ export interface HostOptions {
   shell: AmberxShell;
   /** the app registry (amberx-app@1): apps installed from a manifest get their nav and app menu from it */
   apps?: AppRegistry;
-  /** every app's settings screen (amberx-app-settings@1): the default settings interface (Appearance, Notifications, About, Reset) */
+  /** every app's settings screen (amberx-app-settings@1): the default settings interface (Notifications, About, Reset; on the desktop no Appearance) */
   settings?: AppSettings & {
     /** the Settings place (settings-page@1): its dock button and, while it shows, every app and plugin with the way to its page */
     place?: (at?: { covered?: boolean }) => Promise<unknown>;
@@ -448,7 +448,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
    * The look of every app that wears its own (the skin or the side picked in its settings on axHub): the skin it
    * picked, else the one axHub names, compiled the same way and pinned to the side it picked (none = it follows the
    * device). An app with no pick is not here: it is drawn with the look above. Signed out, or with settings that do
-   * not answer, no app has a look of its own.
+   * not answer, no app has a look of its own. On the desktop (settings made with `desktop: true`) none ever does:
+   * `looks()` names no app there, so every window wears the desktop's look and what an app was given is only kept.
    */
   async function appLooks(w: HostWorld = ownerWorld): Promise<Record<string, ShellLook>> {
     const out: Record<string, ShellLook> = {};

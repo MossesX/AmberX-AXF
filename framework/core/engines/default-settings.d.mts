@@ -4,6 +4,8 @@ export const DEFAULT_SETTING_KEYS: Readonly<{
   aboutName: 'about.name'; aboutVersion: 'about.version'; aboutBuild: 'about.build';
   reset: 'reset';
 }>;
+/** the shared look settings: on an app opened on its own, never on the desktop */
+export const DEFAULT_LOOK_SETTINGS: readonly ['appearance.skin', 'appearance.mode'];
 export const NOTIFICATION_SETTINGS: 'notify.*';
 export const NOTIFICATION_KEY_PREFIX: 'notify.';
 export function notificationSettingKey(typeId: string): string;
@@ -29,4 +31,6 @@ export function defaultSettingsPartId(section: string, key?: string): string;
 export function defaultSettingKind(key: string): DefaultSettingKind | '';
 export function defaultSettingsParts(layout?: DefaultSettingsLayout): Array<[id: string, label: string, control: string]>;
 export function defaultSettingsLayoutOf(entry: unknown, known?: readonly string[]): DefaultSettingsLayout;
+/** a layout as the desktop shows it: without the shared look settings, and without a section that held nothing else */
+export function desktopSettingsLayoutOf(layout?: DefaultSettingsLayout): DefaultSettingsLayout;
 export function aboutOf(app: unknown, hostBuild?: string): { name: string; version: string; build: string };

@@ -202,21 +202,24 @@ async function main() {
       check(`${name} gets a link to it, and it opens for them`, link.data.ok === true && (await ask(who, 'GET', String(link.data.url))).text.includes(secret));
       things[name] = { app, account: '', file: String(up.data.file?.id), fileOwner: `apps/${app}`, secret, link: String(link.data.url), needles: [] };
     }
-    // the look: each picks a skin for their own desktop, by the press their own settings screen offers
+    // the look: each picks a skin for their own desktop, by the press the Appearance box at the top of their own
+    // Settings offers (no app's settings have Appearance on the desktop: the look is set there and nowhere else)
     const skinPress = async (who: Who, nth: number) => {
       const name = nameOf(who);
-      await run(who, 'amberx.settings.open', { app: things[name]!.app });
-      const screen = (await view(who)).appSettings?.[things[name]!.app];
-      const skin = (screen?.sections ?? []).flatMap((x: any) => x.settings ?? []).find((i: any) => i.key === 'appearance.skin');
+      await run(who, 'amberx.settings.all', {});
+      const skin = (await view(who)).settingsPlace?.screen?.appearance?.skin;
       const options: Array<{ command: string; args: Record<string, unknown>; on?: boolean; label: string }> = skin?.options ?? [];
       const pick = options.filter((x) => !x.on)[nth];
+      await run(who, 'amberx.settings.open', { app: things[name]!.app });
+      const screen = (await view(who)).appSettings?.[things[name]!.app];
       const files = (screen?.sections ?? []).find((x: any) => x.id === 'files');
       return { pick, files, screen };
     };
     for (const [who, nth] of [[OWNER, 0], [ANN, 1], [CY, 2]] as Array<[Who, number]>) {
-      const { pick, files } = await skinPress(who, nth);
+      const { pick, files, screen } = await skinPress(who, nth);
       const r = pick ? await run(who, pick.command, pick.args) : null;
-      check(`${nameOf(who)} picks a look for their app (${pick?.label ?? 'no option'})`, !!r && r.status === 200, r?.text.slice(0, 200));
+      check(`${nameOf(who)} picks a look for their own desktop (${pick?.label ?? 'no option'})`, !!r && r.status === 200 && r.data.ok === true, r?.text.slice(0, 200));
+      check(`${nameOf(who)}'s app has no Appearance in its settings on the desktop`, !!screen && !(screen.sections as any[]).some((x) => x.id === 'appearance' || (x.settings ?? []).some((i: any) => String(i.key).startsWith('appearance.'))), JSON.stringify((screen?.sections ?? []).map((x: any) => x.id)));
       check(`${nameOf(who)}'s settings have a Files section with their own file in it`, !!files && JSON.stringify(files).includes(`${WORD[nameOf(who)]}-diary.txt`), JSON.stringify(files ?? null).slice(0, 300));
     }
     const userFiles = (await skinPress(ANN, 0)).files;

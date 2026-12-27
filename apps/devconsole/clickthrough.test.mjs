@@ -13,8 +13,9 @@
  *   2. an icon opens its app in a window, and the window fits the screen
  *   3. the dock shows the open app
  *   4. the app's nav shows: drawn in its window (a strip above the screen on a phone), or opened by its nav button
- *   5. settings open as the default interface: the level toolbar, Appearance (one skin dropdown, light or dark),
- *      Notifications, About, Reset; "dark mode" by voice picks the dark side, "confirm reset settings" puts it back
+ *   5. settings open as the default interface: the level toolbar, Notifications, About, Reset, and no Appearance
+ *      (on the desktop the look is set once, in the box at the top of Settings); "dark mode" by voice makes the
+ *      whole desktop dark, with no app given a look of its own, and the run puts the side back as it found it
  *   6. light and dark both render: the scheme's own background, text readable on it (WCAG AA)
  *   7. one action by voice: "open <app>" (the route Phone Connect uses), then "close <app>"
  *   8. edit mode: the dock's Edit flips it on, a tap on a piece picks it and the bar shows its changes; a section is
@@ -314,33 +315,32 @@ async function pass(browser, base, token, vp, scheme, seen) {
     await settings.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
     const sections = await settings.locator('[data-axf-settings-section]').evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-axf-settings-section'))).catch(() => []);
     const levels = await settings.locator('[role="toolbar"] .fx-seg__opt').allInnerTexts().catch(() => []);
-    // the default settings interface: one compact skin dropdown and light or dark, the app's notifications, About, Reset
-    const appearance = settings.locator('[data-axf-settings-section="appearance"]');
-    const skins = await appearance.locator('select.fx-input option').count().catch(() => 0);
-    const sides = await appearance.locator('[role="radio"]').allInnerTexts().catch(() => []);
-    const cards = await appearance.locator('.fx-choice').count().catch(() => 0);
+    // the default settings interface on the desktop: the app's notifications, About, Reset, and no Appearance: no
+    // section of that name, no skin dropdown, no Light or dark anywhere on an app's or a plugin's page
+    const lookSections = await settings.locator('[data-axf-settings-section="appearance"]').count().catch(() => -1);
+    const lookSettings = await settings.locator('[data-axf-target*="/setting:appearance."]').count().catch(() => -1);
     const about = await settings.locator('[data-axf-settings-section="about"] .fx-label').allInnerTexts().catch(() => []);
     const resetButton = await settings.locator('[data-axf-settings-section="reset"] button[data-axf-command="amberx.settings.reset"]').count().catch(() => 0);
-    check(`[${tag}] settings are the default interface: the level toolbar, Appearance (a skin dropdown, light or dark, no theme grid), Notifications, About, Reset`,
-// (an app's own sections, e.g. its plugins' pages and Users, sit between Appearance and Notifications: the four of the default interface are there, in their order)
-      sections.filter((x) => ['appearance', 'notifications', 'about', 'reset'].includes(x)).join() === 'appearance,notifications,about,reset' && levels.join('/') === 'Simple/Basic/Developer/Administrator' && skins > 1 && sides.join('/') === 'Light/Dark' && cards === 0 && about.join('/') === 'Name/Version/Build' && resetButton === 1,
-      `sections: ${sections.join(', ') || 'none'}; levels: ${levels.join('/') || 'none'}; skins in the dropdown: ${skins}; sides: ${sides.join('/') || 'none'}; theme cards: ${cards}; about: ${about.join('/') || 'none'}; reset buttons: ${resetButton}`);
-    // by voice (the route Phone Connect uses): the dark side is picked and shows at once, then the settings are reset
-    // after the question, so the run leaves the app as it found it
+    check(`[${tag}] settings are the default interface: the level toolbar, Notifications, About, Reset, and no Appearance on the desktop`,
+// (an app's own sections, e.g. its plugins' pages and Users, come before Notifications: the three of the default interface are there, in their order)
+      sections.filter((x) => ['appearance', 'notifications', 'about', 'reset'].includes(x)).join() === 'notifications,about,reset' && levels.join('/') === 'Simple/Basic/Developer/Administrator' && lookSections === 0 && lookSettings === 0 && about.join('/') === 'Name/Version/Build' && resetButton === 1,
+      `sections: ${sections.join(', ') || 'none'}; levels: ${levels.join('/') || 'none'}; Appearance sections: ${lookSections}; skin or light / dark settings: ${lookSettings}; about: ${about.join('/') || 'none'}; reset buttons: ${resetButton}`);
+    // by voice (the route Phone Connect uses), with the app's settings open on top: "dark mode" is the whole desktop's
+    // now, no app is given a look of its own, and the app's page still has no Appearance. The side is put back as it
+    // was found, so the run leaves the desktop as it was.
     const voice = (text) => page.evaluate(async (t) => (await fetch('api/shell/voice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t }) })).json(), text);
-    // an app with picks of its own is left alone: Reset itself says whether there is anything to lose
-    const probe = await page.evaluate(async (id) => (await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: 'amberx.settings.reset', args: { app: id } }) })).json(), app.id).catch(() => ({}));
-    if (probe.ok && probe.reset === false) {
-      const darkSaid = await voice('dark mode');
-      // (said, not pressed: the page is read again, as it is when the phone says it)
-      await page.reload({ waitUntil: 'networkidle' });
-      const darkOn = await appearance.locator('[role="radio"][aria-checked="true"]').innerText({ timeout: 10000 }).catch(() => '');
-      const askedFirst = await voice('reset settings');
-      const resetSaid = await voice('confirm reset settings');
-      check(`[${tag}] settings by voice: "dark mode" picks the dark side at once; "reset settings" asks first and "confirm reset settings" puts it back`,
-        darkSaid.ok && darkSaid.settings?.mode === 'dark' && darkOn === 'Dark' && askedFirst.needsConfirm === true && resetSaid.ok && resetSaid.settings?.mode === null,
-        `dark: ${JSON.stringify(darkSaid).slice(0, 120)}; shown: ${darkOn || 'none'}; asked: ${askedFirst.needsConfirm === true}; reset: ${JSON.stringify(resetSaid).slice(0, 120)}`);
-    } else console.log(`[${tag}] settings by voice left alone: ${app.label} has picks of its own, and a reset would lose them`);
+    const sideWas = (await shell()).skins?.inForce?.mode ?? 'system';
+    const darkSaid = await voice('dark mode');
+    // (said, not pressed: the page is read again, as it is when the phone says it)
+    await page.reload({ waitUntil: 'networkidle' });
+    const darkView = await shell();
+    const stillNoLook = await page.locator(`[data-axf-settings="${app.id}"] [data-axf-settings-section="appearance"]`).count().catch(() => -1);
+    const sideBack = await page.evaluate(async (side) => (await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: 'amberx.appearance.side', args: { side } }) })).json(), sideWas).catch(() => ({}));
+    await page.reload({ waitUntil: 'networkidle' });
+    const sideNow = (await shell()).skins?.inForce?.mode ?? 'system';
+    check(`[${tag}] by voice: "dark mode" makes the whole desktop dark, gives no app a look of its own, and the side goes back as it was`,
+      darkSaid.ok && darkSaid.command === 'amberx.settings.mode' && darkSaid.desktop === true && darkView.skins?.inForce?.mode === 'dark' && Object.keys(darkView.appLooks ?? {}).length === 0 && stillNoLook === 0 && sideBack.ok === true && sideNow === sideWas,
+      `dark: ${JSON.stringify(darkSaid).slice(0, 160)}; the desktop's side: ${darkView.skins?.inForce?.mode}; apps with a look of their own: ${Object.keys(darkView.appLooks ?? {}).join(', ') || 'none'}; Appearance on the app's page: ${stillNoLook}; back to ${sideWas}: ${sideNow}`);
     await shot('5-settings');
     // every settings page is a dialog over what is open, never the window's own body; on a phone it fills the screen.
     // Its Back closes it and gives the window back, with the window's own way to the desktop

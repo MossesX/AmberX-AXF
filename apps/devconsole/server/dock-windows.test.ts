@@ -51,7 +51,7 @@ async function main() {
   shell.extend(hostCommands((n) => env[n]));
   const loader = createPluginLoader({ shell, source: pluginSource(folders), store });
   const apps = createAppRegistry({ shell, catalog: [appManifest], loader, store });
-  const defaults = createAppSettings({ shell, store });
+  const defaults = createAppSettings({ shell, store, desktop: true });
   const manifestOf = (folder: string) => folders.find((f) => f.folder === folder)?.manifest as any;
   const pages = createSettingsPages({
     shell, settings: defaults, store,

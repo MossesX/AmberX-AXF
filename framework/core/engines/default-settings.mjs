@@ -11,6 +11,11 @@
  *   About           the app's name, version and build number.
  *   Reset           put this app's settings back to their defaults, after a question.
  *
+ * On the desktop the look is not an app's to pick (Brett, Dec 26 2026: "when I'm using the desktop, I don't need the
+ * appearance sections in every settings interface"): it is set once, in the Appearance box at the top of the
+ * desktop's Settings, and everything on the desktop wears it. There the page is this layout without its two look
+ * settings (`desktopSettingsLayoutOf`): Notifications, About, Reset. An app opened on its own keeps all four.
+ *
  * This file is the asset's data and its rules: the layout (sections, the settings each holds, in order), the words
  * (`{app}` = the app's name), the part ids the settings-page map lists, and the checker that reads a layout an asset
  * or a skin carries (`defaultSettingsLayoutOf`: anything unsound falls back to the default, so an app is never left
@@ -28,6 +33,11 @@ export const DEFAULT_SETTING_KEYS = Object.freeze({
   aboutName: 'about.name', aboutVersion: 'about.version', aboutBuild: 'about.build',
   reset: 'reset',
 });
+/**
+ * The shared look settings: the skin and light or dark. An app opened on its own has them on its settings page; on
+ * the desktop no app or plugin does (the desktop's own Appearance box sets the look for everything on it).
+ */
+export const DEFAULT_LOOK_SETTINGS = Object.freeze(['appearance.skin', 'appearance.mode']);
 /** In a section's list this stands for "every notification type of the app, in the order its manifest lists them". */
 export const NOTIFICATION_SETTINGS = 'notify.*';
 export const NOTIFICATION_KEY_PREFIX = 'notify.';
@@ -83,6 +93,8 @@ export const DEFAULT_SETTINGS_LAYOUT = frozen({
     reset: frozen({
       label: 'Reset settings', hint: 'Put every setting of {app} back to its default.',
       confirm: 'Reset the settings of {app}? Its skin, light or dark, notifications and settings level go back to their defaults.',
+      // on the desktop the look is the desktop's: a reset there leaves what the app picked for itself as it is
+      confirmDesktop: 'Reset the settings of {app}? Its notifications and settings level go back to their defaults.',
       done: 'The settings of {app} are back to their defaults.',
       clean: 'Every setting of {app} is already at its default.',
     }),
@@ -159,6 +171,25 @@ export function defaultSettingsLayoutOf(entry, known = DEFAULT_SETTINGS_KNOWN) {
     text[k] = { ...v, ...Object.fromEntries(Object.entries(mine).filter(([name, x]) => name in v && typeof x === 'string' && x.trim())) };
   }
   return { title: typeof raw.title === 'string' && raw.title.trim() ? raw.title : D.title, sections, text };
+}
+
+/**
+ * A layout as the desktop shows it: without the shared look settings (`DEFAULT_LOOK_SETTINGS`), and without a
+ * section that held nothing else. Whatever a skin or an asset did to the layout (moved Light or dark into About,
+ * renamed Appearance), neither setting is left on the page. Sections that never held one stay as they are, empty or
+ * not. Reset asks only about what it puts back there (`reset.confirmDesktop`). Pure.
+ */
+export function desktopSettingsLayoutOf(layout = DEFAULT_SETTINGS_LAYOUT) {
+  const look = new Set(DEFAULT_LOOK_SETTINGS);
+  const sections = [];
+  for (const s of layout.sections) {
+    const settings = s.settings.filter((k) => !look.has(k));
+    if (settings.length === s.settings.length) sections.push(s);
+    else if (settings.length) sections.push({ ...s, settings });
+  }
+  // Reset asks about what it puts back, which on the desktop is not the look
+  const reset = layout.text.reset ?? DEFAULT_SETTINGS_LAYOUT.text.reset;
+  return { ...layout, sections, text: { ...layout.text, reset: { ...reset, confirm: reset.confirmDesktop ?? DEFAULT_SETTINGS_LAYOUT.text.reset.confirmDesktop } } };
 }
 
 const VERSION = /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,39}$/;
