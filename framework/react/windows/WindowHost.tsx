@@ -7,6 +7,7 @@ import type { Pane, TabGroup, TabSpec, WindowManager, WindowSettings, WindowSpec
 import { effectiveToolbar, forcesToolbar, isFloating, isMaximized, paneGroups, rectOf, resizeCursor, tabPressIntent, windowFrame, CORNERS, RESIZE_EDGES, TAB_HOLD_MS, type TabPressIntent } from '../../core/engines/windows';
 import { DockDropOverlay, DockHost, DockPaneView, dockLayoutDialog } from './DockHost';
 import { surfaceVars } from '../../core/engines/theme';
+import { Select } from '../components/Dropdown';
 
 /** A window's own Background setting (WindowSettings.surface) overrides the theme's settings-surface token for it. */
 const windowSurface = (w: WindowSpec): CSSProperties => (typeof w.settings.surface === 'number' ? surfaceVars('settings', w.settings.surface) as CSSProperties : {});
@@ -440,8 +441,8 @@ export function WindowSettingsDialog({ windowId, close }: { windowId: string; cl
   if (!w) return <p>Window not found.</p>;
   return (
     <div className="fx-form">
-      <label>Minimize corner <select value={st.corner} onChange={(e) => setSt({ ...st, corner: e.target.value as Corner })}>{CORNERS.map((c) => <option key={c} value={c}>{c}</option>)}</select></label>
-      <label>Minimized title bars <select value={st.mode} onChange={(e) => setSt({ ...st, mode: e.target.value as 'stacked' | 'lined' })}><option value="stacked">Stacked</option><option value="lined">Lined up</option></select></label>
+      <label>Minimize corner <Select value={st.corner} onChange={(e) => setSt({ ...st, corner: e.target.value as Corner })}>{CORNERS.map((c) => <option key={c} value={c}>{c}</option>)}</Select></label>
+      <label>Minimized title bars <Select value={st.mode} onChange={(e) => setSt({ ...st, mode: e.target.value as 'stacked' | 'lined' })}><option value="stacked">Stacked</option><option value="lined">Lined up</option></Select></label>
       <label>Opacity <input type="range" min={0.3} max={1} step={0.05} value={st.opacity} onChange={(e) => setSt({ ...st, opacity: Number(e.target.value) })} /></label>
       <label><input type="checkbox" checked={typeof st.surface !== 'number'} onChange={(e) => setSt({ ...st, surface: e.target.checked ? null : 1 })} /> Background follows the theme (Window opacity token)</label>
       {typeof st.surface === 'number' && <label>Background <input type="range" min={0} max={1} step={0.05} value={st.surface} onChange={(e) => setSt({ ...st, surface: Number(e.target.value) })} aria-label="Window background opacity" /></label>}

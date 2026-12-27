@@ -22,6 +22,7 @@ import {
 import { Button, Chip, Icon, useRuntime } from '../../react';
 import type { AxfWebLibrary } from '../../react/library';
 import './alerts.css';
+import { Select } from '../../react/components/Dropdown';
 
 export const ALERTS_LIBRARY_ID = 'ai.amberx.axf.alerts';
 export const ALERTS_BADGE = 'alerts.unread';
@@ -219,10 +220,10 @@ function AlertsView() {
           {(['open', 'all'] as const).map((x) => <button key={x} type="button" className={`fx-chip ${P}__chip ${show === x ? 'is-on' : ''}`} aria-pressed={show === x} onClick={() => setShow(x)}>{x === 'open' ? 'Open' : 'Include resolved'}</button>)}
         </div>
         {sources.length > 1 && (
-          <select className="fx-input" value={source} onChange={(e) => setSource(e.target.value)} aria-label="Source">
+          <Select className="fx-input" value={source} onChange={(e) => setSource(e.target.value)} aria-label="Source">
             <option value="all">All sources</option>
             {sources.map((x) => <option key={x} value={x}>{x}</option>)}
-          </select>
+          </Select>
         )}
       </div>
       {!rows.length && <p className="fx-muted">{s.list.length ? 'No alerts match these filters.' : 'No alerts yet. Problems from CI, deploys, the systems check, builds, plugins, conflicts and crashes show up here.'}</p>}
@@ -315,9 +316,9 @@ function RulesPanel() {
 
 function MinSelect({ value, onChange, label, inherited }: { value: ChannelMin; onChange: (m: ChannelMin) => void; label: string; inherited?: boolean }) {
   return (
-    <select className={`fx-input ${P}__min ${inherited ? 'is-inherited' : ''}`} value={value} aria-label={label} onChange={(e) => onChange(e.target.value as ChannelMin)}>
+    <Select className={`fx-input ${P}__min ${inherited ? 'is-inherited' : ''}`} value={value} aria-label={label} onChange={(e) => onChange(e.target.value as ChannelMin)}>
       {MINS.map((m) => <option key={m} value={m}>{m === 'off' ? 'off' : `${m}+`}</option>)}
-    </select>
+    </Select>
   );
 }
 

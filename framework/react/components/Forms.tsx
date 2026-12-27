@@ -12,6 +12,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { SwatchFan } from './Swatches';
 import { Icon } from './Icon';
+import { Dropdown } from './Dropdown';
 import { paramBool, paramDefaultText, paramError, type LibraryParam } from '../../core';
 
 /* ---------------- Switch ---------------- */
@@ -184,7 +185,7 @@ export function ColorField({ label, value, onChange, swatch, hint, error, disabl
   );
 }
 
-export interface SelectOption { value: string; label: string; disabled?: boolean }
+export interface SelectOption { value: string; label: string; disabled?: boolean; group?: string; icon?: string; hint?: string }
 
 export interface SelectFieldProps {
   label: ReactNode;
@@ -193,22 +194,29 @@ export interface SelectFieldProps {
   onChange: (v: string) => void;
   hint?: ReactNode;
   error?: string;
-  /** Label of an extra empty option ("" value) at the top. */
+  /** Label of an extra empty option ("" value) at the top: the None choice. */
   empty?: string;
   required?: boolean;
   disabled?: boolean;
   className?: string;
+  /** Words on the field while nothing is chosen. */
+  placeholder?: string;
+  /** Still fetching the choices: the field and its list say so. */
+  loading?: boolean;
+  /** console-control@1 address: voice, REST and MCP open and set it. */
+  target?: string;
 }
 
-/** Native select inside a Field. */
-export function SelectField({ label, value, options, onChange, hint, error, empty, required, disabled, className }: SelectFieldProps) {
+/** A drop-down inside a Field: the framework's drop-down (dropdown@1, Dropdown.tsx), same names and inputs as before. */
+export function SelectField({ label, value, options, onChange, hint, error, empty, required, disabled, className, placeholder, loading, target }: SelectFieldProps) {
   return (
     <Field label={label} hint={hint} error={error} required={required} className={className}>
       {(id, describedBy) => (
-        <select id={id} className="fx-input fx-field__input" value={value} disabled={disabled} required={required} aria-invalid={error ? true : undefined} aria-describedby={describedBy} onChange={(e) => onChange(e.target.value)}>
-          {empty !== undefined && <option value="">{empty}</option>}
-          {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
-        </select>
+        <Dropdown
+          id={id} className="fx-field__input" label={typeof label === 'string' ? label : undefined} value={value} options={options}
+          none={empty} placeholder={placeholder} loading={loading} target={target} disabled={disabled} required={required}
+          invalid={Boolean(error)} describedBy={describedBy} onChange={(v) => onChange(String(v))}
+        />
       )}
     </Field>
   );

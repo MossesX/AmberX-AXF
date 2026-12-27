@@ -21,6 +21,7 @@ import { DragLayer, registerZone, startDrag } from '../dnd';
 import { AREAS, FLOAT_DEFAULT, Workspace, useWorkspace, type Area, type Dock, type FloatRect, type ToolbarDef, type WorkspaceOptions } from './store';
 import spec from './library.json';
 import './workspace.css';
+import { Select } from '../../react/components/Dropdown';
 
 export * from './store';
 export const WORKSPACE_LIBRARY_ID = 'ai.amberx.axf.workspace';
@@ -396,8 +397,8 @@ export function ToolbarCustomizer({ ws, catalog, describe, initial, close }: { w
         <h3 className="axf-ws-h">Every command <span className="axf-ws-count">{filtered.length}</span></h3>
         <div className="fx-search axf-ws-search"><Icon name="search" size={14} /><input className="fx-input" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search commands" autoFocus /></div>
         <div className="fx-row">
-          <select className="fx-input axf-ws-filter" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category"><option value="">Every category</option>{cats.map((c) => <option key={c}>{c}</option>)}</select>
-          <select className="fx-input axf-ws-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="tree">Tree</option><option value="az">A → Z</option><option value="za">Z → A</option></select>
+          <Select className="fx-input axf-ws-filter" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Category"><option value="">Every category</option>{cats.map((c) => <option key={c}>{c}</option>)}</Select>
+          <Select className="fx-input axf-ws-sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort"><option value="tree">Tree</option><option value="az">A → Z</option><option value="za">Z → A</option></Select>
         </div>
         <ul className="axf-ws-cmdtree">{sorted ? sorted.map((it) => row(it, true)) : branch(treeOf(filtered), 0)}</ul>
       </section>

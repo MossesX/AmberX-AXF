@@ -1,5 +1,6 @@
 package ai.amberx.axf.ui.components
 
+import ai.amberx.axf.kernel.dropdown.DropdownRules
 import ai.amberx.axf.kernel.library.LibraryParam
 import ai.amberx.axf.ui.icons.AxfIcon
 import ai.amberx.axf.ui.theme.Axf
@@ -20,8 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,8 +73,10 @@ public fun AxfField(label: String, modifier: Modifier = Modifier, hint: String? 
 public data class SelectOption(val value: String, val label: String, val enabled: Boolean = true)
 
 /**
- * Web `SelectField`: a drop-down inside a field. Shows the selected option's label (or `empty`), opens a menu with every
- * option. `empty` adds a "" choice at the top.
+ * Web `SelectField`: a drop-down inside a field. Shows the selected option's label (or `empty`) and opens the
+ * framework's drop-down ([AxfDropdown], dropdown@1): drawn in the screen's [AxfDropdownHost] layer, or in place under
+ * the field, never in a window of its own (so it works in an overlay window too). `empty` adds a "" choice at the top
+ * (the None choice). Names and inputs are as they were.
  */
 @Composable
 public fun AxfSelectField(
@@ -90,34 +91,11 @@ public fun AxfSelectField(
     required: Boolean = false,
     enabled: Boolean = true,
 ) {
-    val theme = Axf.theme
-    val c = theme.colors
-    var open by remember { mutableStateOf(false) }
-    val all: List<SelectOption> = if (empty != null) listOf(SelectOption("", empty)) + options else options
-    val current: SelectOption? = all.firstOrNull { it.value == value }
-    val shown: String = current?.label ?: value
     AxfField(label, modifier, hint = hint, error = error, required = required) {
-        Box {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = theme.spacing.controlHeight)
-                    .clip(theme.shapes.smShape).background(c.bg, theme.shapes.smShape)
-                    .border(theme.spacing.borderWidth, if (error != null) c.danger else c.border, theme.shapes.smShape)
-                    .clickable(enabled = enabled, role = Role.DropdownList, onClickLabel = "Choose $label") { open = true }
-                    .alpha(if (enabled) 1f else theme.opacityDisabled)
-                    .padding(horizontal = theme.spacing.x(1.25), vertical = theme.spacing.one)
-                    .semantics { contentDescription = "$label: ${shown.ifBlank { "none" }}" },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(theme.spacing.half),
-            ) {
-                Text(shown, Modifier.weight(1f), style = theme.typography.bodyMedium, color = if (shown.isBlank()) c.placeholder else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                AxfIcon("chevron-down", size = 14.dp, tint = c.muted, contentDescription = null)
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                for (o in all) DropdownMenuItem(
-                    text = { Text(o.label, style = theme.typography.bodyMedium, color = if (o.value == value) c.accent else c.text) },
-                    onClick = { open = false; onChange(o.value) }, enabled = o.enabled,
-                )
-            }
-        }
+        AxfDropdown(
+            options = options.map { DropdownRules.OptionInput(it.value, it.label, disabled = !it.enabled) },
+            value = value, onChange = onChange, label = label, none = empty, enabled = enabled, error = error != null,
+        )
     }
 }
 

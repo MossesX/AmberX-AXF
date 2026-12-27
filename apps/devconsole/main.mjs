@@ -26,6 +26,8 @@
 import { PAGE_ERROR_COMMAND, createPageErrorLog, retryDelay } from './page-errors.mjs';
 // the desktop widgets' own rules (desktop-widget@1), the framework's file as it is: where each widget sits on this screen
 import { dropCell, layoutWidgets, widgetForm } from './desktop-widget-rules.mjs';
+// the framework's drop-down (dropdown@1), its file as it is: every drop-down on the desktop (desk/pick.mjs)
+import { closeOpenDropdown, createDropdown } from './dropdown.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -37,6 +39,7 @@ const root = document.documentElement;
 //@part desk/shell.mjs
 //@part desk/look.mjs
 //@part desk/commands.mjs
+//@part desk/pick.mjs
 //@part desk/states.mjs
 //@part desk/edit.mjs
 //@part desk/skins.mjs

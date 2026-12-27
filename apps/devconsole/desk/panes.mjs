@@ -796,12 +796,11 @@ function drawPanes(w, screen, commands) {
   const compareBlock = () => {
     const C = D.compare;
     const pick = (side, label) => {
-      const select = el('select', 'fx-input fx-input--sm fx-field__input', { 'aria-label': label, 'data-axf-target': at('field', `compare-${side}`), 'data-axf-command': cmd('compare')?.id });
-      for (const v of C.versions) { const o = el('option', '', { value: String(v.v) }, v.label); o.selected = v.v === C[side].v; select.append(o); }
-      select.disabled = !cmd('compare');
-      select.addEventListener('click', (e) => e.stopPropagation());
-      select.addEventListener('change', (e) => { e.stopPropagation(); void run(cmd('compare').id, { ...C.pick.args, a: side === 'a' ? Number(select.value) : C.a.v, b: side === 'b' ? Number(select.value) : C.b.v }); });
-      return select;
+      return deskPick({
+        label, size: 'sm', className: 'fx-field__input', address: at('field', `compare-${side}`), command: cmd('compare')?.id, disabled: !cmd('compare'),
+        options: C.versions.map((v) => ({ id: String(v.v), label: v.label })), value: String(C[side].v),
+        onPick: (v) => { void run(cmd('compare').id, { ...C.pick.args, a: side === 'a' ? Number(v) : C.a.v, b: side === 'b' ? Number(v) : C.b.v }); },
+      });
     };
     return el('section', 'fx-panes__cmp', { 'aria-label': 'Two versions side by side', 'data-axf-target': at('part', 'rule-compare') },
       el('div', 'fx-panes__cmphead', {}, el('h4', 'fx-panes__sechead', {}, 'Two versions side by side'),

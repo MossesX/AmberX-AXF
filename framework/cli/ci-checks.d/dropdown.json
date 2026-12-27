@@ -1,0 +1,7 @@
+{
+  "id": "dropdown",
+  "job": "engine",
+  "what": "dropdown@1: the web rules (framework/core/dropdown.mjs) replay spec/fixtures/dropdown.json (the Kotlin kernel's DropdownConformanceTest replays the same file), the rules file imports nothing (the desktop serves it as it is), SelectField, the settings library's fields and the desktop draw the framework's drop-down and never a <select> of their own, and the Android field opens it instead of DropdownMenu",
+  "run": "node framework/spec/check-dropdown.mjs",
+  "paths": ["framework/core/dropdown.mjs", "framework/core/dropdown.d.mts", "framework/spec/fixtures/dropdown.json", "framework/spec/check-dropdown.mjs", "framework/spec/gen-dropdown-fixture.mjs", "framework/react/components/Dropdown.tsx", "framework/react/components/Forms.tsx", "framework/libs/dropdown/", "framework/libs/settings/", "framework/android/axf-kernel/src/main/kotlin/ai/amberx/axf/kernel/dropdown/", "framework/android/axf-ui/src/main/kotlin/ai/amberx/axf/ui/components/", "apps/devconsole/main.mjs", "apps/devconsole/desk/", "apps/devconsole/page-parts.mjs"]
+}

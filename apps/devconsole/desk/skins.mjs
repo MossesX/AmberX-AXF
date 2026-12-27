@@ -36,7 +36,8 @@ function sampleField(f) {
   }
   let control;
   if (f.kind === 'select') {
-    control = el('select', 'fx-input fx-field__input', common, ...f.options.map((o) => { const opt = el('option', '', { value: o }, o); opt.selected = o === f.value; return opt; }));
+    // the framework's drop-down; a specimen keeps nothing, so a pick only moves it here on the page
+    control = deskPick({ id: common.id, label: f.label, className: 'fx-field__input', address: common['data-axf-target'], options: f.options.map((o) => ({ id: o, label: o })), value: f.value });
   } else if (f.kind === 'area') {
     control = el('textarea', 'fx-input fx-field__input', { ...common, rows: '2' });
     control.value = f.value;

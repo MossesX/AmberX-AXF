@@ -128,12 +128,10 @@ function pageToolbar(b, P) {
       if (it.kind === 'select') {
         const address = `${P.base}/setting:${b.id}-${it.id}`;
         const command = P.commands.get(it.action.command);
-        const select = el('select', 'fx-input fx-input--sm', { 'aria-label': it.label, title: it.label, 'data-axf-target': address, 'data-axf-command': command?.id });
-        for (const o of it.options) { const node = el('option', '', { value: o.id }, o.label); node.selected = o.id === it.value; select.append(node); }
-        select.disabled = !command;
-        select.addEventListener('click', (e) => e.stopPropagation());
-        select.addEventListener('change', (e) => { e.stopPropagation(); void run(it.action.command, { ...(it.action.args ?? {}), [it.arg ?? 'value']: select.value }); });
-        nodes.push(select);
+        nodes.push(deskPick({
+          label: it.label, size: 'sm', address, command: command?.id, options: it.options, value: it.value, disabled: !command,
+          onPick: (v) => { void run(it.action.command, { ...(it.action.args ?? {}), [it.arg ?? 'value']: v }); },
+        }));
         continue;
       }
       nodes.push(pageButton(it, P, pageButtonClass(it.tone ? it : { tone: 'quiet' }), { scope: b.id }));
@@ -287,9 +285,8 @@ function pageForm(b, P) {
       node.checked = typed !== undefined ? typed === true : f.value === true;
       value = () => node.checked;
     } else if (f.kind === 'select') {
-      node = el('select', 'fx-input fx-field__input', common);
-      const now = String(typed ?? f.value ?? '');
-      for (const o of f.options ?? []) { const opt = el('option', '', { value: o.id }, o.label); opt.selected = o.id === now; node.append(opt); }
+      // the framework's drop-down: it answers `value` and sends `input` and `change` as the select did
+      node = deskPick({ id, label: f.label, className: 'fx-field__input', address, command: saveCommand?.id, describedBy: common['aria-describedby'], required: f.required, options: f.options, value: String(typed ?? f.value ?? '') });
       value = () => node.value;
     } else if (f.kind === 'area') {
       node = el('textarea', 'fx-input fx-field__input', { ...common, rows: String(f.rows ?? 4), placeholder: f.placeholder, maxlength: f.max ? String(f.max) : undefined });

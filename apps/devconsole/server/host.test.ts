@@ -218,7 +218,11 @@ async function main() {
   const rulesFile = await get('/desktop-widget-rules.mjs');
   check('/desktop-widget-rules.mjs is the framework\'s own rules, what the script imports to lay out the desktop\'s widgets', rulesFile.status === 200 && /^text\/javascript/.test(rulesFile.headers['content-type']) && rulesFile.body === read('framework/core/engines/desktop-widget-rules.mjs') && whole('apps/devconsole/main.mjs').includes("from './desktop-widget-rules.mjs'") && !/^import /m.test(rulesFile.body));
   check('the image carries the widgets\' rules beside the page and the desktop\'s own widgets', read('apps/devconsole/Dockerfile').includes('COPY framework/core/engines/desktop-widget-rules.mjs ./web/desktop-widget-rules.mjs') && read('apps/devconsole/Dockerfile').includes('COPY framework/assets/desktop-widget ./assets/desktop-widget'));
-  for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/axf.css', '/look.css', '/desktop.css']) {
+  const dropdownFile = await get('/dropdown.mjs');
+  check('/dropdown.mjs is the framework\'s own drop-down, what the script imports to draw every drop-down (dropdown@1)', dropdownFile.status === 200 && /^text\/javascript/.test(dropdownFile.headers['content-type']) && dropdownFile.body === read('framework/core/dropdown.mjs') && whole('apps/devconsole/main.mjs').includes("from './dropdown.mjs'") && !/^import /m.test(dropdownFile.body));
+  check('the image carries the drop-down beside the page', read('apps/devconsole/Dockerfile').includes('COPY framework/core/dropdown.mjs ./web/dropdown.mjs'));
+  check('the desktop draws no <select> of its own: every drop-down is the framework\'s', !/el\(\s*'select'/.test(whole('apps/devconsole/main.mjs')));
+  for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/dropdown.mjs', '/axf.css', '/look.css', '/desktop.css']) {
     check(`signed out: ${path} is refused`, (await get(path, { host: HOST_DOMAIN })).status === 401);
     // a user's "not ready" page is drawn with the framework's stylesheet and the starter look: those two and nothing else
     check(`a user does not get ${path}`, (await get(path, session('conrad', 'user', ''))).status === (path === '/axf.css' || path === '/look.css' ? 200 : 403));

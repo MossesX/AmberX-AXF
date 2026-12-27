@@ -1,0 +1,2472 @@
+{
+ "$axf": "fixture@1",
+ "contract": "dropdown@1",
+ "defaults": {
+  "searchAt": 8,
+  "sheetAt": 7,
+  "phoneMax": 600,
+  "gap": 4,
+  "minList": 120,
+  "page": 8
+ },
+ "words": {
+  "placeholder": "Choose…",
+  "none": "None",
+  "loading": "Loading…",
+  "empty": "Nothing to choose from",
+  "noMatch": "No match for",
+  "search": "Search",
+  "chosen": "chosen",
+  "done": "Done",
+  "clear": "Clear",
+  "yes": "Yes",
+  "no": "No",
+  "ok": "OK",
+  "today": "Today",
+  "previousMonth": "Previous month",
+  "nextMonth": "Next month",
+  "notAChoice": "is not one of the choices",
+  "several": "matches more than one choice"
+ },
+ "source": [
+  {
+   "value": "apple",
+   "label": "Apple",
+   "group": "Fruit",
+   "icon": "leaf"
+  },
+  {
+   "value": "banana",
+   "label": "Banana",
+   "group": "Fruit",
+   "disabled": true
+  },
+  {
+   "value": "cherry",
+   "label": "Cherry",
+   "group": "Fruit",
+   "hint": "Small and red"
+  },
+  {
+   "value": "carrot",
+   "label": "Carrot",
+   "group": "Vegetables"
+  },
+  {
+   "value": "creme",
+   "label": "Crème brûlée"
+  },
+  "plain",
+  {
+   "value": "apple",
+   "label": "Duplicate apple"
+  }
+ ],
+ "none": "Nothing",
+ "options": [
+  {
+   "value": "",
+   "label": "Nothing",
+   "none": true,
+   "disabled": false,
+   "group": "",
+   "icon": "",
+   "hint": ""
+  },
+  {
+   "value": "apple",
+   "label": "Apple",
+   "group": "Fruit",
+   "icon": "leaf",
+   "hint": "",
+   "disabled": false,
+   "none": false
+  },
+  {
+   "value": "banana",
+   "label": "Banana",
+   "group": "Fruit",
+   "icon": "",
+   "hint": "",
+   "disabled": true,
+   "none": false
+  },
+  {
+   "value": "cherry",
+   "label": "Cherry",
+   "group": "Fruit",
+   "icon": "",
+   "hint": "Small and red",
+   "disabled": false,
+   "none": false
+  },
+  {
+   "value": "carrot",
+   "label": "Carrot",
+   "group": "Vegetables",
+   "icon": "",
+   "hint": "",
+   "disabled": false,
+   "none": false
+  },
+  {
+   "value": "creme",
+   "label": "Crème brûlée",
+   "group": "",
+   "icon": "",
+   "hint": "",
+   "disabled": false,
+   "none": false
+  },
+  {
+   "value": "plain",
+   "label": "plain",
+   "group": "",
+   "icon": "",
+   "hint": "",
+   "disabled": false,
+   "none": false
+  }
+ ],
+ "fold": [
+  {
+   "input": "  Crème   Brûlée ",
+   "output": "creme brulee"
+  },
+  {
+   "input": "ÅNGSTRÖM",
+   "output": "angstrom"
+  },
+  {
+   "input": "",
+   "output": ""
+  }
+ ],
+ "rows": [
+  {
+   "query": "",
+   "rows": [
+    {
+     "kind": "option",
+     "index": 0,
+     "pos": 1,
+     "size": 7
+    },
+    {
+     "kind": "option",
+     "index": 5,
+     "pos": 2,
+     "size": 7
+    },
+    {
+     "kind": "option",
+     "index": 6,
+     "pos": 3,
+     "size": 7
+    },
+    {
+     "kind": "group",
+     "label": "Fruit"
+    },
+    {
+     "kind": "option",
+     "index": 1,
+     "pos": 4,
+     "size": 7
+    },
+    {
+     "kind": "option",
+     "index": 2,
+     "pos": 5,
+     "size": 7
+    },
+    {
+     "kind": "option",
+     "index": 3,
+     "pos": 6,
+     "size": 7
+    },
+    {
+     "kind": "group",
+     "label": "Vegetables"
+    },
+    {
+     "kind": "option",
+     "index": 4,
+     "pos": 7,
+     "size": 7
+    }
+   ]
+  },
+  {
+   "query": "c",
+   "rows": [
+    {
+     "kind": "option",
+     "index": 0,
+     "pos": 1,
+     "size": 4
+    },
+    {
+     "kind": "option",
+     "index": 5,
+     "pos": 2,
+     "size": 4
+    },
+    {
+     "kind": "group",
+     "label": "Fruit"
+    },
+    {
+     "kind": "option",
+     "index": 3,
+     "pos": 3,
+     "size": 4
+    },
+    {
+     "kind": "group",
+     "label": "Vegetables"
+    },
+    {
+     "kind": "option",
+     "index": 4,
+     "pos": 4,
+     "size": 4
+    }
+   ]
+  },
+  {
+   "query": "cr bru",
+   "rows": [
+    {
+     "kind": "option",
+     "index": 0,
+     "pos": 1,
+     "size": 2
+    },
+    {
+     "kind": "option",
+     "index": 5,
+     "pos": 2,
+     "size": 2
+    }
+   ]
+  },
+  {
+   "query": "small",
+   "rows": [
+    {
+     "kind": "option",
+     "index": 0,
+     "pos": 1,
+     "size": 2
+    },
+    {
+     "kind": "group",
+     "label": "Fruit"
+    },
+    {
+     "kind": "option",
+     "index": 3,
+     "pos": 2,
+     "size": 2
+    }
+   ]
+  },
+  {
+   "query": "zzz",
+   "rows": [
+    {
+     "kind": "option",
+     "index": 0,
+     "pos": 1,
+     "size": 1
+    }
+   ]
+  },
+  {
+   "query": "FRUIT",
+   "rows": [
+    {
+     "kind": "option",
+     "index": 0,
+     "pos": 1,
+     "size": 4
+    },
+    {
+     "kind": "group",
+     "label": "Fruit"
+    },
+    {
+     "kind": "option",
+     "index": 1,
+     "pos": 2,
+     "size": 4
+    },
+    {
+     "kind": "option",
+     "index": 2,
+     "pos": 3,
+     "size": 4
+    },
+    {
+     "kind": "option",
+     "index": 3,
+     "pos": 4,
+     "size": 4
+    }
+   ]
+  }
+ ],
+ "moves": [
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": -1,
+   "key": "ArrowDown",
+   "page": 2,
+   "to": 0
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": -1,
+   "key": "ArrowUp",
+   "page": 2,
+   "to": 4
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": -1,
+   "key": "Home",
+   "page": 2,
+   "to": 0
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": -1,
+   "key": "End",
+   "page": 2,
+   "to": 4
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": -1,
+   "key": "PageDown",
+   "page": 2,
+   "to": 5
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": -1,
+   "key": "PageUp",
+   "page": 2,
+   "to": 3
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 0,
+   "key": "ArrowDown",
+   "page": 2,
+   "to": 5
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 0,
+   "key": "ArrowUp",
+   "page": 2,
+   "to": 0
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 0,
+   "key": "Home",
+   "page": 2,
+   "to": 0
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 0,
+   "key": "End",
+   "page": 2,
+   "to": 4
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 0,
+   "key": "PageDown",
+   "page": 2,
+   "to": 6
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 0,
+   "key": "PageUp",
+   "page": 2,
+   "to": 0
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 2,
+   "key": "ArrowDown",
+   "page": 2,
+   "to": 3
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 2,
+   "key": "ArrowUp",
+   "page": 2,
+   "to": 1
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 2,
+   "key": "Home",
+   "page": 2,
+   "to": 0
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 2,
+   "key": "End",
+   "page": 2,
+   "to": 4
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 2,
+   "key": "PageDown",
+   "page": 2,
+   "to": 4
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 2,
+   "key": "PageUp",
+   "page": 2,
+   "to": 6
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 5,
+   "key": "ArrowDown",
+   "page": 2,
+   "to": 6
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 5,
+   "key": "ArrowUp",
+   "page": 2,
+   "to": 0
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 5,
+   "key": "Home",
+   "page": 2,
+   "to": 0
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 5,
+   "key": "End",
+   "page": 2,
+   "to": 4
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 5,
+   "key": "PageDown",
+   "page": 2,
+   "to": 1
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 5,
+   "key": "PageUp",
+   "page": 2,
+   "to": 0
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 7,
+   "key": "ArrowDown",
+   "page": 2,
+   "to": 0
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 7,
+   "key": "ArrowUp",
+   "page": 2,
+   "to": 4
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 7,
+   "key": "Home",
+   "page": 2,
+   "to": 0
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 7,
+   "key": "End",
+   "page": 2,
+   "to": 4
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 7,
+   "key": "PageDown",
+   "page": 2,
+   "to": 5
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 7,
+   "key": "PageUp",
+   "page": 2,
+   "to": 3
+  }
+ ],
+ "typeahead": [
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": -1,
+   "typed": "c",
+   "to": 5
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 3,
+   "typed": "c",
+   "to": 4
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": 4,
+   "typed": "c",
+   "to": 5
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": -1,
+   "typed": "ca",
+   "to": 4
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": -1,
+   "typed": "cre",
+   "to": 5
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": -1,
+   "typed": "x",
+   "to": -1
+  },
+  {
+   "shown": [
+    0,
+    5,
+    6,
+    1,
+    2,
+    3,
+    4
+   ],
+   "active": -1,
+   "typed": "b",
+   "to": -1
+  }
+ ],
+ "keys": [
+  {
+   "key": "ArrowDown",
+   "state": {
+    "open": false
+   },
+   "intent": "open"
+  },
+  {
+   "key": "ArrowDown",
+   "state": {
+    "open": true
+   },
+   "intent": "move"
+  },
+  {
+   "key": "ArrowDown",
+   "state": {
+    "open": true,
+    "multiple": true
+   },
+   "intent": "move"
+  },
+  {
+   "key": "ArrowDown",
+   "state": {
+    "open": true,
+    "inSearch": true
+   },
+   "intent": "move"
+  },
+  {
+   "key": "ArrowUp",
+   "state": {
+    "open": false
+   },
+   "intent": "open"
+  },
+  {
+   "key": "ArrowUp",
+   "state": {
+    "open": true
+   },
+   "intent": "move"
+  },
+  {
+   "key": "ArrowUp",
+   "state": {
+    "open": true,
+    "multiple": true
+   },
+   "intent": "move"
+  },
+  {
+   "key": "ArrowUp",
+   "state": {
+    "open": true,
+    "inSearch": true
+   },
+   "intent": "move"
+  },
+  {
+   "key": "Enter",
+   "state": {
+    "open": false
+   },
+   "intent": "open"
+  },
+  {
+   "key": "Enter",
+   "state": {
+    "open": true
+   },
+   "intent": "pick"
+  },
+  {
+   "key": "Enter",
+   "state": {
+    "open": true,
+    "multiple": true
+   },
+   "intent": "toggle"
+  },
+  {
+   "key": "Enter",
+   "state": {
+    "open": true,
+    "inSearch": true
+   },
+   "intent": "pick"
+  },
+  {
+   "key": " ",
+   "state": {
+    "open": false
+   },
+   "intent": "open"
+  },
+  {
+   "key": " ",
+   "state": {
+    "open": true
+   },
+   "intent": "pick"
+  },
+  {
+   "key": " ",
+   "state": {
+    "open": true,
+    "multiple": true
+   },
+   "intent": "toggle"
+  },
+  {
+   "key": " ",
+   "state": {
+    "open": true,
+    "inSearch": true
+   },
+   "intent": "none"
+  },
+  {
+   "key": "Escape",
+   "state": {
+    "open": false
+   },
+   "intent": "none"
+  },
+  {
+   "key": "Escape",
+   "state": {
+    "open": true
+   },
+   "intent": "close"
+  },
+  {
+   "key": "Escape",
+   "state": {
+    "open": true,
+    "multiple": true
+   },
+   "intent": "close"
+  },
+  {
+   "key": "Escape",
+   "state": {
+    "open": true,
+    "inSearch": true
+   },
+   "intent": "close"
+  },
+  {
+   "key": "Tab",
+   "state": {
+    "open": false
+   },
+   "intent": "none"
+  },
+  {
+   "key": "Tab",
+   "state": {
+    "open": true
+   },
+   "intent": "tab"
+  },
+  {
+   "key": "Tab",
+   "state": {
+    "open": true,
+    "multiple": true
+   },
+   "intent": "tab"
+  },
+  {
+   "key": "Tab",
+   "state": {
+    "open": true,
+    "inSearch": true
+   },
+   "intent": "tab"
+  },
+  {
+   "key": "Home",
+   "state": {
+    "open": false
+   },
+   "intent": "open"
+  },
+  {
+   "key": "Home",
+   "state": {
+    "open": true
+   },
+   "intent": "move"
+  },
+  {
+   "key": "Home",
+   "state": {
+    "open": true,
+    "multiple": true
+   },
+   "intent": "move"
+  },
+  {
+   "key": "Home",
+   "state": {
+    "open": true,
+    "inSearch": true
+   },
+   "intent": "none"
+  },
+  {
+   "key": "PageDown",
+   "state": {
+    "open": false
+   },
+   "intent": "none"
+  },
+  {
+   "key": "PageDown",
+   "state": {
+    "open": true
+   },
+   "intent": "move"
+  },
+  {
+   "key": "PageDown",
+   "state": {
+    "open": true,
+    "multiple": true
+   },
+   "intent": "move"
+  },
+  {
+   "key": "PageDown",
+   "state": {
+    "open": true,
+    "inSearch": true
+   },
+   "intent": "move"
+  },
+  {
+   "key": "a",
+   "state": {
+    "open": false
+   },
+   "intent": "type"
+  },
+  {
+   "key": "a",
+   "state": {
+    "open": true
+   },
+   "intent": "type"
+  },
+  {
+   "key": "a",
+   "state": {
+    "open": true,
+    "multiple": true
+   },
+   "intent": "type"
+  },
+  {
+   "key": "a",
+   "state": {
+    "open": true,
+    "inSearch": true
+   },
+   "intent": "none"
+  },
+  {
+   "key": "F2",
+   "state": {
+    "open": false
+   },
+   "intent": "none"
+  },
+  {
+   "key": "F2",
+   "state": {
+    "open": true
+   },
+   "intent": "none"
+  },
+  {
+   "key": "F2",
+   "state": {
+    "open": true,
+    "multiple": true
+   },
+   "intent": "none"
+  },
+  {
+   "key": "F2",
+   "state": {
+    "open": true,
+    "inSearch": true
+   },
+   "intent": "none"
+  },
+  {
+   "key": "ArrowUp",
+   "state": {
+    "open": true,
+    "alt": true
+   },
+   "intent": "close"
+  }
+ ],
+ "picks": [
+  {
+   "value": "",
+   "index": 1,
+   "multiple": false,
+   "result": {
+    "value": "apple",
+    "close": true,
+    "changed": true
+   }
+  },
+  {
+   "value": "apple",
+   "index": 2,
+   "multiple": false,
+   "result": {
+    "value": "apple",
+    "close": false,
+    "changed": false
+   }
+  },
+  {
+   "value": "apple",
+   "index": 1,
+   "multiple": false,
+   "result": {
+    "value": "apple",
+    "close": true,
+    "changed": false
+   }
+  },
+  {
+   "value": [],
+   "index": 1,
+   "multiple": true,
+   "result": {
+    "value": [
+     "apple"
+    ],
+    "close": false,
+    "changed": true
+   }
+  },
+  {
+   "value": [
+    "cherry"
+   ],
+   "index": 1,
+   "multiple": true,
+   "result": {
+    "value": [
+     "apple",
+     "cherry"
+    ],
+    "close": false,
+    "changed": true
+   }
+  },
+  {
+   "value": [
+    "apple",
+    "cherry"
+   ],
+   "index": 1,
+   "multiple": true,
+   "result": {
+    "value": [
+     "cherry"
+    ],
+    "close": false,
+    "changed": true
+   }
+  },
+  {
+   "value": [
+    "apple"
+   ],
+   "index": 0,
+   "multiple": true,
+   "result": {
+    "value": [],
+    "close": false,
+    "changed": true
+   }
+  },
+  {
+   "value": [
+    "apple"
+   ],
+   "index": 99,
+   "multiple": true,
+   "result": {
+    "value": [
+     "apple"
+    ],
+    "close": false,
+    "changed": false
+   }
+  }
+ ],
+ "summaries": [
+  {
+   "value": "",
+   "multiple": false,
+   "result": {
+    "text": "Nothing",
+    "empty": false
+   }
+  },
+  {
+   "value": "cherry",
+   "multiple": false,
+   "result": {
+    "text": "Cherry",
+    "empty": false
+   }
+  },
+  {
+   "value": "gone",
+   "multiple": false,
+   "result": {
+    "text": "Choose…",
+    "empty": true
+   }
+  },
+  {
+   "value": [],
+   "multiple": true,
+   "result": {
+    "text": "Choose…",
+    "empty": true
+   }
+  },
+  {
+   "value": [
+    "apple"
+   ],
+   "multiple": true,
+   "result": {
+    "text": "Apple",
+    "empty": false
+   }
+  },
+  {
+   "value": [
+    "apple",
+    "cherry"
+   ],
+   "multiple": true,
+   "result": {
+    "text": "Apple, Cherry",
+    "empty": false
+   }
+  },
+  {
+   "value": [
+    "apple",
+    "cherry",
+    "carrot"
+   ],
+   "multiple": true,
+   "result": {
+    "text": "3 chosen",
+    "empty": false
+   }
+  },
+  {
+   "value": "x",
+   "multiple": false,
+   "placeholder": "Pick a fruit",
+   "result": {
+    "text": "Pick a fruit",
+    "empty": true
+   }
+  }
+ ],
+ "search": [
+  {
+   "count": 3,
+   "search": "auto",
+   "on": false
+  },
+  {
+   "count": 8,
+   "search": "auto",
+   "on": true
+  },
+  {
+   "count": 20,
+   "search": false,
+   "on": false
+  },
+  {
+   "count": 2,
+   "search": true,
+   "on": true
+  }
+ ],
+ "presentation": [
+  {
+   "width": 390,
+   "count": 3,
+   "mode": "list"
+  },
+  {
+   "width": 390,
+   "count": 7,
+   "mode": "sheet"
+  },
+  {
+   "width": 600,
+   "count": 30,
+   "mode": "sheet"
+  },
+  {
+   "width": 601,
+   "count": 30,
+   "mode": "list"
+  },
+  {
+   "width": 1280,
+   "count": 3,
+   "sheet": true,
+   "mode": "sheet"
+  },
+  {
+   "width": 390,
+   "count": 40,
+   "sheet": false,
+   "mode": "list"
+  }
+ ],
+ "places": [
+  {
+   "anchor": {
+    "top": 100,
+    "left": 20,
+    "width": 200,
+    "height": 40
+   },
+   "bounds": {
+    "top": 0,
+    "left": 0,
+    "width": 400,
+    "height": 800
+   },
+   "want": 300,
+   "place": {
+    "side": "below",
+    "top": 144,
+    "left": 20,
+    "width": 200,
+    "maxHeight": 300,
+    "hidden": false
+   }
+  },
+  {
+   "anchor": {
+    "top": 700,
+    "left": 20,
+    "width": 200,
+    "height": 40
+   },
+   "bounds": {
+    "top": 0,
+    "left": 0,
+    "width": 400,
+    "height": 800
+   },
+   "want": 300,
+   "place": {
+    "side": "above",
+    "top": 396,
+    "left": 20,
+    "width": 200,
+    "maxHeight": 300,
+    "hidden": false
+   }
+  },
+  {
+   "anchor": {
+    "top": 700,
+    "left": 20,
+    "width": 200,
+    "height": 40
+   },
+   "bounds": {
+    "top": 0,
+    "left": 0,
+    "width": 400,
+    "height": 800
+   },
+   "want": 40,
+   "place": {
+    "side": "below",
+    "top": 744,
+    "left": 20,
+    "width": 200,
+    "maxHeight": 40,
+    "hidden": false
+   }
+  },
+  {
+   "anchor": {
+    "top": 600,
+    "left": 300,
+    "width": 200,
+    "height": 40
+   },
+   "bounds": {
+    "top": 0,
+    "left": 0,
+    "width": 400,
+    "height": 800
+   },
+   "want": 900,
+   "place": {
+    "side": "below",
+    "top": 644,
+    "left": 200,
+    "width": 200,
+    "maxHeight": 156,
+    "hidden": false
+   }
+  },
+  {
+   "anchor": {
+    "top": 300,
+    "left": 20,
+    "width": 200,
+    "height": 40
+   },
+   "bounds": {
+    "top": 0,
+    "left": 0,
+    "width": 400,
+    "height": 420
+   },
+   "want": 300,
+   "place": {
+    "side": "above",
+    "top": 0,
+    "left": 20,
+    "width": 200,
+    "maxHeight": 296,
+    "hidden": false
+   }
+  },
+  {
+   "anchor": {
+    "top": 900,
+    "left": 20,
+    "width": 200,
+    "height": 40
+   },
+   "bounds": {
+    "top": 0,
+    "left": 0,
+    "width": 400,
+    "height": 800
+   },
+   "want": 100,
+   "place": {
+    "side": "above",
+    "top": 796,
+    "left": 20,
+    "width": 200,
+    "maxHeight": 100,
+    "hidden": true
+   }
+  },
+  {
+   "anchor": {
+    "top": 100,
+    "left": 20,
+    "width": 100,
+    "height": 40
+   },
+   "bounds": {
+    "top": 0,
+    "left": 0,
+    "width": 400,
+    "height": 800
+   },
+   "want": 200,
+   "minWidth": 260,
+   "place": {
+    "side": "below",
+    "top": 144,
+    "left": 20,
+    "width": 260,
+    "maxHeight": 200,
+    "hidden": false
+   }
+  }
+ ],
+ "aria": [
+  {
+   "input": {
+    "open": true,
+    "listId": "l1",
+    "label": "Fruit",
+    "multiple": true,
+    "activeId": "o3"
+   },
+   "field": {
+    "role": "combobox",
+    "aria-haspopup": "listbox",
+    "aria-expanded": "true",
+    "aria-controls": "l1",
+    "aria-label": "Fruit",
+    "aria-activedescendant": "o3"
+   },
+   "list": {
+    "role": "listbox",
+    "id": "l1",
+    "aria-label": "Fruit",
+    "aria-multiselectable": "true"
+   },
+   "option": {
+    "input": {
+     "selected": true,
+     "disabled": false,
+     "pos": 2,
+     "size": 5
+    },
+    "attrs": {
+     "role": "option",
+     "aria-selected": "true",
+     "aria-posinset": "2",
+     "aria-setsize": "5"
+    }
+   }
+  },
+  {
+   "input": {
+    "open": false,
+    "listId": "l1",
+    "label": "Fruit",
+    "disabled": true
+   },
+   "field": {
+    "role": "combobox",
+    "aria-haspopup": "listbox",
+    "aria-expanded": "false",
+    "aria-controls": "l1",
+    "aria-label": "Fruit",
+    "aria-disabled": "true"
+   },
+   "list": {
+    "role": "listbox",
+    "id": "l1",
+    "aria-label": "Fruit"
+   },
+   "option": {
+    "input": {
+     "selected": false,
+     "disabled": true,
+     "pos": 1,
+     "size": 1
+    },
+    "attrs": {
+     "role": "option",
+     "aria-selected": "false",
+     "aria-disabled": "true",
+     "aria-posinset": "1",
+     "aria-setsize": "1"
+    }
+   }
+  }
+ ],
+ "voice": [
+  {
+   "spoken": "apple",
+   "result": {
+    "value": "apple",
+    "label": "Apple"
+   }
+  },
+  {
+   "spoken": "Choose cherry",
+   "result": {
+    "value": "cherry",
+    "label": "Cherry"
+   }
+  },
+  {
+   "spoken": "pick ca",
+   "result": {
+    "value": "carrot",
+    "label": "Carrot"
+   }
+  },
+  {
+   "spoken": "c",
+   "result": {
+    "error": "\"c\" matches more than one choice",
+    "near": [
+     "Cherry",
+     "Carrot",
+     "Crème brûlée"
+    ]
+   }
+  },
+  {
+   "spoken": "banana",
+   "result": {
+    "error": "\"banana\" is not one of the choices",
+    "near": []
+   }
+  },
+  {
+   "spoken": "brulee",
+   "result": {
+    "value": "creme",
+    "label": "Crème brûlée"
+   }
+  },
+  {
+   "spoken": "nothing",
+   "result": {
+    "value": "",
+    "label": "Nothing"
+   }
+  },
+  {
+   "spoken": "clear",
+   "result": {
+    "value": "",
+    "label": "Nothing"
+   }
+  },
+  {
+   "spoken": "small",
+   "result": {
+    "value": "cherry",
+    "label": "Cherry"
+   }
+  },
+  {
+   "spoken": "kiwi",
+   "result": {
+    "error": "\"kiwi\" is not one of the choices",
+    "near": []
+   }
+  },
+  {
+   "spoken": "",
+   "result": {
+    "error": "\"\" is not one of the choices",
+    "near": []
+   }
+  }
+ ],
+ "times": [
+  {
+   "input": {
+    "step": 60,
+    "from": "08:00",
+    "to": "11:00"
+   },
+   "options": [
+    {
+     "value": "08:00",
+     "label": "08:00"
+    },
+    {
+     "value": "09:00",
+     "label": "09:00"
+    },
+    {
+     "value": "10:00",
+     "label": "10:00"
+    },
+    {
+     "value": "11:00",
+     "label": "11:00"
+    }
+   ]
+  },
+  {
+   "input": {
+    "step": 30,
+    "from": "11:30",
+    "to": "13:00",
+    "hours": 12
+   },
+   "options": [
+    {
+     "value": "11:30",
+     "label": "11:30 AM"
+    },
+    {
+     "value": "12:00",
+     "label": "12:00 PM"
+    },
+    {
+     "value": "12:30",
+     "label": "12:30 PM"
+    },
+    {
+     "value": "13:00",
+     "label": "1:00 PM"
+    }
+   ]
+  },
+  {
+   "input": {
+    "step": 0,
+    "from": "x",
+    "to": "00:40"
+   },
+   "options": [
+    {
+     "value": "00:00",
+     "label": "00:00"
+    },
+    {
+     "value": "00:30",
+     "label": "00:30"
+    }
+   ]
+  }
+ ],
+ "months": [
+  {
+   "input": {
+    "year": 2026,
+    "month": 12,
+    "weekStart": 1
+   },
+   "grid": {
+    "title": "December 2026",
+    "days": [
+     "Mon",
+     "Tue",
+     "Wed",
+     "Thu",
+     "Fri",
+     "Sat",
+     "Sun"
+    ],
+    "weeks": [
+     [
+      {
+       "date": "2026-11-30",
+       "day": 30,
+       "inMonth": false,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-01",
+       "day": 1,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-02",
+       "day": 2,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-03",
+       "day": 3,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-04",
+       "day": 4,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-05",
+       "day": 5,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-06",
+       "day": 6,
+       "inMonth": true,
+       "disabled": false
+      }
+     ],
+     [
+      {
+       "date": "2026-12-07",
+       "day": 7,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-08",
+       "day": 8,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-09",
+       "day": 9,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-10",
+       "day": 10,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-11",
+       "day": 11,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-12",
+       "day": 12,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-13",
+       "day": 13,
+       "inMonth": true,
+       "disabled": false
+      }
+     ],
+     [
+      {
+       "date": "2026-12-14",
+       "day": 14,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-15",
+       "day": 15,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-16",
+       "day": 16,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-17",
+       "day": 17,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-18",
+       "day": 18,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-19",
+       "day": 19,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-20",
+       "day": 20,
+       "inMonth": true,
+       "disabled": false
+      }
+     ],
+     [
+      {
+       "date": "2026-12-21",
+       "day": 21,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-22",
+       "day": 22,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-23",
+       "day": 23,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-24",
+       "day": 24,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-25",
+       "day": 25,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-26",
+       "day": 26,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-27",
+       "day": 27,
+       "inMonth": true,
+       "disabled": false
+      }
+     ],
+     [
+      {
+       "date": "2026-12-28",
+       "day": 28,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-29",
+       "day": 29,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-30",
+       "day": 30,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2026-12-31",
+       "day": 31,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-01-01",
+       "day": 1,
+       "inMonth": false,
+       "disabled": false
+      },
+      {
+       "date": "2027-01-02",
+       "day": 2,
+       "inMonth": false,
+       "disabled": false
+      },
+      {
+       "date": "2027-01-03",
+       "day": 3,
+       "inMonth": false,
+       "disabled": false
+      }
+     ],
+     [
+      {
+       "date": "2027-01-04",
+       "day": 4,
+       "inMonth": false,
+       "disabled": false
+      },
+      {
+       "date": "2027-01-05",
+       "day": 5,
+       "inMonth": false,
+       "disabled": false
+      },
+      {
+       "date": "2027-01-06",
+       "day": 6,
+       "inMonth": false,
+       "disabled": false
+      },
+      {
+       "date": "2027-01-07",
+       "day": 7,
+       "inMonth": false,
+       "disabled": false
+      },
+      {
+       "date": "2027-01-08",
+       "day": 8,
+       "inMonth": false,
+       "disabled": false
+      },
+      {
+       "date": "2027-01-09",
+       "day": 9,
+       "inMonth": false,
+       "disabled": false
+      },
+      {
+       "date": "2027-01-10",
+       "day": 10,
+       "inMonth": false,
+       "disabled": false
+      }
+     ]
+    ]
+   }
+  },
+  {
+   "input": {
+    "year": 2027,
+    "month": 2,
+    "weekStart": 0,
+    "min": "2027-02-03",
+    "max": "2027-02-25"
+   },
+   "grid": {
+    "title": "February 2027",
+    "days": [
+     "Sun",
+     "Mon",
+     "Tue",
+     "Wed",
+     "Thu",
+     "Fri",
+     "Sat"
+    ],
+    "weeks": [
+     [
+      {
+       "date": "2027-01-31",
+       "day": 31,
+       "inMonth": false,
+       "disabled": true
+      },
+      {
+       "date": "2027-02-01",
+       "day": 1,
+       "inMonth": true,
+       "disabled": true
+      },
+      {
+       "date": "2027-02-02",
+       "day": 2,
+       "inMonth": true,
+       "disabled": true
+      },
+      {
+       "date": "2027-02-03",
+       "day": 3,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-04",
+       "day": 4,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-05",
+       "day": 5,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-06",
+       "day": 6,
+       "inMonth": true,
+       "disabled": false
+      }
+     ],
+     [
+      {
+       "date": "2027-02-07",
+       "day": 7,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-08",
+       "day": 8,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-09",
+       "day": 9,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-10",
+       "day": 10,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-11",
+       "day": 11,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-12",
+       "day": 12,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-13",
+       "day": 13,
+       "inMonth": true,
+       "disabled": false
+      }
+     ],
+     [
+      {
+       "date": "2027-02-14",
+       "day": 14,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-15",
+       "day": 15,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-16",
+       "day": 16,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-17",
+       "day": 17,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-18",
+       "day": 18,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-19",
+       "day": 19,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-20",
+       "day": 20,
+       "inMonth": true,
+       "disabled": false
+      }
+     ],
+     [
+      {
+       "date": "2027-02-21",
+       "day": 21,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-22",
+       "day": 22,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-23",
+       "day": 23,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-24",
+       "day": 24,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-25",
+       "day": 25,
+       "inMonth": true,
+       "disabled": false
+      },
+      {
+       "date": "2027-02-26",
+       "day": 26,
+       "inMonth": true,
+       "disabled": true
+      },
+      {
+       "date": "2027-02-27",
+       "day": 27,
+       "inMonth": true,
+       "disabled": true
+      }
+     ],
+     [
+      {
+       "date": "2027-02-28",
+       "day": 28,
+       "inMonth": true,
+       "disabled": true
+      },
+      {
+       "date": "2027-03-01",
+       "day": 1,
+       "inMonth": false,
+       "disabled": true
+      },
+      {
+       "date": "2027-03-02",
+       "day": 2,
+       "inMonth": false,
+       "disabled": true
+      },
+      {
+       "date": "2027-03-03",
+       "day": 3,
+       "inMonth": false,
+       "disabled": true
+      },
+      {
+       "date": "2027-03-04",
+       "day": 4,
+       "inMonth": false,
+       "disabled": true
+      },
+      {
+       "date": "2027-03-05",
+       "day": 5,
+       "inMonth": false,
+       "disabled": true
+      },
+      {
+       "date": "2027-03-06",
+       "day": 6,
+       "inMonth": false,
+       "disabled": true
+      }
+     ],
+     [
+      {
+       "date": "2027-03-07",
+       "day": 7,
+       "inMonth": false,
+       "disabled": true
+      },
+      {
+       "date": "2027-03-08",
+       "day": 8,
+       "inMonth": false,
+       "disabled": true
+      },
+      {
+       "date": "2027-03-09",
+       "day": 9,
+       "inMonth": false,
+       "disabled": true
+      },
+      {
+       "date": "2027-03-10",
+       "day": 10,
+       "inMonth": false,
+       "disabled": true
+      },
+      {
+       "date": "2027-03-11",
+       "day": 11,
+       "inMonth": false,
+       "disabled": true
+      },
+      {
+       "date": "2027-03-12",
+       "day": 12,
+       "inMonth": false,
+       "disabled": true
+      },
+      {
+       "date": "2027-03-13",
+       "day": 13,
+       "inMonth": false,
+       "disabled": true
+      }
+     ]
+    ]
+   }
+  }
+ ],
+ "shiftMonth": [
+  {
+   "ym": "2026-12",
+   "by": 1,
+   "to": "2027-01"
+  },
+  {
+   "ym": "2026-01",
+   "by": -1,
+   "to": "2025-12"
+  },
+  {
+   "ym": "2026-06",
+   "by": 0,
+   "to": "2026-06"
+  }
+ ],
+ "questions": [
+  {
+   "kind": "question",
+   "result": {
+    "buttons": [
+     {
+      "id": "no",
+      "label": "No",
+      "primary": false
+     },
+     {
+      "id": "yes",
+      "label": "Yes",
+      "primary": true,
+      "danger": false
+     }
+    ],
+    "dismiss": "no",
+    "focus": "yes"
+   }
+  },
+  {
+   "kind": "question",
+   "yes": "Delete",
+   "no": "Keep",
+   "danger": true,
+   "result": {
+    "buttons": [
+     {
+      "id": "no",
+      "label": "Keep",
+      "primary": false
+     },
+     {
+      "id": "yes",
+      "label": "Delete",
+      "primary": true,
+      "danger": true
+     }
+    ],
+    "dismiss": "no",
+    "focus": "no"
+   }
+  },
+  {
+   "kind": "message",
+   "result": {
+    "buttons": [
+     {
+      "id": "ok",
+      "label": "OK",
+      "primary": true
+     }
+    ],
+    "dismiss": "ok",
+    "focus": "ok"
+   }
+  },
+  {
+   "kind": "message",
+   "ok": "Got it",
+   "result": {
+    "buttons": [
+     {
+      "id": "ok",
+      "label": "Got it",
+      "primary": true
+     }
+    ],
+    "dismiss": "ok",
+    "focus": "ok"
+   }
+  }
+ ]
+}
