@@ -34,7 +34,7 @@ import type { SettingsAction, SettingsItem } from './amberx-settings';
 import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import {
   DESKTOP_WIDGET_TYPE, WIDGET_ANCHORS, WIDGET_ANCHOR_LABEL, WIDGET_DESKTOP_OWNER, WIDGET_FORMS, WIDGET_NARROW_BELOW, WIDGET_SIZES, WIDGET_SIZE_IDS,
-  contentCommands, normalizePlace, widgetContent, widgetForm,
+  normalizePlace, widgetContent, widgetForm,
   type DesktopWidget, type WidgetAnchor, type WidgetContent, type WidgetForm, type WidgetPlace, type WidgetSize,
 } from './engines/desktop-widget-rules.mjs';
 import type { SettingsLevel } from './engines/settingsui';

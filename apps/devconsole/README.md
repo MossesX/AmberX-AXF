@@ -310,6 +310,49 @@ asks for still open. The desktop's hold menu has **Tips**. The dialog is the map
 | "how do I change my password" | `amberx.tips.password` | the password tip's Show me (opens axHub) |
 | "show me the look tip" | `amberx.tips.do` | a tip's Show me |
 
+**Widgets on the desktop** (Brett, Dec 27 2026: "We're gonna make widgets for the desktop, right? So there's gonna be
+a new asset type, right? Desktop widgets."; the asset type `desktop-widget`, desktop-widget@1,
+`framework/core/engines/desktop-widget-rules.mjs`; the running half desktop-widgets@1,
+`framework/core/desktop-widgets.ts`). A widget sits over the wallpaper, beside the icons and under every window. It
+dims and blocks nothing around it, stays whole inside the screen and never covers the dock. **A widget is data, never
+code and never a look of its own**: its name and icon, whose it is, what it shows (words, a number, a state as a word,
+rows, buttons that run commands) or the command that answers what it shows now, the sizes it can be (Small, Wide, Tall,
+Large: cells of the desktop's grid), its own settings, who it is for and how often it is read again. The desktop draws
+it from one mapped asset (`desktop-widget:amberx.widget`) and it wears the skin through the tokens.
+
+Where widgets come from: the desktop's own are assets of the type (`framework/assets/desktop-widget/<id>.json`); **an
+app or a plugin ships its own in its manifest** (`widgets`, amberx-app@1 and amberx-plugin@1):
+`[{ id, name, icon, sizes, shows?, read?: { command }, settings?, for?, refresh?, starts? }]`. They show only while it
+is installed, run only its own commands, and go with it when it is removed, with everything a person saved about them.
+The check fails a widget that names a command that does not exist (`widgetFindings`, on every manifest). **This step
+ships the type and no widget**: the tips are the first one (the next step), so a desktop has no Widgets item until then.
+
+On the desktop: **drag** a widget by finger or mouse (it moves cell by cell and stops at the screen's edge and above
+the dock); **a hold or a right-click** on it (or its ⋯ button, or the menu key) opens its menu: **Size**, **Move to**
+(a corner or the middle), its own settings, **Read it again**, **Remove from the desktop** (said back with *Put it
+back*). The desktop's hold menu has **Widgets**: every widget there is with a switch, and *Put the widgets back as
+they were* (asked first). Desktop settings has the same switches in a **Widgets** section. When the screen turns or
+changes size every widget is laid out again by the same rules (`layoutWidgets`): a place keeps its share of the way
+across and down, a size that does not fit is cut to the biggest that does, no two overlap, and of two put on the same
+cells the one placed last keeps them. A phone held upright and a wide screen each keep their own places. **A widget
+that cannot be read says so on itself** (*Not read*, why, *Try again*) and never takes the others down; one that never
+answers is given up on after four seconds. Each person's own: one row in their part of the store on axHub
+(`desk-widgets.json`: which are on, sizes, places, settings), none while everything is as it started.
+
+| Say | Command | Same as |
+|---|---|---|
+| "widgets" / "what widgets are there" | `amberx.widgets.list` | the hold menu's Widgets |
+| "add the tips widget" / "turn on the tips widget" | `amberx.widget.add` | its switch in Widgets |
+| "remove the tips widget" / "hide the tips widget" | `amberx.widget.remove` | Remove from the desktop |
+| "make the tips widget large" (small, wide, tall) | `amberx.widget.size.<size>` (`amberx.widget.size`) | Size |
+| "move the tips widget to the top left" (top right, bottom left, bottom right, middle) | `amberx.widget.move.<spot>` (`amberx.widget.move`, also a drop: `{ widget, col, row, cols, rows }`) | Move to; a drag |
+| "widget setting tips show me off" | `amberx.widget.set` | its own settings in its menu |
+| "refresh the tips widget" | `amberx.widget.read` | Read it again; Try again |
+| "put the widgets back" | `amberx.widgets.reset` | Put the widgets back as they were |
+
+Tests: `framework/core/desktop-widgets.test.ts` (CI), and in a real browser at phone and computer width, light and
+dark, `apps/devconsole/widgets.clickthrough.test.ts` (needs Playwright: `AXF_PLAYWRIGHT=<playwright-core folder>`).
+
 ## Apps
 
 An app is a manifest and nothing else (`app.manifest.json`, amberx-app@1):

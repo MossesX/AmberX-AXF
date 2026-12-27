@@ -129,7 +129,7 @@ for (const vp of VIEWPORTS) for (const scheme of SCHEMES) {
   const errors: string[] = [];
   page.on('pageerror', (e: Error) => errors.push(e.message));
   const cdp = await context.newCDPSession(page);
-  const shot = async (name: string) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-${vp.id}-${scheme}.png`) }); };
+  const shot = async (name: string) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-${vp.id}-${scheme}.jpg`), type: 'jpeg', quality: 72 }); };
   const settle = async () => { await page.waitForFunction(() => !document.getElementById('amberx-view')?.hasAttribute('aria-busy')); await sleep(350); };
   const open = async (who: string) => { await page.goto(`${base}/${who}/`); await page.waitForSelector('#amberx-view .amberx-tile'); await settle(); };
   /** A hold with a finger, a right-click with a mouse: what opens a menu. */
