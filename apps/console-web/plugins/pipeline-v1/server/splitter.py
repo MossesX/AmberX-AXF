@@ -30,9 +30,13 @@ What pipeline-v1 adds:
 - **A split log** (`explain`): each step's files and where they came from, and why a step is in its round: it starts
   at once, it waits for a step's work, it shares a file with a step before it, or it lists no file and runs alone.
 
-A step whose files the plan lists keeps them (`filesFrom: "plan"`): the splitter only fills steps that list none (or
-that it filled itself before). If even the model pass can't tell (it is off, or not on the VPS host, or its answer
-doesn't pass), the step keeps no files and runs alone, as before, and the log says so.
+A folder in a plan's list is a scope (Dec 27 2026): where the splitter looks and where the step may work, never a
+file two steps fight over (`plan_list`). Files a person listed one by one are kept as they are (`from: "plan"`); a step
+left without a real file goes through the model pass with the file list of its scopes (cut to INDEX_MAX, the likeliest
+by the steps' words first, and the log says when it was cut). A dependency is still a dependency, whatever the files.
+The same real files are worked out for a queued build before it is taken (`needs_files`), so the hold between builds
+compares real files too. If even the model pass can't tell (it is off, or not on the VPS host, or its answer doesn't
+pass), the step keeps no files and runs alone, as before, and the log says why.
 """
 from __future__ import annotations
 
@@ -45,9 +49,11 @@ import tempfile
 from pathlib import Path
 from typing import Any, Callable
 
-PLUGINS = "apps/console-web/plugins"
+PLUGINS = "apps/console-web/plugins"   # this console's plugins
+PLUGIN_DIRS = ["apps/devconsole/plugins", PLUGINS]   # the new console's are read too (same order as its copy): a step that names one is placed
 MAX_FILES = 40
-INDEX_MAX = 600          # repo files listed in the model pass's prompt
+INDEX_MAX = 600          # repo files listed in the model pass's prompt (the likeliest by the steps' words first)
+SCOPE_MAX = 50000        # files read from the places a split looks, before they are cut to INDEX_MAX
 ASK_TIMEOUT_S = 420      # the old SPLIT_TIMEOUT_MS: Fable thinking through a big plan took 172 s (Nov 20 2026)
 SKIP_DIRS = {"node_modules", ".git", "dist", "__pycache__", ".axf-console", ".axf-claude"}
 
@@ -157,33 +163,58 @@ def _fold(s: str) -> str:
 
 
 def plugin_names(repo: Path) -> dict[str, list[str]]:
-    """{folder: [folded names of two words or more]}: the folder (dashes as spaces) and plugin.json's name. Names of one
-    word (`Claude`, `Notes`) are too common in plain text to tell anything."""
+    """{folder path: [folded names of two words or more]}: the folder (dashes as spaces) and plugin.json's label or name,
+    for the new console's plugins and the old console's (PLUGIN_DIRS). Names of one word (`Claude`, `Notes`) are too
+    common in plain text to tell anything."""
     out: dict[str, list[str]] = {}
-    base = repo / PLUGINS
-    if not base.is_dir():
-        return out
-    for d in sorted(base.iterdir()):
-        if not d.is_dir() or d.name.startswith(("_", ".")) or not (d / "plugin.json").is_file():
+    for base in PLUGIN_DIRS:
+        if not (repo / base).is_dir():
             continue
-        try:
-            name = str(json.loads((d / "plugin.json").read_text()).get("name") or "")
-        except (OSError, ValueError):
-            name = ""
-        names = [n for n in dict.fromkeys([_fold(d.name), _fold(name)]) if len(n.split()) >= 2]
-        if names:
-            out[d.name] = names
+        for d in sorted((repo / base).iterdir()):
+            if not d.is_dir() or d.name.startswith(("_", ".")) or not (d / "plugin.json").is_file():
+                continue
+            try:
+                man = json.loads((d / "plugin.json").read_text())
+                name = str(man.get("label") or man.get("name") or "")
+            except (OSError, ValueError, AttributeError):
+                name = ""
+            names = [n for n in dict.fromkeys([_fold(d.name), _fold(name)]) if len(n.split()) >= 2]
+            if names:
+                out.setdefault(f"{base}/{d.name}/", names)
     return out
 
 
 def plugins_named(text: str, names: dict[str, list[str]]) -> list[str]:
-    """The plugin folders (`apps/console-web/plugins/<folder>/`) a text names."""
+    """The plugin folders (`apps/devconsole/plugins/<folder>/`, or the old console's) a text names."""
     folded = _fold(text)
-    return [f"{PLUGINS}/{folder}/" for folder, ns in names.items() if any(n in folded for n in ns)]
+    return [folder for folder, ns in names.items() if any(n in folded for n in ns)]
 
 
 def _safe(p: str) -> bool:
     return bool(p) and not p.startswith("/") and ".." not in Path(p).parts and "*" not in p
+
+
+def plan_list(step: dict[str, Any], repo: Path | None = None) -> tuple[list[str], list[str]]:
+    """A step's own list → (files named one by one, folders). A folder (it ends in `/`, it is a folder of the repo, or a
+    glob such as `framework/cli/*.mjs`, read as the folder it starts in) is a scope: where the splitter looks and where
+    the step may work, never a file two steps fight over. Everything else is a file a person named, kept as it is."""
+    named: list[str] = []
+    folders: list[str] = []
+    for raw in step.get("files") or []:
+        f = str(raw or "").strip().removeprefix("./")
+        if not f:
+            continue
+        head = f.split("*", 1)[0]
+        if "*" in f:
+            folder = head if head.endswith("/") or not head else (head.rsplit("/", 1)[0] + "/" if "/" in head else "")
+        elif f.endswith("/") or (repo is not None and _safe(f) and (repo / f).is_dir()):
+            folder = f.rstrip("/") + "/"
+        else:
+            named.append(f)
+            continue
+        if folder and _safe(folder) and folder not in folders:
+            folders.append(folder)
+    return list(dict.fromkeys(named)), folders
 
 
 def resolve(p: str, repo: Path, scopes: list[str]) -> tuple[str, str]:
@@ -201,7 +232,7 @@ def resolve(p: str, repo: Path, scopes: list[str]) -> tuple[str, str]:
     if p.endswith("/") or not re.search(r"\.[A-Za-z][\w-]*$", p):
         return "", ""
     if "/" not in p:   # a bare file name: the one file of that name in the places named, else not placed here
-        hits = [f for s in scopes for f in list_files(repo, s) if f.rsplit("/", 1)[-1] == p]
+        hits = [f for s in scopes for f in list_files(repo, s, SCOPE_MAX) if f.rsplit("/", 1)[-1] == p]
         return (hits[0], "file") if len(set(hits)) == 1 else ("", "")
     for cand in [p, *(s + p for s in scopes if not p.startswith(s))]:
         if (repo / cand).parent.is_dir() and "/" in cand:
@@ -227,6 +258,32 @@ def list_files(repo: Path, scope: str, limit: int = INDEX_MAX) -> list[str]:
             if len(out) >= limit:
                 return out
     return out
+
+
+_COMMON = set("""this that with from into when then them they their there what which while where will would should could
+also each every only make made makes keep kept same other than more most some step steps file files plan plans build
+builds work works does done just like need needs today used uses using have been were it's isn't don't can't""".split())
+
+
+def _stems(text: str) -> set[str]:
+    """The words of a text worth matching against file paths: four letters or more, common words left out, cut to their
+    first five letters (`splitter` and `split` meet)."""
+    return {w[:5] for w in _fold(text).split() if len(w) >= 4 and w not in _COMMON}
+
+
+def pick_index(files: list[str], words: str, cap: int = INDEX_MAX) -> list[str]:
+    """The model pass's file list, at most `cap`: the files whose path shares the most of the steps' words first (the
+    rest in path order), then shown in path order. Every file when they all fit."""
+    if len(files) <= cap:
+        return list(files)
+    stems = _stems(words)
+
+    def score(f: str) -> int:
+        parts = {t[:5] for t in re.split(r"[^a-z0-9]+", f.lower()) if len(t) >= 4}
+        return len(stems & parts)
+
+    ranked = sorted(range(len(files)), key=lambda i: (-score(files[i]), i))[:cap]
+    return [files[i] for i in sorted(ranked)]
 
 
 # ── the model pass (old askSplitter: a one-shot Fable call, no tools) ────────────────────────────────────────────────
@@ -340,29 +397,41 @@ def read_answer(answer: Any, n: int, repo: Path, scopes: list[str]) -> dict[str,
 
 # ── the split ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def fills(step: dict[str, Any]) -> bool:
-    """The splitter fills a step that lists no files, or one it filled itself before; a plan's own list is kept."""
-    return not step.get("files") or step.get("filesFrom") == "splitter"
+def fills(step: dict[str, Any], repo: Path | None = None) -> bool:
+    """The splitter fills a step that lists no files, one it filled itself before, or one whose list holds a folder (a
+    scope, not a file). A list of files a person named, and nothing else, is kept as it is."""
+    return not step.get("files") or step.get("filesFrom") == "splitter" or bool(plan_list(step, repo)[1])
 
 
-def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[str, str]] | None = None) -> dict[str, Any]:
+def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[str, str]] | None = None,
+          keep: bool = False) -> dict[str, Any]:
     """Every step's files and the steps it waits for, before the build starts.
-    → {steps: [{id, files, filesFrom, after, from, why}], by: rules | rules+model, model: {asked, error, dropped}, log: [line…]}
-    `files` are repo files (or new files a step creates), never folders; `after` = ids of earlier steps whose work it
-    needs. A plan's own files are kept (filesFrom plan) and still count for the dependencies."""
+    → {steps: [{id, files, filesFrom, filled, after, from, why, scope, folders}], by: rules | rules+model,
+       model: {asked, error, dropped, index: {shown, total}}, log: []}
+    `files` are repo files (or new files a step creates), never folders: a folder in the plan's list is a scope (where
+    the splitter looks, `scope`), never a file. Files a person named are kept as they are (`from` plan). Every step left
+    without a real file goes through the model pass with the file list of its scopes. `filled` = the step's files are
+    the splitter's to report (filesFrom splitter); `after` = ids of earlier steps whose work it needs, whatever their
+    files. keep: a step the splitter filled before with real files keeps them (worked out before the build was taken)."""
     steps = list(item.get("steps") or [])
     names = plugin_names(repo)
     plan_text = f"{item.get('title') or ''}\n{item.get('notes') or ''}"
     plan_scopes = plugins_named(plan_text, names)
     known: list[list[str]] = []
     scopes: list[list[str]] = []
+    folders_of: list[list[str]] = []
+    src: list[str] = []
     looked: list[str] = list(plan_scopes)
     for s in steps:
         text = f"{s.get('title') or ''}\n{s.get('text') or ''}"
-        sc = list(dict.fromkeys([*plugins_named(text, names), *plan_scopes]))
+        named, folders = plan_list(s, repo)
+        sc = list(dict.fromkeys([*folders, *plugins_named(text, names), *plan_scopes]))
         found: list[str] = []
-        if not fills(s):
-            found = [str(f) for f in s.get("files") or []]
+        mine = s.get("filesFrom") == "splitter"
+        if named and not mine:
+            found, how = named, "plan"          # named one by one by a person: kept as they are
+        elif named and keep:
+            found, how = named, "before"        # worked out before the build was taken
         else:
             for p in paths_in(text):
                 rp, kind = resolve(p, repo, sc)
@@ -370,19 +439,26 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
                     found.append(rp)
                 elif kind == "folder":
                     sc.append(rp)
+            how = "text" if found else ""
         known.append(list(dict.fromkeys(found))[:MAX_FILES])
         scopes.append(list(dict.fromkeys(sc)))
+        folders_of.append(folders if not mine else [])
+        src.append(how)
         looked += sc
     looked = list(dict.fromkeys(looked))
-    src = ["plan" if not fills(s) else "text" if known[i] else "" for i, s in enumerate(steps)]
+    filled = [fills(s, repo) for s in steps]
     model: dict[str, Any] = {"asked": False, "error": "", "dropped": {}}
     m_deps: list[list[int]] = [[] for _ in steps]
     why: list[str] = ["" for _ in steps]
-    # the model pass only when the words leave a step it fills without a file (the old Fable split, kept quick: one call)
-    if any(fills(s) and not known[i] for i, s in enumerate(steps)):
-        index: list[str] = []
+    # the model pass when a step is left without a real file (the old Fable split, kept quick: one call)
+    if any(filled[i] and not known[i] for i in range(len(steps))):
+        every: list[str] = []
         for sc in looked:
-            index += [f for f in list_files(repo, sc) if f not in index][:max(0, INDEX_MAX - len(index))]
+            every += list_files(repo, sc, SCOPE_MAX)
+        every = list(dict.fromkeys(every))
+        words = plan_text + "\n" + "\n".join(f"{s.get('title') or ''}\n{s.get('text') or ''}" for i, s in enumerate(steps) if not known[i])
+        index = pick_index(every, words)
+        model["index"] = {"shown": len(index), "total": len(every)}
         model["asked"] = True
         text, err = (asker or ask)(split_prompt(item, steps, known, index), repo)
         ans = read_answer(answer_json(text), len(steps), repo, looked) if not err else {"problems": [err]}
@@ -393,24 +469,48 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
             for i, s in enumerate(steps):
                 if ans["dropped"][i]:
                     model["dropped"][s["id"]] = ans["dropped"][i][:5]
-                if fills(s) and ans["files"][i]:
+                if filled[i] and src[i] in ("text", "") and ans["files"][i]:
                     known[i] = list(dict.fromkeys([*known[i], *ans["files"][i]]))[:MAX_FILES]
                     src[i] = "text+model" if src[i] == "text" else "model"
     r_deps = rules_deps([{"text": f"{s.get('title') or ''}\n{s.get('text') or ''}", "files": known[i]} for i, s in enumerate(steps)])
+    pos = {s["id"]: i for i, s in enumerate(steps)}
     out_steps = []
     for i, s in enumerate(steps):
-        after = sorted(set(r_deps[i]) | set(m_deps[i]))
-        out_steps.append({"id": s["id"], "files": known[i], "filesFrom": "plan" if src[i] == "plan" else "splitter",
-                          "after": [steps[j]["id"] for j in after], "from": src[i], "why": why[i]})
+        # a dependency is still a dependency: the step's own `after` (a person's, or worked out before the take) is kept
+        own = [pos[a] for a in (s.get("after") or []) if isinstance(a, str) and pos.get(a, i) < i]
+        after = sorted(set(r_deps[i]) | set(m_deps[i]) | set(own))
+        out_steps.append({"id": s["id"], "files": known[i], "filesFrom": "splitter" if filled[i] else "plan", "filled": filled[i],
+                          "after": [steps[j]["id"] for j in after], "from": src[i], "why": why[i],
+                          "scope": scopes[i], "folders": folders_of[i]})
     return {"steps": out_steps, "by": "rules+model" if model["asked"] and not model["error"] else "rules", "model": model,
             "log": []}
 
 
 def guesses(steps: list[dict[str, Any]], repo: Path) -> list[dict[str, Any]]:
     """Without the model pass: for every step the splitter may fill, {id, files} from its words alone (files may be [] =
-    can't tell). Steps whose files the plan lists are left out. (What a dry run shows.)"""
+    can't tell). Steps whose files the plan lists one by one are left out. (What a dry run shows.)"""
     r = split({"steps": steps}, repo, asker=lambda _p, _r: ("", "dry run: no model pass"))
-    return [{"id": x["id"], "files": x["files"]} for x, s in zip(r["steps"], steps) if fills(s)]
+    return [{"id": x["id"], "files": x["files"]} for x in r["steps"] if x["filled"]]
+
+
+def signature(item: dict[str, Any]) -> str:
+    """What the split of a build depends on (its words and its steps' lists): the same signature = the same answer."""
+    return json.dumps([item.get("title"), item.get("notes"), [[s.get("id"), s.get("title"), s.get("text"), s.get("files"), s.get("filesFrom")]
+                                                              for s in item.get("steps") or []]], sort_keys=True, default=str)
+
+
+def needs_files(item: dict[str, Any], repo: Path | None = None) -> bool:
+    """A queued build whose steps don't all hold real files yet: one lists none, or lists a folder (a scope). Its real
+    files are worked out before it is taken, so the hold between builds compares real files, not folders."""
+    return any(fills(s, repo) and s.get("filesFrom") != "splitter" for s in item.get("steps") or [])
+
+
+def _short(f: str) -> str:
+    """A path in the split log: a plugin's files without the plugins folder in front."""
+    for base in PLUGIN_DIRS:
+        if f.startswith(base + "/"):
+            return f.removeprefix(base + "/")
+    return f
 
 
 def explain(groups: list[list[str]], steps: list[dict[str, Any]], result: dict[str, Any] | None = None) -> list[str]:
@@ -420,11 +520,15 @@ def explain(groups: list[list[str]], steps: list[dict[str, Any]], result: dict[s
     by_id = {s["id"]: s for s in steps}
     info = {x["id"]: x for x in (result or {}).get("steps") or []}
     where = {sid: n for n, g in enumerate(groups) for sid in g}
-    src_words = {"plan": "the plan's list", "text": "named in its text", "model": "the model pass", "text+model": "its text and the model pass", "": "none found"}
+    src_words = {"plan": "the plan's list", "before": "worked out before it was taken", "text": "named in its text", "model": "the model pass", "text+model": "its text and the model pass", "": "none found"}
     lines: list[str] = []
     m = (result or {}).get("model") or {}
     if m.get("asked"):
         lines.append("model pass: " + (f"not used ({m['error']})" if m.get("error") else "named files and dependencies"))
+        ix = m.get("index") or {}
+        if int(ix.get("total") or 0) > int(ix.get("shown") or 0):
+            lines.append(f"model pass: the file list was cut to {ix['shown']} of {ix['total']} files in the places it looks "
+                         "(the likeliest by the steps' words first)")
     for n, g in enumerate(groups, 1):
         lines.append(f"round {n}: step {', '.join(str(num.get(x, x)) for x in g)}" + (" side by side" if len(g) > 1 else ""))
     for s in steps:
@@ -437,7 +541,8 @@ def explain(groups: list[list[str]], steps: list[dict[str, Any]], result: dict[s
         if after:
             reasons.append("waits for step " + ", ".join(str(num[a]) for a in after) + "'s work" + (f" ({x['why']})" if x.get("why") else ""))
         if not files:
-            reasons.append("no file found: runs alone")
+            reasons.append("no file found: runs alone" + (f" (model pass not used: {m['error'][:120]})" if m.get("error")
+                                                          else " (the model pass named none)" if m.get("asked") else ""))
         elif g:
             earlier = [o for o in steps if o["id"] != sid and where.get(o["id"], 99) < g and set(files) & set(o.get("files") or [])]
             near = max(earlier, key=lambda o: where[o["id"]]) if earlier else None
@@ -448,8 +553,11 @@ def explain(groups: list[list[str]], steps: list[dict[str, Any]], result: dict[s
             reasons.append("starts at once")
         elif not reasons:
             reasons.append("after a step that runs alone")
-        shown = ", ".join(f.removeprefix(PLUGINS + "/") for f in files[:4]) + (f" +{len(files) - 4}" if len(files) > 4 else "")
+        shown = ", ".join(_short(f) for f in files[:4]) + (f" +{len(files) - 4}" if len(files) > 4 else "")
         lines.append(f"step {num[sid]} (round {(g or 0) + 1}): {shown or 'no files'} [{src_words.get(x.get('from', 'plan' if s.get('filesFrom') == 'plan' else ''), 'none found')}]; {'; '.join(reasons)}")
+        if x.get("folders"):
+            lines.append(f"step {num[sid]}: the plan's folders are where it looks and works, not files it shares: "
+                         + ", ".join(_short(f) for f in x["folders"][:4]) + (f" +{len(x['folders']) - 4}" if len(x["folders"]) > 4 else ""))
     for sid, dr in (m.get("dropped") or {}).items():
         if sid in num:
             lines.append(f"step {num[sid]}: dropped from the model's list (a folder or not a repo path): {', '.join(dr)}")

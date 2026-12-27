@@ -752,7 +752,9 @@ const pipelineNext: PluginRun = async (args, ctx) => {
   const rules = rulesOf(args);
   if (!D.drives(doc)) return { lane, builds: [], control: brakeView(doc, lane), driver: D.stamp(doc), said: `Nothing may start here. ${D.OFF_SAID}` };
   const builds = M.take(doc, lane, limit).map((it) => P.forPipeline(it, rulesFor(rules, it)));
-  return { lane, builds, control: brakeView(doc, lane), driver: D.stamp(doc), said: builds.length ? `Next: ${builds.map((b) => b.title).join('; ')}.` : 'Nothing may start now.' };
+  // queued: every queued build of the lane with its steps, so the pipeline works out their real files before one is taken
+  const queued = args.queued ? M.queue(doc, lane).slice(0, 20).map((it) => P.forPipeline(it, [])) : undefined;
+  return { lane, builds, ...(queued ? { queued } : {}), control: brakeView(doc, lane), driver: D.stamp(doc), said: builds.length ? `Next: ${builds.map((b) => b.title).join('; ')}.` : 'Nothing may start now.' };
 };
 
 const pipelineRunning: PluginRun = async (args, ctx) => {

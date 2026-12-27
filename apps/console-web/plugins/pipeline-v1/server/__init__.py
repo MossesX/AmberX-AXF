@@ -116,6 +116,18 @@ class _Lane:
     def control(self) -> dict:
         return self._s.control(lane=self.lane)
 
+    def queued(self) -> list[dict]:
+        """The lane's queued builds in queue order, with their steps (their real files are worked out before one is
+        taken). [] when this Build Studio can't list them."""
+        s = self._s
+        if hasattr(s, "queued"):
+            return list(s.queued(lane=self.lane) or [])
+        if hasattr(s, "state"):
+            st = s.state() or {}
+            by_id = {it.get("id"): it for it in st.get("items") or []}
+            return [by_id[i] for i in st.get("testQueue" if self.lane == "test" else "queue") or [] if i in by_id]
+        return []
+
     def __getattr__(self, name: str) -> Any:
         return getattr(self._s, name)
 
@@ -149,17 +161,64 @@ def groups_note(groups: list[list[str]], steps: list[dict]) -> str:
     return f"split into {len(groups)} group{'' if len(groups) == 1 else 's'}: " + " then ".join(parts) if groups else "no steps to split"
 
 
+PRESPLIT_MAX = 2   # queued builds whose real files are worked out per pass (each may take one model pass)
+_PRESPLIT: dict[str, str] = {}   # build id → its signature after the last work-out left a step unplaced: not asked again until it changes
+
+
+def work_out_queued(s: Any, by: str, but: str = "") -> list[dict[str, Any]]:
+    """Before a build is taken: the real files of the queued builds whose steps list a folder or nothing
+    (splitter.needs_files), worked out the same way as at the split and reported to Build Studio (filesFrom splitter),
+    so its hold between builds (a queued build waiting on a running one for the same files) compares real files, not
+    folders. A step it can't place keeps the plan's list (its folders still hold, to be safe) and the build is not asked
+    again until it changes. `but` = the build about to be taken (its split works it out). Nothing while the lane is
+    paused. → [{id, title, steps, by, error?, refused?}]"""
+    out: list[dict[str, Any]] = []
+    try:
+        if s.control().get("paused"):
+            return out
+        queued = s.queued()
+    except Exception:  # noqa: BLE001 — Build Studio can't list its queue: the split still works it out at the take
+        return out
+    repo = launcher.root()
+    for it in queued:
+        if len(out) >= PRESPLIT_MAX:
+            break
+        if it.get("id") == but or not it.get("steps") or not splitter.needs_files(it, repo) or _PRESPLIT.get(it.get("id")) == splitter.signature(it):
+            continue
+        res = splitter.split(it, repo)
+        status = {x["id"]: x.get("status") or "todo" for x in it["steps"]}
+        rep = [{"id": x["id"], "status": status[x["id"]], "files": x["files"], "filesFrom": "splitter", "after": x["after"]}
+               for x in res["steps"] if x["filled"] and x["files"]]
+        entry: dict[str, Any] = {"id": it["id"], "title": it.get("title", ""), "steps": len(rep), "by": res["by"],
+                                 **({"error": res["model"]["error"]} if res["model"].get("error") else {})}
+        if rep:
+            try:
+                s.report({"id": it["id"], "steps": rep}, by)
+            except Exception as e:  # noqa: BLE001 — refused: the split works it out again at the take
+                entry["refused"] = _refusal(e)
+        if len(rep) < sum(1 for x in res["steps"] if x["filled"]) and "refused" not in entry:
+            told = {r["id"]: r for r in rep}
+            _PRESPLIT[it["id"]] = splitter.signature({**it, "steps": [{**st, **({"files": told[st["id"]]["files"], "filesFrom": "splitter"} if st["id"] in told else {})} for st in it["steps"]]})
+        out.append(entry)
+    return out
+
+
 def split_next(dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]:
     """Take the head of the queue (if the brake allows one) and split it: report splitting, then building with the
     groups. dry_run: work out the groups and report nothing. Returns {ok, took, groups, note, reports}."""
     s = studio()
     nxt = s.next(1)
+    # the queued builds it would not take now get their real files first (a folder in a plan's list held them, or a
+    # step listing nothing slipped past the hold); when that frees one ahead in line, the take is asked again
+    worked = [] if dry_run else work_out_queued(s, by, but=nxt[0]["id"] if nxt else "")
+    if any(w["steps"] and "refused" not in w for w in worked):
+        nxt = s.next(1)
     if not nxt:
         c = s.control()
         held = c.get("held") or []
         why = f"paused{': ' + c['why'] if c.get('why') else ''}" if c.get("paused") else ("full (cap reached)" if not c.get("room") else
               "; ".join(f"{h['title']!r} held: {h['why']}" for h in held[:3]) if held else "the queue is empty")
-        return {"ok": True, "took": None, "note": f"nothing to take: {why}", "control": c}
+        return {"ok": True, "took": None, "note": f"nothing to take: {why}", "control": c, **({"workedOut": worked} if worked else {})}
     item = nxt[0]
     if not item.get("steps"):
         # an empty plan: nothing to build. It is reported failed straight from the queue (never split, never held), so
@@ -186,14 +245,15 @@ def split_next(dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]
         return {"ok": True, "took": item["id"], "title": item.get("title", ""), "files": {g["id"]: g["files"] for g in found},
                 "rules": [r["id"] for r in item.get("rules") or []], "dryRun": True, "reports": [], "groups": groups,
                 "note": groups_note(groups, steps)}
-    res = splitter.split(item, launcher.root())
+    res = splitter.split(item, launcher.root(), keep=True)   # real files worked out before the take are kept
     status = {x["id"]: x.get("status") or "todo" for x in steps}
-    filled = [x for x, st in zip(res["steps"], steps) if splitter.fills(st)]
+    filled = [x for x in res["steps"] if x["filled"]]
     reported = [{"id": x["id"], "status": status[x["id"]], "after": x["after"],
                  **({"files": x["files"], "filesFrom": "splitter"} if x in filled else {})} for x in res["steps"]]
     out: dict[str, Any] = {"ok": True, "took": item["id"], "title": item.get("title", ""), "files": {x["id"]: x["files"] for x in filled},
                            "after": {x["id"]: x["after"] for x in res["steps"] if x["after"]}, "by": res["by"],
-                           "rules": [r["id"] for r in item.get("rules") or []], "dryRun": False, "reports": []}
+                           "rules": [r["id"] for r in item.get("rules") or []], "dryRun": False, "reports": [],
+                           **({"workedOut": worked} if worked else {})}
     n = len(steps)
     told = sum(1 for x in filled if x["files"])
     waits = sum(1 for x in res["steps"] if x["after"])

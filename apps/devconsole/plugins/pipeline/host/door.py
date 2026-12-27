@@ -194,6 +194,10 @@ class ShellStudio:
     def next(self, limit: int = 1, lane: str = "live") -> list[dict[str, Any]]:
         return list(self._run("pipeline.next", self._rules({"limit": int(limit), "lane": lane})).get("builds") or [])
 
+    def queued(self, lane: str = "live") -> list[dict[str, Any]]:
+        """Every queued build of the lane with its steps (their real files are worked out before one is taken)."""
+        return list(self._run("pipeline.next", {"limit": 1, "lane": lane, "queued": True}).get("queued") or [])
+
     def running(self, lane: str = "live") -> list[dict[str, Any]]:
         return list(self._run("pipeline.running", self._rules({"lane": lane})).get("builds") or [])
 

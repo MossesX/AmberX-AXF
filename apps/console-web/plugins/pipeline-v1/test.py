@@ -256,6 +256,8 @@ bs("POST", "pipeline/cap", {"cap": 2, "why": "same-files drill"})
 r = pv("split-next", {})
 check(r["took"] is None and "'Same file as a' held: same files as" in r["note"] and "b.py" in r["note"] and item(c3["id"])["status"] == "queued",
       "same files: a free slot, but split-next holds the build that would fight the running one over b.py and says why")
+check(any(x["id"] == c3["id"] and x["steps"][0]["files"] == ["b.py"] for x in PV.studio().queued()),
+      "queued(): the lane's queued builds with their steps, from Build Studio's state (real files are worked out before the take)")
 bs("POST", "recall", {"id": c3["id"]})
 bs("POST", "pipeline/cap", {"cap": 1, "why": "back to one"})
 bs("POST", "send", {"id": c2["id"], "to": "queued"})
@@ -2505,6 +2507,13 @@ check(r["took"] is None or r["took"] not in BAD, "bad input: a failed bad build 
 PV.raw_studio = RAW_STUDIO
 BAD.clear()
 pv("give-up", {"id": nxt["id"], "why": "bad input drill over"})
+
+# 6z. a folder in a plan's list is a scope, not a file (Dec 27 2026): split_scopes.py, kept word for word the same as the
+# new console's copy, so both splitters answer the same on the same plan
+_ss = importlib.util.spec_from_file_location("pipeline_split_scopes", HERE / "split_scopes.py")
+SS = importlib.util.module_from_spec(_ss)
+_ss.loader.exec_module(SS)
+SS.run(SP, PV, check, TMP)
 
 # 7. reports only, never starts by itself, never names Build Studio's folder
 src = "".join((HERE / "server" / f).read_text() for f in ("__init__.py", "runner.py", "launcher.py", "prci.py", "fixer.py", "jam.py", "driver.py", "throttle.py"))

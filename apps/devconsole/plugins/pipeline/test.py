@@ -429,6 +429,25 @@ passes_until(lambda: plan_of(pm)["status"] != "building")
 for x in (pk, pm):   # these two have shown what they were for: they leave the line
     run("pipeline.give-up", {"id": x, "confirm": True, "why": "test over"})
 
+# 4z. a folder in a plan's list is a scope, not a file (Dec 27 2026): split_scopes.py, kept word for word the same as Pipeline
+# v1's copy, so both splitters answer the same on the same plan
+_ss = importlib.util.spec_from_file_location("pipeline_split_scopes", HERE / "split_scopes.py")
+SS = importlib.util.module_from_spec(_ss)
+_ss.loader.exec_module(SS)
+SS.run(PV.splitter, PV, check, TMP)
+
+# the real Build Studio: pipeline.next {queued} lists the queued builds with their steps, and a real-file report on a
+# queued build replaces its folder (what the hold between builds compares)
+pq, (sq,) = new_plan("Folder plan", [{"title": "edit q", "text": "edit q.py", "files": ["qdir/"]}])
+bs("queue", {"id": pq})
+sq_ = ST.ShellStudio(ST.Door())
+got = next((x for x in sq_.queued() if x["id"] == pq), {})
+check(got.get("steps") and got["steps"][0]["files"] == ["qdir/"], "pipeline.next {queued: true}: every queued build of the lane, with its steps", got)
+sq_.report({"id": pq, "steps": [{"id": sq, "status": "todo", "files": ["qdir/q.py"], "filesFrom": "splitter", "after": []}]}, "test")
+check(step_of(pq)["files"] == ["qdir/q.py"] and step_of(pq)["filesFrom"] == "splitter" and plan_of(pq)["status"] == "queued",
+      "a queued build's real files, worked out before the take, are kept by Build Studio (it stays queued)", step_of(pq))
+bs("recall", {"id": pq, "by": "test", "why": "test over"})
+
 # 5. the file list is a hard fence; a merged branch's files are not the step's ───────────────────────────────────────────
 LN = PV.launcher
 W = TMP / "fence"
