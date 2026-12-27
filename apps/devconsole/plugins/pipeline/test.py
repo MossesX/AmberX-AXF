@@ -443,6 +443,13 @@ NF = importlib.util.module_from_spec(_nf)
 _nf.loader.exec_module(NF)
 NF.run(PV, check, TMP)
 
+# two steps that change the same file anyway are caught and nothing is lost (Dec 27 2026): clash.py, kept word for word
+# the same in both copies of the pipeline
+_cl = importlib.util.spec_from_file_location("pipeline_clash", HERE / "clash.py")
+CL = importlib.util.module_from_spec(_cl)
+_cl.loader.exec_module(CL)
+CL.run(PV, check, TMP)
+
 # the real Build Studio: pipeline.next {queued} lists the queued builds with their steps, and a real-file report on a
 # queued build replaces its folder (what the hold between builds compares)
 pq, (sq,) = new_plan("Folder plan", [{"title": "edit q", "text": "edit q.py", "files": ["qdir/"]}])
@@ -454,6 +461,37 @@ sq_.report({"id": pq, "steps": [{"id": sq, "status": "todo", "files": ["qdir/q.p
 check(step_of(pq)["files"] == ["qdir/q.py"] and step_of(pq)["filesFrom"] == "splitter" and plan_of(pq)["status"] == "queued",
       "a queued build's real files, worked out before the take, are kept by Build Studio (it stays queued)", step_of(pq))
 bs("recall", {"id": pq, "by": "test", "why": "test over"})
+
+# two steps side by side change a file neither named, with the real Build Studio and real passes: the first is kept,
+# the other runs again on top of it, the build's history says so, and the next split of a like step knows the file
+os.environ.update(STUB_TOUCH="", STUB_HOLD="", STUB_CMD='f=e.py; case "$name" in *"$CLASH_B"*) f=f.py;; esac; echo "by $name" > "$f"; echo "by $name" > a.py')
+pc, (ca, cb) = new_plan("Clash plan", [{"title": "Add the export button", "text": "edit e.py"}, {"title": "Tidy the footer links", "text": "edit f.py"}])
+os.environ["CLASH_B"] = cb
+bs("queue", {"id": pc})
+passes_until(lambda: all(x["status"] == "done" for x in plan_of(pc)["steps"]), 24)
+p = plan_of(pc)
+whys = [h.get("why") or "" for h in p.get("history") or []]
+check(all(x["status"] == "done" for x in p["steps"]) and any(w.startswith("Clash in a.py: step 2 runs again on top of step 1, which finished first and is kept. Cost:") for w in whys)
+      and any(w.startswith("Clash settled: step 2 ran again and is in.") for w in whys),
+      "a real clash, end to end: both steps end done and the build's history says what clashed, which step ran again and what it cost", [[x["status"] for x in p["steps"]], whys[-6:]])
+check([c.get("state") for c in (p.get("build") or {}).get("clashes") or []] == ["again", "in"] and "re-run after a clash" in p["steps"][1]["result"]
+      and f"pv1-{pc}-{cb}-c1" in launches() and not refs(f"refs/pv1-jam/{cb}"),
+      "the build keeps the clash with the pipeline's own words; the re-run is a run of its own name and no normal try was used", [(p.get("build") or {}).get("clashes"), p["steps"][1]["result"]])
+check(p["steps"][0].get("beyond") == ["a.py"] and bs("pipeline.forecasts")["total"] >= 2, "what each step changed beyond its forecast is kept by Build Studio", [p["steps"][0], bs("pipeline.forecasts")])
+run("pipeline.give-up", {"id": pc, "confirm": True, "why": "test over"})
+os.environ.update(STUB_TOUCH="m.py", STUB_CMD="", STUB_HOLD="1")
+pl, (la, lb) = new_plan("Like plan", [{"title": "Add an export button", "text": "edit e.py"}, {"title": "Change the sort order", "text": "edit n.py"}])
+known = bs("pipeline.forecasts", {"id": pl})
+check(list(known["steps"]) == [la] and known["steps"][la]["files"] == ["a.py"], "pipeline.forecasts: a step like one seen before gets the file that one changed beyond its forecast", known)
+bs("queue", {"id": pl})
+passes_until(lambda: plan_of(pl)["status"] == "building", 6)
+p = plan_of(pl)
+check(p["steps"][0]["files"] == ["e.py", "a.py"] and p["steps"][1]["files"] == ["n.py"] and any("also a.py" in ln and "beyond its forecast before" in ln for ln in ((p.get("build") or {}).get("split") or {}).get("lines") or []),
+      "the next split of a similar step knows better: the file is in its forecast, and the split log says where it came from", [p["steps"][0]["files"], ((p.get("build") or {}).get("split") or {}).get("lines")])
+for x in p["steps"]:
+    (HD / f"go-pv1-{pl}-{x['id']}"[:51]).write_text("")
+os.environ.update(STUB_HOLD="")
+run("pipeline.give-up", {"id": pl, "confirm": True, "why": "test over"})
 
 # 5. the file list is a hard fence; a merged branch's files are not the step's ───────────────────────────────────────────
 LN = PV.launcher

@@ -219,6 +219,10 @@ class ShellStudio:
     def fixes(self, item_id: str) -> str:
         return str(self._run("pipeline.fixes", {"id": item_id}).get("brief") or "")
 
+    def forecasts(self, item_id: str) -> dict[str, Any]:
+        """{step id: {files, like}}: what steps like this build's changed beyond their forecast before (PIPELINE.md §8)."""
+        return dict(self._run("pipeline.forecasts", {"id": item_id}).get("steps") or {})
+
     def report(self, report: dict[str, Any], by: str = "pipeline") -> dict[str, Any]:
         """One report, with the driver's epoch on it. Build Studio refuses one whose epoch is not the driver's now."""
         if self.epoch is None:

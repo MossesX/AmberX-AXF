@@ -1213,7 +1213,12 @@ const splitLogText = (split: Rec | null): string => (split?.lines?.length ? text
  *
  *   { id, status?, note?, branch?, pr?: { number, url, base?, stackedOn?, state? }, ci?: { state, url? },
  *     steps?: [ { id, status, result?, files?, filesFrom?, after?, doing?, error?, progress? } ],
- *     split?: { how, lines }, fixPr?: { number, url, touches, state? }, merged?: { sha?, at? }, stopped?: {…} }
+ *     split?: { how, lines }, fixPr?: { number, url, touches, state? }, merged?: { sha?, at? }, stopped?: {…},
+ *     clash?: { step, state: again | in | failed, again, files?, with?, kind?, kept?, costS?, tookS?, text } }
+ *
+ * A step's `beyond` = the files it changed beyond the splitter's forecast (kept on the step; index.ts keeps them for
+ * the next split of a similar step, forecast.ts). `clash` = two steps that ran side by side changed the same file and
+ * could not be put together: a line in the build's history, in plain words (PIPELINE.md §8).
  */
 export function pipelineReport(doc: Doc, report: unknown, by = 'pipeline'): Item {
   if (!isObj(report)) throw new Refused('a report is an object', 'invalid');
@@ -1287,6 +1292,7 @@ export function pipelineReport(doc: Doc, report: unknown, by = 'pipeline'): Item
     st.status = sr.status; st.done = sr.status === 'done';
     if ('result' in sr) st.result = text(sr.result, 4000);
     if ('files' in sr) st.files = filesOfList(sr.files);
+    if (Array.isArray(sr.beyond)) st.beyond = filesOfList(sr.beyond, false).slice(0, 40);
     if (sr.filesFrom === 'plan' || sr.filesFrom === 'splitter') st.filesFrom = sr.filesFrom;
     if ('after' in sr) st.after = afterOf(sr.after).filter((x) => x !== st.id);
     st.updatedAt = at;
@@ -1297,6 +1303,11 @@ export function pipelineReport(doc: Doc, report: unknown, by = 'pipeline'): Item
     delete b.resplit; // a fresh split from the pipeline's splitter answers a re-split asked before it
   }
   if (report.note) b.pipeline = { ...(b.pipeline ?? {}), note: text(report.note, 400), at };
+  const cl = clashOf(it, report);
+  if (cl) { // two steps changed the same file anyway: kept on the build, and a line of its history in plain words
+    b.clashes = [...(Array.isArray(b.clashes) ? b.clashes : []), { at, ...cl }].slice(-CLASHES_MAX);
+    history(it, it.status, it.status, by, clashLine(it, cl));
+  }
   logReport(doc, it, report, srs, by);
   if (moved) log(doc, it, 'status', text(report.note, 400) || `pipeline: ${to}`, by, { from: moved[0], to: moved[1] }, { state: endsOf(it).has(to!) ? to! : '' });
   it.build = b;
@@ -1315,7 +1326,34 @@ function logReport(doc: Doc, it: Item, report: Rec, srs: Rec[], by: string): voi
     log(doc, it, 'fix', Number.isInteger(fx.number) ? `fix PR #${fx.number} ${fx.state || 'open'}` : `fix attempt ${fx.state || 'abandoned'}`, by, keep(fx, ['number', 'url', 'state', 'touches']));
   }
   if (isObj(report.merged)) log(doc, it, 'merged', 'merged', by, { sha: text(report.merged.sha, 80) });
+  const cl = clashOf(it, report);
+  if (cl) log(doc, it, 'clash', cl.text || clashLine(it, cl), by, keep(cl, ['step', 'state', 'again', 'files', 'with', 'costS', 'tookS']));
   if (report.note && !report.status) log(doc, it, 'note', text(report.note, 400), by);
+}
+
+const CLASHES_MAX = 50;
+const CLASH_STATES = ['again', 'in', 'failed'];
+
+/** A report's clash ({ step, state, again, files, with, kind, kept, costS, tookS, text }), cleaned, or null. */
+function clashOf(it: Item, report: Rec): Rec | null {
+  const c = report.clash;
+  if (!isObj(c) || !(it.steps as Step[]).some((s) => s.id === c.step) || !CLASH_STATES.includes(c.state)) return null;
+  const secs = (v: unknown): number => Math.max(0, Math.round(Number(v) || 0));
+  return {
+    step: c.step, state: c.state, again: clampInt(Number(c.again) || 0, 0, 99), kind: text(c.kind, 20), kept: text(c.kept, 80),
+    files: filesOfList(c.files, false).slice(0, 20), with: afterOf(c.with), costS: secs(c.costS), tookS: secs(c.tookS), text: text(c.text, 1000),
+  };
+}
+
+/** A clash as one short line of the build's history: what clashed, which step is kept, which runs again, the cost in time. */
+export function clashLine(it: Item, c: Rec): string {
+  const num = (id: string): string => `step ${(it.steps as Step[]).findIndex((s) => s.id === id) + 1}`;
+  const mins = (s: number): string => (s < 60 ? 'under a minute' : `${Math.round(s / 60)} min`);
+  const files: string = (c.files as string[]).slice(0, 2).join(', ') + ((c.files as string[]).length > 2 ? ` and ${(c.files as string[]).length - 2} more` : '');
+  const first: string = (c.with as string[]).map(num).join(' and ') || 'the work already in';
+  if (c.state === 'in') return text(`Clash settled: ${num(c.step)} ran again and is in. The re-run took ${mins(c.tookS)} (${c.again} after a clash, not counted as a try).`, 400);
+  if (c.state === 'failed') return text(`Clash: ${num(c.step)} failed after ${c.again} re-runs, still clashing with ${first}${files ? ` in ${files}` : ''}. Nothing was overwritten; its work is kept.`, 400);
+  return text(`Clash in ${files}: ${num(c.step)} runs again on top of ${first}, which finished first and is kept. Cost: ${mins(c.costS)} to do again (re-run ${c.again}, not a try).`, 400);
 }
 
 /** Two listed paths meet: the same file, or one is a folder (ends in '/') the other is in. */

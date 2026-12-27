@@ -27,6 +27,7 @@ import * as A from './apps';
 import { CONTRACT } from './contract';
 import * as D from './driver';
 import * as F from './fixes';
+import * as FC from './forecast';
 import * as I from './importer';
 import * as M from './model';
 import { defaultOrder, queuedAt, shortStamp } from './orchorder';
@@ -800,8 +801,17 @@ const pipelineReport: PluginRun = async (args, ctx) => {
   if (!str(report.id)) throw refuse('a report names its build: { id, status?, steps?, pr?, ci?, fixPr?, merged?, note? }');
   const out = await change(ctx, (doc) => {
     D.mustBeNow(doc, report.epoch ?? args.epoch);
-    const was = M.find(doc, report.id).status;
+    const before = M.find(doc, report.id);
+    const was = before.status;
+    const listed: Record<string, string[]> = Object.fromEntries((before.steps as Rec[]).map((st) => [st.id, [...(st.files ?? [])]]));
     const it = M.pipelineReport(doc, report, str(args.by, 120) || 'pipeline');
+    // what a step changed beyond the splitter's forecast is kept, so the next split of a similar step knows better
+    for (const sr of (Array.isArray(report.steps) ? report.steps : []) as Rec[]) {
+      const st = (it.steps as Rec[]).find((x) => x.id === sr?.id);
+      if (st && sr.status === 'done' && Array.isArray(sr.beyond) && sr.beyond.length) {
+        FC.addMiss(doc, { title: st.title, app: it.app, listed: (listed[st.id] ?? []).filter((f) => !sr.beyond.includes(f)), beyond: sr.beyond, build: it.id, step: st.id });
+      }
+    }
     return { build: full(it), was };
   }, 'pipeline');
   if (out.was !== out.build.status) ctx.emit('build.status', { id: out.build.id, title: out.build.title, from: out.was, to: out.build.status });
@@ -1024,6 +1034,17 @@ const pipelineFixes: PluginRun = async (args, ctx) => {
   return { fixes: all, brief: F.fixesBrief(doc, app), said: all.length ? `${all.length} fix${all.length === 1 ? '' : 'es'} in the library.` : 'The Fix Library is empty.' };
 };
 
+/** What steps like this build's changed beyond their forecast before (PIPELINE.md §8): the splitter adds those files. */
+const pipelineForecasts: PluginRun = async (args, ctx) => {
+  const doc = await read(ctx);
+  const target = ref(args);
+  const all = FC.misses(doc);
+  if (!target) return { steps: {}, total: all.length, misses: all.slice(0, 50), said: all.length ? `${all.length} step${s(all.length)} changed files beyond the forecast so far.` : 'No step has changed files beyond its forecast yet.' };
+  const it = M.find(doc, target);
+  const got = FC.learned(doc, it);
+  return { id: it.id, title: it.title, steps: got, total: all.length, said: FC.learnedSaid(it.title, got, all.length) };
+};
+
 /* ------------------------------------------------------------------ the screen (screen.ts) */
 
 const S = createScreen({ read, change, store: storeOf, driverSaid });
@@ -1047,6 +1068,7 @@ const own: Record<string, PluginRun> = {
   'test-log': testLog, 'test-log.run': testLogRun, statuses, reload,
   driver, 'driver.sync': driverSync, 'driver.take': driverTake, 'driver.release': driverRelease, 'driver.export': driverExport,
   'fix-library': fixLibrary, 'fix.show': fixShow, 'fix.add': fixAdd, 'fix.edit': fixEdit, 'fix.remove': fixRemove, 'fix.undo': fixUndo, 'pipeline.fixes': pipelineFixes,
+  'pipeline.forecasts': pipelineForecasts,
   ...S.commands,
 };
 

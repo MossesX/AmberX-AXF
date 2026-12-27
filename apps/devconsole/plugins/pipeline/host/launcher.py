@@ -3,7 +3,9 @@
 `launch_plan(item, step_id)` says exactly what running one step does; `start_step` runs exactly that and nothing more:
 
 - one **worktree per build**: `<data>/worktrees/<build id>`, branch `claude/pv1-<build id>`, made off `origin/main`
-  (`prepare`, only when the worktree is not there yet);
+  (`prepare`, only when the worktree is not there yet); a step that runs **side by side** with others works in a
+  worktree of its own off the build's branch (`apart`, host/together.py) and is brought into the build's branch when
+  it is done, so two steps that changed the same file are caught and nothing is overwritten;
 - the step's **brief** (Build Studio's one brief template: rules, step, its files, Done means) is the prompt, written to
   `<data>/briefs/<build id>-<step id>.md`, and nothing else is handed over;
 - headless Claude through `deploy/claude-headless.sh` (a worker login, never an API key) with `--model` = the step's
@@ -14,8 +16,8 @@
 
 `finish_step(item, step_id, worktree, since)` is the step's report (`steps: [{id, status, result, files}]`) worked out
 from the worktree's git diff since `since` (the commit the step started from) plus untracked files. The check: a step
-with a files list may touch only those files (and its group siblings' files, since side-by-side steps share the
-worktree); anything else turns the step **failed**, naming the files. A step with no files list runs alone and may
+with a files list may touch only those files (and its group siblings' files: a change there is caught when the steps
+are brought together, host/together.py); anything else turns the step **failed**, naming the files. A step with no files list runs alone and may
 touch anything. `ok=False` (the run itself failed) is failed whatever the diff says.
 
 `start_step(plan)` runs the plan: `prepare` (once per build), the brief file, the step's start commit kept as a git ref in
@@ -98,9 +100,13 @@ def headless() -> Path:
     return Path(os.environ.get("AXF_PIPELINE_HEADLESS") or root() / "deploy/claude-headless.sh")
 
 
-def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
+def launch_plan(item: dict[str, Any], step_id: str, apart: bool = False) -> dict[str, Any]:
     """What running one step would do: {build, step, model, modelId, branch, worktree, base, briefFile, brief, name,
-    prepare: [argv…], argv, cwd}. Pure apart from reading the policy and whether the worktree exists."""
+    prepare: [argv…], argv, cwd}. Pure apart from reading the policy, whether the worktree exists and how often the
+    step was run again after a clash. `apart` = the step runs side by side with others: it works in a worktree of its
+    own (host/together.py), which `start_step` makes off the build's branch (`apart` in the plan). A step that already
+    has its own worktree works there, whatever `apart` says."""
+    from . import together
     bid, step = _ids(item, step_id)
     model, model_id = pick_model(step, item)
     if not str(step.get("brief") or "").strip():
@@ -109,15 +115,20 @@ def launch_plan(item: dict[str, Any], step_id: str) -> dict[str, Any]:
     r, d = root(), data_dir()
     wt = d / "worktrees" / bid
     branch = f"claude/pv1-{bid}"
-    brief_file = d / "briefs" / f"{bid}-{step_id}.md"
-    name = f"pv1-{bid}-{step_id}"[:NAME_MAX]
+    brief_file = together.brief_path(bid, step_id)   # its own after a clash (<build>-<step>-c<n>.md), like its run name
+    name = together.run_base(bid, step_id)
     prepare = [] if wt.exists() else [["git", "-C", str(r), "fetch", "-q", "origin", "main"],
                                       ["git", "-C", str(r), "worktree", "add", "-b", branch, str(wt), BASE]]
+    own = together.step_dir(bid, step_id)
+    side = {"apart": {"build": bid, "step": step_id, "worktree": str(own), "branch": together.step_branch(bid, step_id)}} if apart and not own.is_dir() else {}
+    if own.is_dir() or side:
+        wt = own
+        prepare = prepare if side else []
     argv = ["bash", str(headless()), "--name", name, "--brief", str(brief_file), "--log", f"{name}.log",
             "--", "--model", model_id, *CLAUDE_ARGS]
     return {"build": bid, "step": step_id, "model": model, "modelId": model_id, "branch": branch, "worktree": str(wt),
-            "base": BASE, "briefFile": str(brief_file), "brief": with_notes(bid, step_id, with_fence(step)), "name": name,
-            "prepare": prepare, "argv": argv, "cwd": str(wt)}
+            "base": BASE, "briefFile": str(brief_file), "brief": together.with_clash(bid, step_id, with_notes(bid, step_id, with_fence(step))), "name": name,
+            "prepare": prepare, "argv": argv, "cwd": str(wt), **side}
 
 
 FENCE = ("The file list above is a hard fence. When this run ends the pipeline reads everything that changed in the "
@@ -157,7 +168,7 @@ def own_changes(wt: Path, since: str, bid: str = "") -> set[str] | None:
     try:
         own = set(_git(wt, "diff", "--name-only", "HEAD")) | set(_git(wt, "ls-files", "--others", "--exclude-standard"))
         b = f"claude/pv1-{bid}"   # the build's own branch and its fix branches hold the build's own work
-        mine = ([f"--exclude={b}", f"--exclude={b}-fix*", "--branches", f"--exclude=*/{b}", f"--exclude=*/{b}-fix*", "--remotes"]
+        mine = ([f"--exclude={b}", f"--exclude={b}-fix*", f"--exclude={b}-step-*", "--branches", f"--exclude=*/{b}", f"--exclude=*/{b}-fix*", "--remotes"]
                 if bid else ["--branches", "--remotes"])
         for c in _git(wt, "rev-list", f"{since}..HEAD", "--not", *mine):
             own |= set(_git(wt, "diff-tree", "--no-commit-id", "--name-only", "-r", "--cc", c))
@@ -194,6 +205,8 @@ def finish_step(item: dict[str, Any], step_id: str, worktree: str | Path, since:
         files = [f for f in changed if _within(f, own)]
         if step.get("filesFrom") == "splitter":   # the splitter's guess, not the plan's list: more is allowed, and said
             beyond, outside = outside, []
+            if _own_place(bid, step_id, worktree):   # a worktree of its own: every change in it is this step's doing
+                beyond = [f for f in changed if not _within(f, own)]
             files += beyond
     else:
         outside, files = [], changed
@@ -210,7 +223,20 @@ def finish_step(item: dict[str, Any], step_id: str, worktree: str | Path, since:
         if merged:
             res += f" ({len(merged)} more file{'' if len(merged) == 1 else 's'} came in with a merged branch and {'is' if len(merged) == 1 else 'are'} not counted)"
     return {"id": bid, "steps": [{"id": step_id, "status": status, "result": res[:500], "files": files}], "outside": outside,
-            "merged": sorted(merged), NOTES_TOO: noted}
+            "merged": sorted(merged), NOTES_TOO: noted, "beyond": _beyond(step, changed)}
+
+
+def _own_place(bid: str, step_id: str, worktree: str | Path) -> bool:
+    """The worktree is the step's own (it runs side by side, host/together.py), not the build's."""
+    from . import together
+    return Path(worktree) == together.step_dir(bid, step_id)
+
+
+def _beyond(step: dict[str, Any], changed: list[str]) -> list[str]:
+    """The files the step changed beyond the splitter's forecast (host/together.py): kept, so the next split of a
+    similar step knows better."""
+    from . import together
+    return together.beyond(step, changed)
 
 
 NOTES_TOO = "notes"   # where a finish report says which status and notes files the step wrote (never in `files`)
@@ -240,6 +266,9 @@ def start_step(plan: dict[str, Any]) -> dict[str, Any]:
         out = subprocess.run(argv, capture_output=True, text=True, timeout=120)
         if out.returncode != 0:
             raise RuntimeError(f"{' '.join(argv[3:5])} failed: {out.stderr.strip()[:200]}")
+    if plan.get("apart"):   # a step that runs side by side: its own worktree, off the build's branch as it stands
+        from . import together
+        together.make(plan["apart"]["build"], plan["apart"]["step"])
     wt = Path(plan["worktree"])
     exclude_own_files(wt)
     since = plan.get("since") or _git(wt, "rev-parse", "HEAD")[0]  # a re-run (host/jam.py) keeps the first try's start
@@ -291,20 +320,20 @@ def host_ready() -> str:
 
 
 def cleanup(bid: str) -> list[str]:
-    """After a build landed: remove its worktree and its fix worktrees (git worktree remove --force) and their local
-    branches. Returns what was removed. Never touches anything that isn't this build's."""
+    """After a build landed: remove its worktree, its fix worktrees and its steps' own worktrees (git worktree remove
+    --force) and their local branches. Returns what was removed. Never touches anything that isn't this build's."""
     if not ID_RE.match(bid or ""):
         raise ValueError("a build id is required")
     r, out = root(), []
     wts = data_dir() / "worktrees"
-    for wt in sorted([wts / bid, *wts.glob(f"{bid}-fix*")]):
+    for wt in [*sorted([wts / bid, *wts.glob(f"{bid}-fix*")]), *sorted(wts.glob(f"{bid}-step-*"))]:
         if wt.is_dir():
             try:
                 _git(r, "worktree", "remove", "--force", str(wt))
                 out.append(str(wt))
             except RuntimeError:
                 pass
-    for br in _git(r, "branch", "--list", f"claude/pv1-{bid}", f"claude/pv1-{bid}-fix*", "--format=%(refname:short)"):
+    for br in _git(r, "branch", "--list", f"claude/pv1-{bid}", f"claude/pv1-{bid}-fix*", f"claude/pv1-{bid}-step-*", "--format=%(refname:short)"):
         try:
             _git(r, "branch", "-D", br)
             out.append(br)
@@ -318,8 +347,8 @@ def leftovers(bid: str) -> list[str]:
     if not ID_RE.match(bid or ""):
         raise ValueError("a build id is required")
     d, wts = data_dir(), data_dir() / "worktrees"
-    left = [str(w) for w in sorted([wts / bid, *wts.glob(f"{bid}-fix*")]) if w.exists()]
-    left += _git(root(), "branch", "--list", f"claude/pv1-{bid}", f"claude/pv1-{bid}-fix*", "--format=%(refname:short)")
+    left = [str(w) for w in sorted([wts / bid, *wts.glob(f"{bid}-fix*"), *wts.glob(f"{bid}-step-*")]) if w.exists()]
+    left += _git(root(), "branch", "--list", f"claude/pv1-{bid}", f"claude/pv1-{bid}-fix*", f"claude/pv1-{bid}-step-*", "--format=%(refname:short)")
     return left + [str(f) for f in sorted((d / "briefs").glob(f"{bid}-*.md"))]
 
 
