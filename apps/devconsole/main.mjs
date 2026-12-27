@@ -2869,9 +2869,10 @@ function drawWindow(view, commands, w, tabbed = []) {
     // a dialog is closed, never minimized or made bigger; a tab already fills the desktop
     ...(placement === 'dialog' ? [] : [rowButton(commands.get('amberx.window.minimize'), { app: w.app }, 'amberx-light amberx-light--min', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' })]),
     ...(placement !== 'window' ? [] : [rowButton(commands.get('amberx.window.maximize'), { app: w.app }, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized })]));
-  const controls = el('div', 'amberx-winbtns', {},
-    ...settingsButton,
-    commandButton(pin, { app: w.app }, `fx-iconbtn${w.pinned ? ' is-active' : ''}`, { address: address('pin'), label: w.pinned ? `Unpin ${w.label} from the dock` : `Pin ${w.label} to the dock`, title: w.pinned ? 'Unpin from the dock' : 'Pin to the dock', pressed: w.pinned }, ...parts(icon('star'))));
+  // an app with no icon on the desktop (its plugins each have their own) has no pin in the dock either: no Pin button
+  const pinButton = onDesktop.apps.get(w.app)?.desktop === false ? []
+    : [commandButton(pin, { app: w.app }, `fx-iconbtn${w.pinned ? ' is-active' : ''}`, { address: address('pin'), label: w.pinned ? `Unpin ${w.label} from the dock` : `Pin ${w.label} to the dock`, title: w.pinned ? 'Unpin from the dock' : 'Pin to the dock', pressed: w.pinned }, ...parts(icon('star')))];
+  const controls = el('div', 'amberx-winbtns', {}, ...settingsButton, ...pinButton);
   const tileOf = view.desktop.tiles.find((t) => t.id === w.app);
   // an app installed from a manifest has its own app menu and nav (amberx-app@1); the shell made them, the page draws them
   const own = view.appViews?.[w.app];
@@ -2897,16 +2898,19 @@ function drawWindow(view, commands, w, tabbed = []) {
   // the page showing in the window is a plugin's own (page@1) where that plugin answers one; one that has none says so by its own name
   const shownPage = own?.page && !own.page.screen ? own.page : null;
   const screen = own0?.ok && own0.kind === 'panes' && own0.layout ? drawPanes(w, own0, commands) : own0?.ok && own0.kind === 'page' ? drawPage(w, own0, commands) : own0 && !own0.ok ? el('div', 'amberx-blank', {}, failedScreen()) : asPiece(el('div', 'amberx-blank', { 'data-axf-target': edited?.layout?.address },
-    art(shownPage?.icon ?? tileOf?.icon ?? DEFAULT_ICON, toneOf(shownPage?.plugin ?? w.app)),
+    art(shownPage?.icon ?? tileOf?.icon ?? w.icon ?? DEFAULT_ICON, toneOf(shownPage?.plugin ?? w.app)),
     el('h2', 'fx-heading fx-heading--3', {}, shownPage?.label ?? w.label),
     // no dead end: the window says what is coming, and has the way back to the desktop right under it
-    el('p', 'fx-text fx-muted', {}, shownPage ? `${shownPage.label} has no page of its own yet. What it does is in the ${w.label} menu above, and it answers by voice.` : `${w.label} is still being built. Its screen will open right here as soon as it is ready.`),
+    // an app with no icon on the desktop: its plugins each open in their own window, from its list here or their icon
+    el('p', 'fx-text fx-muted', {}, shownPage ? `${shownPage.label} has no page of its own yet. What it does is in the ${w.label} menu above, and it answers by voice.`
+      : onDesktop.apps.get(w.app)?.desktop === false ? `Each part of ${w.label} opens in its own window. Pick one from the list in this window, or use its icon on the desktop.`
+        : `${w.label} is still being built. Its screen will open right here as soon as it is ready.`),
     commandButton(home, {}, 'fx-btn fx-btn--primary', { address: address('back-to-desktop'), title: 'Show the desktop', inert: Boolean(editing) }, ...parts(icon('home'), words('Back to the desktop')))), editing, edited?.layout?.piece, commands);
   // where the nav sits is the layout's to say; on a narrow screen the stylesheet lays a nav out as a strip, so it goes above the screen
   const side = root.hasAttribute('data-fx-narrow') ? 'top' : edited?.layout?.nav ?? 'left';
   const navCell = () => el('div', 'fx-split__cell', {}, drawAppNav(w, own.nav, commands, editing, side));
   const screenCell = () => el('div', 'fx-split__cell fx-grow', {}, screen);
-  const titleBar = el('header', 'fx-window__title', {}, lights, el('span', 'amberx-titlebar', {}, art(tileOf?.icon ?? DEFAULT_ICON, toneOf(w.app)), el('span', 'fx-window__name', {}, w.label)), controls);
+  const titleBar = el('header', 'fx-window__title', {}, lights, el('span', 'amberx-titlebar', {}, art(tileOf?.icon ?? w.icon ?? DEFAULT_ICON, toneOf(w.app)), el('span', 'fx-window__name', {}, w.label)), controls);
   // right-click (or hold down) on the title bar: its settings page, its plugins' pages, every settings page
   if (settings?.menu?.length) titleBar.addEventListener('contextmenu', (e) => openCtx(e, `${w.label}: settings`, w.address, settings.menu, commands));
   else if (onDesktop.apps.get(w.app)?.kind === 'plugin') titleBar.addEventListener('contextmenu', (e) => openCtx(e, w.label, w.address, [

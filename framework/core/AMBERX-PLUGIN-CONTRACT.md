@@ -114,6 +114,11 @@ on the desktop", "take build studio off the desktop"). `"desktop": true` in the 
 off. Turning it off takes away the icon and nothing else; the icon's place is kept for when it comes back. A plugin
 with no `screen` command is not offered the switch.
 
+**An app with no icon** (Brett, Dec 26 2026). An app whose manifest says `"desktop": false` (amberx-app@1) has no icon
+and no pin of its own: every plugin of it with a `screen` command has its icon on by itself (a manifest that says
+nothing of `desktop` counts as on; `"desktop": false` on the plugin still keeps it off), its nav command opens the
+plugin's own window, and its page is never drawn in the app's window. The app still opens by its name.
+
 ### `settings`: settings
 
 Every setting of a plugin is in its manifest (settings-list@1, `settings-list.ts`, the same list an app uses): `key`,

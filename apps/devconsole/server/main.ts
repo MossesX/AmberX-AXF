@@ -201,8 +201,9 @@ async function main() {
   const defaults = createAppSettings({ shell, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha,
     sections: async (app, shown) => [
       ...(pages ? await pages.sections(app, shown) : []), ...(filesUi ? [await filesUi.section(app, shown)] : []),
-      // the Dev Console is Brett's: its settings hold who else may use AmberX and what they start with
-      ...(app.id === 'devconsole' ? [await usersSection({ app, policy: usersPolicy, catalog: () => files.apps, shown })] : []),
+      // who else may use AmberX and what they start with: on the Users plugin's settings page (its own icon and gear),
+      // and on the Dev Console's own, which has no icon on the desktop any more and opens by voice
+      ...(app.id === 'devconsole' || app.id === 'users' ? [await usersSection({ app, policy: usersPolicy, catalog: () => files.apps, shown })] : []),
     ],
     listed: { changed: async (id) => (pages ? pages.listed.changed(id) : false), reset: async (id) => { await pages?.listed.reset(id); } },
   });

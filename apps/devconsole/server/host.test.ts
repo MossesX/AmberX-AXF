@@ -359,7 +359,8 @@ async function main() {
   check('before it is installed the app is on offer, with the address of its Install button', av.desktop.tiles.length === 0 && av.available.length === 1 && av.available[0].id === shipped.id && av.available[0].name === 'Dev Console' && av.available[0].address === `view:amberx-desktop/button:install-${shipped.id}` && JSON.stringify(av.appViews) === '{}');
   const installedApp = await appPost('/api/shell/voice', { text: 'install dev console' });
   av = await appView();
-  check('by voice: "install dev console" is the Install button, and the app gets its desktop icon', installedApp.ok === true && installedApp.command === 'amberx.app.install' && av.desktop.tiles.length === 1 && av.desktop.tiles[0].id === shipped.id && av.desktop.tiles[0].label === 'Dev Console' && av.desktop.tiles[0].icon === shipped.icon && av.available.length === 0, JSON.stringify(installedApp));
+  // (the Dev Console has no icon on the desktop: `desktop: false` in its manifest, Brett Dec 26 2026; its plugins each have their own)
+  check('by voice: "install dev console" is the Install button; the app is installed and, as its manifest says, has no desktop icon', installedApp.ok === true && installedApp.command === 'amberx.app.install' && shipped.desktop === false && av.desktop.tiles.length === 0 && av.desktop.hidden.length === 0 && av.apps.length === 1 && av.apps[0].id === shipped.id && av.apps[0].label === 'Dev Console' && av.apps[0].icon === shipped.icon && av.apps[0].desktop === false && av.available.length === 0, JSON.stringify(installedApp));
   const namedApp = await appPost('/api/shell/voice', { text: 'dev console' });
   av = await appView();
   const mine = av.appViews[shipped.id];
@@ -367,13 +368,13 @@ async function main() {
   check('the open app comes with its own app menu and nav', !!mine && mine.menu.id === appMenuId(shipped.id) && mine.nav.id === appNavId(shipped.id) && mine.menu.app === shipped.id && mine.nav.app === shipped.id);
   const menuItems = mine.menu.menus.flatMap((m: { items: Array<{ command: string; address: string; args: { app?: string } }> }) => m.items);
   const appCommands = new Map<string, { owner: string }>(av.commands.map((c: { id: string; owner: string }) => [c.id, c]));
-  check('the menu is in submenus and holds only what this app has: itself and its window', mine.menu.menus.map((m: { label: string }) => m.label).join() === 'Dev Console,Window' && menuItems.length === 5 && menuItems.every((i: { command: string; args: { app?: string } }) => appCommands.get(i.command)?.owner === shipped.id || (appCommands.get(i.command)?.owner === 'amberx' && i.args.app === shipped.id)), JSON.stringify(mine.menu.menus));
+  check('the menu is in submenus and holds only what this app has: itself and its window', mine.menu.menus.map((m: { label: string }) => m.label).join() === 'Dev Console,Window' && menuItems.length === 4 && !menuItems.some((i: { command: string }) => i.command === 'amberx.pin') && menuItems.every((i: { command: string; args: { app?: string } }) => appCommands.get(i.command)?.owner === shipped.id || (appCommands.get(i.command)?.owner === 'amberx' && i.args.app === shipped.id)), JSON.stringify(mine.menu.menus));
   check('an app with no plugins has no nav entry: nothing dead is listed', mine.nav.empty === true && mine.nav.sections.length === 0);
   check('every menu item has an address under the app\'s window', menuItems.every((i: { address: string }) => i.address.startsWith(`${av.workspace.windows[0].address}/button:menu-`)));
   const menuSaid = await appPost('/api/shell/voice', { text: 'dev console menu' });
   check('by voice: "dev console menu" answers the same menu', menuSaid.ok === true && JSON.stringify(menuSaid.menu) === JSON.stringify(mine.menu));
   const askedFirst = await appPost('/api/shell/run', { command: `${shipped.id}.uninstall`, args: {} });
-  check('Uninstall asks first: a single press removes nothing', askedFirst.ok === true && askedFirst.needsConfirm === true && (await appView()).desktop.tiles.length === 1);
+  check('Uninstall asks first: a single press removes nothing', askedFirst.ok === true && askedFirst.needsConfirm === true && (await appView()).apps.length === 1);
   const removedApp = await appPost('/api/shell/run', { command: `${shipped.id}.uninstall`, args: { confirm: true } });
   av = await appView();
   check('the second press uninstalls it: the icon, the window, the menu, the nav and every command of it are gone', removedApp.ok === true && removedApp.leftovers.clean === true && av.desktop.tiles.length === 0 && av.workspace.windows.length === 0 && av.workspace.dock.length === 0 && JSON.stringify(av.appViews) === '{}' && !av.commands.some((c: { owner: string }) => c.owner === shipped.id) && av.apps.length === 0, JSON.stringify(removedApp));

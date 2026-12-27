@@ -3,7 +3,10 @@
  *
  * The desktop shows a tile for every app installed on the shell. Everything else on screen belongs to an app or a
  * plugin. A plugin of an app that has a screen of its own (it answers `<id>.screen`) may have a tile too, switched on
- * per plugin (Show on desktop; Brett, Dec 25 2026): its tile opens it in its own window, and it stays in its app's nav. This file is the pure half: the arrangement document (the order of the tiles and which are hidden), the
+ * per plugin (Show on desktop; Brett, Dec 25 2026): its tile opens it in its own window, and it stays in its app's nav.
+ * An app may have no tile at all (its manifest's `desktop: false`; Brett, Dec 26 2026: the Dev Console): it has no
+ * icon, no pin in the dock and no place in the arrangement, on a desktop that had them and on a new one; each of its
+ * plugins with a screen has its own tile instead, and the app still opens by its name and by command. This file is the pure half: the arrangement document (the order of the tiles and which are hidden), the
  * model a port draws from it, and the commands the desktop has. It draws nothing and stores nothing: the shell keeps
  * the arrangement on axHub through its store (`amberx-shell.ts`), and a port renders the model with the framework's
  * controls and the skin.
@@ -32,7 +35,10 @@ export interface DesktopApp {
   kind?: 'app' | 'plugin';
   /** a plugin of an app with a screen of its own: it may have a tile and opens in a window of its own */
   screen?: boolean;
-  /** such a plugin's tile shows until it is taken off (its manifest's `desktop`); without it the tile shows once it is put on */
+  /**
+   * such a plugin's tile shows until it is taken off (its manifest's `desktop`); without it the tile shows once it is put on.
+   * On an app: `false` = it has no tile and no pin (`iconless`); it still opens in its window by name and by command.
+   */
   desktop?: boolean;
 }
 
@@ -102,15 +108,19 @@ export function arrangementProblems(raw: unknown): string[] {
 
 /** A plugin of an app with a screen of its own: it may have a tile and a window of its own. */
 export const ownScreen = (a: DesktopApp) => (a.kind ?? 'app') === 'plugin' && a.screen === true;
-/** What can have a tile and a window: every app, and every plugin of an app with a screen of its own. */
+/** An app that has no tile on the desktop and no pin in the dock: its plugins each have their own. It still has its window. */
+export const iconless = (a: DesktopApp) => (a.kind ?? 'app') === 'app' && a.desktop === false;
+/** What can have a window: every app, and every plugin of an app with a screen of its own. */
 const shown = (apps: readonly DesktopApp[]) => apps.filter((a) => (a.kind ?? 'app') === 'app' || ownScreen(a));
+/** What can have a tile and a pin: the same, less the apps that have no icon. */
+const tiled = (apps: readonly DesktopApp[]) => shown(apps).filter((a) => !iconless(a));
 /** Whether a tile shows: an app's until it is hidden; a plugin's while it is put on (or on by default) and not taken off. */
 export const tileOn = (a: DesktopApp, arrangement: DesktopArrangement) => !arrangement.hidden.includes(a.id)
   && (!ownScreen(a) || a.desktop === true || (arrangement.shown ?? []).includes(a.id));
 
 /** Every installed app's id in tile order: the saved order first, then apps the arrangement has not seen, by label. */
 export function tileOrder(apps: readonly DesktopApp[], arrangement: DesktopArrangement): string[] {
-  const have = new Map(shown(apps).map((a) => [a.id, a]));
+  const have = new Map(tiled(apps).map((a) => [a.id, a]));
   const first = arrangement.order.filter((id) => have.has(id));
   const rest = [...have.values()].filter((a) => !first.includes(a.id)).sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
   return [...first, ...rest.map((a) => a.id)];
@@ -122,7 +132,7 @@ export const tileAddress = (appId: string) => `${DESKTOP_ADDRESS}/button:${appId
 /** The desktop as a port draws it: one tile per installed app that is not hidden, in order. */
 export function desktopModel(apps: readonly DesktopApp[], saved: unknown = null): DesktopModel {
   const arrangement = normalizeArrangement(saved);
-  const by = new Map(shown(apps).map((a) => [a.id, a]));
+  const by = new Map(tiled(apps).map((a) => [a.id, a]));
   const order = tileOrder(apps, arrangement);
   const hiddenIds = order.filter((id) => !tileOn(by.get(id)!, arrangement));
   const tiles = order.filter((id) => !hiddenIds.includes(id)).map((id, index): DesktopTile => {
@@ -141,7 +151,7 @@ export function moveTile(apps: readonly DesktopApp[], saved: unknown, appId: str
   const arrangement = normalizeArrangement(saved);
   const order = tileOrder(apps, arrangement);
   if (!order.includes(appId)) return { ...arrangement, order };
-  const by = new Map(shown(apps).map((a) => [a.id, a]));
+  const by = new Map(tiled(apps).map((a) => [a.id, a]));
   const off = (id: string) => !tileOn(by.get(id)!, arrangement);
   const visible = order.filter((id) => !off(id) && id !== appId);
   const at = Math.max(0, Math.min(visible.length, Number.isFinite(to) ? Math.trunc(to) : visible.length));
@@ -270,7 +280,8 @@ export const unpinApp = (pins: readonly string[], appId: string): string[] => pi
 export function workspaceModel(apps: readonly DesktopApp[], pins: readonly string[], open: readonly OpenWindow[], focusedWindow: string | null = null, viewport: WorkspaceModel['viewport'] = null): WorkspaceModel {
   const by = new Map(shown(apps).map((a) => [a.id, a]));
   const live = open.filter((w) => by.has(w.app));
-  const pinned = pins.filter((id) => by.has(id));
+  // an app with no icon has no pin either, whatever was saved before its icon went; its open window is still in the dock
+  const pinned = pins.filter((id) => by.has(id) && !iconless(by.get(id)!));
   const top = live.find((w) => w.window === focusedWindow && !w.minimized) ?? null;
   const windows = [...live].sort((a, b) => a.z - b.z).map((w): DesktopWindow => {
     const a = by.get(w.app)!;

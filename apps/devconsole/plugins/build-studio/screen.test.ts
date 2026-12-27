@@ -99,27 +99,29 @@ async function main() {
 
   /* ---------------------------------------------------------------- the shell draws a plugin's own page */
 
-  const first = apps.page(APP);
-  check('an app made of plugins shows the page of the first plugin that has one', first?.plugin === ID && first.screen === true, first);
   check('nothing is in the window before the app is open', Object.keys(await appScreens(shell, (await shell.workspace()).windows, apps)).length === 0);
+  // the Dev Console has no icon on the desktop (Brett, Dec 26 2026): what opened a plugin inside it opens the plugin's own window
   const opened = await say('build studio');
-  const win = (await shell.workspace()).windows.find((w: any) => w.app === APP);
-  check('"build studio" by voice opens the app\'s window on Build Studio\'s page', opened.ok && opened.command === `${ID}.open` && !!win, opened);
+  const win = (await shell.workspace()).windows.find((w: any) => w.app === ID);
+  check('"build studio" by voice opens Build Studio in its own window, not the app\'s', opened.ok && opened.command === `${ID}.open` && !!win && !(await shell.workspace()).windows.some((w: any) => w.app === APP) && (await shell.workspace()).focused === ID, opened);
+  const own = await appScreens(shell, (await shell.workspace()).windows, apps) as any;
+  check('the host hands the port the plugin\'s page for its own window', own[ID]?.ok && own[ID].kind === 'page' && own[ID].screen === ID && own[APP] === undefined, own[ID]);
+  check('the host asked with the window\'s size', typeof own[ID]?.narrow === 'boolean');
+  // the app itself still opens by its name, with its nav and the page asked for last
+  const named = await say('open dev console');
+  check('"open dev console" by voice still opens the app\'s window', named.ok && named.command === `${APP}.open` && (await shell.workspace()).focused === APP, named);
   const screens = await appScreens(shell, (await shell.workspace()).windows, apps) as any;
-  check('the host hands the port the plugin\'s page for its app\'s window', screens[APP]?.ok && screens[APP].kind === 'page' && screens[APP].plugin === ID && screens[APP].screen === ID, screens[APP]);
-  check('the host asked with the window\'s size', typeof screens[APP]?.narrow === 'boolean');
+  check('the app\'s window draws no plugin\'s page: each is in its own window, so nothing is on screen twice', screens[APP] === undefined && apps.page(APP) === null && screens[ID]?.ok === true, screens[APP]);
   const view = apps.views((await shell.workspace()).windows)[APP]!;
   const navItems = view.nav.sections.flatMap((s) => s.items);
-  check('the app\'s nav marks the entry whose page shows', navItems.find((i) => i.plugin === ID)?.current === true && navItems.filter((i) => i.current).length === 1 && view.page?.plugin === ID, navItems);
+  check('the app\'s window keeps its nav: an entry for each plugin, none marked as showing', navItems.some((i) => i.plugin === ID) && navItems.filter((i) => i.current).length === 0 && view.page === undefined, navItems);
   check('the page\'s own command is not a menu item', !JSON.stringify(view.menu).includes(`${ID}.screen`));
   const other = navItems.find((i) => i.plugin !== ID);
   if (other) {
     await shell.run(other.command, {});
-    const now = apps.page(APP);
-    check('another plugin\'s nav entry takes the window; one with no page says so by its name', now?.plugin === other.plugin && now.screen === false && now.label === other.label, now);
-    check('a plugin with no page hands the port nothing to draw', (await appScreens(shell, (await shell.workspace()).windows, apps) as any)[APP] === undefined);
+    check('another plugin\'s nav entry opens that plugin in its own window', (await shell.workspace()).focused === other.plugin);
     await run('open');
-    check('and the entry run last wins it back', apps.page(APP)?.plugin === ID);
+    check('and Build Studio\'s entry brings its own window back on top', (await shell.workspace()).focused === ID);
   }
   shell.install({ id: 'bad-page', label: 'Bad page', kind: 'app', commands: [{ id: 'screen', label: 'Its page', run: () => ({ kind: 'page', title: '', blocks: [{ kind: 'iframe' }] }) }] });
   const badScreen = (await appScreens(shell, [{ app: 'bad-page', width: 900, height: 600 }], apps) as any)['bad-page'];

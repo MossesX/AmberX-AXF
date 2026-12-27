@@ -828,7 +828,9 @@ export function createSettingsPages(o: {
     const all = owners();
     const rows: SettingsPlaceRow[] = [];
     // apps first, each followed by its plugins; then the plugins that stand on their own
-    const ordered = [...all.filter((x) => x.kind === 'app').flatMap((a) => [a, ...all.filter((p) => p.kind === 'plugin' && p.app === a.id)]), ...all.filter(isStandalone)];
+    // (an app with no icon on the desktop has no row here either: its plugins' rows stay, each with its own page)
+    const noIcon = new Set(shell.apps().filter((a) => a.kind === 'app' && a.desktop === false).map((a) => a.id));
+    const ordered = [...all.filter((x) => x.kind === 'app').flatMap((a) => [...(noIcon.has(a.id) ? [] : [a]), ...all.filter((p) => p.kind === 'plugin' && p.app === a.id)]), ...all.filter(isStandalone)];
     for (const ow of ordered) {
       const list = listOf(ow);
       let changed = 0;

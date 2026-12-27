@@ -32,7 +32,7 @@
  */
 import {
   APP_TAB_KIND, DESKTOP_ADDRESS, DESKTOP_COMMANDS, DESKTOP_DOC, DESKTOP_SCREEN, DOCK_DOC, DOCK_GROUP, WINDOW_SIZE, desktopModel, emptyArrangement, findApp,
-  forgetApp, hideTile, moveTile, normalizeArrangement, pinApp, pinnedIds, screenSize, showTile, unpinApp, workspaceModel,
+  forgetApp, hideTile, iconless, moveTile, normalizeArrangement, pinApp, pinnedIds, screenSize, showTile, unpinApp, workspaceModel,
   type DesktopArrangement, type DesktopModel, type OpenWindow, type WorkspaceModel,
 } from './amberx-desktop';
 import { ENGINE_HOST, type EngineHost } from './amberx-engines';
@@ -113,7 +113,9 @@ export interface ShellAppSpec {
   app?: string;
   /**
    * a plugin of an app with a screen of its own (it answers `<id>.screen`): its tile shows on the desktop until it is
-   * taken off. Without it such a plugin's tile shows once it is put on (Show on desktop).
+   * taken off. Without it such a plugin's tile shows once it is put on (Show on desktop), unless its app has no icon:
+   * then it is on by itself. On an app only `false` is said: it has no tile and no pin, and each of its plugins with
+   * a screen has its own (it still opens in its window by name and by command).
    */
   desktop?: boolean;
   commands?: ShellCommandSpec[];
@@ -127,7 +129,7 @@ export interface ShellApp {
   id: string; label: string; icon?: string; kind: 'app' | 'plugin'; app?: string;
   /** a plugin of an app that answers `<id>.screen`: it may have a desktop tile and opens in a window of its own */
   screen?: boolean;
-  /** such a plugin's tile is on unless it was taken off */
+  /** such a plugin's tile is on unless it was taken off; on an app, `false` = it has no tile and no pin */
   desktop?: boolean;
 }
 /** The command a plugin of an app answers with its own screen; one that has it may be on the desktop (`<id>.screen`). */
@@ -232,7 +234,7 @@ export function appSpecProblems(spec: unknown): string[] {
   if (kind === 'plugin' && (typeof s.app !== 'string' || !s.app)) out.push('a plugin names the app it belongs to');
   if (kind === 'app' && s.app !== undefined) out.push('only a plugin names an app');
   if (s.desktop !== undefined && typeof s.desktop !== 'boolean') out.push('desktop is true or false');
-  if (s.desktop !== undefined && kind !== 'plugin') out.push('only a plugin of an app says whether it is on the desktop: an app always has its tile');
+  if (s.desktop === true && kind !== 'plugin') out.push('only a plugin of an app says it is on the desktop: an app has its tile unless it says desktop is false');
   const seen = new Set<string>();
   for (const c of Array.isArray(s.commands) ? s.commands : []) {
     const cid = typeof c?.id === 'string' ? c.id : '';
@@ -343,9 +345,12 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
 
   const installed = (): ShellApp[] => [...apps.values()].map((a) => {
     const screen = a.kind === 'plugin' && commands.has(`${a.id}.${OWN_SCREEN_COMMAND}`);
+    // a plugin's icon is on when its manifest says so; one that says nothing has it when its app has no icon of its own
+    const on = a.desktop ?? (a.kind === 'plugin' && apps.get(a.app ?? '')?.desktop === false);
     return {
       id: a.id, label: a.label, ...(a.icon ? { icon: a.icon } : {}), kind: a.kind ?? 'app', ...(a.app ? { app: a.app } : {}),
-      ...(screen ? { screen: true, ...(a.desktop ? { desktop: true } : {}) } : {}),
+      ...(screen ? { screen: true, ...(on ? { desktop: true } : {}) } : {}),
+      ...((a.kind ?? 'app') === 'app' && a.desktop === false ? { desktop: false } : {}),
     };
   });
 
@@ -363,6 +368,15 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
   const appArg = (args: Record<string, unknown>) => {
     const app = findApp(installed(), args.app ?? args.words);
     if (!app) throw new ShellError('not_available', `no app called "${String(args.app ?? args.words ?? '')}" is installed`);
+    return app;
+  };
+  /** The app a tile or a pin is asked for: one with no icon has neither, and says where its screens are. */
+  const iconArg = (args: Record<string, unknown>) => {
+    const app = appArg(args);
+    if (iconless(app)) {
+      const own = installed().filter((p) => p.kind === 'plugin' && p.app === app.id && p.screen).map((p) => p.label).sort();
+      throw new ShellError('not_available', `${app.label} has no icon on the desktop or in the dock${own.length ? `: ${own.join(' and ')} ${own.length === 1 ? 'has its' : 'each have their'} own` : ''}. Say "open ${app.label.toLowerCase()}" to open it.`);
+    }
     return app;
   };
 
@@ -460,7 +474,11 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
   };
 
   const pins = async (): Promise<string[]> => {
-    try { return pinnedIds(restoreDock(await mine.value(DOCK_DOC, null), DESKTOP_SCREEN)?.groups[DOCK_GROUP]?.tabs); } catch (e) {
+    try {
+      // an app whose icon went has no pin either: one saved before is left out, and gone at the next save
+      const off = new Set(installed().filter(iconless).map((a) => a.id));
+      return pinnedIds(restoreDock(await mine.value(DOCK_DOC, null), DESKTOP_SCREEN)?.groups[DOCK_GROUP]?.tabs).filter((id) => !off.has(id));
+    } catch (e) {
       if (e instanceof ShellError && e.code === 'not_available') return [];
       throw e;
     }
@@ -501,13 +519,13 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
       return { app: app.id, maximized: specOf(wid)?.maximized === true };
     },
     'amberx.windows.fit': (args) => { fitWindows(args); return { windows: openWindows().length, viewport: screen }; },
-    'amberx.pin': async (args) => repin(pinApp(await pins(), appArg(args).id)),
+    'amberx.pin': async (args) => repin(pinApp(await pins(), iconArg(args).id)),
     'amberx.unpin': async (args) => repin(unpinApp(await pins(), appArg(args).id)),
     'amberx.apps': () => ({ apps: installed().filter((a) => a.kind === 'app') }),
-    'amberx.tile.hide': async (args) => rearrange(hideTile(await arrangement(), appArg(args).id)),
-    'amberx.tile.show': async (args) => { const app = appArg(args); return rearrange(showTile(await arrangement(), app.id, app.kind === 'plugin' && !app.desktop)); },
-    'amberx.tile.first': async (args) => rearrange(moveTile(installed(), await arrangement(), appArg(args).id, 0)),
-    'amberx.tile.last': async (args) => rearrange(moveTile(installed(), await arrangement(), appArg(args).id, Number.MAX_SAFE_INTEGER)),
+    'amberx.tile.hide': async (args) => rearrange(hideTile(await arrangement(), iconArg(args).id)),
+    'amberx.tile.show': async (args) => { const app = iconArg(args); return rearrange(showTile(await arrangement(), app.id, app.kind === 'plugin' && !app.desktop)); },
+    'amberx.tile.first': async (args) => rearrange(moveTile(installed(), await arrangement(), iconArg(args).id, 0)),
+    'amberx.tile.last': async (args) => rearrange(moveTile(installed(), await arrangement(), iconArg(args).id, Number.MAX_SAFE_INTEGER)),
     'amberx.tiles.reset': () => rearrange(emptyArrangement()),
   };
   for (const c of DESKTOP_COMMANDS) {

@@ -216,9 +216,14 @@ async function pass(browser, base, token, vp, scheme, seen) {
       `content-type "${type}", ${count} app icon(s); the page says: ${(await page.locator('body').innerText().catch(() => '')).slice(0, 160)}`);
     if (!count) { await shot('1-desktop'); return; }
     const before = await shell();
-    // the first app's icon: a plugin's own icon (Show on desktop, e.g. Build Studio) opens a window with no app nav or app settings
+    // the app the run works on, found by what it is, never by where its icon sits: the app whose plugins each have
+    // their own icon (the Dev Console: no icon of its own, opened by its name); on a host with no such app, the
+    // first app's icon (a plugin's own icon, e.g. Build Studio, opens a window with no app nav or app settings)
     const kindOf = new Map((before.apps ?? []).map((a) => [a.id, a.kind]));
-    const app = before.desktop.tiles.find((t) => kindOf.get(t.id) !== 'plugin') ?? before.desktop.tiles[0];
+    const iconless = (before.apps ?? []).find((a) => a.kind === 'app' && a.desktop === false);
+    const noIcon = Boolean(iconless);
+    const app = iconless ? { id: iconless.id, label: iconless.label, address: `view:amberx-desktop/panel:${iconless.id}` }
+      : before.desktop.tiles.find((t) => kindOf.get(t.id) !== 'plugin') ?? before.desktop.tiles[0];
     const tile = page.locator(`#amberx-view [data-axf-target="${app.address}"]`).first();
     const wasOpen = before.workspace.windows.some((w) => w.app === app.id);
     seen.app = app;
@@ -238,14 +243,42 @@ async function pass(browser, base, token, vp, scheme, seen) {
       `data-fx-scheme "${paint.scheme}", background ${bg} (token --fx-bg ${paint.bgToken}), text ${paint.fg}, contrast ${ratio.toFixed(2)}`);
 
     // 2. an icon opens its app in a window
-    await press(tile);
+    if (noIcon) {
+      // the app has no icon and no pin: nothing of it is on the desktop or in the dock until it is opened
+      check(`[${tag}] ${app.label} has no icon on the desktop and no pin in the dock; each of its plugins with a page has its own icon`,
+        (await page.locator(`#amberx-view [data-axf-target="view:amberx-desktop/button:${app.id}"]`).count()) === 0 && !before.workspace.dock.some((d) => d.id === app.id && d.pinned)
+          && (before.apps ?? []).filter((a) => a.kind === 'plugin' && a.app === app.id && a.screen && a.desktop).every((a) => before.desktop.tiles.some((t) => t.id === a.id)),
+        `tiles: ${before.desktop.tiles.map((t) => t.id).join(', ')}; dock: ${before.workspace.dock.map((d) => d.id).join(', ') || 'empty'}`);
+      // an icon still opens what it stands for, in its own window: each plugin of the app, by its icon
+      for (const t of before.desktop.tiles.filter((x) => (before.apps ?? []).some((a) => a.id === x.id && a.kind === 'plugin' && a.app === app.id))) {
+        const wasUp = before.workspace.windows.some((w) => w.app === t.id);
+        await press(page.locator(`#amberx-view [data-axf-target="${t.address}"]`).first());
+        const own = page.locator(`#amberx-windows [data-axf-window="${t.id}"]`);
+        const up = await own.waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false);
+        await page.waitForFunction(() => !document.getElementById('amberx-view').hasAttribute('aria-busy'), null, { timeout: 10000 }).catch(() => {});
+        await page.waitForTimeout(400);
+        const now = await shell();
+        check(`[${tag}] the ${t.label} icon opens it in its own window, with its own page, and ${app.label} does not open`,
+          up && now.workspace.focused === t.id && now.appScreens?.[t.id]?.ok === true && (await own.locator(`[data-axf-page="${t.id}"]`).count()) === 1 && !now.workspace.windows.some((w) => w.app === app.id && !before.workspace.windows.some((b) => b.app === app.id)),
+          `on top: ${now.workspace.focused ?? 'nothing'}; its page: ${JSON.stringify(now.appScreens?.[t.id] ?? null).slice(0, 160)}`);
+        await shot(`2-${t.id}`);
+        await wayBack(`${t.label} open from its icon`);
+        // it is left as it was found: closed again, unless it was open when the run began
+        if (!wasUp) await page.evaluate(async (id) => { await fetch('api/shell/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ command: 'amberx.window.close', args: { app: id } }) }); }, t.id);
+        await page.reload({ waitUntil: 'networkidle' });
+      }
+      // the app itself is opened by its name, the way voice and a link do
+      const named = await page.evaluate(async (t) => (await fetch('api/shell/voice', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: t }) })).json(), `open the ${app.label}`);
+      check(`[${tag}] by voice: "open the ${app.label}" still opens it`, named.ok === true, JSON.stringify(named).slice(0, 200));
+      await page.reload({ waitUntil: 'networkidle' });
+    } else await press(tile);
     const win = page.locator(`#amberx-windows [data-axf-window="${app.id}"]`);
     await win.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
     await page.waitForFunction(() => !document.getElementById('amberx-view').hasAttribute('aria-busy'), null, { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(400);                                  // the page tells the shell the screen size, then draws again
     const box = await win.boundingBox().catch(() => null);
     const fits = box && box.x >= -1 && box.y >= -1 && box.x + box.width <= vp.width + 1 && box.y + box.height <= vp.height + 1;
-    check(`[${tag}] the ${app.label} icon opens it in a window that fits the screen`, Boolean(box) && fits && (await win.getAttribute('role')) === 'dialog',
+    check(`[${tag}] ${noIcon ? `${app.label}, opened by its name, is` : `the ${app.label} icon opens it`} in a window that fits the screen`, Boolean(box) && fits && (await win.getAttribute('role')) === 'dialog',
       box ? `window at ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)} on a ${vp.width}x${vp.height} screen` : 'no window was drawn');
     await shot('2-window');
     await wayBack(`${app.label} open`);
@@ -442,7 +475,9 @@ async function pass(browser, base, token, vp, scheme, seen) {
     const placeRows = (await shell()).settingsPlace?.screen?.rows ?? [];
     const placeDrawn = await page.locator('[data-axf-settings-place] [data-axf-row]').count();
     check(`[${tag}] settings by voice: "all settings" lists every app and plugin with the way to its settings page`,
-      placeOpened.ok && placeRows.length > 0 && placeDrawn === placeRows.length && placeRows.some((r) => r.id === app.id) && placeRows.every((r) => r.open?.command === 'amberx.settings.show'),
+      placeOpened.ok && placeRows.length > 0 && placeDrawn === placeRows.length && placeRows.every((r) => r.open?.command === 'amberx.settings.show')
+        // an app with no icon has no row of its own here; each of its plugins keeps its row
+        && (noIcon ? !placeRows.some((r) => r.id === app.id) && (before.apps ?? []).filter((a) => a.kind === 'plugin' && a.app === app.id).every((a) => placeRows.some((r) => r.id === a.id)) : placeRows.some((r) => r.id === app.id)),
       `${JSON.stringify(placeOpened).slice(0, 160)}; ${placeDrawn} drawn of ${placeRows.length}`);
     check(`[${tag}] nothing scrolls sideways in the list of settings pages`, await noSideScroll());
     await wayBack('the list of settings pages (opened by voice)');
@@ -534,7 +569,8 @@ async function pass(browser, base, token, vp, scheme, seen) {
       //     changes nothing that is saved.
       const bsPage = page.locator('[data-axf-page="build-studio"]').first();
       const pageShows = inNav && await bsPage.waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
-      check(`[${tag}] Build Studio's screen: pressing its nav entry shows its own page in ${app.label}'s window (not "still being built")`, pageShows, 'no [data-axf-page="build-studio"] was drawn');
+      check(`[${tag}] Build Studio's screen: pressing its nav entry shows its own page in ${noIcon ? 'its own window, once on screen' : `${app.label}'s window`} (not "still being built")`,
+        pageShows && (await page.locator('[data-axf-page="build-studio"]').count()) === 1 && (!noIcon || (await shell()).workspace.focused === 'build-studio'), 'no [data-axf-page="build-studio"] was drawn, or it was drawn twice');
       if (pageShows) {
         const before16 = errors.length;
         const navBar = bsPage.locator('nav[data-axf-nav="build-studio-nav"]');
@@ -670,6 +706,8 @@ async function pass(browser, base, token, vp, scheme, seen) {
       closed.ok && !afterClose.workspace.windows.some((w) => w.app === app.id) && opened.ok && afterOpen.workspace.windows.some((w) => w.app === app.id && w.focused),
       `close: ${JSON.stringify(closed).slice(0, 140)}; open: ${JSON.stringify(opened).slice(0, 140)}`);
     if (!wasOpen) await say(`close ${app.label}`);
+    // a plugin's own window the run opened on the way (Build Studio's, from the app's nav and by voice) is closed again
+    for (const w of (await shell()).workspace.windows) if (w.app !== app.id && !before.workspace.windows.some((b) => b.app === w.app)) await runCommand('amberx.window.close', { app: w.app });
     // showing the desktop put every window away: the ones that were up when the run began come back, in their order
     const wereUp = before.workspace.windows.filter((w) => !w.minimized && w.app !== app.id).sort((a, b) => (a.z ?? 0) - (b.z ?? 0));
     for (const w of wereUp) await runCommand('amberx.open', { app: w.app });

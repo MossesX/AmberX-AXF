@@ -43,7 +43,7 @@ export const APP_MANIFEST = 'app.manifest.json';
 /** Where the shell keeps the list of installed apps, relative to its part of the store. */
 export const APPS_DOC = 'apps.json';
 /** Every key a manifest may hold. Anything else is refused. */
-export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications', 'settings', 'noSettings', 'audience'] as const);
+export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications', 'settings', 'noSettings', 'audience', 'desktop'] as const);
 /**
  * Who an app is for (amberx-users@1). `owner`, the default: Brett's own tools (the Dev Console and everything like it),
  * never offered to a user, and refused to one by command and by address. `everyone`: an app any signed-in account may
@@ -105,6 +105,12 @@ export interface AppManifest {
   noSettings?: string;
   /** who it is for (APP_AUDIENCES); none = the owner's */
   audience?: AppAudience;
+  /**
+   * `false` = it has no icon on the desktop and no pin in the dock: each of its plugins that has a page has its own
+   * icon and window instead, one added later too (Brett, Dec 26 2026: the Dev Console). The app stays installed and
+   * still opens by its name ("open <name>") and by command. Left out = it has its icon, as every app does.
+   */
+  desktop?: boolean;
 }
 
 /** What is wrong with an app manifest (empty = it may be installed). Pure. */
@@ -126,6 +132,7 @@ export function appManifestProblems(raw: unknown): string[] {
     if (new Set(raw.plugins).size !== raw.plugins.length) out.push('plugins names a plugin twice');
     if (typeof raw.id === 'string' && raw.plugins.includes(raw.id)) out.push('an app is not its own plugin');
   }
+  if (raw.desktop !== undefined && raw.desktop !== false) out.push('desktop is only ever false (the app has no icon: its plugins each have their own); an app has its icon when it is left out');
   if (raw.audience !== undefined && !(APP_AUDIENCES as readonly unknown[]).includes(raw.audience)) out.push(`audience is ${APP_AUDIENCES.map((a) => `"${a}"`).join(' or ')}`);
   out.push(...notificationTypeProblems(raw.notifications));
   // its settings list (settings-list@1); that it has one, or says why not, is CI's to hold it to (settings-check@1)
@@ -140,6 +147,7 @@ const clean = (m: AppManifest): AppManifest => ({
   ...(m.notifications?.length ? { notifications: notificationTypesOf(m.notifications).map((t) => ({ id: t.id, label: t.label, ...(t.hint ? { hint: t.hint } : {}), ...(t.default ? {} : { default: false }) })) } : {}),
   ...(m.settings?.length ? { settings: settingsListOf(m).settings } : {}), ...(m.noSettings ? { noSettings: m.noSettings.trim() } : {}),
   ...(m.audience === 'everyone' ? { audience: 'everyone' as const } : m.audience === 'owner' ? { audience: 'owner' as const } : {}),
+  ...(m.desktop === false ? { desktop: false as const } : {}),
 });
 
 /* ================================================================== nav and app menu */
@@ -189,7 +197,7 @@ export function appNav(appId: string, entries: readonly PluginNavEntry[]): AppNa
  * Uninstall), a submenu per group of its plugins' commands, and Window. A command that only works with words said
  * after it (every phrase takes an argument) is left to voice: a menu press could not give it any. Pure.
  */
-export function appMenu(app: { id: string; name: string }, pluginCommands: readonly ShellCommand[], shellCommands: readonly ShellCommand[], win: AppWindowState = {}): AppMenu {
+export function appMenu(app: { id: string; name: string; desktop?: boolean }, pluginCommands: readonly ShellCommand[], shellCommands: readonly ShellCommand[], win: AppWindowState = {}): AppMenu {
   const at = (menu: string, item: string) => `${windowAddress(app.id)}/button:menu-${menu}-${item}`;
   const has = (id: string) => shellCommands.some((c) => c.id === id);
   // (a plugin's page command, `<plugin>.screen`, is the shell's to run when it draws the window: never a menu item)
@@ -219,7 +227,8 @@ export function appMenu(app: { id: string; name: string }, pluginCommands: reado
   const windowItems: Array<[string, string, string]> = [
     ['minimize', 'Minimize', 'amberx.window.minimize'],
     ['maximize', win.maximized ? 'Restore' : 'Maximize', 'amberx.window.maximize'],
-    win.pinned ? ['unpin', 'Unpin from the dock', 'amberx.unpin'] : ['pin', 'Pin to the dock', 'amberx.pin'],
+    // (an app with no icon on the desktop has no pin in the dock either)
+    ...(app.desktop === false ? [] : [win.pinned ? ['unpin', 'Unpin from the dock', 'amberx.unpin'] : ['pin', 'Pin to the dock', 'amberx.pin']] as Array<[string, string, string]>),
     ['close', 'Close', 'amberx.window.close'],
   ];
   const windowMenu: AppSubmenu = {
@@ -283,7 +292,8 @@ export interface AppRegistry {
   /**
    * The page showing in an app's window: the plugin whose nav entry was run last (by a tap, by voice, by REST), else
    * the first of its plugins that answers a page. Null for an app with no plugin in its nav. Which page shows is the
-   * running shell's, like its open windows: nothing of it is saved, and a restart starts on the first page.
+   * running shell's, like its open windows: nothing of it is saved, and a restart starts on the first page. Null too
+   * for an app with no icon on the desktop (`desktop: false`): its plugins' pages show in their own windows only.
    */
   page(id: string): AppPage | null;
   /** the nav and app menu of every app that has a window open, as a port draws them inside it, and the page showing */
@@ -364,6 +374,9 @@ export function createAppRegistry(o: {
   const hasScreen = (plugin: string) => shell.commands(plugin).some((c) => c.id === `${plugin}.${PLUGIN_SCREEN_COMMAND}`);
   const page = (id: string): AppPage | null => {
     if (!registered.has(id) || !loader) return null;
+    // an app with no icon of its own shows no plugin's page in its window: each page is in its plugin's own window,
+    // so nothing is drawn (and addressed) twice. Its window keeps the nav and the menu: the ways to them.
+    if (registered.get(id)!.manifest.desktop === false) return null;
     const entries = loader.nav(id);
     // the one asked for last, while its plugin is still there; else the first that has a page; else the first entry
     const e = entries.find((x) => x.plugin === pageOf.get(id)) ?? entries.find((x) => hasScreen(x.plugin)) ?? entries[0];
@@ -423,7 +436,7 @@ export function createAppRegistry(o: {
   /** Put an app into the shell with its plugins; nothing is saved here. */
   async function put(m: AppManifest): Promise<ShellResult> {
     if (registered.has(m.id)) return shellFailure('invalid', `"${m.id}" is already installed: one instance per app`);
-    const spec: ShellAppSpec = { id: m.id, label: m.name, ...(m.icon ? { icon: m.icon } : {}), kind: 'app', commands: commandsOf(m) };
+    const spec: ShellAppSpec = { id: m.id, label: m.name, ...(m.icon ? { icon: m.icon } : {}), kind: 'app', ...(m.desktop === false ? { desktop: false } : {}), commands: commandsOf(m) };
     const r = shell.install(spec);
     if (!r.ok) return r;
     const entry: Registered = { manifest: m, missing: [] };
@@ -573,6 +586,8 @@ export function createAppRegistry(o: {
     if (typeof args?.by === 'string' && args.by.trim()) return;
     const e = loader.nav().find((x) => x.command === command && x.app && registered.has(x.app));
     if (!e?.app) return;
+    // an app with no icon of its own: the plugin's page opens in the plugin's own window, as its icon opens it
+    if (registered.get(e.app)?.manifest.desktop === false) { if (hasScreen(e.plugin)) await shell.run('amberx.open', { app: e.plugin }); return; }
     pageOf.set(e.app, e.plugin);
     if (!hasScreen(e.plugin)) return;
     await shell.run('amberx.open', { app: e.app });

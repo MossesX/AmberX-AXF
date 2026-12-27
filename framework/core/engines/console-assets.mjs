@@ -179,25 +179,25 @@ const ENTRIES = Object.freeze([
       ['branch', 'Copy from branch', 'text'], ['pending', 'Reset waiting', 'note'], ['last', 'Last reset', 'text'],
       ['reset', 'Make a fresh test copy', 'button'], ['cancel', 'Cancel the reset', 'button'], ['open', 'Open the sandbox', 'link']),
     holds: [R.sandboxReview, R.sandboxHistory, R.sandboxReviews],
-    meta: { selector: '[data-axf-plugin="sandbox"]', address: 'desktop/panel:devconsole/view:sandbox' },
+    meta: { selector: '[data-axf-page="sandbox"]', address: 'desktop/panel:sandbox/tab:page=sandbox' },
   },
   {
     map: 'page', id: 'sandbox.review', label: 'Build waiting for an answer', owner: SANDBOX, in: R.sandbox,
     parts: parts(['heading', 'Build', 'heading'], ['changed', 'What changed', 'text'], ['proof', 'Proof it works', 'text'],
       ['files', 'Files', 'text'], ['queued', 'Builds queued', null, 'status'], ['approve', 'Approve', 'button'], ['deny', 'Deny', 'button'],
       ['note', 'Why it is denied', 'text-field'], ['empty', 'Nothing waiting', null, 'empty-state']),
-    meta: { selector: '[data-axf-plugin="sandbox"] [data-axf-review]', address: 'desktop/panel:devconsole/view:sandbox/section:review' },
+    meta: { selector: '[data-axf-page="sandbox"] [data-axf-section="review"]', address: 'desktop/panel:sandbox/tab:page=sandbox/section:review' },
   },
   {
     map: 'page', id: 'sandbox.reviews', label: 'Builds approved and denied', owner: SANDBOX, in: R.sandbox,
     parts: parts(['heading', 'Reviews', 'heading'], ['list', 'Reviews', 'table'], ['row', 'A review', 'table-row'], ['empty', 'None yet', null, 'empty-state']),
-    meta: { selector: '[data-axf-plugin="sandbox"] [data-axf-reviews]', address: 'desktop/panel:devconsole/view:sandbox/section:reviews' },
+    meta: { selector: '[data-axf-page="sandbox"] [data-axf-section="reviews"]', address: 'desktop/panel:sandbox/tab:page=sandbox/section:reviews' },
   },
   {
     map: 'page', id: 'sandbox.history', label: 'Sandbox history', owner: SANDBOX, in: R.sandbox,
     parts: parts(['heading', 'History', 'heading'], ['list', 'Resets', 'table'], ['row', 'A reset', 'table-row'], ['clear', 'Clear the history', 'button'],
       ['empty', 'None yet', null, 'empty-state']),
-    meta: { selector: '[data-axf-plugin="sandbox"] [data-axf-history]', address: 'desktop/panel:devconsole/view:sandbox/section:history' },
+    meta: { selector: '[data-axf-page="sandbox"] [data-axf-section="history"]', address: 'desktop/panel:sandbox/tab:page=sandbox/section:history' },
   },
 
   {

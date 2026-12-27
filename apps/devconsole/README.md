@@ -129,6 +129,17 @@ in the Opens in section of the plugin's settings page, on a right-click (or hold
 of its window's title bar, and by voice. A plugin with no page of its own is not offered it. Which plugins are on is in
 the desktop's arrangement on axHub (`desktop.json`: `hidden`, and `shown` for the ones put on by hand).
 
+**An app with no icon** (Brett, Dec 26 2026: "let's get rid of the dev console icon altogether"). An app whose manifest
+says `"desktop": false` has no icon on the desktop and no pin in the dock, on a desktop that had them and on a new one,
+and resetting the desktop does not bring it back. Each of its plugins that has a page has its own icon and window
+instead (one that says nothing of `desktop` is on by itself, so a plugin added later needs nothing). The Dev Console
+is such an app: Build Studio and Sandbox each have their icon. The app stays installed with everything it saved, and
+"open the dev console" still opens its window: its nav and its menu, the ways to its plugins. A plugin's nav command
+(a tap, "build studio", "open the sandbox", REST) opens the plugin's own window; no plugin's page is drawn in the
+app's window, so nothing is on screen twice. The desktop's Settings list has no row for the app and keeps its
+plugins' rows; "dev console settings page" still opens the app's own page. "pin dev console" and "put dev console on
+the desktop" are refused and say where its screens are.
+
 | Say | Command | On the page |
 | --- | --- | --- |
 | "put build studio on the desktop" | `amberx.tile.show` | Show on desktop (settings, right-click on the nav entry) |
@@ -142,6 +153,9 @@ An app is a manifest and nothing else (`app.manifest.json`, amberx-app@1):
 ```json
 { "$axf": "amberx-app@1", "id": "notes", "name": "Notes", "icon": "layers", "plugins": ["notes-list", "notes-tags"] }
 ```
+
+(`"desktop": false` takes the app's own icon away and gives each of its plugins with a page its own: see "An app with
+no icon" above.)
 
 Installing it gives the app, with nothing more written:
 
