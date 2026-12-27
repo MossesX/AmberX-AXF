@@ -204,6 +204,44 @@ Pipeline and Phone Connect may be open twice.
 | "next notes window" | `amberx.window.show` | the list a press on an icon with a count shows |
 | "put the dock back" | `amberx.dock.reset` | Put the dock back as it was |
 
+**Windows, icons and wallpaper** (Brett, Dec 26 2026: "move the close and minimize buttons ... all the way to one side
+... change the size of the icons on the desktop. Change the size of the bar at the top that has the X and the minus."
+and "definitely wallpaper"; desktop-look@1, `framework/core/desktop-look.ts`). A window's bar has **Close in the
+corner, then Minimize, then Maximize**, nothing outside them: on the left (as it starts) or on the right, with Settings
+and Pin at the other end. The way back to the desktop is the dock's: a window's bar has it only while the dock can't be
+seen (it hides by itself, or its Desktop button is off), and then at the Settings end, never in the corner. The bar is
+Small, Medium (as it was) or Large; its lights, buttons and name grow with it, and on a phone every button stays at
+least a finger's size (44 px). The desktop's icons are Small, Medium (as they were), Large or Extra large, with or
+without their names (a screen reader still says them); the grid makes room by itself. The **wallpaper** is the look's
+own (as it starts), one plain colour of the look, a gradient of two of its colours, or a picture of the person's own
+from their files on axHub (amberx-files@1: the pictures already there, no upload and no file manager here), with Fill,
+Fit or Centre and how dim (none, a little, half, a lot); the same for light and dark or one of each. Colours are the
+look's tokens by name, so another skin repaints them; a picture shows from a link that runs out and is made again
+(kept until shortly before it does), and a picture that left their files shows the look's own wallpaper and says so.
+On anything but the look's own wallpaper an icon's name sits on a glass label of the look. All of it is in Desktop
+settings (Desktop: icon size and names; Wallpaper: a preview, the wallpaper, a different one for dark, put it back;
+Windows: the buttons and the bar), shows as it is picked, and the desktop's menu has Icon size, Names under the icons
+and Wallpaper…. Each person's own: one row in their part of the store on axHub (`desk-look.json`, desk-look@1), none
+while everything is as it started. A settings page's dialog now stays scrolled where it was after a pick.
+
+**Edit this.** A hold or right-click on a menu of an app's menu bar, an item of it, a nav section or a nav entry offers
+**Edit this**: edit mode comes on with that piece picked, and the edit bar shows what can be done to it
+(`amberx.edit.this`). A list row that has a menu of its own keeps it, with Edit this at the end, where the row is a
+piece of the app's own screen.
+
+| Say | Command | Same as |
+|---|---|---|
+| "put the window buttons on the right" / "move the close button to the left" | `amberx.window.buttons` | Windows: Close, Minimize and Maximize |
+| "make the window bar large" / "title bar slim" | `amberx.window.bar` | Windows: Window bar |
+| "make the desktop icons extra large" / "desktop icons small" | `amberx.desktop.icons` | Desktop: Icon size; the desktop's menu |
+| "hide icon names" / "show the icon names" | `amberx.desktop.names` | Desktop: Names under the icons |
+| "wallpaper cool" / "set the wallpaper to the sea gradient" / "wallpaper picture sunset hills" / "wallpaper the look's own" | `amberx.wallpaper` | Wallpaper |
+| "dim the wallpaper a lot" / "wallpaper fit the screen" / "centre the wallpaper" | `amberx.wallpaper.dim` / `amberx.wallpaper.fit` | How dim / How it fills the screen |
+| "use a different wallpaper for dark" / "the same wallpaper for light and dark" | `amberx.wallpaper.split` | A different one for dark |
+| "dark wallpaper plain" | `amberx.wallpaper.dark` | Wallpaper (dark) |
+| "wallpaper settings" / "which pictures can be the wallpaper" / "put the wallpaper back" | `amberx.wallpaper.settings` / `.pictures` / `.reset` | the desktop's menu: Wallpaper… |
+| "start editing the share section" | `amberx.edit.this` | Edit this |
+
 ## Apps
 
 An app is a manifest and nothing else (`app.manifest.json`, amberx-app@1):

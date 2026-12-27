@@ -46,6 +46,7 @@ import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec,
 import type { SettingsLevel } from './engines/settingsui';
 import { OPENS_IN, type OpensIn } from './settings-list';
 import { createDockPrefs, dockResetItem, dockSettings, type DockState, type DockView } from './desktop-dock';
+import { DESK_ICON_SIZES, DESK_LOOK_COMMANDS, DESK_LOOK_WORDS, createDeskLook, iconLookSettings, type DeskLook, wallpaperSettings, windowLookSettings, type DeskLookAt, type DeskLookState, type DeskLookView } from './desktop-look';
 
 export const DESKTOP_SETTINGS_FRAME = 'desktop-settings@1';
 /** The desktop's id where a settings page is named by its owner (the shell's own screen). */
@@ -83,6 +84,7 @@ export const DESKTOP_SETTINGS_SECTIONS = Object.freeze({
   desktop: { id: 'desktop', label: 'Desktop' },
   dock: { id: 'dock', label: 'Dock' },
   windows: { id: 'windows', label: 'Windows' },
+  wallpaper: { id: 'wallpaper', label: 'Wallpaper' },
 } as const);
 export const DESKTOP_SETTINGS_LIST: readonly DesktopListed[] = Object.freeze([
   { key: 'icon', label: 'Show on the desktop', hint: 'Its icon is on the desktop.', level: 'simple', section: 'desktop', each: 'tile' },
@@ -99,7 +101,13 @@ export const DESKTOP_SETTINGS_LIST: readonly DesktopListed[] = Object.freeze([
 export interface DeskTile { id: string; label: string; shown: boolean; /** on by itself (an app's; a plugin's whose manifest says so) */ byDefault: boolean; pinned: boolean }
 /** A plugin on its own that may pick how its window opens. */
 export interface DeskOpens { id: string; label: string; now: OpensIn; choices: OpensIn[]; byDefault: OpensIn }
-export interface DeskState { tiles: DeskTile[]; opens: DeskOpens[]; level: SettingsLevel; levelBar: boolean; /** the dock's settings (none = the section holds only the pins, as before) */ dock?: DockState }
+export interface DeskState {
+  tiles: DeskTile[]; opens: DeskOpens[]; level: SettingsLevel; levelBar: boolean;
+  /** the dock's settings (none = the section holds only the pins, as before) */
+  dock?: DockState;
+  /** how the windows, icons and wallpaper look (desktop-look@1; none = no Wallpaper section and no window or icon sizes) */
+  look?: DeskLookState;
+}
 
 /** The skins the box offers and the one in force (amberx-skin-preview@1's `skins()` and `view().inForce`). */
 export interface DeskSkins {
@@ -194,7 +202,11 @@ export interface DesktopMenuItem {
 }
 export interface DesktopMenu { $axf: typeof DESKTOP_MENU_FRAME; label: string; address: string; items: DesktopMenuItem[] }
 /** What the menu is made from: the Appearance box, the icons (shown or hidden) and how many windows are on screen. */
-export interface DesktopMenuState { appearance: PlaceAppearance; tiles: ReadonlyArray<Pick<DeskTile, 'id' | 'label' | 'shown' | 'byDefault'>>; windows: number }
+export interface DesktopMenuState {
+  appearance: PlaceAppearance; tiles: ReadonlyArray<Pick<DeskTile, 'id' | 'label' | 'shown' | 'byDefault'>>; windows: number;
+  /** how the icons look now (desktop-look@1): with it the menu has Icon size, Names under the icons and Wallpaper */
+  look?: Pick<DeskLook, 'icons' | 'names'>;
+}
 
 /** Whether the desktop differs from as it was: an icon hidden or shown against its default, or the icons out of A to Z order. Pure. */
 export function desktopChanged(tiles: ReadonlyArray<Pick<DeskTile, 'id' | 'label' | 'shown' | 'byDefault'>>): boolean {
@@ -220,6 +232,14 @@ export function desktopMenu(s: DesktopMenuState): DesktopMenu {
       items: [...(look.skin.options ?? []).map((o) => choice(o, 'skin')), { id: 'appearance-sep', label: '', separator: true }, ...(look.side.options ?? []).map((o) => choice(o, 'side'))],
     });
   }
+  if (s.look) {
+    const L = s.look;
+    items.push(
+      { id: 'icon-size', label: 'Icon size', hint: 'How big the icons on the desktop are', items: DESK_ICON_SIZES.map((v) => ({ id: `icons-${v}`, label: DESK_LOOK_WORDS.icons[v][0], hint: DESK_LOOK_WORDS.icons[v][1], command: command(DESK_LOOK_COMMANDS.icons), args: { size: v }, on: L.icons === v })) },
+      { id: 'icon-names', label: 'Names under the icons', hint: L.names ? 'On: each icon has its name under it. Press to show icons only' : 'Off: icons only. Press to show their names', command: command(DESK_LOOK_COMMANDS.names), args: { on: !L.names }, on: L.names, toggle: true },
+      { id: 'wallpaper', label: 'Wallpaper…', hint: 'The look\'s own, a colour, a gradient or one of your pictures', command: command(DESK_LOOK_COMMANDS.settings), args: {} },
+    );
+  }
   items.push(
     { id: 'desktop-settings', label: 'Desktop settings', hint: 'Which icons show, their order, the dock and how windows open', command: command(C.open), args: {} },
     { id: 'all-settings', label: 'All settings', hint: 'Every settings page: the desktop, every app and plugin', command: 'amberx.settings.all', args: {} },
@@ -244,9 +264,11 @@ export function desktopSettingsScreen(state: DeskState, levels: ReadonlyArray<{ 
   const base = (key: string, s: DesktopListed, section: string) => ({ key: `desktop.${key}`, level: s.level, shown: shown(s.level), address: desktopSettingAddress(key), part: settingsPart(`desktop-${section}`, key), owner: DESKTOP_SETTINGS_OWNER, setting: key });
   const sections: SettingsSection[] = [];
 
-  /* Desktop: which icons show, their order, all of it back */
+  /* Desktop: the icons' size and names, which icons show, their order, all of it back */
   const icon = spec('icon');
-  const desk: SettingsItem[] = state.tiles.map((t) => {
+  const lookAt: DeskLookAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key, level, section) => ({ key: `desktop.${key}`, level, shown: shown(level), address: desktopSettingAddress(key), part: settingsPart(`desktop-${section}`, key), owner: DESKTOP_SETTINGS_OWNER, setting: key }) };
+  const desk: SettingsItem[] = state.look ? iconLookSettings(state.look.prefs, lookAt) : [];
+  desk.push(...state.tiles.map((t) => {
     const changed = t.shown !== t.byDefault;
     const flipTo = (on: boolean) => ({ id: `icon-${dashed(t.id)}`, label: on ? `Show ${t.label} on the desktop` : `Hide ${t.label} from the desktop`, command: on ? 'amberx.tile.show' : 'amberx.tile.hide', args: { app: t.id, on }, address: desktopSettingAddress(`icon.${t.id}`) });
     return {
@@ -255,7 +277,7 @@ export function desktopSettingsScreen(state: DeskState, levels: ReadonlyArray<{ 
       changed, default: t.byDefault ? 'Shown' : 'Hidden', flip: flipTo(!t.shown),
       ...(changed ? { reset: { ...flipTo(t.byDefault), id: `reset-icon-${dashed(t.id)}`, label: 'Reset', hint: t.byDefault ? `Show ${t.label} again` : `Hide ${t.label} again`, address: desktopSettingsButton(`reset-icon-${dashed(t.id)}`) } } : {}),
     } as unknown as SettingsItem;
-  });
+  }));
   if (!state.tiles.length) desk.push({ ...base('icons', icon, 'desktop'), kind: 'info', label: 'Icons', value: 'None yet', hint: 'No app is installed yet, so the desktop has no icon to show or hide.', changed: false, default: '' } as unknown as SettingsItem);
   const visible = state.tiles.filter((t) => t.shown);
   if (visible.length > 1) {
@@ -291,6 +313,9 @@ export function desktopSettingsScreen(state: DeskState, levels: ReadonlyArray<{ 
   } as unknown as SettingsItem);
   sections.push({ id: `desktop-${DESKTOP_SETTINGS_SECTIONS.desktop.id}`, label: DESKTOP_SETTINGS_SECTIONS.desktop.label, part: settingsPart('desktop-desktop'), settings: desk });
 
+  /* Wallpaper: the look's own, a colour, a gradient or a picture of the person's own; one for dark if wanted */
+  if (state.look) sections.push({ id: `desktop-${DESKTOP_SETTINGS_SECTIONS.wallpaper.id}`, label: DESKTOP_SETTINGS_SECTIONS.wallpaper.label, part: settingsPart('desktop-wallpaper'), settings: wallpaperSettings(state.look, lookAt) });
+
   /* Dock: what is pinned */
   const pin = spec('pin');
   const dock: SettingsItem[] = state.tiles.map((t) => {
@@ -320,8 +345,10 @@ export function desktopSettingsScreen(state: DeskState, levels: ReadonlyArray<{ 
       ...(changed ? { reset: { id: `reset-opens-${dashed(p.id)}`, label: 'Reset', hint: `Open ${p.label} in ${words(p.byDefault).label.toLowerCase()} again`, command: 'amberx.settings.opens', args: { owner: p.id, in: p.byDefault }, address: desktopSettingsButton(`reset-opens-${dashed(p.id)}`) } } : {}),
     } as unknown as SettingsItem;
   });
+  // where a window's Close, Minimize and Maximize sit and how tall its bar is come first, then where each one opens
   sections.push({
-    id: `desktop-${DESKTOP_SETTINGS_SECTIONS.windows.id}`, label: DESKTOP_SETTINGS_SECTIONS.windows.label, part: settingsPart('desktop-windows'), settings: wins,
+    id: `desktop-${DESKTOP_SETTINGS_SECTIONS.windows.id}`, label: DESKTOP_SETTINGS_SECTIONS.windows.label, part: settingsPart('desktop-windows'),
+    settings: [...(state.look ? windowLookSettings(state.look.prefs, lookAt) : []), ...wins],
     ...(wins.length ? {} : { note: 'Every app opens in a window of its own: nothing installed here has another choice.' }),
   });
 
@@ -352,6 +379,8 @@ export interface DesktopSettings {
   menu(): Promise<DesktopMenu>;
   /** the dock: its settings as kept, its own menu and each app's menu on it (desktop-dock@1) */
   dock(): Promise<DockView>;
+  /** how the windows, icons and wallpaper look (desktop-look@1), each side's wallpaper ready to show */
+  look(o?: { noPictures?: boolean }): Promise<DeskLookView>;
   /** close it (the person signed out, or the desktop went away) */
   reset(): void;
   dispose(): void;
@@ -373,6 +402,11 @@ export function createDesktopSettings(o: {
     openSettings: async () => { const r = await o.shell.run(command(DESKTOP_SETTINGS_COMMANDS.open), {}); if (!r.ok) throw new ShellError(r.code, r.message); return r; },
     // the desktop's buttons this host draws: Edit and Skins are there only where it has edit mode and skins
     has: () => { const ids = new Set(o.shell.commands().map((c) => c.id)); return { edit: ids.has('amberx.edit.on'), skins: Boolean(o.skins?.()?.skins().length) && ids.has(SKIN_RUNS.use) }; },
+  });
+  // the windows' buttons and bar, the icons' size and names and the wallpaper are parts of this page too (`amberx.window.*`, `amberx.desktop.icons|names`, `amberx.wallpaper*`)
+  const deskLook = createDeskLook({
+    shell: o.shell, ...(o.store ? { store: o.store } : {}),
+    openSettings: async () => { const r = await o.shell.run(command(DESKTOP_SETTINGS_COMMANDS.open), {}); if (!r.ok) throw new ShellError(r.code, r.message); return r; },
   });
   const { shell } = o;
   const { SETTINGS_LEVELS, SETTINGS_LEVEL_LABEL, SETTINGS_LEVEL_HINT, settingsLevelOf } = shell.engines.get('settingsui');
@@ -410,7 +444,8 @@ export function createDesktopSettings(o: {
       ...desk.tiles.map((t) => ({ id: t.id, label: t.label, shown: true, byDefault: byDefault(t.id), pinned: pinned.has(t.id) })),
       ...desk.hidden.map((t) => ({ id: t.id, label: t.label, shown: false, byDefault: byDefault(t.id), pinned: pinned.has(t.id) })),
     ];
-    return { tiles, opens: await o.opens(), ...(await saved()), dock: await dockPrefs.state() };
+    // (the pictures in the person's files are listed only while the page is open)
+    return { tiles, opens: await o.opens(), ...(await saved()), dock: await dockPrefs.state(), ...(open ? { look: await deskLook.state() } : {}) };
   };
   const screen = async () => (open ? desktopSettingsScreen(await state(), levels) : null);
   const answer = async (more: Record<string, unknown> = {}) => ({ ...more, open, desktopSettings: await screen() });
@@ -543,10 +578,11 @@ export function createDesktopSettings(o: {
     menu: async () => {
       const st = await state();
       const ws = await shell.workspace();
-      return desktopMenu({ appearance: await appearance(), tiles: st.tiles, windows: ws.windows.filter((w) => !w.minimized).length });
+      return desktopMenu({ appearance: await appearance(), tiles: st.tiles, windows: ws.windows.filter((w) => !w.minimized).length, look: await deskLook.prefs() });
     },
     dock: () => dockPrefs.view(),
+    look: (v?: { noPictures?: boolean }) => deskLook.view(v),
     reset: () => { open = false; finding = { text: '', changedOnly: false }; },
-    dispose: () => { for (const off of offs) off(); dockPrefs.dispose(); },
+    dispose: () => { for (const off of offs) off(); dockPrefs.dispose(); deskLook.dispose(); },
   });
 }

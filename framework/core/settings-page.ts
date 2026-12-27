@@ -39,6 +39,7 @@ import {
   type AppSettings, type AppSettingsScreen, type SettingsAction, type SettingsItem, type SettingsOption, type SettingsSection,
 } from './amberx-settings';
 import type { DockView } from './desktop-dock';
+import type { DeskLookView } from './desktop-look';
 import { DESKTOP_SETTINGS_COMMANDS, DESKTOP_SETTINGS_OWNER, createDesktopSettings, matches, type DeskSkins, type DesktopMenu, type DesktopSettingsScreen, type PlaceAppearance } from './desktop-settings';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import type { SettingsLevel } from './engines/settingsui';
@@ -179,6 +180,8 @@ export interface SettingsPages extends AppSettings {
   desktopMenu(): Promise<DesktopMenu>;
   /** the dock's settings, its own menu and each app's menu on it (desktop-dock@1) */
   dock(): Promise<DockView>;
+  /** how the windows, icons and wallpaper look (desktop-look@1); `noPictures` while somebody else only looks */
+  deskLook(o?: { noPictures?: boolean }): Promise<DeskLookView>;
   /** a listed setting's value, for the host's own code (an app's key comes back as it is: never hand it to a screen; a plugin reads its own key through `ctx.settings`) */
   value(ownerId: string, key: string): Promise<SettingValue>;
   /** where an owner's window opens */
@@ -870,7 +873,7 @@ export function createSettingsPages(o: {
   });
   const desktopRow = (): SettingsPlaceRow => ({
     id: DESKTOP_SETTINGS_OWNER, label: 'Desktop settings', icon: 'home', kind: 'Desktop', where: 'This desktop',
-    words: 'Which icons show and their order, what is pinned in the dock, and how windows open',
+    words: 'The icons (their size, names, which show and their order), the wallpaper, the dock, and how windows look and open',
     changed: 0,
     open: { id: `open-${DESKTOP_SETTINGS_OWNER}`, label: 'Open settings', hint: 'Open the desktop settings', command: command(DESKTOP_SETTINGS_COMMANDS.open), args: {}, address: `${PLACE_ADDRESS}/button:open-${DESKTOP_SETTINGS_OWNER}` },
   });
@@ -978,6 +981,7 @@ export function createSettingsPages(o: {
     },
     desktopMenu: () => desk.menu(),
     dock: () => desk.dock(),
+    deskLook: (v?: { noPictures?: boolean }) => desk.look(v),
     value: async (ownerId: string, key: string) => {
       const ow = ownerOf(ownerId);
       if (!ow) throw new ShellError('not_available', `nothing called "${ownerId}" is installed`);

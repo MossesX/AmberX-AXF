@@ -903,7 +903,50 @@ function drawIcons(view, commands) {
     offered.append(el('div', 'amberx-icons__cell', { role: 'listitem' },
       rowButton(install, { app: a.id }, 'amberx-tile is-offer', { address: a.address, title: a.description ?? `Install ${a.name}`, label: `Install ${a.name}` }, art('plus', 'offer'), words(a.name, 'amberx-tile__label'))));
   }
-  return [el('div', 'amberx-icons', {}, ...(tiles.length ? [apps] : []), ...(offers.length ? [offered] : []))];
+  // how big the icons are and whether their names show (desktop-look@1): desktop.css sizes the grid from these
+  const looks = view.deskLook?.prefs;
+  return [el('div', 'amberx-icons', { 'data-amberx-icons': looks?.icons ?? 'medium', 'data-amberx-names': looks?.names === false ? 'off' : 'on' }, ...(tiles.length ? [apps] : []), ...(offers.length ? [offered] : []))];
+}
+
+/* ------------------------------------------------------------------ the wallpaper (desktop-look@1) */
+
+/** The wallpapers as the shell last said them, so a switch of the device to dark shows the dark one with no new draw. */
+let walls = null;
+/**
+ * Stamp one wallpaper on an element: what kind it is and which of the look's colours, as data attributes desktop.css
+ * paints from the look's tokens; a picture is an image behind the rest, from its link on axHub.
+ */
+function stampWall(node, wall) {
+  const w = wall ?? { kind: 'look' };
+  node.setAttribute('data-amberx-wall', w.kind === 'picture' && !w.url ? 'look' : w.kind);
+  for (const k of ['color', 'gradient', 'fit', 'dim']) {
+    if (w[k] && w.kind !== 'look') node.setAttribute(`data-amberx-wall-${k}`, String(w[k])); else node.removeAttribute(`data-amberx-wall-${k}`);
+  }
+  // a picture is an image of its own behind everything (the stylesheet fits it); its link changes only when it runs out
+  let pic = [...node.children].find((c) => c.classList.contains('amberx-wallpic')) ?? null;
+  if (w.kind === 'picture' && w.url) {
+    if (!pic) { pic = el('img', 'amberx-wallpic', { alt: '', 'aria-hidden': 'true', decoding: 'async', draggable: 'false' }); node.prepend(pic); }
+    if (pic.getAttribute('src') !== w.url) pic.setAttribute('src', w.url);
+  } else pic?.remove();
+}
+/** The side the desktop wears now: light or dark (the look's pick, else the device). */
+const sideNow = () => (root.getAttribute('data-fx-scheme') === 'dark' ? 'dark' : 'light');
+function applyWall() {
+  const desk = $('root');
+  if (desk) stampWall(desk, walls?.[sideNow()] ?? null);
+}
+dark.addEventListener('change', applyWall);
+
+/** The wallpaper's preview in Desktop settings: the side worn now, with a sample icon on it, as the desktop will show it. */
+function drawWallPreview(item) {
+  const side = sideNow();
+  const box = el('div', 'amberx-wallpreview', { role: 'img', 'aria-label': `The wallpaper for ${side}, with an icon on it`, 'data-axf-target': item.address },
+    el('span', 'amberx-tile', { 'data-fx-row': '', 'aria-hidden': 'true' }, art('grid', 'info'), words('An app', 'amberx-tile__label')));
+  stampWall(box, walls?.[side] ?? null);
+  return el('div', 'fx-field', {},
+    el('span', 'fx-field__label', {}, `${item.label}: ${side === 'dark' ? 'dark' : 'light'}, as it shows now`),
+    box,
+    el('p', 'fx-field__hint', {}, item.hint));
 }
 
 /* ------------------------------------------------------------------ windows */
@@ -956,8 +999,17 @@ function pressItem(item) {
   void run(item.command, item.confirm ? { ...item.args, confirm: true } : item.args, false, Boolean(item.say), item.after ?? null);
 }
 
-/** The app menu of the app in this window: a button per submenu, and the open submenu's items under the bar. */
-function drawAppMenu(w, menu, commands, editing) {
+/**
+ * Edit this (amberx-edit@1): the item a hold or a right-click on a piece of an app's screen offers, when that piece can
+ * be edited. One press turns edit mode on with the piece picked, so the edit bar shows what can be changed on it.
+ */
+function editThis(app, piece, what) {
+  if (!piece) return [];
+  return [{ id: 'edit-this', label: 'Edit this', hint: `Edit mode, with ${what} picked: move it, rename it, hide it`, command: 'amberx.edit.this', args: { app, piece } }];
+}
+
+/** The app menu of the app in this window: a button per submenu, and the open submenu's items under the bar. A hold or right-click on either offers Edit this. */
+function drawAppMenu(w, menu, commands, editing, edited = null) {
   const bar = el('div', 'fx-menubar__menus', { role: 'menubar', 'aria-label': `${w.label} menu`, 'data-axf-app-menu': menu.id });
   let open = null;
   // editing: the menu that is picked, or holds the item picked, is the one open, so its items can be tapped
@@ -968,7 +1020,11 @@ function drawAppMenu(w, menu, commands, editing) {
     const address = `${w.address}/button:menu-${sub.id}`;
     const b = el('button', `fx-menubar__btn${isOpen ? ' is-open' : ''}`, { type: 'button', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': String(isOpen), 'data-axf-target': address }, sub.label);
     if (editing) asPiece(b, editing, editing.menuPieces[address], commands);
-    else b.addEventListener('click', (e) => { e.stopPropagation(); openMenu = isOpen ? '' : key; paint(); });
+    else {
+      b.addEventListener('click', (e) => { e.stopPropagation(); openMenu = isOpen ? '' : key; paint(); });
+      const piece = edited?.menuPieces?.[address];
+      if (piece) b.addEventListener('contextmenu', (e) => openCtx(e, `${sub.label} menu`, address, editThis(w.app, piece, `the ${sub.label} menu`), commands));
+    }
     bar.append(el('div', 'fx-menubar__item', {}, b));
     if (isOpen) open = sub;
   }
@@ -980,7 +1036,15 @@ function drawAppMenu(w, menu, commands, editing) {
       const b = el('button', 'fx-menu__item', { type: 'button', role: 'menuitem', 'data-axf-target': item.address, 'data-axf-command': item.command, 'aria-pressed': item.confirm ? String(waiting) : undefined },
         el('span', 'fx-menu__label', {}, waiting ? `${item.label}: press again` : item.label));
       if (editing) asPiece(b, editing, editing.menuPieces[item.address], commands);
-      else b.addEventListener('click', (e) => { e.stopPropagation(); pressItem(item); });
+      else {
+        b.addEventListener('click', (e) => { e.stopPropagation(); pressItem(item); });
+        // a hold or right-click: the item itself (one that asks first is pressed from the menu as usual), then Edit this
+        const piece = edited?.menuPieces?.[item.address];
+        if (piece) b.addEventListener('contextmenu', (e) => openCtx(e, item.label, item.address, [
+          ...(item.confirm ? [] : [{ id: 'run', label: item.label, command: item.command, args: item.args ?? {} }, { id: 'sep-edit', separator: true }]),
+          ...editThis(w.app, piece, `"${item.label}"`),
+        ], commands));
+      }
       list.append(el('li', 'fx-menu__li', { role: 'none' }, b));
     }
     // anchored right under the bar, outside its scrolling row, so the row never clips it
@@ -1006,18 +1070,20 @@ function drawAppNav(w, nav, commands, editing, side) {
       const fold = el('button', 'fx-btn fx-btn--quiet', { type: 'button', 'aria-expanded': String(!folded), 'data-axf-target': `${w.address}/button:nav-section-${section.id}`, title: folded ? 'Expand' : 'Collapse' }, words(section.label ?? 'Main', 'fx-text fx-text--truncate'));
       fold.addEventListener('click', (e) => { e.stopPropagation(); if (folded) unfolded.add(key); else unfolded.delete(key); paint(); });
       box.append(fold);
-    } else if (section.label) box.append(el('div', 'fx-nav__label', {}, section.label));
+    } else if (section.label) box.append(el('div', 'fx-nav__label', { 'data-axf-target': `${w.address}/part:nav-section-${section.id}` }, section.label));
+    // a hold or right-click on a section (its name, or an empty spot of it) offers Edit this
+    if (!editing && section.piece) box.addEventListener('contextmenu', (e) => { if (!e.defaultPrevented) openCtx(e, `${section.label ?? 'Main'} section`, `${w.address}/part:nav-section-${section.id}`, editThis(w.app, section.piece, `the ${section.label ?? 'Main'} section`), commands); });
     // each entry is a button of the skin's own button style, like every other button of the page
     if (!folded) {
       for (const item of section.items) {
         const entry = commandButton(commands.get(item.command), {}, `fx-btn fx-btn--quiet${item.current ? ' is-active' : ''}`, { address: item.address, title: item.label, inert: Boolean(editing) }, ...parts(icon(item.icon), words(item.label, 'fx-text fx-text--truncate')));
         // the entry whose page is showing in the window says so (to the eye and to a screen reader)
         if (item.current) entry.setAttribute('aria-current', 'page');
-        // right-click (or hold down) on a plugin's entry: open it, or its settings page
-        if (!editing && item.plugin) entry.addEventListener('contextmenu', (e) => openCtx(e, item.label, item.address, [
+        // right-click (or hold down) on an entry: open it, a plugin's settings page, then Edit this
+        if (!editing && (item.plugin || item.piece)) entry.addEventListener('contextmenu', (e) => openCtx(e, item.label, item.address, [
           { id: 'open', label: `Open ${item.label}`, command: item.command, args: {} },
-          { id: 'settings', label: `${item.label} settings`, command: 'amberx.settings.show', args: { owner: item.plugin } },
-          ...desktopItem(item.plugin, item.label),
+          ...(item.plugin ? [{ id: 'settings', label: `${item.label} settings`, command: 'amberx.settings.show', args: { owner: item.plugin } }, ...desktopItem(item.plugin, item.label)] : []),
+          ...(item.piece ? [{ id: 'sep-edit', separator: true }, ...editThis(w.app, item.piece, `"${item.label}"`)] : []),
         ], commands));
         box.append(asPiece(entry, editing, item.piece, commands));
       }
@@ -1179,6 +1245,7 @@ function drawSegmented(item, commands) {
  * buttons beside it (the room an app's files take) says its hint under it, and an upload's progress while one is going.
  */
 function drawInfo(item, commands) {
+  if (item.preview) return drawWallPreview(item);
   if (!item.actions?.length) {
     return el('div', 'fx-row fx-row--between', { 'data-axf-target': item.address },
       el('span', 'fx-label', {}, item.label),
@@ -1719,6 +1786,8 @@ function drawPanes(w, screen, commands) {
   const waitList = wait?.part === 'list';
   const L = waitDetail ? screen.layoutOpen : screen.layout;
   const cmd = (id) => commands.get(`${app}.${id}`);
+  // the rows that are pieces of the app's own screen (edit mode can pick them), by row id; none while edit mode is on
+  const rowPieces = new Map(shown?.edit?.on ? [] : (editedOf(shown ?? {}, app)?.screen?.regions ?? []).flatMap((g) => g.parts ?? []).filter((p) => p.kind === 'row').map((p) => [p.id, p.piece]));
   const base = `view:${app}`;
   const at = (kind, id) => `${base}/${kind}:${id}`;
   // a tool is a glyph of the skin's pack where it has one that says it (close, filters), else a short word
@@ -1938,7 +2007,12 @@ function drawPanes(w, screen, commands) {
     });
     node.addEventListener('pointermove', (e) => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) clearTimeout(hold); });
     for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) node.addEventListener(ev, () => clearTimeout(hold));
-    if (menuOpen) node.append(drawRowMenu(r, at('row', r.id), cmd, press));
+    if (menuOpen) {
+      // a row that is a piece of the app's own screen (amberx-edit@1) keeps its menu, with Edit this at the end
+      const piece = rowPieces.get(r.id);
+      const more = piece ? editThis(app, piece, `this row`).map((x) => ({ ...x, shell: true })) : [];
+      node.append(drawRowMenu({ ...r, menu: [...(r.menu ?? []), ...more] }, at('row', r.id), (id) => (id.startsWith('amberx.') ? commands.get(id) : cmd(id)), (it, address) => (it.shell ? { address, command: it.command, args: it.args } : press(it, address))));
+    }
     return node;
   };
   // the header names the columns (each cell also says what it is to a screen reader); its tick ticks every row shown
@@ -2992,23 +3066,30 @@ function drawWindow(view, commands, w, tabbed = []) {
     : onDesktop.apps.get(w.app)?.kind === 'plugin'
       ? [actionButton({ command: 'amberx.settings.show', args: { owner: w.app }, address: address('settings'), label: `Open ${w.label} settings` }, commands, 'fx-iconbtn', { label: `Open ${w.label} settings`, title: 'Settings', pressed: false }, ...parts(icon('settings')))]
       : [];
-  // the title bar: the window lights (close, minimize, maximize), the app's tile and name, then Settings and Pin as icons
-  // a window that fills the screen covers the desktop: its title bar leads with the way back to it (the dock's Desktop
-  // button can be scrolled out of sight on a phone; this one cannot)
+  // the title bar (desktop-look@1): Close in the corner, then Minimize, then Maximize, nothing outside them; on the left
+  // (as it starts) or the right. The app's tile and name between, and Settings and Pin at the other end
+  const looks = view.deskLook?.prefs ?? null;
+  const rightSide = looks?.buttons === 'right';
+  // the way back to the desktop is the dock's: a window's bar has it only while the dock cannot be seen (it hides by
+  // itself, or its Desktop button is off) and the window covers the desktop. It sits with Settings and Pin, never in the corner
   const home = commands.get('amberx.desktop');
-  const back = w.maximized && home
-    ? [rowButton(home, {}, 'amberx-light amberx-light--home', { address: address('desktop'), label: 'Back to the desktop', title: 'Desktop' }, ...parts(icon('home')))]
+  const dockPrefs = view.dock?.prefs ?? null;
+  const dockHidden = dockPrefs?.show === 'auto' || (dockPrefs?.buttons ?? DOCK_START).find((b) => b.id === 'desktop')?.on === false;
+  const back = (w.maximized || placement === 'tab') && dockHidden && home
+    ? [commandButton(home, {}, 'fx-iconbtn', { address: address('desktop'), label: 'Back to the desktop', title: 'Desktop' }, ...parts(icon('home')))]
     : [];
-  const lights = el('div', 'amberx-lights', { role: 'group', 'aria-label': 'Window' },
-    ...back,
+  const lightList = [
     rowButton(commands.get('amberx.window.close'), self, 'amberx-light amberx-light--close', { address: address('close'), label: `Close ${w.label}`, title: 'Close' }, ...parts(icon('x'))),
     // a dialog is closed, never minimized or made bigger; a tab already fills the desktop
     ...(placement === 'dialog' ? [] : [rowButton(commands.get('amberx.window.minimize'), self, 'amberx-light amberx-light--min', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' })]),
-    ...(placement !== 'window' ? [] : [rowButton(commands.get('amberx.window.maximize'), self, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized })]));
+    ...(placement !== 'window' ? [] : [rowButton(commands.get('amberx.window.maximize'), self, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized })]),
+  ];
+  // on the right they come the other way round, so Close is the last one, in the corner (and the keyboard goes left to right)
+  const lights = el('div', 'amberx-lights', { role: 'group', 'aria-label': 'Window' }, ...(rightSide ? lightList.reverse() : lightList));
   // an app with no icon on the desktop (its plugins each have their own) has no pin in the dock either: no Pin button
   const pinButton = onDesktop.apps.get(w.app)?.desktop === false ? []
     : [commandButton(pin, { app: w.app }, `fx-iconbtn${w.pinned ? ' is-active' : ''}`, { address: address('pin'), label: w.pinned ? `Unpin ${w.label} from the dock` : `Pin ${w.label} to the dock`, title: w.pinned ? 'Unpin from the dock' : 'Pin to the dock', pressed: w.pinned }, ...parts(icon('star')))];
-  const controls = el('div', 'amberx-winbtns', {}, ...settingsButton, ...pinButton);
+  const controls = el('div', 'amberx-winbtns', {}, ...back, ...settingsButton, ...pinButton);
   const tileOf = view.desktop.tiles.find((t) => t.id === w.app);
   // an app installed from a manifest has its own app menu and nav (amberx-app@1); the shell made them, the page draws them
   const own = view.appViews?.[key] ?? view.appViews?.[w.app];
@@ -3046,7 +3127,8 @@ function drawWindow(view, commands, w, tabbed = []) {
   const side = root.hasAttribute('data-fx-narrow') ? 'top' : edited?.layout?.nav ?? 'left';
   const navCell = () => el('div', 'fx-split__cell', {}, drawAppNav(w, own.nav, commands, editing, side));
   const screenCell = () => el('div', 'fx-split__cell fx-grow', {}, screen);
-  const titleBar = el('header', 'fx-window__title', {}, lights, el('span', 'amberx-titlebar', {}, art(tileOf?.icon ?? w.icon ?? DEFAULT_ICON, toneOf(w.app)), el('span', 'fx-window__name', {}, w.label)), controls);
+  const name = el('span', 'amberx-titlebar', {}, art(tileOf?.icon ?? w.icon ?? DEFAULT_ICON, toneOf(w.app)), el('span', 'fx-window__name', {}, w.label));
+  const titleBar = el('header', 'fx-window__title', { 'data-amberx-buttons': rightSide ? 'right' : 'left' }, ...(rightSide ? [controls, name, lights] : [lights, name, controls]));
   // right-click (or hold down) on the title bar: its settings page, its plugins' pages, every settings page
   // where the dock lets an app be open more than once: New window is one more item of its title bar's menu
   const another = view.dock?.prefs?.multi && !onDesktop.apps.get(w.app)?.single ? [{ separator: true }, { id: 'new-window', label: 'New window', hint: `Open another window of ${w.name ?? w.label}`, command: 'amberx.window.new', args: { app: w.app } }] : [];
@@ -3067,11 +3149,11 @@ function drawWindow(view, commands, w, tabbed = []) {
       return tab;
     }))]
     : [];
-  const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized || placement === 'tab' ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-modal': placement === 'dialog' ? 'true' : undefined, 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-window-key': key, 'data-axf-nav-side': side, 'data-axf-opens-in': placement },
+  const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized || placement === 'tab' ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-modal': placement === 'dialog' ? 'true' : undefined, 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-window-key': key, 'data-axf-nav-side': side, 'data-axf-opens-in': placement, 'data-amberx-bar': looks?.bar ?? 'medium' },
     ...tabStrip,
     titleBar,
     ...(editing?.bar ? [drawEditBar(w, editing, commands, landing?.toggle)] : []),
-    ...(own?.menu?.menus?.length && edited?.layout?.showMenubar !== false ? drawAppMenu(w, own.menu, commands, editing) : []),
+    ...(own?.menu?.menus?.length && edited?.layout?.showMenubar !== false ? drawAppMenu(w, own.menu, commands, editing, edited) : []),
     el('div', 'fx-window__body', {}, landing?.matrix ? drawMatrix(w, landing.matrix, commands) : own?.nav && !own.nav.empty
       ? el('div', `fx-split ${side === 'top' ? 'fx-split--v' : 'fx-split--h'}`, {}, ...(side === 'right' ? [screenCell(), navCell()] : [navCell(), screenCell()]))
       : screen));
@@ -3266,13 +3348,13 @@ function keepPlace() {
     // (each by the window it is in: two windows of one app keep their own scroll)
     const winOf = (n) => n.closest?.('[data-axf-window-key]')?.getAttribute('data-axf-window-key') ?? '';
     const scrolled = [...document.querySelectorAll(':is([data-axf-pane="side"], [data-axf-pane="list"], [data-axf-pane="detail"]) > .fx-panes__body')].map((n) => [n.closest('[data-axf-screen]')?.getAttribute('data-axf-screen'), n.parentElement.getAttribute('data-axf-pane'), n.scrollTop, n.parentElement.getAttribute('data-axf-item') ?? '', winOf(n)]);
-    // a page (page@1) and its dialog stay scrolled where they were
-    const pages = [...document.querySelectorAll('[data-axf-page] > .fx-page__body, [data-axf-page-dialog] > .fx-dialog__body, .fx-statusbadges, .fx-pagenav__bar')].map((n) => [n.parentElement.getAttribute('data-axf-page') ?? n.parentElement.getAttribute('data-axf-page-dialog') ?? n.getAttribute('data-axf-target') ?? n.parentElement.getAttribute('data-axf-target'), n.className, n.scrollTop, n.scrollLeft, winOf(n)]);
+    // a page (page@1) and its dialog, and a settings page's dialog, stay scrolled where they were
+    const pages = [...document.querySelectorAll('[data-axf-page] > .fx-page__body, [data-axf-page-dialog] > .fx-dialog__body, [data-axf-settings-dialog] > .fx-dialog__body, .fx-statusbadges, .fx-pagenav__bar')].map((n) => [n.parentElement.getAttribute('data-axf-page') ?? n.parentElement.getAttribute('data-axf-page-dialog') ?? n.parentElement.getAttribute('data-axf-settings-dialog') ?? n.getAttribute('data-axf-target') ?? n.parentElement.getAttribute('data-axf-target'), n.className, n.scrollTop, n.scrollLeft, winOf(n)]);
     return () => {
       try {
         for (const [id, cls, top, left, win] of pages) {
           if (!top && !left) continue;
-          const n = [...document.querySelectorAll('[data-axf-page] > .fx-page__body, [data-axf-page-dialog] > .fx-dialog__body, .fx-statusbadges, .fx-pagenav__bar')].find((x) => x.className === cls && winOf(x) === win && (x.parentElement.getAttribute('data-axf-page') ?? x.parentElement.getAttribute('data-axf-page-dialog') ?? x.getAttribute('data-axf-target') ?? x.parentElement.getAttribute('data-axf-target')) === id);
+          const n = [...document.querySelectorAll('[data-axf-page] > .fx-page__body, [data-axf-page-dialog] > .fx-dialog__body, [data-axf-settings-dialog] > .fx-dialog__body, .fx-statusbadges, .fx-pagenav__bar')].find((x) => x.className === cls && winOf(x) === win && (x.parentElement.getAttribute('data-axf-page') ?? x.parentElement.getAttribute('data-axf-page-dialog') ?? x.parentElement.getAttribute('data-axf-settings-dialog') ?? x.getAttribute('data-axf-target') ?? x.parentElement.getAttribute('data-axf-target')) === id);
           if (n) { n.scrollTop = top; n.scrollLeft = left; }
         }
         for (const [app, pane, top, item, win] of scrolled) { const n = top && [...document.querySelectorAll(`[data-axf-screen="${app}"] [data-axf-pane="${pane}"] > .fx-panes__body`)].find((x) => winOf(x) === win); if (n && (n.parentElement.getAttribute('data-axf-item') ?? '') === item) n.scrollTop = top; }
@@ -3562,6 +3644,9 @@ function paintView() {
   }
   applyLook(view.look);
   refreshLook(view.lookKey);
+  // the wallpaper (each person's own): the side worn now, again when the device goes dark or light
+  walls = view.deskLook?.walls ?? null;
+  applyWall();
   const commands = new Map(view.commands.map((c) => [c.id, c]));
   onDesktop = { apps: new Map((view.apps ?? []).map((a) => [a.id, a])), tiles: new Set(view.desktop.tiles.map((t) => t.id)) };
   // the desktop's icons, or, while it is open, the skin preview in their place

@@ -11,6 +11,9 @@
 .amberx-desk {
   position: fixed;
   inset: 0;
+}
+/* the look's own wallpaper (desktop-look@1 as it starts), on the desktop and on its preview in Desktop settings */
+:is(.amberx-desk, .amberx-wallpreview) {
   background:
     radial-gradient(ellipse at 12% 8%, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 300%), transparent), transparent 55%),
     radial-gradient(ellipse at 92% 18%, color-mix(in srgb, var(--fx-info) calc(var(--fx-opacity-tint) * 300%), transparent), transparent 50%),
@@ -19,6 +22,60 @@
     linear-gradient(165deg, var(--fx-surface2), var(--fx-bg));
   background-color: var(--fx-bg);
 }
+
+/* ---- desktop-look@1: each person's own wallpaper. A colour or a gradient is the look's own colours by name, so another
+   skin repaints it; a picture is a link to one of their files on axHub. How dim it is lays the look's page colour
+   over it, mixed by the look's transparency tokens. ---- */
+:is(.amberx-desk, .amberx-wallpreview) { --amberx-wall-dim: transparent; --amberx-wall-a: var(--fx-accent); --amberx-wall-b: var(--fx-info); }
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall-dim='light'] { --amberx-wall-dim: color-mix(in srgb, var(--fx-bg) calc(var(--fx-opacity-tint) * 200%), transparent); }
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall-dim='medium'] { --amberx-wall-dim: color-mix(in srgb, var(--fx-bg) calc(var(--fx-opacity-scrim) * 100%), transparent); }
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall-dim='strong'] { --amberx-wall-dim: color-mix(in srgb, var(--fx-bg) calc(var(--fx-opacity-muted) * 120%), transparent); }
+[data-amberx-wall-color='accent'] { --amberx-wall-a: var(--fx-accent); }
+[data-amberx-wall-color='info'] { --amberx-wall-a: var(--fx-info); }
+[data-amberx-wall-color='success'] { --amberx-wall-a: var(--fx-success); }
+[data-amberx-wall-color='warning'] { --amberx-wall-a: var(--fx-warning); }
+[data-amberx-wall-color='danger'] { --amberx-wall-a: var(--fx-danger); }
+[data-amberx-wall-color='surface2'] { --amberx-wall-a: var(--fx-surface2); }
+[data-amberx-wall-color='bg'] { --amberx-wall-a: var(--fx-bg); }
+[data-amberx-wall-gradient='dawn'] { --amberx-wall-a: var(--fx-accent); --amberx-wall-b: var(--fx-info); }
+[data-amberx-wall-gradient='sea'] { --amberx-wall-a: var(--fx-info); --amberx-wall-b: var(--fx-success); }
+[data-amberx-wall-gradient='ember'] { --amberx-wall-a: var(--fx-warning); --amberx-wall-b: var(--fx-danger); }
+[data-amberx-wall-gradient='dusk'] { --amberx-wall-a: var(--fx-accent); --amberx-wall-b: var(--fx-danger); }
+[data-amberx-wall-gradient='mist'] { --amberx-wall-a: var(--fx-surface2); --amberx-wall-b: var(--fx-bg); }
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='color'] { background: var(--amberx-wall-a); }
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='gradient'] { background: linear-gradient(160deg, var(--amberx-wall-a), var(--amberx-wall-b)); }
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='picture'] { background: var(--fx-bg); }
+/* a picture is the one thing under everything that is not painted by the stylesheet: an image of the person's own,
+   behind the desktop (it fills, fits, or sits in the middle at its own size) */
+.amberx-wallpic { position: absolute; inset: 0; z-index: -1; inline-size: 100%; block-size: 100%; object-fit: cover; object-position: center; pointer-events: none; user-select: none; }
+[data-amberx-wall-fit='fit'] > .amberx-wallpic { object-fit: contain; }
+[data-amberx-wall-fit='center'] > .amberx-wallpic { object-fit: none; }
+/* how dim: the look's page colour over the wallpaper, under the icons and windows */
+:is(.amberx-desk, .amberx-wallpreview)::after { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--amberx-wall-dim); pointer-events: none; }
+/* on anything but the look's own wallpaper an icon's name sits on a glass label of the look, so it reads on any picture or colour */
+:is(.amberx-desk, .amberx-wallpreview):not([data-amberx-wall='look']) .amberx-tile__label {
+  padding: 0 var(--fx-dens-gap-sm);
+  border-radius: var(--fx-radius-sm);
+  background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent);
+  text-shadow: none;
+}
+/* the preview in Desktop settings: a small desktop with one icon on it */
+.amberx-wallpreview {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  max-inline-size: calc(var(--fx-size-button-height) * 16);
+  aspect-ratio: 16 / 9;
+  border: var(--fx-border-w) solid var(--fx-border);
+  border-radius: var(--fx-radius-lg);
+  overflow: hidden;
+  --amberx-tile: calc(var(--fx-size-button-height) * 1.5);
+}
+.amberx-wallpreview .amberx-tile[data-fx-row] { inline-size: auto; pointer-events: none; }
+
 /* the screen and the dock's row let the wallpaper through */
 .amberx-desk > .fx-shell, .amberx-desk .fx-main { background: transparent; }
 .amberx-desk .fx-main__inner:has(> .amberx-screen > .amberx-icons) { max-width: none; }
@@ -26,7 +83,10 @@
 /* ------------------------------------------------------------------ the icon grid */
 
 .amberx-icons {
-  --amberx-tile: calc(var(--fx-size-button-height) * 2.3);
+  /* desktop-look@1: the icons' size (Medium is what it starts at); the grid makes room by itself */
+  --amberx-icon-scale: 1;
+  --amberx-icon-cols: 4;
+  --amberx-tile: calc(var(--fx-size-button-height) * 2.3 * var(--amberx-icon-scale));
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(calc(var(--amberx-tile) * 1.45), 1fr));
   gap: var(--fx-dens-gap-4xl) var(--fx-dens-gap-lg);
@@ -35,7 +95,13 @@
   margin: 0;
   padding: var(--fx-dens-gap-4xl) var(--fx-dens-gap-xl);
 }
-:where([data-fx-narrow]) .amberx-icons { --amberx-tile: calc(var(--fx-size-button-height) * 2); grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: calc(var(--fx-dens-gap-4xl) * 2); }
+:where([data-fx-narrow]) .amberx-icons { --amberx-tile: calc(var(--fx-size-button-height) * 2 * var(--amberx-icon-scale)); grid-template-columns: repeat(var(--amberx-icon-cols), minmax(0, 1fr)); row-gap: calc(var(--fx-dens-gap-4xl) * 2 * var(--amberx-icon-scale)); }
+.amberx-icons[data-amberx-icons='small'] { --amberx-icon-scale: 0.75; --amberx-icon-cols: 5; }
+.amberx-icons[data-amberx-icons='large'] { --amberx-icon-scale: 1.3; --amberx-icon-cols: 3; }
+.amberx-icons[data-amberx-icons='xlarge'] { --amberx-icon-scale: 1.6; --amberx-icon-cols: 2; }
+/* icons only: the names are still there for a screen reader (and on hover), out of sight; the rows close up */
+.amberx-icons[data-amberx-names='off'] .amberx-tile__label { position: absolute; inline-size: var(--fx-border-w); block-size: var(--fx-border-w); padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.amberx-icons[data-amberx-names='off'] .amberx-tile[data-fx-row] { position: relative; }
 :where(html:not([data-fx-narrow])) .amberx-icons { grid-template-columns: repeat(auto-fill, calc(var(--amberx-tile) * 1.6)); justify-content: start; }
 
 .amberx-tile[data-fx-row] {
@@ -212,6 +278,14 @@
 
 /* the windows stack among themselves: a window's own order (it grows with every focus) never lifts it over a menu or over what the shell says (the toasts) */
 #amberx-windows { position: relative; z-index: 50; }
+/* desktop-look@1: how tall a window's bar is. Its lights, buttons and name grow with it (Medium is what it starts at) */
+#amberx-windows .fx-window { --amberx-bar-scale: 1; }
+#amberx-windows .fx-window[data-amberx-bar='small'] { --amberx-bar-scale: 0.85; }
+#amberx-windows .fx-window[data-amberx-bar='large'] { --amberx-bar-scale: 1.35; }
+#amberx-windows .fx-window__title { padding-block: calc(var(--fx-dens-gap-lg) * var(--amberx-bar-scale)); font-size: calc(var(--fx-type-root-md) * var(--amberx-bar-scale)); }
+.amberx-winbtns .fx-iconbtn { width: calc(var(--fx-size-icon-button-size) * var(--amberx-bar-scale)); height: calc(var(--fx-size-icon-button-size) * var(--amberx-bar-scale)); }
+/* the window's buttons on the right: Settings and Pin go to the left end, the name stays in the middle of the rest */
+#amberx-windows .fx-window__title[data-amberx-buttons='right'] .amberx-titlebar { padding-inline-start: 0; }
 #amberx-windows .fx-window { border-radius: calc(var(--fx-radius-lg) * 1.6); }
 #amberx-windows .fx-window.is-maximized { border-radius: 0; }
 /* the Settings place: a row per app and plugin, its art at the size of a button, its words taking the room that is left */
@@ -219,15 +293,15 @@
 [data-axf-settings-place] [data-axf-row] > :first-child { min-width: 0; flex: 1 1 auto; }
 [data-axf-settings-place] [data-axf-row] > :last-child { flex: none; }
 .amberx-titlebar { display: flex; align-items: center; gap: var(--fx-dens-gap-lg); min-width: 0; flex: 1 1 auto; padding-inline-start: var(--fx-dens-gap-xl); }
-.amberx-titlebar .amberx-art { --amberx-tile: calc(var(--fx-font-size) * 1.4); box-shadow: none; }
+.amberx-titlebar .amberx-art { --amberx-tile: calc(var(--fx-font-size) * 1.4 * var(--amberx-bar-scale)); box-shadow: none; }
 .amberx-winbtns { display: flex; align-items: center; gap: var(--fx-dens-gap-xs); flex: none; }
 .amberx-winbtns .fx-icon { width: 64%; height: 64%; }
 .amberx-lights { display: flex; align-items: center; gap: var(--fx-dens-gap-xl); flex: none; }
 .amberx-light[data-fx-row] {
   position: relative;
   justify-content: center;
-  width: calc(var(--fx-font-size) * 1.05);
-  height: calc(var(--fx-font-size) * 1.05);
+  width: calc(var(--fx-font-size) * 1.05 * var(--amberx-bar-scale));
+  height: calc(var(--fx-font-size) * 1.05 * var(--amberx-bar-scale));
   border-radius: 999px;
   color: transparent;
   background: var(--fx-muted);
@@ -236,9 +310,6 @@
 .amberx-light--close[data-fx-row] { background: var(--fx-danger); }
 .amberx-light--min[data-fx-row] { background: var(--fx-warning); }
 .amberx-light--max[data-fx-row] { background: var(--fx-success); }
-/* back to the desktop, on a window that fills the screen */
-.amberx-light--home[data-fx-row] { background: var(--fx-accent); }
-.amberx-lights:hover .amberx-light--home, .amberx-light--home:focus-visible { color: var(--fx-accent-text); }
 .amberx-light > .fx-icon { width: 70%; height: 70%; }
 .amberx-light--min::before, .amberx-light--max::before { content: ''; position: absolute; inset: 0; margin: auto; }
 .amberx-light--min::before { width: 55%; height: calc(var(--fx-border-w) * 1.6); background: currentColor; }
@@ -263,11 +334,12 @@
    browser. */
 
 /* the windows have a layer of their own beside the desktop, so the size is said on the controls themselves */
-.amberx-lights, .amberx-winbtns { --amberx-tap: calc(var(--fx-size-button-height) * 1.6); }
+/* (it grows with the window's bar, and is never smaller than a finger: a small bar on a phone keeps a finger's size) */
+.amberx-lights, .amberx-winbtns { --amberx-tap: max(calc(var(--fx-size-button-height) * 1.65), calc(var(--fx-size-button-height) * 1.65 * var(--amberx-bar-scale))); }
 
-:where([data-fx-narrow]) #amberx-windows .fx-window__title { gap: var(--fx-dens-gap-sm); padding: var(--fx-dens-gap-sm) var(--fx-dens-gap-md); cursor: default; }
+:where([data-fx-narrow]) #amberx-windows .fx-window__title { gap: var(--fx-dens-gap-sm); padding: calc(var(--fx-dens-gap-sm) * var(--amberx-bar-scale)) var(--fx-dens-gap-md); cursor: default; }
 :where([data-fx-narrow]) .amberx-titlebar { padding-inline-start: var(--fx-dens-gap-md); }
-:where([data-fx-narrow]) .amberx-titlebar .amberx-art { --amberx-tile: calc(var(--fx-font-size) * 1.8); }
+:where([data-fx-narrow]) .amberx-titlebar .amberx-art { --amberx-tile: calc(var(--fx-font-size) * 1.8 * var(--amberx-bar-scale)); }
 /* a window that fills a phone has no smaller size to go back to */
 :where([data-fx-narrow]) .amberx-light--max { display: none; }
 

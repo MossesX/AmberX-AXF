@@ -142,7 +142,8 @@ async function main() {
     check('the owner opens AmberX to users by voice', (await say(OWNER, 'open amberx to users')).data.open === true);
     const ownerCommands = await commandsOf(OWNER);
     const userCommands = await commandsOf(ANN);
-    check('the owner\'s shell is the whole console and a user\'s is a small part of it', ownerCommands.length > 300 && userCommands.length > 40 && userCommands.length < 80, `${ownerCommands.length} / ${userCommands.length}`);
+    // (a user's own desktop has the desktop's own settings too: its dock, appearance, window bar, icons and wallpaper)
+    check('the owner\'s shell is the whole console and a user\'s is a small part of it', ownerCommands.length > 300 && userCommands.length > 40 && userCommands.length < 140 && userCommands.length * 3 < ownerCommands.length, `${ownerCommands.length} / ${userCommands.length}`);
     const findings = accessFindings({ paths, owner: ownerCommands, user: userCommands, audience });
     check('every route and every command says who may use it, and a user has nothing of the owner\'s', findings.length === 0, findings.map((f) => f.message).join('\n     '));
     // the check is shown to fail on each kind of thing that says nothing

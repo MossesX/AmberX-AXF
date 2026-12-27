@@ -88,8 +88,8 @@ export const SHELL_COMMANDS: Readonly<Record<string, AccessWho>> = Object.freeze
   // your own desktop: its apps, tiles, dock and windows
   app: 'everyone', apps: 'everyone', desktop: 'everyone', open: 'everyone', pin: 'everyone', unpin: 'everyone',
   tile: 'everyone', tiles: 'everyone', window: 'everyone', windows: 'everyone',
-  // your own settings and look
-  settings: 'everyone', skins: 'everyone',
+  // your own settings and look: the skin and side, the dock, the windows' bar and buttons, the wallpaper
+  settings: 'everyone', skins: 'everyone', appearance: 'everyone', dock: 'everyone', wallpaper: 'everyone',
   // what goes wrong on your own page, logged under your own id
   page: 'everyone',
   // your own files; the store's housekeeping is the owner's (below)
