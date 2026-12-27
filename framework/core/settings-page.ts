@@ -41,7 +41,7 @@
  */
 import { DESKTOP_ADDRESS } from './amberx-desktop';
 import {
-  APP_SETTINGS_OPENED, appSettingsOwner, settingAddress, settingsButtonAddress, settingsPart,
+  APP_SETTINGS_CLOSED, APP_SETTINGS_OPENED, appSettingsOwner, settingAddress, settingsButtonAddress, settingsPart,
   type AppSettings, type AppSettingsScreen, type SettingsAction, type SettingsItem, type SettingsOption, type SettingsSection,
 } from './amberx-settings';
 import type { DockView } from './desktop-dock';
@@ -147,6 +147,12 @@ export interface SettingsPageScreen extends AppSettingsScreen {
   none?: string;
   /** what a right-click on the window offers about settings: its own page, its plugins' pages in a submenu, the Settings place */
   menu: SettingsMenuItem[];
+  /**
+   * The page came up by itself (from the Settings place, an icon's menu, by voice) while its window was not in sight:
+   * only the dialog is drawn, over what was there, and closing it leaves everything as it was. `made`: the window
+   * exists only to carry the page (it is not drawn in the dock either, and is closed with the page).
+   */
+  alone?: { made: boolean };
 }
 export interface SettingsMenuItem { id: string; label: string; command?: string; args?: Record<string, unknown>; address?: string; items?: SettingsMenuItem[] }
 
@@ -352,6 +358,27 @@ export function createSettingsPages(o: {
   /** where each plugin opens, as last read from axHub */
   const opens = new Map<string, OpensIn>();
   let placeOpen = false;
+  /**
+   * The pages that came up by themselves, by window: whether the window was made for the page (else it was put away
+   * before), and whether the Settings place was open under it. When the page closes the window is closed again (or
+   * put away again), so no window anybody did not ask for is left behind.
+   */
+  const alone = new Map<string, { made: boolean; place: boolean }>();
+  /** putting things back after such a page closed: every look waits for it */
+  let settling: Promise<void> = Promise.resolve();
+  const windowsOf = async (win: string) => (await shell.workspace()).windows.filter((w) => w.app === win);
+  const putBack = async (win: string, was: { made: boolean }) => {
+    for (const w of await windowsOf(win)) {
+      if (was.made) await shell.run('amberx.window.close', { window: w.key ?? w.app });
+      else if (!w.minimized) await shell.run('amberx.window.minimize', { window: w.key ?? w.app });
+    }
+  };
+  const closedAlone = (win: string) => {
+    const was = alone.get(win);
+    if (!was) return;
+    alone.delete(win);
+    settling = settling.then(() => putBack(win, was)).catch(() => undefined);
+  };
   /** what is typed in the search of the Settings place */
   let placeFind = '';
 
@@ -616,13 +643,19 @@ export function createSettingsPages(o: {
       ...(ow && !listOf(ow).settings.length && listOf(ow).none ? { none: listOf(ow).none } : {}),
     };
     if (!page.open) return page;
-    return pageView(page, finds.get(win) ?? { text: '', changedOnly: false }, win);
+    const by = alone.get(win);
+    const seen = by ? { ...page, alone: { made: by.made }, close: { ...page.close, hint: by.place ? 'Back to Settings' : 'Back to the desktop' } } : page;
+    return pageView(seen, finds.get(win) ?? { text: '', changedOnly: false }, win);
   };
 
   const views = async (windows: ReadonlyArray<{ app: string }>): Promise<Record<string, AppSettingsScreen>> => {
-    const have = new Set(windows.map((w) => w.app));
-    // a window that was closed takes the page that showed in it, and its search, with it
+    await settling;
+    // a window that was closed takes the page that showed in it, and its search, with it (asked about every window
+    // there is: a look at one window says nothing about the others)
+    const have = new Set((await shell.workspace()).windows.map((w) => w.app));
+    for (const w of windows) have.add(w.app);
     for (const id of [...showing.keys()]) if (!have.has(id)) showing.delete(id);
+    for (const id of [...alone.keys()]) if (!have.has(id)) alone.delete(id);
     for (const id of [...finds.keys()]) if (!have.has(id)) finds.delete(id);
     const base = await settings.views(windows);
     const out: Record<string, AppSettingsScreen> = {};
@@ -657,7 +690,17 @@ export function createSettingsPages(o: {
   /** Open an owner's page: its window comes to the top with the page in it. */
   const show = async (ow: SettingsOwner) => {
     const win = pageWindow(ow);
-    placeOpen = false;
+    await settling;
+    // a window that is not in sight (not open, or put away) does not come up for its page: the page shows by itself,
+    // over the Settings place when it was asked for there, and goes without leaving a window behind
+    const before = await windowsOf(win);
+    const byItself = alone.has(win) || !before.some((w) => !w.minimized);
+    const fresh = byItself && !alone.has(win);
+    if (fresh) alone.set(win, { made: before.length === 0, place: placeOpen });
+    if (!byItself) placeOpen = false;
+    try { return await openPage(ow, win); } catch (e) { if (fresh) closedAlone(win); throw e; }
+  };
+  const openPage = async (ow: SettingsOwner, win: string) => {
     if (ow.kind === 'plugin' && ow.app) {
       // the app's own settings screen is what the page is drawn in: it opens, then shows the plugin's page
       const r = await shell.run('amberx.settings.open', { app: win });
@@ -669,7 +712,11 @@ export function createSettingsPages(o: {
       if (!r.ok) throw new ShellError(r.code, r.message);
     }
     finds.delete(win);
-    return { app: win, owner: ow.id, settings: await pageNow(win) };
+    const now = await pageNow(win);
+    // one settings dialog at a time: a page that came up by itself and was replaced by this one is put back too
+    for (const id of [...alone.keys()]) if (id !== win && !(await settings.screen(id))?.open) closedAlone(id);
+    await settling;
+    return { app: win, owner: ow.id, settings: now };
   };
   const yes = (v: unknown, fallback: boolean): boolean => {
     if (typeof v === 'boolean') return v;
@@ -694,6 +741,7 @@ export function createSettingsPages(o: {
         finds.delete(win);
         const r = await shell.run('amberx.settings.close', { app: win });
         if (!r.ok) throw new ShellError(r.code, r.message);
+        await settling;
         return { app: win, settings: await pageNow(win) };
       },
     },
@@ -900,6 +948,7 @@ export function createSettingsPages(o: {
   /* ---------------- the Settings place ---------------- */
 
   async function place(at: { covered?: boolean } = {}): Promise<SettingsPlace> {
+    await settling;
     // something else took the desktop since (the skin preview): the place is closed, not left open under it
     if (at.covered) placeOpen = false;
     const toggle: SettingsOption = {
@@ -970,7 +1019,9 @@ export function createSettingsPages(o: {
     }),
     // the app's own settings screen was asked for: it shows, not a plugin's page that was in its window
     shell.on(`amberx.${APP_SETTINGS_OPENED}`, (d) => { const app = isObj(d) && typeof d.app === 'string' ? d.app : ''; if (app) showing.delete(app); }),
-    shell.on('signed.out', () => { showing.clear(); finds.clear(); placeOpen = false; placeFind = ''; desk.reset(); }),
+    // a page that came up by itself was closed (its Back, a command, by voice): its window goes back to where it was
+    shell.on(`amberx.${APP_SETTINGS_CLOSED}`, (d) => { const app = isObj(d) && typeof d.app === 'string' ? d.app : ''; if (app) closedAlone(app); }),
+    shell.on('signed.out', () => { showing.clear(); alone.clear(); finds.clear(); placeOpen = false; placeFind = ''; desk.reset(); }),
     // the desktop was asked for (the dock's Desktop, "show the desktop", the place's own Back): the place closes
     shell.on('desktop.shown', (d) => { if ((d as { by?: unknown } | null)?.by === 'amberx.desktop') { placeOpen = false; placeFind = ''; } }),
   ];

@@ -86,6 +86,8 @@ export const SETTINGS_CONFIRM_WORDS = Object.freeze(['confirm', 'yes', 'really']
 export const APP_SETTINGS_EVENT = 'app.settings.changed';
 /** The event told when an app's own settings screen is opened (`amberx.app.settings.opened`: `{ app }`). */
 export const APP_SETTINGS_OPENED = 'app.settings.opened';
+/** Said when an app's settings screen is closed (its Back, a command, by voice): `{ app }`. */
+export const APP_SETTINGS_CLOSED = 'app.settings.closed';
 /** The command that opens the settings page of anything that is not an app (settings-page@1), where the host has it. */
 export const SETTINGS_PAGE_SHOW = 'amberx.settings.show';
 /** The desktop's own look commands (desktop-settings@1): what "use the * skin" and "* mode" hand over to on the desktop. */
@@ -568,9 +570,10 @@ export function createAppSettings(o: {
     {
       id: SETTINGS_COMMANDS.close, label: 'Close an app\'s settings', group: 'Settings', address: at('close'),
       phrases: ['close settings', 'close the settings', 'leave settings', 'close * settings', 'close the settings for *'],
-      run: async (args) => {
+      run: async (args, ctx) => {
         const app = target(args.app ?? args.words);
         open.delete(app.id);
+        ctx.emit(APP_SETTINGS_CLOSED, { app: app.id });
         return { app: app.id, settings: await screenOf(app, await values(app.id)) };
       },
     },
@@ -698,7 +701,7 @@ export function createAppSettings(o: {
     return out;
   };
   /** what each app wears by its own pick: on the desktop none does, everything there wears the desktop's look */
-  const looks = async () => (onDesktop ? {} : ownLooks());
+  const looks = async (): Promise<Awaited<ReturnType<typeof ownLooks>>> => (onDesktop ? {} : ownLooks());
 
   return Object.freeze({
     frame: APP_SETTINGS_FRAME,

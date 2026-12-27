@@ -156,6 +156,6 @@ await B.shell.run('amberx.desktop.tripletap', { on: false });
 check('a second person\'s setting and leaves are their own', (await view()).tripleTap === true && (await B.pages.deskLeave()).tripleTap === false && (await B.pages.deskLeave()).asked.n === 0 && (await view()).asked.n === 4);
 
 console.log(`desktop-leave: ${passed} passed, ${failed} failed`);
-if (failed) process.exitCode = 1;
+if (failed) (globalThis as any).process.exitCode = 1;
 }
 void main();

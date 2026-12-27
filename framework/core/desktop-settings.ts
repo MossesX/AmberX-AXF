@@ -455,7 +455,7 @@ export function createDesktopSettings(o: {
     covered: () => open || Boolean(o.tips?.covered?.()),
   });
 
-  const store = (): ShellStore | null => (o.store ? o.store(SHELL_STORE_OWNER) : shell.db ? shell.db.store(SHELL_STORE_OWNER) : null);
+  const store = (): ShellStore | null => (o.store ? o.store(SHELL_STORE_OWNER) ?? null : shell.db ? shell.db.store(SHELL_STORE_OWNER) : null);
   const unavailable = (e: unknown) => (e instanceof ShellError && e.code === 'not_available') || (e as { code?: unknown } | null)?.code === 'unavailable';
   const saved = async (): Promise<{ level: SettingsLevel; levelBar: boolean }> => {
     let d: unknown = null;

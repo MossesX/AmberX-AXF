@@ -226,7 +226,7 @@ export function createDockPrefs(o: {
 }): DockPrefsRunning {
   const { shell } = o;
   const { cleanPhrase } = shell.engines.get('console-control-voice');
-  const store = (): ShellStore | null => (o.store ? o.store(SHELL_STORE_OWNER) : shell.db ? shell.db.store(SHELL_STORE_OWNER) : null);
+  const store = (): ShellStore | null => (o.store ? o.store(SHELL_STORE_OWNER) ?? null : shell.db ? shell.db.store(SHELL_STORE_OWNER) : null);
   const unavailable = (e: unknown) => (e instanceof ShellError && e.code === 'not_available') || (e as { code?: unknown } | null)?.code === 'unavailable';
 
   const prefs = async (): Promise<DockPrefs> => {

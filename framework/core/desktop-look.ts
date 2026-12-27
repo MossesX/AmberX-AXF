@@ -186,7 +186,6 @@ const wallDiff = (w: Wall): Partial<Wall> => {
   if (w.picture) out.picture = { ...w.picture };
   return out;
 };
-const sameWall = (a: Wall, b: Wall) => JSON.stringify(normalizeWall(a)) === JSON.stringify(normalizeWall(b));
 
 /** What differs from the defaults, by name: the row that is saved (nothing = no row). Pure. */
 export function deskLookDiff(p: DeskLook): Record<string, unknown> {
@@ -371,7 +370,7 @@ export function createDeskLook(o: { shell: AmberxShell; store?: ShellStoreSource
   const { shell } = o;
   const now = o.now ?? Date.now;
   const { cleanPhrase } = shell.engines.get('console-control-voice');
-  const store = (): ShellStore | null => (o.store ? o.store(SHELL_STORE_OWNER) : shell.db ? shell.db.store(SHELL_STORE_OWNER) : null);
+  const store = (): ShellStore | null => (o.store ? o.store(SHELL_STORE_OWNER) ?? null : shell.db ? shell.db.store(SHELL_STORE_OWNER) : null);
   const unavailable = (e: unknown) => (e instanceof ShellError && e.code === 'not_available') || (e as { code?: unknown } | null)?.code === 'unavailable';
 
   const prefs = async (): Promise<DeskLook> => {
@@ -475,8 +474,11 @@ export function createDeskLook(o: { shell: AmberxShell; store?: ShellStoreSource
     }
     if (!kind) throw new ShellError('invalid', `Say which wallpaper: ${WALL_KINDS.map((k) => words('kind', k)[0].toLowerCase()).join(', ')}.`);
     next.kind = kind;
-    if (kind === 'color') next.color = chosen('color', WALL_COLORS, args.color, said.replace(/\b(?:colou?r|plain)\b/g, '').trim() || said, COLOR_ALIASES);
-    if (kind === 'gradient') next.gradient = chosen('gradient', WALL_GRADIENTS, args.gradient, said.replace(/\bgradient\b/g, '').trim() || 'dawn');
+    // nothing named (A colour or A gradient pressed, "a colour wallpaper"): the one it had; the list shows to change it
+    const colorSaid = said.replace(/\b(?:colou?r|plain)\b/g, '').trim() || (/^colou?r$/.test(said) ? '' : said);
+    if (kind === 'color') next.color = args.color === undefined && !colorSaid ? was.color : chosen('color', WALL_COLORS, args.color, colorSaid, COLOR_ALIASES);
+    const gradientSaid = said.replace(/\bgradient\b/g, '').trim();
+    if (kind === 'gradient') next.gradient = args.gradient === undefined && !gradientSaid ? was.gradient : chosen('gradient', WALL_GRADIENTS, args.gradient, gradientSaid);
     if (kind === 'picture') {
       const pics = (await pictures()) ?? [];
       let pic: WallPicture | null = null;

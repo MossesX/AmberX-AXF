@@ -162,12 +162,17 @@ check('"show the icon names"', r.ok && (await look()).prefs.names === true);
 check('the dock\'s own phrase still means the dock: "make the dock icons small"', (await A.shell.voice('make the dock icons small')).command === 'amberx.dock.size');
 
 r = await A.shell.voice('wallpaper blue');
-check('a hue is not promised (every skin has its own): "wallpaper blue" names the look\'s colours instead', !r.ok && /Accent, Cool, Fresh, Warm, Bold, Soft, Plain/.test(r.message), r.message);
+check('a hue is not promised (every skin has its own): "wallpaper blue" names the look\'s colours instead', !r.ok && /Accent, Cool, Fresh, Warm, Bold, Soft, Plain/.test(r.message), String(r.message));
 r = await A.shell.voice('wallpaper cool');
 v = await look();
 check('"wallpaper cool": the look\'s cool colour (a token, never a value)', r.ok && r.command === 'amberx.wallpaper' && v.prefs.wall.kind === 'color' && v.prefs.wall.color === 'info' && v.walls.dark.color === 'info');
 r = await A.shell.voice('set the wallpaper to the sea gradient');
 check('"set the wallpaper to the sea gradient"', r.ok && (await look()).prefs.wall.kind === 'gradient' && (await look()).prefs.wall.gradient === 'sea');
+// A colour or A gradient pressed (no colour, no gradient named): the one it had, never a refusal that lists the choices
+r = await A.shell.run('amberx.wallpaper', { kind: 'color' });
+check('A colour pressed with nothing named picks the colour it had', r.ok && (await look()).prefs.wall.kind === 'color' && (await look()).prefs.wall.color === 'info', String(r.message));
+r = await A.shell.run('amberx.wallpaper', { kind: 'gradient' });
+check('A gradient pressed with nothing named picks the gradient it had', r.ok && (await look()).prefs.wall.kind === 'gradient' && (await look()).prefs.wall.gradient === 'sea', String(r.message));
 r = await A.shell.voice('dim the wallpaper a lot');
 check('"dim the wallpaper a lot"', r.ok && r.command === 'amberx.wallpaper.dim' && (await look()).prefs.wall.dim === 'strong');
 r = await A.shell.voice('wallpaper fit the screen');
@@ -232,6 +237,6 @@ const sawPic = await A.pages.deskLook({ noPictures: true });
 check('while somebody only looks at a desktop, a picture wallpaper is not handed on', sawPic.walls.light.url === undefined);
 
 console.log(`desktop-look: ${passed} passed, ${failed} failed`);
-if (failed) process.exitCode = 1;
+if (failed) (globalThis as any).process.exitCode = 1;
 }
 void main();

@@ -1195,6 +1195,7 @@ live connection or the file service itself, or when a route or a command does no
 npx -y tsx framework/core/amberx-access.test.ts
 npx -y tsx apps/devconsole/server/walls-proof.test.ts      # needs docker (a throwaway Postgres 16) or AMBERX_WALLS_PG
 npx -y tsx deploy/devconsole-walls.drill.ts --shots <dir>  # the live run: a real browser behind a scratch copy of axHub (VPS only)
+npx -y tsx deploy/devconsole-desktop.drill.ts --shots <dir>  # the desktop clicked through in a real browser: phone, laptop, very wide; light and dark; tap, hold, voice; the owner and a second user (VPS only: docker + a Playwright package)
 ```
 
 Report: `_claude/builds/reports/walls-proof.md`.

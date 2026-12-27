@@ -83,7 +83,7 @@ export const DESK_TIPS: readonly DeskTip[] = Object.freeze([
     text: 'The look is set in one place: Appearance, at the top of Settings. Every app on the desktop wears it.',
   },
   {
-    id: 'icon-menu', icon: 'grid', needs: { commands: ['amberx.open', 'amberx.settings.all'] },
+    id: 'icon-menu', icon: 'grid', needs: { commands: ['amberx.open', 'amberx.settings.all'], anApp: true },
     text: 'Hold an icon for its menu: open it, or go straight to its settings.',
     mouse: 'Right-click an icon for its menu: open it, or go straight to its settings.',
   },
@@ -163,6 +163,7 @@ export function tipWorks(t: DeskTip, c: TipContext): boolean {
   if ((n.commands ?? []).some((id) => !c.commands.has(id))) return false;
   if ((n.features ?? []).some((f) => !c.device.features.includes(f))) return false;
   if ((n.apps ?? []).some((a) => !c.apps.has(a))) return false;
+  if (n.anApp && !c.apps.size) return false;
   if (n.touch !== undefined && n.touch !== c.device.touch) return false;
   if (n.setting && c.settings[n.setting] !== true) return false;
   if (t.show && 'command' in t.show && !c.commands.has(t.show.command)) return false;
@@ -540,7 +541,8 @@ export function createDeskTips(o: {
         if (!policy.set) throw new ShellError('not_available', 'Tips for users cannot be changed from this desktop.');
         const w = cleanPhrase(args.users ?? args.words ?? '');
         const was = await usersSay();
-        const to: TipsForUsers = args.users === 'off' || args.users === 'choice' ? args.users : w ? (/\b(?:off|no|stop|disable|never)\b/.test(w) ? 'off' : 'choice') : was === 'off' ? 'choice' : 'off';
+        // said as a choice (`users`), as a switch (`on`: each chooses, or off for everybody), in words, or with nothing: the other one
+        const to: TipsForUsers = args.users === 'off' || args.users === 'choice' ? args.users : typeof args.on === 'boolean' ? (args.on ? 'choice' : 'off') : w ? (/\b(?:off|no|stop|disable|never)\b/.test(w) ? 'off' : 'choice') : was === 'off' ? 'choice' : 'off';
         await policy.set(to);
         return answer({ tipsForUsers: to, message: to === 'off' ? 'Tips are off for everybody else. Yours follow your own switch.' : 'Each user chooses whether tips come up on their desktop.' });
       },

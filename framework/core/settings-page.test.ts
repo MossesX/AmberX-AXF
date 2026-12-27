@@ -328,7 +328,31 @@ check('"all settings" lists Desktop settings first, then every app and plugin, a
 check('each row says what it has', same(place.screen!.rows.slice(1).map((x) => x.words), ['2 settings, 1 changed', '2 settings, all on their defaults', 'It only answers a ping and has nothing to choose.', '10 settings, all on their defaults']));
 check('Appearance is first of all, in a box of its own, and names no app or plugin', place.screen!.appearance?.id === 'appearance' && !/notes|helper|quiet|chimes/i.test(JSON.stringify(place.screen!.appearance)));
 r = await press(place.screen!.rows[4]!.open);
-check('a row opens that page and the place closes', r.ok && (r as any).app === 'chimes' && !(await pages.place()).screen && (await pageOf('chimes')).open);
+// its window is not open: the page comes up by itself, a dialog over the list, which stays; a window is made only to carry it
+const chimesWindows = async () => (await shell.workspace()).windows.filter((w) => w.app === 'chimes');
+check('a row opens that page by itself, over the place, which stays open', r.ok && (r as any).app === 'chimes' && Boolean((await pages.place()).screen) && (await pageOf('chimes')).open && (await pageOf('chimes')).alone?.made === true && (await pageOf('chimes')).close.hint === 'Back to Settings' && (await chimesWindows()).length === 1, JSON.stringify((await pageOf('chimes')).alone));
+r = await press((await pageOf('chimes')).close);
+check('its Back closes the page and the window made for it: nothing anybody did not ask for is left open, and the place is still there', r.ok && (await chimesWindows()).length === 0 && Boolean((await pages.place()).screen), JSON.stringify(await chimesWindows()));
+r = await press(place.screen!.rows[4]!.open);
+r = await shell.voice('close settings');
+check('"close settings" does the same', r.ok && (await chimesWindows()).length === 0 && Boolean((await pages.place()).screen), JSON.stringify([r.message, await chimesWindows()]));
+// a window that was put away (the place puts every window away) is put away again
+await run('amberx.open', { app: 'chimes' });
+await shell.voice('all settings');
+r = await press(place.screen!.rows[4]!.open);
+check('a window that was put away carries the page without coming up', r.ok && (await pageOf('chimes')).alone?.made === false);
+r = await press((await pageOf('chimes')).close);
+check('and is put away again when the page closes', r.ok && !(await pageOf('chimes')).open && (await chimesWindows()).length === 1 && (await chimesWindows()).every((w) => w.minimized), JSON.stringify(await chimesWindows()));
+for (const w of await chimesWindows()) await run('amberx.window.close', { window: w.key ?? w.app });
+r = await press(place.screen!.rows[4]!.open);
+r = await press(place.screen!.rows[1]!.open);
+check('one settings page at a time: the next one replaces it, and the window made for the first goes', r.ok && (await chimesWindows()).length === 0 && (await pageOf((r as any).app)).open, JSON.stringify(await chimesWindows()));
+await press((await pageOf((r as any).app)).close);
+await run('amberx.open', { app: 'chimes' });
+r = await run('amberx.settings.show', { owner: 'chimes' });
+check('asked for while its window is in sight, the page is over its window as before (not by itself), and the place closes', r.ok && (await pageOf('chimes')).open && (await pageOf('chimes')).alone === undefined && !(await pages.place()).screen);
+await press((await pageOf('chimes')).close);
+check('and closing it leaves that window open', (await chimesWindows()).some((w) => !w.minimized));
 await shell.voice('all settings');
 r = await shell.voice('close all settings');
 check('"close all settings" closes it', r.ok && !(await pages.place()).screen);

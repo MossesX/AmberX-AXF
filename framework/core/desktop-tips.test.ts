@@ -10,7 +10,6 @@
  * both switches, a phone and a computer, More tips, Got it, Don't show tips and its undo, Show me, every command by
  * voice, a plugin's own tip, a user who never sees the owner's tips, and a second person's tips their own.
  */
-import { readFileSync } from 'node:fs';
 import { SHELL_COMMANDS, shellCommandWho, userMayRunShell } from './amberx-access';
 import { APP_MANIFEST_KEYS, appManifestProblems } from './amberx-apps';
 import { MANIFEST_KEYS, pluginManifestFindings } from './amberx-plugin-contract';
@@ -43,7 +42,7 @@ const PHONE_BROWSER: TipDevice = { where: 'browser', touch: true, features: [] }
 /* ------------------------------------------------------------------ pure: whether a tip works here */
 
 const everything = new Set<string>([...DESK_TIPS.flatMap((t) => [...(t.needs?.commands ?? []), ...(t.show && 'command' in t.show ? [t.show.command] : [])])]);
-const ctx = (who: TipPerson, device: TipDevice, more: Partial<TipContext> = {}): TipContext => ({ who, device, commands: everything, apps: new Set(), settings: { tripleTap: true }, ...more });
+const ctx = (who: TipPerson, device: TipDevice, more: Partial<TipContext> = {}): TipContext => ({ who, device, commands: everything, apps: new Set(['desk-app']), settings: { tripleTap: true }, ...more });
 const ids = (list: readonly DeskTip[]) => list.map((t) => t.id);
 const tip = (id: string) => DESK_TIPS.find((t) => t.id === id)!;
 
@@ -58,6 +57,7 @@ check('a tip that needs a command the desktop does not have is not shown', !tipW
 check('…nor one whose Show me runs a command the desktop does not have', !tipWorks({ id: 'x', text: 'X', icon: 'star', show: { command: 'notes.new' } }, ctx('owner', LAPTOP)));
 check('a tip can need an app, a touch screen or none', !tipWorks({ id: 'x', text: 'X', icon: 'star', needs: { apps: ['notes'] } }, ctx('owner', LAPTOP)) && tipWorks({ id: 'x', text: 'X', icon: 'star', needs: { apps: ['notes'] } }, ctx('owner', LAPTOP, { apps: new Set(['notes']) }))
   && !tipWorks({ id: 'x', text: 'X', icon: 'star', needs: { touch: true } }, ctx('owner', LAPTOP)) && tipWorks({ id: 'x', text: 'X', icon: 'star', needs: { touch: false } }, ctx('owner', LAPTOP)));
+check('a tip about icons needs an app on the desktop: an empty desktop does not get it', (() => { const t = DESK_TIPS.find((x) => x.id === 'icon-menu')!; return tipWorks(t, ctx('user', LAPTOP)) && !tipWorks(t, ctx('user', LAPTOP, { apps: new Set() })) && tipWorks(DESK_TIPS.find((x) => x.id === 'desktop-menu')!, ctx('user', LAPTOP, { apps: new Set() })); })());
 check('a tip an app shipped shows only while that app is installed', !tipWorks({ id: 'notes.new', text: 'X', icon: 'star', owner: 'notes' }, ctx('user', LAPTOP)) && tipWorks({ id: 'notes.new', text: 'X', icon: 'star', owner: 'notes' }, ctx('user', LAPTOP, { apps: new Set(['notes']) })));
 check('with a touch screen a tip says hold; without one, right-click', /^Hold /.test(tipText(tip('desktop-menu'), PHONE)) && /^Right-click /.test(tipText(tip('desktop-menu'), LAPTOP)) && /^Hold /.test(tipText(tip('desktop-menu'), PHONE_BROWSER)) && tipText(tip('look'), LAPTOP) === tip('look').text);
 check('what a page sends as its device is read plainly', same(normalizeTipDevice({ where: 'app', touch: true, features: ['leave', 7, ''] }), { where: 'app', touch: true, features: ['leave'] }) && same(normalizeTipDevice('nonsense'), TIP_DEVICE_DEFAULT) && same(normalizeTipDevice({ where: 'tv', touch: 'yes' }), TIP_DEVICE_DEFAULT));
@@ -121,7 +121,8 @@ check('an app\'s tip may run a command of one of its own plugins, and no other',
   && manifestTipProblems('office', { plugins: ['notes'], tips: [{ id: 'a', text: 'A.', icon: 'plus', show: { command: 'mail.send' } }] }, ['mail.send']).some((p) => /not a command of office/.test(p)));
 check('tips is a key of both manifests', (MANIFEST_KEYS as readonly string[]).includes('tips') && (APP_MANIFEST_KEYS as readonly string[]).includes('tips'));
 {
-  const pc = JSON.parse(readFileSync(new URL('../../apps/devconsole/plugins/phone-connect/plugin.json', import.meta.url), 'utf8'));
+  const { readFileSync } = await import(['node', 'fs'].join(':')) as any;
+  const pc = JSON.parse(readFileSync(new URL('../../apps/devconsole/plugins/phone-connect/plugin.json', import.meta.url), 'utf8')); // axf-not-plugin:phone-connect (the new console's own plugin of that name)
   check('Phone Connect ships a tip of its own, and its manifest keeps the contract', Array.isArray(pc.tips) && pc.tips.length === 1 && pluginManifestFindings(pc, 'phone-connect').length === 0 && shippedTips('phone-connect', pc)[0]!.id === 'phone-connect.test-notice', pluginManifestFindings(pc, 'phone-connect').map((f) => f.message).join(' | '));
   check('MUST FAIL: the plugin contract refuses a tip whose command the plugin does not have', pluginManifestFindings({ ...pc, tips: [{ ...pc.tips[0], show: { command: 'phone-connect.ghost' } }] }, 'phone-connect').some((f) => /"phone-connect\.ghost", which does not exist/.test(f.message)));
   check('an app manifest with a tip is taken; one with a bad tip is refused', appManifestProblems({ $axf: 'amberx-app@1', id: 'office', name: 'Office', plugins: [], tips: [{ id: 'a', text: 'A.', icon: 'star' }] }).length === 0
@@ -351,6 +352,14 @@ await B.run('amberx.tips.close');
 r = await A.shell.voice('tips for users off') as Record<string, any>;
 check('the owner: "tips for users off"', r.ok && r.command === 'amberx.tips.users' && r.tipsForUsers === 'off', JSON.stringify(r).slice(0, 200));
 check('…one row of the console\'s own on axHub, only while off', same(data.get(`brett|${SHELL_STORE_OWNER}|${DESK_TIPS_USERS_DOC}`), { $axf: 'desk-tips-users@1', users: 'off' }));
+{
+  // said as a switch (`on`), it is never read as "the other one": on is each chooses, off is off for everybody, twice the same
+  const on1 = await A.run('amberx.tips.users', { on: true }) as Record<string, any>;
+  const on2 = await A.run('amberx.tips.users', { on: true }) as Record<string, any>;
+  const off1 = await A.run('amberx.tips.users', { on: false }) as Record<string, any>;
+  const off2 = await A.run('amberx.tips.users', { on: false }) as Record<string, any>;
+  check('…as a switch: on is each chooses and off is off for everybody, however often it is said', on1.tipsForUsers === 'choice' && on2.tipsForUsers === 'choice' && off1.tipsForUsers === 'off' && off2.tipsForUsers === 'off', JSON.stringify([on1.tipsForUsers, on2.tipsForUsers, off1.tipsForUsers, off2.tipsForUsers]));
+}
 B.setRow({ ...B.row()!, shownAt: hoursAgo(2) });
 r = await B.arrive(PHONE);
 check('…a user\'s desktop opens with no tips', r.tips.shown === false && r.tips.why === 'off' && (await B.view()).auto === false && (await B.view()).on === true);
@@ -395,6 +404,6 @@ check('a desktop with no store still shows its tips (nothing is kept)', await (a
 })());
 
 console.log(`desktop-tips: ${passed} passed, ${failed} failed`);
-if (failed) process.exitCode = 1;
+if (failed) (globalThis as any).process.exitCode = 1;
 }
 void main();

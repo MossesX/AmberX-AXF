@@ -275,6 +275,6 @@ check('every dock command has an address and spoken phrases', cmds.length >= Obj
 }
 
 console.log(`desktop-dock: ${passed} passed, ${failed} failed`);
-if (failed) process.exit(1);
+if (failed) (globalThis as any).process.exit(1);
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => { console.error(e); (globalThis as any).process.exit(1); });

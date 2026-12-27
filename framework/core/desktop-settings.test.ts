@@ -235,7 +235,7 @@ r = await A.shell.voice('use the default skin');
 await A.shell.voice('light mode');
 await run('amberx.appearance.side', { side: 'system' });
 look = (await A.pages.place()).screen!.appearance!;
-check('"use the default skin" and back to follow the device: the pick is gone again', r.ok && look.skin.value === 'default' && look.side.value === 'system' && !(A.data.get(`${SHELL_STORE_OWNER}|${LOOK_DOC}`) as any)?.skin, look.skin.value + look.side.value);
+check('"use the default skin" and back to follow the device: the pick is gone again', r.ok && look.skin.value === 'default' && look.side.value === 'system' && !(A.data.get(`${SHELL_STORE_OWNER}|${LOOK_DOC}`) as any)?.skin, `${String(look.skin.value)} ${String(look.side.value)}`);
 await run('amberx.window.close', { app: topApp });
 
 /* ------------------------------------------------------------------ the desktop's menu, live */

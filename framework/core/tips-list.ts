@@ -34,6 +34,8 @@ export interface TipNeeds {
   features?: string[];
   /** apps or plugins installed on this desktop */
   apps?: string[];
+  /** at least one app or plugin on this desktop, whichever (a tip about icons says nothing on an empty desktop) */
+  anApp?: boolean;
   /** a touch screen (true) or a device without one (false) */
   touch?: boolean;
   /** a setting of the person's that is on */
@@ -95,7 +97,7 @@ export function shippedTips(owner: string, manifest: unknown): DeskTip[] {
       ...(Array.isArray(raw.where) ? { where: raw.where.filter((w): w is TipWhere => (TIP_WHERE as readonly unknown[]).includes(w)) } : {}),
       needs: {
         ...(strings(needs.commands).length ? { commands: strings(needs.commands) } : {}), ...(strings(needs.features).length ? { features: strings(needs.features) } : {}),
-        ...(strings(needs.apps).length ? { apps: strings(needs.apps) } : {}), ...(typeof needs.touch === 'boolean' ? { touch: needs.touch } : {}),
+        ...(strings(needs.apps).length ? { apps: strings(needs.apps) } : {}), ...(typeof needs.touch === 'boolean' ? { touch: needs.touch } : {}), ...(needs.anApp === true ? { anApp: true } : {}),
       },
       ...(strings(raw.say).length ? { say: strings(raw.say) } : {}), owner,
       ...(isObj(manifest) && strings(manifest.plugins).length ? { family: strings(manifest.plugins) } : {}),

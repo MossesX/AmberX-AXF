@@ -3209,6 +3209,11 @@ const DOCK_START = [{ id: 'desktop', on: true }, { id: 'edit', on: true }, { id:
  * in more than one window has one icon with the count; a press on it lists them. A hold or a right-click on the dock
  * opens its menu; on one app's icon, that app's menu.
  */
+/** Whether an app's window is only carrying a settings page that came up by itself (settings-page@1 `alone`). */
+const carriesPage = (view, app) => { const s = view.appSettings?.[app]; return Boolean(s?.open && s.alone); };
+/** Such a window that was made for the page has no icon in the dock either: nobody opened that app. */
+const madeForPage = (view, app) => carriesPage(view, app) && view.appSettings[app].alone.made === true;
+
 function drawDock(view, commands) {
   const open = commands.get('amberx.open');
   const minimize = commands.get('amberx.window.minimize');
@@ -3233,7 +3238,8 @@ function drawDock(view, commands) {
   // the apps are the part of the dock that scrolls sideways when they do not all fit: the dock never wraps, and the
   // desktop's buttons stay where they are
   const apps = el('div', 'amberx-dock__group amberx-dock__apps', { role: 'group', 'aria-label': 'Pinned and open apps' });
-  for (const item of view.workspace.dock) {
+  const dockApps = view.workspace.dock.filter((item) => !madeForPage(view, item.id));
+  for (const item of dockApps) {
     const count = item.windows?.length ?? (item.open ? 1 : 0);
     const state = item.focused ? 'on top' : item.minimized ? 'minimized' : item.open ? 'open' : 'pinned';
     const marks = `${item.open ? ' is-open' : ''}${item.focused ? ' is-top' : ''}${item.minimized ? ' is-minimized' : ''}${count > 1 ? ' is-many' : ''}`;
@@ -3256,7 +3262,7 @@ function drawDock(view, commands) {
     apps.append(node);
   }
   const sep = el('span', 'amberx-dock__sep', { role: 'separator', 'aria-orientation': 'vertical' });
-  const parts2 = [...(group.childElementCount ? [group] : []), ...(group.childElementCount && view.workspace.dock.length ? [sep] : []), ...(view.workspace.dock.length ? [apps] : [])];
+  const parts2 = [...(group.childElementCount ? [group] : []), ...(group.childElementCount && dockApps.length ? [sep] : []), ...(dockApps.length ? [apps] : [])];
   return prefs?.side === 'end' ? parts2.reverse() : parts2;
 }
 
@@ -3589,6 +3595,39 @@ dockNode?.addEventListener('contextmenu', (e) => {
   openDockMenu(e.target, keyed ? r.left : e.clientX, keyed ? r.top : e.clientY);
 });
 
+/* ---- a finger held on anything else that has a right-click menu: the same menu ---- */
+
+/**
+ * An icon on the desktop, a window's bar, a menu of a menu bar, a nav entry, a row of a page: what a right-click opens
+ * with a mouse, a hold opens with a finger or a pen. The page does not wait for the browser to make a right-click of
+ * a long press (not every one does, and the app's own view may not): after the hold it asks for the menu itself, where
+ * the finger is. The empty desktop and the dock have their own hold above; a field keeps the device's own (select, paste).
+ */
+let anyHold = null;
+let anyHoldTimer = 0;
+let anyHeldAt = 0;
+const dropAnyHold = () => { clearTimeout(anyHoldTimer); anyHold = null; };
+document.addEventListener('pointerdown', (e) => {
+  dropAnyHold();
+  const t = e.target;
+  if (e.pointerType === 'mouse' || !e.isPrimary || !t?.closest || emptySpot(t) || dockNode?.contains(t) || t.closest('input, textarea, select, [contenteditable], .fx-ctx')) return;
+  anyHold = { x: e.clientX, y: e.clientY, id: e.pointerId, target: t };
+  anyHoldTimer = setTimeout(() => {
+    const at = anyHold;
+    anyHold = null;
+    if (!at || !at.target.isConnected) return;
+    const before = ctxMenu;
+    const beforeRow = rowMenu;
+    at.target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, view: window }));
+    // a menu opened: nothing the hold began is kept, and the tap the finger lifts into is not a press on what is under it
+    if ((ctxMenu && ctxMenu !== before) || (rowMenu && rowMenu !== beforeRow)) { window.getSelection?.()?.removeAllRanges(); anyHeldAt = Date.now(); swallowUntil = Date.now() + 800; }
+  }, HOLD_MS);
+}, true);
+document.addEventListener('pointermove', (e) => { if (anyHold && e.pointerId === anyHold.id && Math.hypot(e.clientX - anyHold.x, e.clientY - anyHold.y) > HOLD_SLOP) dropAnyHold(); }, true);
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, (e) => { if (anyHold && e.pointerId === anyHold.id) dropAnyHold(); }, true);
+// the browser's own long-press menu that comes after a hold which already opened ours is only kept away
+document.addEventListener('contextmenu', (e) => { if (e.isTrusted && Date.now() - anyHeldAt < 1000) { e.preventDefault(); e.stopPropagation(); } }, true);
+
 /* ---- a dock that hides by itself: it comes back at the bottom edge (the pointer, or a finger there) ---- */
 
 const dockEdge = $('amberx-dockedge');
@@ -3877,7 +3916,9 @@ function paintView() {
   $('amberx-dock').querySelector('.is-top')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   // a window that fills the screen is over the skin preview: its own title bar has the way back, so the preview's
   // Back to desktop does not sit on its controls
-  const open = view.workspace.windows.filter((w) => !w.minimized);
+  // a settings page that came up by itself (from the Settings place, an icon's menu, by voice): only its dialog is
+  // drawn, over what was there; the window that carries it stays out of sight and goes with the page
+  const open = view.workspace.windows.filter((w) => !w.minimized && !carriesPage(view, w.app));
   // screens that open as a tab (Opens in, in their settings) share the desktop: the one on top is drawn, with a tab for each
   const tabbed = open.filter((w) => opensInOf(view, w) === 'tab');
   const topTab = tabbed.reduce((top, w) => (!top || w.z > top.z ? w : top), null);
@@ -3888,6 +3929,12 @@ function paintView() {
   const stack = [...shownWindows].sort((a, b) => a.z - b.z);
   const stacked = shownWindows.map((w) => ({ ...w, z: stack.indexOf(w) + 1 }));
   const windowNodes = stacked.flatMap((w) => drawWindow(view, commands, w, tabbed));
+  const carried = new Set();
+  for (const w of view.workspace.windows) {
+    if (w.minimized || !carriesPage(view, w.app) || carried.has(w.app)) continue;
+    carried.add(w.app);
+    drawWindow(view, commands, w, tabbed);
+  }
   // the desktop's own settings page: a dialog over whatever is open, like every other settings page
   if (view.desktopSettings) { const page = settingsForHere(view.desktopSettings); pageOverlays.push(settingsDialog(page, commands, drawSettings(null, page, commands, null, null, { bare: true }))); }
   if (!pageOverlays.some((n) => n.hasAttribute('data-axf-settings-dialog-of'))) settingsDialogShown = '';
