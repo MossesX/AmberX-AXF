@@ -160,7 +160,7 @@ check('Settings cannot come off too: refused in plain words, nothing changed', !
 check('the desktop\'s own menu still has Desktop settings, whatever the dock shows', (await A.pages.desktopMenu()).items.some((i) => i.id === 'desktop-settings'));
 r = await A.shell.voice('dock settings');
 const page = (await A.pages.desktop()) as DesktopSettingsScreen | null;
-check('"dock settings" opens Desktop settings at its Dock section', r.ok && r.command === `amberx.${DOCK_COMMANDS.settings}` && !!page && page.sections.some((s) => s.label === 'Dock' && s.settings.some((x) => x.key === 'desktop.dock.size')) && /setting:dock\.size$/.test(String((r as { focus?: string }).focus)));
+check('"dock settings" opens Desktop settings at its Dock section', r.ok && r.command === `amberx.${DOCK_COMMANDS.settings}` && !!page && page.sections.some((s) => s.label === 'Dock' && s.settings.some((x) => x.key === 'desktop.dock.size')) && /button:dock-size-large$/.test(String((r as { focus?: string }).focus)));
 const lockedNow = page!.sections.find((s) => s.label === 'Dock')!.settings.find((s) => s.key === 'desktop.dock.button.settings')!;
 check('there, the Settings switch is locked while Desktop is off', !!lockedNow.locked);
 await run(`amberx.${DESKTOP_SETTINGS_COMMANDS.close}`);

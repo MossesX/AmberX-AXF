@@ -307,7 +307,8 @@ export function createDockPrefs(o: {
     {
       id: C.settings, label: 'Open the dock settings', group: 'Dock', address: at('dock-settings'),
       phrases: ['dock settings', 'open the dock settings', 'set up the dock', 'configure the dock', 'settings of the dock', 'customize the dock'],
-      run: async () => { await o.openSettings(); return { focus: `${DOCK_SETTINGS_SECTION_ADDRESS}/setting:dock.size`, dock: await view(), message: 'Dock settings are open.' }; },
+      // the keyboard lands on the icon size in force: the Dock section's first setting
+      run: async () => { await o.openSettings(); const v = await view(); return { focus: `${DOCK_SETTINGS_SECTION_ADDRESS}/button:dock-size-${v.prefs.size}`, dock: v, message: 'Dock settings are open.' }; },
     },
     {
       id: C.size, label: 'Pick the size of the dock\'s icons', group: 'Dock', address: at('dock-size'),

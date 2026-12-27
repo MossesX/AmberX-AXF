@@ -797,6 +797,8 @@ function drawCtx() {
     if (it.items) {
       const isOpen = m.sub === it.id;
       const b = el('button', `fx-menu__item${isOpen ? ' is-active' : ''}`, { type: 'button', role: 'menuitem', 'aria-haspopup': 'menu', 'aria-expanded': String(isOpen), 'data-axf-target': address },
+        // (in a menu where anything can be ticked, a submenu keeps the tick's column too, so the names line up)
+        ...(ticks ? [el('span', 'fx-menu__check', { 'aria-hidden': 'true' }, '')] : []),
         el('span', 'fx-menu__label', {}, it.label), el('span', 'fx-menu__chevron', { 'aria-hidden': 'true' }, '›'));
       const toggle = () => { ctxMenu = { ...m, sub: isOpen ? '' : it.id }; focusNext = isOpen ? address : `${m.base}/menu:${it.items.find((x) => !x.separator)?.id}`; paint(); };
       b.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
@@ -830,7 +832,7 @@ function drawCtx() {
   // where the press was, pulled back inside the screen once its size is known
   placeMenu(menu, m.x, m.y);
   // (one that opens upward is not shown where the press was first: it would jump once it knows its height)
-  if (m.above && !m.placed) menu.style.setProperty('visibility', 'hidden');
+  if (m.above && !m.placed) menu.setAttribute('data-amberx-placing', '');
   // (the place it was pulled back to is kept, so a submenu opening draws it again there, not where the press was)
   requestAnimationFrame(() => {
     // (sizes as laid out: the menu pops in with a short scale, and a scaled size would leave it a little outside)
@@ -851,7 +853,7 @@ function drawCtx() {
       if (bottom > H) y = Math.max(0, y - (bottom - H));
     }
     placeMenu(menu, x, y);
-    menu.style.removeProperty('visibility');
+    menu.removeAttribute('data-amberx-placing');
     if (ctxMenu === m) { m.x = x; m.y = y; m.placed = true; }
   });
   menu.addEventListener('click', (e) => e.stopPropagation());
@@ -3371,6 +3373,8 @@ function paint() {
       const node = [...document.querySelectorAll('[data-axf-target]')].find((n) => n.getAttribute('data-axf-target') === want && !n.disabled);
       if (!node) return;
       node.focus({ preventScroll: true });
+      // in a settings page (Dock settings opens Desktop settings at its Dock section) the setting comes into sight
+      if (node.closest('[data-axf-settings-dialog-of]')) node.scrollIntoView({ block: 'center', inline: 'nearest' });
       if (focusNext === want) { focusNext = ''; focusWant = ''; }
     });
   }
@@ -3459,6 +3463,8 @@ function openDockMenu(target, x, y) {
   const mine = app ? d.items?.[app] : null;
   const back = target?.closest?.('[data-axf-target]')?.getAttribute('data-axf-target') ?? 'view:amberx-desktop/toolbar:dock';
   const none = { preventDefault() {}, stopPropagation() {} };
+  // it opens upward from the dock's top edge, never over the dock itself
+  y = Math.min(y, dockNode.getBoundingClientRect().top);
   if (mine?.items?.length) openCtx(none, mine.label, mine.address, mine.items, commands, { x, y, back, owner: mine.address, above: true });
   else openCtx(none, d.menu.label, d.menu.address, d.menu.items, commands, { x, y, back, owner: d.menu.address, above: true });
   return Boolean(ctxMenu);

@@ -160,6 +160,50 @@ Escape, Back, or a press beside it closes it. By voice each item is its own comm
 dark", "desktop skin harbor", "desktop settings", "all settings", "show rules", "put the desktop back", "fit the
 windows".
 
+**Setting up the dock** (Brett, Dec 26 2026: "I want to be able to hold down on the navigation menu at the bottom and
+configure that, like the icons, the behavior, animations."; desktop-dock@1, `framework/core/desktop-dock.ts`). A hold
+or a right-click on the dock (or the menu key on one of its buttons) opens its menu, upward from the dock: **Icon
+size** (Small, Medium, Large), **Hides by itself**, **Animations** (Off, Light, Full), **Desktop buttons** (Desktop,
+Edit, Skins, Settings), **Same window more than once**, then **Dock settings** and, when anything differs, **Put the
+dock back as it was** (asked first). A hold on one app's icon opens that app's menu: Open (or Show), its windows when
+it has more than one, **New window** where it can, Pin or Unpin, Close (and Close all, asked first).
+
+Dock settings is the Dock section of Desktop settings: icon size; each of the desktop's buttons on or off and which
+end of the dock they sit at; the order of everything on it (the buttons among themselves, the pinned apps among
+themselves); spacing (Tight, Normal, Roomy); always there or hides by itself (the pointer or a finger at the bottom
+edge brings it back; while hidden, windows get the whole height); animations (Light drops the lift and press-in, Off
+moves nothing, and a device that asks for less motion gets none whatever is picked); the same window more than once;
+what is pinned; and the dock back as it was. A pick shows on the dock at once. **Desktop and Settings never both come
+off** (the second one is locked and says why), and the settings stay reachable whatever is hidden: a hold on an empty
+spot of the desktop (Desktop settings) and "dock settings" by voice. Each person has their own dock: one row in their
+own part of the store on axHub (`dock-prefs.json`, dock-prefs@1), none while it is as it started. On a narrow phone a
+large dock is held inside the screen's width, and every dock button stays at least 44 px.
+
+**The same window more than once** is a switch, off at first. On, New window opens another window of an app or a
+plugin: it starts on the page of the window it came from, then keeps its own place (which page, the scroll, what is
+typed) and shares the app's data and settings. Windows are keyed per window: the first keeps the app's id
+(`view:amberx-desktop/panel:<app>`), the next ones are `<app>--2`, `<app>--3` (at most 9). The dock shows one icon with
+the count; a press on it lists the windows (the one picked comes to the top) and New window. Turning the switch off
+leaves windows that are open alone. An app or plugin that cannot run twice says `"single": true` in its manifest and
+is never offered New window: on this host **Build Studio, Rules and Users** (their open item, dialogs and typed drafts
+are held by the plugin, not per window, so a second window would show and change the very same thing). Sandbox,
+Pipeline and Phone Connect may be open twice.
+
+| Say | Command | On the page |
+| --- | --- | --- |
+| "dock settings" | `amberx.dock.settings` | the dock's menu: Dock settings |
+| "make the dock icons large" / "dock icons small" | `amberx.dock.size` | Icon size |
+| "hide the dock" / "always show the dock" | `amberx.dock.hide` / `amberx.dock.keep` (`amberx.dock.show`) | Hides by itself |
+| "dock animations off" | `amberx.dock.motion` | Animations |
+| "dock spacing roomy" | `amberx.dock.spacing` | Spacing (Dock settings) |
+| "hide the edit button" / "show the edit button on the dock" | `amberx.dock.button.hide` / `.show` (`amberx.dock.button`) | Desktop buttons |
+| "put the dock buttons at the end" | `amberx.dock.side` | Where the buttons sit |
+| "move settings to the front of the dock" | `amberx.dock.first` / `amberx.dock.last` (`amberx.dock.move`, `amberx.pin.move`) | Order on the dock |
+| "allow more than one window" / "turn off more than one window" | `amberx.dock.multi` | Same window more than once |
+| "new notes window" | `amberx.window.new` | an icon's menu: New window; a window's title bar menu |
+| "next notes window" | `amberx.window.show` | the list a press on an icon with a count shows |
+| "put the dock back" | `amberx.dock.reset` | Put the dock back as it was |
+
 ## Apps
 
 An app is a manifest and nothing else (`app.manifest.json`, amberx-app@1):

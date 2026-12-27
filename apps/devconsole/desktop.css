@@ -149,7 +149,7 @@
 .amberx-dock__apps::-webkit-scrollbar { display: none; }
 .amberx-dock__apps > .amberx-dock__item { scroll-snap-align: center; }
 .amberx-dock__sep { flex: none; align-self: stretch; width: var(--fx-border-w); margin: var(--fx-dens-gap-xs) var(--fx-dens-gap-2xs) var(--fx-dens-gap-lg); background: var(--fx-border); }
-.amberx-dock__item[data-fx-row] { flex-direction: column; align-items: center; gap: var(--fx-dens-gap-xs); flex: none; }
+.amberx-dock__item[data-fx-row] { flex-direction: column; align-items: center; gap: var(--fx-dens-gap-xs); flex: none; min-inline-size: calc(var(--fx-size-button-height) * 1.65); }
 @media (hover: hover) { .amberx-dock__item[data-fx-row]:hover .amberx-art { transform: translateY(calc(var(--fx-border-w) * -3)) scale(1.06); } }
 .amberx-dock__item[data-fx-row]:active .amberx-art { transform: scale(0.92); }
 .amberx-dock__item[aria-pressed='true'] .amberx-art[data-tone='system'] { color: var(--fx-accent-text); background: var(--fx-accent); box-shadow: var(--fx-shadow-sm); }
@@ -162,9 +162,12 @@
 .amberx-dock__art { position: relative; display: inline-flex; }
 .amberx-dock__count { position: absolute; inset-block-start: calc(var(--fx-dens-gap-xs) * -1); inset-inline-end: calc(var(--fx-dens-gap-xs) * -1); box-shadow: var(--fx-shadow-sm); pointer-events: none; }
 
+/* a menu that opens upward from the dock is out of sight for the one frame it takes to know its height */
+[data-amberx-placing] { visibility: hidden; }
+
 /* ---- dock-prefs@1: each person's own dock. How big, how far apart, whether it hides and how much it moves; the
    look's tokens only, scaled. A size changes as it is picked. ---- */
-.amberx-dockrow[data-amberx-dock-size='small'] { --amberx-dock-scale: 0.8; }
+.amberx-dockrow[data-amberx-dock-size='small'] { --amberx-dock-scale: 0.82; }
 .amberx-dockrow[data-amberx-dock-size='large'] { --amberx-dock-scale: 1.25; }
 /* (a phone keeps a large dock inside its width: the desktop's four buttons and an app always fit) */
 :where([data-fx-narrow]) .amberx-dockrow[data-amberx-dock-size='large'] { --amberx-dock-scale: 1.12; }

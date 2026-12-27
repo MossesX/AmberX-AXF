@@ -68,6 +68,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   tileArt: assetRef('icon', 'amberx.tile-art'),
   glyphs: assetRef('icon', 'amberx.glyphs'),
   dockDot: assetRef('badge', 'amberx.dock-dot'),
+  dockCount: assetRef('badge', 'amberx.dock-count'),
   tweakState: assetRef('badge', 'amberx.tweak-state'),
   rowMenu: assetRef('popup', 'rules.row-menu'),
   rule: assetRef('page', 'rules.rule'),
@@ -374,8 +375,8 @@ const ENTRIES = Object.freeze([
   {
     map: 'toolbar', id: 'amberx.dock', label: 'Dock', owner: SHELL, in: R.desktop,
     parts: parts(['desktop', 'Desktop', 'button'], ['edit', 'Edit mode', 'button'], ['skins', 'Skins', 'button'],
-      ['separator', 'Separator', 'divider'], ['apps', 'Pinned and open apps', 'container'], ['app', 'An app', 'button']),
-    holds: [R.tileArt, R.dockDot],
+      ['settings', 'Settings', 'button'], ['separator', 'Separator', 'divider'], ['apps', 'Pinned and open apps', 'container'], ['app', 'An app', 'button']),
+    holds: [R.tileArt, R.dockDot, R.dockCount],
     meta: { selector: '#amberx-dock', address: 'desktop/toolbar:dock' },
   },
   {
@@ -431,6 +432,11 @@ const ENTRIES = Object.freeze([
   {
     map: 'badge', id: 'amberx.dock-dot', label: 'Open app dot', owner: SHELL, in: R.dock,
     meta: { selector: '.amberx-dock__dot' },
+  },
+  {
+    // how many windows of one app are open, on its dock icon (desktop-dock@1: the same window more than once)
+    map: 'badge', id: 'amberx.dock-count', label: 'Windows open', owner: SHELL, in: R.dock,
+    meta: { selector: '.amberx-dock__count' },
   },
   {
     // a status badge of a page (a step slot): its name, what it says or what it is doing scrolling across, animated as its status
