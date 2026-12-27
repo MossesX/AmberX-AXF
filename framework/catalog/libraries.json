@@ -1,6 +1,6 @@
 {
   "$axf": "libraries@1",
-  "generatedAt": "2026-12-27T20:49:16.985Z",
+  "generatedAt": "2026-12-27T22:07:39.107Z",
   "items": [
     {
       "$axf": "library@1",
@@ -866,7 +866,7 @@
       "id": "ai.amberx.axf.dropdown",
       "module": "lib-dropdown",
       "name": "Drop-downs (one choice or many, search, groups; the yes-or-no question, the message box, time and date)",
-      "description": "The framework's drop-down (dropdown@1, framework/spec/DROPDOWN.md), one library with two halves that behave the same: the web half is the plain-JavaScript core framework/core/dropdown.mjs (the AmberX desktop draws with it as it is) with the React component on it (framework/react/components/Dropdown.tsx: Dropdown, Select; SelectField and the settings library's fields draw it); the Android half is axf-kernel's DropdownRules drawn by axf-ui's AxfDropdown (Compose; AxfSelectField opens it) and AxfDropdownView (a plain View, for overlay windows). Single choice, many choices, search in long lists, groups, icons, disabled choices, a None choice, loading and empty states; the list is drawn inside the page or window it is in, never a window of its own, never cut off by a scrolling box, the screen's edge or the keyboard; on a phone a long list opens as a sheet sized for a thumb. Keyboard, Back, a tap outside, screen readers and voice. Shared cases: framework/spec/fixtures/dropdown.json. Asked for by Brett, Dec 26 2026.",
+      "description": "The framework's drop-down (dropdown@1, framework/spec/DROPDOWN.md), one library with two halves that behave the same: the web half is the plain-JavaScript core framework/core/dropdown.mjs (the AmberX desktop draws with it as it is) with the React component on it (framework/react/components/Dropdown.tsx: Dropdown, Select; SelectField and the settings library's fields draw it); the Android half is axf-kernel's DropdownRules drawn by axf-ui's AxfDropdown (Compose; AxfSelectField opens it) and AxfDropdownView (a plain View, for overlay windows). Single choice, many choices, search in long lists, groups, icons, disabled choices, a None choice, loading and empty states; the list is drawn inside the page or window it is in, never a window of its own, never cut off by a scrolling box, the screen's edge or the keyboard; on a phone a long list opens as a sheet sized for a thumb. Keyboard, Back, a tap outside, screen readers and voice. Shared cases: framework/spec/fixtures/dropdown.json. Asked for by Brett, Dec 26 2026. In the Android apps' overlay WebViews (no activity, so the phone's own list cannot open) a page's own select, date and time pickers and datalist open as this drop-down through webpick@1 (framework/spec/WEBPICK.md): framework/core/webpick.mjs, bundled as framework/android/webpick/assets/axf-webpick.js and injected by ai.amberx.axf.webpick.WebPick, one copy used by Phone Connect and the console app.",
       "features": [],
       "dependsOn": [],
       "manifestKey": "libraries.dropdown",
@@ -919,6 +919,11 @@
           "id": "time-date",
           "label": "Time and date pickers",
           "description": "kind: time (a list of times) and kind: date (a month to tap a day in)."
+        },
+        {
+          "id": "webview-pickers",
+          "label": "A page's pickers in an overlay WebView",
+          "description": "webpick@1: in an Android overlay window a page's own select, date, time and datalist open as this drop-down, in the page's theme; in an ordinary app screen the phone's own list stays."
         }
       ],
       "ports": {
@@ -932,7 +937,8 @@
           "status": "written",
           "kernel": "ai.amberx.axf.kernel.dropdown.DropdownRules",
           "compose": "ai.amberx.axf.ui.components.AxfDropdown",
-          "view": "ai.amberx.axf.ui.components.AxfDropdownView"
+          "view": "ai.amberx.axf.ui.components.AxfDropdownView",
+          "webview": "ai.amberx.axf.webpick.WebPick"
         }
       },
       "placeholders": [

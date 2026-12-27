@@ -1,0 +1,7 @@
+/* the walk page's own layout (tokens of the look only; no control is restyled) */
+body { margin: 0; background: var(--fx-bg); color: var(--fx-text); font-family: var(--fx-font); font-size: var(--fx-font-size); }
+#page { box-sizing: border-box; max-width: calc(var(--fx-dialog-w) * 1.2); margin: 0 auto; padding: var(--fx-dens-gap-3xl); display: flex; flex-direction: column; gap: var(--fx-dens-gap-2xl); }
+#page h1 { margin: 0; font-size: var(--fx-type-scale-xl); }
+#page .fx-field { display: flex; flex-direction: column; gap: var(--fx-dens-gap-sm); }
+#page .menu-host { position: relative; }
+#page #spacer { height: calc(var(--fx-row-h) * 12); margin: 0; }

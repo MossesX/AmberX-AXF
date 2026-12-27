@@ -377,6 +377,7 @@ function visibleBounds(win, within) {
  *   (no fx-input look: the className styles the field, as a settings field does),
  *   kind ('select' | 'time' | 'date'; time: `time` = timeOptions' input; date: `min`, `max`, `weekStart`),
  *   address (data-axf-target: what voice and commands reach), command (data-axf-command), onChange(value, option),
+ *   onClose(refocus) (the list closed: picked, Escape, Back, a tap outside, the field gone),
  *   layer (the element the list is drawn in; default the page's body), within (a box the list must stay in),
  *   doc (the document; default the page's).
  */
@@ -594,6 +595,8 @@ export function createDropdown(input = {}) {
     paintField();
     drawList();
     place();
+    // the current choice in sight once the list has its height (drawList ran before the list was sized)
+    list?.querySelector('.is-active')?.scrollIntoView?.({ block: 'nearest' });
     doc.addEventListener('pointerdown', onOutside, true);
     win.addEventListener('resize', onMove);
     win.addEventListener('scroll', onMove, true);
@@ -619,6 +622,7 @@ export function createDropdown(input = {}) {
     active = -1;
     paintField();
     if (refocus) field.focus({ preventScroll: true });
+    o.onClose?.(Boolean(refocus));
   }
 
   function onKey(e, inSearch) {

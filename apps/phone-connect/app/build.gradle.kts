@@ -11,6 +11,11 @@ android {
         // Deep-link scheme used by axf-nav: axf://phone-connect/<route>
         manifestPlaceholders["axfAppId"] = "phone-connect"
     }
+    // webpick@1: a page's own pickers (select, date, time, datalist) in the overlay's WebViews. One copy, shared with
+    // apps/console-droid: the framework's code, its script and its tests (framework/spec/WEBPICK.md).
+    sourceSets["main"].java.srcDir("../../../framework/android/webpick/java")
+    sourceSets["main"].assets.srcDir("../../../framework/android/webpick/assets")
+    sourceSets["test"].java.srcDir("../../../framework/android/webpick/test")
 }
 
 // Every AXF app gets the framework; libraries are added per app (the Dev Console's library picker edits this list).

@@ -17,7 +17,8 @@ android {
         // The build number is shown next to it in the app ("0.3.0+<build>", BuildConfigInfo), so the name itself stays
         // a plain release version. 0.3.0 (Dec 26 2026): the app opens the new desktop, with the Opens switch back to
         // the old console. 0.4.0 (Dec 27 2026): the desktop can be left (a triple tap, Back, its hold menu, voice).
-        versionName "0.4.0"
+        // 0.4.1 (Dec 27 2026): a page's own drop-downs, date and time pickers open in the floating full screen (webpick@1).
+        versionName "0.4.1"
         // Release history the old console reads from this file (apps/console-web/src/native/nativeRules.test.mjs looks
         // for the release that first had the page dialogs, by this exact text; keep the line when the version moves):
         //   dialogs first shipped in versionName "0.2.0"
@@ -41,6 +42,15 @@ android {
         release { minifyEnabled false }
     }
     testOptions { unitTests.returnDefaultValues = true }
+    // webpick@1: a page's own pickers (select, date, time, datalist) in the floating full screen. One copy, shared with
+    // apps/phone-connect: the framework's code, its script and its tests (framework/spec/WEBPICK.md).
+    sourceSets {
+        main {
+            java.srcDirs += '../../../framework/android/webpick/java'
+            assets.srcDirs += '../../../framework/android/webpick/assets'
+        }
+        test { java.srcDirs += '../../../framework/android/webpick/test' }
+    }
 }
 
 dependencies {

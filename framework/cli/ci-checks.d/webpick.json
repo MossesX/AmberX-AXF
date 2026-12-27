@@ -1,0 +1,7 @@
+{
+  "id": "webpick",
+  "job": "engine",
+  "what": "webpick@1: a page's own pickers (select, date, time, datalist) in the Android apps' overlay WebViews open as the framework's drop-down: the rules of framework/core/webpick.mjs, the injected bundle framework/android/webpick/assets/axf-webpick.js is what its sources make, both apps (phone-connect, console-droid) take the one shared copy and wire it; then the real-browser walk (phone and computer, light and dark, off = the browser's own list, an older page under a strict CSP), skipped where there is no Playwright",
+  "run": "node framework/spec/check-webpick.mjs && npx -y tsx framework/spec/webpick-walk.mts",
+  "paths": ["framework/core/webpick.mjs", "framework/core/dropdown.mjs", "framework/ui/axf.css", "framework/cli/webpick-bundle.mjs", "framework/android/webpick/", "framework/spec/check-webpick.mjs", "framework/spec/webpick-walk.mts", "framework/spec/webpick/", "framework/spec/WEBPICK.md", "apps/phone-connect/app/", "apps/console-droid/app/"]
+}

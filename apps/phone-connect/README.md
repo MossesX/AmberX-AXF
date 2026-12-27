@@ -45,3 +45,12 @@ framework changes are picked up immediately. To depend on a published framework 
 | `lib-settings` + `axf-devtools` (`PluginManagerModule`) | The settings interface every app ships (`settings` view: Appearance, General, **Plugins** with every module's health, About) and the Plugin Manager (`plugin-manager` view, long-press menu). Plugins add settings groups under Settings → Plugins, never a screen of their own |
 
 Validate conformance at any time: `node ../../framework/cli/axf.mjs validate .`
+
+## A page's own pickers in the overlay (webpick@1, Dec 27 2026)
+
+The bubble panel and the pop-up cards are WebViews in overlay windows, which have no activity, so Android could not
+open a page's `<select>` list, date and time pickers or `<datalist>` suggestions there and a tap did nothing. Each
+loaded page now gets `axf-webpick.js` (`ai.amberx.axf.webpick.WebPick.inject`, from `framework/android/webpick`, the
+same copy the console app uses), which opens them as the framework's drop-down drawn in the page, in its theme; these
+windows take no typing, so long lists have no search box, and folding the panel closes an open list. Spec and tests:
+`framework/spec/WEBPICK.md`.

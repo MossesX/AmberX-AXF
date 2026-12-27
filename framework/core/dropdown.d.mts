@@ -70,6 +70,8 @@ export interface CreateDropdownOptions {
   command?: string;
   iconText?: (icon: string) => string;
   onChange?: (value: DropdownValue, option: DropdownOption | null) => void;
+  /** the list closed (a pick, Escape, Back, a tap outside, the field gone); `refocus`: the focus went back to the field */
+  onClose?: (refocus: boolean) => void;
   layer?: HTMLElement;
   within?: HTMLElement;
   doc?: Document;
