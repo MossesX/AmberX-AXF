@@ -19,6 +19,8 @@
     <div id="root" class="fx-frame amberx-desk">
       <div class="fx-shell">
         <main class="fx-main" id="amberx-main" data-axf-target="view:amberx-desktop">
+          <!-- The desktop's menu for the keyboard and screen readers: the page's first stop, shown while it has the focus. -->
+          <button class="fx-btn amberx-deskmenu" type="button" id="amberx-deskmenu" hidden aria-haspopup="menu" aria-expanded="false" data-axf-menu-for="view:amberx-desktop" data-axf-target="view:amberx-desktop/button:menu" title="The desktop's menu: appearance, settings and more">Desktop menu</button>
           <div class="fx-main__inner">
             <section class="amberx-screen" id="amberx-view" aria-live="polite" aria-label="AmberX desktop"></section>
           </div>

@@ -825,10 +825,30 @@ function drawCtx() {
     return li;
   };
   // axf-asset: popup:amberx.context-menu
-  const menu = el('div', 'fx-popover fx-ctx', { 'data-axf-ctxmenu': '', 'data-axf-target': `${m.base}/menu` }, el('ul', 'fx-menu', { role: 'menu', 'aria-label': m.label }, ...m.items.map((it) => item(it, ''))));
+  const menu = el('div', 'fx-popover fx-ctx', { 'data-axf-ctxmenu': '', 'data-axf-target': `${m.base}/menu`, ...(m.flip ? { 'data-amberx-flip': '' } : {}) }, el('ul', 'fx-menu', { role: 'menu', 'aria-label': m.label }, ...m.items.map((it) => item(it, ''))));
   // where the press was, pulled back inside the screen once its size is known
   placeMenu(menu, m.x, m.y);
-  requestAnimationFrame(() => { const r = menu.getBoundingClientRect(); placeMenu(menu, Math.min(m.x, window.innerWidth - r.width), Math.min(m.y, window.innerHeight - r.height)); });
+  // (the place it was pulled back to is kept, so a submenu opening draws it again there, not where the press was)
+  requestAnimationFrame(() => {
+    // (sizes as laid out: the menu pops in with a short scale, and a scaled size would leave it a little outside)
+    const W = document.documentElement.clientWidth || window.innerWidth;
+    const H = document.documentElement.clientHeight || window.innerHeight;
+    const x = Math.max(0, Math.min(m.x, W - menu.offsetWidth));
+    let y = Math.max(0, Math.min(m.y, H - menu.offsetHeight));
+    // an open submenu stays inside the screen too: it opens on the left when the right has no room, and lifts the menu
+    const sub = menu.querySelector('.fx-menu__sub');
+    if (sub && getComputedStyle(sub).position === 'absolute') {
+      const r = menu.getBoundingClientRect();
+      const s = sub.getBoundingClientRect();
+      const scale = r.width && menu.offsetWidth ? r.width / menu.offsetWidth : 1;
+      const right = x + (s.right - r.left) / scale;
+      const bottom = y + (s.bottom - r.top) / scale;
+      if (right > W && x - sub.offsetWidth >= 0) { menu.setAttribute('data-amberx-flip', ''); if (ctxMenu === m) m.flip = true; }
+      if (bottom > H) y = Math.max(0, y - (bottom - H));
+    }
+    placeMenu(menu, x, y);
+    if (ctxMenu === m) { m.x = x; m.y = y; }
+  });
   menu.addEventListener('click', (e) => e.stopPropagation());
   menu.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
   menu.addEventListener('keydown', (e) => {
@@ -3246,6 +3266,21 @@ function fitRoomNow() {
   }
 }
 
+/**
+ * Back closes an open right-click menu: while one is open the page has one more step in its history, which Back takes
+ * (and a menu closed another way gives back). Nothing else of the history is touched.
+ */
+let menuStep = false;
+function syncMenuHistory() {
+  if (ctxMenu && !menuStep) { history.pushState({ ...(history.state ?? {}), axfMenu: true }, '', location.href); menuStep = true; }
+  else if (!ctxMenu && menuStep) { menuStep = false; if (history.state?.axfMenu) history.back(); }
+}
+window.addEventListener('popstate', () => {
+  if (!menuStep || history.state?.axfMenu) return;
+  menuStep = false;
+  if (ctxMenu) { focusNext = ctxMenu.back ?? ctxMenu.base; ctxMenu = null; paint(); }
+});
+
 /** Whether a draw ever went through: until one has, what is on the page is only the first load's grey shapes. */
 let painted = false;
 
@@ -3259,6 +3294,7 @@ function paint() {
     if (!painted || !$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));
   }
   putBack();
+  syncMenuHistory();
   if (focusNext) {
     // where the keyboard goes next is kept until that control is really there and has it: a draw that lands in
     // between (the window being fitted, the shell asked again) cannot lose it. Given up after a moment, so a control
@@ -3283,16 +3319,74 @@ document.addEventListener('pointerdown', (e) => {
   rowMenu = null; paint();
 }, true);
 document.addEventListener('keydown', (e) => { if (rowMenu && e.key === 'Escape') { focusNext = `view:${rowMenu.app}/row:${rowMenu.id}/button:menu`; rowMenu = null; paint(); } });
-// right-click (or hold down) on the empty desktop: its Appearance and its own settings, and every settings page
-$('amberx-main').addEventListener('contextmenu', (e) => {
-  if (!shown?.ok || e.target.closest?.('.amberx-tile, [data-axf-settings-place], [data-axf-skin-preview], button, input, select, textarea, a')) return;
+/* ---- the desktop's own menu (desktop-menu@1): a right-click, a hold, the menu key on an empty spot of it ---- */
+
+/** How long a finger is held still on the desktop before its menu opens, and how far it may wander meanwhile. */
+const HOLD_MS = 500;
+const HOLD_SLOP = 10;
+const DESK_MENU_BUTTON = 'view:amberx-desktop/button:menu';
+/** An empty spot of the desktop: not an icon, a control, the Settings place or the skin preview drawn on it. */
+const emptySpot = (t) => Boolean(t?.closest?.('#amberx-main')) && !t.closest('.amberx-tile, .amberx-viewing, [data-axf-settings-place], [data-axf-skin-preview], button, input, select, textarea, a, label, [contenteditable]');
+/**
+ * Open the desktop's menu as the shell said it (only what works now: a hidden icon to show, windows to fit, the
+ * desktop back as it was when it differs) where the press was; `back` is where the keyboard goes when it closes.
+ */
+function openDeskMenu(e, x, y, back) {
+  const menu = shown?.ok ? shown.desktopMenu : null;
+  if (!menu?.items?.length) return false;
   const commands = new Map((shown.commands ?? []).map((c) => [c.id, c]));
-  openCtx(e, 'Desktop', 'view:amberx-desktop', [
-    { id: 'appearance', label: 'Appearance', command: 'amberx.appearance', args: {} },
-    { id: 'desktop-settings', label: 'Desktop settings', command: 'amberx.desktop.settings', args: {} },
-    { separator: true },
-    { id: 'all-settings', label: 'All settings', command: 'amberx.settings.all', args: {} },
-  ], commands);
+  openCtx(e ?? { preventDefault() {}, stopPropagation() {} }, menu.label, menu.address, menu.items, commands, { x, y, back: back ?? menu.address, owner: menu.address });
+  return ctxMenu?.base === menu.address;
+}
+/** A finger held on an empty spot: `{ x, y, id }` while it waits, and when a hold last opened the menu. */
+let deskHold = null;
+let deskHoldTimer = 0;
+let deskHeldAt = 0;
+const dropHold = () => { clearTimeout(deskHoldTimer); deskHold = null; };
+const deskMain = $('amberx-main');
+deskMain.addEventListener('pointerdown', (e) => {
+  dropHold();
+  // a mouse has its right button for this; a finger or a pen holds still instead
+  if (e.pointerType === 'mouse' || !e.isPrimary || !emptySpot(e.target)) return;
+  deskHold = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  deskHoldTimer = setTimeout(() => {
+    const at = deskHold;
+    deskHold = null;
+    if (!at) return;
+    // nothing the hold began is kept: no text picked, and the tap the finger lifts into is not a press
+    window.getSelection?.()?.removeAllRanges();
+    if (openDeskMenu(null, at.x, at.y)) { deskHeldAt = Date.now(); swallowUntil = Date.now() + 800; }
+  }, HOLD_MS);
+});
+deskMain.addEventListener('pointermove', (e) => { if (deskHold && e.pointerId === deskHold.id && Math.hypot(e.clientX - deskHold.x, e.clientY - deskHold.y) > HOLD_SLOP) dropHold(); });
+for (const ev of ['pointerup', 'pointercancel']) deskMain.addEventListener(ev, (e) => { if (deskHold && e.pointerId === deskHold.id) dropHold(); });
+// a hold never starts a drag of what is under the finger
+deskMain.addEventListener('dragstart', (e) => { if (deskHold || Date.now() - deskHeldAt < 1000) e.preventDefault(); });
+// right-click on an empty spot (and the browser's own long-press menu, which is never shown over the desktop)
+deskMain.addEventListener('contextmenu', (e) => {
+  if (!emptySpot(e.target)) return;
+  const touch = Boolean(deskHold) || e.pointerType === 'touch' || e.pointerType === 'pen';
+  dropHold();
+  // the hold already opened it: the browser's menu that comes after is only kept away
+  if (Date.now() - deskHeldAt < 1000) { e.preventDefault(); e.stopPropagation(); return; }
+  if (openDeskMenu(e, e.clientX, e.clientY) && touch) { deskHeldAt = Date.now(); swallowUntil = Date.now() + 800; }
+});
+// the menu key (or Shift+F10) with nothing in particular focused: the menu opens at the top of the desktop
+const keyMenuAt = () => { const r = deskMain.getBoundingClientRect(); const gap = parseFloat(getComputedStyle(deskMain).fontSize) || 0; return { x: r.left + gap, y: r.top + gap }; };
+document.addEventListener('contextmenu', (e) => {
+  if (e.defaultPrevented || ctxMenu) return;
+  const t = e.target;
+  if (t !== document.body && t !== document.documentElement && t?.id !== 'root' && t !== deskMain) return;
+  const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : keyMenuAt();
+  openDeskMenu(e, at.x, at.y, DESK_MENU_BUTTON);
+});
+// a way in for the keyboard and screen readers: the first stop of the page, shown while it has the focus
+const deskMenuButton = $('amberx-deskmenu');
+deskMenuButton?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  if (ctxMenu?.owner === shown?.desktopMenu?.address) { ctxMenu = null; paint(); return; }
+  const r = deskMenuButton.getBoundingClientRect();
+  if (!openDeskMenu(e, r.left, r.bottom, DESK_MENU_BUTTON)) toast('The desktop menu is not ready yet. Try again in a moment.', 'warning');
 });
 // the tap a hold-down lifts into opened the menu; it is not also a press on what is under the finger
 document.addEventListener('click', (e) => { if (Date.now() < swallowUntil) { swallowUntil = 0; e.preventDefault(); e.stopPropagation(); } }, true);
@@ -3347,6 +3441,8 @@ function paintView() {
   if (view.desktopSettings) pageOverlays.push(settingsDialog(view.desktopSettings, commands, drawSettings(null, view.desktopSettings, commands, null, null, { bare: true })));
   if (!pageOverlays.some((n) => n.hasAttribute('data-axf-settings-dialog-of'))) settingsDialogShown = '';
   $('amberx-windows').replaceChildren(...windowNodes, ...(skinBack && !covered ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []), ...pageOverlays, ...(ctxMenu ? [drawCtx()] : []));
+  const deskMenu = $('amberx-deskmenu');
+  if (deskMenu) { deskMenu.hidden = !view.desktopMenu?.items?.length; deskMenu.setAttribute('aria-expanded', String(Boolean(ctxMenu) && ctxMenu.owner === view.desktopMenu?.address)); }
   fit(view, commands);
   syncAddress(view);
   schedulePageRefresh(view);

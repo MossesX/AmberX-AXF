@@ -146,6 +146,20 @@ the desktop" are refused and say where its screens are.
 | "take build studio off the desktop" | `amberx.tile.hide` | Take off the desktop (right-click on the icon, the nav entry or the window) |
 | "open build studio" from the icon | `amberx.open` `{ app: "build-studio" }` | its icon, its dock button |
 
+**The desktop's menu** (Brett, Dec 26 2026: "There's no context menu on the desktop."; desktop-menu@1,
+`desktopMenu()` in `framework/core/desktop-settings.ts`). A right-click on an empty spot of the desktop, a hold there
+(half a second, in a browser and in the AXF Console app), the menu key or Shift+F10, or the hidden *Desktop menu*
+button (the page's first Tab stop, for the keyboard and screen readers) opens the shell's own menu where the pointer or
+finger is, pulled inside the screen. The shell says what is in it (`desktopMenu` in `GET /api/shell`), only what works
+now: **Appearance** (a submenu: the skins, then Light, Dark, Follow the device, the ones in force ticked), **Desktop
+settings**, **All settings**, then **Show a hidden icon** (a submenu, only when an icon is hidden), **Put the desktop
+back as it was** (only when it differs; the first press asks, the second does it), **Fit the windows to the screen**
+(only while a window is on screen). A user's menu is made from their own desktop; nobody's while only looking at it.
+A hold picks no text, starts no drag and shows no browser menu, and the tap the finger lifts into is not a press.
+Escape, Back, or a press beside it closes it. By voice each item is its own command: "appearance", "make the desktop
+dark", "desktop skin harbor", "desktop settings", "all settings", "show rules", "put the desktop back", "fit the
+windows".
+
 ## Apps
 
 An app is a manifest and nothing else (`app.manifest.json`, amberx-app@1):

@@ -6,7 +6,8 @@
  *
  * The order with no apps, with many and while searching; every way in (the place's row, by voice, the commands a
  * right-click on the desktop runs); every section does what it says through the desktop's own commands; a look
- * changes as it is picked; reset; Back; and a second user's choices stay apart from the first's.
+ * changes as it is picked; reset; Back; and a second user's choices stay apart from the first's. The desktop's menu
+ * (desktop-menu@1): only what works now, every item a command the desktop has, by voice its own phrase.
  * Node is reached through computed imports, so this file type-checks inside an app that bakes the framework.
  */
 import { LOOK_ASSET_TYPES, LOOK_DOC, type LookAsset, type LookAssets } from './amberx-look';
@@ -14,8 +15,8 @@ import { createAppSettings } from './amberx-settings';
 import { SHELL_STORE_OWNER, createAmberxShell, type ShellStore } from './amberx-shell';
 import { createSkinPreview } from './amberx-skins';
 import {
-  APPEARANCE_ADDRESS, DESKTOP_SETTINGS_COMMANDS, DESKTOP_SETTINGS_DOC, DESKTOP_SETTINGS_LIST, DESKTOP_SETTINGS_OWNER, appearanceBox, desktopSettingsScreen, matches,
-  type DesktopSettingsScreen,
+  APPEARANCE_ADDRESS, DESKTOP_MENU_FRAME, DESKTOP_RESET_CONFIRM, DESKTOP_SETTINGS_COMMANDS, DESKTOP_SETTINGS_DOC, DESKTOP_SETTINGS_LIST, DESKTOP_SETTINGS_OWNER, appearanceBox, desktopChanged, desktopMenu, desktopSettingsScreen, matches,
+  type DesktopMenuItem, type DesktopSettingsScreen,
 } from './desktop-settings';
 import { createSettingsPages, type SettingsOwner } from './settings-page';
 
@@ -60,6 +61,30 @@ check('the box: Default first, three sides, nothing else', (() => { const b = ap
 check('the default skin pinned to a side still reads as Default', appearanceBox({ list: [{ id: 'harbor', name: 'Harbor', caption: '' }], inForce: { id: 'amberx-starter', name: 'Starter', picked: true, mode: 'dark' } }).skin.value === 'default');
 check('no skins here: the box says so and is locked', !!appearanceBox(null).locked && !!appearanceBox(null).skin.locked);
 check('search words: every word must be there', matches({ label: 'Desktop settings', hint: 'icons dock' }, 'desktop dock') && !matches({ label: 'Desktop settings' }, 'notes') && matches({ label: 'x' }, ''));
+
+
+/* ------------------------------------------------------------------ pure: the desktop's menu */
+
+const look1 = appearanceBox({ list: [{ id: 'harbor', name: 'Harbor', caption: 'Blue' }], inForce: { id: 'harbor', name: 'Harbor', picked: true, mode: 'dark' } });
+const tile = (id: string, label: string, shown = true, byDefault = true) => ({ id, label, shown, byDefault });
+const ids = (items: DesktopMenuItem[]) => items.map((i) => i.id);
+const flat = (items: DesktopMenuItem[]): DesktopMenuItem[] => items.flatMap((i) => [i, ...flat(i.items ?? [])]);
+let dm = desktopMenu({ appearance: look1, tiles: [tile('a', 'Alpha'), tile('b', 'Books')], windows: 0 });
+check('the menu: Appearance, Desktop settings, All settings, and nothing that does not work now', dm.$axf === DESKTOP_MENU_FRAME && same(ids(dm.items), ['appearance', 'desktop-settings', 'all-settings']), JSON.stringify(ids(dm.items)));
+const look1Sub = dm.items[0]!.items!;
+check('Appearance\'s submenu picks the skin and the side right there, the ones in force ticked', same(look1Sub.filter((i) => !i.separator).map((i) => [i.id, i.on]), [['skin-default', false], ['skin-harbor', true], ['side-light', false], ['side-dark', true], ['side-system', false]]) && look1Sub.some((i) => i.separator), JSON.stringify(look1Sub));
+check('each choice runs the Appearance box\'s own command', look1Sub.filter((i) => !i.separator).every((i) => (i.id.startsWith('skin-') ? i.command === 'amberx.appearance.skin' : i.command === 'amberx.appearance.side')));
+check('the label of a skin is its name, and a side says it in plain words', look1Sub.find((i) => i.id === 'skin-harbor')!.label === 'Harbor' && look1Sub.find((i) => i.id === 'side-system')!.label === 'Follow the device');
+dm = desktopMenu({ appearance: look1, tiles: [tile('a', 'Alpha'), tile('b', 'Books', false), tile('c', 'Cards', false)], windows: 2 });
+check('a hidden icon, a changed desktop and open windows: Show a hidden icon, Put the desktop back, Fit the windows, after a line', same(ids(dm.items), ['appearance', 'desktop-settings', 'all-settings', 'sep-more', 'show-hidden', 'reset', 'fit']), JSON.stringify(ids(dm.items)));
+check('Show a hidden icon is a submenu of just the hidden ones', same(dm.items.find((i) => i.id === 'show-hidden')!.items!.map((i) => [i.label, i.command, i.args?.app]), [['Books', 'amberx.tile.show', 'b'], ['Cards', 'amberx.tile.show', 'c']]));
+check('Put the desktop back as it was asks first', dm.items.find((i) => i.id === 'reset')!.confirm === DESKTOP_RESET_CONFIRM && dm.items.find((i) => i.id === 'reset')!.command === 'amberx.tiles.reset');
+check('every id is unique across the submenus', new Set(flat(dm.items).map((i) => i.id)).size === flat(dm.items).length);
+check('every item that is not a submenu or a line is a command', flat(dm.items).every((i) => i.separator || i.items || (typeof i.command === 'string' && i.command.startsWith('amberx.'))));
+check('icons out of A to Z order: the desktop differs, and Put it back is offered', desktopChanged([tile('b', 'Books'), tile('a', 'Alpha')]) && ids(desktopMenu({ appearance: look1, tiles: [tile('b', 'Books'), tile('a', 'Alpha')], windows: 0 }).items).includes('reset'));
+check('a plugin icon that is off by default is not a change, but it is offered under Show a hidden icon', !desktopChanged([tile('a', 'Alpha'), tile('p', 'Plug', false, false)]) && same(ids(desktopMenu({ appearance: look1, tiles: [tile('a', 'Alpha'), tile('p', 'Plug', false, false)], windows: 0 }).items), ['appearance', 'desktop-settings', 'all-settings', 'sep-more', 'show-hidden']));
+check('no skins here: no Appearance submenu to pick from', !ids(desktopMenu({ appearance: appearanceBox(null), tiles: [], windows: 0 }).items).includes('appearance'));
+check('no apps, no windows: only the settings', same(ids(desktopMenu({ appearance: look1, tiles: [], windows: 0 }).items), ['appearance', 'desktop-settings', 'all-settings']));
 
 /* ------------------------------------------------------------------ one desktop of one person */
 
@@ -196,6 +221,45 @@ r = await run('amberx.appearance.side', { side: 'system' });
 look = (await A.pages.place()).screen!.appearance!;
 check('Follow the device with Default takes the pick away altogether', r.ok && look.side.value === 'system' && look.skin.value === 'default' && !(A.data.get(`${SHELL_STORE_OWNER}|${LOOK_DOC}`) as any)?.skin);
 
+/* ------------------------------------------------------------------ the desktop's menu, live */
+
+{
+  await A.shell.run('amberx.tiles.reset');
+  let m = await A.pages.desktopMenu();
+  check('live: nothing hidden, nothing changed, no window: just the settings', same(ids(m.items), ['appearance', 'desktop-settings', 'all-settings']), JSON.stringify(ids(m.items)));
+  await A.shell.run('amberx.tile.hide', { app: 'mail' });
+  await A.shell.run('amberx.open', { app: 'notes' });
+  m = await A.pages.desktopMenu();
+  check('live: a hidden icon and an open window bring their items', same(ids(m.items), ['appearance', 'desktop-settings', 'all-settings', 'sep-more', 'show-hidden', 'reset', 'fit']), JSON.stringify(ids(m.items)));
+  const known = new Map(A.shell.commands().map((c) => [c.id, c]));
+  check('live: every item is a command this desktop has, with an address and words to say it by voice', flat(m.items).every((i) => i.separator || i.items || (known.has(i.command!) && !!known.get(i.command!)!.address && known.get(i.command!)!.phrases.length > 0)), flat(m.items).filter((i) => i.command && !known.has(i.command)).map((i) => i.command).join(','));
+  const pick = (id: string) => flat(m.items).find((i) => i.id === id)!;
+  let rr = await A.shell.run(pick('side-dark').command!, pick('side-dark').args);
+  m = await A.pages.desktopMenu();
+  check('live: Dark from the menu wears the dark side, and the menu ticks it', rr.ok && pick('side-dark').on === true && pick('side-system').on === false, JSON.stringify(rr).slice(0, 200));
+  rr = await A.shell.run(pick('skin-harbor').command!, pick('skin-harbor').args);
+  m = await A.pages.desktopMenu();
+  check('live: a skin from the menu is worn, its side kept', rr.ok && pick('skin-harbor').on === true && pick('side-dark').on === true);
+  rr = await A.shell.run(pick('show-mail').command!, pick('show-mail').args);
+  m = await A.pages.desktopMenu();
+  check('live: showing the hidden icon takes Show a hidden icon away', rr.ok && !ids(m.items).includes('show-hidden') && (await A.shell.desktop()).tiles.some((t) => t.id === 'mail'));
+  rr = await A.shell.run(pick('fit').command!, pick('fit').args);
+  check('live: Fit the windows runs', rr.ok, JSON.stringify(rr).slice(0, 200));
+  await A.shell.run('amberx.tile.first', { app: 'zebra' });
+  m = await A.pages.desktopMenu();
+  check('live: icons moved out of A to Z order bring Put the desktop back', ids(m.items).includes('reset'));
+  rr = await A.shell.run(pick('reset').command!, { ...pick('reset').args, confirm: true });
+  m = await A.pages.desktopMenu();
+  check('live: Put the desktop back as it was, then it is no longer offered', rr.ok && !ids(m.items).includes('reset'));
+  rr = await A.shell.voice('fit the windows');
+  check('live: by voice each item is the command it already has ("fit the windows")', rr.ok && (rr as any).command === 'amberx.windows.fit', JSON.stringify(rr).slice(0, 200));
+  await A.shell.run('amberx.window.minimize', { app: 'notes' });
+  check('live: with every window put away, Fit the windows is not offered', !ids((await A.pages.desktopMenu()).items).includes('fit'));
+  await A.shell.run('amberx.window.close', { app: 'notes' });
+  await A.shell.run('amberx.appearance.skin', { skin: 'default' });
+  await A.shell.run('amberx.appearance.side', { side: 'system' });
+}
+
 /* ------------------------------------------------------------------ a second person keeps their own */
 
 const B = desktopOf();
@@ -210,6 +274,8 @@ check('a second user sees their own desktop: the first one\'s hidden icon and sk
 await B.shell.run('amberx.appearance.side', { side: 'dark' });
 check('and what they pick stays theirs', (await B.pages.place()).screen!.appearance!.side.value === 'dark' && (await A.pages.place()).screen!.appearance!.side.value === 'system' && (A.data.get(`${SHELL_STORE_OWNER}|${LOOK_DOC}`) as any)?.skin?.id === 'harbor');
 
+const bm = await B.pages.desktopMenu();
+check('a second user\'s menu is their own: the first one\'s hidden icon is not in it', !flat(bm.items).some((i) => i.id === 'show-notes') && flat(bm.items).find((i) => i.id === 'side-dark')?.on === true);
 console.log(`desktop-settings: ${passed} passed, ${failed} failed`);
 if (failed) (globalThis as any).process.exit(1);
 }

@@ -202,6 +202,8 @@ export interface HostOptions {
     place?: (at?: { covered?: boolean }) => Promise<unknown>;
     /** the desktop's own settings page while it is open (desktop-settings@1), drawn in a dialog */
     desktop?: () => Promise<unknown>;
+    /** the desktop's right-click menu (desktop-menu@1): only what works on an empty spot of it */
+    desktopMenu?: () => Promise<unknown>;
   };
   /** edit mode (amberx-edit@1): each open app's screen as edited, and what can be tapped and changed on it */
   edit?: AppEdit;
@@ -629,6 +631,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         // (the skin preview is drawn on the desktop too: while it shows, the place is closed)
         ...(w.settings.place ? { settingsPlace: await w.settings.place({ covered: Boolean((view as { skins?: { screen?: unknown } }).skins?.screen) }) } : {}),
         ...(w.settings.desktop ? { desktopSettings: await w.settings.desktop() } : {}),
+        // what a right-click, a hold or the menu key on an empty spot of the desktop offers (nothing while only looking)
+        ...(w.settings.desktopMenu && !guard?.viewer ? { desktopMenu: await w.settings.desktopMenu() } : {}),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
         ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),

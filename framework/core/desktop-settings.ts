@@ -28,6 +28,12 @@
  * part of the store, which is the signed-in person's own: the arrangement, the pins and the skin are already there,
  * and the level the page is at is one more row (`DESKTOP_SETTINGS_DOC`). A user sees and changes their own desktop.
  *
+ * The desktop's menu (Brett, Dec 26 2026: "There's no context menu on the desktop."): a right-click, a hold, the menu
+ * key on an empty spot of the desktop opens `desktopMenu()`: Appearance (the skin, and light, dark or follow the
+ * device, picked in its submenu), Desktop settings, All settings, Show a hidden icon (only when one is hidden), Put the
+ * desktop back as it was (only when it differs, asked first), Fit the windows to the screen (only while a window is
+ * on screen). Each item is a command the desktop already has, so by voice it is that command's own phrase.
+ *
  * The page is the mapped asset of the default settings interface (`settings-page:amberx.app-settings`); its sections
  * are parts of it. Pure: no DOM, no React, no file system. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
@@ -166,6 +172,65 @@ export function appearanceBox(skins: { list: Array<{ id: string; name: string; c
   };
 }
 
+/* ================================================================== the desktop's menu (desktop-menu@1) */
+
+export const DESKTOP_MENU_FRAME = 'desktop-menu@1';
+/** An item of the desktop's menu: a command with its args, a radio (`on`), one that asks first (`confirm`), a submenu, or a line. */
+export interface DesktopMenuItem {
+  id: string; label: string; hint?: string;
+  command?: string; args?: Record<string, unknown>;
+  /** set on a choice: whether it is the one in force (a tick, never a colour alone) */
+  on?: boolean;
+  /** what the first press says before a second one sends it */
+  confirm?: string;
+  items?: DesktopMenuItem[];
+  separator?: true;
+}
+export interface DesktopMenu { $axf: typeof DESKTOP_MENU_FRAME; label: string; address: string; items: DesktopMenuItem[] }
+/** What the menu is made from: the Appearance box, the icons (shown or hidden) and how many windows are on screen. */
+export interface DesktopMenuState { appearance: PlaceAppearance; tiles: ReadonlyArray<Pick<DeskTile, 'id' | 'label' | 'shown' | 'byDefault'>>; windows: number }
+
+/** Whether the desktop differs from as it was: an icon hidden or shown against its default, or the icons out of A to Z order. Pure. */
+export function desktopChanged(tiles: ReadonlyArray<Pick<DeskTile, 'id' | 'label' | 'shown' | 'byDefault'>>): boolean {
+  const visible = tiles.filter((t) => t.shown);
+  const az = [...visible].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+  return tiles.some((t) => t.shown !== t.byDefault) || visible.some((t, i) => t.id !== az[i]!.id);
+}
+
+/** The confirm Put the desktop back as it was asks, on the page and in the menu alike. */
+export const DESKTOP_RESET_CONFIRM = 'Put the desktop back as it was? Every hidden icon shows again and the icons go back to A to Z order.';
+
+/**
+ * The desktop's menu: only what works now, each item a command the desktop has. Pure: the same state gives the same
+ * menu. Ids are unique across the submenus (an item's address is `<desktop>/menu:<id>`).
+ */
+export function desktopMenu(s: DesktopMenuState): DesktopMenu {
+  const items: DesktopMenuItem[] = [];
+  const look = s.appearance;
+  if (!look.locked) {
+    const choice = (o: SettingsOption, prefix: string): DesktopMenuItem => ({ id: `${prefix}-${dashed(o.id)}`, label: o.label, ...(o.hint ? { hint: o.hint } : {}), command: o.command!, args: { ...(o.args ?? {}) }, on: Boolean(o.on) });
+    items.push({
+      id: 'appearance', label: 'Appearance', hint: look.hint,
+      items: [...(look.skin.options ?? []).map((o) => choice(o, 'skin')), { id: 'appearance-sep', label: '', separator: true }, ...(look.side.options ?? []).map((o) => choice(o, 'side'))],
+    });
+  }
+  items.push(
+    { id: 'desktop-settings', label: 'Desktop settings', hint: 'Which icons show, their order, the dock and how windows open', command: command(C.open), args: {} },
+    { id: 'all-settings', label: 'All settings', hint: 'Every settings page: the desktop, every app and plugin', command: 'amberx.settings.all', args: {} },
+  );
+  const more: DesktopMenuItem[] = [];
+  const hidden = s.tiles.filter((t) => !t.shown);
+  if (hidden.length) {
+    more.push({ id: 'show-hidden', label: 'Show a hidden icon', hint: 'Put an icon back on the desktop', items: hidden.map((t) => ({ id: `show-${dashed(t.id)}`, label: t.label, hint: `Show ${t.label} on the desktop`, command: 'amberx.tile.show', args: { app: t.id } })) });
+  }
+  if (s.tiles.length && desktopChanged(s.tiles)) {
+    more.push({ id: 'reset', label: spec('reset').label, hint: spec('reset').hint, command: 'amberx.tiles.reset', args: {}, confirm: DESKTOP_RESET_CONFIRM });
+  }
+  if (s.windows > 0) more.push({ id: 'fit', label: 'Fit the windows to the screen', hint: 'Every open window is moved and sized to fit on this screen', command: 'amberx.windows.fit', args: {} });
+  if (more.length) items.push({ id: 'sep-more', label: '', separator: true }, ...more);
+  return { $axf: DESKTOP_MENU_FRAME, label: 'Desktop', address: DESKTOP_ADDRESS, items };
+}
+
 /** The desktop's settings page from what the desktop has now. Pure: the same state always gives the same page. */
 export function desktopSettingsScreen(state: DeskState, levels: ReadonlyArray<{ id: SettingsLevel; label: string; hint: string }>): DesktopSettingsScreen {
   const rank = (l: SettingsLevel) => levels.findIndex((x) => x.id === l);
@@ -204,12 +269,12 @@ export function desktopSettingsScreen(state: DeskState, levels: ReadonlyArray<{ 
     } as unknown as SettingsItem);
   }
   const reset = spec('reset');
-  const anyChanged = state.tiles.some((t) => t.shown !== t.byDefault) || (visible.length > 1 && visible.some((t, i) => t.id !== [...visible].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id))[i]!.id));
+  const anyChanged = desktopChanged(state.tiles);
   if (state.tiles.length) {
     desk.push({
       ...base('reset', reset, 'desktop'), kind: 'action', label: reset.label, value: '', changed: false, default: '',
       hint: anyChanged ? reset.hint : 'The desktop is as it was: every icon shows, in A to Z order.',
-      action: { id: 'reset', label: reset.label, hint: reset.hint, command: 'amberx.tiles.reset', args: {}, address: desktopSettingsButton('reset'), confirm: 'Put the desktop back as it was? Every hidden icon shows again and the icons go back to A to Z order.' },
+      action: { id: 'reset', label: reset.label, hint: reset.hint, command: 'amberx.tiles.reset', args: {}, address: desktopSettingsButton('reset'), confirm: DESKTOP_RESET_CONFIRM },
     } as unknown as SettingsItem);
   }
   const bar = spec('levelBar');
@@ -274,6 +339,8 @@ export interface DesktopSettings {
   find(): { text: string; changedOnly: boolean };
   /** the Appearance box at the top of the place */
   appearance(): Promise<PlaceAppearance>;
+  /** the desktop's right-click menu as it is now (desktop-menu@1) */
+  menu(): Promise<DesktopMenu>;
   /** close it (the person signed out, or the desktop went away) */
   reset(): void;
   dispose(): void;
@@ -455,6 +522,11 @@ export function createDesktopSettings(o: {
     screen,
     find: () => ({ ...finding }),
     appearance,
+    menu: async () => {
+      const st = await state();
+      const ws = await shell.workspace();
+      return desktopMenu({ appearance: await appearance(), tiles: st.tiles, windows: ws.windows.filter((w) => !w.minimized).length });
+    },
     reset: () => { open = false; finding = { text: '', changedOnly: false }; },
     dispose: () => { for (const off of offs) off(); },
   });
