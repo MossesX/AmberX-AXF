@@ -59,6 +59,7 @@ does not name.
 | `nav` | no | its navigation entry (rule `nav`) |
 | `audience` | no | who a plugin that stands on its own is for: `owner` or `everyone` (amberx-access@1). A plugin of an app is for whoever its app is for and does not say it. A plugin on its own that does not say is the owner's, and the access check fails until it says |
 | `desktop` | no | a plugin of an app with a screen of its own (a `screen` command): `true` puts its icon on the desktop until it is taken off. None = off until it is put on (Show on desktop) |
+| `single` | no | `true` = it runs in one window only: the dock never offers it New window, even with "Same window more than once" on. None = it may be open in more than one window, each keeping its own place (which page, scroll, what is typed) and sharing its data and settings |
 | `commands` | no | its actions (rule `commands`) |
 | `settings` | no | its settings (rule `settings`) |
 | `noSettings` | no | one plain sentence saying why it has no settings of its own; a plugin has `settings` or this |

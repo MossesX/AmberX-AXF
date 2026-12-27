@@ -15,7 +15,10 @@
  *                       desktop can really do, through the desktop's own commands (amberx-desktop@1):
  *                         Desktop   which icons show (`amberx.tile.show` / `hide`), their order (`tile.first` /
  *                                   `tile.last`), the whole desktop back as it was (`tiles.reset`)
- *                         Dock      what is pinned (`amberx.pin` / `unpin`)
+ *                         Dock      Dock settings (desktop-dock@1, `desktop-dock.ts`): icon size, the desktop's
+ *                                   buttons and their end, the order of everything on it, spacing, always there or
+ *                                   hides by itself, animations, the same window more than once; what is pinned
+ *                                   (`amberx.pin` / `unpin`); the dock back as it was
  *                         Windows   how a window opens, where the desktop has a choice: a plugin on its own opens
  *                                   in its own window, a tab or a dialog (`amberx.settings.opens`)
  *                       Appearance is not repeated there: it is at the top of the place.
@@ -42,6 +45,7 @@ import { APP_SETTINGS_ASSET, APP_SETTINGS_FRAME, settingsPart, type SettingsActi
 import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import type { SettingsLevel } from './engines/settingsui';
 import { OPENS_IN, type OpensIn } from './settings-list';
+import { createDockPrefs, dockResetItem, dockSettings, type DockState, type DockView } from './desktop-dock';
 
 export const DESKTOP_SETTINGS_FRAME = 'desktop-settings@1';
 /** The desktop's id where a settings page is named by its owner (the shell's own screen). */
@@ -95,7 +99,7 @@ export const DESKTOP_SETTINGS_LIST: readonly DesktopListed[] = Object.freeze([
 export interface DeskTile { id: string; label: string; shown: boolean; /** on by itself (an app's; a plugin's whose manifest says so) */ byDefault: boolean; pinned: boolean }
 /** A plugin on its own that may pick how its window opens. */
 export interface DeskOpens { id: string; label: string; now: OpensIn; choices: OpensIn[]; byDefault: OpensIn }
-export interface DeskState { tiles: DeskTile[]; opens: DeskOpens[]; level: SettingsLevel; levelBar: boolean }
+export interface DeskState { tiles: DeskTile[]; opens: DeskOpens[]; level: SettingsLevel; levelBar: boolean; /** the dock's settings (none = the section holds only the pins, as before) */ dock?: DockState }
 
 /** The skins the box offers and the one in force (amberx-skin-preview@1's `skins()` and `view().inForce`). */
 export interface DeskSkins {
@@ -181,6 +185,8 @@ export interface DesktopMenuItem {
   command?: string; args?: Record<string, unknown>;
   /** set on a choice: whether it is the one in force (a tick, never a colour alone) */
   on?: boolean;
+  /** with `on`: it is a switch of its own (on or off), not one of a set of choices */
+  toggle?: true;
   /** what the first press says before a second one sends it */
   confirm?: string;
   items?: DesktopMenuItem[];
@@ -295,9 +301,12 @@ export function desktopSettingsScreen(state: DeskState, levels: ReadonlyArray<{ 
       ...(t.pinned ? { reset: { ...flipTo(false), id: `reset-pin-${dashed(t.id)}`, label: 'Reset', hint: `Unpin ${t.label}`, address: desktopSettingsButton(`reset-pin-${dashed(t.id)}`) } } : {}),
     } as unknown as SettingsItem;
   });
+  // Dock settings first (how it looks and behaves), then what is pinned, then all of it back as it was
+  const dockAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key: string, level: SettingsLevel) => ({ key: `desktop.${key}`, level, shown: shown(level), address: desktopSettingAddress(key), part: settingsPart('desktop-dock', key), owner: DESKTOP_SETTINGS_OWNER, setting: key }) };
+  const dockAll = state.dock ? [...dockSettings(state.dock, dockAt), ...dock, dockResetItem(state.dock.prefs, dockAt)] : dock;
   sections.push({
-    id: `desktop-${DESKTOP_SETTINGS_SECTIONS.dock.id}`, label: DESKTOP_SETTINGS_SECTIONS.dock.label, part: settingsPart('desktop-dock'), settings: dock,
-    ...(dock.length ? {} : { note: 'No app is installed yet, so there is nothing to pin.' }),
+    id: `desktop-${DESKTOP_SETTINGS_SECTIONS.dock.id}`, label: DESKTOP_SETTINGS_SECTIONS.dock.label, part: settingsPart('desktop-dock'), settings: dockAll,
+    ...(dockAll.length ? {} : { note: 'No app is installed yet, so there is nothing to pin.' }),
   });
 
   /* Windows: how a window opens, where the desktop has a choice */
@@ -341,6 +350,8 @@ export interface DesktopSettings {
   appearance(): Promise<PlaceAppearance>;
   /** the desktop's right-click menu as it is now (desktop-menu@1) */
   menu(): Promise<DesktopMenu>;
+  /** the dock: its settings as kept, its own menu and each app's menu on it (desktop-dock@1) */
+  dock(): Promise<DockView>;
   /** close it (the person signed out, or the desktop went away) */
   reset(): void;
   dispose(): void;
@@ -356,6 +367,13 @@ export function createDesktopSettings(o: {
   openPlace: () => Promise<unknown>;
   store?: ShellStoreSource;
 }): DesktopSettings {
+  // the dock's settings are the Dock section of this page: Dock settings opens it (commands `amberx.dock.*`)
+  const dockPrefs = createDockPrefs({
+    shell: o.shell, ...(o.store ? { store: o.store } : {}),
+    openSettings: async () => { const r = await o.shell.run(command(DESKTOP_SETTINGS_COMMANDS.open), {}); if (!r.ok) throw new ShellError(r.code, r.message); return r; },
+    // the desktop's buttons this host draws: Edit and Skins are there only where it has edit mode and skins
+    has: () => { const ids = new Set(o.shell.commands().map((c) => c.id)); return { edit: ids.has('amberx.edit.on'), skins: Boolean(o.skins?.()?.skins().length) && ids.has(SKIN_RUNS.use) }; },
+  });
   const { shell } = o;
   const { SETTINGS_LEVELS, SETTINGS_LEVEL_LABEL, SETTINGS_LEVEL_HINT, settingsLevelOf } = shell.engines.get('settingsui');
   const { cleanPhrase } = shell.engines.get('console-control-voice');
@@ -392,7 +410,7 @@ export function createDesktopSettings(o: {
       ...desk.tiles.map((t) => ({ id: t.id, label: t.label, shown: true, byDefault: byDefault(t.id), pinned: pinned.has(t.id) })),
       ...desk.hidden.map((t) => ({ id: t.id, label: t.label, shown: false, byDefault: byDefault(t.id), pinned: pinned.has(t.id) })),
     ];
-    return { tiles, opens: await o.opens(), ...(await saved()) };
+    return { tiles, opens: await o.opens(), ...(await saved()), dock: await dockPrefs.state() };
   };
   const screen = async () => (open ? desktopSettingsScreen(await state(), levels) : null);
   const answer = async (more: Record<string, unknown> = {}) => ({ ...more, open, desktopSettings: await screen() });
@@ -527,7 +545,8 @@ export function createDesktopSettings(o: {
       const ws = await shell.workspace();
       return desktopMenu({ appearance: await appearance(), tiles: st.tiles, windows: ws.windows.filter((w) => !w.minimized).length });
     },
+    dock: () => dockPrefs.view(),
     reset: () => { open = false; finding = { text: '', changedOnly: false }; },
-    dispose: () => { for (const off of offs) off(); },
+    dispose: () => { for (const off of offs) off(); dockPrefs.dispose(); },
   });
 }

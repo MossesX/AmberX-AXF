@@ -38,6 +38,7 @@ import {
   APP_SETTINGS_OPENED, appSettingsOwner, settingAddress, settingsButtonAddress, settingsPart,
   type AppSettings, type AppSettingsScreen, type SettingsAction, type SettingsItem, type SettingsOption, type SettingsSection,
 } from './amberx-settings';
+import type { DockView } from './desktop-dock';
 import { DESKTOP_SETTINGS_COMMANDS, DESKTOP_SETTINGS_OWNER, createDesktopSettings, matches, type DeskSkins, type DesktopMenu, type DesktopSettingsScreen, type PlaceAppearance } from './desktop-settings';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import type { SettingsLevel } from './engines/settingsui';
@@ -176,6 +177,8 @@ export interface SettingsPages extends AppSettings {
   desktop(): Promise<DesktopSettingsScreen | null>;
   /** the desktop's right-click menu as it is now (desktop-menu@1): only what works on an empty spot of the desktop */
   desktopMenu(): Promise<DesktopMenu>;
+  /** the dock's settings, its own menu and each app's menu on it (desktop-dock@1) */
+  dock(): Promise<DockView>;
   /** a listed setting's value, for the host's own code (an app's key comes back as it is: never hand it to a screen; a plugin reads its own key through `ctx.settings`) */
   value(ownerId: string, key: string): Promise<SettingValue>;
   /** where an owner's window opens */
@@ -974,6 +977,7 @@ export function createSettingsPages(o: {
       return pageView(page as unknown as SettingsPageScreen, f, DESKTOP_SETTINGS_OWNER, { find: DESKTOP_SETTINGS_COMMANDS.find, changed: DESKTOP_SETTINGS_COMMANDS.changed }) as unknown as DesktopSettingsScreen;
     },
     desktopMenu: () => desk.menu(),
+    dock: () => desk.dock(),
     value: async (ownerId: string, key: string) => {
       const ow = ownerOf(ownerId);
       if (!ow) throw new ShellError('not_available', `nothing called "${ownerId}" is installed`);

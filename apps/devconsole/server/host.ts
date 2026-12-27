@@ -204,6 +204,8 @@ export interface HostOptions {
     desktop?: () => Promise<unknown>;
     /** the desktop's right-click menu (desktop-menu@1): only what works on an empty spot of it */
     desktopMenu?: () => Promise<unknown>;
+    /** the dock (desktop-dock@1): how it looks and behaves, its own menu and each app's menu on it */
+    dock?: () => Promise<{ $axf: string; prefs: unknown; menu?: unknown; items?: unknown }>;
   };
   /** edit mode (amberx-edit@1): each open app's screen as edited, and what can be tapped and changed on it */
   edit?: AppEdit;
@@ -397,16 +399,18 @@ export async function appScreens(shell: AmberxShell, windows: ReadonlyArray<{ ap
   const have = new Set(shell.commands().map((c) => c.id));
   for (const w of windows) {
     if (w.minimized) continue;
+    // each window is its own (`key`: the app's id for its first, `<app>--<n>` for another one): its own page
+    const key = (w as { key?: string }).key ?? w.app;
     const own = `${w.app}.${APP_SCREEN_COMMAND}`;
-    const plugin = have.has(own) ? null : apps?.page(w.app) ?? null;
+    const plugin = have.has(own) ? null : apps?.page(key) ?? null;
     const id = have.has(own) ? own : plugin?.screen ? `${plugin.plugin}.${APP_SCREEN_COMMAND}` : '';
     if (!id) continue;
-    const r = await shell.run(id, { width: Math.round(Number(w.width) || 0), height: Math.round(Number(w.height) || 0) });
+    const r = await shell.run(id, { width: Math.round(Number(w.width) || 0), height: Math.round(Number(w.height) || 0), ...(key !== w.app ? { window: key } : {}) });
     // why it failed goes with it (`code`: not_allowed, not_available, failed…), so the page can say what to do next
-    if (!r.ok) { out[w.app] = { ok: false, failed: true, code: r.code || 'failed', message: r.message || 'This screen could not be drawn.', ...(plugin ? { plugin: plugin.plugin, label: plugin.label } : {}) }; continue; }
+    if (!r.ok) { out[key] = { ok: false, failed: true, code: r.code || 'failed', message: r.message || 'This screen could not be drawn.', ...(plugin ? { plugin: plugin.plugin, label: plugin.label } : {}) }; continue; }
     // a page is checked before it is handed on: the port draws it as it is, so it never has to guess
     const problems = r.kind === PAGE_KIND ? pageProblems(r) : [];
-    out[w.app] = problems.length
+    out[key] = problems.length
       ? { ok: false, failed: true, code: 'invalid', message: `${plugin?.label ?? w.app} answered a page that is not a page@1 document: ${problems.slice(0, 3).join('; ')}`, ...(plugin ? { plugin: plugin.plugin, label: plugin.label } : {}) }
       : plugin ? { ...r, plugin: plugin.plugin } : r;
   }
@@ -609,13 +613,13 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         // an app's nav and app menu are drawn as they were edited: the asset changes saved on axHub, applied here
         const edit = await w.edit.views((view.workspace as { windows: Array<{ app: string; pinned?: boolean; maximized?: boolean }> }).windows);
         const views = { ...((view.appViews ?? {}) as Record<string, { nav: unknown; menu: unknown; page?: { plugin: string } }>) };
-        for (const [app, e] of Object.entries(edit.apps)) {
-          if (!views[app]) continue;
-          views[app] = { ...views[app], nav: e.nav ?? views[app].nav, menu: e.menu ?? views[app].menu };
+        // (every window of the app: its second window is drawn as edited too)
+        for (const [app, e] of Object.entries(edit.apps)) for (const k of Object.keys(views).filter((x) => x === app || x.startsWith(`${app}--`))) {
+          views[k] = { ...views[k]!, nav: e.nav ?? views[k]!.nav, menu: e.menu ?? views[k]!.menu };
           // an edited nav still says which entry's page is showing
-          const now = views[app].page?.plugin;
-          const nav = views[app].nav as { sections?: Array<{ items?: Array<{ plugin?: string; current?: boolean }> }> } | null;
-          if (now && nav?.sections) views[app].nav = { ...nav, sections: nav.sections.map((sec) => ({ ...sec, items: (sec.items ?? []).map((it) => (it.plugin === now ? { ...it, current: true } : it)) })) };
+          const now = views[k]!.page?.plugin;
+          const nav = views[k]!.nav as { sections?: Array<{ items?: Array<{ plugin?: string; current?: boolean }> }> } | null;
+          if (now && nav?.sections) views[k] = { ...views[k]!, nav: { ...nav, sections: nav.sections.map((sec) => ({ ...sec, items: (sec.items ?? []).map((it) => (it.plugin === now ? { ...it, current: true } : it)) })) } };
         }
         Object.assign(view, { edit, ...(view.appViews ? { appViews: views } : {}) });
       }
@@ -633,6 +637,9 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         ...(w.settings.desktop ? { desktopSettings: await w.settings.desktop() } : {}),
         // what a right-click, a hold or the menu key on an empty spot of the desktop offers (nothing while only looking)
         ...(w.settings.desktopMenu && !guard?.viewer ? { desktopMenu: await w.settings.desktopMenu() } : {}),
+        // how the dock looks and behaves (each user's own), and what a hold on it or on one of its icons offers
+        // (while only looking: how it looks, and no menu)
+        ...(w.settings.dock ? { dock: await (async () => { const d = await w.settings.dock!(); return guard?.viewer ? { $axf: d.$axf, prefs: d.prefs } : d; })() } : {}),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
         ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),

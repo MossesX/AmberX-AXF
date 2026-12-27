@@ -105,7 +105,7 @@ const store = (owner: string): ShellStore => { asked.push(owner); return ownerSt
 const shell = createAmberxShell({ store });
 check('the shell hands out the one engine host', shell.engines === ENGINE_HOST);
 check('the only screen of the shell is the desktop', same(shell.screens(), [DESKTOP_SCREEN]));
-check('it starts on the desktop', same(shell.state(), { screen: DESKTOP_SCREEN, app: null }));
+check('it starts on the desktop', same(shell.state(), { screen: DESKTOP_SCREEN, app: null, window: null }));
 check('every desktop action is a registered command', same(shell.commands(SHELL_ID).map((c) => c.id), DESKTOP_COMMANDS.map((c) => c.id).sort()));
 check('every command has an address and words to say', shell.commands().every((c) => c.address && c.phrases.length > 0));
 const { parseAddress } = ENGINE_HOST.get('console-control');
@@ -176,7 +176,7 @@ for (const c of DESKTOP_COMMANDS) {
   check(`voice: "${said}" reaches ${c.id}`, shell.match(said)?.command === c.id, JSON.stringify(shell.match(said)));
 }
 const opened = await shell.voice('open notes');
-check('voice: opening an app', opened.ok === true && same(shell.state(), { screen: 'app', app: 'notes' }) && heard.includes('opened:notes'));
+check('voice: opening an app', opened.ok === true && same(shell.state(), { screen: 'app', app: 'notes', window: 'notes' }) && heard.includes('opened:notes'));
 check('voice: an app that is not installed is not available', ((await shell.voice('open calculator')) as any).code === 'not_available');
 check('voice: back to the desktop', (await shell.voice('go home')).ok === true && shell.state().app === null);
 const added = await shell.voice('add a note buy milk');
@@ -213,7 +213,7 @@ const before = notesHeard.length;
 await shell.run('files.touch');
 check('none of its listeners are left', notesHeard.length === before);
 check('its tile left the saved arrangement', !JSON.stringify(await ownerStore(data, SHELL_STORE_OWNER).value(DESKTOP_DOC)).includes('notes'));
-check('the shell went back to the desktop', same(shell.state(), { screen: DESKTOP_SCREEN, app: null }));
+check('the shell went back to the desktop', same(shell.state(), { screen: DESKTOP_SCREEN, app: null, window: null }));
 check('everyone was told', same(heard.filter((h) => h.startsWith('uninstalled')), ['uninstalled:notes-tags', 'uninstalled:notes']));
 check('uninstalling what is not there is not available', ((await shell.uninstall('notes')) as any).code === 'not_available');
 check('the other app is untouched', (await shell.run('files.touch')).ok === true && same((await shell.desktop()).tiles.map((t) => t.id), ['files']));
@@ -239,7 +239,7 @@ check('nothing open and nothing pinned: no window, an empty dock', space.$axf ==
 await ws.voice('open mail');
 await ws.voice('open notes');
 space = await ws.workspace();
-check('each app opens in its own window, the last one on top', same(space.windows.map((w) => w.app), ['mail', 'notes']) && space.focused === 'notes' && space.windows[1]!.focused && !space.windows[0]!.focused && same(ws.state(), { screen: 'app', app: 'notes' }));
+check('each app opens in its own window, the last one on top', same(space.windows.map((w) => w.app), ['mail', 'notes']) && space.focused === 'notes' && space.windows[1]!.focused && !space.windows[0]!.focused && same(ws.state(), { screen: 'app', app: 'notes', window: 'notes' }));
 check('the windows are placed by the windows engine: the size a window asks for, cascaded', space.windows.every((w) => w.width === WINDOW_SIZE.width && w.height === WINDOW_SIZE.height && !w.maximized && !w.minimized) && space.windows[1]!.x > space.windows[0]!.x && space.windows[1]!.y > space.windows[0]!.y);
 check('a window and its icon carry the app\'s label, icon and address', space.windows[0]!.label === 'Mail' && space.windows[0]!.icon === 'bell' && space.windows[0]!.address === windowAddress('mail') && space.windows[1]!.icon === 'grid');
 check('the dock lists the open apps in the order they were opened', same(space.dock.map((d) => [d.id, d.open, d.pinned, d.focused]), [['mail', true, false, false], ['notes', true, false, true]]) && space.dock[0]!.address === dockAddress('mail') && space.dock[0]!.command === 'amberx.open');
@@ -264,7 +264,7 @@ check('pinning twice pins once', same((await ws.workspace()).dock.map((d) => d.i
 check('voice: minimize a window', (await ws.voice('minimize mail')).ok === true);
 space = await ws.workspace();
 check('a minimized window stays open in the dock, and the next window takes the top', ws.state().app === 'notes' && space.dock.find((d) => d.id === 'mail')!.minimized && space.dock.find((d) => d.id === 'mail')!.open && space.windows.find((w) => w.app === 'mail')!.minimized);
-check('voice: show the desktop puts every window away', (await ws.voice('show the desktop')).ok === true && same(ws.state(), { screen: DESKTOP_SCREEN, app: null }) && (await ws.workspace()).windows.every((w) => w.minimized) && (await ws.workspace()).windows.length === 2);
+check('voice: show the desktop puts every window away', (await ws.voice('show the desktop')).ok === true && same(ws.state(), { screen: DESKTOP_SCREEN, app: null, window: null }) && (await ws.workspace()).windows.every((w) => w.minimized) && (await ws.workspace()).windows.length === 2);
 await ws.voice('open mail');
 check('opening a minimized app brings its window back', ws.state().app === 'mail' && !(await ws.workspace()).windows.find((w) => w.app === 'mail')!.minimized);
 
@@ -292,7 +292,7 @@ await ws.uninstall('notes');
 space = await ws.workspace();
 check('uninstalling an app closes its window and takes its pin out of the dock', same(space.windows.map((w) => w.app), ['mail']) && same(space.dock.map((d) => d.id), ['mail']) && !JSON.stringify(await ownerStore(data, SHELL_STORE_OWNER).value(DOCK_DOC)).includes('notes'));
 await ws.uninstall('mail');
-check('with the last window gone the shell is back on the desktop', same(ws.state(), { screen: DESKTOP_SCREEN, app: null }) && (await ws.workspace()).windows.length === 0);
+check('with the last window gone the shell is back on the desktop', same(ws.state(), { screen: DESKTOP_SCREEN, app: null, window: null }) && (await ws.workspace()).windows.length === 0);
 
 const loose = createAmberxShell();
 loose.install({ id: 'notes', label: 'Notes' });

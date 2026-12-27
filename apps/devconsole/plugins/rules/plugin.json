@@ -5,6 +5,7 @@
   "version": "1.0.0",
   "description": "Every rule and gate a build follows, in one place: see, search, add (one short form, with what a build will read and what it clashes with as it is typed), change, copy, reorder, switch On, Watch or Off, delete with undo, import and export; each rule's history and results; warnings when rules disagree. A screen on top of the framework's rules store; only Brett changes a rule.",
   "icon": "check",
+  "single": true,
   "audience": "owner",
   "commands": [
     { "id": "open", "label": "Show the rules", "phrases": ["rules", "open the rules", "show the rules", "list the rules", "show the * rules"], "group": "Rules" },

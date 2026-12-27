@@ -782,7 +782,8 @@ function openCtx(e, label, base, items, commands, at = null) {
   e.stopPropagation();
   // `at`: it hangs from a button (a drop-down of a page's navigation, a row's More) instead of where the press was;
   // `back` is where the keyboard goes when it closes
-  ctxMenu = { x: at ? at.x : e.clientX, y: at ? at.y : e.clientY, label, base, items: offered, sub: '', back: at?.back ?? base, owner: at?.owner ?? '' };
+  // `above`: it opens upward from where it was asked (the dock, at the bottom of the screen)
+  ctxMenu = { x: at ? at.x : e.clientX, y: at ? at.y : e.clientY, label, base, items: offered, sub: '', back: at?.back ?? base, owner: at?.owner ?? '', above: Boolean(at?.above) };
   focusNext = `${base}/menu:${offered.find((it) => !it.separator && !it.disabled)?.id ?? offered[0].id}`;
   paint();
 }
@@ -808,7 +809,7 @@ function drawCtx() {
     // one that is on (where the person is, a filter in force) is marked with a tick, never a colour alone; one that
     // destroys asks first: the first press says what it does and arms it, the second sends it
     const waiting = Boolean(it.confirm) && armed === address;
-    const b = el('button', `fx-menu__item${it.on ? ' is-checked' : ''}`, { type: 'button', role: it.on === undefined ? 'menuitem' : 'menuitemradio', 'aria-checked': it.on === undefined ? undefined : String(Boolean(it.on)), 'data-axf-target': address, 'data-axf-command': it.command, title: it.disabled || it.hint || undefined, 'aria-pressed': it.confirm ? String(waiting) : undefined },
+    const b = el('button', `fx-menu__item${it.on ? ' is-checked' : ''}`, { type: 'button', role: it.on === undefined ? 'menuitem' : it.toggle ? 'menuitemcheckbox' : 'menuitemradio', 'aria-checked': it.on === undefined ? undefined : String(Boolean(it.on)), 'data-axf-target': address, 'data-axf-command': it.command, title: it.disabled || it.hint || undefined, 'aria-pressed': it.confirm ? String(waiting) : undefined },
       // (a menu where anything can be ticked keeps the tick's column on every item, so the names line up)
       ...(it.on === undefined && !ticks ? [] : [el('span', 'fx-menu__check', { 'aria-hidden': 'true' }, it.on ? '✓' : '')]),
       el('span', 'fx-menu__label', {}, waiting ? `${it.label}: press again` : it.label),
@@ -828,13 +829,16 @@ function drawCtx() {
   const menu = el('div', 'fx-popover fx-ctx', { 'data-axf-ctxmenu': '', 'data-axf-target': `${m.base}/menu`, ...(m.flip ? { 'data-amberx-flip': '' } : {}) }, el('ul', 'fx-menu', { role: 'menu', 'aria-label': m.label }, ...m.items.map((it) => item(it, ''))));
   // where the press was, pulled back inside the screen once its size is known
   placeMenu(menu, m.x, m.y);
+  // (one that opens upward is not shown where the press was first: it would jump once it knows its height)
+  if (m.above && !m.placed) menu.style.setProperty('visibility', 'hidden');
   // (the place it was pulled back to is kept, so a submenu opening draws it again there, not where the press was)
   requestAnimationFrame(() => {
     // (sizes as laid out: the menu pops in with a short scale, and a scaled size would leave it a little outside)
     const W = document.documentElement.clientWidth || window.innerWidth;
     const H = document.documentElement.clientHeight || window.innerHeight;
     const x = Math.max(0, Math.min(m.x, W - menu.offsetWidth));
-    let y = Math.max(0, Math.min(m.y, H - menu.offsetHeight));
+    // (one that opens upward does so once: where it was pulled to is kept, so a submenu opening does not lift it again)
+    let y = Math.max(0, Math.min(m.above && !m.placed ? m.y - menu.offsetHeight : m.y, H - menu.offsetHeight));
     // an open submenu stays inside the screen too: it opens on the left when the right has no room, and lifts the menu
     const sub = menu.querySelector('.fx-menu__sub');
     if (sub && getComputedStyle(sub).position === 'absolute') {
@@ -847,7 +851,8 @@ function drawCtx() {
       if (bottom > H) y = Math.max(0, y - (bottom - H));
     }
     placeMenu(menu, x, y);
-    if (ctxMenu === m) { m.x = x; m.y = y; }
+    menu.style.removeProperty('visibility');
+    if (ctxMenu === m) { m.x = x; m.y = y; m.placed = true; }
   });
   menu.addEventListener('click', (e) => e.stopPropagation());
   menu.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
@@ -2529,6 +2534,11 @@ function drawPanes(w, screen, commands) {
 
 /** What is typed into a field of a page and not sent yet, by the field's address: a draw meanwhile does not wipe it. Gone with the page. */
 const typedPage = new Map();
+/**
+ * The key what is typed is kept by: the field's address, and for a second window of an app (New window) its window
+ * too, so two windows of one app each keep what is typed in them. The first window keeps the bare address.
+ */
+const typedKey = (P, address) => (P?.w?.key && P.w.key !== P.w.app ? `${P.w.key}|${address}` : address);
 let pageSearchTimer = 0;
 /** The dialogs the last draw put over the windows, the dialog that last took the keyboard, and the rows that already flashed. */
 let pageOverlays = [];
@@ -2631,17 +2641,18 @@ function pageToolbar(b, P) {
       if (it.kind === 'text') { nodes.push(el('span', 'fx-text fx-text--sm fx-muted', { role: 'status' }, it.text)); continue; }
       if (it.kind === 'search') {
         const address = `${P.base}/setting:${b.id}-${it.id}`;
+        const tk = typedKey(P, address);
         const command = P.commands.get(it.action.command);
         const input = el('input', 'fx-input fx-input--sm', { type: 'search', placeholder: it.placeholder ?? it.label, 'aria-label': it.label, 'data-axf-target': address, 'data-axf-command': command?.id, autocomplete: 'off', enterkeyhint: 'search' });
-        input.value = typedPage.get(address) ?? it.value;
+        input.value = typedPage.get(tk) ?? it.value;
         input.disabled = !command;
         const send = () => {
           clearTimeout(pageSearchTimer);
           const text = input.value;
-          whenFree(() => { void run(it.action.command, { ...(it.action.args ?? {}), [it.arg ?? 'q']: text }, true).finally(() => { if (typedPage.get(address) === text) typedPage.delete(address); }); });
+          whenFree(() => { void run(it.action.command, { ...(it.action.args ?? {}), [it.arg ?? 'q']: text }, true).finally(() => { if (typedPage.get(tk) === text) typedPage.delete(tk); }); });
         };
         input.addEventListener('click', (e) => e.stopPropagation());
-        input.addEventListener('input', (e) => { e.stopPropagation(); typedPage.set(address, input.value); clearTimeout(pageSearchTimer); pageSearchTimer = setTimeout(send, 220); });
+        input.addEventListener('input', (e) => { e.stopPropagation(); typedPage.set(tk, input.value); clearTimeout(pageSearchTimer); pageSearchTimer = setTimeout(send, 220); });
         input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
         nodes.push(el('div', 'fx-grow fx-pagetool__search', {}, input));
         continue;
@@ -2789,16 +2800,17 @@ function pageForm(b, P) {
         if (m.field.required && (v === '' || v === null) && !missing) missing = { label: m.field.label, node: m.node };
         args[m.field.arg ?? m.field.id] = v;
       }
-      return { args, missing, clear: () => { for (const id of ids) { const m = made.get(id); if (m) typedPage.delete(m.address); } } };
+      return { args, missing, clear: () => { for (const id of ids) { const m = made.get(id); if (m) typedPage.delete(m.tk); } } };
     },
   };
   const nodes = [];
   const primary = (b.actions ?? []).find((a) => a.tone === 'primary') ?? (b.actions ?? [])[0];
   for (const f of b.fields) {
     const address = `${P.base}/setting:${b.id}-${f.id}`;
+    const tk = typedKey(P, address);
     const id = `axf-page-${++fieldIds}`;
     const saveCommand = f.save ? P.commands.get(f.save.command) : null;
-    const typed = typedPage.get(address);
+    const typed = typedPage.get(tk);
     const common = { id, 'data-axf-target': address, 'data-axf-command': saveCommand?.id, 'aria-describedby': f.hint || f.disabled ? `${id}-hint` : undefined, 'aria-required': f.required ? 'true' : undefined };
     let node;
     let value;
@@ -2821,18 +2833,18 @@ function pageForm(b, P) {
       value = () => (f.kind === 'number' ? (node.value.trim() !== '' && Number.isFinite(Number(node.value)) ? Number(node.value) : '') : node.value.trim());
     }
     node.disabled = Boolean(f.disabled) || (Boolean(f.save) && !saveCommand);
-    made.set(f.id, { field: f, node, value, address });
+    made.set(f.id, { field: f, node, value, address, tk });
     node.addEventListener('click', (e) => e.stopPropagation());
-    const keep = () => { const v = f.kind === 'check' ? node.checked : node.value; if (v === (f.kind === 'check' ? f.value === true : String(f.value ?? ''))) typedPage.delete(address); else typedPage.set(address, v); };
+    const keep = () => { const v = f.kind === 'check' ? node.checked : node.value; if (v === (f.kind === 'check' ? f.value === true : String(f.value ?? ''))) typedPage.delete(tk); else typedPage.set(tk, v); };
     node.addEventListener('input', (e) => { e.stopPropagation(); keep(); });
     node.addEventListener('change', (e) => {
       e.stopPropagation();
       keep();
       // a field that saves by itself: sent when it is left, and only when it changed
-      if (!f.save || !saveCommand || !typedPage.has(address)) return;
+      if (!f.save || !saveCommand || !typedPage.has(tk)) return;
       const v = value();
-      if (f.required && v === '') { toast(`${f.label} cannot be empty.`, 'warning'); typedPage.delete(address); paint(); return; }
-      whenFree(() => { void run(f.save.command, { ...(f.save.args ?? {}), [f.arg ?? f.id]: v }, false, Boolean(f.save.say), () => typedPage.delete(address)); });
+      if (f.required && v === '') { toast(`${f.label} cannot be empty.`, 'warning'); typedPage.delete(tk); paint(); return; }
+      whenFree(() => { void run(f.save.command, { ...(f.save.args ?? {}), [f.arg ?? f.id]: v }, false, Boolean(f.save.say), () => typedPage.delete(tk)); });
     });
     if (f.kind === 'text' || f.kind === 'number') node.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
@@ -2961,6 +2973,10 @@ const opensInOf = (view, w) => (w.maximized ? 'window' : ['tab', 'dialog'].inclu
 
 function drawWindow(view, commands, w, tabbed = []) {
   const placement = opensInOf(view, w);
+  // which of its app's windows this is (New window): the app's id for its first, `<app>--<n>` for another one. Its
+  // page, scroll and what is typed are its own; the app's data, settings and look are shared
+  const key = w.key ?? w.app;
+  const self = { window: key };
   const open = commands.get('amberx.open');
   const address = (button) => `${w.address}/button:${button}`;
   const pin = w.pinned ? commands.get('amberx.unpin') : commands.get('amberx.pin');
@@ -2983,17 +2999,17 @@ function drawWindow(view, commands, w, tabbed = []) {
     : [];
   const lights = el('div', 'amberx-lights', { role: 'group', 'aria-label': 'Window' },
     ...back,
-    rowButton(commands.get('amberx.window.close'), { app: w.app }, 'amberx-light amberx-light--close', { address: address('close'), label: `Close ${w.label}`, title: 'Close' }, ...parts(icon('x'))),
+    rowButton(commands.get('amberx.window.close'), self, 'amberx-light amberx-light--close', { address: address('close'), label: `Close ${w.label}`, title: 'Close' }, ...parts(icon('x'))),
     // a dialog is closed, never minimized or made bigger; a tab already fills the desktop
-    ...(placement === 'dialog' ? [] : [rowButton(commands.get('amberx.window.minimize'), { app: w.app }, 'amberx-light amberx-light--min', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' })]),
-    ...(placement !== 'window' ? [] : [rowButton(commands.get('amberx.window.maximize'), { app: w.app }, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized })]));
+    ...(placement === 'dialog' ? [] : [rowButton(commands.get('amberx.window.minimize'), self, 'amberx-light amberx-light--min', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' })]),
+    ...(placement !== 'window' ? [] : [rowButton(commands.get('amberx.window.maximize'), self, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized })]));
   // an app with no icon on the desktop (its plugins each have their own) has no pin in the dock either: no Pin button
   const pinButton = onDesktop.apps.get(w.app)?.desktop === false ? []
     : [commandButton(pin, { app: w.app }, `fx-iconbtn${w.pinned ? ' is-active' : ''}`, { address: address('pin'), label: w.pinned ? `Unpin ${w.label} from the dock` : `Pin ${w.label} to the dock`, title: w.pinned ? 'Unpin from the dock' : 'Pin to the dock', pressed: w.pinned }, ...parts(icon('star')))];
   const controls = el('div', 'amberx-winbtns', {}, ...settingsButton, ...pinButton);
   const tileOf = view.desktop.tiles.find((t) => t.id === w.app);
   // an app installed from a manifest has its own app menu and nav (amberx-app@1); the shell made them, the page draws them
-  const own = view.appViews?.[w.app];
+  const own = view.appViews?.[key] ?? view.appViews?.[w.app];
   // the app's screen as it was edited (amberx-edit@1: asset changes saved on axHub), and, while edit mode is on, its pieces
   const edited = editedOf(view, w.app);
   const editing = editingOf(view, w.app);
@@ -3001,7 +3017,7 @@ function drawWindow(view, commands, w, tabbed = []) {
   const landing = view.landing?.apps?.[w.app] ?? null;
   // the screen itself stands for the layout: a tap on it in edit mode picks where the nav sits and whether the menu bar shows
   // an app that answers `<app>.screen` draws its own screen; one whose screen failed says so in its window
-  const own0 = view.appScreens?.[w.app];
+  const own0 = view.appScreens?.[key];
   // a screen that failed says what happened and what to do next; what it said goes to the log on axHub, once
   const failedScreen = () => {
     const desk = commandButton(home, {}, 'fx-btn', { address: address('back-to-desktop'), title: 'Show the desktop' }, words('Back to the desktop'));
@@ -3030,21 +3046,26 @@ function drawWindow(view, commands, w, tabbed = []) {
   const screenCell = () => el('div', 'fx-split__cell fx-grow', {}, screen);
   const titleBar = el('header', 'fx-window__title', {}, lights, el('span', 'amberx-titlebar', {}, art(tileOf?.icon ?? w.icon ?? DEFAULT_ICON, toneOf(w.app)), el('span', 'fx-window__name', {}, w.label)), controls);
   // right-click (or hold down) on the title bar: its settings page, its plugins' pages, every settings page
-  if (settings?.menu?.length) titleBar.addEventListener('contextmenu', (e) => openCtx(e, `${w.label}: settings`, w.address, settings.menu, commands));
+  // where the dock lets an app be open more than once: New window is one more item of its title bar's menu
+  const another = view.dock?.prefs?.multi && !onDesktop.apps.get(w.app)?.single ? [{ separator: true }, { id: 'new-window', label: 'New window', hint: `Open another window of ${w.name ?? w.label}`, command: 'amberx.window.new', args: { app: w.app } }] : [];
+  if (settings?.menu?.length) titleBar.addEventListener('contextmenu', (e) => openCtx(e, `${w.label}: settings`, w.address, [...settings.menu, ...another], commands));
   else if (onDesktop.apps.get(w.app)?.kind === 'plugin') titleBar.addEventListener('contextmenu', (e) => openCtx(e, w.label, w.address, [
     { id: 'settings', label: `${w.label} settings`, command: 'amberx.settings.show', args: { owner: w.app } },
     { id: 'all', label: 'All settings', command: 'amberx.settings.all', args: {} },
     ...desktopItem(w.app, w.label),
+    ...another,
   ], commands));
+  else if (another.length) titleBar.addEventListener('contextmenu', (e) => openCtx(e, w.label, w.address, another.slice(1), commands));
   // the screens opened as tabs: a tab each, the one on top marked; a press brings that one to the top
   const tabStrip = placement === 'tab'
     ? [el('div', 'fx-tabs', { role: 'tablist', 'aria-label': 'Screens opened as tabs', 'data-axf-tab-group': 'desktop-tabs', 'data-fx-ctx-target': 'tab-group' }, ...tabbed.map((t) => {
-      const tab = el('button', `fx-tab${t.app === w.app ? ' is-active' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(t.app === w.app), 'data-axf-target': `${t.address}/tab:open`, 'data-axf-command': open?.id, title: t.app === w.app ? t.label : `Show ${t.label}` }, words(t.label));
-      if (open && t.app !== w.app) tab.addEventListener('click', (e) => { e.stopPropagation(); void run(open.id, { app: t.app }); });
+      const mineTab = (t.key ?? t.app) === key;
+      const tab = el('button', `fx-tab${mineTab ? ' is-active' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(mineTab), 'data-axf-target': `${t.address}/tab:open`, 'data-axf-command': open?.id, title: t.app === w.app ? t.label : `Show ${t.label}` }, words(t.label));
+      if (!mineTab) tab.addEventListener('click', (e) => { e.stopPropagation(); void run('amberx.window.show', { window: t.key ?? t.app }); });
       return tab;
     }))]
     : [];
-  const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized || placement === 'tab' ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-modal': placement === 'dialog' ? 'true' : undefined, 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-nav-side': side, 'data-axf-opens-in': placement },
+  const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized || placement === 'tab' ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-modal': placement === 'dialog' ? 'true' : undefined, 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-window-key': key, 'data-axf-nav-side': side, 'data-axf-opens-in': placement },
     ...tabStrip,
     titleBar,
     ...(editing?.bar ? [drawEditBar(w, editing, commands, landing?.toggle)] : []),
@@ -3055,7 +3076,7 @@ function drawWindow(view, commands, w, tabbed = []) {
   // its settings page (the app's or a plugin's) is a dialog over everything, never the window's own body
   if (settings?.open) pageOverlays.push(settingsDialog(settings, commands, drawSettings(w, settings, commands, edited, editing, { bare: true })));
   // a tap anywhere on a window behind brings it to the top: the same command its dock button runs
-  if (open && !w.focused) node.addEventListener('click', () => { void run(open.id, { app: w.app }); });
+  if (!w.focused) node.addEventListener('click', () => { void run('amberx.window.show', self); });
   // an app that overrides axHub wears its own preset theme: the stylesheet scopes it to this window, and what the
   // look keys off the root (button fill, card variant) is stamped on the window instead
   const look = view.appLooks?.[w.app];
@@ -3079,8 +3100,8 @@ function drawWindow(view, commands, w, tabbed = []) {
     const back = el('div', 'fx-backdrop', { 'data-axf-dialog-of': w.app, 'aria-hidden': 'true' });
     place(back, { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight, z: w.z });
     if (close) {
-      back.addEventListener('click', (e) => { e.stopPropagation(); void run(close.id, { app: w.app }); });
-      node.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !ctxMenu && !rowMenu) { e.stopPropagation(); void run(close.id, { app: w.app }); } });
+      back.addEventListener('click', (e) => { e.stopPropagation(); void run(close.id, self); });
+      node.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !ctxMenu && !rowMenu) { e.stopPropagation(); void run(close.id, self); } });
     }
     return [back, node];
   }
@@ -3090,34 +3111,75 @@ function drawWindow(view, commands, w, tabbed = []) {
 
 /* ------------------------------------------------------------------ the dock: pinned and open apps */
 
+/** The dock's buttons as they start, where the shell sends no dock settings. */
+const DOCK_START = [{ id: 'desktop', on: true }, { id: 'edit', on: true }, { id: 'skins', on: true }, { id: 'settings', on: true }];
+
+/**
+ * The dock (desktop-dock@1): the desktop's own buttons that are on, in their order, at the end the person picked, and
+ * the pinned and open apps. How big, how far apart, whether it hides and how much it moves is drawn from
+ * `view.dock.prefs` (stamped on its row as data attributes; desktop.css sizes it from the look's tokens). An app open
+ * in more than one window has one icon with the count; a press on it lists them. A hold or a right-click on the dock
+ * opens its menu; on one app's icon, that app's menu.
+ */
 function drawDock(view, commands) {
   const open = commands.get('amberx.open');
   const minimize = commands.get('amberx.window.minimize');
   const home = commands.get('amberx.desktop');
+  const prefs = view.dock?.prefs ?? null;
   const dot = () => el('span', 'amberx-dock__dot', { 'aria-hidden': 'true' });
-  const group = el('div', 'amberx-dock__group', { role: 'group', 'aria-label': 'Desktop' },
-    rowButton(home, {}, 'amberx-dock__item', { title: 'Show the desktop', label: 'Desktop', pressed: !view.workspace.focused }, art('home', 'system'), dot()));
-  // edit mode (amberx-edit@1): one press flips it; on, every piece of an open app's screen can be tapped and changed
-  const toggle = view.edit?.toggle;
-  if (toggle) group.append(rowButton(commands.get(toggle.command), toggle.args, 'amberx-dock__item', { address: toggle.address, title: toggle.hint ?? toggle.label, label: toggle.on ? 'Edit mode is on: leave it' : 'Edit mode', pressed: toggle.on }, art('grid', 'system'), dot()));
-  // the skin preview (amberx-skin-preview@1): one press opens it on the desktop, another closes it
-  const skins = view.skins?.toggle;
-  if (skins) group.append(rowButton(commands.get(skins.command), skins.args, 'amberx-dock__item', { address: skins.address, title: skins.hint ?? skins.label, label: skins.on ? 'The skin preview is open: close it' : 'Skins', pressed: skins.on }, art('star', 'system'), dot()));
-  // the Settings place (settings-page@1): one press lists every app and plugin with the way to its settings page
-  const settingsPlace = view.settingsPlace?.toggle;
-  if (settingsPlace) group.append(rowButton(commands.get(settingsPlace.command), settingsPlace.args, 'amberx-dock__item', { address: settingsPlace.address, title: settingsPlace.hint ?? settingsPlace.label, label: settingsPlace.on ? 'The list of settings pages is open: close it' : 'Settings', pressed: settingsPlace.on }, art('settings', 'system'), dot()));
-  // the apps are the part of the dock that scrolls sideways when they do not all fit: the dock never wraps, and
-  // Desktop, Edit and Skins stay where they are
+  const sys = {
+    desktop: () => rowButton(home, {}, 'amberx-dock__item', { title: 'Show the desktop', label: 'Desktop', pressed: !view.workspace.focused }, art('home', 'system'), dot()),
+    // edit mode (amberx-edit@1): one press flips it; on, every piece of an open app's screen can be tapped and changed
+    edit: () => { const t = view.edit?.toggle; return t ? rowButton(commands.get(t.command), t.args, 'amberx-dock__item', { address: t.address, title: t.hint ?? t.label, label: t.on ? 'Edit mode is on: leave it' : 'Edit mode', pressed: t.on }, art('grid', 'system'), dot()) : null; },
+    // the skin preview (amberx-skin-preview@1): one press opens it on the desktop, another closes it
+    skins: () => { const t = view.skins?.toggle; return t ? rowButton(commands.get(t.command), t.args, 'amberx-dock__item', { address: t.address, title: t.hint ?? t.label, label: t.on ? 'The skin preview is open: close it' : 'Skins', pressed: t.on }, art('star', 'system'), dot()) : null; },
+    // the Settings place (settings-page@1): one press lists every app and plugin with the way to its settings page
+    settings: () => { const t = view.settingsPlace?.toggle; return t ? rowButton(commands.get(t.command), t.args, 'amberx-dock__item', { address: t.address, title: t.hint ?? t.label, label: t.on ? 'The list of settings pages is open: close it' : 'Settings', pressed: t.on }, art('settings', 'system'), dot()) : null; },
+  };
+  const group = el('div', 'amberx-dock__group', { role: 'group', 'aria-label': 'Desktop' });
+  for (const b of prefs?.buttons ?? DOCK_START) {
+    if (!b.on || !sys[b.id]) continue;
+    const node = sys[b.id]();
+    if (node) { node.setAttribute('data-amberx-dock-button', b.id); group.append(node); }
+  }
+  // the apps are the part of the dock that scrolls sideways when they do not all fit: the dock never wraps, and the
+  // desktop's buttons stay where they are
   const apps = el('div', 'amberx-dock__group amberx-dock__apps', { role: 'group', 'aria-label': 'Pinned and open apps' });
   for (const item of view.workspace.dock) {
-    // the app on top goes away on a second press, like any dock; every other press opens it or brings it back
-    const command = item.focused ? minimize : open;
+    const count = item.windows?.length ?? (item.open ? 1 : 0);
     const state = item.focused ? 'on top' : item.minimized ? 'minimized' : item.open ? 'open' : 'pinned';
-    const marks = `${item.open ? ' is-open' : ''}${item.focused ? ' is-top' : ''}${item.minimized ? ' is-minimized' : ''}`;
-    apps.append(rowButton(command, { app: item.id }, `amberx-dock__item${marks}`,
-      { address: item.address, label: `${item.label} (${state})`, title: item.focused ? `Minimize ${item.label}` : `Open ${item.label}`, pressed: item.focused }, art(item.icon, toneOf(item.id)), dot()));
+    const marks = `${item.open ? ' is-open' : ''}${item.focused ? ' is-top' : ''}${item.minimized ? ' is-minimized' : ''}${count > 1 ? ' is-many' : ''}`;
+    const said = count > 1 ? `${item.label} (${count} windows, ${state})` : `${item.label} (${state})`;
+    // the count of its windows sits on its icon, as a badge of its own (never a colour alone: the label says it too)
+    // axf-asset: badge:amberx.dock-count
+    const badge = count > 1 ? [el('span', 'fx-badge amberx-dock__count', { 'aria-hidden': 'true', 'data-axf-asset': 'badge:amberx.dock-count' }, String(count))] : [];
+    let node;
+    if (count > 1) {
+      // more than one window: a press lists them (and New window, where it can be); the one picked comes to the top
+      node = el('button', `amberx-dock__item${marks}`, { type: 'button', 'data-fx-row': '', 'data-axf-target': item.address, 'aria-label': said, 'aria-haspopup': 'menu', 'aria-expanded': String(ctxMenu?.owner === `dock-list:${item.id}`), title: `${count} windows of ${item.label}: pick one` },
+        el('span', 'amberx-dock__art', {}, art(item.icon, toneOf(item.id)), ...badge), dot());
+      node.addEventListener('click', (e) => { e.stopPropagation(); openDockList(item, node, commands); });
+    } else {
+      // the app on top goes away on a second press, like any dock; every other press opens it or brings it back
+      node = rowButton(item.focused ? minimize : open, { app: item.id }, `amberx-dock__item${marks}`,
+        { address: item.address, label: said, title: item.focused ? `Minimize ${item.label}` : `Open ${item.label}`, pressed: item.focused }, el('span', 'amberx-dock__art', {}, art(item.icon, toneOf(item.id))), dot());
+    }
+    node.setAttribute('data-amberx-dock-app', item.id);
+    apps.append(node);
   }
-  return view.workspace.dock.length ? [group, el('span', 'amberx-dock__sep', { role: 'separator', 'aria-orientation': 'vertical' }), apps] : [group];
+  const sep = el('span', 'amberx-dock__sep', { role: 'separator', 'aria-orientation': 'vertical' });
+  const parts2 = [...(group.childElementCount ? [group] : []), ...(group.childElementCount && view.workspace.dock.length ? [sep] : []), ...(view.workspace.dock.length ? [apps] : [])];
+  return prefs?.side === 'end' ? parts2.reverse() : parts2;
+}
+
+/** The list a press on an app with more than one window shows, hanging from its icon: each window, then New window. */
+function openDockList(item, node, commands) {
+  const owner = `dock-list:${item.id}`;
+  if (ctxMenu?.owner === owner) { ctxMenu = null; paint(); return; }
+  const r = node.getBoundingClientRect();
+  const items = (item.windows ?? []).map((w) => ({ id: `window-${w.key.replace(/[^A-Za-z0-9]+/g, '-')}`, label: w.label, hint: w.minimized ? 'Put away: bring it back' : w.focused ? 'On top now' : 'Bring it to the top', command: 'amberx.window.show', args: { window: w.key }, on: w.focused }));
+  const more = (shown?.dock?.items?.[item.id]?.items ?? []).filter((x) => x.id === 'new');
+  openCtx({ preventDefault() {}, stopPropagation() {} }, `${item.label} windows`, `${item.address}/menu:windows`, [...items, ...(more.length ? [{ id: 'sep-new', separator: true }, ...more] : [])], commands, { x: r.left, y: r.top, back: item.address, owner, above: true });
 }
 
 /* ------------------------------------------------------------------ the screen the windows fit on */
@@ -3198,20 +3260,24 @@ function keepPlace() {
     const key = had?.getAttribute('data-axf-target');
     const caret = had && typeof had.selectionStart === 'number' ? [had.selectionStart, had.selectionEnd] : null;
     const screen = had?.closest?.('[data-axf-screen]')?.getAttribute('data-axf-screen');
-    const scrolled = [...document.querySelectorAll(':is([data-axf-pane="side"], [data-axf-pane="list"], [data-axf-pane="detail"]) > .fx-panes__body')].map((n) => [n.closest('[data-axf-screen]')?.getAttribute('data-axf-screen'), n.parentElement.getAttribute('data-axf-pane'), n.scrollTop, n.parentElement.getAttribute('data-axf-item') ?? '']);
+    const hadWin = had?.closest?.('[data-axf-window-key]')?.getAttribute('data-axf-window-key') ?? '';
+    // (each by the window it is in: two windows of one app keep their own scroll)
+    const winOf = (n) => n.closest?.('[data-axf-window-key]')?.getAttribute('data-axf-window-key') ?? '';
+    const scrolled = [...document.querySelectorAll(':is([data-axf-pane="side"], [data-axf-pane="list"], [data-axf-pane="detail"]) > .fx-panes__body')].map((n) => [n.closest('[data-axf-screen]')?.getAttribute('data-axf-screen'), n.parentElement.getAttribute('data-axf-pane'), n.scrollTop, n.parentElement.getAttribute('data-axf-item') ?? '', winOf(n)]);
     // a page (page@1) and its dialog stay scrolled where they were
-    const pages = [...document.querySelectorAll('[data-axf-page] > .fx-page__body, [data-axf-page-dialog] > .fx-dialog__body, .fx-statusbadges, .fx-pagenav__bar')].map((n) => [n.parentElement.getAttribute('data-axf-page') ?? n.parentElement.getAttribute('data-axf-page-dialog') ?? n.getAttribute('data-axf-target') ?? n.parentElement.getAttribute('data-axf-target'), n.className, n.scrollTop, n.scrollLeft]);
+    const pages = [...document.querySelectorAll('[data-axf-page] > .fx-page__body, [data-axf-page-dialog] > .fx-dialog__body, .fx-statusbadges, .fx-pagenav__bar')].map((n) => [n.parentElement.getAttribute('data-axf-page') ?? n.parentElement.getAttribute('data-axf-page-dialog') ?? n.getAttribute('data-axf-target') ?? n.parentElement.getAttribute('data-axf-target'), n.className, n.scrollTop, n.scrollLeft, winOf(n)]);
     return () => {
       try {
-        for (const [id, cls, top, left] of pages) {
+        for (const [id, cls, top, left, win] of pages) {
           if (!top && !left) continue;
-          const n = [...document.querySelectorAll('[data-axf-page] > .fx-page__body, [data-axf-page-dialog] > .fx-dialog__body, .fx-statusbadges, .fx-pagenav__bar')].find((x) => x.className === cls && (x.parentElement.getAttribute('data-axf-page') ?? x.parentElement.getAttribute('data-axf-page-dialog') ?? x.getAttribute('data-axf-target') ?? x.parentElement.getAttribute('data-axf-target')) === id);
+          const n = [...document.querySelectorAll('[data-axf-page] > .fx-page__body, [data-axf-page-dialog] > .fx-dialog__body, .fx-statusbadges, .fx-pagenav__bar')].find((x) => x.className === cls && winOf(x) === win && (x.parentElement.getAttribute('data-axf-page') ?? x.parentElement.getAttribute('data-axf-page-dialog') ?? x.getAttribute('data-axf-target') ?? x.parentElement.getAttribute('data-axf-target')) === id);
           if (n) { n.scrollTop = top; n.scrollLeft = left; }
         }
-        for (const [app, pane, top, item] of scrolled) { const n = top && document.querySelector(`[data-axf-screen="${app}"] [data-axf-pane="${pane}"] > .fx-panes__body`); if (n && (n.parentElement.getAttribute('data-axf-item') ?? '') === item) n.scrollTop = top; }
+        for (const [app, pane, top, item, win] of scrolled) { const n = top && [...document.querySelectorAll(`[data-axf-screen="${app}"] [data-axf-pane="${pane}"] > .fx-panes__body`)].find((x) => winOf(x) === win); if (n && (n.parentElement.getAttribute('data-axf-item') ?? '') === item) n.scrollTop = top; }
         if (!had || had.isConnected) return;
         // a control that is gone (a chip taken off, Clear all) hands the keyboard to the next chip, else the first row
-        const next = [...document.querySelectorAll('[data-axf-target]')].find((n) => n.getAttribute('data-axf-target') === key && !n.disabled)
+        const same = [...document.querySelectorAll('[data-axf-target]')].filter((n) => n.getAttribute('data-axf-target') === key && !n.disabled);
+        const next = (same.find((n) => winOf(n) === hadWin) ?? same[0])
           ?? (screen ? document.querySelector(`[data-axf-screen="${screen}"] .fx-panes__chips button`) ?? document.querySelector(`[data-axf-screen="${screen}"] .fx-panes__rows .fx-panes__open`) : null);
         if (!next) return;
         next.focus({ preventScroll: true });
@@ -3380,6 +3446,83 @@ document.addEventListener('contextmenu', (e) => {
   const at = e.clientX || e.clientY ? { x: e.clientX, y: e.clientY } : keyMenuAt();
   openDeskMenu(e, at.x, at.y, DESK_MENU_BUTTON);
 });
+/* ---- the dock's menus (desktop-dock@1): a hold or a right-click on the dock, or on one of its apps ---- */
+
+const dockNode = $('amberx-dock');
+const dockRow = $('amberx-dockrow');
+/** Open the dock's menu, or one app's menu on it, upward from where it was asked. */
+function openDockMenu(target, x, y) {
+  const d = shown?.ok ? shown.dock : null;
+  if (!d?.menu) return false;
+  const commands = new Map((shown.commands ?? []).map((c) => [c.id, c]));
+  const app = target?.closest?.('[data-amberx-dock-app]')?.getAttribute('data-amberx-dock-app');
+  const mine = app ? d.items?.[app] : null;
+  const back = target?.closest?.('[data-axf-target]')?.getAttribute('data-axf-target') ?? 'view:amberx-desktop/toolbar:dock';
+  const none = { preventDefault() {}, stopPropagation() {} };
+  if (mine?.items?.length) openCtx(none, mine.label, mine.address, mine.items, commands, { x, y, back, owner: mine.address, above: true });
+  else openCtx(none, d.menu.label, d.menu.address, d.menu.items, commands, { x, y, back, owner: d.menu.address, above: true });
+  return Boolean(ctxMenu);
+}
+let dockHold = null;
+let dockHoldTimer = 0;
+let dockHeldAt = 0;
+const dropDockHold = () => { clearTimeout(dockHoldTimer); dockHold = null; };
+dockNode?.addEventListener('pointerdown', (e) => {
+  dropDockHold();
+  if (e.pointerType === 'mouse' || !e.isPrimary) return;
+  dockHold = { x: e.clientX, y: e.clientY, id: e.pointerId, target: e.target };
+  dockHoldTimer = setTimeout(() => {
+    const at = dockHold;
+    dockHold = null;
+    if (!at) return;
+    window.getSelection?.()?.removeAllRanges();
+    // nothing the hold began is kept: the tap the finger lifts into is not a press on the icon under it
+    if (openDockMenu(at.target, at.x, at.y)) { dockHeldAt = Date.now(); swallowUntil = Date.now() + 800; }
+  }, HOLD_MS);
+});
+dockNode?.addEventListener('pointermove', (e) => { if (dockHold && e.pointerId === dockHold.id && Math.hypot(e.clientX - dockHold.x, e.clientY - dockHold.y) > HOLD_SLOP) dropDockHold(); });
+for (const ev of ['pointerup', 'pointercancel']) dockNode?.addEventListener(ev, (e) => { if (dockHold && e.pointerId === dockHold.id) dropDockHold(); });
+dockNode?.addEventListener('dragstart', (e) => { if (dockHold || Date.now() - dockHeldAt < 1000) e.preventDefault(); });
+dockNode?.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  dropDockHold();
+  if (Date.now() - dockHeldAt < 1000) return;
+  // the menu key on a focused button opens it at that button
+  const r = (e.target?.closest?.('button') ?? dockNode).getBoundingClientRect();
+  const keyed = !e.clientX && !e.clientY;
+  openDockMenu(e.target, keyed ? r.left : e.clientX, keyed ? r.top : e.clientY);
+});
+
+/* ---- a dock that hides by itself: it comes back at the bottom edge (the pointer, or a finger there) ---- */
+
+const dockEdge = $('amberx-dockedge');
+let dockHideTimer = 0;
+const dockAuto = () => dockRow?.getAttribute('data-amberx-dock-show') === 'auto';
+function revealDock(on) {
+  clearTimeout(dockHideTimer);
+  if (!dockRow) return;
+  dockRow.classList.toggle('is-revealed', on);
+  dockEdge?.toggleAttribute('hidden', on || !dockAuto());
+}
+/** Hide it again a moment later, unless it is in use (the pointer on it, the keyboard in it, one of its menus open). */
+function hideDockSoon(ms = 1200) {
+  clearTimeout(dockHideTimer);
+  if (!dockAuto()) return;
+  dockHideTimer = setTimeout(() => {
+    const busyNow = dockRow.matches(':hover') || dockRow.contains(document.activeElement) || (ctxMenu && String(ctxMenu.base).startsWith('view:amberx-desktop/toolbar:dock'));
+    if (busyNow) { hideDockSoon(ms); return; }
+    revealDock(false);
+  }, ms);
+}
+dockEdge?.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { revealDock(true); hideDockSoon(2500); } });
+// a finger on the bottom edge brings it up; that touch is not a press on what is under it
+dockEdge?.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); revealDock(true); hideDockSoon(4000); swallowUntil = Date.now() + 600; });
+dockRow?.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hideDockSoon(); });
+dockRow?.addEventListener('pointerdown', () => { if (dockAuto()) hideDockSoon(4000); });
+dockRow?.addEventListener('focusin', () => { if (dockAuto()) revealDock(true); });
+dockRow?.addEventListener('focusout', () => hideDockSoon());
+
 // a way in for the keyboard and screen readers: the first stop of the page, shown while it has the focus
 const deskMenuButton = $('amberx-deskmenu');
 deskMenuButton?.addEventListener('click', (e) => {
@@ -3421,6 +3564,16 @@ function paintView() {
   skinBack = null;
   pageOverlays = [];
   area.replaceChildren(...viewingNote(view), ...(view.settingsPlace?.screen ? drawPlace(view.settingsPlace.screen, commands) : view.skins?.screen ? drawSkins(view.skins.screen, commands) : icons));
+  // how the dock looks and behaves (desktop-dock@1): desktop.css sizes and moves it from these and the look's tokens
+  const dp = view.dock?.prefs;
+  if (dockRow) {
+    for (const k of ['size', 'spacing', 'show', 'motion', 'side']) dockRow.setAttribute(`data-amberx-dock-${k}`, String(dp?.[k] ?? { size: 'medium', spacing: 'normal', show: 'always', motion: 'full', side: 'start' }[k]));
+    // hiding by itself it floats over the windows, so it sits on the page itself; else it is the desktop's bottom row
+    const home = dockAuto() ? document.body : $('root');
+    if (dockRow.parentElement !== home) home.append(dockRow);
+    if (!dockAuto()) revealDock(false);
+    else if (dockEdge && !dockRow.classList.contains('is-revealed')) dockEdge.hidden = false;
+  }
   $('amberx-dock').replaceChildren(...drawDock(view, commands));
   // the app on top is in sight in the dock, however many are open
   $('amberx-dock').querySelector('.is-top')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });

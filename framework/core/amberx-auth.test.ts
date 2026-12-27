@@ -148,7 +148,7 @@ check('not_signed_in is a code of the shell and of the sign-in', (SHELL_CODES as
 check('nobody is signed in to start with', same(await shell.session(), { $axf: AUTH_FRAME, signedIn: false, person: null, where: AUTH_WHERE, reachable: true }));
 const refused = await shell.run('notes.new');
 check('an app\'s command does not run signed out', !refused.ok && refused.code === 'not_signed_in' && ran === 0 && refused.message.includes(LOGIN), JSON.stringify(refused));
-check('a desktop command does not run signed out', (await shell.run('amberx.open', { app: 'notes' })).ok === false && same(shell.state(), { screen: DESKTOP_SCREEN, app: null }));
+check('a desktop command does not run signed out', (await shell.run('amberx.open', { app: 'notes' })).ok === false && same(shell.state(), { screen: DESKTOP_SCREEN, app: null, window: null }));
 check('said aloud it does not run either', ((await shell.voice('open notes')) as any).code === 'not_signed_in' && ((await shell.voice('new note')) as any).code === 'not_signed_in');
 check('an app running another\'s command is refused the same', ((await notesCtx!.run('timers.start')) as any).code === 'not_signed_in');
 check('signed out, the desktop shows no tile', (await shell.desktop()).tiles.length === 0 && (await shell.desktop()).hidden.length === 0);
@@ -183,7 +183,7 @@ check('inside that moment the last answer stands', (await shell.run('notes.new')
 later();
 const stale = await shell.run('notes.new');
 check('after it, axHub is asked and the sign-out is found without being told', !stale.ok && stale.code === 'not_signed_in' && hub.asked() === before + 1, JSON.stringify(stale));
-check('the open app was closed and the desktop cleared', same(shell.state(), { screen: DESKTOP_SCREEN, app: null }) && (await shell.desktop()).tiles.length === 0);
+check('the open app was closed and the desktop cleared', same(shell.state(), { screen: DESKTOP_SCREEN, app: null, window: null }) && (await shell.desktop()).tiles.length === 0);
 check('the sign-out was told once', events.filter((e) => e.event === 'signed.out').length === 1);
 
 // signing out of axHub from the shell, by voice

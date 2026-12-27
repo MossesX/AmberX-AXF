@@ -57,7 +57,7 @@ export const SETTINGS_COMMANDS = Object.freeze({ show: 'settings', set: 'setting
 /** The event the shell emits for a plugin when one of its settings changes (`<plugin id>.settings.changed`). */
 export const SETTINGS_EVENT = 'settings.changed';
 /** Every key a manifest may hold. Anything else is refused: what a plugin adds is what the contract names. */
-export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'audience', 'entry', 'nav', 'desktop', 'commands', 'settings', 'noSettings', 'tables', 'events', 'builtWith'] as const);
+export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'audience', 'entry', 'nav', 'desktop', 'single', 'commands', 'settings', 'noSettings', 'tables', 'events', 'builtWith'] as const);
 
 /** The written rules, in the order of the document. Every finding names one. */
 export const CONTRACT_RULES = Object.freeze([
@@ -164,6 +164,11 @@ export interface PluginManifest {
    * taken off (Show on desktop), and opens it in a window of its own. None = off until it is put on.
    */
   desktop?: boolean;
+  /**
+   * true = it runs in one window only: the dock never offers it New window, even with "Same window more than once"
+   * on. None = it may be open in more than one window, each keeping its own place.
+   */
+  single?: boolean;
   commands?: PluginCommandManifest[];
   settings?: PluginSettingManifest[];
   /** one plain sentence saying why it has no settings of its own (settings-list@1) */
@@ -313,6 +318,7 @@ export function pluginManifestFindings(manifest: unknown, folder?: string): Cont
     if (c.takes !== undefined && (!isWords(c.takes) || (c.takes as string).length > TAKES_MAX)) add('commands', `command "${cid}": takes is one line saying what it is given (${TAKES_MAX} characters at most)`);
   }
 
+  if (m.single !== undefined && m.single !== true) add('manifest', 'single is only ever true (it runs in one window only)');
   if (m.desktop !== undefined) {
     if (typeof m.desktop !== 'boolean') add('manifest', 'desktop is true or false');
     else if (m.app === undefined) add('manifest', 'desktop is for a plugin of an app: a plugin on its own always has its icon');
