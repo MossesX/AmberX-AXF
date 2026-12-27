@@ -47,6 +47,7 @@ import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec,
 import type { SettingsLevel } from './engines/settingsui';
 import { OPENS_IN, type OpensIn } from './settings-list';
 import { createDockPrefs, dockResetItem, dockSettings, type DockState, type DockView } from './desktop-dock';
+import { createDeskLeave, leaveMenuItem, leaveSettings, type DeskLeavePrefs, type DeskLeaveView } from './desktop-leave';
 import { DESK_ICON_SIZES, DESK_LOOK_COMMANDS, DESK_LOOK_WORDS, createDeskLook, iconLookSettings, type DeskLook, wallpaperSettings, windowLookSettings, type DeskLookAt, type DeskLookState, type DeskLookView } from './desktop-look';
 
 export const DESKTOP_SETTINGS_FRAME = 'desktop-settings@1';
@@ -108,6 +109,8 @@ export interface DeskState {
   dock?: DockState;
   /** how the windows, icons and wallpaper look (desktop-look@1; none = no Wallpaper section and no window or icon sizes) */
   look?: DeskLookState;
+  /** whether a triple tap leaves the desktop (desktop-leave@1; none = no such setting) */
+  leave?: DeskLeavePrefs;
 }
 
 /** The skins the box offers and the one in force (amberx-skin-preview@1's `skins()` and `view().inForce`). */
@@ -200,6 +203,8 @@ export interface DesktopMenuItem {
   confirm?: string;
   items?: DesktopMenuItem[];
   separator?: true;
+  /** offered only inside the AXF Console app: a port drops it in a plain browser (desktop-leave@1) */
+  onlyIn?: 'app';
 }
 export interface DesktopMenu { $axf: typeof DESKTOP_MENU_FRAME; label: string; address: string; items: DesktopMenuItem[] }
 /** What the menu is made from: the Appearance box, the icons (shown or hidden) and how many windows are on screen. */
@@ -207,6 +212,8 @@ export interface DesktopMenuState {
   appearance: PlaceAppearance; tiles: ReadonlyArray<Pick<DeskTile, 'id' | 'label' | 'shown' | 'byDefault'>>; windows: number;
   /** how the icons look now (desktop-look@1): with it the menu has Icon size, Names under the icons and Wallpaper */
   look?: Pick<DeskLook, 'icons' | 'names'>;
+  /** the desktop can be left (desktop-leave@1): the menu ends with Leave the desktop, offered only inside the app */
+  leave?: boolean;
 }
 
 /** Whether the desktop differs from as it was: an icon hidden or shown against its default, or the icons out of A to Z order. Pure. */
@@ -255,6 +262,8 @@ export function desktopMenu(s: DesktopMenuState): DesktopMenu {
   }
   if (s.windows > 0) more.push({ id: 'fit', label: 'Fit the windows to the screen', hint: 'Every open window is moved and sized to fit on this screen', command: 'amberx.windows.fit', args: {} });
   if (more.length) items.push({ id: 'sep-more', label: '', separator: true }, ...more);
+  // last, after a line of its own: the way out of the desktop (in the AXF Console app only; a port drops both outside it)
+  if (s.leave) items.push({ id: 'sep-leave', label: '', separator: true, onlyIn: 'app' }, leaveMenuItem());
   return { $axf: DESKTOP_MENU_FRAME, label: 'Desktop', address: DESKTOP_ADDRESS, items };
 }
 
@@ -306,6 +315,8 @@ export function desktopSettingsScreen(state: DeskState, levels: ReadonlyArray<{ 
       action: { id: 'reset', label: reset.label, hint: reset.hint, command: 'amberx.tiles.reset', args: {}, address: desktopSettingsButton('reset'), confirm: DESKTOP_RESET_CONFIRM },
     } as unknown as SettingsItem);
   }
+  // the triple tap that leaves the desktop (inside the app only)
+  if (state.leave) desk.push(...leaveSettings(state.leave, lookAt));
   const bar = spec('levelBar');
   desk.push({
     ...base('levelBar', bar, 'desktop'), kind: 'switch', label: bar.label, hint: bar.hint, value: state.levelBar, changed: !state.levelBar, default: 'On',
@@ -382,6 +393,8 @@ export interface DesktopSettings {
   dock(): Promise<DockView>;
   /** how the windows, icons and wallpaper look (desktop-look@1), each side's wallpaper ready to show */
   look(o?: { noPictures?: boolean }): Promise<DeskLookView>;
+  /** leaving the desktop (desktop-leave@1): whether a triple tap does, and the last leave asked by a command */
+  leave(): Promise<DeskLeaveView>;
   /** close it (the person signed out, or the desktop went away) */
   reset(): void;
   dispose(): void;
@@ -409,6 +422,8 @@ export function createDesktopSettings(o: {
     shell: o.shell, ...(o.store ? { store: o.store } : {}),
     openSettings: async () => { const r = await o.shell.run(command(DESKTOP_SETTINGS_COMMANDS.open), {}); if (!r.ok) throw new ShellError(r.code, r.message); return r; },
   });
+  // the way out of the desktop in the app: a triple tap, Back, the hold menu, voice (`amberx.desktop.leave|tripletap`)
+  const deskLeave = createDeskLeave({ shell: o.shell, ...(o.store ? { store: o.store } : {}) });
   const { shell } = o;
   const { SETTINGS_LEVELS, SETTINGS_LEVEL_LABEL, SETTINGS_LEVEL_HINT, settingsLevelOf } = shell.engines.get('settingsui');
   const { cleanPhrase } = shell.engines.get('console-control-voice');
@@ -446,7 +461,7 @@ export function createDesktopSettings(o: {
       ...desk.hidden.map((t) => ({ id: t.id, label: t.label, shown: false, byDefault: byDefault(t.id), pinned: pinned.has(t.id) })),
     ];
     // (the pictures in the person's files are listed only while the page is open)
-    return { tiles, opens: await o.opens(), ...(await saved()), dock: await dockPrefs.state(), ...(open ? { look: await deskLook.state() } : {}) };
+    return { tiles, opens: await o.opens(), ...(await saved()), dock: await dockPrefs.state(), leave: await deskLeave.prefs(), ...(open ? { look: await deskLook.state() } : {}) };
   };
   const screen = async () => (open ? desktopSettingsScreen(await state(), levels) : null);
   const answer = async (more: Record<string, unknown> = {}) => ({ ...more, open, desktopSettings: await screen() });
@@ -579,11 +594,12 @@ export function createDesktopSettings(o: {
     menu: async () => {
       const st = await state();
       const ws = await shell.workspace();
-      return desktopMenu({ appearance: await appearance(), tiles: st.tiles, windows: ws.windows.filter((w) => !w.minimized).length, look: await deskLook.prefs() });
+      return desktopMenu({ appearance: await appearance(), tiles: st.tiles, windows: ws.windows.filter((w) => !w.minimized).length, look: await deskLook.prefs(), leave: true });
     },
     dock: () => dockPrefs.view(),
     look: (v?: { noPictures?: boolean }) => deskLook.view(v),
+    leave: () => deskLeave.view(),
     reset: () => { open = false; finding = { text: '', changedOnly: false }; },
-    dispose: () => { for (const off of offs) off(); dockPrefs.dispose(); deskLook.dispose(); },
+    dispose: () => { for (const off of offs) off(); dockPrefs.dispose(); deskLook.dispose(); deskLeave.dispose(); },
   });
 }

@@ -225,6 +225,8 @@ async function run(command, args = {}, quiet = false, say = false, after = null)
     // an answer that hands over a file (`file`, `name`) is saved by the browser; one that names a page (`openUrl`) opens it
     if (r.ok && r.file && typeof r.file === 'object' && typeof r.name === 'string' && !quiet) downloadFile(r);
     if (r.ok && typeof r.openUrl === 'string' && r.openUrl && !quiet) openAnswered(r.openUrl);
+    // a leave of the desktop (desktop-leave@1): the AXF Console app puts it away; a plain browser has nothing to leave to
+    if (r.ok && r.leave && typeof r.leave === 'object' && !quiet) { leaveSeen = Math.max(leaveSeen, Number(r.leave.n) || 0); leaveDesktop(); }
     if (r.ok && typeof r.copy === 'string' && r.copy) { try { await navigator.clipboard.writeText(r.copy); } catch { toast('This browser did not let the page copy that. The words are in the answer.', 'warning'); } }
     // what the press itself wants done once the shell took it (the words typed into a form are let go)
     if (r.ok && after) { try { after(r); } catch { /* the press's own trouble */ } }
@@ -3324,6 +3326,7 @@ async function draw(onlyIfChanged = false) {
   endLoading();
   shown = view;
   shownAt = Date.now();
+  if (view.deskLeave) heardLeave(view.deskLeave);
   paint();
   // what could not be logged while the shell was away goes now
   void pageErrors.flush();
@@ -3487,7 +3490,7 @@ function openDeskMenu(e, x, y, back) {
   const menu = shown?.ok ? shown.desktopMenu : null;
   if (!menu?.items?.length) return false;
   const commands = new Map((shown.commands ?? []).map((c) => [c.id, c]));
-  openCtx(e ?? { preventDefault() {}, stopPropagation() {} }, menu.label, menu.address, menu.items, commands, { x, y, back: back ?? menu.address, owner: menu.address });
+  openCtx(e ?? { preventDefault() {}, stopPropagation() {} }, menu.label, menu.address, menu.items.filter(forHere), commands, { x, y, back: back ?? menu.address, owner: menu.address });
   return ctxMenu?.base === menu.address;
 }
 /** A finger held on an empty spot: `{ x, y, id }` while it waits, and when a hold last opened the menu. */
@@ -3622,6 +3625,111 @@ deskMenuButton?.addEventListener('click', (e) => {
 // the tap a hold-down lifts into opened the menu; it is not also a press on what is under the finger
 document.addEventListener('click', (e) => { if (Date.now() < swallowUntil) { swallowUntil = 0; e.preventDefault(); e.stopPropagation(); } }, true);
 
+/* ---- leaving the desktop in the AXF Console app (desktop-leave@1): a triple tap, Back, the hold menu, voice ---- */
+
+/**
+ * The bridge the page and the app share (`window.axfNativeHost`). Only inside the app is there anything to leave to:
+ * in a plain browser none of it is offered (the menu item and the setting say `onlyIn: 'app'` and are left out).
+ */
+const nativeHost = window.axfNativeHost ?? null;
+const inApp = Boolean(nativeHost);
+let nativeInfo;
+function leaveSupport() {
+  const words = shown?.deskLeave?.words;
+  if (!nativeHost) return { can: false, why: words?.browser ?? '' };
+  if (nativeInfo === undefined) { try { nativeInfo = JSON.parse(nativeHost.info?.() ?? 'null'); } catch { nativeInfo = null; } }
+  const feature = shown?.deskLeave?.bridge?.feature ?? 'leave';
+  const known = typeof nativeHost[shown?.deskLeave?.bridge?.method ?? 'leave'] === 'function' && Array.isArray(nativeInfo?.features) && nativeInfo.features.includes(feature);
+  return known ? { can: true } : { can: false, why: words?.oldApp ?? '' };
+}
+/** What only works inside the app is left out of a plain browser's menus and settings. */
+const forHere = (it) => inApp || it?.onlyIn !== 'app';
+function settingsForHere(page) {
+  if (inApp || !page?.sections) return page;
+  return { ...page, sections: page.sections.map((sec) => ({ ...sec, settings: (sec.settings ?? []).filter(forHere) })) };
+}
+/** Put the desktop away: the floating full screen folds to its button, the app goes to what was behind it. An older app says why it cannot. */
+function leaveDesktop() {
+  if (!inApp) return false;
+  const can = leaveSupport();
+  if (!can.can) { toast(can.why || 'This AXF Console app cannot put the desktop away.', 'warning'); return false; }
+  let raw = null;
+  try { raw = nativeHost[shown?.deskLeave?.bridge?.method ?? 'leave'](); } catch { raw = null; }
+  let r = null;
+  try { r = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { r = null; }
+  if (r?.ok === true) return true;
+  toast(`${shown?.deskLeave?.words?.failed ?? 'The AXF Console app did not put the desktop away'}: ${r?.error || 'it gave no answer'}.`, 'warning');
+  return false;
+}
+
+/** The leaves a command asked (voice, REST, MCP) this page has already acted on, or seen when it loaded. */
+let leaveSeen = -1;
+function heardLeave(dl) {
+  const asked = dl?.asked;
+  if (!asked) return;
+  const n = Number(asked.n) || 0;
+  // the first answer is where this page starts: what was asked before it loaded is not news; a host that started again counts from 0
+  if (leaveSeen < 0 || n < leaveSeen) { leaveSeen = n; return; }
+  if (n > leaveSeen && asked.agoMs >= 0 && asked.agoMs <= (dl.freshMs ?? 10000)) { leaveSeen = n; leaveDesktop(); } else if (n > leaveSeen) leaveSeen = n;
+}
+// in the app, a leave said anywhere is heard within a moment (one small read, only while the desktop is on screen)
+const LEAVE_POLL_MS = 2000;
+if (inApp) setInterval(async () => {
+  if (document.visibilityState === 'hidden' || !shown?.ok || !shown.deskLeave) return;
+  const r = await ask('api/shell/leave');
+  if (r?.ok && r.deskLeave) heardLeave(r.deskLeave);
+}, LEAVE_POLL_MS);
+
+/** Whether something covers the desktop: a dialog, the Settings place, the skin preview, a menu. Taps there are not on empty desktop. */
+const deskCovered = () => Boolean(ctxMenu || rowMenu || shown?.settingsPlace?.screen || shown?.skins?.screen || document.querySelector('#amberx-windows .fx-backdrop'));
+
+/* the triple tap: three quick taps on an empty spot, close together; one or two do nothing, a slow or far one starts again */
+let taps = [];
+let tapDown = null;
+deskMain.addEventListener('pointerdown', (e) => {
+  tapDown = null;
+  if (!inApp || !e.isPrimary || !shown?.deskLeave?.tripleTap || dragging || deskCovered() || !emptySpot(e.target)) { taps = []; return; }
+  tapDown = { x: e.clientX, y: e.clientY, at: Date.now(), id: e.pointerId };
+}, true);
+deskMain.addEventListener('pointerup', (e) => {
+  const d = tapDown;
+  tapDown = null;
+  const T = shown?.deskLeave?.tap ?? { taps: 3, gapMs: 450, slop: 48 };
+  // a hold is not a tap (it opens the menu), nor a press that wandered (a drag), nor one under something else
+  const held = !d || e.pointerId !== d.id || Date.now() - d.at >= HOLD_MS || Date.now() - deskHeldAt < 1000;
+  if (held || Math.hypot(e.clientX - d.x, e.clientY - d.y) > HOLD_SLOP || dragging || !emptySpot(e.target)) { taps = []; return; }
+  const last = taps[taps.length - 1];
+  if (last && (d.at - last.at > T.gapMs || Math.hypot(d.x - taps[0].x, d.y - taps[0].y) > T.slop)) taps = [];
+  taps.push(d);
+  if (taps.length < T.taps) return;
+  taps = [];
+  leaveDesktop();
+}, true);
+deskMain.addEventListener('pointercancel', () => { tapDown = null; taps = []; }, true);
+
+/**
+ * The phone's Back, asked by the app before its own: the menu closes first, then a dialog, then the window on top is
+ * put away; with nothing left the answer is `leave` and the app puts the desktop away. An older page that has no
+ * answer leaves the app to do what it always did.
+ */
+window.axfDesktopBack = () => {
+  try {
+    if (ctxMenu || rowMenu) { focusNext = ctxMenu ? (ctxMenu.back ?? ctxMenu.base) : ''; ctxMenu = null; rowMenu = null; paint(); return 'menu'; }
+    const backs = [...document.querySelectorAll('#amberx-windows .fx-backdrop')];
+    const top = backs[backs.length - 1]?.querySelector('.fx-dialog');
+    if (top) { top.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return 'dialog'; }
+    const place = shown?.settingsPlace?.screen?.close ?? shown?.skins?.screen?.bar?.close;
+    if (place?.command) { void run(place.command, place.args ?? {}); return 'dialog'; }
+    const open = (shown?.workspace?.windows ?? []).filter((w) => !w.minimized);
+    if (open.length) {
+      const w = open.reduce((a, b) => (b.z > a.z ? b : a));
+      void run('amberx.window.minimize', { window: w.key ?? w.app });
+      return 'window';
+    }
+    return 'leave';
+  } catch { return 'none'; }
+};
+
 function paintView() {
   const view = shown;
   if (!view) return;
@@ -3682,7 +3790,7 @@ function paintView() {
   const stacked = shownWindows.map((w) => ({ ...w, z: stack.indexOf(w) + 1 }));
   const windowNodes = stacked.flatMap((w) => drawWindow(view, commands, w, tabbed));
   // the desktop's own settings page: a dialog over whatever is open, like every other settings page
-  if (view.desktopSettings) pageOverlays.push(settingsDialog(view.desktopSettings, commands, drawSettings(null, view.desktopSettings, commands, null, null, { bare: true })));
+  if (view.desktopSettings) { const page = settingsForHere(view.desktopSettings); pageOverlays.push(settingsDialog(page, commands, drawSettings(null, page, commands, null, null, { bare: true }))); }
   if (!pageOverlays.some((n) => n.hasAttribute('data-axf-settings-dialog-of'))) settingsDialogShown = '';
   $('amberx-windows').replaceChildren(...windowNodes, ...(skinBack && !covered ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []), ...pageOverlays, ...(ctxMenu ? [drawCtx()] : []));
   const deskMenu = $('amberx-deskmenu');

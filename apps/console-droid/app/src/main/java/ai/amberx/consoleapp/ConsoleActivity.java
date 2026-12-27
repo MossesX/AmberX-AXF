@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.WebChromeClient;
-import android.webkit.WebView;
 import android.widget.FrameLayout;
 
 /**
@@ -97,9 +96,9 @@ public class ConsoleActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        WebView w = WebHost.current();
-        if (w != null && "back".equals(ShellRules.back(w.canGoBack()))) w.goBack();
-        else moveTaskToBack(true); // the page (and its live stream) keeps running; the floating toolbar stays on top
+        // the page is asked first (the desktop closes a menu, a dialog, the window on top, then says leave); any
+        // other page gets the Back it always had: one page back, else the app goes to what was behind it (LeaveRules)
+        Leave.back();
     }
 
     @Override

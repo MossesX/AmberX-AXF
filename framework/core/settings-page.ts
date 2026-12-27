@@ -46,6 +46,7 @@ import {
 } from './amberx-settings';
 import type { DockView } from './desktop-dock';
 import type { DeskLookView } from './desktop-look';
+import type { DeskLeaveView } from './desktop-leave';
 import { DESKTOP_SETTINGS_COMMANDS, DESKTOP_SETTINGS_OWNER, createDesktopSettings, matches, type DeskSkins, type DesktopMenu, type DesktopSettingsScreen, type PlaceAppearance } from './desktop-settings';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import type { SettingsLevel } from './engines/settingsui';
@@ -188,6 +189,8 @@ export interface SettingsPages extends AppSettings {
   dock(): Promise<DockView>;
   /** how the windows, icons and wallpaper look (desktop-look@1); `noPictures` while somebody else only looks */
   deskLook(o?: { noPictures?: boolean }): Promise<DeskLookView>;
+  /** leaving the desktop in the app (desktop-leave@1): whether a triple tap does, and the last leave a command asked */
+  deskLeave(): Promise<DeskLeaveView>;
   /** a listed setting's value, for the host's own code (an app's key comes back as it is: never hand it to a screen; a plugin reads its own key through `ctx.settings`) */
   value(ownerId: string, key: string): Promise<SettingValue>;
   /** where an owner's window opens */
@@ -989,6 +992,7 @@ export function createSettingsPages(o: {
     desktopMenu: () => desk.menu(),
     dock: () => desk.dock(),
     deskLook: (v?: { noPictures?: boolean }) => desk.look(v),
+    deskLeave: () => desk.leave(),
     value: async (ownerId: string, key: string) => {
       const ow = ownerOf(ownerId);
       if (!ow) throw new ShellError('not_available', `nothing called "${ownerId}" is installed`);

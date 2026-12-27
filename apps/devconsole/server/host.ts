@@ -208,6 +208,8 @@ export interface HostOptions {
     dock?: () => Promise<{ $axf: string; prefs: unknown; menu?: unknown; items?: unknown }>;
     /** how the windows, icons and wallpaper look (desktop-look@1), each person's own; a picture wallpaper's link only for its owner */
     deskLook?: (o?: { noPictures?: boolean }) => Promise<unknown>;
+    /** leaving the desktop in the AXF Console app (desktop-leave@1): whether a triple tap does, and the last leave a command asked */
+    deskLeave?: () => Promise<unknown>;
   };
   /** edit mode (amberx-edit@1): each open app's screen as edited, and what can be tapped and changed on it */
   edit?: AppEdit;
@@ -645,10 +647,19 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         ...(w.settings.dock ? { dock: await (async () => { const d = await w.settings.dock!(); return guard?.viewer ? { $axf: d.$axf, prefs: d.prefs } : d; })() } : {}),
         // how the windows, icons and wallpaper look (each user's own); while only looking, a picture of theirs is not handed on
         ...(w.settings.deskLook ? { deskLook: await w.settings.deskLook(guard?.viewer ? { noPictures: true } : {}) } : {}),
+        // leaving the desktop in the app: the triple tap's setting, and the last leave asked (nothing while only looking)
+        ...(w.settings.deskLeave && !guard?.viewer ? { deskLeave: await w.settings.deskLeave() } : {}),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
         ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),
       });
+    }
+
+    // what a page in the AXF Console app asks every moment: whether a leave was asked by voice, REST or MCP (desktop-leave@1)
+    if (path === '/api/shell/leave') {
+      if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'it is read with GET');
+      if (guard?.viewer || !w.settings?.deskLeave) return answer(200, { ok: true, deskLeave: null });
+      return answer(200, { ok: true, deskLeave: await w.settings.deskLeave() });
     }
 
     if (path === '/api/shell/run' || path === '/api/shell/voice') {

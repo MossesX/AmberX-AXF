@@ -59,6 +59,7 @@ export const ROUTES: readonly AccessRoute[] = Object.freeze([
   route('/api/shell', READ, 'everyone', 'host', 'your own desktop as data'),
   route('/api/shell/run', ['POST'], 'everyone', 'host', 'run a command of your own shell; each command says who may use it'),
   route('/api/shell/voice', ['POST'], 'everyone', 'host', 'run what was said, on your own shell'),
+  route('/api/shell/leave', READ, 'everyone', 'host', 'whether a leave of your own desktop was asked (the page in the AXF Console app asks it every moment)'),
   route('/api/files', ['GET', 'HEAD', 'PUT'], 'everyone', 'relay', 'a file of your own, or a piece of your own upload: the link names its user', true),
   route('/health', READ, 'internal', 'files', 'whether the file service is up'),
   route('/v1', ['GET', 'HEAD', 'PUT', 'POST', 'DELETE'], 'internal', 'files', 'the file service: the console\'s host only, each call with an access for one user, one owner, one file and one use', true),

@@ -21,6 +21,7 @@ Native code exists only where Android requires it:
 | Floating toolbar over every app (draw-over-apps): expands to the full-screen console with the toolbar docked top-left, approval bar with an "Open approvals" link; its names (states, verbs, settings, events, the four API ways in) are the `overlay@1` contract, [OVERLAY.md](OVERLAY.md) | `OverlayService`, `OverlayRules`, `OverlayContract` |
 | Safe area: status bar, display cutout, navigation bar and keyboard from WindowInsets, set on the page as `--fx-safe-*` | `Insets`, `InsetsCss` |
 | `window.axfNativeHost` bridge (the console wraps it as `window.axfNative` and `native.*` actions) | `NativeBridge` |
+| Leaving the desktop: `leave()` puts the app away (the expanded overlay folds to its button, the app goes to what was behind it); Back asks the page first (`window.axfDesktopBack()`); bridge feature `leave` (0.4.0) | `LeaveRules`, `Leave` |
 | The page's own questions (`alert()`, `confirm()`, `prompt()`): the WebView draws them only in an activity, so in the expanded overlay the shell draws them in an overlay window; bridge feature `dialogs` (0.2.0) | `JsDialogs`, `DialogRules` |
 | Notifications, permissions (mic, notifications, overlay), wake, native look from the console's `--fx-*` tokens | `Notifier`, `Perms`, `Wake`, `ShellTheme` |
 | Web content updates, old console only: a newer console deploy reloads the page off screen, or shows the console's reload bar on screen (`native.update:<check\|reload\|state>`). The desktop and the hub's pages are never checked or reloaded by it | `ContentUpdate`, `UpdateRules` |
@@ -123,6 +124,22 @@ Deep links: any `https://devconsole.amberxai.com/…` or `https://console.amberx
 
 Build: `gradle :app:testDebugUnitTest :app:assembleDebug` (CI job "Gradle — framework modules…"; the APK joins the app
 catalog bundle as `console-droid.apk`).
+
+## Leaving the desktop (0.4.0)
+
+Brett, Dec 26 2026: "I want another way to exit out of the desktop. ... Triple. Triple tap." The desktop
+(apps/devconsole, desktop-leave@1) asks the app to put itself away: three quick taps on an empty spot, **Leave the
+desktop** in its hold menu, or "leave the desktop" by voice. Rules (`LeaveRules`, tested in `LeaveRulesTest`):
+
+| Asked with | The app |
+| --- | --- |
+| `leave()`, the floating full screen showing | folds to the small floating button: `{ok:true, left:"fold"}` |
+| `leave()`, the app showing | goes to what was behind it (`moveTaskToBack`): `{ok:true, left:"away"}` |
+| `leave()`, neither on screen | `{ok:false, error:"…nothing to put away"}` |
+| Back | asks the page `window.axfDesktopBack()` first. The desktop answers `menu`, `dialog` or `window` when it closed one itself (the app does nothing more), or `leave` with nothing left (the app folds or goes away). A page with no answer, or none within 600 ms (the old console, an older desktop, any other page), gets Back as before: one page back, else leave |
+
+Tabs, voice and open windows stay as they were. The page knows the app can do it from feature `leave` in `info()`;
+an app before 0.4.0 has neither, and the desktop says so in plain words. Nothing is stored on the phone for it.
 
 ## Moved from AmberX
 

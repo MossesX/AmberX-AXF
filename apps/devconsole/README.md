@@ -242,6 +242,30 @@ piece of the app's own screen.
 | "wallpaper settings" / "which pictures can be the wallpaper" / "put the wallpaper back" | `amberx.wallpaper.settings` / `.pictures` / `.reset` | the desktop's menu: Wallpaper… |
 | "start editing the share section" | `amberx.edit.this` | Edit this |
 
+**Leaving the desktop** (Brett, Dec 26 2026: "I want another way to exit out of the desktop. ... Triple. Triple tap.";
+desktop-leave@1, `framework/core/desktop-leave.ts`). In the AXF Console app, **three quick taps on an empty spot** of
+the desktop put the app away, whichever way it was opened: the floating full screen folds to its small floating
+button, the ordinary app goes to what was behind it. Tabs, voice and open windows stay as they were. Only empty
+desktop counts: never an icon, a window, the dock, a dialog or the Settings place, and never while something is
+dragged or held; one or two taps do nothing, and taps that are slow (over 450 ms apart) or far apart start the count
+again. The phone's **Back** does the same once the desktop has nothing left to close: the app asks the page first
+(`window.axfDesktopBack()`), which closes a menu, then a dialog (an unsaved settings page asks first, as its Close
+does), then puts away the window on top, and only then answers `leave`. The desktop's hold menu ends with **Leave the
+desktop**. Desktop settings → Desktop → **Triple tap leaves the desktop** (Basic, on by default) turns the triple tap
+off; Back and the menu item work either way. Each person's own: one row on axHub (`desk-leave.json`) only while it is
+off. By voice, **"leave the desktop"** (`amberx.desktop.leave`) from anywhere: the page in the app reads
+`GET /api/shell/leave` every 2 s while it is on screen and leaves if the ask is new and under 10 s old. It all goes
+over the bridge the page and the app share: the app announces feature `leave` and answers `leave()`
+(`{ok, left: "fold" | "away"}`); an older app (0.3.0 and before) has neither, and the page says plainly to install
+the newest one from axHub's Apps page. **In a plain browser there is nothing to leave to**: the menu item and the
+setting carry `onlyIn: 'app'` and are left out, and taps do nothing. This is not the triple tap on the Phone Connect
+bubble (it mutes the console), and the tab bar's button stays the way out for pages that are not the desktop.
+
+| Say | Command | Same as |
+|---|---|---|
+| "leave the desktop" / "exit the desktop" / "put the desktop away" | `amberx.desktop.leave` | a triple tap; Back with nothing open; the hold menu's Leave the desktop |
+| "turn off the triple tap" / "turn on the triple tap" | `amberx.desktop.tripletap` | Desktop: Triple tap leaves the desktop |
+
 ## Apps
 
 An app is a manifest and nothing else (`app.manifest.json`, amberx-app@1):

@@ -243,11 +243,11 @@ await run('amberx.window.close', { app: topApp });
 {
   await A.shell.run('amberx.tiles.reset');
   let m = await A.pages.desktopMenu();
-  check('live: nothing hidden, nothing changed, no window: the look of the icons and the wallpaper, then the settings', same(ids(m.items), ['appearance', 'icon-size', 'icon-names', 'wallpaper', 'desktop-settings', 'all-settings']), JSON.stringify(ids(m.items)));
+  check('live: nothing hidden, nothing changed, no window: the look of the icons and the wallpaper, then the settings, then the way out (in the app)', same(ids(m.items), ['appearance', 'icon-size', 'icon-names', 'wallpaper', 'desktop-settings', 'all-settings', 'sep-leave', 'leave']), JSON.stringify(ids(m.items)));
   await A.shell.run('amberx.tile.hide', { app: 'mail' });
   await A.shell.run('amberx.open', { app: 'notes' });
   m = await A.pages.desktopMenu();
-  check('live: a hidden icon and an open window bring their items', same(ids(m.items), ['appearance', 'icon-size', 'icon-names', 'wallpaper', 'desktop-settings', 'all-settings', 'sep-more', 'show-hidden', 'reset', 'fit']), JSON.stringify(ids(m.items)));
+  check('live: a hidden icon and an open window bring their items', same(ids(m.items), ['appearance', 'icon-size', 'icon-names', 'wallpaper', 'desktop-settings', 'all-settings', 'sep-more', 'show-hidden', 'reset', 'fit', 'sep-leave', 'leave']), JSON.stringify(ids(m.items)));
   const known = new Map(A.shell.commands().map((c) => [c.id, c]));
   check('live: every item is a command this desktop has, with an address and words to say it by voice', flat(m.items).every((i) => i.separator || i.items || (known.has(i.command!) && !!known.get(i.command!)!.address && known.get(i.command!)!.phrases.length > 0)), flat(m.items).filter((i) => i.command && !known.has(i.command)).map((i) => i.command).join(','));
   const pick = (id: string) => flat(m.items).find((i) => i.id === id)!;
