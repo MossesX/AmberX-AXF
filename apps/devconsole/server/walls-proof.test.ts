@@ -384,8 +384,11 @@ async function main() {
         check(`${name} opens ${vn}'s link: refused, and told nothing about the file`, theirs.status === 403 && theirs.data.code === 'refused' && !theirs.text.includes(t.secret));
         const theirToken = t.link.split('/').pop()!;
         const half = (x: string) => x.slice(0, Math.floor(x.length / 2));
+        // the sign's first character is changed, never its last: the last one of a base64url sign holds two bits that
+        // are not read, so "A" in its place can be the very same sign (the link then opens, rightly, and this failed about one run in eight)
+        const signAt = token.lastIndexOf('.') + 1;
         const forged = [
-          `${token.slice(0, -1)}${token.endsWith('A') ? 'B' : 'A'}`, `${half(theirToken)}${token.slice(half(theirToken).length)}`, `${half(token)}${theirToken.slice(half(token).length)}`,
+          `${token.slice(0, signAt)}${token[signAt] === 'A' ? 'B' : 'A'}${token.slice(signAt + 1)}`, `${half(theirToken)}${token.slice(half(theirToken).length)}`, `${half(token)}${theirToken.slice(half(token).length)}`,
           token.split('.').map((part, i) => (i === 0 ? theirToken.split('.')[0] : part)).join('.'), token.replace(me.account, t.account), Buffer.from(JSON.stringify({ u: t.account, o: t.fileOwner, f: t.file, a: 'get' })).toString('base64url'),
           `${Buffer.from(JSON.stringify({ u: t.account, o: t.fileOwner, f: t.file, a: 'get', e: 9999999999 })).toString('base64url')}.${'0'.repeat(64)}`, t.file, `${t.fileOwner}/${t.file}`, `..%2F..%2Fareas%2F${encodeURIComponent(t.fileOwner.replace('/', '$'))}%2Fu-${t.account}%2F${t.file}%2Forig`,
         ];
