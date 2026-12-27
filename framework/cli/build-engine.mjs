@@ -50,6 +50,11 @@ const ANDROID_SPEC = join(FRAMEWORK_DIR, 'schemas/asset-types.android.json');
 if (existsSync(ANDROID_SPEC)) {
   for (const [id, t] of Object.entries(readJson(ANDROID_SPEC).types)) spec.types[id] ??= { ...t, optional: true };
 }
+/** Asset types only the AmberX shell draws (desktop-widget first), layered the same way: validated and given a schema, never shared. */
+const AMBERX_SPEC = join(FRAMEWORK_DIR, 'schemas/asset-types.amberx.json');
+if (existsSync(AMBERX_SPEC)) {
+  for (const [id, t] of Object.entries(readJson(AMBERX_SPEC).types)) spec.types[id] ??= { ...t, optional: true };
+}
 export const structure = readJson(join(FRAMEWORK_DIR, 'schemas/app-structure.json'));
 
 /* ------------------------------------------------------------------ */

@@ -28,11 +28,12 @@ import {
   type DeskWidgetsView,
 } from './desktop-widgets';
 import { desktopWidgetErrors, widgetDataErrors } from './engines/desktop-widget-rules.mjs';
-import { createFrameworkMaps } from './engines/asset-maps.mjs';
+import { createFrameworkMaps, mapForAssetType } from './engines/asset-maps.mjs';
 import { consoleAsset, registerConsoleAssets } from './engines/console-assets.mjs';
 import { appearanceBox, desktopMenu, desktopSettingAddress, desktopSettingsButton, type DesktopMenuItem } from './desktop-settings';
 import { createSettingsPages, type SettingsOwner } from './settings-page';
 import { validateAsset } from './validate';
+import { ASSET_TYPES } from './types';
 import { spawnSync } from 'node:child_process';
 
 async function main() {
@@ -51,9 +52,11 @@ const json = (rel: string) => JSON.parse(fs.readFileSync(path.join(here, '..', r
 /* ------------------------------------------------------------------ the asset type, like every other */
 
 const registry = json('schemas/asset-types.json');
-const type = registry.types['desktop-widget'];
-check('desktop-widget is an asset type of its own in the registry, before the access policy', !!type && Object.keys(registry.types).indexOf('desktop-widget') === Object.keys(registry.types).indexOf('uac-policy') - 1);
-check('…it is not a banner or toolbar widget, never rolled, and the AmberX shell\'s alone', type.widget !== true && type.attachable !== true && type.roll.slot === false && type.roll.asset === false && type.shared === false && type.only === 'amberx');
+const own = json('schemas/asset-types.amberx.json');
+const type = own.types['desktop-widget'];
+check('desktop-widget is an asset type of its own, in the registry of the types only the AmberX shell draws', !!type && own.$id === 'axf/asset-types.amberx' && own.frameworkVersion === registry.frameworkVersion);
+check('…so the shared registry, and every list and fixture made from it, is as it was', !('desktop-widget' in registry.types) && !(ASSET_TYPES as readonly string[]).includes('desktop-widget'));
+check('…it is not a banner or toolbar widget, never rolled, never shared', type.widget !== true && type.attachable !== true && type.roll.slot === false && type.roll.asset === false && type.shared === false);
 check('…a skin reaches it: it says how', type.skin?.by === 'none' && /tokens/.test(type.skin.why));
 const schema = json('schemas/json/desktop-widget.schema.json');
 const dataProps = schema.properties?.data?.properties ?? {};
@@ -61,8 +64,9 @@ check('its schema is generated, with every field of the contract', ['owner', 'ic
 const iface = json('assets/settings/default-desktop-widget.json');
 check('its default settings interface ships, built for it', iface.type === 'settings' && iface.data.builtFor === 'asset:desktop-widget');
 const maps = createFrameworkMaps({ assetTypes: registry.types, tokens: json('schemas/token-registry.json').tokens }).maps;
-check('it has its own map in the map of maps', maps.mapOfMaps().maps.some((m: any) => m.id === 'desktop-widget' && m.assetTypes.includes('desktop-widget')));
 const reg = registerConsoleAssets(maps);
+check('it has its own map in the map of maps, defined when the shell\'s assets are registered', maps.mapOfMaps().maps.some((m: any) => m.id === 'desktop-widget' && m.assetTypes.includes('desktop-widget')) && mapForAssetType(maps, 'desktop-widget') === 'desktop-widget');
+check('…registering twice, or after the type was adopted with the others, is the same map', registerConsoleAssets(maps).ok && registerConsoleAssets(createFrameworkMaps({ assetTypes: { ...registry.types, ...own.types }, tokens: [] }).maps).ok && maps.mapOfMaps().maps.filter((m: any) => m.id === 'desktop-widget').length === 1);
 check('…and the console registers the widget every widget is drawn from, with its parts', reg.ok && maps.has(DESK_WIDGET_ASSET) && ['frame', 'name', 'icon', 'text', 'number', 'state', 'rows', 'row', 'buttons', 'button', 'problem', 'again', 'empty'].every((p) => maps.has(`${DESK_WIDGET_ASSET}#${p}`)), JSON.stringify(reg.problems));
 check('…held by the desktop page, which has a part for the widgets', consoleAsset('page:amberx.desktop').holds.includes(DESK_WIDGET_ASSET) && consoleAsset('page:amberx.desktop').parts.some((p: any) => p.id === 'widgets'));
 

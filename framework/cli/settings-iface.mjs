@@ -26,8 +26,14 @@ const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const writeJson = (f, v) => { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, `${JSON.stringify(v, null, 2)}\n`); };
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-single', '.git', 'sessions', 'changes', '_claude']);
 
+/** The shared registry plus the types only the AmberX shell draws (asset-types.amberx.json): each has a default interface. */
+function typeSpecs(root = ROOT) {
+  const own = join(root, 'framework/schemas/asset-types.amberx.json');
+  return { ...readJson(join(root, 'framework/schemas/asset-types.json')).types, ...(existsSync(own) ? readJson(own).types : {}) };
+}
+
 export function assetTypes(root = ROOT) {
-  return Object.keys(readJson(join(root, 'framework/schemas/asset-types.json')).types);
+  return Object.keys(typeSpecs(root));
 }
 
 /** Console plugin folders (a folder with plugin.json; `_` folders are templates). */
@@ -44,7 +50,7 @@ function pluginLabel(root, folder) {
 /** Every default this repo ships: `[{ owner, file, asset }]`. */
 export function plannedDefaults(root = ROOT) {
   const types = assetTypes(root);
-  const spec = readJson(join(root, 'framework/schemas/asset-types.json')).types;
+  const spec = typeSpecs(root);
   const out = [];
   for (const t of types) {
     const owner = `asset:${t}`;

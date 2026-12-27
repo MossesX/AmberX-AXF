@@ -7,5 +7,5 @@ it is for and how often it is read again. The desktop draws it; it has no code a
 - Contract and rules: `framework/core/engines/desktop-widget-rules.mjs`
 - The running half (each person's widgets, places and settings on axHub; the commands): `framework/core/desktop-widgets.ts`
 - A widget an app or a plugin ships is not a file here: it is listed in its manifest (`widgets`).
-- This type is the AmberX shell's alone (`"shared": false`, `"only": "amberx"` in `framework/schemas/asset-types.json`):
+- This type is the AmberX shell's alone (it is listed in `framework/schemas/asset-types.amberx.json`, not in the shared `asset-types.json`):
   nothing here is baked into the other apps.

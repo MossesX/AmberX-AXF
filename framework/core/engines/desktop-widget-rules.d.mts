@@ -1,6 +1,7 @@
 /** desktop-widget@1: types of desktop-widget-rules.mjs (the contract of a desktop widget and its pure rules). */
 export const DESKTOP_WIDGET_TYPE: 'desktop-widget';
 export const DESKTOP_WIDGET_CONTRACT: 'desktop-widget@1';
+export const DESKTOP_WIDGET_MAP: { readonly id: 'desktop-widget'; readonly label: string; readonly plural: string; readonly assetTypes: readonly string[] };
 export const WIDGET_DESKTOP_OWNER: 'desktop';
 export type WidgetSize = 'small' | 'wide' | 'tall' | 'large';
 export type WidgetTone = 'neutral' | 'success' | 'warning' | 'danger' | 'accent';

@@ -30,9 +30,12 @@
  */
 
 import { assetRef } from './asset-map.mjs';
+import { DESKTOP_WIDGET_MAP } from './desktop-widget-rules.mjs';
 import { DEFAULT_SETTINGS_KNOWN, DEFAULT_SETTINGS_LAYOUT, defaultSettingsLayoutOf, defaultSettingsPartId, defaultSettingsParts, fillSettingsText } from './default-settings.mjs';
 
 export const CONSOLE_ASSETS_CONTRACT = 'console-assets@1';
+/** The maps of the asset types only this shell draws (asset-types.amberx.json): one map each, in the map of maps. */
+export const CONSOLE_OWN_MAPS = Object.freeze([DESKTOP_WIDGET_MAP]);
 /** The app these screens belong to (apps/devconsole/app.manifest.json). */
 export const CONSOLE_APP = 'devconsole';
 
@@ -499,6 +502,13 @@ export function consoleAsset(ref) {
  * `{ ok, problems }`; nothing is registered when it is not ok.
  */
 export function registerConsoleAssets(maps) {
+  // the shell's own asset types (framework/schemas/asset-types.amberx.json) are in no shared registry, so their maps
+  // are defined here, before anything lands in them; defining one again the same way changes nothing
+  for (const map of CONSOLE_OWN_MAPS) {
+    if (maps.types().some((t) => t.id === map.id)) continue;
+    const r = maps.defineMap({ ...map, assetTypes: [...map.assetTypes] });
+    if (!r.ok) return { ok: false, problems: r.problems };
+  }
   return maps.register(consoleAssetEntries());
 }
 

@@ -5,8 +5,8 @@
  *
  * The shared set is generated, never hand-copied:
  *   roots    every framework/assets file of a shared type (asset-types.json: a type is shared unless it says
- *            `"shared": false`; a type that says `only` is one shell's alone, so the default settings interface built
- *            for it stays out too) + the extra roots in framework/schemas/shared-assets.json (brand-library entries apps use)
+ *            `"shared": false`; a type of asset-types.amberx.json is the AmberX shell's alone, so the default settings
+ *            interface built for it stays out too) + the extra roots in framework/schemas/shared-assets.json (brand-library entries apps use)
  *   closure  every asset those need (app-assets.mjs: design packages → themes, branding → marks, toolbars → widgets…),
  *            from framework/assets, then framework/brand-library
  * It is baked into each listed app at src/axf/assets/<type>/<id>.json (with the rest of the baked framework, recorded in
@@ -49,10 +49,11 @@ export function sharedSet(root = ROOT) {
   const types = new Set(sharedTypes(root));
   const refs = [];
   const fw = join(root, 'framework/assets');
-  // a type only one shell draws (asset-types.json `only`, e.g. the AmberX desktop's widgets) is not shared, and neither
-  // is the default settings interface built for it: no other app has anything to set with it
-  const spec = readJson(join(root, 'framework/schemas/asset-types.json')).types;
-  const forOnly = new Set(Object.entries(spec).filter(([, t]) => t.only).map(([id]) => `asset:${id}`));
+  // a type only the AmberX shell draws (framework/schemas/asset-types.amberx.json, e.g. the desktop's widgets) is not
+  // in the shared registry, and the default settings interface built for it is not shared either: no other app has
+  // anything to set with it
+  const shellSpec = join(root, 'framework/schemas/asset-types.amberx.json');
+  const forOnly = new Set(existsSync(shellSpec) ? Object.keys(readJson(shellSpec).types ?? {}).map((id) => `asset:${id}`) : []);
   for (const t of readdirSync(fw)) {
     if (!types.has(t) || !statSync(join(fw, t)).isDirectory()) continue;
     for (const n of readdirSync(join(fw, t))) {

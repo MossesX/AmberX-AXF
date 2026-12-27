@@ -34,6 +34,12 @@
 
 export const DESKTOP_WIDGET_TYPE = 'desktop-widget';
 export const DESKTOP_WIDGET_CONTRACT = 'desktop-widget@1';
+/**
+ * The type's own map in the map of maps (asset-maps@1). The type is the AmberX shell's alone, so it is listed in
+ * framework/schemas/asset-types.amberx.json and not in the shared registry: whoever registers the shell's assets
+ * defines this map first (`registerConsoleAssets`), the way `adoptAssetTypes` gives a shared type its map.
+ */
+export const DESKTOP_WIDGET_MAP = Object.freeze({ id: DESKTOP_WIDGET_TYPE, label: 'Desktop widget', plural: 'Desktop widgets', assetTypes: Object.freeze([DESKTOP_WIDGET_TYPE]) });
 /** Whose a widget is when it is the desktop's own. */
 export const WIDGET_DESKTOP_OWNER = 'desktop';
 
