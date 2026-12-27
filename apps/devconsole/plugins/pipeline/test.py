@@ -405,6 +405,20 @@ for n in (nb, nc):
     (HD / f"landed-{n}").write_text("")
 check(passes_until(lambda: plan_of(gb)["status"] == "landed" and plan_of(gc)["status"] == "landed", 6) and not refs() and not merges(nb) and not merges(nc),
       "a PR the gate merged is found merged and reported landed; the pipeline itself merged neither", [plan_of(gb)["status"], plan_of(gc)["status"], refs()])
+refs_before = set(refs())
+gd, nd = to_built("Gate D", "gd.py")
+gate_says("error", "It could not be put in the sandbox: main cannot be pulled into the branch (a conflict)", sha=head_of(gd))
+os.environ["STUB_HOLD"] = "1"   # the fix run it starts stays running, so the build is seen where it went
+a_pass()
+p = plan_of(gd)
+check("fix-pr" in [h.get("to") for h in p.get("history") or []] and p["status"] != "built" and not merges(nd) and gd not in stuck_ids() and not parked_of(gd),
+      "the gate cannot pull main into the branch: nothing merges, and the build goes to a fix run that merges main in (its new commit is asked again), never stuck",
+      [p["status"], [h.get("to") for h in p.get("history") or []], stuck_ids()])
+os.environ["STUB_HOLD"] = ""
+g = run("pipeline.give-up", {"id": gd, "confirm": True, "by": "test", "why": "gate conflict drill over"})
+check(g.get("gaveUp") == gd, "(the drill's build is given up on)", g)
+for ref in set(refs()) - refs_before:   # the drill's own markers (a given-up build keeps them for a look)
+    sh("update-ref", "-d", ref, cwd=SCR)
 for f in HD.glob("gh-statuses-*"):
     f.unlink()
 os.environ.update(AXF_PIPELINE_GATE="", STUB_TOUCH="m.py")

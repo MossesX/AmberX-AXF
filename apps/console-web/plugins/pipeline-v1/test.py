@@ -1055,8 +1055,16 @@ os.environ["GATE_MERGE"] = "on"
 r = pv("land", {"id": eid})
 check(r["state"] == "landed" and item(eid)["status"] == "landed" and not merges(194) and item(eid)["build"]["merged"]["sha"] == "a" * 40,
       f"gate: a PR the gate merged is found merged and reported landed; the pipeline itself merged nothing ({r.get('note')})")
+cid, chead, cbr = to_built("Conflicts at the gate", 195)
+view(195, cbr, chead)
+gate_says("error", "It could not be put in the sandbox: main cannot be pulled into the branch (a conflict)", sha=chead)
+r = pv("land", {"id": cid})
+check(r["ok"] and r["state"] == "conflict" and r["gate"] == "failed" and item(cid)["status"] == "fix-pr" and (item(cid)["build"].get("ci") or {}).get("state") == FX.CONFLICT
+      and "asked again" in r["note"] and not merges(195),
+      f"gate: the gate cannot pull main into the branch: nothing merges, and it goes to a fix run that merges main in (its new commit is asked again), never stuck ({r.get('note')})")
+bs("POST", "pipeline/report", {"id": cid, "status": "failed", "note": "gate conflict drill over"})
 os.environ["GATE_MERGE"] = "off"
-for k in [k for k in os.environ if k.startswith("GH_STATUSES_") or k in ("GH_PR_VIEW_193", "GH_PR_VIEW_MERGED_193", "GH_PR_VIEW_194", "GH_PR_VIEW_MERGED_194")]:
+for k in [k for k in os.environ if k.startswith("GH_STATUSES_") or k in ("GH_PR_VIEW_193", "GH_PR_VIEW_MERGED_193", "GH_PR_VIEW_194", "GH_PR_VIEW_MERGED_194", "GH_PR_VIEW_195", "GH_PR_VIEW_MERGED_195")]:
     del os.environ[k]
 gate_says("success", APPROVED)   # the flows below are about the merge itself again
 new_dir = HERE.parents[2] / "devconsole" / "plugins" / "pipeline" / "host"

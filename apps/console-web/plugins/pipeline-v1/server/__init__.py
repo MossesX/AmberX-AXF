@@ -929,6 +929,9 @@ def merge_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1")
     return out
 
 
+GATE_CONFLICT_RE = re.compile(r"main cannot be pulled into the branch", re.I)   # the sandbox gate's words for a conflict with main
+
+
 def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> dict[str, Any]:
     """Land a built build: report built -> landing, merge its PR into main (prci.land: gh pr merge --merge
     --match-head-commit at the head whose CI went green, never admin), report landing -> landed with the merge commit,
@@ -956,7 +959,7 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> d
     if not isinstance(pr.get("number"), int):
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"{b['id']} has no PR to land"}
     if dry_run:
-        return {"ok": True, "id": b["id"], "state": "plan", "dryRun": True, "note": f"would merge PR #{pr['number']} into main and clean up"}
+        return {"ok": True, "id": b["id"], "state": "plan", "dryRun": True, "note": f"would merge PR #{pr['number']} into main once Brett has approved its commit in the sandbox, and clean up"}
     if (nh := _no_hands(b["id"])):
         return nh
     wt = launcher.data_dir() / "worktrees" / b["id"]
@@ -984,6 +987,15 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline-v1") -> d
                 if prci.gate_installed() else
                 f"PR #{n} has no answer from the sandbox gate, and the gate is not switched on on this host (deploy/sandbox-gate.mjs --install); nothing merges without Brett's approval of its commit")
         return {"ok": True, "id": b["id"], "state": "approval", "gate": "queued" if prci.gate_installed() else "off", "sha": gate["sha"], "note": note}
+    if gate["state"] == "failed" and GATE_CONFLICT_RE.search(gate.get("note") or ""):
+        # the gate could not pull main into the branch (a conflict) and never tries that commit again: the fix run
+        # merges main in and resolves it, and the build's new head is a new commit, which goes back to the sandbox
+        note = f"PR #{n} could not be put in the sandbox ({gate['note'][:160]}); a fix run merges {prci.BASE} in and resolves the conflict, and the new commit is asked again"
+        try:
+            s.report({"id": b["id"], "status": "fix-pr", "note": note, "ci": {"state": fixer.CONFLICT, "url": ""}}, by)
+        except Exception as e2:  # noqa: BLE001
+            return {"ok": False, "id": b["id"], "state": "failed", "gate": "failed", "sha": gate["sha"], "note": f"{note}; the move to fix-pr was refused: {_refusal(e2)}"[:400]}
+        return {"ok": True, "id": b["id"], "state": "conflict", "reported": "fix-pr", "gate": "failed", "sha": gate["sha"], "note": note}
     if gate["state"] in ("denied", "failed"):
         note = (f"Brett denied PR #{n} in the sandbox" if gate["state"] == "denied" else f"PR #{n} could not be put in the sandbox") + (f": {gate['note']}" if gate.get("note") else "")
         return {"ok": False, "id": b["id"], "state": "failed", "gate": gate["state"], "sha": gate["sha"], "note": note[:400]}
