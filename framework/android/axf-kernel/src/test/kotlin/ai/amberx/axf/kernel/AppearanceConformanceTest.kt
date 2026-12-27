@@ -104,7 +104,7 @@ class AppearanceConformanceTest {
 
     private fun runtime(): AxfRuntime {
         val registry = AssetRegistry(types)
-        for (dir in assetsDir.listFiles()!!.filter { it.isDirectory }) for (file in dir.listFiles()!!) registry.register(file.readText().parseJsonObject()!!)
+        for (dir in assetsDir.listFiles()!!.filter { it.isDirectory }) for (file in dir.listFiles()!!.filter { it.extension == "json" }) registry.register(file.readText().parseJsonObject()!!)
         val defaults = File("../../defaults.json").readText().parseJsonObject()!!.mapValues { it.value.jsonPrimitive.content }
         val manifest = AxfManifest.fromJson(kotlinx.serialization.json.buildJsonObject {
             put("\$axf", JsonPrimitive("manifest@1"))
