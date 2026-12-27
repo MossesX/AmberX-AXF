@@ -224,3 +224,27 @@ A fix run reads it before it starts, so a known failure is never worked out twic
   builds. It is one part of the plugin's document on axHub (`fixes`), never a file in a checkout.
 
 **Locked by a test:** `screen.test.ts`.
+
+## 8. Clashes and forecasts
+
+The splitter's file list for a step is a forecast. Steps that share no forecast file run side by side, each in a
+worktree of its own, and the pipeline compares what each really changed when it brings them together.
+
+- A step's done report may carry `beyond`: the files it changed beyond the splitter's forecast (never for a step
+  whose list is the plan's own: that list is a fence). They are kept on the step and in this Build Studio's document
+  (`forecasts`, one row of the state table on axHub; `forecast.ts`): the step's name, its app, what was forecast and
+  what it changed beyond it. The newest 300 are kept.
+- Every build `pipeline.next` hands out (taken or `queued`) carries `forecast` `{ files, like }` on each step whose
+  files are the splitter's to work out and whose name is like a step seen before (half its words or more, the same
+  app): the files that step changed beyond its forecast, and which steps they come from. The splitter adds the ones
+  that exist to its own forecast before the groups are made. No command of its own: nothing new is asked.
+- A report may carry `clash`: `{ step, state: "again" | "in" | "failed", again, files, with, kind, kept, costS,
+  tookS, text }`. `again` = two steps changed the same file and could not be put together: the step that finished
+  first (`with`) is kept, `step` runs again on top of it (`again` = which re-run, never one of its tries; `costS` =
+  the run that has to be done again; `kept` = the commit its first work is kept at). `in` = the step that ran again
+  is in (`tookS` = how long the re-run took). `failed` = it still clashed after the cap. Each is a line of the
+  build's history in plain words (what clashed, which step is kept, which runs again, the cost in time), is kept on
+  the build (`build.clashes`, the pipeline's own words in `text`) and, for a test build, is an event of the test log.
+
+**Locked by a test:** `build-studio.test.ts`.
+

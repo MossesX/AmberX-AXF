@@ -15,6 +15,7 @@ and menus), by voice from the phone, by REST (`POST /api/shell/run`) and by MCP.
 | The orchestrator's default order and its date and time column | `orchorder.ts` |
 | The screen: a page@1 document (the nav bar with drop-downs, every section, the slot badges, the dialogs) and its own commands | `screen.ts` |
 | The Fix Library | `fixes.ts` |
+| What steps changed beyond their forecast, for the next split of a similar step | `forecast.ts` |
 | Where it is kept: rows in Postgres on axHub, one write whole or not at all | `store.ts`, `rows.ts` |
 | Who drives the builds: the old Build Studio or this one, never both | `driver.ts` |
 | Reading the old Build Studio's plans, queue, history, archive, test runs, undo list and fix library into this one | `importer.ts`, `relay.ts` (the carrier, run outside the plugin), `deploy/build-studio-copy.mjs` (backup, copy, compare, timer) |

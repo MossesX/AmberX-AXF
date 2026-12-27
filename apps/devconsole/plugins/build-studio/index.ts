@@ -752,9 +752,15 @@ const pipelineNext: PluginRun = async (args, ctx) => {
   const limit = Math.max(1, Math.min(Math.trunc(Number(args.limit)) || 1, 20));
   const rules = rulesOf(args);
   if (!D.drives(doc)) return { lane, builds: [], control: brakeView(doc, lane), driver: D.stamp(doc), said: `Nothing may start here. ${D.OFF_SAID}` };
-  const builds = M.take(doc, lane, limit).map((it) => P.forPipeline(it, rulesFor(rules, it)));
+  // every step handed out carries what steps like it changed beyond their forecast before (`forecast`, forecast.ts;
+  // PIPELINE.md §8): the splitter adds those files to its own forecast, so the next split of a similar step knows better
+  const known = (it: M.Item, out: M.Item): M.Item => {
+    const got = FC.learned(doc, it);
+    return Object.keys(got).length ? { ...out, steps: (out.steps as Rec[]).map((st) => (got[st.id] ? { ...st, forecast: got[st.id] } : st)) } : out;
+  };
+  const builds = M.take(doc, lane, limit).map((it) => known(it, P.forPipeline(it, rulesFor(rules, it))));
   // queued: every queued build of the lane with its steps, so the pipeline works out their real files before one is taken
-  const queued = args.queued ? M.queue(doc, lane).slice(0, 20).map((it) => P.forPipeline(it, [])) : undefined;
+  const queued = args.queued ? M.queue(doc, lane).slice(0, 20).map((it) => known(it, P.forPipeline(it, []))) : undefined;
   return { lane, builds, ...(queued ? { queued } : {}), control: brakeView(doc, lane), driver: D.stamp(doc), said: builds.length ? `Next: ${builds.map((b) => b.title).join('; ')}.` : 'Nothing may start now.' };
 };
 
@@ -1034,17 +1040,6 @@ const pipelineFixes: PluginRun = async (args, ctx) => {
   return { fixes: all, brief: F.fixesBrief(doc, app), said: all.length ? `${all.length} fix${all.length === 1 ? '' : 'es'} in the library.` : 'The Fix Library is empty.' };
 };
 
-/** What steps like this build's changed beyond their forecast before (PIPELINE.md §8): the splitter adds those files. */
-const pipelineForecasts: PluginRun = async (args, ctx) => {
-  const doc = await read(ctx);
-  const target = ref(args);
-  const all = FC.misses(doc);
-  if (!target) return { steps: {}, total: all.length, misses: all.slice(0, 50), said: all.length ? `${all.length} step${s(all.length)} changed files beyond the forecast so far.` : 'No step has changed files beyond its forecast yet.' };
-  const it = M.find(doc, target);
-  const got = FC.learned(doc, it);
-  return { id: it.id, title: it.title, steps: got, total: all.length, said: FC.learnedSaid(it.title, got, all.length) };
-};
-
 /* ------------------------------------------------------------------ the screen (screen.ts) */
 
 const S = createScreen({ read, change, store: storeOf, driverSaid });
@@ -1068,7 +1063,6 @@ const own: Record<string, PluginRun> = {
   'test-log': testLog, 'test-log.run': testLogRun, statuses, reload,
   driver, 'driver.sync': driverSync, 'driver.take': driverTake, 'driver.release': driverRelease, 'driver.export': driverExport,
   'fix-library': fixLibrary, 'fix.show': fixShow, 'fix.add': fixAdd, 'fix.edit': fixEdit, 'fix.remove': fixRemove, 'fix.undo': fixUndo, 'pipeline.fixes': pipelineFixes,
-  'pipeline.forecasts': pipelineForecasts,
   ...S.commands,
 };
 

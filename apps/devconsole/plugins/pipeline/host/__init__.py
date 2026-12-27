@@ -243,20 +243,15 @@ def work_out_queued(s: Any, by: str, but: str = "") -> list[dict[str, Any]]:
 
 def learned(s: Any, item: dict[str, Any], res: dict[str, Any], repo: Path) -> list[str]:
     """The splitter's forecast, made better by what happened before: for every step the splitter filled, the files
-    that steps like it changed beyond their forecast (Build Studio keeps them: `pipeline.forecasts`) are added to its
-    files, so two steps that would meet in such a file are not put side by side again. Only files that are in the
-    checkout, never a status or notes file, never for a step whose list is the plan's own or still empty. Changes
-    `res` in place. → the split log's lines about it ([] when nothing is known or this Build Studio keeps none)."""
-    if not hasattr(s, "forecasts"):
-        return []
-    try:
-        got = s.forecasts(item["id"]) or {}
-    except Exception:  # noqa: BLE001 — the split goes on with its own forecast
-        return []
+    that steps like it changed beyond their forecast (Build Studio keeps them and hands them out on the step:
+    `forecast`, PIPELINE.md §8) are added to its files, so two steps that would meet in such a file are not put side
+    by side again. Only files that are in the checkout, never a status or notes file, never for a step whose list is
+    the plan's own or still empty. Changes `res` in place. → the split log's lines about it ([] when nothing is known)."""
+    got = {st.get("id"): st["forecast"] for st in item.get("steps") or [] if isinstance(st.get("forecast"), dict)}
     num = {st["id"]: i for i, st in enumerate(item.get("steps") or [], 1)}
     lines = []
     for x in res.get("steps") or []:
-        k = got.get(x["id"]) if isinstance(got, dict) else None
+        k = got.get(x["id"])
         if not isinstance(k, dict) or not x.get("filled") or not x.get("files"):
             continue
         add = [f for f in k.get("files") or [] if isinstance(f, str) and f not in x["files"] and not notes.is_notes(f)
@@ -406,7 +401,7 @@ def finish_step(item_id: str, step_id: str, since: str, ok: bool = True, result:
     except (ValueError, RuntimeError) as e:
         return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
     outside, merged, noted, beyond = rep.pop("outside"), rep.pop("merged", []), rep.pop(launcher.NOTES_TOO, []), rep.pop("beyond", [])
-    if beyond and rep["steps"][0]["status"] == "done" and hasattr(s, "forecasts"):
+    if beyond and rep["steps"][0]["status"] == "done" and getattr(s, "keeps_clashes", False):
         rep["steps"][0]["beyond"] = beyond   # kept by Build Studio: the next split of a similar step knows better
     out = {"ok": True, "id": b["id"], "report": rep, "outside": outside, "merged": merged, "notes": noted, "beyond": beyond, "dryRun": dry_run}
     if not dry_run:
@@ -752,7 +747,7 @@ def _bring_in(s: Any, b: dict[str, Any], st: dict[str, Any], since: str, end: di
             note = together.in_note(b, sid, n, took)
             sr["result"] += f" ({n} re-run{'' if n == 1 else 's'} after a clash, not counted as a try)"
             rep["note"] = note[:400]
-            if hasattr(s, "forecasts"):   # a Build Studio that keeps the clash log
+            if getattr(s, "keeps_clashes", False):   # a Build Studio that keeps the clash log
                 rep["clash"] = {"step": sid, "state": "in", "again": n, "tookS": int(took), "text": note[:1000]}
         return None
     with_ = ", ".join(c.get("with") or []) or "work already in the build"
@@ -769,7 +764,7 @@ def _bring_in(s: Any, b: dict[str, Any], st: dict[str, Any], since: str, end: di
         out = {**here, "status": "failed", "ok": True, "clash": n, "files": c["files"], "note": note}
         try:
             s.report({"id": b["id"], "note": note[:400], "steps": [{"id": sid, "status": "failed", "result": note[:500]}],
-                      **({"clash": {"step": sid, "state": "failed", "again": n, "files": c["files"], "with": c.get("with") or [], "text": note[:1000]}} if hasattr(s, "forecasts") else {})}, by)
+                      **({"clash": {"step": sid, "state": "failed", "again": n, "files": c["files"], "with": c.get("with") or [], "text": note[:1000]}} if getattr(s, "keeps_clashes", False) else {})}, by)
         except Exception as e2:  # noqa: BLE001
             out.update(ok=False, refused=_refusal(e2))
         return "finished", out
@@ -779,7 +774,7 @@ def _bring_in(s: Any, b: dict[str, Any], st: dict[str, Any], since: str, end: di
     try:
         s.report({"id": b["id"], "note": note[:400], "steps": [{"id": sid, "status": "running", "result": note[:500]}],
                   **({"clash": {"step": sid, "state": "again", "again": run["n"], "kind": c["kind"], "files": c["files"], "with": c.get("with") or [],
-                                "kept": c["kept"], "costS": int(cost), "text": note[:1000]}} if hasattr(s, "forecasts") else {})}, by)
+                                "kept": c["kept"], "costS": int(cost), "text": note[:1000]}} if getattr(s, "keeps_clashes", False) else {})}, by)
     except Exception as e:  # noqa: BLE001
         out.update(refused=_refusal(e))
     return "retried", out

@@ -99,7 +99,6 @@
     {"id": "app.show", "label": "Show the plans of an app", "effect": "read", "phrases": ["show the plans of app *"], "group": "Apps"},
     {"id": "app.open", "label": "Show an app of the list", "effect": "read", "phrases": ["show app *", "open app *"], "group": "Apps"},
     {"id": "pipeline.fixes", "label": "The Fix Library, as a fix run reads it", "effect": "read", "phrases": ["what is in the fix library for the pipeline"], "group": "Pipeline"},
-    {"id": "pipeline.forecasts", "label": "Files steps changed beyond their forecast", "effect": "read", "phrases": ["which steps changed more files than forecast", "what did steps change beyond their forecast"], "group": "Pipeline"},
     {"id": "screen", "label": "The Build Studio page", "effect": "host", "phrases": ["build studio page", "draw the build studio page"], "group": "Plans"},
     {"id": "go", "label": "Go to a page of Build Studio", "effect": "change", "phrases": ["go to build studio *", "build studio go to *"], "group": "Plans"},
     {"id": "filter", "label": "Filter the plans, the builds or the archive", "effect": "change", "phrases": ["filter the plans by *", "filter build studio *"], "group": "Plans"},

@@ -4,10 +4,10 @@
  * The splitter's file list for a step is a forecast: the files it expects the step to change. A step will sometimes
  * change a file it did not name. The pipeline reports those files with the step when it is done (`beyond` on a step of
  * `pipeline.report`, PIPELINE.md §8), and they are kept here: the step's name, its app, what was forecast and what it
- * changed beyond it. Before a build is split the pipeline asks `pipeline.forecasts` `{ id }`: for every step of the
- * build that is like a step seen before (the same words in its name, the same app), the files that step changed
- * beyond its forecast. The splitter adds them to its own forecast, so two steps that would meet in such a file are
- * not put side by side again.
+ * changed beyond it. Every build handed to the pipeline (`pipeline.next`) carries, on each step that is like a step
+ * seen before (the same words in its name, the same app), the files that step changed beyond its forecast
+ * (`forecast`). The splitter adds them to its own forecast, so two steps that would meet in such a file are not put
+ * side by side again.
  *
  * Kept as a part of Build Studio's document (`forecasts`, one row of the state table on axHub), like the Fix Library.
  * Nothing here is a file in a checkout. Pure: every function works on the document it is given.
@@ -88,12 +88,4 @@ export function learned(doc: Doc, it: Rec): Record<string, Learned> {
     if (files.length) out[st.id] = { files, like: like.slice(0, 5).map((m) => ({ title: m.title, build: m.build, at: m.at, files: m.beyond })) };
   }
   return out;
-}
-
-/** In plain words, for the answer of `pipeline.forecasts`. */
-export function learnedSaid(title: string, got: Record<string, Learned>, total: number): string {
-  const n = Object.keys(got).length;
-  if (!total) return 'No step has changed files beyond its forecast yet.';
-  if (!n) return `Nothing is known about steps like those of ${title}.`;
-  return `${n} step${n === 1 ? '' : 's'} of ${title} ${n === 1 ? 'is' : 'are'} like steps that changed more files than forecast before; those files are added to the forecast.`;
 }

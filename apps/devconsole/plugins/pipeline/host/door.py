@@ -146,6 +146,8 @@ class ShellStudio:
 
     contract = "build-pipeline@1"
 
+    keeps_clashes = True   # this Build Studio keeps a report's `clash` and a step's `beyond` (PIPELINE.md §8)
+
     def __init__(self, door: Door, rules: list[dict[str, Any]] | None = None, adapter: str = "pipeline", label: str = "Pipeline"):
         self.door, self.adapter, self.label = door, adapter, label
         self.rules = slim(rules)
@@ -218,10 +220,6 @@ class ShellStudio:
 
     def fixes(self, item_id: str) -> str:
         return str(self._run("pipeline.fixes", {"id": item_id}).get("brief") or "")
-
-    def forecasts(self, item_id: str) -> dict[str, Any]:
-        """{step id: {files, like}}: what steps like this build's changed beyond their forecast before (PIPELINE.md §8)."""
-        return dict(self._run("pipeline.forecasts", {"id": item_id}).get("steps") or {})
 
     def report(self, report: dict[str, Any], by: str = "pipeline") -> dict[str, Any]:
         """One report, with the driver's epoch on it. Build Studio refuses one whose epoch is not the driver's now."""

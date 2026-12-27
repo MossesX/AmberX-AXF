@@ -91,6 +91,8 @@ def run(PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
     class Studio:
         """Build Studio as run_step and collect need it: one building build, its groups, and every report kept."""
 
+        keeps_clashes = True   # it keeps a report's `clash` and a step's `beyond`
+
         def __init__(self, b: dict[str, Any], groups: list[list[str]], paused: bool = False):
             self.b, self.groups, self.paused, self.reports = b, groups, paused, []
 
@@ -105,9 +107,6 @@ def run(PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
 
         def parallel_groups(self, _id: str) -> list[list[str]]:
             return self.groups
-
-        def forecasts(self, _id: str) -> dict[str, Any]:
-            return {}
 
         def report(self, rep: dict[str, Any], by: str = "") -> dict[str, Any]:
             self.reports.append(rep)

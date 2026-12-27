@@ -477,13 +477,13 @@ check(all(x["status"] == "done" for x in p["steps"]) and any(w.startswith("Clash
 check([c.get("state") for c in (p.get("build") or {}).get("clashes") or []] == ["again", "in"] and "re-run after a clash" in p["steps"][1]["result"]
       and f"pv1-{pc}-{cb}-c1" in launches() and not refs(f"refs/pv1-jam/{cb}"),
       "the build keeps the clash with the pipeline's own words; the re-run is a run of its own name and no normal try was used", [(p.get("build") or {}).get("clashes"), p["steps"][1]["result"]])
-check(p["steps"][0].get("beyond") == ["a.py"] and bs("pipeline.forecasts")["total"] >= 2, "what each step changed beyond its forecast is kept by Build Studio", [p["steps"][0], bs("pipeline.forecasts")])
+check(p["steps"][0].get("beyond") == ["a.py"] and p["steps"][1].get("beyond") == ["a.py"], "what each step changed beyond its forecast is kept by Build Studio", p["steps"])
 run("pipeline.give-up", {"id": pc, "confirm": True, "why": "test over"})
 os.environ.update(STUB_TOUCH="m.py", STUB_CMD="", STUB_HOLD="1")
 pl, (la, lb) = new_plan("Like plan", [{"title": "Add an export button", "text": "edit e.py"}, {"title": "Change the sort order", "text": "edit n.py"}])
-known = bs("pipeline.forecasts", {"id": pl})
-check(list(known["steps"]) == [la] and known["steps"][la]["files"] == ["a.py"], "pipeline.forecasts: a step like one seen before gets the file that one changed beyond its forecast", known)
 bs("queue", {"id": pl})
+known = {x["id"]: x.get("forecast") for x in next((b for b in ST.ShellStudio(ST.Door()).queued() if b["id"] == pl), {}).get("steps") or []}
+check(known.get(la, {}).get("files") == ["a.py"] and known.get(lb) is None, "a step like one seen before is handed out with the file that one changed beyond its forecast; another step is not", known)
 passes_until(lambda: plan_of(pl)["status"] == "building", 6)
 p = plan_of(pl)
 check(p["steps"][0]["files"] == ["e.py", "a.py"] and p["steps"][1]["files"] == ["n.py"] and any("also a.py" in ln and "beyond its forecast before" in ln for ln in ((p.get("build") or {}).get("split") or {}).get("lines") or []),

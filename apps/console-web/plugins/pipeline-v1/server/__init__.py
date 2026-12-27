@@ -348,7 +348,7 @@ def finish_step(item_id: str, step_id: str, since: str, ok: bool = True, result:
     except (ValueError, RuntimeError) as e:
         return {"ok": False, "id": b["id"], "state": "refused", "note": str(e)}
     outside, noted, beyond = rep.pop("outside"), rep.pop(launcher.NOTES_TOO, []), rep.pop("beyond", [])
-    if beyond and rep["steps"][0]["status"] == "done" and hasattr(s, "forecasts"):
+    if beyond and rep["steps"][0]["status"] == "done" and getattr(s, "keeps_clashes", False):
         rep["steps"][0]["beyond"] = beyond   # kept by a Build Studio that keeps them: the next split of a similar step knows better
     out = {"ok": True, "id": b["id"], "report": rep, "outside": outside, "notes": noted, "beyond": beyond, "dryRun": dry_run}
     if not dry_run:
@@ -665,7 +665,7 @@ def _bring_in(s: Any, b: dict[str, Any], st: dict[str, Any], since: str, end: di
             note = together.in_note(b, sid, n, took)
             sr["result"] += f" ({n} re-run{'' if n == 1 else 's'} after a clash, not counted as a try)"
             rep["note"] = note[:400]
-            if hasattr(s, "forecasts"):   # a Build Studio that keeps the clash log
+            if getattr(s, "keeps_clashes", False):   # a Build Studio that keeps the clash log
                 rep["clash"] = {"step": sid, "state": "in", "again": n, "tookS": int(took), "text": note[:1000]}
         return None
     with_ = ", ".join(c.get("with") or []) or "work already in the build"
@@ -682,7 +682,7 @@ def _bring_in(s: Any, b: dict[str, Any], st: dict[str, Any], since: str, end: di
         out = {**here, "status": "failed", "ok": True, "clash": n, "files": c["files"], "note": note}
         try:
             s.report({"id": b["id"], "note": note[:400], "steps": [{"id": sid, "status": "failed", "result": note[:500]}],
-                      **({"clash": {"step": sid, "state": "failed", "again": n, "files": c["files"], "with": c.get("with") or [], "text": note[:1000]}} if hasattr(s, "forecasts") else {})}, by)
+                      **({"clash": {"step": sid, "state": "failed", "again": n, "files": c["files"], "with": c.get("with") or [], "text": note[:1000]}} if getattr(s, "keeps_clashes", False) else {})}, by)
         except Exception as e2:  # noqa: BLE001
             out.update(ok=False, refused=_refusal(e2))
         return "finished", out
@@ -692,7 +692,7 @@ def _bring_in(s: Any, b: dict[str, Any], st: dict[str, Any], since: str, end: di
     try:
         s.report({"id": b["id"], "note": note[:400], "steps": [{"id": sid, "status": "running", "result": note[:500]}],
                   **({"clash": {"step": sid, "state": "again", "again": run["n"], "kind": c["kind"], "files": c["files"], "with": c.get("with") or [],
-                                "kept": c["kept"], "costS": int(cost), "text": note[:1000]}} if hasattr(s, "forecasts") else {})}, by)
+                                "kept": c["kept"], "costS": int(cost), "text": note[:1000]}} if getattr(s, "keeps_clashes", False) else {})}, by)
     except Exception as e:  # noqa: BLE001
         out.update(refused=_refusal(e))
     return "retried", out

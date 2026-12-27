@@ -24,6 +24,7 @@ Nothing here imports, asks or needs the old console.
 | the rules handed in as `rules` | read through the rules store's one door (`node deploy/rules-brief.mjs list`) once a pass and handed in with every `next` and `running`; Build Studio writes them into each brief. The launcher's swap at the start of a run stays, so a run always starts under the list in force then, with its version |
 | the driver off = nothing handed out | the pass asks first (`driver.on`); off, it takes, starts and reports nothing and says so on its page |
 | `pipeline.fixes` (the Fix Library) | put into the jam fix's fix run and into a CI fix run's brief |
+| `forecast` on a step of `pipeline.next` (files steps like it changed beyond their forecast) | added to the splitter's forecast of that step (`learned`) |
 
 ## Status and notes: a file per step, brought together once
 
@@ -43,6 +44,46 @@ Every step used to add lines to the same few files (`_claude/THREADS.md`, `_clau
 
 Tests: `notes_fold.py` (the same file in both copies; three steps side by side, a step that fails and runs again,
 a build with one step).
+
+## Two steps that change the same file anyway: caught, nothing lost
+
+The splitter's file list is a forecast, so a step sometimes changes a file it did not name. Until Dec 27 2026 the
+steps of one round all worked in the build's one worktree: nobody could tell which step had changed what, and a step
+that wrote a whole file replaced another step's work without a word. Now (`host/together.py`):
+
+- **A step that runs side by side has a worktree of its own**: `<data>/worktrees/<build id>-step-<step id>`, on its
+  own branch off the build's branch as it stands then. A step that runs alone works in the build's worktree, as before.
+  The brief, the launcher, the retry ladder and the file check are the same, in that folder.
+- **`collect` brings each finished step into the build's branch, in the order the runs ended**, and compares what each
+  one really changed (a git merge of the step's branch):
+  - different files, or changes to one file that merge cleanly and still pass the **quick checks** (no merge markers;
+    a `.json` still parses, a `.py` still compiles, a `.js` / `.mjs` / `.cjs` still passes `node --check`): it goes
+    on. The step's result says which file merged cleanly with another step's change;
+  - a **real conflict** (git can't merge it, or the merged file fails a quick check both sides passed): the merge is
+    undone, so the step that finished first is kept exactly. The other step's work is kept as a commit
+    (`refs/pv1-clash/<step id>/<n>`), its worktree is put on the build's branch as it stands now, and it **runs again
+    on top of it** under its own run name (`…-c<n>`) with what clashed, with which step, and where its first work is
+    at the end of its brief. This is counted apart from the step's normal tries (the ladder starts over for it);
+    after 3 such re-runs the step is failed with the reason. While paused nothing runs again; a re-run that can't
+    start puts everything back and is tried again on the next pass.
+- **The build's log says it in plain words**: what clashed, which step is kept, which ran again and what it cost in
+  time (the run that has to be done again, then how long the re-run took). It is the step's result, the build's note,
+  a line of the build's history in Build Studio (`clash` on the report, PIPELINE.md §8) and, for a test build, an
+  event of the test log.
+- **Files a step changed beyond its forecast are kept** (`beyond` on the step's done report): Build Studio keeps them
+  and hands them back on like steps (`forecast` on a step of `pipeline.next`), and the splitter adds them to the forecast of a step with a like name in a later build
+  (`learned`; the split log says where the file came from), so the two are not put side by side again.
+- Status and notes files never clash (both sides' lines are kept), and each step's notes file, which git never
+  commits, is carried into the build's worktree before the step's own worktree is removed.
+- Stop, land and a step's first try remove what is left of it: the steps' worktrees and branches, the clash refs and
+  the clash notes.
+
+Not checked by the quick checks: TypeScript and anything that needs a build or a test run. Two changes that merge
+cleanly and are each valid but wrong together are left to CI, as before.
+
+Tests: `clash.py` (the same file in both copies: a clean merge in one file, a real conflict, two conflicts in one
+round, a step that fails while another is being run again, the cap, the notes files, paused, a re-run that can't
+start, nothing left behind) and, in `test.py`, a real clash end to end with the real Build Studio.
 
 ## It stays off until the switch, and there are never two
 
