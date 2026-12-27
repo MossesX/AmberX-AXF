@@ -401,8 +401,6 @@ def post(out: dict, lane: str = "live") -> None:
     out["host"] = os.uname().nodename
     seen = {k: out[k] for k in ("at", "note", "paused", "host")} | {"did": [d[:240] for d in out["did"][-8:]]} | {
         k: [{f: str(x.get(f) or "")[:200] for f in ("id", "title", "account", "state", "why", "doing") if x.get(f)} for x in out[k][:3]] for k in ("stuck", "fixing", "signin")}
-    if out.get("parked"):   # builds waiting at the sandbox gate (for Brett's answer, their turn, or a gate that cannot be read)
-        seen["parked"] = [{f: str(x.get(f) or "")[:200] for f in ("id", "title", "why", "gate") if x.get(f)} for x in out["parked"][:3]]
     if isinstance(out.get("throttle"), dict):
         seen["throttle"] = {k: out["throttle"][k] for k in ("on", "perCpu", "memAvailPct", "runs", "note") if k in out["throttle"]}
     if lane != "live":
