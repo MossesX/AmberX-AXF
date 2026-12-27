@@ -66,6 +66,17 @@ async function main() {
   check('a folder that holds a notes file does not meet it; a real file in it still does',
     !M.common(['_claude/'], ['_claude/THREADS.md', '_claude/builds/notes/p-1/s1.md']).size && M.common(['_claude/'], ['_claude/rules/RULES.md']).size === 1);
   check('a step goes after the group of a step it waits for', same(M.parallelGroups([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] })]), [['a'], ['b']]));
+  // a waiting step says in one plain line what it waits for: the step and the file
+  const wl = (steps: M.Rec[]) => Object.fromEntries(M.waitLines(steps));
+  check('a step that waits says the step and the file: both change it', same(wl([st('a', ['x.ts', 'k.ts']), st('b', ['y.ts']), st('c', ['x.ts', 'k.ts', 'z.ts'])]), { c: 'Waits for step 1: both change k.ts and 1 more' })
+    && same(wl([st('a', ['plugins/p/']), st('b', ['plugins/p/index.ts'])]), { b: 'Waits for step 1: both work in plugins/p/' }), wl([st('a', ['x.ts', 'k.ts']), st('b', ['y.ts']), st('c', ['x.ts', 'k.ts', 'z.ts'])]));
+  check('a step that needs another step\'s work says so; one that lists no files says it runs alone, and so does the step behind it',
+    same(wl([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] }), st('c'), st('d', ['z.ts'])]),
+      { b: "Waits for step 1: it needs that step's work", c: 'Waits for step 2: this step lists no files, so it runs alone', d: 'Waits for step 3: that step lists no files, so it runs alone' }), wl([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] }), st('c'), st('d', ['z.ts'])]));
+  check('it names the nearest step that holds it, never one that is done; steps due now, running or done say nothing',
+    same(wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'running' }), st('c', ['x.ts']), st('d', ['q.ts'])]), { c: 'Waits for step 2: both change x.ts' })
+    && same(wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'done' })]), {}) && same(wl([st('a', ['x.ts']), st('b', ['y.ts'])]), {}),
+    wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'running' }), st('c', ['x.ts']), st('d', ['q.ts'])]));
   // two steps that change the same file anyway: the clash is a line of the build's history, and what a step changed
   // beyond its forecast is kept for the next split of a similar step (forecast.ts)
   {

@@ -312,8 +312,9 @@ check([x["files"] for x in r0["steps"]] == [[f"{AB}server/model.py"], [f"{AB}web
       and [x["filesFrom"] for x in r0["steps"]] == ["splitter", "splitter", "splitter", "plan"],
       "split, words only: each step gets the actual files its words name (a folder never), a plan's own list is kept")
 check(r0["model"]["asked"] and r0["model"]["error"] and r0["by"] == "rules", "split: a step the words can't place asks the model pass; when it can't answer the step keeps no files (runs alone)")
-check(SP.split({"steps": [{"id": "a", "title": "framework/cli/tool.mjs"}]}, GR, asker=lambda _p, _r: (_ for _ in ()).throw(AssertionError("asked")))["model"]["asked"] is False,
-      "split: no model pass when the words place every step (quick)")
+check(SP.split({"steps": [{"id": "a", "title": "x", "files": ["framework/cli/tool.mjs"]}]}, GR, asker=lambda _p, _r: (_ for _ in ()).throw(AssertionError("asked")))["model"]["asked"] is False
+      and SP.split({"steps": [{"id": "a", "title": "framework/cli/tool.mjs"}]}, GR, asker=NO_MODEL)["model"]["asked"] is True,
+      "split: no model pass when a person listed every step's files; words that name a file still go through it (the words alone are too thin)")
 seen: list[str] = []
 ANSWER = {"steps": [{"step": "s1", "files": [f"{AB}server/store.py", AB], "dependsOn": [], "why": "the store"},
                     {"step": "s2", "files": [f"{AB}server/model.py"], "dependsOn": ["s1"], "why": "the fixer uses the store"},

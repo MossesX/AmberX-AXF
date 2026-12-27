@@ -6,8 +6,8 @@ own splitter and adapter, so both answer the same on the same plan. Nothing of t
 
     run(SP, PV, check, tmp)   SP = the splitter module, PV = the pipeline module (work_out_queued), check(ok, name)
 
-Covers: folders only, folders and files mixed, a real clash, a dependency with no shared file, the model pass off or
-wrong, the file list cut to INDEX_MAX (likely files first, said in the log), plugin_names reading both consoles'
+Covers: folders only, folders and files mixed, a real clash, a dependency with no shared file, words that name a file
+in passing (the model pass is still asked), "Prove it" waiting for every step before it, the model pass off or wrong, the file list cut to INDEX_MAX (likely files first, said in the log), plugin_names reading both consoles'
 plugins, and the work-out of queued builds before one is taken (the hold between builds).
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ NEW = "apps/devconsole/plugins"
 OLD = "apps/console-web/plugins"
 PH = f"{NEW}/pipeline/"
 BS = f"{NEW}/build-studio/"
-FILLER = 700   # more than INDEX_MAX (600) files under framework/
+FILLER = 1600   # more than INDEX_MAX (1500) files under framework/
 
 
 def scratch(tmp: Path) -> Path:
@@ -33,6 +33,8 @@ def scratch(tmp: Path) -> Path:
         f"{BS}plugin.json": json.dumps({"label": "Build Studio"}), f"{BS}model.ts": "x", f"{BS}index.ts": "x",
         f"{OLD}/pipeline-v1/plugin.json": json.dumps({"name": "Pipeline v1"}), f"{OLD}/pipeline-v1/server/splitter.py": "x",
         "framework/cli/splitter-tool.mjs": "x",
+        "_claude/builds/reports/splitter-tool/phone-light.png": "x", "_claude/builds/reports/splitter-tool.md": "x",
+        "_claude/memory/docs/splitter.md": "x", "framework/cli/shot-splitter.png": "x", "framework/package-lock.json": "x",
         **{f"framework/core/gen/f{i:03d}.ts": "x" for i in range(FILLER)},
     }
     for p, body in files.items():
@@ -43,6 +45,11 @@ def scratch(tmp: Path) -> Path:
 
 def _no_model(_p: str, _r: Path) -> tuple[str, str]:
     raise AssertionError("the model pass was asked")
+
+
+def _adds_nothing(n: int) -> Callable[[str, Path], tuple[str, str]]:
+    """A model pass that answers every one of n steps with no file and no dependency: the words' files stand."""
+    return lambda _p, _r: (json.dumps({"steps": [{"files": [], "dependsOn": []} for _ in range(n)]}), "")
 
 
 def run(SP: Any, PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
@@ -73,9 +80,9 @@ def run(SP: Any, PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, An
     # 1. folders only: both steps list the same folder; their words name different files → no clash, side by side
     r1 = SP.split({"title": "Folders only", "steps": [
         {"id": "a", "title": "Splitter", "text": "change host/splitter.py", "files": [PH]},
-        {"id": "b", "title": "Launcher", "text": "change host/launcher.py", "files": [PH]}]}, R, asker=_no_model)
+        {"id": "b", "title": "Launcher", "text": "change host/launcher.py", "files": [PH]}]}, R, asker=_adds_nothing(2))
     ck(files(r1) == [[f"{PH}host/splitter.py"], [f"{PH}host/launcher.py"]] and [x["after"] for x in r1["steps"]] == [[], []]
-          and all(x["filled"] and x["filesFrom"] == "splitter" and x["folders"] == [PH] for x in r1["steps"]) and not r1["model"]["asked"],
+          and all(x["filled"] and x["filesFrom"] == "splitter" and x["folders"] == [PH] for x in r1["steps"]) and r1["model"]["asked"],
           "folders only: the same folder is a scope, not a clash: each step gets its real file and they run side by side", r1)
     log1 = SP.explain([["a", "b"]], [{"id": "a", **r1["steps"][0]}, {"id": "b", **r1["steps"][1]}], r1)
     ck(any("the plan's folders are where it looks and works, not files it shares: pipeline/" in ln for ln in log1), "folders only: the log says the folder is a scope", log1)
@@ -93,7 +100,7 @@ def run(SP: Any, PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, An
     # 3. a real clash: two steps on the same real file wait one for the other
     r3 = SP.split({"title": "Clash", "steps": [
         {"id": "a", "title": "One", "text": "change host/splitter.py", "files": [PH]},
-        {"id": "b", "title": "Two", "text": "also change host/splitter.py", "files": [PH]}]}, R, asker=_no_model)
+        {"id": "b", "title": "Two", "text": "also change host/splitter.py", "files": [PH]}]}, R, asker=_adds_nothing(2))
     ck(r3["steps"][1]["after"] == ["a"], "a real clash: the same real file still puts one step after the other", r3)
     digest["clash"] = [x["after"] for x in r3["steps"]]
 
@@ -132,6 +139,55 @@ def run(SP: Any, PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, An
     ck(any(f"cut to {SP.INDEX_MAX} of {FILLER + 1} files" in ln for ln in SP.explain([["a"]], [{"id": "a", **r6["steps"][0]}], r6)),
           "the log says when the model pass's file list was cut")
     digest["cut"] = ix
+
+    # 6b. what the model pass is shown: code and documents, never pictures, lock files or the builds' reports; a small
+    # place goes in whole beside a big one (on the real skins plan the 600 files shown were mostly old screenshots)
+    seen6: list[str] = []
+    SP.split({"title": "Splitter tool", "steps": [{"id": "a", "title": "The splitter tool", "text": "make the splitter tool quicker", "files": ["framework/", "_claude/", PH]}]}, R,
+             asker=lambda p, _r: (seen6.append(p), ("", "test: no answer"))[1])
+    shown = set(seen6[0].split("Repo files in the places this plan works", 1)[1].split("\n")) if seen6 else set()
+    ck({f"{PH}host/splitter.py", f"{PH}host/launcher.py", f"{PH}host/__init__.py", f"{PH}README.md", f"{PH}plugin.json", "_claude/memory/docs/splitter.md", "framework/cli/splitter-tool.mjs"} <= shown
+          and not any(f.endswith((".png", "package-lock.json")) or f.startswith("_claude/builds/") for f in shown) and len(shown) <= SP.INDEX_MAX + 2,
+          "the model pass's list: code and documents only, the small places whole, the big one cut", sorted(shown)[:12])
+
+    # 8. the words name one file in passing: the model pass is still asked and its files are added to the words'
+    # (proved on the real desktop plan, Dec 27 2026: the words named one or two files for steps that changed twenty)
+    asked8: list[str] = []
+    r8 = SP.split({"title": "Thin words", "steps": [
+        {"id": "a", "title": "Splitter", "text": "never a special case in host/splitter.py", "files": [PH]},
+        {"id": "b", "title": "Launcher", "text": "change host/launcher.py", "files": [PH]}]}, R,
+        asker=lambda p, _r: (asked8.append(p), (json.dumps({"steps": [{"files": [f"{PH}host/__init__.py", f"{PH}README.md"]}, {"files": [f"{PH}host/__init__.py"]}]}), ""))[1])
+    ck(len(asked8) == 1 and files(r8) == [[f"{PH}host/splitter.py", f"{PH}host/__init__.py", f"{PH}README.md"], [f"{PH}host/launcher.py", f"{PH}host/__init__.py"]]
+          and [x["from"] for x in r8["steps"]] == ["text+model", "text+model"] and r8["steps"][1]["after"] == ["a"],
+          "thin words: a step whose words name a file still goes through the model pass; its files are added, and the file both then share puts one after the other", r8)
+    r8n = SP.split({"title": "Named by a person", "steps": [{"id": "a", "title": "x", "files": [f"{BS}model.ts"]}, {"id": "b", "title": "y", "files": [f"{BS}index.ts"]}]}, R, asker=_no_model)
+    r8k = SP.split({"title": "Worked out before", "steps": [{"id": "a", "title": "x", "files": [f"{BS}model.ts"], "filesFrom": "splitter"}]}, R, asker=_no_model, keep=True)
+    ck(not r8n["model"]["asked"] and not r8k["model"]["asked"] and r8k["steps"][0]["from"] == "before",
+          "no model pass for files a person listed one by one, or worked out before the build was taken", [r8n["model"], r8k])
+    digest["thin"] = [files(r8), [x["after"] for x in r8["steps"]]]
+
+    # 8b. a new plugin: files in a folder the build itself makes are kept (on the real deal tracker plan they were
+    # dropped, and six of its nine steps were left with no file); a path outside the repo's folders is still dropped
+    new = f"{NEW}/deals/"
+    r8b = SP.split({"title": "New app", "steps": [{"id": "a", "title": "The store"}, {"id": "b", "title": "The screens"}, {"id": "c", "title": "The menus"}]}, R,
+                   asker=lambda _p, _r: (json.dumps({"steps": [{"files": [f"{new}model.ts", f"{new}store.ts", "nowhere/at/all/x.ts", "made/up.ts"]},
+                                                               {"files": [f"{new}screen.ts"], "dependsOn": ["s1"]}, {"files": [f"{new}menus.ts", f"{new}screen.ts"]}]}), ""))
+    ck(files(r8b) == [[f"{new}model.ts", f"{new}store.ts"], [f"{new}screen.ts"], [f"{new}menus.ts", f"{new}screen.ts"]]
+          and [x["after"] for x in r8b["steps"]] == [[], ["a"], ["b"]] and r8b["model"]["dropped"] == {"a": ["nowhere/at/all/x.ts", "made/up.ts"]},
+          "a new plugin: files in the folder the build makes are its steps' files, and two steps on one of them wait; a path outside the repo is dropped", r8b)
+    digest["newFolder"] = files(r8b)
+
+    # 9. "Prove it …" waits for every step before it, whatever the files, with or without the model pass
+    plan9 = {"title": "Proved", "steps": [
+        {"id": "a", "title": "Splitter", "text": "change host/splitter.py", "files": [PH]},
+        {"id": "b", "title": "Launcher", "text": "change host/launcher.py", "files": [PH]},
+        {"id": "c", "title": "Prove it on a phone", "text": "run framework/cli/splitter-tool.mjs", "files": ["framework/"]},
+        {"id": "d", "title": "Improve the readme", "text": f"edit {PH}README.md", "files": [PH]}]}
+    for label, asker in (("off", lambda _p, _r: ("", "off (test)")), ("on", _adds_nothing(4))):
+        r9 = SP.split(plan9, R, asker=asker)
+        ck([x["after"] for x in r9["steps"]] == [[], [], ["a", "b"], []],
+              f"prove it (model pass {label}): the step that proves the others waits for every step before it; a step after it does not", [x["after"] for x in r9["steps"]])
+    digest["proves"] = [x["after"] for x in r9["steps"]]
 
     # 7. the hold between builds: queued builds get their real files before one is taken
     class Studio:

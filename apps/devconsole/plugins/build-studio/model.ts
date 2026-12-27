@@ -1409,6 +1409,49 @@ export function parallelGroups(steps: Step[]): string[][] {
   return groups.map((g) => g.ids);
 }
 
+/**
+ * Why a step that has not started waits, in one plain line: the step it waits for and the file both change ("Waits for
+ * step 2: both change apps/devconsole/desk/dock.mjs"), or that step's work, or that one of the two lists no files and
+ * so runs alone. Only steps still to do in a round after the one that is due get a line; steps are numbered in the
+ * plan's order, as the steps list shows them. A step waits for the nearest unfinished step that holds it.
+ */
+export function waitLines(steps: Step[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const groups = parallelGroups(steps);
+  const where = new Map<string, number>();
+  groups.forEach((g, n) => g.forEach((id) => where.set(id, n)));
+  const num = new Map(steps.map((s, i) => [s.id, i + 1]));
+  const open = (s: Step) => s.status !== 'done' && s.status !== 'skipped';
+  const due = groups.findIndex((g) => g.some((id) => steps.some((s) => s.id === id && open(s))));
+  if (due < 0) return out;
+  /** The nearest of some steps: the latest round, then the latest in the plan. */
+  const nearest = (list: Step[]): Step | undefined => [...list].sort((a, b) => (where.get(b.id)! - where.get(a.id)!) || (num.get(b.id)! - num.get(a.id)!))[0];
+  for (const st of steps) {
+    const g = where.get(st.id) ?? 0;
+    if ((st.status || 'todo') !== 'todo' || g <= due) continue;
+    const before = steps.filter((o) => o.id !== st.id && open(o) && (where.get(o.id) ?? 0) < g);
+    if (!before.length) continue;
+    const files: string[] = st.files ?? [];
+    const sharer = nearest(before.filter((o) => common(files, o.files ?? []).size));
+    const needed = nearest(before.filter((o) => ((st.after ?? []) as string[]).includes(o.id)));
+    const n = (o: Step) => `step ${num.get(o.id)}`;
+    if (sharer && (!needed || (where.get(sharer.id) ?? 0) >= (where.get(needed.id) ?? 0))) {
+      const theirs: string[] = sharer.files ?? [];
+      const both = [...common(files, theirs)].sort();
+      const same = both.filter((f) => !f.endsWith('/') && theirs.includes(f)); // the very same file in both lists
+      const folder = both.find((f) => f.endsWith('/')) ?? [...common(theirs, files)].sort().find((f) => f.endsWith('/'));
+      const more = same.length > 1 ? ` and ${same.length - 1} more` : '';
+      out.set(st.id, same.length ? `Waits for ${n(sharer)}: both change ${same[0]}${more}` : `Waits for ${n(sharer)}: both work in ${folder ?? both[0]}`);
+    } else if (needed) out.set(st.id, `Waits for ${n(needed)}: it needs that step's work`);
+    else if (!files.length) out.set(st.id, `Waits for ${n(nearest(before)!)}: this step lists no files, so it runs alone`);
+    else {
+      const alone = nearest(before.filter((o) => !(o.files ?? []).length));
+      out.set(st.id, alone ? `Waits for ${n(alone)}: that step lists no files, so it runs alone` : `Waits for ${n(nearest(before)!)}: its round comes first`);
+    }
+  }
+  return out;
+}
+
 /** A fix PR retests only the steps whose files it touches (no files listed = it can't tell, so it retests that one). */
 export const retestSteps = (steps: Step[], touched: string[]): Step[] => steps.filter((s) => !(s.files ?? []).length || common(touched ?? [], s.files).size);
 

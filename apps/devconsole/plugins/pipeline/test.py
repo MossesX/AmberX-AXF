@@ -619,6 +619,64 @@ a_pass()
 check(g.get("gaveUp") == pd and plan_of(pd)["status"] == "failed" and not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key],
       "given up on from the Pipeline plugin: Build Studio shows it failed and the alert closes on the next pass", g)
 
+# 9b. a made-up build in the test lane (Dec 27 2026): three steps on different files and one that changes another
+# step's file anyway. The four run at once, each in a worktree of its own; the clash is caught, the step that finished
+# first is kept and the other runs again on top of it; all the work is in ONE pull request; nothing lands on main
+main_before = sh("ls-remote", str(ORIGIN), "refs/heads/main").split()[0]
+gh_before = (HD / "gh.log").read_text()
+pm, (m1, m2, m3, m4) = new_plan("Made-up build", [{"title": "Alpha", "text": "edit a.py"}, {"title": "Bravo", "text": "edit b.py"},
+                                                   {"title": "Charlie", "text": "edit c.py"}, {"title": "Delta", "text": "edit d.py"}])
+nm = {k: f"pv1-{pm}-{k}"[:48] for k in (m1, m2, m3, m4)}
+os.environ.update(STUB_TOUCH="", STUB_HOLD="1", M1=m1, M2=m2, M3=m3, M4=m4, STUB_CMD='pwd > "$AXF_HEADLESS_DIR/$name.cwd"; case "$name" in '
+                  '*"$M1"*) echo "alpha was here" >> a.py;; *"$M2"*) echo "bravo was here" >> b.py;; *"$M3"*) echo "charlie was here" >> c.py;; '
+                  '*"$M4"*-c1) echo "delta was here" >> d.py; echo "delta too" >> a.py;; *"$M4"*) echo "delta was here" >> d.py; echo "delta first" >> a.py;; esac')
+check(bs("test-lane", {"id": pm}).get("ok") is True, "made-up build: sent to the test lane")
+passes_until(lambda: all(n in launches() for n in nm.values()), 6)
+p = plan_of(pm)
+cwds = {k: (HD / f"{n}.cwd").read_text().strip() if (HD / f"{n}.cwd").exists() else "" for k, n in nm.items()}
+check(p.get("lane", "test") == "test" and [x["status"] for x in p["steps"]] == ["running"] * 4 and len(set(cwds.values())) == 4
+      and all(c.endswith(f"{pm}-step-{k}") for k, c in cwds.items()) and not any(f'"name":"{n}"' in (HD / "events.jsonl").read_text() for n in nm.values()),
+      "made-up build: the three steps on different files and the fourth all run at once, each in a worktree of its own", [[x["status"] for x in p["steps"]], cwds])
+check([x["files"] for x in p["steps"]] == [["a.py"], ["b.py"], ["c.py"], ["d.py"]] and not any(M_.get("after") for M_ in p["steps"]),
+      "made-up build: the forecast put no two of them on the same file (the fourth changes a.py without saying so)", [x["files"] for x in p["steps"]])
+(HD / f"go-{nm[m4]}-c1").write_text("")   # the re-run, when it comes, ends at once
+for k in (m1, m2, m3, m4):                # Alpha ends first, Delta last
+    (HD / f"go-{nm[k]}").write_text("")
+    ended(nm[k])
+    time.sleep(1.1)                       # the order the runs ended in is read to the second
+os.environ["STUB_HOLD"] = ""
+passes_until(lambda: plan_of(pm)["status"] in ("testing", "built", "failed"), 24)
+p = plan_of(pm)
+whys = [h.get("why") or "" for h in p.get("history") or []]
+check(all(x["status"] == "done" for x in p["steps"]) and any(w.startswith("Clash in a.py: step 4 runs again on top of step 1, which finished first and is kept.") for w in whys)
+      and any(w.startswith("Clash settled: step 4 ran again and is in.") for w in whys) and f"{nm[m4]}-c1" in launches()
+      and [n for n in launches() if n.startswith(f"pv1-{pm}-")].count(nm[m1]) == 1,
+      "made-up build: the clash in a.py is caught; the step that finished first is kept and not run again, the other runs again on top of it", [[x["status"] for x in p["steps"]], whys[-6:]])
+check(p["steps"][3].get("beyond") == ["a.py"], "made-up build: the file the fourth step changed beyond its forecast is kept for the next split", p["steps"][3])
+made = [ln for ln in (HD / "gh.log").read_text()[len(gh_before):].splitlines() if ln.startswith("pr create") and f"claude/pv1-{pm}" in ln]
+branch = f"refs/heads/claude/pv1-{pm}"
+tip = (sh("ls-remote", str(ORIGIN), branch).split() or [""])[0]
+sh("fetch", "-q", "origin", branch, cwd=SCR)
+changed = sorted(sh("diff", "--name-only", f"{main_before}..{tip}", cwd=SCR).split())
+a_now = sh("show", f"{tip}:a.py", cwd=SCR).splitlines()
+check(p["status"] == "testing" and len(made) == 1 and (p.get("build") or {}).get("pr", {}).get("number") and changed == ["a.py", "b.py", "c.py", "d.py"]
+      and a_now == ["a.py", "alpha was here", "delta too"] and sh("show", f"{tip}:d.py", cwd=SCR).splitlines()[-1] == "delta was here",
+      "made-up build: all four steps' work is in ONE pull request (one branch, one `pr create`), the clashing file with both steps' lines", [p["status"], made, changed, a_now])
+n_pr = p["build"]["pr"]["number"]
+green(pm); pr_view(n_pr, pm)
+passes_until(lambda: plan_of(pm)["status"] == "built", 8)
+for _ in range(3):
+    a_pass()
+log_now = (HD / "gh.log").read_text()[len(gh_before):]
+check(plan_of(pm)["status"] == "built" and sh("ls-remote", str(ORIGIN), "refs/heads/main").split()[0] == main_before and f"pr merge {n_pr}" not in log_now
+      and not (HD / f"landed-{n_pr}").exists(),
+      "made-up build: CI green and it is over at built; nothing landed on main (main is the commit it was, no merge was asked)", [plan_of(pm)["status"], [ln for ln in log_now.splitlines() if "merge" in ln]])
+tl = run("pipeline.status")["passes"]["test"]
+left = [x.name for x in (PV1 / "worktrees").iterdir() if x.name.startswith(f"{pm}-step-")]
+check(tl["state"] != "stuck" and not tl["stuck"] and not left and not any(x["id"] == pm for x in ST.ShellStudio(ST.Door()).running("test")),
+      "made-up build: over at built it is no longer the pipeline's to move (the test lane is free, not stuck), and no step worktree is left", [tl.get("note"), tl.get("stuck"), left])
+os.environ.update(STUB_TOUCH="m.py", STUB_CMD="", STUB_HOLD="1")
+
 # 10. the test lane; off; the driver handed back ────────────────────────────────────────────────────────────────────────
 pt, (st_,) = new_plan("Drill", [{"title": "edit f", "files": ["f.py"]}])
 os.environ.update(STUB_TOUCH="f.py")

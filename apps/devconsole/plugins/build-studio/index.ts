@@ -770,7 +770,8 @@ const pipelineRunning: PluginRun = async (args, ctx) => {
   const rules = rulesOf(args);
   // nothing is handed to a pipeline while the old Build Studio drives: its builds are its own pipeline's to move
   if (!D.drives(doc)) return { lane, builds: [], control: brakeView(doc, lane), kills: [], driver: D.stamp(doc), said: `Nothing is handed to a pipeline here. ${D.OFF_SAID}` };
-  const builds = M.inLane(doc, lane).filter((it) => M.IN_PIPELINE.has(it.status)).map((it): Rec => ({ ...P.forPipeline(it, rulesFor(rules, it)), groups: M.parallelGroups(it.steps) }));
+  // a test build that is over (built, unless it was sent to land) is no longer the pipeline's to move: listing it made the driver try to land it every pass and call the test lane stuck
+  const builds = M.activeIn(doc, lane).map((it): Rec => ({ ...P.forPipeline(it, rulesFor(rules, it)), groups: M.parallelGroups(it.steps) }));
   return { lane, builds, control: brakeView(doc, lane), kills: M.kills(doc), driver: D.stamp(doc), said: builds.length ? `In the pipeline: ${builds.map((b) => `${b.title} (${label(b.status).toLowerCase()})`).join('; ')}.` : 'Nothing is in the pipeline.' };
 };
 

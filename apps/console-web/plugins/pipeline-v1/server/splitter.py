@@ -17,12 +17,18 @@ are; the splitter only fills their files and dependencies):
 What pipeline-v1 adds:
 
 - **Actual files, never folders.** A path the text names is kept when it is a file in the repo, or a new file a step
-  creates (its folder exists, it has a file ending); a path written inside a plugin the step or the plan names
+  creates (it has a file ending; its folder exists, or is a new one inside the repo's own folders: a new plugin's); a path written inside a plugin the step or the plan names
   (`server/model.py` beside "Build Studio") is read inside that plugin. A folder is never a step's file: it only tells
   the model pass where to look.
-- **A quick model pass when the words can't tell.** When some step names no file, one Fable call gets every step with
-  the real file list of the plugins and folders the plan names, and answers each step's files (repo files or new
-  ones) and dependsOn. Its files are checked the same way; a folder it names is dropped.
+- **A quick model pass whenever the splitter has to say a step's files** (a step that lists none, or folders): one
+  Fable call gets every step with the real file list of the plugins and folders the plan names, and answers each
+  step's files (repo files or new ones) and dependsOn. Its files are checked the same way; a folder it names is
+  dropped. Files a step's words name are kept and the model's are added to them (until Dec 27 2026 a step whose words
+  named any file skipped the pass: on the real desktop plan that forecast one or two files for steps that changed
+  twenty, and put "Prove it" beside the steps it proves). Only steps whose files a person listed one by one, or that
+  were worked out before the build was taken, need no pass.
+- **"Prove it …" waits for every step before it** (`PROVES_RE`): the step that tries out what the others built needs
+  their work, whatever the files and whether or not the model pass answers.
 - **Same folder is not a clash.** Steps wait on each other only when they list the same file (Build Studio's groups);
   a new file a step creates is its own.
 - **Wait-for-a-step** (`after`): a step that needs another step's work (the fixer using the fix store) is held until
@@ -32,8 +38,9 @@ What pipeline-v1 adds:
 
 A folder in a plan's list is a scope (Dec 27 2026): where the splitter looks and where the step may work, never a
 file two steps fight over (`plan_list`). Files a person listed one by one are kept as they are (`from: "plan"`); a step
-left without a real file goes through the model pass with the file list of its scopes (cut to INDEX_MAX, the likeliest
-by the steps' words first, and the log says when it was cut). A dependency is still a dependency, whatever the files.
+left without a real file goes through the model pass with the file list of its scopes (code and documents only, never
+pictures or builds' reports; cut to INDEX_MAX, small places whole and a big one by the steps' words, and the log says
+when it was cut). A dependency is still a dependency, whatever the files.
 The same real files are worked out for a queued build before it is taken (`needs_files`), so the hold between builds
 compares real files too. If even the model pass can't tell (it is off, or not on the VPS host, or its answer doesn't
 pass), the step keeps no files and runs alone, as before, and the log says why.
@@ -58,10 +65,15 @@ from . import notes
 PLUGINS = "apps/console-web/plugins"   # this console's plugins
 PLUGIN_DIRS = ["apps/devconsole/plugins", PLUGINS]   # the new console's are read too (same order as its copy): a step that names one is placed
 MAX_FILES = 40
-INDEX_MAX = 600          # repo files listed in the model pass's prompt (the likeliest by the steps' words first)
+INDEX_MAX = 1500         # repo files listed in the model pass's prompt (small places whole, then the likeliest by the steps' words)
 SCOPE_MAX = 50000        # files read from the places a split looks, before they are cut to INDEX_MAX
 ASK_TIMEOUT_S = 420      # the old SPLIT_TIMEOUT_MS: Fable thinking through a big plan took 172 s (Nov 20 2026)
 SKIP_DIRS = {"node_modules", ".git", "dist", "__pycache__", ".axf-console", ".axf-claude"}
+# never in the model pass's file list: pictures, sound, archives and lock files (no step is forecast by them), and the
+# builds' reports and their pictures (every one has a name of its own). On the real skins plan they were most of the
+# 600 files shown (Dec 27 2026), so the model saw screenshots where the desktop's code should have been
+NOT_CODE_RE = re.compile(r"\.(?:png|jpe?g|gif|webp|ico|bmp|mp4|webm|mov|mp3|wav|ogg|pdf|zip|gz|tgz|apk|aab|jar|woff2?|ttf|otf|lock)$|(?:^|/)package-lock\.json$", re.I)
+NOT_CODE_DIRS = ("_claude/builds/",)
 
 # ── ported from the old splitter (pipeline-core.mjs at b55cb0029) ───────────────────────────────────────────────────
 
@@ -80,6 +92,7 @@ CONTINUES_RE = re.compile(r"^(?:and\s+)?(?:then\b|after\s+(?:that|this|which)\b|
                           r"once\s+(?:that|this|it)\b|when\s+(?:that|this)\s+is\b|with\s+(?:that|this)\b|"
                           r"using\s+(?:that|this|it|the\s+(?:result|output))\b|building\s+on\b|on\s+top\s+of\s+(?:that|this)\b)", re.I)
 NAMES_STEP_RE = re.compile(r"\b(?:(?:step|item|part)\s+#?(\d{1,2})|s(\d{1,2}))\b", re.I)
+PROVES_RE = re.compile(r"^prove\b", re.I)   # "Prove it …", "Prove the skins …": the step that tries out what the others built
 
 
 def paths_in(text: str) -> list[str]:
@@ -103,8 +116,8 @@ def _overlap(a: list[str], b: list[str]) -> bool:
 
 def rules_deps(rows: list[dict[str, Any]]) -> list[list[int]]:
     """Per row of [{text, files}]: the earlier rows it waits on (old rulesDeps). It names the row ("step 2", "s2"),
-    carries on from the row before it ("Then …"), or changes a file an earlier row changes (the nearest such row; the
-    rest follow through it). Everything else is independent ([])."""
+    carries on from the row before it ("Then …"), proves what was built ("Prove it …": every row before it), or changes
+    a file an earlier row changes (the nearest such row; the rest follow through it). Everything else is independent ([])."""
     out: list[list[int]] = []
     for i, r in enumerate(rows):
         deps: set[int] = set()
@@ -115,6 +128,8 @@ def rules_deps(rows: list[dict[str, Any]]) -> list[list[int]]:
                 deps.add(n - 1)
         if i > 0 and CONTINUES_RE.match(text):
             deps.add(i - 1)
+        if PROVES_RE.match(text):   # it proves what the steps before it built: it needs all of their work
+            deps.update(range(max(0, i - 20), i))
         files = list(r.get("files") or [])
         if files:
             for j in range(i - 1, -1, -1):
@@ -226,7 +241,8 @@ def plan_list(step: dict[str, Any], repo: Path | None = None) -> tuple[list[str]
 
 def resolve(p: str, repo: Path, scopes: list[str]) -> tuple[str, str]:
     """One path a step's words (or the model) name → (repo path, kind): kind `file` (it exists), `new` (a file the step
-    creates: its folder exists, it has a file ending), `folder` (never a step's file: a place to look) or `` (dropped)."""
+    creates: it has a file ending, and its folder exists or is a new folder inside the repo's own folders), `folder`
+    (never a step's file: a place to look) or `` (dropped)."""
     p = str(p or "").strip().strip("`'\"").removeprefix("./")
     if not _safe(p):
         return "", ""
@@ -244,6 +260,12 @@ def resolve(p: str, repo: Path, scopes: list[str]) -> tuple[str, str]:
     for cand in [p, *(s + p for s in scopes if not p.startswith(s))]:
         if (repo / cand).parent.is_dir() and "/" in cand:
             return cand, "new"
+    # a file in a folder the build itself makes (a new plugin or app: `apps/devconsole/plugins/deals/model.ts`): the
+    # path as written, when it sits somewhere inside the repo's own folders (its first two levels exist). Until Dec 27
+    # 2026 these were dropped, and every step of a new app was left with no file and ran alone
+    parts = p.split("/")
+    if len(parts) >= 4 and (repo / parts[0] / parts[1]).is_dir():
+        return p, "new"
     return "", ""
 
 
@@ -278,11 +300,35 @@ def _stems(text: str) -> set[str]:
     return {w[:5] for w in _fold(text).split() if len(w) >= 4 and w not in _COMMON}
 
 
+def forecastable(f: str) -> bool:
+    """A file the model pass is shown: code and documents, never a picture, an archive, a lock file, a build's report
+    or a status and notes file."""
+    return not NOT_CODE_RE.search(f) and not f.startswith(NOT_CODE_DIRS) and not notes.is_notes(f)
+
+
+def index_of(by_scope: dict[str, list[str]], words: str, cap: int = INDEX_MAX) -> tuple[list[str], int]:
+    """The model pass's file list from the places a split looks ({scope: its files}) → (the list, how many there were).
+    The smallest places go in whole, so the app or plugin a plan works in is never crowded out by a big folder beside
+    it; a place that does not fit in what is left is cut to its likeliest files by the steps' words (pick_index)."""
+    seen: set[str] = set()
+    out: list[str] = []
+    total = 0
+    sized = sorted(((sc, [f for f in dict.fromkeys(fs) if forecastable(f)]) for sc, fs in by_scope.items()), key=lambda x: len(x[1]))
+    for _sc, fs in sized:
+        fs = [f for f in fs if f not in seen]
+        seen.update(fs)
+        total += len(fs)
+        out += pick_index(fs, words, max(0, cap - len(out)))
+    return sorted(out), total
+
+
 def pick_index(files: list[str], words: str, cap: int = INDEX_MAX) -> list[str]:
-    """The model pass's file list, at most `cap`: the files whose path shares the most of the steps' words first (the
-    rest in path order), then shown in path order. Every file when they all fit."""
+    """At most `cap` of some files: the ones whose path shares the most of the steps' words first (the rest in path
+    order), then shown in path order. Every file when they all fit."""
     if len(files) <= cap:
         return list(files)
+    if cap <= 0:
+        return []
     stems = _stems(words)
 
     def score(f: str) -> int:
@@ -359,7 +405,8 @@ def split_prompt(item: dict[str, Any], steps: list[dict[str, Any]], known: list[
         "Each step is a separate headless Claude Code session; steps that share no file run at the same time in free slots and their work lands as one PR. So the files you name decide what runs side by side.",
         DEPENDS_RULE + " A step that does depend on another says in its text what it builds on, or uses what it makes (a store, a table, an API, a component).",
         FILES_RULE.replace("(files or folders)", "(files only, never a folder)")
-        + " Name real files from the list below; a file that does not exist yet is fine when the step creates it (its folder must exist). Name every file the step will change, and only those: never a whole folder.",
+        + " Name real files from the list below; a file that does not exist yet is fine when the step creates it (its folder must exist). Name every file the step will change, and only those: never a whole folder."
+        + " Count the files a step changes along the way, not only the one it is about: the test beside a file it changes, the file that starts or serves the screen it adds to, and a file an earlier step creates that this step adds to (name it in both steps, with the same path).",
         "You have no tools and cannot read the repository: answer from the plan and the file list below alone, in this one reply.",
         'Answer with JSON only, no prose: {"steps":[{"step":"s1","files":["…"],"dependsOn":[],"why":"<one short line: what it changes; what it needs from another step, if anything>"}]} with one entry per step, in order.',
         "", f"Build: {str(item.get('title') or '')[:300]}",
@@ -421,7 +468,7 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
     the splitter looks, `scope`), never a file. Files a person named are kept as they are (`from` plan). Every step left
     without a real file goes through the model pass with the file list of its scopes. `filled` = the step's files are
     the splitter's to report (filesFrom splitter); `after` = ids of earlier steps whose work it needs, whatever their
-    files. keep: a step the splitter filled before with real files keeps them (worked out before the build was taken).
+    files. When the model pass was needed and could not be used, the files the words name stand (the log says so). keep: a step the splitter filled before with real files keeps them (worked out before the build was taken).
     The status and notes files every step writes (notes.py) are never in `files`, whoever listed them: `notes` =
     the ones taken out of the step's own list (its list is then told to Build Studio without them)."""
     steps = list(item.get("steps") or [])
@@ -461,15 +508,14 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
     model: dict[str, Any] = {"asked": False, "error": "", "dropped": {}}
     m_deps: list[list[int]] = [[] for _ in steps]
     why: list[str] = ["" for _ in steps]
-    # the model pass when a step is left without a real file (the old Fable split, kept quick: one call)
-    if any(filled[i] and not known[i] for i in range(len(steps))):
-        every: list[str] = []
-        for sc in looked:
-            every += list_files(repo, sc, SCOPE_MAX)
-        every = list(dict.fromkeys(every))
-        words = plan_text + "\n" + "\n".join(f"{s.get('title') or ''}\n{s.get('text') or ''}" for i, s in enumerate(steps) if not known[i])
-        index = pick_index(every, words)
-        model["index"] = {"shown": len(index), "total": len(every)}
+    # the model pass whenever the splitter itself has to say a step's files (the old Fable split, kept quick: one
+    # call). Files the step's words name are kept and the model's are added: the words alone are too thin a forecast
+    # (a file named in passing is not the list of what a step changes; proved on the desktop build, Dec 27 2026)
+    if any(filled[i] and src[i] in ("", "text") for i in range(len(steps))):
+        by_scope = {sc: list_files(repo, sc, SCOPE_MAX) for sc in looked}
+        words = plan_text + "\n" + "\n".join(f"{s.get('title') or ''}\n{s.get('text') or ''}" for i, s in enumerate(steps) if filled[i] and src[i] in ("", "text"))
+        index, total = index_of(by_scope, words)
+        model["index"] = {"shown": len(index), "total": total}
         model["asked"] = True
         text, err = (asker or ask)(split_prompt(item, steps, known, index), repo)
         ans = read_answer(answer_json(text), len(steps), repo, looked) if not err else {"problems": [err]}
@@ -540,7 +586,7 @@ def explain(groups: list[list[str]], steps: list[dict[str, Any]], result: dict[s
         ix = m.get("index") or {}
         if int(ix.get("total") or 0) > int(ix.get("shown") or 0):
             lines.append(f"model pass: the file list was cut to {ix['shown']} of {ix['total']} files in the places it looks "
-                         "(the likeliest by the steps' words first)")
+                         "(small places whole, then the likeliest by the steps' words)")
     for n, g in enumerate(groups, 1):
         lines.append(f"round {n}: step {', '.join(str(num.get(x, x)) for x in g)}" + (" side by side" if len(g) > 1 else ""))
     for s in steps:
