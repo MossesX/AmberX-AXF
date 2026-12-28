@@ -558,7 +558,8 @@ export function createDropdown(input = {}) {
   // the page drew again and the field is gone: its list goes with it
   let watch = 0;
   const onOutside = (e) => { if (panel && !panel.contains(e.target) && !field.contains(e.target)) close(false); };
-  const onMove = () => place();
+  // the list scrolling inside itself moves nothing: placing it again then would reset its scroll under the pointer
+  const onMove = (e) => { if (e?.type === 'scroll' && panel && panel.contains(e.target)) return; place(); };
 
   function open() {
     if (isOpen || o.disabled) return;

@@ -380,6 +380,8 @@ export function installWebPick(win, { css = '' } = {}) {
       else el.removeAttribute('aria-activedescendant');
     };
     const onOutside = (e) => { if (!panel.contains(e.target) && e.target !== el) box.close(); };
+    // the list scrolling inside itself moves nothing: placing it again then would reset its scroll under the pointer
+    const onScroll = (e) => { if (!panel.contains(e.target)) place(); };
     const box = {
       el,
       draw(next) {
@@ -416,7 +418,7 @@ export function installWebPick(win, { css = '' } = {}) {
       close() {
         panel.remove();
         doc.removeEventListener('pointerdown', onOutside, true);
-        win.removeEventListener('scroll', place, true);
+        win.removeEventListener('scroll', onScroll, true);
         win.removeEventListener('resize', place);
         win.visualViewport?.removeEventListener('resize', place);
         for (const [k, v] of Object.entries(before)) { if (v === null) el.removeAttribute(k); else el.setAttribute(k, v); }
@@ -424,7 +426,7 @@ export function installWebPick(win, { css = '' } = {}) {
       },
     };
     doc.addEventListener('pointerdown', onOutside, true);
-    win.addEventListener('scroll', place, true);
+    win.addEventListener('scroll', onScroll, true);
     win.addEventListener('resize', place);
     win.visualViewport?.addEventListener('resize', place);
     return box;
