@@ -84,7 +84,7 @@ jobs:
           const APP = 'devconsole';
           const PICKED = 'nav-section:tools';
           /** What the two Dev Consoles are built from: the folders the image and the landing's CI check read. */
-          const SEED = ['apps/devconsole', 'framework/core', 'framework/schemas', 'framework/ui/axf.css', 'framework/assets'];
+          const SEED = ['apps/devconsole', 'framework/core', 'framework/schemas', 'framework/ui/axf.css', 'framework/assets', 'framework/libs/skins'];
           const LANDED_DIR = 'apps/devconsole/assets';
           const VIEWPORTS = { phone: { width: 412, height: 915, touch: true }, desktop: { width: 1440, height: 900, touch: false } };
 

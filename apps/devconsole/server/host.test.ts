@@ -668,6 +668,24 @@ async function main() {
   const ignore = read('apps/devconsole/Dockerfile.dockerignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
   check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css|libs\/skins)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`) || l === '!framework/assets/desktop-widget') && ignore.includes('**/*.env'));
 
+  // Every repo path the Dockerfile copies must be in the build context (the ignore file's `!` lines) and in the
+  // 'Sandbox end to end' workflow's SEED (the folders it copies into the throwaway origin it builds the image from).
+  const contextGaps = (dockerText: string, ctxOpened: string[], seed: string[]) => {
+    const sources = dockerText.split('\n').map((l) => l.trim()).filter((l) => /^COPY\s/i.test(l) && !/--from=/.test(l))
+      .flatMap((l) => l.split(/\s+/).slice(1, -1).filter((p) => !p.startsWith('--')));
+    const under = (p: string, list: string[]) => list.some((x) => p === x || p.startsWith(`${x}/`));
+    return { context: sources.filter((p) => !under(p, ctxOpened)), seed: sources.filter((p) => !under(p, seed)) };
+  };
+  const seedOf = (workflow: string) => JSON.parse((/const SEED = (\[[^\]]*\]);/.exec(workflow)?.[1] ?? '[]').replace(/'/g, '"')) as string[];
+  const ctxOpened = ignore.filter((l) => l.startsWith('!')).map((l) => l.slice(1));
+  const e2eSeed = seedOf(read('.github/workflows/sandbox-e2e.yml'));
+  const ctxGaps = contextGaps(docker, ctxOpened, e2eSeed);
+  check('every repo path the image copies is in its build context', e2eSeed.length > 0 && ctxGaps.context.length === 0, `not in Dockerfile.dockerignore: ${ctxGaps.context.join(', ')}`);
+  check('every repo path the image copies is in the sandbox end-to-end test\'s SEED', ctxGaps.seed.length === 0, `not in SEED of .github/workflows/sandbox-e2e.yml: ${ctxGaps.seed.join(', ')}`);
+  const oldSeed = contextGaps(docker, ctxOpened, e2eSeed.filter((p) => p !== 'framework/libs/skins'));
+  check('a SEED without the skins library is named for the fonts and the library the image copies (run 52253486732)', oldSeed.seed.join(',') === 'framework/libs/skins,framework/libs/skins/fonts', oldSeed.seed.join(','));
+  check('a build context without a folder the image copies is named', contextGaps(docker, ctxOpened.filter((p) => p !== 'framework/libs/skins'), e2eSeed).context.join(',') === 'framework/libs/skins,framework/libs/skins/fonts');
+
   check('the image carries the plugin folders: bundled, and as text for the contract check', instructions.filter((l) => l.trim() === 'COPY apps/devconsole/plugins ./plugins').length === 2 && ignore.includes('!apps/devconsole/plugins') && ignore.includes('**/*.test.ts'));
   check('the image carries the app manifest', instructions.includes('COPY apps/devconsole/app.manifest.json ./apps/devconsole.json') && ignore.includes('!apps/devconsole/app.manifest.json'));
   check('the image carries the page, the desktop\'s layout, the base stylesheet and every asset type of the look', /COPY apps\/devconsole\/index\.html apps\/devconsole\/main\.mjs apps\/devconsole\/page-errors\.mjs apps\/devconsole\/desktop\.css framework\/ui\/axf\.css \.\/web\/$/m.test(docker) && ignore.includes('!apps/devconsole/desktop.css') && LOOK_ASSET_TYPES.every((t) => instructions.includes(`COPY framework/assets/${t} ./assets/${t}`) && ignore.includes(`!framework/assets/${t}`)));
