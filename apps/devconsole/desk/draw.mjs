@@ -68,9 +68,90 @@ const wake = () => { if (document.visibilityState === 'hidden') return; if (away
 window.addEventListener('online', wake);
 document.addEventListener('visibilitychange', wake);
 
+/* ---- the on-screen keyboard (touch screens only): it comes up when a field is pressed, and stays closed when closed ---- */
+
+/**
+ * On a touch screen, giving a field the keyboard's focus from the page can bring the on-screen keyboard up. So the
+ * page keeps note of whether the keyboard is the person's: it is from the moment they press (or step into) a field,
+ * until they close it (the screen gets its room back while the field still has the focus) or leave the field. While
+ * it is not theirs, a draw or a dialog that puts the focus in a field does it quietly: the field has the focus and
+ * the caret, and no keyboard comes up until it is pressed. A computer never takes this path.
+ */
+let keysUp = false;
+/** The least room the screen had while the keyboard was the person's, and how wide it was then (a turned phone starts again). */
+let keysLow = 0;
+let keysWide = 0;
+/** Whether the page itself is moving the focus right now (not the person). */
+let placing = false;
+/** The field that had the focus when the page went out of sight: coming back to it is not a press. */
+let awayField = null;
+/** Fields given the focus quietly, with the `inputmode` each had before. */
+const quietFields = new WeakMap();
+/** How much room has to come back before the keyboard counts as closed (an address bar sliding away is far less). */
+const KEYS_SHUT_ROOM = 120;
+
+function touchScreen() {
+  try { return window.matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && window.matchMedia('(hover: none)').matches); } catch { return false; }
+}
+const NOT_TYPED_IN = ['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image', 'hidden'];
+/** Whether the on-screen keyboard comes up for this control. */
+const typesIn = (n) => Boolean(n) && (n.tagName === 'TEXTAREA' || (n.tagName === 'INPUT' && !NOT_TYPED_IN.includes(n.type)) || n.isContentEditable === true);
+const roomNow = () => window.visualViewport?.height ?? window.innerHeight;
+const keysMine = () => { keysUp = true; keysLow = roomNow(); keysWide = window.innerWidth; };
+/** A quiet field is an ordinary one again (it is being pressed). */
+function wakeField(n) {
+  if (!quietFields.has(n)) return;
+  const was = quietFields.get(n);
+  quietFields.delete(n);
+  if (was === null) n.removeAttribute('inputmode'); else n.setAttribute('inputmode', was);
+}
+/**
+ * Give a control the focus as the page (never counted as a press). On a touch screen a field gets it without the
+ * keyboard, unless the keyboard is already up because the person pressed a field.
+ */
+function placeFocus(node) {
+  placing = true;
+  try {
+    if (touchScreen() && typesIn(node) && !keysUp && !quietFields.has(node)) {
+      quietFields.set(node, node.getAttribute('inputmode'));
+      node.setAttribute('inputmode', 'none');
+    }
+    node.focus({ preventScroll: true });
+  } finally { placing = false; }
+}
+document.addEventListener('pointerdown', (e) => {
+  const field = e.target?.closest?.('input, textarea, [contenteditable]');
+  if (!typesIn(field)) return;
+  wakeField(field);
+}, true);
+// (a tap, not a finger sliding over the field to scroll)
+document.addEventListener('click', (e) => { if (typesIn(e.target?.closest?.('input, textarea, [contenteditable]')) && touchScreen()) keysMine(); }, true);
+document.addEventListener('focusin', (e) => {
+  if (e.target === awayField) { awayField = null; return; }
+  if (placing || quietFields.has(e.target) || !typesIn(e.target) || !touchScreen()) return;
+  keysMine();
+});
+document.addEventListener('focusout', (e) => {
+  // (a field a draw takes away was not left; neither was one the page moves the focus from)
+  if (painting || placing || !typesIn(e.target)) return;
+  if (!document.hasFocus()) { awayField = e.target; return; }
+  if (!typesIn(e.relatedTarget)) keysUp = false;
+});
+/** The room changed: with the keyboard up, much more room than its least means the person closed it. */
+function keysRoom() {
+  if (!keysUp) return;
+  const room = roomNow();
+  if (window.innerWidth !== keysWide) { keysWide = window.innerWidth; keysLow = room; return; }
+  if (room < keysLow) keysLow = room;
+  else if (room - keysLow > KEYS_SHUT_ROOM) keysUp = false;
+}
+window.addEventListener('resize', keysRoom);
+window.visualViewport?.addEventListener?.('resize', keysRoom);
+
 /**
  * Everything is drawn again with every answer. What must outlive a draw is noted before it and put back after: the
- * control that had the keyboard keeps it (with its caret), and the filters stay scrolled where they were. Never the
+ * control that had the keyboard keeps it (with its caret; on a touch screen whose keyboard the person closed, it keeps
+ * the focus and the keyboard stays closed), and the filters stay scrolled where they were. Never the
  * reason a draw fails: whatever goes wrong here is skipped.
  */
 function keepPlace() {
@@ -99,7 +180,8 @@ function keepPlace() {
         const next = (same.find((n) => winOf(n) === hadWin) ?? same[0])
           ?? (screen ? document.querySelector(`[data-axf-screen="${screen}"] .fx-panes__chips button`) ?? document.querySelector(`[data-axf-screen="${screen}"] .fx-panes__rows .fx-panes__open`) : null);
         if (!next) return;
-        next.focus({ preventScroll: true });
+        // (on a touch screen with the keyboard closed, the field has the focus again and the keyboard stays closed)
+        placeFocus(next);
         if (caret && typeof next.setSelectionRange === 'function') next.setSelectionRange(Math.min(caret[0], next.value.length), Math.min(caret[1], next.value.length));
       } catch { /* the draw stands as it is */ }
     };
@@ -193,7 +275,7 @@ function paint() {
     if (Date.now() - focusSince > FOCUS_KEEP_MS) { focusNext = ''; focusWant = ''; } else requestAnimationFrame(() => {
       const node = [...document.querySelectorAll('[data-axf-target]')].find((n) => n.getAttribute('data-axf-target') === want && !n.disabled);
       if (!node) return;
-      node.focus({ preventScroll: true });
+      placeFocus(node);
       // in a settings page (Dock settings opens Desktop settings at its Dock section) the setting comes into sight
       if (node.closest('[data-axf-settings-dialog-of]')) node.scrollIntoView({ block: 'center', inline: 'nearest' });
       if (focusNext === want) { focusNext = ''; focusWant = ''; }
