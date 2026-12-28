@@ -281,7 +281,7 @@ check('Use is also offered where it stays on screen, beside Back to desktop: the
 check('the preview says a skin tried on is kept only when Use is pressed', /only when Use is pressed/.test(s.hint));
 await run(SKIN_COMMANDS.scheme, { scheme: 'light' });
 const v6 = await say('use the coral skin');
-check('by voice: "use the coral skin" picks Coral without trying it on first', v6.ok && v6.command === `amberx.${SKIN_COMMANDS.use}` && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin.id === 'coral' && (await screenNow()).skin.id === 'terminal' && same(heard.at(-1), { skin: 'coral', side: 'system' }));
+check('by voice: "use the coral skin" picks Coral without trying it on first, and the page wears it at once: the preview stops trying Terminal on and shows Coral', v6.ok && v6.command === `amberx.${SKIN_COMMANDS.use}` && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin.id === 'coral' && (await screenNow()).skin.id === 'coral' && (await screenNow()).skin.inForce === true && same(preview.trying(), { skin: 'coral', mode: 'system' }) && same(heard.at(-1), { skin: 'coral', side: 'system' }));
 check('a skin picked without being tried on follows the device', pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin.colorTheme === undefined && (await viewNow()).inForce.mode === 'system');
 check('a skin that is not a preset cannot be picked', (await run(SKIN_COMMANDS.use, { skin: 'not-shipped' })).code === 'not_available' && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin.id === 'coral');
 
@@ -291,10 +291,12 @@ const shut = await say('close the skin preview');
 check('by voice: "close the skin preview" closes it: nothing is tried on', shut.ok && shut.command === `amberx.${SKIN_COMMANDS.close}` && preview.trying() === null && (await viewNow()).open === false && (await viewNow()).screen === null);
 const again = createSkinPreview({ shell: createAmberxShell({ db: createAmberxDb({ sql: pg.sql }) }), assets });
 check('a restarted shell starts with the preview closed and wears the pick', again.trying() === null && (await again.view()).open === false && (await again.view()).inForce.id === 'coral' && (await again.view()).inForce.picked === true);
-check('"next skin" with the preview closed opens it where it was', (await say('next skin')).ok && (await screenNow()).skin.id === 'terminal' && (await viewNow()).open === true);
+check('"next skin" with the preview closed opens it where it was', (await say('next skin')).ok && (await screenNow()).skin.id === 'coral' && (await viewNow()).open === true);
 check('it opens on the side the shell is wearing, not the side the last preview was left on', (await screenNow()).scheme === 'system' && preview.trying()!.mode === 'system');
 const back = await say('back to the default skin');
 check('by voice: "back to the default skin" takes the pick away and keeps the rest of the document', back.ok && back.command === `amberx.${SKIN_COMMANDS.reset}` && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).skin === undefined && pg.doc(SHELL_STORE_OWNER, LOOK_DOC).defaultSkin.id === 'clinic' && (await viewNow()).inForce.id === 'clinic' && (await viewNow()).inForce.picked === false && same(heard.at(-1), { skin: null, side: 'system' }));
+// (the default here is a skin the preview cannot show, so the preview closes: the page wears the default, not Coral)
+check('back to the default while a skin is tried on shows the default at once', preview.trying() === null && (await viewNow()).open === false);
 const logged3 = await preview.picks();
 check('every pick is its own row, latest first: back to the default, Coral, Terminal', same(logged3.map((p) => p.skin), [null, 'coral', 'terminal']) && same(logged3.map((p) => p.id), [...logged3.map((p) => p.id)].sort().reverse()) && pg.rows().every((r) => r[0] === SHELL_STORE_OWNER && r[1] === SKIN_PICKS_TABLE));
 
@@ -325,6 +327,9 @@ check('the host the pick was made on does not take it on again over what was pic
 const viewAdopts = createSkinPreview({ shell: createAmberxShell({ db: createAmberxDb({ sql: postgres().sql }) }), assets, landed: () => [shipped[0]] });
 check('a landed pick not taken on at the start is taken on by the first view', (await viewAdopts.view()).inForce.id === 'coral' && (await viewAdopts.view()).inForce.picked === true);
 check('with no pick there is nothing to take away', (await run(SKIN_COMMANDS.reset)).ok && heard.length === 3);
+await run(SKIN_COMMANDS.open, { skin: 'terminal' });
+check('back to the default with no pick, said while a skin is tried on, still ends the try-on', (await run(SKIN_COMMANDS.reset)).ok && heard.length === 3 && preview.trying() === null);
+await run(SKIN_COMMANDS.open, { skin: 'terminal' });
 
 /* ------------------------------------------------------------------ the way out: Desktop gives the icons back */
 

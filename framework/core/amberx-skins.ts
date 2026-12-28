@@ -397,7 +397,7 @@ export function createSkinPreview(o: {
    * left out of `skins()` (the Skin list in Appearance), and an account that picked nothing wears the starter skin
    * the owner chose. None = the presets alone.
    */
-  library?: { readonly assets: LookAssets; listed(): Array<{ id: string; name: string; caption: string }>; starter(): Promise<string | null>; load(): Promise<void> };
+  library?: { readonly assets: LookAssets; listed(): Array<{ id: string; name: string; caption: string }>; starter(): Promise<string | null>; load(): Promise<void>; /** a skin was picked: whatever is being tried on there ends */ settle?(): void };
 }): SkinPreview {
   const { shell } = o;
   const { cleanPhrase } = shell.engines.get('console-control-voice');
@@ -653,6 +653,18 @@ export function createSkinPreview(o: {
     return w ? SKIN_PREVIEW_SCHEMES.find((m) => m.id === w || cleanPhrase(m.label) === w)?.id : undefined;
   };
   const nameOf = (id: string) => known().find((s) => s.id === id)?.name ?? id;
+  /**
+   * A skin, a side or the default was picked, whichever way (Use on a card, in the bigger look, in the menu, the Skin
+   * list in Settings, by voice): the try-on ends, so the desktop wears what was picked at once. The Skin Manager's
+   * try-on is let go of; an open preview shows the look in force (it closes when that is a skin it cannot show).
+   */
+  const settle = async () => {
+    o.library?.settle?.();
+    if (!open) return;
+    const f = await inForce();
+    if (shown === f.id && scheme === f.mode) return;
+    if (skins.some((s) => s.id === f.id)) { shown = f.id; scheme = f.mode; } else closeAll();
+  };
 
   const at = (fn: string) => `${DESKTOP_ADDRESS}/function:skins-${fn}`;
   const specs: ShellCommandSpec[] = [
@@ -731,6 +743,7 @@ export function createSkinPreview(o: {
         const by = ctx.user()?.name ?? SKIN_PREVIEW_FRAME;
         await pick(s.id, side, by);
         const logged = await logPick(s.id, side, by);
+        await settle();
         ctx.emit(SKIN_PICKED_EVENT, { skin: s.id, side });
         return { ...(await answer(`${s.name} is picked${side === 'system' ? '' : `, its ${side} side`}: the shell and every app that follows axHub wear it.`)), pick: logged?.id ?? null };
       },
@@ -739,10 +752,11 @@ export function createSkinPreview(o: {
       id: SKIN_COMMANDS.reset, label: 'Go back to the default skin', group: 'Skins', address: at('reset'),
       phrases: ['reset the skin', 'back to the default skin', 'use the default skin', 'stop using the skin'],
       run: async (_args, ctx) => {
-        if (!(await inForce()).picked) return answer('No skin is picked: the shell wears its default.');
+        if (!(await inForce()).picked) { await settle(); return answer('No skin is picked: the shell wears its default.'); }
         const by = ctx.user()?.name ?? SKIN_PREVIEW_FRAME;
         await pick(null, 'system', by);
         const logged = await logPick(null, 'system', by);
+        await settle();
         ctx.emit(SKIN_PICKED_EVENT, { skin: null, side: 'system' });
         const v = await view();
         return { ...v, said: `The pick is taken away. ${v.inForce.name} is in force.`, pick: logged?.id ?? null };
@@ -759,13 +773,14 @@ export function createSkinPreview(o: {
         const force = await inForce();
         if (!force.id) throw new ShellError('not_available', 'this host ships no skins: there is no side to pick');
         const label = SKIN_PREVIEW_SCHEMES.find((m) => m.id === side)!.label;
-        if (force.mode === side && (side !== 'system' || !force.picked || known().some((s) => s.id === force.id))) return answer(side === 'system' ? 'The desktop follows the device already.' : `The desktop wears the ${side} side already.`);
+        if (force.mode === side && (side !== 'system' || !force.picked || known().some((s) => s.id === force.id))) { await settle(); return answer(side === 'system' ? 'The desktop follows the device already.' : `The desktop wears the ${side} side already.`); }
         const by = ctx.user()?.name ?? SKIN_PREVIEW_FRAME;
         // the default skin that was only pinned to a side goes back to being no pick at all
         const keep = force.picked && (side !== 'system' || known().some((s) => s.id === force.id));
         const skinId = keep || side !== 'system' ? force.id : null;
         await pick(skinId, side, by);
         const logged = await logPick(skinId, side, by);
+        await settle();
         ctx.emit(SKIN_PICKED_EVENT, { skin: skinId, side });
         return { ...(await answer(side === 'system' ? `${force.name} follows the device.` : `${force.name}: ${label.toLowerCase()} side.`)), pick: logged?.id ?? null };
       },
