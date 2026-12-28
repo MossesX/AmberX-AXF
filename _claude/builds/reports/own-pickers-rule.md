@@ -32,14 +32,15 @@ Brett, Dec 26 2026 (voice): "we're gonna make a rule on that, to make sure that 
   `rule-own-pickers` (298 findings in 112 files). A new one, or one more in a listed file, fails; a fixed one fails until
   the list is lowered (`node framework/core/rules-checks.mjs gaps --shrink`). The list guard now lets a new check bring
   its first list (a check main has never named), and an emptied list keeps its key, so it can never be filled again.
-- **Both sides have the piece to use.** Web: `Select` / `Dropdown` / `SelectField`, `askYesNo`, `tellMessage`. Android:
+- **Both sides have the piece to use.** Web: `Select` / `Dropdown`, `askYesNo`, `tellMessage`. Android:
   `AxfDropdown`, `AxfSelectField`, `AxfQuestion`, `AxfMessage`, `AxfDropdownView` were there; **new: `AxfQuestionView`**
   (a plain View yes-or-no question and message box for overlay windows, the twin of `AxfQuestion`, same
   `DropdownRules.questionButtons`, theme tokens only, Back / Escape / a tap beside it answer what the rules say).
 - **Fixed in the framework because they broke the rule:** the framework's Android dialog host (`AxfDialogHost`) opened
   Compose's `Dialog` (a window of its own); it now draws in AxfRoot's layer with Back closing it. The web hub-skin
-  override (`HubSkinLock.tsx`) and the settings library's confirm-on switch called `confirm()`; both ask with `askYesNo`
-  now. `askHubSkinOverride` answers a Promise.
+  override (`HubSkinLock.tsx`) and the settings library's confirm-on switch still call `confirm()`: only the old
+  console shows them, so they stay as on main (rule 24) and are on the gaps list with the reason "old console, not
+  worked on".
 - `plugin-lifecycle` counts `rules-check-gaps.json` as a ratchet baseline (like the chrome and JSON-writes baselines):
   a plugin path on it only lowers a count.
 
@@ -90,3 +91,41 @@ locked (PEP 668), no docker, and another session's leftover `/tmp/sweep` stops `
 (old console) fails the same way on the commit before this step. Rerun green after the changes: rules-checks.test
 135, check-framework-rules 47, rules-store 101, rules plugin 240, rules-brief 103, rules-book 74, check-dropdown 189,
 check-theme, plugin-lifecycle, framework-rules check.
+
+## Step 4: the three CI failures of PR #1282 (run 52187714853), fixed in one go
+
+Rules version d27-e5782169 (the framework's shipped defaults).
+
+1. **Build engine sweep:** `check-app-rules` had no app probe for `own-dropdowns-and-popups`. Kept from the first fix
+   (`framework/cli/build-engine.mjs`, `framework/spec/check-app-rules.mjs`); passes.
+2. **Gradle:** wrong Kotlin imports in `AxfDropdown.kt`, `AxfQuestion.kt`, `DropdownDemo.kt`. Kept from the first fix.
+   Every new or changed Kotlin and Java file was read again against what it uses (`AxfButton` is in
+   `ai.amberx.axf.ui.components` (Dispatch.kt), `Axf` / `AxfTheme` in `ui.theme`, `AxfSpacing.x(Int|Double)`, every
+   `theme.colors` / `spacing` / `shapes` / `typography` member exists, `activity-compose` is an axf-ui dependency,
+   webpick's source sets resolve from both apps). Nothing else found; CI is still the first compiler.
+3. **Old console theme-swap:** the first fix changed `apps/console-web/scripts/theme-swap.mjs`. That is undone:
+   `apps/console-web` is exactly as on main, and so are the framework's React pieces only the old console shows
+   (`libs/settings` index + skinwhere, `libs/alerts`, `libs/mcp`, `libs/workspace`, `react/components/Forms.tsx`,
+   `HubSkinLock.tsx`, `react/windows/WindowHost.tsx`, `spec/check-chrome-interface-tab.mts`). The new desktop draws no
+   React, so none of them is the new console's. Their 21 findings are on the gaps list with the reason "old console,
+   not worked on" (319 in all); anything new still fails. `check-dropdown` no longer asks for `SelectField` to draw the
+   drop-down; the fix hints and the rule's words name `Select` / `Dropdown` only.
+
+Found on the way and fixed: the webpick walk failed one run in two on the computer pass. The drop-down placed itself
+again on every scroll in capture mode, its own list's scroll included; placing clears `max-height` to measure, which
+can reset the list's scroll under the pointer, so a click (or Playwright's scroll-into-view) missed its option. Scrolls
+from inside the panel are skipped now (`dropdown.mjs`, and the datalist box in `webpick.mjs`; bundle remade). Walk:
+4 clean runs in 4 after, 1 in 3 before.
+
+Proof on the box, on the final commit: `git diff --stat origin/main -- apps/console-web` empty; `rule-new-console-only`
+and `rule-own-pickers` kept; `rules-checks.test` 135; `check-app-rules`; theme-swap on the old console built as CI builds
+it (re-bake, ci-example plugin, `tsc --noEmit`, `vite build`) passes; `check-dropdown` 187, `check-webpick` 84,
+`webpick-walk` 304, dropdown demo 110; X Gallery re-baked as CI does: `npm run typecheck` and `build` pass; the full
+`init-templates` sweep (react-ts, next-ts build, web-fastapi-wall, android-compose, boilerplates) passes in its own
+folder; `framework-rules check` 27 rule checks passed for 100 changed files. `ci-scope tests --run`: 679 passed, 53
+did not run here: 26 need `python` (all 26 pass under `python3`), 14 need Node 22 (all 14 pass under Node 22,
+the old console's Phone Connect test among them: 189), 7 need `jsdom` / `react` at the repo root (all 7 pass with
+`framework/` installed: check-windows 387, check-chrome-interface-tab 296, ...), `init-templates` hit another
+session's `/tmp/sweep` (passes in its own folder), webpick (the flake above, fixed), and machine-only: pip is locked
+(axf-data-service, deploy-helpers), no Docker (axf-data-postgres). `token-control` (old console) fails the same two
+cases on a clean checkout of main.

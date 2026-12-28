@@ -13,7 +13,7 @@ One library, two halves, one contract (`framework/spec/DROPDOWN.md`) and one set
 | --- | --- |
 | Web rules + DOM controller (plain JavaScript, no imports) | `framework/core/dropdown.mjs` (+ `dropdown.d.mts`) |
 | React | `framework/react/components/Dropdown.tsx`: `Dropdown`, `Select` (a native `<select>`'s inputs, so a select moves over by its tag) |
-| Under the components that exist (names and inputs unchanged) | `SelectField` (`Forms.tsx`), the settings library's 10 fields (`libs/settings/index.tsx`, `skinwhere.tsx`), and the other framework selects: `libs/mcp` (2), `libs/alerts` (2), `libs/workspace` (2), `react/windows/WindowHost.tsx` (2) |
+| Under the components that exist | none since the CI fix (step 4): `SelectField` (`Forms.tsx`), the settings library's fields (`libs/settings/index.tsx`, `skinwhere.tsx`), `libs/mcp`, `libs/alerts`, `libs/workspace` and `react/windows/WindowHost.tsx` are shown only by the old console, so they stay as on main (rule 24) and are on the rule's gaps list |
 | Library entry and its settings (Settings → Plugins → Drop-downs: search box from N choices, phone sheet on/off) | `framework/libs/dropdown/` (library.json lists the settings with key, name, kind, default, level) |
 | Look | `fx-pick*` in `framework/ui/axf.css`, `--fx-*` tokens only (the old menu class `.fx-dropdown` is untouched) |
 | AmberX desktop (new console) | served as `/dropdown.mjs` (host route, access table, image copy); `desk/pick.mjs` makes every desktop drop-down; all 5 desktop `<select>`s moved over (settings select, page toolbar select, page form select, skin preview specimen, rules compare); Back closes an open list first |
@@ -78,22 +78,17 @@ side, in pieces in the foreground:
 
 `node framework/cli/framework-rules.mjs check`: 25 rule checks passed for 62 changed files.
 
-## The old console (apps/console-web): nothing touched, nothing broke
+## The old console (apps/console-web): nothing touched, nothing changed
 
-Rule 24: no file of the old console changed. CI re-bakes the framework into it when it builds, so the drop-downs it
-takes from the framework change with it:
+Rule 24 (Brett, Dec 27 2026: "We're working only on the new consoles. We're not fucking with anything in the old
+console."). No file of the old console changed (`git diff --stat origin/main -- apps/console-web` is empty), and the
+framework's React pieces only it shows are as on main too: `SelectField`, the settings library's fields and
+confirm-on switch, `libs/mcp`, `libs/alerts`, `libs/workspace`, `HubSkinLock.tsx`, `WindowHost.tsx`. CI re-bakes the
+framework into it, so it looks and acts exactly as before. The new desktop (apps/devconsole) draws no React; new apps
+get `Dropdown` / `Select` from `framework/react` and `lib-dropdown` (both templates ship it).
 
-| Kind | Count | What happens |
-| --- | --- | --- |
-| `SelectField` uses in its own screens and plugins | 200 (in 57 files) | now the framework drop-down (same props) |
-| Settings library fields it shows | 10 | now the framework drop-down |
-| Other framework selects it shows (MCP 2, alerts 2, workspace 2, window settings 2) | 8 | now the framework drop-down |
-| `<select>` written straight into its own screens and plugins | 91 (in 24 files) | untouched, as asked |
-
-Proof: a scratch copy of the old console with the framework re-baked exactly as CI does (`rm -rf src/axf && cp core react
-ui schemas libs`) passes `tsc --noEmit` and `vite build` (built in 14.6 s). (Found on the way and fixed: the demo
-runner first lived in `framework/libs/dropdown/demo/`, which apps bake, and broke their type check; it now lives in
-`framework/spec/`.)
+Proof (step 4): a scratch copy with the framework re-baked as CI does passes `tsc --noEmit`, `vite build` and
+`scripts/theme-swap.mjs` ("every colour, transparency and size follows the active themes and scale assets").
 
 ## Known gaps / notes
 
