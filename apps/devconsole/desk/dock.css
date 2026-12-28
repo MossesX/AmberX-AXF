@@ -28,22 +28,47 @@
   -webkit-backdrop-filter: blur(var(--fx-blur)) saturate(1.4);
   box-shadow: var(--fx-shadow-lg);
 }
-:where([data-fx-narrow]) .amberx-dock { --amberx-tile: calc(var(--fx-size-button-height) * 1.6 * var(--amberx-dock-scale)); gap: var(--amberx-dock-gap-narrow); }
+/* a phone: the desktop's four buttons and an app with the start of the next always fit, in every skin's scale and at
+   every dock size. `--amberx-dock-fit` is the widest one icon may be for that (the screen less the dock's own edges,
+   gaps and line, over the four buttons and the room for an app and both faded edges); a skin with big controls gets
+   smaller dock icons rather than a dock with no room for its apps. */
+:where([data-fx-narrow]) .amberx-dock {
+  --amberx-dock-fit: calc((100vw - var(--fx-dens-gap-lg) * 2 - var(--fx-dens-gap-2xl) * 2 - var(--amberx-dock-gap-narrow) * 5 - var(--fx-dens-gap-md)) / 5.6);
+  --amberx-tile: min(calc(var(--fx-size-button-height) * 1.6 * var(--amberx-dock-scale)), var(--amberx-dock-fit));
+  gap: var(--amberx-dock-gap-narrow);
+}
+:where([data-fx-narrow]) .amberx-dock .amberx-dock__item[data-fx-row] { min-inline-size: min(calc(var(--fx-size-button-height) * 1.65), var(--amberx-dock-fit)); }
 .amberx-dock__group { display: flex; flex: none; flex-wrap: nowrap; align-items: flex-end; gap: inherit; }
-/* one row, always: when the apps do not all fit, they scroll sideways (snapping to an app) and Desktop, Edit and Skins
-   stay put. The room above the row is the scroller's own, so a lifted tile is not clipped. */
+/* one row, always: when the apps do not all fit, they scroll sideways and Desktop, Edit and Skins stay put. An app
+   snaps to the start of the row, clear of the faded edge, so it is whole (snapped to the middle, the last one sat
+   half cut with no sign of more).
+   The room above the row is the scroller's own, so a lifted tile is not clipped. */
+.amberx-dock__more { position: relative; display: flex; flex: 0 1 auto; min-width: 0; align-items: flex-end; gap: inherit; }
 .amberx-dock__apps {
+  --amberx-dock-fade: calc(var(--amberx-tile) * 0.3);
   flex: 0 1 auto;
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--amberx-dock-fade);
   scrollbar-width: none;
   margin-block-start: calc(var(--fx-dens-gap-lg) * -1);
   padding-block-start: var(--fx-dens-gap-lg);
 }
 .amberx-dock__apps::-webkit-scrollbar { display: none; }
-.amberx-dock__apps > .amberx-dock__item { scroll-snap-align: center; }
+.amberx-dock__apps > .amberx-dock__item { scroll-snap-align: start; }
+/* more apps than fit (dock.mjs says on which side): that edge of the row fades out, and a count on its corner says how
+   many more there are that way, in words a skin can restyle (the dock's count badge) */
+.amberx-dock__more[data-amberx-more='end'] > .amberx-dock__apps { mask-image: linear-gradient(to right, var(--fx-text) calc(100% - var(--amberx-dock-fade)), transparent); -webkit-mask-image: linear-gradient(to right, var(--fx-text) calc(100% - var(--amberx-dock-fade)), transparent); }
+.amberx-dock__more[data-amberx-more='start'] > .amberx-dock__apps { mask-image: linear-gradient(to left, var(--fx-text) calc(100% - var(--amberx-dock-fade)), transparent); -webkit-mask-image: linear-gradient(to left, var(--fx-text) calc(100% - var(--amberx-dock-fade)), transparent); }
+.amberx-dock__more[data-amberx-more='start end'] > .amberx-dock__apps { mask-image: linear-gradient(to right, transparent, var(--fx-text) var(--amberx-dock-fade), var(--fx-text) calc(100% - var(--amberx-dock-fade)), transparent); -webkit-mask-image: linear-gradient(to right, transparent, var(--fx-text) var(--amberx-dock-fade), var(--fx-text) calc(100% - var(--amberx-dock-fade)), transparent); }
+:where([dir='rtl']) .amberx-dock__more[data-amberx-more='end'] > .amberx-dock__apps { mask-image: linear-gradient(to left, var(--fx-text) calc(100% - var(--amberx-dock-fade)), transparent); -webkit-mask-image: linear-gradient(to left, var(--fx-text) calc(100% - var(--amberx-dock-fade)), transparent); }
+:where([dir='rtl']) .amberx-dock__more[data-amberx-more='start'] > .amberx-dock__apps { mask-image: linear-gradient(to right, var(--fx-text) calc(100% - var(--amberx-dock-fade)), transparent); -webkit-mask-image: linear-gradient(to right, var(--fx-text) calc(100% - var(--amberx-dock-fade)), transparent); }
+.amberx-dock__count.amberx-dock__more-count { inset-block-start: calc(var(--fx-dens-gap-lg) * -1); inset-inline: auto; }
+.amberx-dock__more-count[data-amberx-more-at='start'] { inset-inline-start: calc(var(--fx-dens-gap-xs) * -1); }
+.amberx-dock__more-count[data-amberx-more-at='end'] { inset-inline-end: calc(var(--fx-dens-gap-xs) * -1); }
+.amberx-dock__more-count:empty { display: none; }
 .amberx-dock__sep { flex: none; align-self: stretch; width: var(--fx-border-w); margin: var(--fx-dens-gap-xs) var(--fx-dens-gap-2xs) var(--fx-dens-gap-lg); background: var(--fx-border); }
 .amberx-dock__item[data-fx-row] { flex-direction: column; align-items: center; gap: var(--fx-dens-gap-xs); flex: none; min-inline-size: calc(var(--fx-size-button-height) * 1.65); }
 @media (hover: hover) { .amberx-dock__item[data-fx-row]:hover .amberx-art { transform: translateY(calc(var(--fx-border-w) * -3)) scale(1.06); } }

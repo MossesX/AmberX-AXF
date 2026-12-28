@@ -4,7 +4,7 @@
  * serves, every preset of the skins library (framework/libs/skins/library.json) worn in turn, light and dark, at a
  * phone's and a computer's width.
  *
- *   npx tsx apps/devconsole/skins-gallery.clickthrough.test.ts [--shots <dir>] [--skins a,b,c] [--sizes desktop,phone]
+ *   npx tsx apps/devconsole/skins-gallery.clickthrough.test.ts [--shots <dir>] [--skins a,b,c] [--sizes desktop,phone] [--parts pictures,words]
  *
  * For every skin and side it takes, on a computer: the desktop with its icons, two windows (Build Studio on top with
  * real rows, Sandbox behind) and a row's right-click menu open; and the Settings page with a dialog open over it. On a
@@ -16,6 +16,11 @@
  *   - the focus ring is there and seen: a key press puts it on a control with an outline of the focus colour
  *   - nothing moves by itself: no animation that runs for ever, in any skin (the funny ones included), and with the
  *     device asking for less motion none at all once the page has settled
+ *   - words fit their background (Brett, Dec 28 2026: "sometimes the letters on the desktop apps don't fit in the
+ *     background; they overflow. And it doesn't show all the labels."): at a phone's width, at every icon size, every
+ *     name under an icon shows whole, inside its own background, inside the screen and clear of the next name; every
+ *     button of Desktop settings holds its words; and a dock with more apps than fit says so (its cut edge fades) and
+ *     shows each of them whole once it is scrolled to. `--parts words` runs this part alone (no pictures).
  *
  * The pictures (JPEG) and `gallery.json` (what each showed) go to --shots; `framework/cli/skins-contact-sheet.mjs` lays them out on one
  * sheet for the report and UI Review.
@@ -38,6 +43,8 @@ const list = (v: string | null) => (v ?? '').split(',').map((x) => x.trim()).fil
 const SKINS: string[] = list(arg('skins')).length ? list(arg('skins')) : [...skinsLibrary.skins.presets];
 const SIZES_ON: string[] = list(arg('sizes')).length ? list(arg('sizes')) : ['desktop', 'phone'];
 const SIDES = ['light', 'dark'] as const;
+const PARTS: string[] = list(arg('parts')).length ? list(arg('parts')) : ['pictures', 'words'];
+const ICON_SIZES = ['small', 'medium', 'large', 'xlarge'] as const;
 
 let STAGE: WallsStage;
 let S: Record<string, string> = {};
@@ -137,6 +144,7 @@ const focusRing = async (page: any) => {
 };
 
 const gallery: Array<{ skin: string; side: string; size: string; shots: string[]; seen: unknown }> = [];
+const words: unknown[] = [];
 
 async function seed() {
   // real rows for Build Studio: plans with steps, as Brett makes them
@@ -232,6 +240,133 @@ async function lessMotion(b: any, skin: string) {
   return s;
 }
 
+/* ------------------------------------------------------------------ words fit their background */
+
+/**
+ * Measures words on the page against the background they sit on. For every element `words` matches (inside `inside`),
+ * the background is the nearest `holder` at or above it; every line of its text has to lie inside that background,
+ * inside everything above it that clips, and inside the screen. A name that is cut (an ellipsis, a line too many) still
+ * has its hidden letters laid out past the edge, so one rule finds both a cut name and one that runs out.
+ * With `apart`, two holders may not lie over each other either (a long name over the next icon's).
+ */
+const wordsFit = (page: any, ask: { inside: string; words: string; holder: string; apart?: boolean }) => page.evaluate((q: { inside: string; words: string; holder: string; apart?: boolean }) => {
+  const SLACK = 1;
+  const out: Array<{ words: string; why: string }> = [];
+  const boxes: Array<{ words: string; r: DOMRect }> = [];
+  let count = 0;
+  const within = (a: DOMRect, b: { left: number; top: number; right: number; bottom: number }) => a.left >= b.left - SLACK && a.right <= b.right + SLACK && a.top >= b.top - SLACK && a.bottom <= b.bottom + SLACK;
+  for (const root of document.querySelectorAll(q.inside)) {
+    for (const e of root.querySelectorAll<HTMLElement>(q.words)) {
+      const said = (e.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const own = e.getBoundingClientRect();
+      // (not drawn, or kept only for a screen reader: nothing to fit)
+      if (!said || own.width <= 2 || own.height <= 2 || getComputedStyle(e).visibility === 'hidden') continue;
+      const holder = e.closest<HTMLElement>(q.holder) ?? e;
+      const bg = holder.getBoundingClientRect();
+      count += 1;
+      boxes.push({ words: said, r: bg });
+      const lines: DOMRect[] = [];
+      const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!(n.textContent ?? '').trim()) continue;
+        const range = document.createRange(); range.selectNodeContents(n);
+        lines.push(...[...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0));
+      }
+      // a line is as tall as its line height says, about its middle (a face's own box of ascent and descent can be
+      // taller than the line it is set on without a letter leaving the line)
+      const lh = parseFloat(getComputedStyle(e).lineHeight) || 0;
+      const line = (r: DOMRect) => { const mid = (r.top + r.bottom) / 2, half = Math.min(r.height, lh || r.height) / 2; return new DOMRect(r.left, mid - half, r.width, half * 2); };
+      const why: string[] = [];
+      if (e.scrollWidth > e.clientWidth + SLACK && e.clientWidth > 0) why.push(`cut sideways (${e.scrollWidth} in ${e.clientWidth})`);
+      if (e.scrollHeight > e.clientHeight + SLACK && e.clientHeight > 0) why.push(`cut below (${e.scrollHeight} in ${e.clientHeight})`);
+      if (lines.some((r) => !within(line(r), bg))) why.push('runs out of its background');
+      // (a part that scrolls shows the rest when it is scrolled to: only a part that hides what runs out cuts for good)
+      let scrollsX = false, scrollsY = false;
+      for (let up: HTMLElement | null = holder.parentElement; up && up !== document.body; up = up.parentElement) {
+        const s = getComputedStyle(up);
+        const cutsX = !scrollsX && /hidden|clip/.test(s.overflowX), cutsY = !scrollsY && /hidden|clip/.test(s.overflowY);
+        const c = up.getBoundingClientRect();
+        if ((cutsX && (bg.left < c.left - SLACK || bg.right > c.right + SLACK)) || (cutsY && (bg.top < c.top - SLACK || bg.bottom > c.bottom + SLACK))) { why.push(`cut by .${String(up.className).split(' ')[0]}`); break; }
+        scrollsX ||= /auto|scroll/.test(s.overflowX); scrollsY ||= /auto|scroll/.test(s.overflowY);
+      }
+      if (bg.left < -SLACK || bg.right > innerWidth + SLACK) why.push('runs off the screen');
+      if (why.length) out.push({ words: said, why: why.join(', ') });
+    }
+  }
+  if (q.apart) {
+    for (let i = 0; i < boxes.length; i += 1) for (let j = i + 1; j < boxes.length; j += 1) {
+      const a = boxes[i]!.r, b = boxes[j]!.r;
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > SLACK && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > SLACK) out.push({ words: boxes[i]!.words, why: `lies over "${boxes[j]!.words}"` });
+    }
+  }
+  return { count, out };
+}, ask);
+
+/** The dock's apps: whether they all fit, what says so when they do not, and whether each shows whole once scrolled to. */
+const dockFit = (page: any) => page.evaluate(async () => {
+  const apps = document.querySelector<HTMLElement>('.amberx-dock__apps');
+  const dock = document.querySelector<HTMLElement>('.amberx-dock');
+  if (!apps || !dock) return null;
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const sign = () => {
+    const s = getComputedStyle(apps);
+    const counts = [...dock.querySelectorAll<HTMLElement>('[data-amberx-more-at]')].filter((c) => getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().width > 0).map((c) => `${c.getAttribute('data-amberx-more-at')} ${c.textContent}`);
+    return { more: apps.parentElement?.getAttribute('data-amberx-more') ?? null, fades: ((s as any).maskImage ?? (s as any).webkitMaskImage ?? 'none') !== 'none', counts };
+  };
+  const d = dock.getBoundingClientRect();
+  const more = apps.scrollWidth > apps.clientWidth + 1;
+  const items = [...apps.querySelectorAll<HTMLElement>('.amberx-dock__item')];
+  const fixed = [...dock.querySelectorAll<HTMLElement>('.amberx-dock__group:not(.amberx-dock__apps) .amberx-dock__item')];
+  const onScreen = d.left >= -1 && d.right <= innerWidth + 1 && fixed.every((b) => { const r = b.getBoundingClientRect(); return r.left >= d.left - 1 && r.right <= d.right + 1; });
+  await frame();
+  const atStart = sign();
+  // each app comes whole into the part that shows when it is scrolled to
+  const hidden: string[] = [];
+  for (const it of items) {
+    it.scrollIntoView({ block: 'nearest', inline: 'start', behavior: 'instant' as ScrollBehavior }); await frame(); await frame();
+    const r = it.getBoundingClientRect(), a = apps.getBoundingClientRect();
+    if (r.left < a.left - 1 || r.right > a.right + 1) hidden.push(it.getAttribute('data-amberx-dock-app') ?? '?');
+  }
+  apps.scrollLeft = apps.scrollWidth; await frame(); await frame();
+  const atEnd = sign();
+  apps.scrollLeft = 0; await frame();
+  return { apps: items.length, more, onScreen, atStart, atEnd, hidden };
+});
+
+/** At a phone's width, in one skin: every name under an icon at every icon size, Desktop settings' buttons, and the dock. */
+async function wordsShots(b: any, skin: string) {
+  const ctx = await b.newContext({ ...SIZES.phone, colorScheme: 'light' });
+  await ctx.addInitScript(NAMED);
+  const p = await ctx.newPage(); quiet(p);
+  await tidy('brett');
+  const names: Record<string, { count: number; out: unknown[] }> = {};
+  for (const size of ICON_SIZES) {
+    await run('brett', 'amberx.desktop.icons', { size });
+    await p.goto(`${S.brett}/`, { waitUntil: 'networkidle' }); await settle(p, 500);
+    await p.evaluate(() => document.fonts.ready);
+    names[size] = await wordsFit(p, { inside: '.amberx-icons', words: '.amberx-tile__label', holder: '.amberx-tile__label', apart: true });
+    if (names[size]!.out.length) await shot(p, `words-${skin}-icons-${size}`);
+  }
+  await run('brett', 'amberx.desktop.icons', { size: 'medium' });
+  // the dock with more apps than a phone has room for: every app there is, open
+  const tiles: Array<{ id: string }> = (await shell('brett')).desktop.tiles;
+  for (const t of tiles) await run('brett', 'amberx.open', { app: t.id });
+  await run('brett', 'amberx.desktop', {});
+  await p.goto(`${S.brett}/`, { waitUntil: 'networkidle' }); await settle(p, 600);
+  const dock = await dockFit(p);
+  if (dock && (!dock.onScreen || dock.hidden.length || (dock.more && !(dock.atStart.fades && dock.atStart.more)))) await shot(p, `words-${skin}-dock`);
+  // Desktop settings: every button holds its words
+  await tidy('brett');
+  await run('brett', 'amberx.desktop.settings', {});
+  await p.goto(`${S.brett}/`, { waitUntil: 'networkidle' }); await settle(p, 700);
+  const dialog = await wordsFit(p, { inside: '.fx-dialog', words: 'button, .fx-btn, .fx-chip, .fx-seg__opt', holder: 'button, .fx-btn, .fx-chip, .fx-seg__opt' });
+  if (dialog.out.length) await shot(p, `words-${skin}-settings`);
+  await tidy('brett');
+  const errs = p.errors.splice(0);
+  await ctx.close();
+  return { names, dock, dialog, errs };
+}
+
 async function main() {
   for (const pkg of [process.env.PLAYWRIGHT_PKG, join(HERE, 'apps/devconsole/node_modules/playwright'), '/root/expense-tracker/node_modules/playwright'].filter(Boolean) as string[]) {
     try { chromium = createRequire(join(pkg, 'package.json'))('playwright').chromium; break; } catch { /* the next place */ }
@@ -248,7 +383,7 @@ async function main() {
       console.log(`\n## ${skin}`);
       for (const side of SIDES) {
         check(`${skin}, ${side}: picked`, await wear(skin, side));
-        for (const size of SIZES_ON) {
+        for (const size of PARTS.includes('pictures') ? SIZES_ON : []) {
           const r = size === 'desktop' ? await desktopShots(b, skin, side) : await phoneShots(b, skin, side);
           const v = r.seen as any;
           gallery.push({ skin, side, size, shots: r.shots, seen: v });
@@ -263,11 +398,27 @@ async function main() {
           if (size === 'desktop') check(`${at}: a key press shows the focus ring (an outline in the focus colour)`, v.ring.on && (v.ring.width > 0 && v.ring.style !== 'none'), v.ring);
         }
       }
-      const calm = await lessMotion(b, skin);
-      check(`${skin}: with less motion asked for, nothing is moving once the page has settled`, calm.running === 0, calm.running);
+      if (PARTS.includes('pictures')) {
+        const calm = await lessMotion(b, skin);
+        check(`${skin}: with less motion asked for, nothing is moving once the page has settled`, calm.running === 0, calm.running);
+      }
+      if (PARTS.includes('words')) {
+        const w = await wordsShots(b, skin);
+        words.push({ skin, ...w });
+        for (const size of ICON_SIZES) {
+          const n = w.names[size]!;
+          check(`${skin}, phone, ${size} icons: every name shows whole inside its background (${n.count} names)`, n.count > 0 && n.out.length === 0, n.out);
+        }
+        check(`${skin}, phone: every button of Desktop settings holds its words (${w.dialog.count} buttons)`, w.dialog.count > 0 && w.dialog.out.length === 0, w.dialog.out);
+        const d = w.dock;
+        check(`${skin}, phone: the dock is inside the screen, with the desktop's own buttons whole`, d?.onScreen, d);
+        check(`${skin}, phone: a dock with more apps than fit says so (its cut edge fades and a count says how many more), scrolled to the start and to the end`, d && d.more && d.atStart.fades && d.atStart.more === 'end' && /^end \+\d+$/.test(d.atStart.counts.join()) && d.atEnd.fades && d.atEnd.more === 'start' && /^start \+\d+$/.test(d.atEnd.counts.join()), d);
+        check(`${skin}, phone: every app in the dock shows whole once it is scrolled to`, d && d.hidden.length === 0, d?.hidden);
+        check(`${skin}, phone, words: no page error`, w.errs.length === 0, w.errs);
+      }
     }
     mkdirSync(SHOTS, { recursive: true });
-    writeFileSync(join(SHOTS, 'gallery.json'), `${JSON.stringify({ at: new Date().toISOString(), skins: SKINS, groups: skinsLibrary.skins.groups, proposed: skinsLibrary.skins.proposed, gallery }, null, 2)}\n`);
+    writeFileSync(join(SHOTS, 'gallery.json'), `${JSON.stringify({ at: new Date().toISOString(), skins: SKINS, groups: skinsLibrary.skins.groups, proposed: skinsLibrary.skins.proposed, gallery, words }, null, 2)}\n`);
     failed = results.filter((c) => !c.ok).length;
     console.log(`\n${failed ? `FAILED ${failed} of ${results.length}` : `all ${results.length} checks passed`}; the pictures are in ${SHOTS}`);
   } finally {

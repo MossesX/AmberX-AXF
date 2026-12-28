@@ -63,8 +63,42 @@ function drawDock(view, commands) {
     apps.append(node);
   }
   const sep = el('span', 'amberx-dock__sep', { role: 'separator', 'aria-orientation': 'vertical' });
-  const parts2 = [...(group.childElementCount ? [group] : []), ...(group.childElementCount && dockApps.length ? [sep] : []), ...(dockApps.length ? [apps] : [])];
+  // more apps than fit: the row's cut edge fades and a count on its corner says how many more there are that way
+  // (the dock's count badge again: one look for every count on the dock)
+  // axf-asset: badge:amberx.dock-count
+  const moreAt = (side) => el('span', 'fx-badge amberx-dock__count amberx-dock__more-count', { 'aria-hidden': 'true', 'data-axf-asset': 'badge:amberx.dock-count', 'data-amberx-more-at': side });
+  const more = el('div', 'amberx-dock__more', {}, apps, moreAt('start'), moreAt('end'));
+  watchDockMore(more, apps);
+  const parts2 = [...(group.childElementCount ? [group] : []), ...(group.childElementCount && dockApps.length ? [sep] : []), ...(dockApps.length ? [more] : [])];
   return prefs?.side === 'end' ? parts2.reverse() : parts2;
+}
+
+/** How far the dock's apps were scrolled: every draw makes the dock again, and it comes back where it was. */
+let dockScrolled = 0;
+let dockMoreWatch = null;
+/**
+ * Says on the dock's row of apps whether there are more than fit, and on which side (`data-amberx-more`: start, end or
+ * both; dock.css fades that edge), and how many (the count on that corner). Kept right as the row is scrolled and as
+ * its room changes (the screen turned, an app opened).
+ */
+function watchDockMore(more, apps) {
+  const say = () => {
+    const a = apps.getBoundingClientRect();
+    if (!a.width) return;
+    let left = 0;
+    let right = 0;
+    for (const it of apps.children) { const r = it.getBoundingClientRect(); if (r.left < a.left - 1) left += 1; else if (r.right > a.right + 1) right += 1; }
+    const rtl = getComputedStyle(apps).direction === 'rtl';
+    const [start, end] = rtl ? [right, left] : [left, right];
+    const sides = [start ? 'start' : '', end ? 'end' : ''].filter(Boolean).join(' ');
+    if (sides) more.setAttribute('data-amberx-more', sides); else more.removeAttribute('data-amberx-more');
+    for (const badge of more.querySelectorAll('[data-amberx-more-at]')) { const n = badge.getAttribute('data-amberx-more-at') === 'start' ? start : end; const said = n ? `+${n}` : ''; if (badge.textContent !== said) badge.textContent = said; }
+  };
+  apps.addEventListener('scroll', () => { dockScrolled = apps.scrollLeft; say(); }, { passive: true });
+  dockMoreWatch?.disconnect();
+  if (typeof ResizeObserver !== 'function') return;
+  dockMoreWatch = new ResizeObserver(() => { if (dockScrolled && apps.scrollLeft !== dockScrolled) apps.scrollLeft = dockScrolled; say(); });
+  dockMoreWatch.observe(apps);
 }
 
 /** The list a press on an app with more than one window shows, hanging from its icon: each window, then New window. */
