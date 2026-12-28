@@ -254,7 +254,10 @@ does), then puts away the window on top, and only then answers `leave`. The desk
 desktop**. Desktop settings → Desktop → **Triple tap leaves the desktop** (Basic, on by default) turns the triple tap
 off; Back and the menu item work either way. Each person's own: one row on axHub (`desk-leave.json`) only while it is
 off. By voice, **"leave the desktop"** (`amberx.desktop.leave`) from anywhere: the page in the app reads
-`GET /api/shell/leave` every 2 s while it is on screen and leaves if the ask is new and under 10 s old. It all goes
+`GET /api/shell/leave` every 2 s while it is on screen and leaves if the ask is new and under 10 s old. The same read
+says the shell's `turn` (how many commands ran, whoever ran them): a page in the app or in a browser that sees it
+move draws again, so a change made elsewhere (a skin said to the phone, REST, MCP) shows at once, every window and
+what is typed in it kept. It all goes
 over the bridge the page and the app share: the app announces feature `leave` and answers `leave()`
 (`{ok, left: "fold" | "away"}`); an older app (0.3.0 and before) has neither, and the page says plainly to install
 the newest one from axHub's Apps page. **In a plain browser there is nothing to leave to**: the menu item and the
