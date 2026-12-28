@@ -2296,6 +2296,12 @@
     "module": "app-console",
     "notes": "Skin animations (build skin-animations-swatches-skin-switch): behaviour-theme motion.swatches / skinSwitch / picker / animSpeed / animIntensity (core/engines/animation-rules.mjs + behavior.ts) compiled to --fx-anim-* tokens, off under reduced motion; Swatches rows on skin cards, the skin-switch View Transition ripple / sweep / fade from the tap point, SwatchFan colour pickers (ColorField, colour settings, Theme manager, Explorer); per-skin sets in the behaviour themes; Settings → Appearance → Animations. API: rt.animations / setAnimation / resetAnimations, actions animations.set|off|reset|state|open (console.actions run: REST /api/control, MCP control, axf control, voice), CLI framework/cli/animations.mjs. Check spec/check-skin-animations.mts, fixture skin-animations.json. Kotlin twin deferred."
   },
+  "f.skins.desktop": {
+    "status": "built",
+    "wave": 1,
+    "module": "lib-skins",
+    "notes": "Dec 28 2026 (pv1 plan p-ccf05508, Brett Dec 26/27 voice: skins change everything from icons to title bars and status bars; every app run from the desktop follows; skins are a library): desk-skin@1 (framework/core/engines/desk-skin.mjs) — the parts a skin sets in data.desktop: title bar, window buttons, window edge, app icons, dock, menus, dialogs, scroll bars, status bar and badges, phone bars, wallpaper for light and dark; put on by amberx-look as --fx-desk-* tokens and data-fx-desk-* attributes; the ten presets each set every part differently. Library framework/libs/skins (library.json: presets, parts, engines; amberx-settings reads its presets). The skin preview shows a sample desktop per skin. Checks: spec/check-skins-library.mts (CI), apps/devconsole/skins.clickthrough.test.ts (browser). Older apps are baked without data.desktop (shared-assets SHELL_ONLY_FIELDS). Kotlin twin and native phone bars deferred (PORTING.md)."
+  },
   "f.appearance.hubskinonly": {
     "status": "built",
     "wave": 1,

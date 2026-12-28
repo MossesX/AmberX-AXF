@@ -34,6 +34,7 @@ body::after { inset-block-end: 0; block-size: var(--fx-safe-bottom); background:
 .amberx-skindesk .fx-window.is-behind { inset-block-start: 8%; inset-inline-start: 46%; inline-size: 48%; block-size: 56%; }
 .amberx-skindesk .fx-window.is-front { inset-block-start: 22%; inset-inline-start: 20%; inline-size: 50%; block-size: 58%; }
 .amberx-skindesk .fx-window__body { flex-direction: column; gap: var(--fx-dens-gap-md); }
+.amberx-skindesk .fx-window__body > * { flex: none; }
 .amberx-skindesk .fx-menubar { block-size: auto; padding-block: var(--fx-dens-gap-xs); }
 .amberx-skindesk .amberx-dockrow { position: absolute; inset-inline: 0; inset-block-end: 0; padding-block-end: var(--fx-dens-gap-md); }
 .amberx-skindesk .amberx-dock { --amberx-tile: calc(var(--fx-size-button-height) * 1.1); pointer-events: none; }

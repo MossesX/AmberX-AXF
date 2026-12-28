@@ -62,8 +62,11 @@ function sampleDesktop(screen) {
     el('span', 'amberx-light amberx-light--close', { 'data-fx-row': '' }, ...parts(icon('x'))),
     el('span', 'amberx-light amberx-light--min', { 'data-fx-row': '' }),
     el('span', 'amberx-light amberx-light--max', { 'data-fx-row': '' }));
+  // (each sample window is a part of the skin preview's page, as its sample menu bar is)
+  // axf-asset: page:amberx.skin-preview
   const sampleWindow = (id, label, glyph, front) => el('div', `fx-window ${front ? 'is-focused is-front' : 'is-behind'}`, { 'data-amberx-bar': 'medium' },
     el('div', 'fx-window__title', {}, winButtons(), el('span', 'amberx-titlebar', {}, art(glyph, toneOf(id)), el('span', 'fx-window__name', {}, label))),
+    // axf-asset: page:amberx.skin-preview#menu
     el('div', 'fx-menubar', {}, el('div', 'fx-menubar__menus', {}, ...['File', 'View', 'Help'].map((m) => el('span', 'fx-menubar__btn', {}, m)))),
     el('div', 'fx-window__body', {},
       el('p', 'fx-text', {}, front ? 'The window on top.' : 'A window behind it.'),

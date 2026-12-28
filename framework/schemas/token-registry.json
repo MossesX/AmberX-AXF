@@ -1,7 +1,7 @@
 {
   "$axf": "token-registry@1",
   "version": 1,
-  "updatedAt": "2026-12-25",
+  "updatedAt": "2026-12-28",
   "tokens": [
     {
       "id": "--fx-accent",
@@ -47,6 +47,7 @@
         "color-theme:windows-dark",
         "color-theme:windows-light",
         "engine:framework/core/amberx-edit.ts",
+        "engine:framework/core/amberx-look.ts",
         "engine:framework/core/engines/brand.ts",
         "engine:framework/core/engines/swarm-rules.mjs",
         "engine:framework/core/engines/token-registry.mjs",
@@ -153,6 +154,7 @@
         "color-theme:windows-dark",
         "color-theme:windows-light",
         "engine:framework/core/amberx-edit.ts",
+        "engine:framework/core/amberx-look.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ],
@@ -1181,6 +1183,428 @@
       ]
     },
     {
+      "id": "--fx-desk-badge-radius",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk badge corner radius.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-btn-radius",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk button corner radius.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-dialog-radius",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk dialog corner radius.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-dock-bg",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk dock background.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-menu-radius",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk menu corner radius.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-menubar-bg",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk menubar background.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-phone-nav",
+      "element": "page",
+      "area": "layout",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk phone navigation.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-phone-status",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk phone status.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-phone-tabs",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk phone tabs.",
+      "default": "",
+      "source": "engine:framework/core/amberx-look.ts",
+      "sources": [
+        "engine:framework/core/amberx-look.ts",
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-phone-tabs-text",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk phone tabs text colour.",
+      "default": "",
+      "source": "engine:framework/core/amberx-look.ts",
+      "sources": [
+        "engine:framework/core/amberx-look.ts",
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-status-bg",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk status background.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-status-divider",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk status divider.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-tile-round",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk tile round.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-tile-shadow",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk tile shadow.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-title-alpha",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk title alpha.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-title-bg",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk title background.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-title-bg-back",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk title background back.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-title-divider",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk title divider.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-title-scale",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk title scale.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-title-text",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk title text colour.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-title-text-back",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk title text colour back.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-title-weight",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk title font weight.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-win-alpha",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk win alpha.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-win-blur",
+      "element": "page",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk win blur.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-win-edge",
+      "element": "page",
+      "area": "layout",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk win edge.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-win-edge-top",
+      "element": "page",
+      "area": "layout",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk win edge top.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-win-edge-w",
+      "element": "page",
+      "area": "layout",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk win edge width.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-win-radius",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk win corner radius.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-win-shadow",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk win shadow.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
+      "id": "--fx-desk-win-shadow-back",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: desk win shadow back.",
+      "default": "",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
+      "sources": [
+        "engine:framework/core/engines/desk-skin.mjs"
+      ]
+    },
+    {
       "id": "--fx-dialog-w",
       "element": "dialog",
       "area": "style",
@@ -1344,8 +1768,9 @@
       "level": "basic",
       "description": "Base text size everything scales from.",
       "default": "14px",
-      "source": "engine:framework/core/engines/theme.ts",
+      "source": "engine:framework/core/amberx-look.ts",
       "sources": [
+        "engine:framework/core/amberx-look.ts",
         "engine:framework/core/engines/theme.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
@@ -2567,6 +2992,7 @@
         "color-theme:windows-dark",
         "color-theme:windows-light",
         "engine:framework/core/amberx-edit.ts",
+        "engine:framework/core/amberx-look.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ],
@@ -3003,8 +3429,9 @@
       "level": "pro",
       "description": "Transparency of toolbars and the menu bar.",
       "default": "1",
-      "source": "engine:framework/core/engines/theme.ts",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
       "sources": [
+        "engine:framework/core/engines/desk-skin.mjs",
         "engine:framework/core/engines/theme.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
@@ -3113,8 +3540,9 @@
       "level": "basic",
       "description": "Medium corner radius: buttons, cards.",
       "default": "8px",
-      "source": "engine:framework/core/engines/theme.ts",
+      "source": "engine:framework/core/amberx-look.ts",
       "sources": [
+        "engine:framework/core/amberx-look.ts",
         "engine:framework/core/engines/theme.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
@@ -3254,8 +3682,9 @@
       "level": "pro",
       "description": "Page: scrollbar colour.",
       "default": "",
-      "source": "engine:framework/core/engines/theme.ts",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
       "sources": [
+        "engine:framework/core/engines/desk-skin.mjs",
         "engine:framework/core/engines/theme.ts"
       ]
     },
@@ -3268,8 +3697,9 @@
       "level": "pro",
       "description": "Page: scrollbar width.",
       "default": "",
-      "source": "engine:framework/core/engines/theme.ts",
+      "source": "engine:framework/core/engines/desk-skin.mjs",
       "sources": [
+        "engine:framework/core/engines/desk-skin.mjs",
         "engine:framework/core/engines/theme.ts"
       ]
     },
@@ -4035,8 +4465,9 @@
       "level": "basic",
       "description": "Spacing unit every gap and padding multiplies.",
       "default": "8px",
-      "source": "engine:framework/core/engines/navstyle.ts",
+      "source": "engine:framework/core/amberx-look.ts",
       "sources": [
+        "engine:framework/core/amberx-look.ts",
         "engine:framework/core/engines/navstyle.ts",
         "engine:framework/core/engines/theme.ts",
         "engine:framework/core/engines/token-registry.mjs",
@@ -4144,6 +4575,8 @@
         "color-theme:windows-dark",
         "color-theme:windows-light",
         "engine:framework/core/amberx-edit.ts",
+        "engine:framework/core/amberx-look.ts",
+        "engine:framework/core/engines/desk-skin.mjs",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ],
@@ -5197,6 +5630,7 @@
         "color-theme:windows-dark",
         "color-theme:windows-light",
         "engine:framework/core/amberx-edit.ts",
+        "engine:framework/core/amberx-look.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
       ],
