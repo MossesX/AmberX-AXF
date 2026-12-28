@@ -54,6 +54,7 @@ import {
   DEFAULT_SETTINGS_MODES, DEFAULT_SETTING_KEYS, DEFAULT_SKIN_OPTION, NOTIFICATION_SETTINGS, aboutOf, defaultSettingsLayoutOf, defaultSettingsPartId,
   desktopSettingsLayoutOf, fillSettingsText, notificationSettingKey,
 } from './engines/default-settings.mjs';
+import skinsLibrary from '../libs/skins/library.json';
 import { NOTIFICATIONS_DOC, notificationRows, notificationTypesOf, notificationValues, type NotificationType } from './engines/notification-store.mjs';
 
 export const APP_SETTINGS_FRAME = 'amberx-app-settings@1';
@@ -64,12 +65,13 @@ export const APP_SETTINGS_DOC = 'settings.json';
 /** Where an app's notification switches are kept: its own notification store, under the same owner. */
 export const APP_NOTIFICATIONS_DOC = NOTIFICATIONS_DOC;
 /**
- * The skins an app may pick, in the order the dropdown lists them: the ten skins the framework ships for it
- * (`framework/assets/skin/`), each with a light and a dark side. The skin preview (amberx-skin-preview@1) tries the
- * same ten on. A skin is added here and nowhere else. The starter is not one of them: it is what the shell wears
- * until axHub names a skin, and what an app wears while it has no pick and none is named.
+ * The skins an app may pick, in the order the dropdown lists them: the presets of the skins library
+ * (`framework/libs/skins/library.json`, the files in `framework/assets/skin/`), each with a light and a dark side. The
+ * skin preview (amberx-skin-preview@1) tries the same ones on. A skin is added in the library and nowhere else. The
+ * starter is not one of them: it is what the shell wears until axHub names a skin, and what an app wears while it has
+ * no pick and none is named.
  */
-export const PRESET_SKINS: readonly string[] = Object.freeze(['harbor', 'meadow', 'sandstone', 'rosewood', 'arctic', 'daybreak', 'sage', 'coral', 'terminal', 'neon']);
+export const PRESET_SKINS: readonly string[] = Object.freeze([...skinsLibrary.skins.presets]);
 export const APP_SETTING_KEYS = Object.freeze({ skin: DEFAULT_SETTING_KEYS.skin, mode: DEFAULT_SETTING_KEYS.mode, level: 'level', levelBar: 'levelBar' } as const);
 /** What the Override axHub switch and its theme grid saved before the dropdown (read once, never written again). */
 const LEGACY_KEYS = Object.freeze({ override: 'appearance.override', theme: 'appearance.theme' } as const);

@@ -191,7 +191,7 @@ function drawSkins(screen, commands) {
       el('h2', 'fx-heading fx-heading--3', {}, `${screen.title}: ${screen.skin.name}`),
       el('p', 'fx-text', {}, screen.skin.description),
       el('p', 'fx-text fx-text--sm fx-muted', { role: 'status' }, `${screen.hint} Light: ${screen.skin.themes.light}. Dark: ${screen.skin.themes.dark}. Style: ${screen.skin.styleTheme}.`)),
-    bar, cards, text, buttons, fields, tables, rows, menus, tabs, dialogs, toolbars, cardsOf,
+    bar, cards, sampleDesktop(screen), text, buttons, fields, tables, rows, menus, tabs, dialogs, toolbars, cardsOf,
   ];
   // the sample dialog over the screen: the framework's backdrop and dialog, closed by its own button
   // (drawn over the whole page, beside the windows, so nothing the preview sits in can clip or misplace it)

@@ -41,6 +41,7 @@ import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec,
 import { APPEARANCE_FRAME, mergeAppearance, normalizeAppearance } from './engines/appearance';
 import { CONSOLE_ASSET_REFS, type SettingsLayout } from './engines/console-assets.mjs';
 import { validateAsset } from './validate';
+import { DESK_SKIN_PARTS } from './engines/desk-skin.mjs';
 // @ts-ignore: a plain .mjs engine with no type declarations yet (its results are typed here: SkinArrangement)
 import { skinArrangeErrors, skinArrangement, skinSettingsArrangement } from './engines/skin-assets.mjs';
 
@@ -215,6 +216,17 @@ export function skinScreenArrangement(maps: SkinMaps, skin: { data?: Record<stri
   };
 }
 
+/** One part of the desktop a skin sets, as the preview says it: its name, what it is set to, and whose it is. */
+export interface SkinDeskPart { id: string; label: string; says: string; from: 'skin' | 'framework' }
+
+/** The desktop's parts a skin sets (desk-skin@1), in plain words: "Title bar: tall, tint, name in the middle". */
+export function skinDeskWords(desk: { parts: Record<string, Record<string, string>>; from: Record<string, 'skin' | 'framework'> }): SkinDeskPart[] {
+  return DESK_SKIN_PARTS.map((p) => ({
+    id: p.id, label: p.label, from: desk.from[p.id] ?? 'framework',
+    says: desk.from[p.id] === 'skin' ? Object.entries(desk.parts[p.id] ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') : 'the framework\'s own',
+  }));
+}
+
 /** One logged pick: the skin picked and the side it was picked on, or `skin: null` for back to the default. */
 export interface SkinPick {
   $axf: typeof SKIN_PICK_FRAME;
@@ -299,7 +311,7 @@ export interface SkinPreviewScreen {
   title: string;
   hint: string;
   /** the skin being tried on */
-  skin: { id: string; name: string; caption: string; description: string; n: number; of: number; styleTheme: string; themes: { light: string; dark: string }; inForce: boolean };
+  skin: { id: string; name: string; caption: string; description: string; n: number; of: number; styleTheme: string; themes: { light: string; dark: string }; inForce: boolean; /** the desktop's parts it sets, in plain words, for the preview's sample desktop (desk-skin@1) */ desk: SkinDeskPart[] };
   /** every preset skin, the one tried on marked */
   skins: SkinCard[];
   scheme: LookMode;
@@ -378,7 +390,7 @@ export function createSkinPreview(o: {
   const now = o.now ?? (() => new Date().toISOString());
 
   // the presets this host ships whole; one it lacks is never shown
-  const skins: Array<{ id: string; name: string; caption: string; description: string; styleTheme: string; themes: { light: string; dark: string } }> = [];
+  const skins: Array<{ id: string; name: string; caption: string; description: string; styleTheme: string; themes: { light: string; dark: string }; desk: SkinDeskPart[] }> = [];
   for (const id of o.presets ?? PRESET_SKINS) {
     if (!o.assets || skins.some((s) => s.id === id) || !skinShips(o.assets, id)) continue;
     const asset = o.assets('skin', id)!;
@@ -390,6 +402,7 @@ export function createSkinPreview(o: {
       description: typeof (asset as { description?: unknown }).description === 'string' ? (asset as unknown as { description: string }).description : '',
       styleTheme: o.assets('style-theme', look.styleTheme)?.name ?? look.styleTheme,
       themes: { light: themeName(look.themes.light), dark: themeName(look.themes.dark) },
+      desk: skinDeskWords(look.desk),
     });
   }
 
@@ -525,7 +538,7 @@ export function createSkinPreview(o: {
       address: SKIN_PREVIEW_ADDRESS,
       title: 'Skins',
       hint: `Trying on ${s.name}: the whole page wears it until the preview is closed. ${isForce ? '' : 'It is kept only when Use is pressed. '}${force.name ? `In force: ${force.name}.` : ''}`.trim(),
-      skin: { id: s.id, name: s.name, caption: s.caption, description: s.description, n: at + 1, of: skins.length, styleTheme: s.styleTheme, themes: { ...s.themes }, inForce: isForce },
+      skin: { id: s.id, name: s.name, caption: s.caption, description: s.description, n: at + 1, of: skins.length, styleTheme: s.styleTheme, themes: { ...s.themes }, inForce: isForce, desk: s.desk.map((d) => ({ ...d })) },
       skins: skins.map((x) => ({
         id: x.id, label: x.name, caption: x.caption, hint: x.caption, on: x.id === s.id, inForce: force.id === x.id,
         command: command(SKIN_COMMANDS.show), args: { skin: x.id }, address: skinButtonAddress(`skin-${x.id}`),

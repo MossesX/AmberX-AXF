@@ -8,10 +8,31 @@ const dark = window.matchMedia('(prefers-color-scheme: dark)');
 
 /** The scheme and viewport attributes the stylesheet keys off, the way the framework's runtime stamps them. */
 function stamp() {
-  root.setAttribute('data-fx-scheme', mode === 'system' ? (dark.matches ? 'dark' : 'light') : mode);
+  const scheme = mode === 'system' ? (dark.matches ? 'dark' : 'light') : mode;
+  root.setAttribute('data-fx-scheme', scheme);
+  // the skin's own wallpaper for the side worn now (desk-skin@1: one for light, one for dark)
+  const wall = root.getAttribute(`data-fx-desk-wallpaper-${scheme}`);
+  if (wall) root.setAttribute('data-fx-desk-wall', wall); else root.removeAttribute('data-fx-desk-wall');
   for (const v of viewports) {
     if (window.innerWidth <= v.maxWidth) root.setAttribute(v.attr, '1'); else root.removeAttribute(v.attr);
   }
+  tellPhone();
+}
+
+/**
+ * In the phone app: its own tab bar, and the colour behind the phone's status and navigation bars, follow the skin
+ * (desk-skin@1 phone). The look hands over plain values for each side (`look.phone`), under the names the app's theme
+ * bridge reads (`axfNativeHost.theme`); only what changed is sent.
+ */
+let phoneSaid = '';
+let phone = null;
+function tellPhone() {
+  const host = window.axfNativeHost;
+  if (!host || typeof host.theme !== 'function' || !phone) return;
+  const said = JSON.stringify(phone[root.getAttribute('data-fx-scheme') === 'dark' ? 'dark' : 'light'] ?? {});
+  if (said === '{}' || said === phoneSaid) return;
+  phoneSaid = said;
+  try { host.theme(said); } catch { /* an app without the bridge's theme: nothing to tell */ }
 }
 
 /** The attributes the look in force stamped on the root; another look takes away the ones it does not set. */
@@ -27,6 +48,7 @@ function applyLook(look) {
   stamped = attrs.map(([k]) => k);
   if (look.skin?.id) root.setAttribute('data-fx-skin', look.skin.id);
   icons = look.icons && typeof look.icons === 'object' ? look.icons : null;
+  phone = look.phone && typeof look.phone === 'object' ? look.phone : null;
   stamp();
 }
 
@@ -35,7 +57,11 @@ let lookKey = null;
 let lookTurn = 0;
 function refreshLook(key) {
   if (typeof key !== 'string') return;
-  if (lookKey !== null && key !== lookKey) $('amberx-look').setAttribute('href', viaPass(`look.css?turn=${++lookTurn}`));
+  if (lookKey !== null && key !== lookKey) {
+    const link = $('amberx-look');
+    link.addEventListener('load', () => { stamp(); }, { once: true });
+    link.setAttribute('href', viaPass(`look.css?turn=${++lookTurn}`));
+  }
   lookKey = key;
 }
 dark.addEventListener('change', stamp);

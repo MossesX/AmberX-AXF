@@ -22,6 +22,7 @@
 import { normalizeAppearance } from './engines/appearance';
 import { normalizeIconPack } from './engines/brand-rules.mjs';
 import { componentTokenDefaults } from './engines/component-tokens.mjs';
+import { deskSkin } from './engines/desk-skin.mjs';
 import { appMenuStyle, buttonStyle, containerStyle, contextMenuStyle, dialogStyle, navMenuStyle, popupStyle, tabGroupStyle, toolbarStyle } from './engines/components';
 import { LAYOUT_VIEWPORTS, layoutVars, normalizeLayout } from './engines/layout';
 import { navStyleOutput } from './engines/navstyle';
@@ -101,6 +102,16 @@ export interface ShellLook {
    * them itself. A skin that names no pack, or one the host does not ship, has no glyphs.
    */
   icons: { pack: string | null; style: string; grid: number; stroke: number; linecap: string; glyphs: Record<string, { d: string; fill: boolean }> };
+  /**
+   * the desktop's parts the skin sets (desk-skin@1), each field as it is worn, and whose each part is: the skin's, or
+   * the framework's where the skin sets none. Their tokens are in `vars.base`, their root attributes in `attrs`.
+   */
+  desk: { parts: Record<string, Record<string, string>>; from: Record<string, 'skin' | 'framework'> };
+  /**
+   * what the phone app's own pieces are drawn with on each side (desk-skin@1 phone): its tab bar, and behind the
+   * phone's status and navigation bars, as plain values under the names its theme bridge reads (`PHONE_THEME_TOKENS`)
+   */
+  phone: Record<LookScheme, Record<string, string>>;
   /** the variables every scheme shares (style, scale, controls) and each scheme's colours */
   vars: { base: VarMap; light: VarMap; dark: VarMap };
 }
@@ -178,6 +189,11 @@ export function shellLook(assets: LookAssets, appearance: unknown = null, own: s
   };
   const attrs: Record<string, string> = {};
   for (const c of controls) if (c) { Object.assign(base, c.vars); Object.assign(attrs, c.attrs); }
+  // the desktop's own parts (desk-skin@1: title bar, window buttons and edge, icons, dock, menus, dialogs, scroll bars,
+  // status bar, the phone's bars, wallpaper): the skin's, the framework's where it sets none
+  const desk = deskSkin(skin);
+  Object.assign(base, desk.vars);
+  Object.assign(attrs, desk.attrs);
 
   const packAsset = assets('icon-pack', text(skin.data.iconPack));
   const pack = normalizeIconPack(packAsset?.data);
@@ -194,8 +210,35 @@ export function shellLook(assets: LookAssets, appearance: unknown = null, own: s
     attrs,
     viewports: LAYOUT_VIEWPORTS.map((v) => ({ attr: v.attr, maxWidth: cutoffs[v.field]! })),
     icons: { pack: packAsset?.id ?? null, style: pack.style, grid: pack.grid, stroke: pack.stroke, linecap: pack.linecap, glyphs },
+    desk: { parts: desk.parts, from: desk.from },
+    phone: phoneTheme(base, { light: colorThemeVars(light.data as never), dark: colorThemeVars(dark.data as never) }),
     vars: { base, light: colorThemeVars(light.data as never), dark: colorThemeVars(dark.data as never) },
   };
+}
+
+/**
+ * The names the phone app's theme bridge reads (`axfNative.theme`: its tab bar, its floating toolbar and the colour
+ * behind the phone's status and navigation bars), each with the look's token it is worked out from: the tab bar's
+ * fill and words are the skin's phone part.
+ */
+export const PHONE_THEME_TOKENS: Readonly<Record<string, string>> = Object.freeze({
+  '--fx-surface': '--fx-desk-phone-tabs', '--fx-text': '--fx-desk-phone-tabs-text', '--fx-accent': '--fx-accent', '--fx-accent-text': '--fx-accent-text',
+  '--fx-muted': '--fx-muted', '--fx-radius-md': '--fx-radius-md', '--fx-space': '--fx-space', '--fx-font-size': '--fx-font-size',
+});
+const VAR_REF = /^var\((--fx-[a-z0-9-]+)\)$/;
+/** The phone app's values on each side: every `var(--fx-…)` followed to the plain value it comes to. */
+function phoneTheme(base: VarMap, schemes: Record<LookScheme, VarMap>): Record<LookScheme, Record<string, string>> {
+  const out = {} as Record<LookScheme, Record<string, string>>;
+  for (const scheme of LOOK_SCHEMES) {
+    const all: VarMap = { ...base, ...schemes[scheme] };
+    const value = (name: string): string => {
+      let v = all[name] ?? '';
+      for (let i = 0; i < 8; i += 1) { const m = VAR_REF.exec(v.trim()); if (!m) break; v = all[m[1]!] ?? ''; }
+      return v;
+    };
+    out[scheme] = Object.fromEntries(Object.entries(PHONE_THEME_TOKENS).map(([k, from]) => [k, value(from)]).filter(([, v]) => v && !v.includes('var(')));
+  }
+  return out;
 }
 
 /** A value that could close a declaration or a rule never reaches the stylesheet. */

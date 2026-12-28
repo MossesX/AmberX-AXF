@@ -1,0 +1,40 @@
+/* ------------------------------------------------------------------ the skin's other parts (desk-skin@1)
+   Menus, dialogs, the status bar and badges row, and the phone's own bars: each from the skin's tokens and root
+   attributes (framework/core/engines/desk-skin.mjs). A part left at `asset` keeps what the skin's control asset says.
+   Layout and tokens only: no colour, size or font of its own. */
+
+/* the menu bar inside a window, and the corners of the right-click menus */
+:is(#amberx-windows, .amberx-skindesk) .fx-menubar { background: color-mix(in srgb, var(--fx-desk-menubar-bg) calc(var(--fx-opacity-toolbar) * 100%), transparent); }
+:root:not([data-fx-desk-menus-corners='asset']) :is(.fx-ctx, .fx-menu__sub) { border-radius: var(--fx-desk-menu-radius); }
+
+/* a dialog's corners, and what lies over the screen behind it */
+:root:not([data-fx-desk-dialogs-corners='asset']) .fx-dialog { border-radius: var(--fx-desk-dialog-radius); }
+:root[data-fx-desk-dialogs-scrim='dim'] .fx-backdrop { background: var(--fx-scrim); backdrop-filter: none; -webkit-backdrop-filter: none; }
+:root[data-fx-desk-dialogs-scrim='blur'] .fx-backdrop { background: color-mix(in srgb, var(--fx-bg) calc(var(--fx-opacity-scrim) * 80%), transparent); backdrop-filter: blur(var(--fx-blur)); -webkit-backdrop-filter: blur(var(--fx-blur)); }
+:root[data-fx-desk-dialogs-scrim='clear'] .fx-backdrop { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* the status bar of an app that has one, and the row of badges: its fill, the line over it, the badges' shape */
+:is(.fx-statusbadges, [data-axf-statusbar]) { background: var(--fx-desk-status-bg); border-block-start: var(--fx-border-w) solid var(--fx-desk-status-divider); border-radius: var(--fx-radius-sm); }
+.fx-statusbadge { border-radius: var(--fx-desk-badge-radius); }
+:root[data-fx-desk-statusbar-badges='dot'] .fx-statusbadge { padding-inline-start: var(--fx-dens-gap-md); }
+:root[data-fx-desk-statusbar-badges='dot'] .fx-statusbadge__name::before { content: ''; display: inline-block; inline-size: calc(var(--fx-font-size) * 0.5); block-size: calc(var(--fx-font-size) * 0.5); margin-inline-end: var(--fx-dens-gap-sm); border-radius: 999px; background: currentColor; vertical-align: middle; }
+
+/* in the phone app, while the page draws under the phone's see-through status and navigation bars, the colour behind
+   them is the skin's (the safe-area insets are 0 everywhere else, so nothing shows) */
+body::before, body::after { content: ''; position: fixed; inset-inline: 0; z-index: 95; pointer-events: none; }
+body::before { inset-block-start: 0; block-size: var(--fx-safe-top); background: var(--fx-desk-phone-status); }
+body::after { inset-block-end: 0; block-size: var(--fx-safe-bottom); background: var(--fx-desk-phone-nav); }
+
+/* the skin preview's sample of the desktop: two windows (one on top, one behind), the dock, icons, a menu and a
+   status bar, drawn with the desktop's own pieces at a small size */
+.amberx-skindesk { position: relative; isolation: isolate; overflow: hidden; inline-size: 100%; min-block-size: calc(var(--fx-size-button-height) * 13); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-lg); --amberx-tile: calc(var(--fx-size-button-height) * 1.2); --amberx-bar-scale: var(--fx-desk-title-scale); }
+.amberx-skindesk__icons { display: flex; gap: var(--fx-dens-gap-xl); padding: var(--fx-dens-gap-xl); }
+.amberx-skindesk__icons .amberx-tile[data-fx-row] { inline-size: auto; pointer-events: none; }
+.amberx-skindesk .fx-window { position: absolute; min-width: 0; min-height: 0; pointer-events: none; }
+.amberx-skindesk .fx-window.is-behind { inset-block-start: 18%; inset-inline-start: 34%; inline-size: 56%; block-size: 50%; }
+.amberx-skindesk .fx-window.is-front { inset-block-start: 30%; inset-inline-start: 8%; inline-size: 58%; block-size: 52%; }
+.amberx-skindesk .fx-window__body { flex-direction: column; gap: var(--fx-dens-gap-md); }
+.amberx-skindesk .fx-menubar { block-size: auto; padding-block: var(--fx-dens-gap-xs); }
+.amberx-skindesk .amberx-dockrow { position: absolute; inset-inline: 0; inset-block-end: 0; padding-block-end: var(--fx-dens-gap-md); }
+.amberx-skindesk .amberx-dock { --amberx-tile: calc(var(--fx-size-button-height) * 1.1); pointer-events: none; }
+.amberx-skindesk .amberx-light[data-fx-row] { pointer-events: none; }

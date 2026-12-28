@@ -50,3 +50,35 @@ function sampleField(f) {
     ...(f.error ? [el('p', 'fx-field__error', { role: 'alert' }, f.error)] : f.hint ? [el('p', 'fx-field__hint', {}, f.hint)] : []));
 }
 
+
+/**
+ * The preview's sample of the desktop under the skin tried on (desk-skin@1): two windows, one on top and one behind,
+ * each with its title bar, window buttons, a menu bar and, in the one on top, a status bar with badges; icons on a
+ * wallpaper; the dock with an open app marked. Drawn with the desktop's own pieces, so it is exactly what the skin
+ * does to them. A picture only: nothing in it is pressed. Under it, every part in words and whose it is.
+ */
+function sampleDesktop(screen) {
+  const winButtons = () => el('div', 'amberx-lights', { 'aria-hidden': 'true' },
+    el('span', 'amberx-light amberx-light--close', { 'data-fx-row': '' }, ...parts(icon('x'))),
+    el('span', 'amberx-light amberx-light--min', { 'data-fx-row': '' }),
+    el('span', 'amberx-light amberx-light--max', { 'data-fx-row': '' }));
+  const sampleWindow = (id, label, glyph, front) => el('div', `fx-window ${front ? 'is-focused is-front' : 'is-behind'}`, { 'data-amberx-bar': 'medium' },
+    el('div', 'fx-window__title', {}, winButtons(), el('span', 'amberx-titlebar', {}, art(glyph, toneOf(id)), el('span', 'fx-window__name', {}, label))),
+    el('div', 'fx-menubar', {}, el('div', 'fx-menubar__menus', {}, ...['File', 'View', 'Help'].map((m) => el('span', 'fx-menubar__btn', {}, m)))),
+    el('div', 'fx-window__body', {},
+      el('p', 'fx-text', {}, front ? 'The window on top.' : 'A window behind it.'),
+      ...(front ? [el('div', 'fx-statusbadges', { 'data-axf-statusbar': '' },
+        el('span', 'fx-statusbadge', { 'data-tone': 'accent' }, el('span', 'fx-statusbadge__name', {}, 'S1'), el('span', 'fx-statusbadge__text', {}, 'Running')),
+        el('span', 'fx-statusbadge', {}, el('span', 'fx-statusbadge__name', {}, 'S2'), el('span', 'fx-statusbadge__text', {}, 'Waiting')))] : [])));
+  const tile = (id, label, glyph) => el('span', 'amberx-tile', { 'data-fx-row': '' }, art(glyph, toneOf(id)), words(label, 'amberx-tile__label'));
+  const dockItem = (id, glyph, state) => el('span', `amberx-dock__item ${state}`, { 'data-fx-row': '' }, el('span', 'amberx-dock__art', {}, art(glyph, toneOf(id))), el('span', 'amberx-dock__dot', {}));
+  const desk = el('div', 'amberx-skindesk amberx-wallpreview', { role: 'img', 'aria-label': `The desktop in the ${screen.skin.name} skin: two windows, one on top and one behind, icons, a menu bar, a status bar and the dock` },
+    el('div', 'amberx-skindesk__icons', {}, tile('files', 'Files', 'folder'), tile('build-studio', 'Build Studio', 'layers'), tile('pipeline', 'Pipeline', 'package')),
+    sampleWindow('pipeline', 'Pipeline', 'package', false),
+    sampleWindow('build-studio', 'Build Studio', 'layers', true),
+    el('div', 'amberx-dockrow', {}, el('div', 'amberx-dock', {},
+      dockItem('files', 'folder', ''), dockItem('pipeline', 'package', 'is-open'), dockItem('build-studio', 'layers', 'is-open is-top'))));
+  stampWall(desk, { kind: 'look' });
+  const list = el('dl', 'fx-facts', {}, ...(screen.skin.desk ?? []).flatMap((d) => [el('dt', 'fx-facts__label', {}, d.label), el('dd', 'fx-facts__value', {}, d.from === 'skin' ? d.says : 'The framework\'s own')]));
+  return sampleCard('desktop', 'The desktop', desk, list);
+}

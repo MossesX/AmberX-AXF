@@ -39,6 +39,19 @@
     "extras": {
       "spacing": "tight"
     },
-    "iconPack": "amberx-outline"
+    "iconPack": "amberx-outline",
+    "desktop": {
+      "titlebar": "framework",
+      "buttons": "framework",
+      "frame": "framework",
+      "icons": "framework",
+      "dock": "framework",
+      "menus": "framework",
+      "dialogs": "framework",
+      "scrollbars": "framework",
+      "statusbar": "framework",
+      "phone": "framework",
+      "wallpaper": "framework"
+    }
   }
 }
