@@ -72,8 +72,11 @@ async function main() {
   const { createDataStore, memoryBackend, ownerStore } = await import(/* @vite-ignore */ `../../../../framework/core/data-store.${'mjs'}`);
   // what the owner shares: the console's own rows, one place every desktop reads
   const shareData = ownerStore(createDataStore({ backend: memoryBackend(), by: 'svc:test' }), SHELL_STORE_OWNER);
+  let lastData: any = null;
+  const ownerStoreList = async () => { const out: string[] = []; for (const o of ['plugins/skins', 'skins']) { try { const l = await ownerStore(lastData, o).list(); for (const i of l.items) out.push(`${i.path}=${JSON.stringify(await ownerStore(lastData, o).value(i.path, null))}`); } catch { /* none */ } } return out; };
   const make = (owner: boolean) => {
     const data = createDataStore({ backend: memoryBackend(), by: 'svc:test' });
+    if (owner) lastData = data;
     const store = (o: string): PluginStore => ownerStore(data, o);
     const shell = createAmberxShell({ store });
     const shared = createSharedSkins({ store: () => shareData as any, asConsole: (run) => run(), owner });
@@ -169,6 +172,18 @@ async function main() {
   const back = await d.loader.load('skins');
   const p9 = await page();
   check('put back, it shows the same list', back.ok && block(p9, 'skins').groups.flatMap((g: any) => g.cards).length === PRESET_SKINS.length + 1 && pageProblems(p9).length === 0);
+
+  /* ---------------------------------------------------------------- uninstalled: nothing of it is left */
+
+  await run('skins.settings.set', { key: 'showLines', value: false });
+  await d.shell.run('amberx.open', { app: SKIN_MANAGER_APP });
+  check('(its setting is saved before it is uninstalled)', JSON.stringify(await ownerStoreList()).includes('showLines'), JSON.stringify(await ownerStoreList()).slice(0, 300));
+  const un = await d.loader.uninstall('skins');
+  const left = d.shell.commands().filter((c) => c.id.startsWith('skins.')).map((c) => c.id);
+  check('uninstalled, no command, icon or window of it is left', un.ok && left.length === 0 && !d.shell.apps().some((a) => a.id === SKIN_MANAGER_APP) && !(await d.shell.workspace()).windows.some((w) => w.app === SKIN_MANAGER_APP), JSON.stringify({ un, left }));
+  const kept = await (d.loader as any).scan?.();
+  check('and no setting of it is left', JSON.stringify(await (async () => { try { return await ownerStoreList(); } catch { return []; } })()).indexOf('showLines') === -1, JSON.stringify(kept ?? '').slice(0, 200));
+  check('uninstalled, the skin in use and every copy stay (they are the framework\'s, not the plugin\'s)', (await d.preview.view()).inForce.id === 'coral' && d.preview.skins().some((s) => s.id === made.copy));
 
   /* ---------------------------------------------------------------- a user, and the skins away */
 

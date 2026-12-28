@@ -35,6 +35,7 @@ function skinPicture(id, side) {
  * draws: a window with its title bar, a table with its rows (every other one shaded where the skin shades them), a
  * menu, a dialog, fields and icons. A picture too: `inert`, so nothing in it takes a press or the keyboard.
  */
+// axf-asset: page:amberx.plugin-page#skin-look
 function skinBigPicture(id, side, name) {
   const glyph = (n) => el('span', 'amberx-skinbig__glyph', {}, icon(n));
   const rows = [['Skins in the sandbox', 'Passed', 'success'], ['Edit mode', 'Waiting', 'warning'], ['Selection matrix', 'Failed', 'danger'], ['Phone Connect', 'Queued', '']];
@@ -50,6 +51,7 @@ function skinBigPicture(id, side, name) {
           el('div', 'fx-tablewrap', {}, el('table', 'fx-table', {},
             el('thead', '', {}, el('tr', '', {}, el('th', '', {}, 'Build'), el('th', '', {}, 'Status'))),
             el('tbody', '', {}, ...rows.map(([b, s, t]) => el('tr', '', {}, el('td', '', {}, b), el('td', '', {}, el('span', 'fx-chip', { 'data-tone': t || undefined }, s))))))))),
+      // axf-asset: page:amberx.plugin-page#skin-menu
       el('div', 'fx-card amberx-skinbig__menu', {}, el('ul', 'fx-menu', {}, el('li', 'fx-menu__item', {}, 'New build'), el('li', 'fx-menu__item', {}, 'Open…'), el('li', 'fx-menu__sep', {}), el('li', 'fx-menu__item', {}, 'Export'))),
       el('div', 'amberx-skinbig__dialog fx-dialog', {},
         el('div', 'fx-dialog__head', {}, el('span', 'fx-heading', {}, 'Delete this build?')),
@@ -70,7 +72,7 @@ function skinCard(c, b, P) {
     const box = more.getBoundingClientRect();
     openCtx(e, c.name, cardAt, menu, P.commands, { x: box.right, y: box.bottom, back: `${cardAt}/button:menu`, owner: cardAt });
   });
-  // axf-asset: page:amberx.skin-card
+  // axf-asset: page:amberx.plugin-page#skin-card
   const card = el('article', 'fx-card amberx-skincard', { 'aria-label': c.name, 'data-axf-target': cardAt, 'data-axf-skin': c.id, 'data-on': c.on ? '' : undefined },
     open,
     el('div', 'fx-card__body fx-stack fx-stack--sm', {},

@@ -44,6 +44,7 @@ const APP = `app:${CONSOLE_APP}`;
 const SANDBOX = 'plugin:sandbox';
 const RULES = 'plugin:rules';
 const BUILD_STUDIO = 'plugin:build-studio';
+const SKINS = 'plugin:skins';
 
 /** The refs of the console's own assets, by what they are (a drawing port names these, never a literal). */
 export const CONSOLE_ASSET_REFS = Object.freeze({
@@ -95,6 +96,11 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   buildStudioStepMove: assetRef('dialog', 'build-studio.step-move'),
   buildStudioPause: assetRef('dialog', 'build-studio.pause'),
   buildStudioColumns: assetRef('dialog', 'build-studio.columns'),
+  // the Skin Manager's page and its dialogs (amberx-skin-library@1)
+  skinsPage: assetRef('page', 'skins.screen'),
+  skinsLook: assetRef('dialog', 'skins.look'),
+  skinsEdit: assetRef('dialog', 'skins.edit'),
+  skinsAsk: assetRef('dialog', 'skins.ask'),
 });
 const R = CONSOLE_ASSET_REFS;
 
@@ -273,7 +279,9 @@ const ENTRIES = Object.freeze([
       ['open', 'Open the row in place', 'button'], ['more', 'More for the row', 'icon-button'], ['detail', 'What an open row shows', 'section'], ['meter', 'Done of total', null, 'status'],
       ['facts', 'Names and what they say', 'section'], ['section', 'A card that holds more', 'card'], ['fold', 'Fold a card', 'button'],
       ['form', 'Fields and the presses that send them', 'section'], ['field', 'A field', 'field'], ['check', 'A tick box', 'checkbox'], ['press', 'A press', 'button'],
-      ['empty', 'Nothing here, or nothing found', null, 'empty-state'], ['count', 'How many are shown', 'text'], ['show-more', 'Show more rows', 'button']),
+      ['empty', 'Nothing here, or nothing found', null, 'empty-state'], ['count', 'How many are shown', 'text'], ['show-more', 'Show more rows', 'button'],
+      ['skins', 'Skin cards in their groups', 'container'], ['skin-card', 'A skin card: its picture, name, line, marks and presses', 'card'], ['skin-picture', 'A small desktop drawn in that skin', 'container'],
+      ['skin-look', 'One skin bigger, light and dark: a window, a table, a menu, a dialog, fields and icons', 'container'], ['skin-menu', 'The bigger look\'s sample menu', 'menu']),
     holds: [R.pageDialog, R.pageBadge, R.pageStatus, R.pageCount, R.contextMenu, R.glyphs],
     meta: { selector: '[data-axf-page]', address: 'desktop/panel:{app}/tab:page={plugin}' },
   },
@@ -326,6 +334,30 @@ const ENTRIES = Object.freeze([
       ['count', 'Which page it is on', 'text'], ['previous', 'The one before', 'icon-button'], ['next', 'The next one', 'icon-button'], ['close', 'Its X', 'icon-button']),
     holds: [R.glyphs],
     meta: { selector: '[data-axf-widget]', address: 'desktop/panel:widget-{widget}' },
+  },
+  {
+    // the Skin Manager (page@1): the skin in use, a skin tried on with Keep and Put it back, search and the side,
+    // every skin as a card with a live picture, and (the owner) what a new account starts with
+    map: 'page', id: 'skins.screen', label: 'Skins', owner: SKINS, in: R.pluginPage,
+    parts: parts(['head', 'The skin in use, Back to the default', 'section'], ['trying', 'A skin tried on, Keep and Put it back', 'note'], ['tools', 'Search, Light, Dark, Follow the device, hidden', 'toolbar'],
+      ['list', 'Every skin, in groups', 'container'], ['card', 'A skin card', 'card'], ['everybody', 'What a new account starts with', 'section']),
+    holds: [R.skinsLook, R.skinsEdit, R.skinsAsk],
+    meta: { selector: '[data-axf-page="skins"]', address: 'desktop/panel:skins' },
+  },
+  {
+    map: 'dialog', id: 'skins.look', label: 'A skin, bigger', owner: SKINS, in: R.skinsPage,
+    parts: parts(['look', 'Light and dark side by side', 'container'], ['facts', 'Its themes and style', 'section'], ['desk', 'What it sets on the desktop', 'section'], ['use', 'Use', 'button'], ['try', 'Try on', 'button'], ['copy', 'Make a copy', 'button']),
+    meta: { selector: '[data-axf-page-dialog="look"]', address: 'desktop/panel:skins/panel:look' },
+  },
+  {
+    map: 'dialog', id: 'skins.edit', label: 'Change a copy', owner: SKINS, in: R.skinsPage,
+    parts: parts(['look', 'Its live picture', 'container'], ['parts', 'Name, main color, corners, spacing, table rows, icon style, wallpaper', 'section'], ['resets', 'Reset a part, or every part', 'container'], ['use', 'Use it', 'button'], ['delete', 'Delete', 'button']),
+    meta: { selector: '[data-axf-page-dialog="edit"]', address: 'desktop/panel:skins/panel:edit' },
+  },
+  {
+    map: 'dialog', id: 'skins.ask', label: 'Delete a copy?', owner: SKINS, in: R.skinsPage,
+    parts: parts(['text', 'What goes, and the skin the desktop goes back to', 'text'], ['delete', 'Delete', 'button'], ['keep', 'Keep it', 'button']),
+    meta: { selector: '[data-axf-page-dialog="ask"]', address: 'desktop/panel:skins/panel:ask' },
   },
   {
     // the dialog of a page@1 page, over the screen: its title, its blocks, its presses and its close
