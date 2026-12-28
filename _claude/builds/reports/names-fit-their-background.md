@@ -41,6 +41,12 @@ After: `shots/after-meadow-small-icons.jpg`, `shots/after-meadow-dock.jpg`, `sho
   buttons, both docks).
 - After: `npx -y tsx apps/devconsole/skins-gallery.clickthrough.test.ts --parts words`, all 25 skins: all 277 checks
   passed.
+- The whole drill (pictures and words, a phone and a computer, light and dark) on Meadow and Coral: all 86 checks passed.
+- `node framework/cli/framework-rules.mjs check`: 17 rule checks passed. `node framework/cli/ci-scope.mjs tests --run`:
+  155 of 184; the 29 that failed are old-console plugin and server tests that cannot start on the build box (Node 20
+  has no `--experimental-strip-types`, no `python`, no `esbuild`, and `step:token-control`'s grant on the old Build
+  Studio store). Every new-console test passed (devconsole-host, users, desktop-leave, tips, widgets, skins-library,
+  check-theme, check-controls, console-control, action-commands, the rule checks).
 
 ## Known gaps
 
