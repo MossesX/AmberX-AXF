@@ -168,32 +168,54 @@ window.addEventListener('popstate', () => {
 
 /**
  * An animation plays once, when a thing opens (framework/ui/axf.css, `[data-fx-shown]`). Every draw makes the open
- * dialogs, backdrops and menus again, so before a draw what is open is noted (by kind, address and the window it is
- * in), and after it the same ones are marked as shown: they stay solid instead of fading or popping in again.
+ * dialogs, backdrops and menus again, so their opening animation would play again with each one. The stylesheet says
+ * which things open with an animation; this only reads what the page is playing: whatever finished its animation is
+ * marked as shown, what is shown (or still opening) is noted before a draw by what it is, its address and the window
+ * it is in, and after the draw the same ones are marked again, so they stay solid instead of coming in once more.
  */
-const OPEN_KINDS = ['fx-backdrop', 'fx-dialog', 'fx-ctx', 'fx-popover', 'fx-menu__sub', 'fx-panes__scrim', 'fx-panes__sheet', 'fx-pick__panel', 'fx-pick__scrim'];
-const OPEN_SELECTOR = OPEN_KINDS.map((k) => `.${k}`).join(', ');
-const OPEN_ATTRS = ['data-axf-target', 'data-axf-dialog-of', 'data-axf-sample-dialog', 'data-axf-page-dialog', 'data-axf-settings-dialog', 'data-axf-settings-dialog-of', 'data-axf-rowmenu', 'data-axf-window-key', 'aria-label'];
+const SHOWN_ATTRS = ['data-axf-target', 'data-axf-dialog-of', 'data-axf-sample-dialog', 'data-axf-page-dialog', 'data-axf-settings-dialog', 'data-axf-settings-dialog-of', 'data-axf-rowmenu', 'data-axf-window-key', 'aria-label'];
+const shownAttrs = (x) => SHOWN_ATTRS.map((a) => x.getAttribute?.(a) ?? '');
 function openKey(n) {
-  const parts = [];
-  for (let x = n; x && x !== document.body; x = x.parentElement) {
-    const kinds = OPEN_KINDS.filter((k) => x.classList?.contains(k));
-    if (!kinds.length && !x.hasAttribute?.('data-axf-window-key')) continue;
-    parts.push([kinds.join('.'), ...OPEN_ATTRS.map((a) => x.getAttribute(a) ?? '')].join('|'));
+  const parts = [[n.localName, n.getAttribute('class') ?? '', ...shownAttrs(n)].join('|')];
+  for (let x = n.parentElement; x && x !== document.body; x = x.parentElement) {
+    const attrs = shownAttrs(x);
+    if (attrs.some(Boolean)) parts.push(attrs.join('|'));
   }
   return parts.join('>');
 }
+/** What is coming in right now: the things an animation that ends (never a spinner, which goes round for good) plays on. */
+function opening() {
+  const out = new Set();
+  try {
+    for (const a of document.getAnimations()) {
+      const n = a.effect?.target;
+      if (n?.nodeType === 1 && !a.effect.pseudoElement && Number.isFinite(a.effect.getComputedTiming().iterations)) out.add(n);
+    }
+  } catch { /* nothing kept */ }
+  return out;
+}
+document.addEventListener('animationend', (e) => { if (!e.pseudoElement && e.target?.nodeType === 1) e.target.setAttribute('data-fx-shown', ''); }, true);
 function openNow() {
   const seen = new Map();
-  try { for (const n of document.querySelectorAll(OPEN_SELECTOR)) { const k = openKey(n); seen.set(k, (seen.get(k) ?? 0) + 1); } } catch { /* nothing kept */ }
-  return seen;
-}
-function markShown(before) {
+  const kinds = new Set();
   try {
-    for (const n of document.querySelectorAll(OPEN_SELECTOR)) {
+    for (const n of new Set([...document.querySelectorAll('[data-fx-shown]'), ...opening()])) {
       const k = openKey(n);
-      const left = before.get(k) ?? 0;
-      if (left > 0) { n.setAttribute('data-fx-shown', ''); before.set(k, left - 1); }
+      seen.set(k, (seen.get(k) ?? 0) + 1);
+      if (n.classList[0]) kinds.add(n.classList[0]);
+    }
+  } catch { /* nothing kept */ }
+  return { seen, kinds };
+}
+/** After a draw: the things of the same kinds as what was open, each marked when it was there before (in page order). */
+function markShown({ seen, kinds }) {
+  try {
+    const now = new Set();
+    for (const kind of kinds) for (const n of document.getElementsByClassName(kind)) now.add(n);
+    for (const n of [...now].sort((x, y) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))) {
+      const k = openKey(n);
+      const left = seen.get(k) ?? 0;
+      if (left > 0) { n.setAttribute('data-fx-shown', ''); seen.set(k, left - 1); }
     }
   } catch { /* the draw stands as it is */ }
 }
