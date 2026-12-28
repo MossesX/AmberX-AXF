@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "funnies-night",
+  "name": "Funnies Night",
+  "version": "1.0.0",
+  "description": "Funnies skin, dark side: The comic one: a friendly comic hand, inked outlines, speech-bubble menus.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "comic",
+    "ink",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#14131f",
+      "surface": "#1e1c2e",
+      "surface2": "#24223a",
+      "surface3": "#2e2b48",
+      "text": "#fff8e0",
+      "muted": "#c9c0a6",
+      "border": "#8d86a8",
+      "accent": "#ff5a6e",
+      "accentText": "#14131f",
+      "accentSoft": "rgba(255,90,110,0.16)",
+      "danger": "#ff8a8a",
+      "success": "#6ee29a",
+      "warning": "#ffd23f",
+      "info": "#7fb2ff",
+      "focus": "#ffd23f",
+      "shadow": "rgba(0,0,0,0.6)"
+    }
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "boardroom",
+  "name": "Boardroom",
+  "version": "1.0.0",
+  "description": "Boardroom navy with fine rules and a serif for names. Deep navy, fine double rules and serif headings.",
+  "author": "AmberX AXF",
+  "tags": [
+    "navy",
+    "formal",
+    "serif",
+    "skin",
+    "preset",
+    "professional",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "enterprise-shell",
+    "colorTheme": "boardroom-day",
+    "colorThemes": {
+      "light": "boardroom-day",
+      "dark": "boardroom-night"
+    },
+    "styleTheme": "boardroom-serif",
+    "behaviorTheme": "executive",
+    "assets": {
+      "button": "boardroom",
+      "container": "boardroom",
+      "dialog": "boardroom",
+      "popup": "boardroom",
+      "tab-group": "boardroom",
+      "context-menu": "enterprise-standard",
+      "toolbar": "labeled-actions",
+      "typography": "standard",
+      "density": "standard",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Deep navy, fine double rules and serif headings.",
+      "group": "professional"
+    },
+    "extras": {
+      "spacing": "compact"
+    },
+    "iconPack": "amberx-outline",
+    "desktop": {
+      "titlebar": {
+        "height": "standard",
+        "fill": "surface",
+        "name": "center",
+        "weight": "strong",
+        "divider": "accent",
+        "inactive": "dim",
+        "font": "display",
+        "case": "asis"
+      },
+      "buttons": {
+        "shape": "square",
+        "hover": "tint"
+      },
+      "frame": {
+        "edge": "double",
+        "corners": "square",
+        "shadow": "soft",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "square",
+        "fill": "tone",
+        "depth": "flat",
+        "label": "caps"
+      },
+      "dock": {
+        "style": "edge",
+        "marks": "bar"
+      },
+      "menus": {
+        "bar": "surface",
+        "corners": "square"
+      },
+      "dialogs": {
+        "corners": "square",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "thin",
+        "thumb": "border"
+      },
+      "statusbar": {
+        "fill": "surface2",
+        "divider": "accent",
+        "badges": "square"
+      },
+      "phone": {
+        "status": "surface",
+        "nav": "bg",
+        "tabs": "surface"
+      },
+      "wallpaper": {
+        "light": "pinstripe",
+        "dark": "pinstripe"
+      },
+      "controls": {
+        "edge": "asset",
+        "labels": "caps"
+      }
+    }
+  }
+}

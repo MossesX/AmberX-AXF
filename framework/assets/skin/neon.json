@@ -48,7 +48,9 @@
         "name": "center",
         "weight": "strong",
         "divider": "accent",
-        "inactive": "dim"
+        "inactive": "dim",
+        "font": "ui",
+        "case": "asis"
       },
       "buttons": {
         "shape": "pill",
@@ -95,7 +97,8 @@
       "wallpaper": {
         "light": "grid",
         "dark": "mesh"
-      }
+      },
+      "controls": "framework"
     }
   }
 }

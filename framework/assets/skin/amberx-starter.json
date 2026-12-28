@@ -51,7 +51,8 @@
       "scrollbars": "framework",
       "statusbar": "framework",
       "phone": "framework",
-      "wallpaper": "framework"
+      "wallpaper": "framework",
+      "controls": "framework"
     }
   }
 }

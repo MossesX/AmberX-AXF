@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "funnies-ink",
+  "name": "Funnies Ink",
+  "version": "1.0.0",
+  "description": "Funnies skin's style: The comic one: a friendly comic hand, inked outlines, speech-bubble menus.",
+  "author": "AmberX AXF",
+  "tags": [
+    "comic",
+    "ink",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Comic Neue', 'Comic Neue', 'Patrick Hand', system-ui, sans-serif",
+    "fontDisplay": "'Bangers', 'Comic Neue', 'Patrick Hand', system-ui, sans-serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 15,
+    "radius": {
+      "sm": 8,
+      "md": 12,
+      "lg": 16
+    },
+    "space": 9,
+    "borderWidth": 2,
+    "shadow": {
+      "sm": "2px 2px 0 var(--fx-shadow)",
+      "md": "3px 3px 0 var(--fx-shadow)",
+      "lg": "5px 5px 0 var(--fx-shadow)"
+    },
+    "density": "comfortable",
+    "motion": 120,
+    "blur": 0,
+    "headingWeight": 400,
+    "tracking": 0.01,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.95,
+    "wrapGroups": false
+  }
+}

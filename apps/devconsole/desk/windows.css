@@ -10,8 +10,10 @@
 :is(#amberx-windows, .amberx-skindesk) .fx-window__title { padding-block: calc(var(--fx-dens-gap-lg) * var(--amberx-bar-scale)); font-size: calc(var(--fx-type-root-md) * var(--amberx-bar-scale)); }
 .amberx-winbtns .fx-iconbtn { width: calc(var(--fx-size-icon-button-size) * var(--amberx-bar-scale)); height: calc(var(--fx-size-icon-button-size) * var(--amberx-bar-scale)); }
 /* the skin's title bar (desk-skin@1): its fill, its words, the line under it, and how it looks behind another window */
-:is(#amberx-windows, .amberx-skindesk) .fx-window__title { background: color-mix(in srgb, var(--fx-desk-title-bg) calc(var(--fx-opacity-settings) * var(--fx-desk-title-alpha) * 100%), transparent); color: var(--fx-desk-title-text); font-weight: var(--fx-desk-title-weight); border-bottom-color: var(--fx-desk-title-divider); transition: background var(--fx-motion) ease, color var(--fx-motion) ease; }
-:is(#amberx-windows, .amberx-skindesk) .fx-window:not(.is-focused) .fx-window__title { background: color-mix(in srgb, var(--fx-desk-title-bg-back) calc(var(--fx-opacity-settings) * var(--fx-desk-title-alpha) * 100%), transparent); color: var(--fx-desk-title-text-back); }
+:is(#amberx-windows, .amberx-skindesk) .fx-window__title { background: color-mix(in srgb, var(--fx-desk-title-bg) calc(var(--fx-opacity-settings) * var(--fx-desk-title-alpha) * 100%), transparent); background-image: var(--fx-desk-title-image); color: var(--fx-desk-title-text); font-weight: var(--fx-desk-title-weight); border-bottom-color: var(--fx-desk-title-divider); transition: background var(--fx-motion) ease, color var(--fx-motion) ease; }
+:is(#amberx-windows, .amberx-skindesk) .fx-window:not(.is-focused) .fx-window__title { background: color-mix(in srgb, var(--fx-desk-title-bg-back) calc(var(--fx-opacity-settings) * var(--fx-desk-title-alpha) * 100%), transparent); background-image: var(--fx-desk-title-image-back); color: var(--fx-desk-title-text-back); }
+/* the name's lettering (desk-skin@1 titlebar.font, titlebar.case): the look's body, display or monospace font, as written or in capitals */
+:is(#amberx-windows, .amberx-skindesk) :is(.fx-window__name, .amberx-skindesk__name) { font-family: var(--fx-font-titlebar); text-transform: var(--fx-desk-title-case); letter-spacing: var(--fx-desk-title-tracking); }
 :is(#amberx-windows, .amberx-skindesk) .fx-window__title .fx-iconbtn { color: inherit; }
 :root[data-fx-desk-titlebar-name='center'] .amberx-titlebar { justify-content: center; padding-inline-start: 0; }
 :root[data-fx-desk-titlebar-name='center'] .amberx-titlebar .fx-window__name { flex: 0 1 auto; }
@@ -23,6 +25,7 @@
   border-radius: var(--fx-desk-win-radius);
   border-width: var(--fx-desk-win-edge-w);
   border-color: var(--fx-desk-win-edge);
+  border-style: var(--fx-desk-win-edge-style);
   box-shadow: var(--fx-desk-win-shadow-back);
   background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-settings) * var(--fx-desk-win-alpha) * 100%), transparent);
   backdrop-filter: var(--fx-desk-win-blur);
@@ -78,6 +81,16 @@
 :root[data-fx-desk-buttons-shape='round'] .amberx-light[data-fx-row] { background: color-mix(in srgb, currentColor calc(var(--fx-opacity-tint) * 100%), transparent); }
 :root[data-fx-desk-buttons-shape='glyph'] .amberx-light[data-fx-row] { opacity: var(--fx-opacity-muted); }
 :root[data-fx-desk-buttons-shape='pill'] .amberx-lights { gap: 0; padding: var(--fx-border-w); border-radius: var(--fx-desk-btn-radius); background: color-mix(in srgb, currentColor calc(var(--fx-opacity-tint) * 100%), transparent); }
+/* raised and lit from the top left (a workstation's or a home page's buttons), pressed in on a press */
+:root[data-fx-desk-buttons-shape='bevel'] .amberx-light[data-fx-row] { background: var(--fx-surface2); color: var(--fx-text); box-shadow: inset var(--fx-border-w) var(--fx-border-w) 0 0 color-mix(in srgb, var(--fx-accent-text) calc(var(--fx-opacity-muted) * 100%), transparent), inset calc(var(--fx-border-w) * -1.5) calc(var(--fx-border-w) * -1.5) 0 0 var(--fx-shadow); }
+:root[data-fx-desk-buttons-shape='bevel'] .amberx-light[data-fx-row]:active { transform: none; box-shadow: inset calc(var(--fx-border-w) * 1.5) calc(var(--fx-border-w) * 1.5) 0 0 var(--fx-shadow); }
+/* blocky: square, an outline in the bar's words colour with the corner pixels left out */
+:root[data-fx-desk-buttons-shape='pixel'] .amberx-light[data-fx-row] { box-shadow: 0 calc(var(--fx-border-w) * -1) 0 0 currentColor, 0 var(--fx-border-w) 0 0 currentColor, calc(var(--fx-border-w) * -1) 0 0 0 currentColor, var(--fx-border-w) 0 0 0 currentColor; }
+:root[data-fx-desk-buttons-shape='pixel'] .amberx-light[data-fx-row]:active { transform: translate(var(--fx-border-w), var(--fx-border-w)); }
+/* drawn by hand: an inked ring that is not quite round */
+:root[data-fx-desk-buttons-shape='sketch'] .amberx-light[data-fx-row] { box-shadow: inset 0 0 0 calc(var(--fx-border-w) * 1.5) currentColor; background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent); color: var(--fx-text); }
+/* a flat square block in the bar's words colour, the glyph cut out of it */
+:root[data-fx-desk-buttons-shape='block'] .amberx-light[data-fx-row] { background: color-mix(in srgb, currentColor calc(var(--fx-opacity-tint) * 160%), transparent); }
 /* on hover and press (desk-skin@1 buttons.hover): a tint, a fill (Close in the danger colour), a ring or a lift */
 @media (hover: hover) {
   :root[data-fx-desk-buttons-hover='tint']:not([data-fx-desk-buttons-shape='lights']) .amberx-light[data-fx-row]:hover { background: color-mix(in srgb, currentColor calc(var(--fx-opacity-hover) * 200%), transparent); opacity: 1; }

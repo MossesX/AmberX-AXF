@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "brass-engraved",
+  "name": "Brass Engraved",
+  "version": "1.0.0",
+  "description": "Brass skin's style: Warm stone and brass.",
+  "author": "AmberX AXF",
+  "tags": [
+    "warm",
+    "stone",
+    "brass",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Nunito Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontDisplay": "'Marcellus', Georgia, 'Times New Roman', serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 14,
+    "radius": {
+      "sm": 6,
+      "md": 10,
+      "lg": 14
+    },
+    "space": 9,
+    "borderWidth": 1,
+    "shadow": {
+      "sm": "0 1px 2px var(--fx-shadow)",
+      "md": "0 8px 22px var(--fx-shadow)",
+      "lg": "0 20px 50px var(--fx-shadow)"
+    },
+    "density": "comfortable",
+    "motion": 170,
+    "blur": 0,
+    "headingWeight": 400,
+    "tracking": 0.01,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.95,
+    "wrapGroups": false
+  }
+}

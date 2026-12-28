@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "folio-day",
+  "name": "Folio Day",
+  "version": "1.0.0",
+  "description": "Folio skin, light side: Paper white with editorial type.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "paper",
+    "editorial",
+    "serif",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#faf8f3",
+      "surface": "#fffdf8",
+      "surface2": "#f6f3ec",
+      "surface3": "#ebe6db",
+      "text": "#1a1714",
+      "muted": "#5f584e",
+      "border": "#ddd6c8",
+      "accent": "#a8241b",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(168,36,27,0.1)",
+      "danger": "#8f1d2c",
+      "success": "#2d6a3e",
+      "warning": "#7f5600",
+      "info": "#2b5a87",
+      "focus": "#a8241b",
+      "shadow": "rgba(30,24,16,0.10)"
+    }
+  }
+}

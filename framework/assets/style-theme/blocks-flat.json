@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "blocks-flat",
+  "name": "Blocks Flat",
+  "version": "1.0.0",
+  "description": "Blocks skin's style: Flat and bold: big blocks of colour, no shadows.",
+  "author": "AmberX AXF",
+  "tags": [
+    "flat",
+    "bold",
+    "blocks",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontDisplay": "'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 15,
+    "radius": {
+      "sm": 0,
+      "md": 0,
+      "lg": 0
+    },
+    "space": 10,
+    "borderWidth": 2,
+    "shadow": {
+      "sm": "none",
+      "md": "none",
+      "lg": "none"
+    },
+    "density": "comfortable",
+    "motion": 100,
+    "blur": 0,
+    "headingWeight": 800,
+    "tracking": -0.02,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.95,
+    "wrapGroups": false
+  }
+}

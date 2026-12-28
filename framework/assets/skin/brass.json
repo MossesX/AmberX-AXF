@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "brass",
+  "name": "Brass",
+  "version": "1.0.0",
+  "description": "Warm stone and brass. Warm stone, brass inlay and engraved capitals.",
+  "author": "AmberX AXF",
+  "tags": [
+    "warm",
+    "stone",
+    "brass",
+    "skin",
+    "preset",
+    "professional",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "portal-top",
+    "colorTheme": "brass-day",
+    "colorThemes": {
+      "light": "brass-day",
+      "dark": "brass-night"
+    },
+    "styleTheme": "brass-engraved",
+    "behaviorTheme": "steady",
+    "assets": {
+      "button": "warm-craft",
+      "container": "warm-craft",
+      "dialog": "warm-craft",
+      "popup": "warm-craft",
+      "tab-group": "warm-craft",
+      "context-menu": "enterprise-standard",
+      "toolbar": "labeled-actions",
+      "typography": "standard",
+      "density": "standard",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Warm stone, brass inlay and engraved capitals.",
+      "group": "professional"
+    },
+    "extras": {
+      "spacing": "regular"
+    },
+    "iconPack": "pack-021",
+    "desktop": {
+      "titlebar": {
+        "height": "standard",
+        "fill": "surface2",
+        "name": "start",
+        "weight": "strong",
+        "divider": "accent",
+        "inactive": "dim",
+        "font": "display",
+        "case": "caps"
+      },
+      "buttons": {
+        "shape": "round",
+        "hover": "lift"
+      },
+      "frame": {
+        "edge": "double",
+        "corners": "soft",
+        "shadow": "soft",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "circle",
+        "fill": "tone",
+        "depth": "raised",
+        "label": "caps"
+      },
+      "dock": {
+        "style": "edge",
+        "marks": "ring"
+      },
+      "menus": {
+        "bar": "surface",
+        "corners": "soft"
+      },
+      "dialogs": {
+        "corners": "soft",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "thin",
+        "thumb": "accent"
+      },
+      "statusbar": {
+        "fill": "surface2",
+        "divider": "accent",
+        "badges": "pill"
+      },
+      "phone": {
+        "status": "surface2",
+        "nav": "surface2",
+        "tabs": "surface2"
+      },
+      "wallpaper": {
+        "light": "stone",
+        "dark": "stone"
+      },
+      "controls": {
+        "edge": "asset",
+        "labels": "asset"
+      }
+    }
+  }
+}

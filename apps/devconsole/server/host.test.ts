@@ -33,7 +33,7 @@
  */
 import { createHmac } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_FRAME, appManifestProblems, appMenuId, appNavId, createAppRegistry } from '../../../framework/core/amberx-apps';
 import { EDIT_COMMANDS, EDIT_DOC, EDIT_FRAME, createAppEdit, pieceIds } from '../../../framework/core/amberx-edit';
@@ -222,6 +222,15 @@ async function main() {
   check('/dropdown.mjs is the framework\'s own drop-down, what the script imports to draw every drop-down (dropdown@1)', dropdownFile.status === 200 && /^text\/javascript/.test(dropdownFile.headers['content-type']) && dropdownFile.body === read('framework/core/dropdown.mjs') && whole('apps/devconsole/main.mjs').includes("from './dropdown.mjs'") && !/^import /m.test(dropdownFile.body));
   check('the image carries the drop-down beside the page', read('apps/devconsole/Dockerfile').includes('COPY framework/core/dropdown.mjs ./web/dropdown.mjs'));
   check('the desktop draws no <select> of its own: every drop-down is the framework\'s', !/el\(\s*'select'/.test(whole('apps/devconsole/main.mjs')));
+  // the fonts the skins wear ship with the app (skin-fonts@1): bytes from the image, each family's licence beside them
+  const fontNames = Object.keys(files.page.fonts ?? {});
+  const aFont = fontNames.find((n) => n.endsWith('.woff2'));
+  const fontRes = aFont ? await get(`/fonts/${aFont}`) : null;
+  check('the host serves the bundled fonts as woff2 bytes, the same file that ships', !!fontRes && fontRes.status === 200 && fontRes.headers['content-type'] === 'font/woff2' && fontRes.body instanceof Uint8Array && Buffer.compare(Buffer.from(fontRes.body as Uint8Array), readFileSync(join(ROOT, 'framework/libs/skins/fonts', aFont!))) === 0, aFont);
+  check('every bundled family has its licence beside it, served as text', fontNames.filter((n) => n.endsWith('.woff2')).every((n) => fontNames.includes(`${n.split('/')[0]}/OFL.txt`)) && (await get(`/fonts/${aFont!.split('/')[0]}/OFL.txt`)).status === 200);
+  check('a font that does not ship, or a path that climbs out, is nothing', (await get('/fonts/nope/nope.woff2')).status === 404 && (await get('/fonts/../.env')).status !== 200 && (await get('/fonts/inter/x.js')).status === 404);
+  check('a font is only read, and a user waiting to be let in gets it for the plain page', (await pageHost.handle({ method: 'POST', url: `/fonts/${aFont}`, headers: session(), body: '{}' } as HostRequest)).status === 405 && (await get(`/fonts/${aFont}`, session('conrad', 'user', ''))).status === 200);
+  check('the image carries the fonts beside the page, and the skins library the engines import', read('apps/devconsole/Dockerfile').includes('COPY framework/libs/skins/fonts ./web/fonts') && read('apps/devconsole/Dockerfile').includes('COPY framework/libs/skins /src/framework/libs/skins') && read('apps/devconsole/Dockerfile.dockerignore').includes('!framework/libs/skins'));
   for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/dropdown.mjs', '/axf.css', '/look.css', '/desktop.css']) {
     check(`signed out: ${path} is refused`, (await get(path, { host: HOST_DOMAIN })).status === 401);
     // a user's "not ready" page is drawn with the framework's stylesheet and the starter look: those two and nothing else
@@ -234,8 +243,9 @@ async function main() {
   check('the page loads the base stylesheet, then the look, then the desktop\'s layout, then its script, and nothing else', loaded.join() === 'axf.css,look.css,desktop.css,main.mjs');
   // the desktop's own stylesheet lays things out with the look's tokens only: no colour, size or font of its own, no token defined
   const deskCss = whole('apps/devconsole/desktop.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  const deskLiteral = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(|\b\d+(?:\.\d+)?(?:px|rem|em|pt)\b|font-family|--fx-[a-z0-9-]+\s*:|var\([^)]*,/i;
-  check('the desktop\'s stylesheet uses the look\'s tokens only (no literal colour, size or font, no fallback, no token of its own)', !deskLiteral.test(deskCss.replace(/999px/g, '')), deskLiteral.exec(deskCss)?.[0]);
+  // (a font is one of the look's font tokens, as the theme check allows: never a family named here)
+  const deskLiteral = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(|\b\d+(?:\.\d+)?(?:px|rem|em|pt)\b|font-family(?!\s*:\s*var\(--fx-font[a-z-]*\)\s*[;}])|--fx-[a-z0-9-]+\s*:|var\([^)]*,/i;
+  check('the desktop\'s stylesheet uses the look\'s tokens only (no literal colour, size or font, no fallback, no token of its own)', !deskLiteral.test(deskCss.replace(/999px/g, '')), deskLiteral.exec(deskCss.replace(/999px/g, ''))?.[0]);
   const deskClasses = new Set([...html.matchAll(/class="([^"]*)"/g)].flatMap((m) => m[1].split(/\s+/)).concat([...js.matchAll(/\bel\('[a-z0-9]+', [`']([a-z][a-z0-9_ -]*)/g), ...js.matchAll(/, [`']((?:amberx-[a-z0-9_-]+ ?)+)/g)].flatMap((m) => m[1].trim().split(/\s+/))).filter((c) => c.startsWith('amberx-')));
   const deskKnown = new Set([...deskCss.matchAll(/\.(amberx-[a-z0-9_-]+)/g)].map((m) => m[1]));
   const deskUnknown = [...deskClasses].filter((c) => !deskKnown.has(c));
@@ -468,7 +478,7 @@ async function main() {
   // the look is set once, in the Appearance box at the top of the desktop's Settings
   await setPost('/api/shell/run', { command: 'amberx.settings.all', args: {} });
   sv = await setView();
-  check('Appearance is at the top of the desktop\'s Settings, by itself', sv.settingsPlace.screen.appearance.id === 'appearance' && sv.settingsPlace.screen.appearance.skin.options.map((x: { id: string }) => x.id).join() === ['default', ...PRESET_SKINS].join() && PRESET_SKINS.length === 10 && !PRESET_SKINS.includes(STARTER_SKIN) && sv.settingsPlace.screen.appearance.side.options.length === 3);
+  check('Appearance is at the top of the desktop\'s Settings, by itself', sv.settingsPlace.screen.appearance.id === 'appearance' && sv.settingsPlace.screen.appearance.skin.options.map((x: { id: string }) => x.id).join() === ['default', ...PRESET_SKINS].join() && PRESET_SKINS.length === 25 && !PRESET_SKINS.includes(STARTER_SKIN) && sv.settingsPlace.screen.appearance.side.options.length === 3);
   await setPost('/api/shell/run', { command: 'amberx.desktop', args: {} });
   // an app that was given a look of its own before: it wears the desktop's look here, and what was picked is kept
   const ownRow = `${appSettingsOwner(shipped.id)}/${APP_SETTINGS_DOC}`;
@@ -622,7 +632,7 @@ async function main() {
   kv = await skinView();
   check('a press on Skins opens the preview: the page wears the skin tried on, and is told the look changed', skinTap.ok === true && kv.skins.open === true && kv.skins.screen.skin.id === PRESET_SKINS[0] && kv.look.skin.id === PRESET_SKINS[0] && kv.look.source === 'preview' && kv.lookKey !== key0 && kv.skins.inForce.id === STARTER_SKIN);
   check('/look.css is the skin tried on, as it ships', (await skinCss()) === lookCss(previewLook(files.assets, PRESET_SKINS[0]!, 'system')!) && (await skinCss()) !== lookCss(shellLook(files.assets, null)));
-  check('the preview holds every kind of element the step names', ['buttons', 'fields', 'tables', 'rows', 'menus', 'tabs', 'dialogs', 'toolbars', 'cards'].every((k) => Object.keys(kv.skins.screen.samples).includes(k)) && kv.skins.screen.skins.length === 10);
+  check('the preview holds every kind of element the step names', ['buttons', 'fields', 'tables', 'rows', 'menus', 'tabs', 'dialogs', 'toolbars', 'cards'].every((k) => Object.keys(kv.skins.screen.samples).includes(k)) && kv.skins.screen.skins.length === PRESET_SKINS.length);
   const skinSaid = await skinPost('/api/shell/voice', { text: 'preview the neon skin' });
   const skinDark = await skinPost('/api/shell/voice', { text: 'preview in dark' });
   kv = await skinView();
@@ -650,7 +660,7 @@ async function main() {
   check('the image carries no secret, database address or env file', !instructions.some((l) => /SECRET|PASSWORD|TOKEN|DATABASE_URL|(^|[\s\/])\.env\b/i.test(l)));
   check('the image runs unprivileged on the host\'s port', instructions.some((l) => /^USER node$/.test(l.trim())) && instructions.some((l) => l.trim() === `EXPOSE ${HOST_PORT}`));
   const ignore = read('apps/devconsole/Dockerfile.dockerignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`) || l === '!framework/assets/desktop-widget') && ignore.includes('**/*.env'));
+  check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css|libs\/skins)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`) || l === '!framework/assets/desktop-widget') && ignore.includes('**/*.env'));
 
   check('the image carries the plugin folders: bundled, and as text for the contract check', instructions.filter((l) => l.trim() === 'COPY apps/devconsole/plugins ./plugins').length === 2 && ignore.includes('!apps/devconsole/plugins') && ignore.includes('**/*.test.ts'));
   check('the image carries the app manifest', instructions.includes('COPY apps/devconsole/app.manifest.json ./apps/devconsole.json') && ignore.includes('!apps/devconsole/app.manifest.json'));

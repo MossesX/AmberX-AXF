@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "crayon",
+  "name": "Crayon Box",
+  "version": "1.0.0",
+  "description": "Crayon on construction paper. Crayon lines on construction paper, kraft by day, black at night.",
+  "author": "AmberX AXF",
+  "tags": [
+    "crayon",
+    "paper",
+    "funny",
+    "skin",
+    "preset",
+    "fun",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "kiosk",
+    "colorTheme": "crayon-day",
+    "colorThemes": {
+      "light": "crayon-day",
+      "dark": "crayon-night"
+    },
+    "styleTheme": "crayon-wax",
+    "behaviorTheme": "gentle",
+    "assets": {
+      "button": "calm-reader",
+      "container": "calm-reader",
+      "dialog": "calm-reader",
+      "popup": "calm-reader",
+      "tab-group": "chips",
+      "context-menu": "roomy-touch",
+      "toolbar": "kiosk-lite",
+      "typography": "standard",
+      "density": "roomy",
+      "sizing": "touch"
+    },
+    "preview": {
+      "caption": "Crayon lines on construction paper, kraft by day, black at night.",
+      "group": "fun"
+    },
+    "extras": {
+      "spacing": "regular"
+    },
+    "iconPack": "amberx-heavy",
+    "desktop": {
+      "titlebar": {
+        "height": "standard",
+        "fill": "tint",
+        "name": "start",
+        "weight": "medium",
+        "divider": "none",
+        "inactive": "flat",
+        "font": "display",
+        "case": "asis"
+      },
+      "buttons": {
+        "shape": "round",
+        "hover": "tint"
+      },
+      "frame": {
+        "edge": "sketch",
+        "corners": "wobbly",
+        "shadow": "none",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "wobbly",
+        "fill": "tone",
+        "depth": "flat",
+        "label": "plain"
+      },
+      "dock": {
+        "style": "floating",
+        "marks": "bar"
+      },
+      "menus": {
+        "bar": "tint",
+        "corners": "wobbly"
+      },
+      "dialogs": {
+        "corners": "wobbly",
+        "scrim": "clear"
+      },
+      "scrollbars": {
+        "width": "auto",
+        "thumb": "accent"
+      },
+      "statusbar": {
+        "fill": "tint",
+        "divider": "none",
+        "badges": "pill"
+      },
+      "phone": {
+        "status": "bg",
+        "nav": "surface",
+        "tabs": "surface"
+      },
+      "wallpaper": {
+        "light": "construction",
+        "dark": "construction"
+      },
+      "controls": {
+        "edge": "sketch",
+        "labels": "asset"
+      }
+    }
+  }
+}

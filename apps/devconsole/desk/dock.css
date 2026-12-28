@@ -73,6 +73,20 @@
 }
 :root[data-fx-desk-dock-style='pill'] .amberx-dock { border-radius: 999px; padding: var(--fx-dens-gap-md) var(--fx-dens-gap-2xl) var(--fx-dens-gap-xs); }
 :root[data-fx-desk-dock-style='pill'] .amberx-dock__sep { margin-block: var(--fx-dens-gap-md) var(--fx-dens-gap-lg); }
+/* a shelf: edge to edge like `edge`, raised and lit from above like a bevelled ledge */
+:root[data-fx-desk-dock-style='shelf'] .amberx-dockrow { padding: 0; }
+:root[data-fx-desk-dock-style='shelf'] .amberx-dock {
+  flex: 1 1 auto;
+  justify-content: center;
+  max-width: none;
+  border-radius: 0;
+  border-width: var(--fx-border-w) 0 0;
+  padding: var(--fx-dens-gap-md) var(--fx-dens-gap-xl) max(var(--fx-dens-gap-sm), var(--fx-safe-bottom));
+  background: var(--fx-surface2);
+  box-shadow: var(--fx-desk-dock-edge);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 /* marks: a bar under an open app (wider and in the accent for the one on top), a glow round its tile, or a ring */
 :root[data-fx-desk-dock-marks='bar'] .amberx-dock__dot { width: calc(var(--amberx-tile) * 0.3); height: calc(var(--fx-border-w) * 3); }
 :root[data-fx-desk-dock-marks='bar'] .amberx-dock__item.is-top .amberx-dock__dot { width: calc(var(--amberx-tile) * 0.75); }

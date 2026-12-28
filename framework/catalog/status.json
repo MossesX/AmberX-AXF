@@ -2308,6 +2308,12 @@
     "module": "lib-skins",
     "notes": "Dec 28 2026 (pv1 plan p-ccf05508 step 2, Brett Dec 26 voice: a skin manager, a desktop plugin): apps/devconsole/plugins/skins on amberx-skin-library@1 (framework/core/amberx-skin-library.ts): skin cards with live pictures from each skin's tokens (/skins.css, page@1 block skins), Professional / Fun, favorites, hidden, search, light / dark / device; try on with Keep and Put it back; copies (main color, corners, spacing, table rows, icon style, wallpaper) compiled by copyAssets, delete falls back to the skin it came from; the owner offers copies and picks the new-account skin. Tests framework/core/amberx-skin-library.test.ts, apps/devconsole/plugins/skins/skins.test.ts. Kotlin twin deferred."
   },
+  "f.skins.fifteen": {
+    "status": "built",
+    "wave": 1,
+    "module": "lib-skins",
+    "notes": "Dec 28 2026 (pv1 plan p-ccf05508 step 3, Brett Dec 26 voice: ten or fifteen skins, very professional, some funny, all token driven): Graphite, Boardroom, Steel, Lens, Folio, Ticker, Brass, Blocks, Pitch, Station (Professional) and Funnies, Crayon Box, Web Ring, 8-Bit, Diner (Fun), each with its own light and dark colour themes, style theme, bundled type, icon pack and every desktop part. desk-skin@1 gained appended choices (gradient bars, title lettering, bevel / pixel / sketch / block buttons, double / bevel / chunky / sketch / pixel / ink / neon edges, wobbly corners, offset shadows, ink / neon / bevel tiles, speech-bubble menus, the shelf dock, stamp badges, fourteen wallpapers) and a Controls part; wallpapers are engine values (--fx-desk-wall). Fonts: framework/libs/skins/fonts (24 OFL families, licence beside each), @font-face from amberx-look, served from /fonts/. Library groups professional / fun, proposed, declined. Checks: spec/check-skins-library.mts, apps/devconsole/skins-gallery.clickthrough.test.ts (browser, every skin light and dark, phone and computer). Kotlin twin deferred (PORTING.md)."
+  },
   "f.appearance.hubskinonly": {
     "status": "built",
     "wave": 1,

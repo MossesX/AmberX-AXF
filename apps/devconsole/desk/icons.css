@@ -34,6 +34,8 @@
 /* the lift is for a pointer that hovers: on a touch screen a hover sticks after the tap */
 @media (hover: hover) { .amberx-tile[data-fx-row]:hover .amberx-art { transform: translateY(calc(var(--fx-border-w) * -2)); box-shadow: var(--fx-shadow-lg); } }
 .amberx-tile[data-fx-row]:active .amberx-art { transform: scale(0.94); }
+/* a dock icon's focus ring follows its tile's corners */
+.amberx-dock__item[data-fx-row]:focus-visible { border-radius: calc(var(--amberx-tile) * var(--fx-desk-tile-round)); }
 .amberx-tile__label {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -57,7 +59,7 @@
   flex: none;
   width: var(--amberx-tile);
   height: var(--amberx-tile);
-  border-radius: calc(var(--amberx-tile) * var(--fx-desk-tile-round));
+  border-radius: var(--fx-desk-tile-shape);
   color: var(--fx-accent-text);
   background:
     linear-gradient(160deg, color-mix(in srgb, var(--fx-accent-text) calc(var(--fx-opacity-tint) * 100%), transparent), transparent 60%),
@@ -102,6 +104,23 @@
   background: var(--fx-surface2);
   box-shadow: var(--fx-desk-tile-shadow), inset 0 0 0 var(--fx-border-w) var(--fx-border);
 }
+/* raised and lit from the top left */
+:root[data-fx-desk-icons-fill='bevel'] .amberx-art:not([data-tone='system'], [data-tone='offer']) {
+  background: var(--amberx-tone);
+  box-shadow: var(--fx-desk-tile-shadow), inset calc(var(--fx-border-w) * 2) calc(var(--fx-border-w) * 2) 0 0 color-mix(in srgb, var(--fx-accent-text) calc(var(--fx-opacity-muted) * 60%), transparent), inset calc(var(--fx-border-w) * -2) calc(var(--fx-border-w) * -2) 0 0 var(--fx-shadow);
+}
+/* a comic's flat colour inside a bold inked outline */
+:root[data-fx-desk-icons-fill='ink'] .amberx-art:not([data-tone='system'], [data-tone='offer']) {
+  background: var(--amberx-tone);
+  box-shadow: var(--fx-desk-tile-shadow), inset 0 0 0 calc(var(--fx-border-w) * 2.5) var(--fx-text);
+}
+/* a neon sign: the glyph and a tube round the tile in the app's tone, glowing, on the page colour (still: it never blinks) */
+:root[data-fx-desk-icons-fill='neon'] .amberx-art:not([data-tone='system'], [data-tone='offer']) {
+  color: var(--amberx-tone);
+  background: var(--fx-bg);
+  box-shadow: var(--fx-desk-tile-shadow), inset 0 0 0 calc(var(--fx-border-w) * 1.5) var(--amberx-tone), 0 0 calc(var(--fx-space) * 1.4) color-mix(in srgb, var(--amberx-tone) calc(var(--fx-opacity-muted) * 100%), transparent), inset 0 0 calc(var(--fx-space) * 1) color-mix(in srgb, var(--amberx-tone) calc(var(--fx-opacity-tint) * 200%), transparent);
+}
+:root[data-fx-desk-icons-fill='neon'] .amberx-art:not([data-tone='system'], [data-tone='offer']) > .fx-icon { filter: drop-shadow(0 0 calc(var(--fx-space) * 0.5) var(--amberx-tone)); }
 /* a bare tile is the glyph alone, bigger, in the app's tone */
 :root[data-fx-desk-icons-tile='bare'] .amberx-art:not([data-tone='system'], [data-tone='offer']) { color: var(--amberx-tone); background: transparent; box-shadow: none; }
 :root[data-fx-desk-icons-tile='bare'] .amberx-art:not([data-tone='system'], [data-tone='offer']) > .fx-icon { width: 76%; height: 76%; }
@@ -109,6 +128,8 @@
 :root[data-fx-desk-icons-label='plate'] .amberx-tile__label { padding: 0 var(--fx-dens-gap-sm); border-radius: var(--fx-radius-sm); background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent); text-shadow: none; }
 :root[data-fx-desk-icons-label='plain'] .amberx-tile__label { text-shadow: none; }
 :root[data-fx-desk-icons-label='caps'] .amberx-tile__label { font-variant-caps: all-small-caps; font-weight: var(--fx-type-weights-strong); text-shadow: none; }
+/* a speech bubble under the tile: the name on the surface in an inked outline */
+:root[data-fx-desk-icons-label='bubble'] .amberx-tile__label { padding: 0 var(--fx-dens-gap-md); border-radius: var(--fx-radius-md); background: var(--fx-surface); box-shadow: inset 0 0 0 calc(var(--fx-border-w) * 1.5) var(--fx-text); text-shadow: none; }
 .amberx-tile.is-offer .amberx-tile__label { color: var(--fx-muted); }
 
 .amberx-empty { display: flex; justify-content: center; padding-top: calc(var(--fx-size-button-height) * 3); }

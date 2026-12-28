@@ -16,6 +16,7 @@
 /* the status bar of an app that has one, and the row of badges: its fill, the line over it, the badges' shape */
 :is(.fx-statusbadges, [data-axf-statusbar]) { background: var(--fx-desk-status-bg); border-block-start: var(--fx-border-w) solid var(--fx-desk-status-divider); border-radius: var(--fx-radius-sm); }
 .fx-statusbadge { border-radius: var(--fx-desk-badge-radius); }
+:root[data-fx-desk-statusbar-badges='stamp'] .fx-statusbadge { box-shadow: inset 0 0 0 calc(var(--fx-border-w) * 1.5) currentColor; }
 :root[data-fx-desk-statusbar-badges='dot'] .fx-statusbadge { padding-inline-start: var(--fx-dens-gap-md); }
 :root[data-fx-desk-statusbar-badges='dot'] .fx-statusbadge__name::before { content: ''; display: inline-block; inline-size: calc(var(--fx-font-size) * 0.5); block-size: calc(var(--fx-font-size) * 0.5); margin-inline-end: var(--fx-dens-gap-sm); border-radius: 999px; background: currentColor; vertical-align: middle; }
 
@@ -39,3 +40,24 @@ body::after { inset-block-end: 0; block-size: var(--fx-safe-bottom); background:
 .amberx-skindesk .amberx-dockrow { position: absolute; inset-inline: 0; inset-block-end: 0; padding-block-end: var(--fx-dens-gap-md); }
 .amberx-skindesk .amberx-dock { --amberx-tile: calc(var(--fx-size-button-height) * 1.1); pointer-events: none; }
 .amberx-skindesk .amberx-light[data-fx-row] { pointer-events: none; }
+
+/* ---- the skin's controls (desk-skin@1 controls): the edge every button, field, chip, card, menu and dialog on the
+   desktop is drawn with, and whether a button's words are in capitals. `asset` keeps what the control assets say.
+   Only the edge, its corners and what is drawn under it change: every control works, reads and sits where it does in
+   every other skin, and nothing here moves by itself. ---- */
+:root:not([data-fx-desk-controls-edge='asset']) :is(.fx-btn, .fx-input, .fx-chip, .fx-card, .fx-ctx, .fx-dialog, .fx-dropdown, .fx-seg) {
+  border: var(--fx-desk-ctl-edge-w) solid var(--fx-desk-ctl-edge);
+  box-shadow: var(--fx-desk-ctl-shadow);
+}
+:root:is([data-fx-desk-controls-edge='sketch'], [data-fx-desk-controls-edge='pixel'], [data-fx-desk-controls-edge='bevel']) :is(.fx-btn, .fx-input, .fx-chip, .fx-card) { border-radius: var(--fx-desk-ctl-radius); }
+/* a pressed bevel is pressed in; a pressed ink or pixel button drops onto its shadow */
+:root[data-fx-desk-controls-edge='bevel'] .fx-btn:active:not(:disabled) { transform: none; box-shadow: inset calc(var(--fx-border-w) * 2) calc(var(--fx-border-w) * 2) 0 0 var(--fx-shadow); }
+:root:is([data-fx-desk-controls-edge='ink'], [data-fx-desk-controls-edge='pixel']) .fx-btn:active:not(:disabled) { transform: translate(var(--fx-border-w), var(--fx-border-w)); }
+/* a field being typed in keeps its accent edge */
+:root:not([data-fx-desk-controls-edge='asset']) .fx-input:focus { border-color: var(--fx-accent); }
+:root[data-fx-desk-controls-labels='caps'] :is(.fx-btn, .fx-tab, .fx-seg__opt) { text-transform: uppercase; letter-spacing: calc(var(--fx-font-size) * 0.05); }
+@media (prefers-reduced-motion: reduce) { :root .fx-btn:active:not(:disabled) { transform: none; } }
+
+/* every icon button keeps a focus ring a key press can see, in every skin: the base sheet's `.fx-iconbtn { all: unset }`
+   comes after its own `:focus-visible` ring and wipes it, so the desktop puts the look's focus ring back */
+:is(.amberx-desk, #amberx-windows, .fx-dialog, .fx-ctx) .fx-iconbtn:focus-visible { outline: calc(var(--fx-border-w) * 2) solid var(--fx-focus); outline-offset: var(--fx-border-w); }

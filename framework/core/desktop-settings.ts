@@ -175,7 +175,7 @@ export const MORE_SKINS: SettingsAction = Object.freeze({
   address: `${APPEARANCE_ADDRESS}/button:more-skins`,
 });
 
-export function appearanceBox(skins: { list: Array<{ id: string; name: string; caption: string }>; inForce: { id: string; name: string; picked: boolean; mode: 'light' | 'dark' | 'system' } } | null, o: { more?: boolean } = {}): PlaceAppearance {
+export function appearanceBox(skins: { list: Array<{ id: string; name: string; caption: string; group?: string }>; inForce: { id: string; name: string; picked: boolean; mode: 'light' | 'dark' | 'system' } } | null, o: { more?: boolean } = {}): PlaceAppearance {
   const address = APPEARANCE_ADDRESS;
   const list = skins?.list ?? [];
   const force = skins?.inForce ?? { id: '', name: '', picked: false, mode: 'system' as const };
@@ -187,7 +187,7 @@ export function appearanceBox(skins: { list: Array<{ id: string; name: string; c
     kind: 'select', level: 'simple', shown: true, value: picked, address: `${address}/setting:skin`, part: part('skin'),
     options: [
       { id: APPEARANCE_DEFAULT, label: force.name && picked === APPEARANCE_DEFAULT ? `Default (${force.name})` : 'Default', hint: 'The skin axHub names', on: picked === APPEARANCE_DEFAULT, command: command(C.skin), args: { skin: APPEARANCE_DEFAULT }, address: `${address}/button:skin-${APPEARANCE_DEFAULT}` },
-      ...list.map((s) => ({ id: s.id, label: s.name, ...(s.caption ? { hint: s.caption } : {}), on: s.id === picked, command: command(C.skin), args: { skin: s.id }, address: `${address}/button:skin-${dashed(s.id)}` })),
+      ...list.map((s) => ({ id: s.id, label: s.name, ...(s.caption ? { hint: s.caption } : {}), ...(s.group ? { group: s.group } : {}), on: s.id === picked, command: command(C.skin), args: { skin: s.id }, address: `${address}/button:skin-${dashed(s.id)}` })),
     ],
   };
   const side: SettingsItem = {

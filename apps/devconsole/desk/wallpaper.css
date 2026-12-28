@@ -16,63 +16,10 @@
 }
 
 /* ---- the skin's own wallpaper (desk-skin@1 wallpaper): one for light and one for dark, worn while the person has not
-   picked one of their own (theirs wins: the rules below). Aurora, above, is the framework's. Each is drawn from the
-   look's colour tokens only, so the skin's light and dark sides repaint it ---- */
-:root[data-fx-desk-wall='mesh'] :is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='look'] {
-  background:
-    radial-gradient(at 18% 22%, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 400%), transparent), transparent 48%),
-    radial-gradient(at 82% 28%, color-mix(in srgb, var(--fx-info) calc(var(--fx-opacity-tint) * 350%), transparent), transparent 46%),
-    radial-gradient(at 55% 92%, color-mix(in srgb, var(--fx-danger) calc(var(--fx-opacity-tint) * 250%), transparent), transparent 50%),
-    conic-gradient(from 200deg at 60% 40%, var(--fx-surface2), var(--fx-bg), var(--fx-surface2));
-}
-:root[data-fx-desk-wall='horizon'] :is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='look'] {
-  background:
-    radial-gradient(ellipse 60% 30% at 50% 62%, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 250%), transparent), transparent 70%),
-    linear-gradient(180deg, color-mix(in srgb, var(--fx-info) calc(var(--fx-opacity-tint) * 180%), var(--fx-bg)) 0%, var(--fx-bg) 60%, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 120%), var(--fx-bg)) 100%);
-}
-:root[data-fx-desk-wall='grid'] :is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='look'] {
-  background:
-    linear-gradient(color-mix(in srgb, var(--fx-border) calc(var(--fx-opacity-muted) * 100%), transparent) var(--fx-border-w), transparent var(--fx-border-w)),
-    linear-gradient(90deg, color-mix(in srgb, var(--fx-border) calc(var(--fx-opacity-muted) * 100%), transparent) var(--fx-border-w), transparent var(--fx-border-w)),
-    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 120%), transparent), transparent 70%),
-    var(--fx-bg);
-  background-size: calc(var(--fx-size-button-height) * 1.5) calc(var(--fx-size-button-height) * 1.5), calc(var(--fx-size-button-height) * 1.5) calc(var(--fx-size-button-height) * 1.5), auto, auto;
-}
-:root[data-fx-desk-wall='dots'] :is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='look'] {
-  background:
-    radial-gradient(circle, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 250%), transparent) calc(var(--fx-border-w) * 1.4), transparent calc(var(--fx-border-w) * 2)),
-    radial-gradient(ellipse at 80% 10%, color-mix(in srgb, var(--fx-info) calc(var(--fx-opacity-tint) * 200%), transparent), transparent 55%),
-    linear-gradient(170deg, var(--fx-surface2), var(--fx-bg));
-  background-size: calc(var(--fx-size-button-height) * 0.8) calc(var(--fx-size-button-height) * 0.8), auto, auto;
-}
-:root[data-fx-desk-wall='solid'] :is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='look'] {
-  background: radial-gradient(ellipse at 50% 35%, var(--fx-surface2), var(--fx-bg) 75%);
-}
-:root[data-fx-desk-wall='scan'] :is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='look'] {
-  background:
-    repeating-linear-gradient(0deg, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 50%), transparent) 0, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 50%), transparent) var(--fx-border-w), transparent var(--fx-border-w), transparent calc(var(--fx-border-w) * 3)),
-    radial-gradient(ellipse at 50% 45%, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 120%), transparent), transparent 70%),
-    var(--fx-bg);
-}
-:root[data-fx-desk-wall='dune'] :is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='look'] {
-  background:
-    radial-gradient(ellipse 140% 55% at 25% 100%, color-mix(in srgb, var(--fx-warning) calc(var(--fx-opacity-tint) * 260%), transparent), transparent 62%),
-    radial-gradient(ellipse 120% 45% at 85% 100%, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 220%), transparent), transparent 60%),
-    linear-gradient(180deg, var(--fx-surface2), var(--fx-bg));
-}
-:root[data-fx-desk-wall='paper'] :is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='look'] {
-  background:
-    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--fx-success) calc(var(--fx-opacity-tint) * 120%), transparent), transparent 50%),
-    radial-gradient(ellipse at 100% 100%, color-mix(in srgb, var(--fx-text) calc(var(--fx-opacity-hover) * 100%), transparent), transparent 55%),
-    linear-gradient(180deg, var(--fx-surface), var(--fx-surface2));
-}
-:root[data-fx-desk-wall='glass'] :is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='look'] {
-  background:
-    radial-gradient(circle at 22% 30%, color-mix(in srgb, var(--fx-info) calc(var(--fx-opacity-tint) * 380%), transparent), transparent 34%),
-    radial-gradient(circle at 76% 62%, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 380%), transparent), transparent 38%),
-    radial-gradient(circle at 60% 12%, color-mix(in srgb, var(--fx-success) calc(var(--fx-opacity-tint) * 260%), transparent), transparent 28%),
-    linear-gradient(135deg, var(--fx-surface2), var(--fx-bg));
-}
+   picked one of their own (theirs wins: the rules below). The look hands each side its wallpaper as one token,
+   `--fx-desk-wall`, drawn by the engine from the look's colour and size tokens only (framework/core/engines/desk-skin.mjs
+   DESK_WALLS), so the skin's light and dark sides repaint it and a skin card draws the same one ---- */
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='look'] { background: var(--fx-desk-wall); background-color: var(--fx-bg); }
 
 /* ---- desktop-look@1: each person's own wallpaper. A colour or a gradient is the look's own colours by name, so another
    skin repaints it; a picture is a link to one of their files on axHub. How dim it is lays the look's page colour
@@ -129,5 +76,8 @@
 
 /* the screen and the dock's row let the wallpaper through */
 .amberx-desk > .fx-shell, .amberx-desk .fx-main { background: transparent; }
+/* the desktop is one region edge to edge, whatever columns the skin's layout gives an app's shell (a nav, an
+   inspector): those are an app's, and the desktop has neither, so its screen and its windows get the whole width */
+.amberx-desk > .fx-shell { grid-template-areas: "main"; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .amberx-desk .fx-main__inner:has(> .amberx-screen > .amberx-icons) { max-width: none; }
 

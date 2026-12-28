@@ -169,12 +169,12 @@ export interface HostRequest {
   /** the body as text ('' when none) */
   body?: string;
 }
-export interface HostResponse { status: number; headers: Record<string, string>; body: string }
+export interface HostResponse { status: number; headers: Record<string, string>; /** text, or the bytes of a font */ body: string | Uint8Array }
 /** Who the hub's signed headers name: the hub username, the hub role, and the hub's own user id when it signs one. */
 export interface HostCaller { name: string; role: 'admin' | 'user'; uid?: string }
 
 /** The page, as text (read from the image when the process starts; the host itself opens no file). */
-export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; /** what the script imports to lay out the desktop's widgets: the framework's desktop-widget rules (desktop-widget@1) */ widgetRules?: string; /** what the script imports to draw every drop-down: the framework's core/dropdown.mjs (dropdown@1) */ dropdown?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string }
+export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; /** what the script imports to lay out the desktop's widgets: the framework's desktop-widget rules (desktop-widget@1) */ widgetRules?: string; /** what the script imports to draw every drop-down: the framework's core/dropdown.mjs (dropdown@1) */ dropdown?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string; /** the fonts the skins wear (skin-fonts@1), by their path under /fonts/ (`<family>/<file>.woff2`), and each family's licence (`<family>/OFL.txt`) */ fonts?: Record<string, Uint8Array> }
 
 /** What one desktop is drawn from: the owner's (the options below), or one account's own (amberx-users@1). */
 export interface HostWorld {
@@ -280,6 +280,15 @@ const file = (kind: keyof typeof FILE_TYPES, body: string): HostResponse => ({
   body,
 });
 
+/** A bundled font or its licence (`/fonts/<family>/<file>`): the framework's own files, the same for everybody, kept a day. */
+const FONT_PATH_RE = /^\/fonts\/([a-z0-9-]+\/(?:[a-z0-9-]+\.woff2|OFL\.txt))$/;
+function fontFile(page: HostPage | undefined, path: string): HostResponse | null {
+  const m = FONT_PATH_RE.exec(path);
+  const bytes = m && page?.fonts ? page.fonts[m[1]!] : undefined;
+  if (!m || !bytes) return null;
+  const woff = m[1]!.endsWith('.woff2');
+  return { status: 200, headers: { 'content-type': woff ? 'font/woff2' : 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin' }, body: bytes };
+}
 const answer = (status: number, data: unknown): HostResponse => ({ status, headers: { ...JSON_HEADERS }, body: `${JSON.stringify(data)}\n` });
 const refuse = (status: number, code: string, message: string): HostResponse => answer(status, { $axf: HOST_FRAME, ok: false, code, message });
 const statusOf = (r: ShellResult): number => (r.ok ? 200 : r.code === 'not_available' ? 404 : r.code === 'invalid' ? 400 : 500);
@@ -581,6 +590,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     const reads = method === 'GET' || method === 'HEAD';
     if (reads && o.page && path === '/axf.css') return file('css', o.page.baseCss);
     if (reads && o.assets && path === '/look.css') { const l = shellLook(o.assets, null); if (l) return file('css', lookCss(l)); }
+    if (reads && path.startsWith('/fonts/')) { const f = fontFile(o.page, path); if (f) return f; }
     if (reads && !path.startsWith('/api/') && path !== MCP_PATH && /text\/html/.test(hdr(req, 'accept'))) return { ...file('html', html), status: 403 };
     return refuse(403, code, message);
   }
@@ -641,6 +651,11 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         return file('css', w.skinLibrary.cardCss());
       },
     } : {};
+    // the fonts the look names: bytes, the same for everybody (a name not shipped is nothing)
+    if (o.page && path.startsWith('/fonts/')) {
+      if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'a font is read with GET');
+      return fontFile(o.page, path) ?? refuse(404, 'not_available', 'No such font.');
+    }
     if (Object.hasOwn(files, path)) {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'a page is read with GET');
       return files[path]();

@@ -82,7 +82,7 @@ function drawSelect(item, commands) {
   const picked = (item.options ?? []).find((o) => o.on);
   const select = deskPick({
     id, label: item.label, className: 'fx-field__input', address: item.address, command: picked?.command, describedBy: `${id}-hint`,
-    options: (item.options ?? []).map((o) => ({ id: o.id, label: o.label, hint: o.hint, disabled: !commands.get(o.command) })), value: picked?.id ?? '',
+    options: (item.options ?? []).map((o) => ({ id: o.id, label: o.label, hint: o.hint, group: o.group, disabled: !commands.get(o.command) })), value: picked?.id ?? '',
     disabled: Boolean(item.locked) || !(item.options ?? []).some((o) => commands.get(o.command)),
     onPick: (v) => { const opt = (item.options ?? []).find((o) => o.id === v); if (opt && commands.get(opt.command)) void run(opt.command, opt.args); },
   });

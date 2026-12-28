@@ -16,6 +16,8 @@ COPY apps/devconsole/package.json apps/devconsole/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY framework/core /src/framework/core
 COPY framework/schemas /src/framework/schemas
+# The skins library (framework/libs/skins): its description file and the fonts' list, which the look's engines import.
+COPY framework/libs/skins /src/framework/libs/skins
 COPY apps/devconsole/server ./server
 # What the host's process imports from beside the page: the page error log's commands (amberx-page-errors@1).
 COPY apps/devconsole/page-errors.mjs ./page-errors.mjs
@@ -44,6 +46,8 @@ COPY apps/devconsole/plugins ./plugins
 # The edit-mode tweaks that were landed (amberx-edit-landing@1): asset@1 documents, how the apps ship.
 COPY apps/devconsole/assets ./landed
 COPY framework/assets/skin ./assets/skin
+# the fonts the skins wear (skin-fonts@1), each family with its licence beside it: served from /fonts/
+COPY framework/libs/skins/fonts ./web/fonts
 # the desktop's own widgets (desktop-widget@1) and the rules the page lays them out with
 COPY framework/assets/desktop-widget ./assets/desktop-widget
 COPY framework/core/engines/desktop-widget-rules.mjs ./web/desktop-widget-rules.mjs

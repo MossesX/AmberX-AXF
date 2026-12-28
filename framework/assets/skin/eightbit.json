@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "eightbit",
+  "name": "8-Bit",
+  "version": "1.0.0",
+  "description": "An eight-bit game: pixel type and blocky buttons. An eight-bit game: pixel lettering, stepped corners, blocky buttons.",
+  "author": "AmberX AXF",
+  "tags": [
+    "pixel",
+    "game",
+    "funny",
+    "skin",
+    "preset",
+    "fun",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "command-center",
+    "colorTheme": "eightbit-day",
+    "colorThemes": {
+      "light": "eightbit-day",
+      "dark": "eightbit-night"
+    },
+    "styleTheme": "eightbit-pixel",
+    "behaviorTheme": "instant",
+    "assets": {
+      "button": "swiss-grid",
+      "container": "divided-panel",
+      "dialog": "centered-modal",
+      "popup": "corner-solid",
+      "tab-group": "segmented",
+      "context-menu": "compact-classic",
+      "toolbar": "standard-icons",
+      "typography": "standard",
+      "density": "standard",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "An eight-bit game: pixel lettering, stepped corners, blocky buttons.",
+      "group": "fun"
+    },
+    "extras": {
+      "spacing": "regular"
+    },
+    "iconPack": "amberx-block",
+    "desktop": {
+      "titlebar": {
+        "height": "standard",
+        "fill": "accent",
+        "name": "start",
+        "weight": "body",
+        "divider": "none",
+        "inactive": "flat",
+        "font": "display",
+        "case": "caps"
+      },
+      "buttons": {
+        "shape": "pixel",
+        "hover": "fill"
+      },
+      "frame": {
+        "edge": "pixel",
+        "corners": "square",
+        "shadow": "offset",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "square",
+        "fill": "tone",
+        "depth": "offset",
+        "label": "plain"
+      },
+      "dock": {
+        "style": "edge",
+        "marks": "ring"
+      },
+      "menus": {
+        "bar": "surface",
+        "corners": "square"
+      },
+      "dialogs": {
+        "corners": "square",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "auto",
+        "thumb": "text"
+      },
+      "statusbar": {
+        "fill": "surface",
+        "divider": "line",
+        "badges": "stamp"
+      },
+      "phone": {
+        "status": "bg",
+        "nav": "surface",
+        "tabs": "accent"
+      },
+      "wallpaper": {
+        "light": "pixels",
+        "dark": "pixels"
+      },
+      "controls": {
+        "edge": "pixel",
+        "labels": "asset"
+      }
+    }
+  }
+}

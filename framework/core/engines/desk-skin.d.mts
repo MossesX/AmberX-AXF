@@ -2,6 +2,10 @@
 export declare const DESK_SKIN_FRAME: 'desk-skin@1';
 export declare const DESK_SKIN_FRAMEWORK: 'framework';
 export declare const DESK_WALL_STYLES: readonly string[];
+/** Every wallpaper on the list as a `background` value drawn from the look's tokens only. */
+export declare const DESK_WALLS: Readonly<Record<string, string>>;
+/** The wallpaper token of each side (`--fx-desk-wall`), naming that side's own wallpaper token. */
+export declare const DESK_WALL_SIDE: Readonly<{ light: Readonly<Record<string, string>>; dark: Readonly<Record<string, string>> }>;
 export interface DeskSkinPart { id: string; label: string; hint: string; fields: Record<string, readonly string[]> }
 export declare const DESK_SKIN_PARTS: readonly DeskSkinPart[];
 export declare const DESK_SKIN_PART_IDS: readonly string[];

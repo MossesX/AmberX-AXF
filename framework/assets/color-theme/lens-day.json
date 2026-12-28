@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "lens-day",
+  "name": "Lens Day",
+  "version": "1.0.0",
+  "description": "Lens skin, light side: Clear glass over a soft wallpaper.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "glass",
+    "soft",
+    "clear",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#eef2f8",
+      "surface": "#ffffff",
+      "surface2": "#f6f8fc",
+      "surface3": "#e3e9f3",
+      "text": "#121826",
+      "muted": "#566176",
+      "border": "#d5dcea",
+      "accent": "#4f4fc9",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(79,79,201,0.1)",
+      "danger": "#c4251c",
+      "success": "#17784a",
+      "warning": "#8b5a00",
+      "info": "#1e6bb0",
+      "focus": "#4f4fc9",
+      "shadow": "rgba(30,40,80,0.14)"
+    }
+  }
+}

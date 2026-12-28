@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "blocks",
+  "name": "Blocks",
+  "version": "1.0.0",
+  "description": "Flat and bold: big blocks of colour, no shadows. Flat, bold blocks of colour and heavy type, no shadows.",
+  "author": "AmberX AXF",
+  "tags": [
+    "flat",
+    "bold",
+    "blocks",
+    "skin",
+    "preset",
+    "professional",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "kiosk",
+    "colorTheme": "blocks-day",
+    "colorThemes": {
+      "light": "blocks-day",
+      "dark": "blocks-night"
+    },
+    "styleTheme": "blocks-flat",
+    "behaviorTheme": "snappy",
+    "assets": {
+      "button": "command-deck",
+      "container": "command-deck",
+      "dialog": "command-deck",
+      "popup": "command-deck",
+      "tab-group": "boxed",
+      "context-menu": "compact-classic",
+      "toolbar": "enterprise-command",
+      "typography": "standard",
+      "density": "roomy",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Flat, bold blocks of colour and heavy type, no shadows.",
+      "group": "professional"
+    },
+    "extras": {
+      "spacing": "regular"
+    },
+    "iconPack": "amberx-block",
+    "desktop": {
+      "titlebar": {
+        "height": "tall",
+        "fill": "accent",
+        "name": "start",
+        "weight": "strong",
+        "divider": "none",
+        "inactive": "flat",
+        "font": "display",
+        "case": "caps"
+      },
+      "buttons": {
+        "shape": "block",
+        "hover": "fill"
+      },
+      "frame": {
+        "edge": "none",
+        "corners": "square",
+        "shadow": "none",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "square",
+        "fill": "tone",
+        "depth": "flat",
+        "label": "caps"
+      },
+      "dock": {
+        "style": "edge",
+        "marks": "bar"
+      },
+      "menus": {
+        "bar": "surface2",
+        "corners": "square"
+      },
+      "dialogs": {
+        "corners": "square",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "auto",
+        "thumb": "text"
+      },
+      "statusbar": {
+        "fill": "bg",
+        "divider": "none",
+        "badges": "square"
+      },
+      "phone": {
+        "status": "accent",
+        "nav": "bg",
+        "tabs": "bg"
+      },
+      "wallpaper": {
+        "light": "blocks",
+        "dark": "blocks"
+      },
+      "controls": {
+        "edge": "asset",
+        "labels": "caps"
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "pitch-white",
+  "name": "Pitch White",
+  "version": "1.0.0",
+  "description": "Pitch skin, light side: Deep black for OLED phones.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "black",
+    "oled",
+    "minimal",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#ffffff",
+      "surface": "#ffffff",
+      "surface2": "#f7f7f7",
+      "surface3": "#ededed",
+      "text": "#000000",
+      "muted": "#5c5c5c",
+      "border": "#e0e0e0",
+      "accent": "#00749a",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(0,116,154,0.1)",
+      "danger": "#c62828",
+      "success": "#1b7a3d",
+      "warning": "#8a5800",
+      "info": "#1e5fb4",
+      "focus": "#00749a",
+      "shadow": "rgba(0,0,0,0.08)"
+    }
+  }
+}

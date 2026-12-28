@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "diner",
+  "name": "Diner",
+  "version": "1.0.0",
+  "description": "A diner menu: checkerboard and a neon sign. A roadside diner: cherry red, a checkerboard floor and a neon sign.",
+  "author": "AmberX AXF",
+  "tags": [
+    "diner",
+    "neon",
+    "funny",
+    "skin",
+    "preset",
+    "fun",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "kiosk",
+    "colorTheme": "diner-day",
+    "colorThemes": {
+      "light": "diner-day",
+      "dark": "diner-night"
+    },
+    "styleTheme": "diner-neon",
+    "behaviorTheme": "playful",
+    "assets": {
+      "button": "pill-gradient",
+      "container": "gradient-pop",
+      "dialog": "gradient-pop",
+      "popup": "gradient-pop",
+      "tab-group": "pills",
+      "context-menu": "roomy-touch",
+      "toolbar": "quick-create",
+      "typography": "standard",
+      "density": "roomy",
+      "sizing": "touch"
+    },
+    "preview": {
+      "caption": "A roadside diner: cherry red, a checkerboard floor and a neon sign.",
+      "group": "fun"
+    },
+    "extras": {
+      "spacing": "regular"
+    },
+    "iconPack": "amberx-heavy",
+    "desktop": {
+      "titlebar": {
+        "height": "tall",
+        "fill": "bg",
+        "name": "center",
+        "weight": "body",
+        "divider": "accent",
+        "inactive": "same",
+        "font": "display",
+        "case": "asis"
+      },
+      "buttons": {
+        "shape": "round",
+        "hover": "lift"
+      },
+      "frame": {
+        "edge": "neon",
+        "corners": "round",
+        "shadow": "deep",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "rounded",
+        "fill": "neon",
+        "depth": "flat",
+        "label": "plate"
+      },
+      "dock": {
+        "style": "pill",
+        "marks": "glow"
+      },
+      "menus": {
+        "bar": "surface",
+        "corners": "round"
+      },
+      "dialogs": {
+        "corners": "xl",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "thin",
+        "thumb": "accent"
+      },
+      "statusbar": {
+        "fill": "surface",
+        "divider": "accent",
+        "badges": "pill"
+      },
+      "phone": {
+        "status": "bg",
+        "nav": "bg",
+        "tabs": "surface"
+      },
+      "wallpaper": {
+        "light": "checker",
+        "dark": "checker"
+      },
+      "controls": {
+        "edge": "glow",
+        "labels": "asset"
+      }
+    }
+  }
+}

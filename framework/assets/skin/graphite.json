@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "graphite",
+  "name": "Graphite",
+  "version": "1.0.0",
+  "description": "Quiet graphite: thin lines, soft greys, lots of room. Quiet graphite greys, hairlines and room to breathe.",
+  "author": "AmberX AXF",
+  "tags": [
+    "quiet",
+    "grey",
+    "calm",
+    "skin",
+    "preset",
+    "professional",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "studio-dock",
+    "colorTheme": "graphite-day",
+    "colorThemes": {
+      "light": "graphite-day",
+      "dark": "graphite-night"
+    },
+    "styleTheme": "graphite-quiet",
+    "behaviorTheme": "calm",
+    "assets": {
+      "button": "minimal-line",
+      "container": "minimal-line",
+      "dialog": "minimal-line",
+      "popup": "minimal-line",
+      "tab-group": "underline",
+      "context-menu": "reader-minimal",
+      "toolbar": "standard-icons",
+      "typography": "standard",
+      "density": "standard",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Quiet graphite greys, hairlines and room to breathe.",
+      "group": "professional"
+    },
+    "extras": {
+      "spacing": "regular"
+    },
+    "iconPack": "amberx-hairline",
+    "desktop": {
+      "titlebar": {
+        "height": "standard",
+        "fill": "surface",
+        "name": "start",
+        "weight": "medium",
+        "divider": "line",
+        "inactive": "flat",
+        "font": "ui",
+        "case": "asis"
+      },
+      "buttons": {
+        "shape": "glyph",
+        "hover": "tint"
+      },
+      "frame": {
+        "edge": "hairline",
+        "corners": "soft",
+        "shadow": "soft",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "rounded",
+        "fill": "mono",
+        "depth": "flat",
+        "label": "plain"
+      },
+      "dock": {
+        "style": "floating",
+        "marks": "dot"
+      },
+      "menus": {
+        "bar": "surface",
+        "corners": "soft"
+      },
+      "dialogs": {
+        "corners": "soft",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "thin",
+        "thumb": "muted"
+      },
+      "statusbar": {
+        "fill": "surface",
+        "divider": "line",
+        "badges": "square"
+      },
+      "phone": {
+        "status": "surface",
+        "nav": "surface",
+        "tabs": "surface"
+      },
+      "wallpaper": {
+        "light": "studio",
+        "dark": "studio"
+      },
+      "controls": {
+        "edge": "asset",
+        "labels": "asset"
+      }
+    }
+  }
+}

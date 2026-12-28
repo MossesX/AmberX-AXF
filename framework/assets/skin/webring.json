@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "webring",
+  "name": "Web Ring",
+  "version": "1.0.0",
+  "description": "A loud nineties home page: tiled background, chunky bevels. A loud nineties home page: tiled wallpaper, gradient bars, chunky bevels.",
+  "author": "AmberX AXF",
+  "tags": [
+    "nineties",
+    "retro",
+    "funny",
+    "skin",
+    "preset",
+    "fun",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "portal-top",
+    "colorTheme": "webring-day",
+    "colorThemes": {
+      "light": "webring-day",
+      "dark": "webring-night"
+    },
+    "styleTheme": "webring-bevel",
+    "behaviorTheme": "brisk",
+    "assets": {
+      "button": "neon-edge",
+      "container": "gizmo-console",
+      "dialog": "centered-modal",
+      "popup": "stack-outline",
+      "tab-group": "boxed",
+      "context-menu": "compact-classic",
+      "toolbar": "portal-header",
+      "typography": "classic",
+      "density": "classic",
+      "sizing": "classic"
+    },
+    "preview": {
+      "caption": "A loud nineties home page: tiled wallpaper, gradient bars, chunky bevels.",
+      "group": "fun"
+    },
+    "extras": {
+      "spacing": "compact"
+    },
+    "iconPack": "amberx-block",
+    "desktop": {
+      "titlebar": {
+        "height": "standard",
+        "fill": "gradient",
+        "name": "start",
+        "weight": "strong",
+        "divider": "none",
+        "inactive": "dim",
+        "font": "display",
+        "case": "asis"
+      },
+      "buttons": {
+        "shape": "bevel",
+        "hover": "fill"
+      },
+      "frame": {
+        "edge": "chunky",
+        "corners": "square",
+        "shadow": "none",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "square",
+        "fill": "bevel",
+        "depth": "flat",
+        "label": "shadow"
+      },
+      "dock": {
+        "style": "shelf",
+        "marks": "glow"
+      },
+      "menus": {
+        "bar": "surface2",
+        "corners": "square"
+      },
+      "dialogs": {
+        "corners": "square",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "auto",
+        "thumb": "accent"
+      },
+      "statusbar": {
+        "fill": "surface2",
+        "divider": "line",
+        "badges": "stamp"
+      },
+      "phone": {
+        "status": "accent",
+        "nav": "surface2",
+        "tabs": "accent"
+      },
+      "wallpaper": {
+        "light": "tiles",
+        "dark": "tiles"
+      },
+      "controls": {
+        "edge": "bevel",
+        "labels": "caps"
+      }
+    }
+  }
+}

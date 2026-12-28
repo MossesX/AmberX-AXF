@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "station-crisp",
+  "name": "Station Crisp",
+  "version": "1.0.0",
+  "description": "Station skin's style: A classic workstation, crisp edges, made modern.",
+  "author": "AmberX AXF",
+  "tags": [
+    "classic",
+    "crisp",
+    "workstation",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontDisplay": "'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 13,
+    "radius": {
+      "sm": 2,
+      "md": 3,
+      "lg": 4
+    },
+    "space": 7,
+    "borderWidth": 1,
+    "shadow": {
+      "sm": "1px 1px 0 var(--fx-shadow)",
+      "md": "2px 2px 0 var(--fx-shadow)",
+      "lg": "0 10px 26px var(--fx-shadow)"
+    },
+    "density": "compact",
+    "motion": 80,
+    "blur": 0,
+    "headingWeight": 700,
+    "tracking": 0,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.95,
+    "wrapGroups": false
+  }
+}

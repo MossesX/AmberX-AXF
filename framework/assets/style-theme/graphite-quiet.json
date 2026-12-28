@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "graphite-quiet",
+  "name": "Graphite Quiet",
+  "version": "1.0.0",
+  "description": "Graphite skin's style: Quiet graphite: thin lines, soft greys, lots of room.",
+  "author": "AmberX AXF",
+  "tags": [
+    "quiet",
+    "grey",
+    "calm",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontDisplay": "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 14,
+    "radius": {
+      "sm": 4,
+      "md": 6,
+      "lg": 10
+    },
+    "space": 9,
+    "borderWidth": 1,
+    "shadow": {
+      "sm": "0 1px 2px var(--fx-shadow)",
+      "md": "0 6px 20px var(--fx-shadow)",
+      "lg": "0 18px 48px var(--fx-shadow)"
+    },
+    "density": "comfortable",
+    "motion": 140,
+    "blur": 0,
+    "headingWeight": 600,
+    "tracking": -0.011,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.95,
+    "wrapGroups": false
+  }
+}

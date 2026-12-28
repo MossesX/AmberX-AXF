@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "crayon-day",
+  "name": "Crayon Day",
+  "version": "1.0.0",
+  "description": "Crayon Box skin, light side: Crayon on construction paper.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "crayon",
+    "paper",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#e8d3a9",
+      "surface": "#fdf8ec",
+      "surface2": "#f6ecd4",
+      "surface3": "#ecdcb8",
+      "text": "#2b1d0e",
+      "muted": "#55422c",
+      "border": "#8a6c45",
+      "accent": "#1f57b5",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(31,87,181,0.1)",
+      "danger": "#9e1f17",
+      "success": "#1f5e25",
+      "warning": "#6e3c00",
+      "info": "#5a2fa3",
+      "focus": "#1f57b5",
+      "shadow": "rgba(60,40,10,0.25)"
+    }
+  }
+}

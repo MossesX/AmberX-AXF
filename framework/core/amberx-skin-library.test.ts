@@ -27,6 +27,7 @@ import { createSkinPreview } from './amberx-skins';
 import {
   SKIN_COPY_FRAME, SKIN_COPY_PARTS, SKIN_LIBRARY_COMMANDS, SKIN_LIBRARY_DOC, SKIN_LIBRARY_FRAME, SKIN_MANAGER_APP, SKIN_OWNER_COMMANDS,
   copyAssets, copyPartProblem, copyPartValue, createSharedSkins, createSkinLibrary, skinCopyOf, type SkinCopy, type SkinLibraryView,
+  SKIN_FUN,
 } from './amberx-skin-library';
 import { shellCommandWho } from './amberx-access';
 
@@ -151,8 +152,8 @@ check('a user may run every one of them but the owner\'s two, which a user\'s sh
   && SKIN_OWNER_COMMANDS.every((id) => shellCommandWho(`amberx.${id}`) === 'owner' && !cmds(ann).has(`amberx.${id}`) && cmds(brett).has(`amberx.${id}`)));
 
 const v0 = await libOf(ann);
-check('the list starts with every preset, in Professional and Fun, the starter in use', v0.$axf === SKIN_LIBRARY_FRAME && same(v0.cards.map((c) => c.id), [...PRESET_SKINS].sort((a, b) => Number(['rosewood', 'daybreak', 'coral', 'neon'].includes(a)) - Number(['rosewood', 'daybreak', 'coral', 'neon'].includes(b)) || PRESET_SKINS.indexOf(a) - PRESET_SKINS.indexOf(b)))
-  && v0.cards.filter((c) => c.group === 'fun').length === 4 && v0.inForce.id === STARTER_SKIN && v0.cards.every((c) => !c.inUse) && v0.sheet.startsWith('skins.css?k='));
+check('the list starts with every preset, in Professional and Fun, the starter in use', v0.$axf === SKIN_LIBRARY_FRAME && same(v0.cards.map((c) => c.id), [...PRESET_SKINS].sort((a, b) => Number(SKIN_FUN.includes(a)) - Number(SKIN_FUN.includes(b)) || PRESET_SKINS.indexOf(a) - PRESET_SKINS.indexOf(b)))
+  && v0.cards.filter((c) => c.group === 'fun').length === 9 && SKIN_FUN.length === 9 && ['funnies', 'crayon', 'webring', 'eightbit', 'diner'].every((id) => SKIN_FUN.includes(id)) && v0.inForce.id === STARTER_SKIN && v0.cards.every((c) => !c.inUse) && v0.sheet.startsWith('skins.css?k='));
 
 /* ------------------------------------------------------------------ try it on, with windows open */
 

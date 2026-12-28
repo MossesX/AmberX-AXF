@@ -69,9 +69,10 @@ export const APP_NOTIFICATIONS_DOC = NOTIFICATIONS_DOC;
  * (`framework/libs/skins/library.json`, the files in `framework/assets/skin/`), each with a light and a dark side. The
  * skin preview (amberx-skin-preview@1) tries the same ones on. A skin is added in the library and nowhere else. The
  * starter is not one of them: it is what the shell wears until axHub names a skin, and what an app wears while it has
- * no pick and none is named.
+ * no pick and none is named. A skin Brett turned down in UI Review is in the library's `declined` list and is offered
+ * nowhere (its file may stay, for the record).
  */
-export const PRESET_SKINS: readonly string[] = Object.freeze([...skinsLibrary.skins.presets]);
+export const PRESET_SKINS: readonly string[] = Object.freeze([...skinsLibrary.skins.presets].filter((id) => !(skinsLibrary.skins.declined as string[]).includes(id)));
 export const APP_SETTING_KEYS = Object.freeze({ skin: DEFAULT_SETTING_KEYS.skin, mode: DEFAULT_SETTING_KEYS.mode, level: 'level', levelBar: 'levelBar' } as const);
 /** What the Override axHub switch and its theme grid saved before the dropdown (read once, never written again). */
 const LEGACY_KEYS = Object.freeze({ override: 'appearance.override', theme: 'appearance.theme' } as const);
@@ -141,7 +142,8 @@ export interface SettingsAction {
   /** a press picks a file first; the command starts its upload (amberx-files@1) and a port sends the pieces */
   file?: true;
 }
-export interface SettingsOption extends SettingsAction { on: boolean }
+/** One choice of a setting; `group` puts it under a heading in a drop-down (the Skin list: Professional, Fun, the copies). */
+export interface SettingsOption extends SettingsAction { on: boolean; group?: string }
 
 export interface SettingsItem {
   key: string;

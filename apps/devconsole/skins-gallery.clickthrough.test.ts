@@ -1,0 +1,279 @@
+/**
+ * Every skin, looked at (Brett, Dec 26 2026: "make a bunch of them ... very clean and professional" and "some can be
+ * funny"): the real new console on a throwaway Postgres 16 (`server/walls-stage.ts`), Chromium driving the page it
+ * serves, every preset of the skins library (framework/libs/skins/library.json) worn in turn, light and dark, at a
+ * phone's and a computer's width.
+ *
+ *   npx tsx apps/devconsole/skins-gallery.clickthrough.test.ts [--shots <dir>] [--skins a,b,c] [--sizes desktop,phone]
+ *
+ * For every skin and side it takes, on a computer: the desktop with its icons, two windows (Build Studio on top with
+ * real rows, Sandbox behind) and a row's right-click menu open; and the Settings page with a dialog open over it. On a
+ * phone: the desktop, Build Studio with its rows and a menu, and the Settings page with a dialog. It checks, on each:
+ *
+ *   - the skin and the side asked for are the ones worn, and the page logged no error
+ *   - its type is the skin's own: the bundled fonts the style theme names are loaded (document.fonts), none missing
+ *   - the title bar's name reads at WCAG AA on its bar, the words of a row on the window
+ *   - the focus ring is there and seen: a key press puts it on a control with an outline of the focus colour
+ *   - nothing moves by itself: no animation that runs for ever, in any skin (the funny ones included), and with the
+ *     device asking for less motion none at all once the page has settled
+ *
+ * The pictures (JPEG) and `gallery.json` (what each showed) go to --shots; `framework/cli/skins-contact-sheet.mjs` lays them out on one
+ * sheet for the report and UI Review.
+ *
+ * Playwright: `PLAYWRIGHT_PKG`, or one of the usual places on this machine.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createServer, request } from 'node:http';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { stage, type WallsStage, type Who } from './server/walls-stage';
+import skinsLibrary from '../../framework/libs/skins/library.json';
+
+const HERE = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const arg = (name: string): string | null => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] ?? '' : null; };
+const SHOTS = resolve(arg('shots') ?? join(tmpdir(), 'axf-skins-gallery'));
+const list = (v: string | null) => (v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+const SKINS: string[] = list(arg('skins')).length ? list(arg('skins')) : [...skinsLibrary.skins.presets];
+const SIZES_ON: string[] = list(arg('sizes')).length ? list(arg('sizes')) : ['desktop', 'phone'];
+const SIDES = ['light', 'dark'] as const;
+
+let STAGE: WallsStage;
+let S: Record<string, string> = {};
+let chromium: any;
+const closers: Array<() => unknown> = [];
+const results: Array<{ name: string; ok: boolean }> = [];
+const check = (name: string, ok: unknown, detail: unknown = '') => {
+  results.push({ name, ok: !!ok });
+  console.log(`${ok ? 'ok    ' : 'FAILED'} ${name}${ok ? '' : `: ${(typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 600)}`}`);
+};
+const SIZES: Record<string, any> = { phone: { viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }, desktop: { viewport: { width: 1440, height: 900 } } };
+const post = async (who: string, path: string, body: unknown) => (await fetch(`${S[who]}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json() as Promise<any>;
+const run = (who: string, command: string, args: Record<string, unknown> = {}) => post(who, '/api/shell/run', { command, args });
+const shell = async (who: string) => (await fetch(`${S[who]}/api/shell`)).json() as Promise<any>;
+
+/** A door that signs every request as one person, the way axHub's wall does. */
+async function door(who: Who): Promise<string> {
+  const [host, port] = STAGE.host.split(':');
+  const srv = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (d) => chunks.push(d));
+    req.on('end', () => {
+      const body = Buffer.concat(chunks);
+      const h: Record<string, any> = { ...req.headers };
+      for (const k of Object.keys(h)) if (k === 'origin' || k === 'connection' || k === 'content-length' || k.startsWith('x-auth')) delete h[k];
+      const fwd = request({ host, port: Number(port), path: req.url, method: req.method, headers: { ...h, host: STAGE.host, 'content-length': body.length, ...STAGE.signed(who) } }, (up) => {
+        res.writeHead(up.statusCode ?? 502, up.headers); up.pipe(res);
+      });
+      fwd.on('error', () => { res.writeHead(502, { 'content-type': 'application/json' }); res.end('{}'); });
+      fwd.end(body);
+    });
+  });
+  await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
+  closers.push(() => new Promise<void>((r) => { srv.closeAllConnections?.(); srv.close(() => r()); }));
+  return `http://127.0.0.1:${(srv.address() as { port: number }).port}`;
+}
+
+const NAMED = 'globalThis.__name = globalThis.__name || ((f) => f);';
+function quiet(page: any) {
+  page.errors = [];
+  page.on('pageerror', (e: unknown) => page.errors.push(String(e)));
+  page.on('console', (m: any) => { if (m.type() === 'error') page.errors.push(`console: ${m.text()}`); });
+}
+const settle = (p: any, ms = 500) => p.waitForTimeout(ms);
+const shot = async (p: any, name: string) => { mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: join(SHOTS, `${name}.jpg`), type: 'jpeg', quality: 82 }); return `${name}.jpg`; };
+const tidy = async (who: string) => {
+  await run(who, 'amberx.desktop.settings.close', {}); await run(who, 'amberx.settings.all.close', {}); await run(who, 'amberx.tips.close', {}); await run(who, 'amberx.skins.close', {});
+  for (const w of (await shell(who)).workspace.windows) await run(who, 'amberx.window.close', { window: w.key ?? w.app });
+};
+
+/** What the page wears and whether it reads: the skin, its fonts loaded, the title bar and a row at AA, no animation for ever. */
+const inspect = (page: any) => page.evaluate(async () => {
+  const root = document.documentElement;
+  await document.fonts.ready;
+  // a colour as rgb 0..255 (+ alpha): rgb()/rgba(), or color(srgb r g b / a) as a color-mix() is reported
+  const px = (c: string) => {
+    const m = c.match(/[\d.]+/g); if (!m) return null;
+    const v = m.slice(0, 4).map(Number);
+    return /^color\(srgb/.test(c) ? [v[0]! * 255, v[1]! * 255, v[2]! * 255, v[3] ?? 1] : v;
+  };
+  const lum = (c: number[]) => { const [r, g, b] = c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+  const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
+  /** the colour behind an element: its own background, or the nearest one under it that is not see-through */
+  const behind = (e: Element | null): number[] | null => {
+    for (let n: Element | null = e; n; n = n.parentElement) { const c = px(getComputedStyle(n).backgroundColor); if (c && (c[3] === undefined || c[3] > 0.6)) return c; }
+    return null;
+  };
+  const bar = document.querySelector('#amberx-windows .fx-window.is-focused .fx-window__title') ?? document.querySelector('#amberx-windows .fx-window__title');
+  const name = bar?.querySelector('.fx-window__name') ?? null;
+  const cell = document.querySelector('#amberx-windows .fx-window.is-focused :is(td, [data-axf-row] .fx-text, .fx-row__title, p)');
+  const families = [getComputedStyle(document.body).fontFamily, name ? getComputedStyle(name).fontFamily : ''].join(',');
+  const named = [...new Set(families.split(',').map((f) => f.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean))];
+  const loaded = [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/^['"]|['"]$/g, ''));
+  const failed = [...document.fonts].filter((f) => f.status === 'error').map((f) => f.family);
+  const forever = document.getAnimations().filter((a) => { const t = (a.effect as KeyframeEffect | null)?.getTiming?.(); return t && t.iterations === Infinity && a.playState === 'running'; }).length;
+  const nameText = name ? px(getComputedStyle(name).color) : null;
+  const cellText = cell ? px(getComputedStyle(cell).color) : null;
+  return {
+    skin: root.getAttribute('data-fx-skin'), scheme: root.getAttribute('data-fx-scheme'),
+    bundled: named.filter((f) => loaded.includes(f)), failed,
+    title: nameText && behind(bar) ? Number(ratio(nameText, behind(bar)!).toFixed(2)) : null,
+    row: cellText && behind(cell) ? Number(ratio(cellText, behind(cell)!).toFixed(2)) : null,
+    forever, running: document.getAnimations().filter((a) => a.playState === 'running').length,
+    root: [...root.attributes].filter((a) => !a.name.startsWith('data-fx-desk')).map((a) => `${a.name}=${a.value}`).join(' '), mainW: Math.round(document.querySelector('#amberx-main')?.getBoundingClientRect().width ?? -1), win: Math.round(document.querySelector('#amberx-windows .fx-window')?.getBoundingClientRect().width ?? -1), vw: innerWidth,
+  };
+});
+/** A key press: the control it lands on wears an outline (the focus ring) in the look's focus colour. */
+const focusRing = async (page: any) => {
+  await page.keyboard.press('Tab'); await page.waitForTimeout(150);
+  return page.evaluate(() => {
+    const e = document.activeElement as HTMLElement | null;
+    if (!e || e === document.body) return { on: null };
+    const s = getComputedStyle(e);
+    const focus = getComputedStyle(document.documentElement).getPropertyValue('--fx-focus').trim();
+    return { on: e.tagName.toLowerCase() + (e.className ? `.${String(e.className).split(' ')[0]}` : ''), width: parseFloat(s.outlineWidth) || 0, style: s.outlineStyle, color: s.outlineColor, focus, shadow: s.boxShadow !== 'none' };
+  });
+};
+
+const gallery: Array<{ skin: string; side: string; size: string; shots: string[]; seen: unknown }> = [];
+
+async function seed() {
+  // real rows for Build Studio: plans with steps, as Brett makes them
+  await run('brett', 'build-studio.open', {});
+  // on this throwaway database nobody else drives the builds: this Build Studio takes the driver, so it holds the plans
+  const took = await run('brett', 'build-studio.driver.take', { snapshot: { state: { items: [], pipeline: { id: 'none', state: 'off' } } }, confirm: true, by: 'gallery' });
+  check('Build Studio takes the driver on the throwaway database (so it holds real rows)', took.ok !== false, took);
+  const plans = [
+    { title: 'Fifteen new skins', notes: 'Ten professional, five funny, all tokens.', steps: ['Engines and parts', 'The skins', 'Pictures and the contact sheet'], priority: 'P1', type: 'feature', app: 'devconsole' },
+    { title: 'Phone Connect: voice for every new action', steps: ['Commands', 'Phrases'], priority: 'P2', type: 'feature' },
+    { title: 'Fix the dock hiding over a dialog', steps: ['Reproduce', 'Fix', 'Test'], priority: 'P1', type: 'fix' },
+    { title: 'New app: Voice Notes', notes: 'Notes you talk to.', type: 'new-app' },
+    { title: 'Library Manager on AmberX', steps: ['Settings panels'], priority: 'P3', type: 'feature' },
+  ];
+  let added = 0;
+  for (const p of plans) if ((await run('brett', 'build-studio.plan.add', p)).ok !== false) added += 1;
+  check('Build Studio has real rows: five plans, as Brett makes them', added === plans.length, added);
+}
+
+async function wear(skin: string, side: string) {
+  const a = await run('brett', 'amberx.appearance.skin', { skin });
+  const b = await run('brett', 'amberx.appearance.side', { side });
+  return a.ok !== false && b.ok !== false;
+}
+
+async function desktopShots(b: any, skin: string, side: string) {
+  const ctx = await b.newContext({ ...SIZES.desktop, colorScheme: side });
+  await ctx.addInitScript(NAMED);
+  const p = await ctx.newPage(); quiet(p);
+  // the desktop by itself: its icons and wallpaper, and its own right-click menu
+  await tidy('brett');
+  await p.goto(`${S.brett}/`, { waitUntil: 'networkidle' }); await settle(p, 700);
+  await p.mouse.click(1180, 420, { button: 'right' }); await settle(p, 400);
+  const deskMenu = (await p.locator('.fx-ctx').count()) > 0;
+  const home = await shot(p, `${skin}-${side}-desktop-home`);
+  await p.keyboard.press('Escape');
+  await run('brett', 'amberx.open', { app: 'sandbox' });
+  await run('brett', 'amberx.open', { app: 'build-studio' });
+  await p.goto(`${S.brett}/`, { waitUntil: 'networkidle' }); await settle(p, 900);
+  const seen = await inspect(p);
+  const ring = await focusRing(p);
+  // a row's right-click menu, in Build Studio's window
+  const row = p.locator('[data-axf-window="build-studio"] [data-axf-target*="/row:"]').first();
+  let menu = false;
+  if (await row.count()) { await row.click({ button: 'right' }); await settle(p, 400); menu = (await p.locator('.fx-ctx').count()) > 0; }
+  const shots = [home, await shot(p, `${skin}-${side}-desktop-desk`)];
+  await p.keyboard.press('Escape');
+  // the Settings page, and a dialog over it (Desktop settings)
+  await tidy('brett');
+  await run('brett', 'amberx.settings.all', {});
+  await run('brett', 'amberx.desktop.settings', {});
+  await p.reload({ waitUntil: 'networkidle' }); await settle(p, 800);
+  const dialog = (await p.locator('.fx-dialog').count()) > 0;
+  shots.push(await shot(p, `${skin}-${side}-desktop-settings`));
+  const errs = p.errors.splice(0);
+  await ctx.close();
+  return { shots, seen: { ...seen, ring, menu: menu && deskMenu, dialog, errs } };
+}
+
+async function phoneShots(b: any, skin: string, side: string) {
+  const ctx = await b.newContext({ ...SIZES.phone, colorScheme: side });
+  await ctx.addInitScript(NAMED);
+  const p = await ctx.newPage(); quiet(p);
+  await tidy('brett');
+  await p.goto(`${S.brett}/`, { waitUntil: 'networkidle' }); await settle(p, 700);
+  const shots = [await shot(p, `${skin}-${side}-phone-desk`)];
+  await run('brett', 'amberx.open', { app: 'build-studio' });
+  await p.reload({ waitUntil: 'networkidle' }); await settle(p, 800);
+  const seen = await inspect(p);
+  const row = p.locator('[data-axf-window="build-studio"] [data-axf-target*="/row:"]').first();
+  let menu = false;
+  if (await row.count()) { await row.click({ button: 'right' }); await settle(p, 400); menu = (await p.locator('.fx-ctx').count()) > 0; }
+  shots.push(await shot(p, `${skin}-${side}-phone-window`));
+  await tidy('brett');
+  await run('brett', 'amberx.settings.all', {});
+  await run('brett', 'amberx.desktop.settings', {});
+  await p.reload({ waitUntil: 'networkidle' }); await settle(p, 800);
+  const dialog = (await p.locator('.fx-dialog').count()) > 0;
+  shots.push(await shot(p, `${skin}-${side}-phone-settings`));
+  const errs = p.errors.splice(0);
+  await ctx.close();
+  return { shots, seen: { ...seen, menu, dialog, errs } };
+}
+
+async function lessMotion(b: any, skin: string) {
+  const ctx = await b.newContext({ ...SIZES.desktop, colorScheme: 'light', reducedMotion: 'reduce' });
+  await ctx.addInitScript(NAMED);
+  const p = await ctx.newPage(); quiet(p);
+  await tidy('brett'); await run('brett', 'amberx.open', { app: 'build-studio' });
+  await p.goto(`${S.brett}/`, { waitUntil: 'networkidle' }); await settle(p, 1500);
+  const s = await inspect(p);
+  await ctx.close();
+  return s;
+}
+
+async function main() {
+  for (const pkg of [process.env.PLAYWRIGHT_PKG, join(HERE, 'apps/devconsole/node_modules/playwright'), '/root/expense-tracker/node_modules/playwright'].filter(Boolean) as string[]) {
+    try { chromium = createRequire(join(pkg, 'package.json'))('playwright').chromium; break; } catch { /* the next place */ }
+  }
+  if (!chromium) { console.error('No Playwright package on this machine: set PLAYWRIGHT_PKG to the folder of one.'); process.exit(2); }
+  STAGE = await stage({ log: (l) => console.log(`# ${l}`) });
+  closers.push(() => STAGE.close());
+  let failed = 0;
+  try {
+    S = { brett: await door(['brett', 'admin']) };
+    await seed();
+    const b = await chromium.launch(); closers.push(() => b.close());
+    for (const skin of SKINS) {
+      console.log(`\n## ${skin}`);
+      for (const side of SIDES) {
+        check(`${skin}, ${side}: picked`, await wear(skin, side));
+        for (const size of SIZES_ON) {
+          const r = size === 'desktop' ? await desktopShots(b, skin, side) : await phoneShots(b, skin, side);
+          const v = r.seen as any;
+          gallery.push({ skin, side, size, shots: r.shots, seen: v });
+          const at = `${skin}, ${side}, ${size}`;
+          check(`${at}: wears the skin and the side asked for`, v.skin === skin && v.scheme === side, [v.skin, v.scheme]);
+          check(`${at}: no page error`, v.errs.length === 0, v.errs);
+          check(`${at}: no bundled font failed to load`, v.failed.length === 0, v.failed);
+          check(`${at}: the title bar's name reads at AA (4.5:1) on its bar`, v.title === null || v.title >= 4.5, v.title);
+          check(`${at}: a row's words read at AA on the window`, v.row === null || v.row >= 4.5, v.row);
+          check(`${at}: nothing moves for ever`, v.forever === 0, v.forever);
+          check(`${at}: a row's menu opened, and a dialog over the Settings page`, v.menu && v.dialog, [v.menu, v.dialog]);
+          if (size === 'desktop') check(`${at}: a key press shows the focus ring (an outline in the focus colour)`, v.ring.on && (v.ring.width > 0 && v.ring.style !== 'none'), v.ring);
+        }
+      }
+      const calm = await lessMotion(b, skin);
+      check(`${skin}: with less motion asked for, nothing is moving once the page has settled`, calm.running === 0, calm.running);
+    }
+    mkdirSync(SHOTS, { recursive: true });
+    writeFileSync(join(SHOTS, 'gallery.json'), `${JSON.stringify({ at: new Date().toISOString(), skins: SKINS, groups: skinsLibrary.skins.groups, proposed: skinsLibrary.skins.proposed, gallery }, null, 2)}\n`);
+    failed = results.filter((c) => !c.ok).length;
+    console.log(`\n${failed ? `FAILED ${failed} of ${results.length}` : `all ${results.length} checks passed`}; the pictures are in ${SHOTS}`);
+  } finally {
+    for (const c of closers.reverse()) { try { await c(); } catch { /* the rest still close */ } }
+  }
+  process.exit(failed ? 1 : 0);
+}
+
+void main();

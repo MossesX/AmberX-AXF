@@ -252,7 +252,7 @@ test('everything that can be pressed, on every screen, is a command of the shell
 });
 
 test('under every preset skin, light and dark, the app wears it and every screen is what it was before', async () => {
-  assert.equal(PRESET_SKINS.length, 10);
+  assert.equal(PRESET_SKINS.length, 25);
   for (const skin of PRESET_SKINS) {
     await live.press({ command: 'amberx.settings.skin', args: { app: APP, skin } });
     for (const side of SIDES) {

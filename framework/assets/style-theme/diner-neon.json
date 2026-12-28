@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "diner-neon",
+  "name": "Diner Neon",
+  "version": "1.0.0",
+  "description": "Diner skin's style: A diner menu: checkerboard and a neon sign.",
+  "author": "AmberX AXF",
+  "tags": [
+    "diner",
+    "neon",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Fredoka', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontDisplay": "'Pacifico', 'Comic Neue', 'Patrick Hand', system-ui, sans-serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 15,
+    "radius": {
+      "sm": 10,
+      "md": 16,
+      "lg": 22
+    },
+    "space": 9,
+    "borderWidth": 2,
+    "shadow": {
+      "sm": "0 2px 4px var(--fx-shadow)",
+      "md": "0 10px 26px var(--fx-shadow)",
+      "lg": "0 22px 56px var(--fx-shadow)"
+    },
+    "density": "comfortable",
+    "motion": 140,
+    "blur": 0,
+    "headingWeight": 400,
+    "tracking": 0,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.95,
+    "wrapGroups": false
+  }
+}

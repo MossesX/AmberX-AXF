@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "steel-dense",
+  "name": "Steel Dense",
+  "version": "1.0.0",
+  "description": "Steel skin's style: Dark steel, dense, for long days of work.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "dense",
+    "steel",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontDisplay": "'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 13,
+    "radius": {
+      "sm": 2,
+      "md": 3,
+      "lg": 4
+    },
+    "space": 6,
+    "borderWidth": 1,
+    "shadow": {
+      "sm": "0 1px 1px var(--fx-shadow)",
+      "md": "0 3px 10px var(--fx-shadow)",
+      "lg": "0 10px 28px var(--fx-shadow)"
+    },
+    "density": "compact",
+    "motion": 80,
+    "blur": 0,
+    "headingWeight": 600,
+    "tracking": 0,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.95,
+    "wrapGroups": false
+  }
+}

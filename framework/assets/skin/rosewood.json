@@ -48,7 +48,9 @@
         "name": "start",
         "weight": "medium",
         "divider": "line",
-        "inactive": "dim"
+        "inactive": "dim",
+        "font": "ui",
+        "case": "asis"
       },
       "buttons": {
         "shape": "lights",
@@ -95,7 +97,8 @@
       "wallpaper": {
         "light": "aurora",
         "dark": "glass"
-      }
+      },
+      "controls": "framework"
     }
   }
 }

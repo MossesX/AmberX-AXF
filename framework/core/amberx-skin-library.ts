@@ -36,6 +36,7 @@
  *
  * Pure: no DOM, no React, no file system. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
+import skinsLibrary from '../libs/skins/library.json';
 import { DESKTOP_ADDRESS } from './amberx-desktop';
 import { LOOK_DOC, lookCss, previewLook, shellLook, skinCardScope, skinShips, type LookAsset, type LookAssets, type LookMode, type LookScheme } from './amberx-look';
 import { PRESET_SKINS } from './amberx-settings';
@@ -83,8 +84,8 @@ export const SKIN_GROUPS = Object.freeze([
   { id: 'copies', label: 'Your copies', hint: 'Skins you copied and changed' },
 ] as const);
 export type SkinGroup = (typeof SKIN_GROUPS)[number]['id'];
-/** Which group each preset is in; a preset not named here is Professional. */
-export const SKIN_FUN: readonly string[] = Object.freeze(['rosewood', 'daybreak', 'coral', 'neon']);
+/** Which group each preset is in: the skins library's Fun group (framework/libs/skins/library.json); any other preset is Professional. */
+export const SKIN_FUN: readonly string[] = Object.freeze([...skinsLibrary.skins.groups.fun]);
 
 /* ================================================================== a copy: a recipe of changes */
 
@@ -391,7 +392,7 @@ export interface SkinLibrary {
   /** the skin an account starts with until it picks one (a user's shell only; null in the owner's) */
   starter(): Promise<string | null>;
   /** the skins the Skin list in Appearance offers: every one not hidden, presets first then copies */
-  listed(): Array<{ id: string; name: string; caption: string }>;
+  listed(): Array<{ id: string; name: string; caption: string; group: string }>;
   /** the ids of the skins this person hid */
   hidden(): ReadonlySet<string>;
   view(): Promise<SkinLibraryView>;
@@ -821,7 +822,8 @@ export function createSkinLibrary(o: {
     shell.on('window.closed', (d) => { if ((d as { app?: unknown } | null)?.app === SKIN_MANAGER_APP) { trying = null; ui.ask = null; } }),
   ];
 
-  const listed = () => { const hid = new Set(mine.hidden); return all().filter((s) => !hid.has(s.id)).map((s) => ({ id: s.id, name: s.name, caption: s.caption })); };
+  // (each with the words of its group, so the Skin list in Appearance shows them under Professional, Fun and the copies)
+  const listed = () => { const hid = new Set(mine.hidden); return all().filter((s) => !hid.has(s.id)).map((s) => ({ id: s.id, name: s.name, caption: s.caption, group: SKIN_GROUPS.find((g) => g.id === s.group)?.label ?? '' })); };
   const cardCss = () => {
     const out: string[] = [];
     for (const s of all()) for (const side of ['light', 'dark'] as LookScheme[]) {

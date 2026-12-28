@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "webring-day",
+  "name": "Web Ring Day",
+  "version": "1.0.0",
+  "description": "Web Ring skin, light side: A loud nineties home page: tiled background, chunky bevels.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "nineties",
+    "retro",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#fdf3c4",
+      "surface": "#ffffff",
+      "surface2": "#fffbea",
+      "surface3": "#e9e2c0",
+      "text": "#1a1033",
+      "muted": "#463a66",
+      "border": "#1a1033",
+      "accent": "#6a00c7",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(106,0,199,0.1)",
+      "danger": "#b8001b",
+      "success": "#006b28",
+      "warning": "#7a4200",
+      "info": "#0048b8",
+      "focus": "#c8006e",
+      "shadow": "rgba(26,16,51,0.5)"
+    }
+  }
+}

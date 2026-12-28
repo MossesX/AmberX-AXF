@@ -34,6 +34,7 @@
  *
  * Pure: no DOM, no React, no file system. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
+import skinsLibraryJson from '../libs/skins/library.json';
 import { DESKTOP_ADDRESS } from './amberx-desktop';
 import { LOOK_DOC, shellLook, skinShips, type LookAssets, type LookMode } from './amberx-look';
 import { PRESET_SKINS } from './amberx-settings';
@@ -362,7 +363,7 @@ export interface SkinPreviewView {
 export interface SkinPreview {
   readonly frame: typeof SKIN_PREVIEW_FRAME;
   /** the preset skins this host ships whole, in the order they are offered */
-  skins(): Array<{ id: string; name: string; caption: string }>;
+  skins(): Array<{ id: string; name: string; caption: string; group?: string }>;
   /** the skin being tried on and its side, or null while the preview is closed */
   trying(): { skin: string; mode: LookMode } | null;
   /** the dock button, the skin in force and, while it is open, the preview */
@@ -841,7 +842,7 @@ export function createSkinPreview(o: {
   return Object.freeze({
     frame: SKIN_PREVIEW_FRAME,
     // the Skin list in Appearance: every skin the person has and did not hide, the same list the Skin Manager shows
-    skins: () => (o.library ? o.library.listed() : skins.map((s) => ({ id: s.id, name: s.name, caption: s.caption }))),
+    skins: () => (o.library ? o.library.listed() : skins.map((s) => ({ id: s.id, name: s.name, caption: s.caption, group: (skinsLibraryJson.skins.groups.fun as string[]).includes(s.id) ? 'Fun' : 'Professional' }))),
     trying: () => (open && shown ? { skin: shown, mode: scheme } : null),
     view,
     picks,

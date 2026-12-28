@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "webring-bevel",
+  "name": "Web Ring Bevel",
+  "version": "1.0.0",
+  "description": "Web Ring skin's style: A loud nineties home page: tiled background, chunky bevels.",
+  "author": "AmberX AXF",
+  "tags": [
+    "nineties",
+    "retro",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Arimo', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontDisplay": "'Bungee', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontMono": "'VT323', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 14,
+    "radius": {
+      "sm": 0,
+      "md": 2,
+      "lg": 3
+    },
+    "space": 8,
+    "borderWidth": 2,
+    "shadow": {
+      "sm": "2px 2px 0 var(--fx-shadow)",
+      "md": "3px 3px 0 var(--fx-shadow)",
+      "lg": "5px 5px 0 var(--fx-shadow)"
+    },
+    "density": "comfortable",
+    "motion": 80,
+    "blur": 0,
+    "headingWeight": 400,
+    "tracking": 0,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.95,
+    "wrapGroups": false
+  }
+}

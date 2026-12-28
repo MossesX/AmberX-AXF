@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "steel-night",
+  "name": "Steel Night",
+  "version": "1.0.0",
+  "description": "Steel skin, dark side: Dark steel, dense, for long days of work.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "dark",
+    "dense",
+    "steel",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#14181d",
+      "surface": "#1a1f26",
+      "surface2": "#1f252d",
+      "surface3": "#283039",
+      "text": "#d9dee5",
+      "muted": "#8e98a5",
+      "border": "#2f3843",
+      "accent": "#4fa3d1",
+      "accentText": "#0b1218",
+      "accentSoft": "rgba(79,163,209,0.16)",
+      "danger": "#f07067",
+      "success": "#58c08a",
+      "warning": "#d9a441",
+      "info": "#6cb6e6",
+      "focus": "#4fa3d1",
+      "shadow": "rgba(0,0,0,0.55)"
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "graphite-day",
+  "name": "Graphite Day",
+  "version": "1.0.0",
+  "description": "Graphite skin, light side: Quiet graphite: thin lines, soft greys, lots of room.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "quiet",
+    "grey",
+    "calm",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#f4f4f3",
+      "surface": "#ffffff",
+      "surface2": "#f9f9f8",
+      "surface3": "#ebebe9",
+      "text": "#1c1c1e",
+      "muted": "#5d5e63",
+      "border": "#dedede",
+      "accent": "#3d4a5c",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(61,74,92,0.1)",
+      "danger": "#b42318",
+      "success": "#1e7a46",
+      "warning": "#8a5a00",
+      "info": "#2b5f8a",
+      "focus": "#3d4a5c",
+      "shadow": "rgba(20,20,22,0.08)"
+    }
+  }
+}

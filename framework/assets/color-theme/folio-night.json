@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "folio-night",
+  "name": "Folio Night",
+  "version": "1.0.0",
+  "description": "Folio skin, dark side: Paper white with editorial type.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "paper",
+    "editorial",
+    "serif",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#171513",
+      "surface": "#1f1c19",
+      "surface2": "#24211d",
+      "surface3": "#2e2a25",
+      "text": "#efe9df",
+      "muted": "#b0a798",
+      "border": "#3a352e",
+      "accent": "#f08a7d",
+      "accentText": "#1a1310",
+      "accentSoft": "rgba(240,138,125,0.16)",
+      "danger": "#ff9a8f",
+      "success": "#8fcf9b",
+      "warning": "#e6be6a",
+      "info": "#9cc3ea",
+      "focus": "#f08a7d",
+      "shadow": "rgba(0,0,0,0.45)"
+    }
+  }
+}

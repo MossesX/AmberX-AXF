@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "ticker-day",
+  "name": "Ticker Day",
+  "version": "1.0.0",
+  "description": "Ticker skin, light side: A trading floor: dark and exact, numbers first.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "dark",
+    "data",
+    "exact",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#f2f4f6",
+      "surface": "#ffffff",
+      "surface2": "#f7f8fa",
+      "surface3": "#e5e9ee",
+      "text": "#0c1117",
+      "muted": "#4f5a67",
+      "border": "#d3d9e0",
+      "accent": "#9a5600",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(154,86,0,0.1)",
+      "danger": "#c0262d",
+      "success": "#0d7a43",
+      "warning": "#7f5d00",
+      "info": "#0b62a8",
+      "focus": "#9a5600",
+      "shadow": "rgba(10,15,22,0.12)"
+    }
+  }
+}

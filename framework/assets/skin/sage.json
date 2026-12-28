@@ -48,7 +48,9 @@
         "name": "start",
         "weight": "strong",
         "divider": "line",
-        "inactive": "flat"
+        "inactive": "flat",
+        "font": "ui",
+        "case": "asis"
       },
       "buttons": {
         "shape": "square",
@@ -95,7 +97,8 @@
       "wallpaper": {
         "light": "grid",
         "dark": "grid"
-      }
+      },
+      "controls": "framework"
     }
   }
 }

@@ -21,7 +21,8 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lookCss, shellLook, skinShips, type LookAssets } from '../core/amberx-look';
-import { DESK_SKIN_ATTRS, DESK_SKIN_PARTS, DESK_SKIN_VARS, deskSkinDistance, deskSkinProblems } from '../core/engines/desk-skin.mjs';
+import { DESK_SKIN_ATTRS, DESK_SKIN_PARTS, DESK_SKIN_VARS, DESK_WALLS, DESK_WALL_SIDE, DESK_WALL_STYLES, deskSkinDistance, deskSkinProblems } from '../core/engines/desk-skin.mjs';
+import { SKIN_FONTS, fontFaceCss, fontsOf } from '../core/amberx-look';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FW = join(ROOT, 'framework');
@@ -49,7 +50,7 @@ check('the skins live in one place, the asset files (no second copy)', lib.skins
 check('every part the library lists is a part the engine sets, in the same order', JSON.stringify((lib.parts ?? []).map((p: { id: string }) => p.id)) === JSON.stringify(DESK_SKIN_PARTS.map((p) => p.id)));
 for (const [k, f] of Object.entries(lib.engines ?? {})) check(`the library's ${k} is where it says (${f})`, existsSync(join(ROOT, String(f))));
 const settingsSrc = readFileSync(join(FW, 'core', 'amberx-settings.ts'), 'utf8');
-check('the apps\' preset list is the library\'s (framework/core/amberx-settings.ts reads it, lists none of its own)', /from '\.\.\/libs\/skins\/library\.json'/.test(settingsSrc) && /PRESET_SKINS[^=]*=\s*Object\.freeze\(\[\.\.\.skinsLibrary\.skins\.presets\]\)/.test(settingsSrc));
+check('the apps\' preset list is the library\'s (framework/core/amberx-settings.ts reads it, lists none of its own)', /from '\.\.\/libs\/skins\/library\.json'/.test(settingsSrc) && /PRESET_SKINS[^=]*=\s*Object\.freeze\(\[\.\.\.skinsLibrary\.skins\.presets\]\.filter\(\(id\) => !\(skinsLibrary\.skins\.declined as string\[\]\)\.includes\(id\)\)\)/.test(settingsSrc));
 check('the starter ships whole', skinShips(assets, lib.skins?.starter));
 
 /* ---------------- every preset ---------------- */
@@ -110,6 +111,37 @@ check('every preset differs from the framework\'s own', shipped.every((s) => des
   check('a skin that sets no parts wears the framework\'s own, all of them', deskSkinDistance(null, { data: {} } as never) === 0);
 }
 
+/* ---------------- wallpapers, groups, the fonts that ship ---------------- */
+check('every wallpaper on the list is drawn, from tokens only', DESK_WALL_STYLES.every((w) => typeof (DESK_WALLS as Record<string, string>)[w] === 'string' && !/#[0-9a-f]{3,6}\b|\b\d+(?:\.\d+)?(?:px|rem|em)\b|rgba?\(/i.test((DESK_WALLS as Record<string, string>)[w]!)), DESK_WALL_STYLES.filter((w) => !(DESK_WALLS as Record<string, string>)[w]).join(', '));
+const groups = lib.skins?.groups ?? {};
+const grouped = [...(groups.professional ?? []), ...(groups.fun ?? [])];
+check('every preset is in one group, Professional or Fun, and no group names a skin that is not a preset', presets.every((id) => grouped.filter((g: string) => g === id).length === 1) && grouped.every((id: string) => presets.includes(id)), presets.filter((id) => !grouped.includes(id)).join(', '));
+const declined: string[] = lib.skins?.declined ?? [];
+check('a skin Brett turned down is offered nowhere (not a preset of the apps)', declined.every((id) => !presets.includes(id) || /\.filter\(\(id\) => !\(skinsLibrary\.skins\.declined/.test(settingsSrc)));
+check('the starter is not one of the presets (it stays the default until Brett picks)', !presets.includes(lib.skins?.starter));
+const fontsDir = join(libDir, 'fonts');
+const fontProblems: string[] = [];
+for (const f of SKIN_FONTS) {
+  if (!existsSync(join(fontsDir, f.licenceFile))) fontProblems.push(`${f.family}: no licence beside it (${f.licenceFile})`);
+  else if (!/SIL OPEN FONT LICENSE|Apache License/i.test(readFileSync(join(fontsDir, f.licenceFile), 'utf8'))) fontProblems.push(`${f.family}: its licence is not one that lets it ship (OFL or Apache)`);
+  for (const face of f.faces) if (!existsSync(join(fontsDir, face.file))) fontProblems.push(`${f.family}: ${face.file} is missing`);
+}
+check(`every bundled font ships with its file and its licence beside it (${SKIN_FONTS.length} families)`, SKIN_FONTS.length > 0 && fontProblems.length === 0, fontProblems);
+const proposed: string[] = lib.skins?.proposed ?? [];
+const unbundled: string[] = [];
+for (const id of proposed) {
+  const skin = assets('skin', id);
+  const style = skin ? assets('style-theme', String(skin.data.styleTheme)) : null;
+  if (!style) { unbundled.push(`${id}: no style theme`); continue; }
+  for (const k of ['fontFamily', 'fontDisplay']) {
+    const first = /^\s*'([^']+)'/.exec(String(style.data[k] ?? ''))?.[1];
+    if (!first || !fontsOf({ [k]: `'${first}'` }).length) unbundled.push(`${id}: its ${k} '${first ?? '?'}' is not bundled`);
+  }
+  if (!fontFaceCss(fontsOf(style.data)).includes('@font-face')) unbundled.push(`${id}: its look writes no @font-face`);
+}
+check('every new skin\'s type is bundled with the app (its body and display fonts), never taken from the device or the web', unbundled.length === 0, unbundled);
+check('no bundled font is Comic Sans (it is not free to ship)', SKIN_FONTS.every((f) => !/comic sans/i.test(f.family)));
+
 /* ---------------- the desktop's stylesheet ---------------- */
 const desk = join(ROOT, 'apps', 'devconsole');
 const walk = (dir: string, out: string[] = []): string[] => {
@@ -124,7 +156,10 @@ const walk = (dir: string, out: string[] = []): string[] => {
 const deskCssFiles = walk(join(desk, 'desk')).filter((f) => f.endsWith('.css')).concat(join(desk, 'desktop.css'));
 const deskCss = deskCssFiles.map((f) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
 const used = new Set([...deskCss.matchAll(/var\((--fx-desk-[a-z0-9-]+)\)/g)].map((m) => m[1]!));
-check('the desktop reads only tokens the parts set', [...used].every((v) => DESK_SKIN_VARS.includes(v)), [...used].filter((v) => !DESK_SKIN_VARS.includes(v)).join(', '));
+// (and the side's wallpaper, `--fx-desk-wall`, which names the side's own wallpaper token)
+const SIDE_VARS = Object.keys(DESK_WALL_SIDE.light);
+check('the desktop reads only tokens the parts set', [...used].every((v) => DESK_SKIN_VARS.includes(v) || SIDE_VARS.includes(v)), [...used].filter((v) => !DESK_SKIN_VARS.includes(v) && !SIDE_VARS.includes(v)).join(', '));
+for (const side of ['light', 'dark'] as const) for (const [k, v] of Object.entries(DESK_WALL_SIDE[side])) used.add(/var\((--fx-desk-[a-z0-9-]+)\)/.exec(v)![1]!), void k;
 const look = readFileSync(join(FW, 'core', 'amberx-look.ts'), 'utf8');
 const unused = DESK_SKIN_VARS.filter((v) => v.startsWith('--fx-desk-') && !used.has(v) && !look.includes(`'${v}'`));
 check('every token the parts set is drawn with somewhere (the desktop, or the phone app through the look)', unused.length === 0, unused.join(', '));

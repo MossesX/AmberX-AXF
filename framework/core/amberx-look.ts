@@ -22,7 +22,8 @@
 import { normalizeAppearance } from './engines/appearance';
 import { normalizeIconPack } from './engines/brand-rules.mjs';
 import { componentTokenDefaults } from './engines/component-tokens.mjs';
-import { deskSkin } from './engines/desk-skin.mjs';
+import { DESK_WALL_SIDE, deskSkin } from './engines/desk-skin.mjs';
+import skinFonts from '../libs/skins/fonts/fonts.json';
 import { appMenuStyle, buttonStyle, containerStyle, contextMenuStyle, dialogStyle, navMenuStyle, popupStyle, tabGroupStyle, toolbarStyle } from './engines/components';
 import { LAYOUT_VIEWPORTS, layoutVars, normalizeLayout } from './engines/layout';
 import { navStyleOutput } from './engines/navstyle';
@@ -112,6 +113,11 @@ export interface ShellLook {
    * phone's status and navigation bars, as plain values under the names its theme bridge reads (`PHONE_THEME_TOKENS`)
    */
   phone: Record<LookScheme, Record<string, string>>;
+  /**
+   * the bundled fonts the look's style theme names (skin-fonts@1, framework/libs/skins/fonts/fonts.json), by family:
+   * `lookCss` writes an @font-face for each, so the type ships with the app and never comes from the device or the web
+   */
+  fonts: string[];
   /** the variables every scheme shares (style, scale, controls) and each scheme's colours */
   vars: { base: VarMap; light: VarMap; dark: VarMap };
 }
@@ -212,8 +218,40 @@ export function shellLook(assets: LookAssets, appearance: unknown = null, own: s
     icons: { pack: packAsset?.id ?? null, style: pack.style, grid: pack.grid, stroke: pack.stroke, linecap: pack.linecap, glyphs },
     desk: { parts: desk.parts, from: desk.from },
     phone: phoneTheme(base, { light: colorThemeVars(light.data as never), dark: colorThemeVars(dark.data as never) }),
-    vars: { base, light: colorThemeVars(light.data as never), dark: colorThemeVars(dark.data as never) },
+    fonts: fontsOf(style.data),
+    // each side lays its own wallpaper (desk-skin@1), with its own colours
+    vars: { base, light: { ...colorThemeVars(light.data as never), ...DESK_WALL_SIDE.light }, dark: { ...colorThemeVars(dark.data as never), ...DESK_WALL_SIDE.dark } },
   };
+}
+
+/** A bundled font (skin-fonts@1): its family, its files (one per weight, or one variable file) and its licence beside it. */
+export interface SkinFont { id: string; family: string; licence: string; licenceFile: string; source: string; variable: boolean; faces: Array<{ file: string; weight: string; style: string }> }
+/** Every font the framework bundles for the skins, in the order the registry lists them. */
+export const SKIN_FONTS: readonly SkinFont[] = Object.freeze((skinFonts as { fonts: SkinFont[] }).fonts.map((f) => Object.freeze({ ...f })));
+/** Where a port serves the bundled fonts from, relative to its stylesheets (`/fonts/<file>` on the desktop). */
+export const SKIN_FONTS_PATH = 'fonts/';
+const FAMILY_RE = /'([^']+)'|"([^"]+)"|([^,'"]+)/g;
+/** The bundled families a style theme's font stacks name (its body, display and monospace fonts). */
+export function fontsOf(style: Record<string, unknown> | null | undefined): string[] {
+  const named = new Set<string>();
+  for (const k of ['fontFamily', 'fontDisplay', 'fontMono']) {
+    for (const m of text(style?.[k]).matchAll(FAMILY_RE)) { const f = (m[1] ?? m[2] ?? m[3] ?? '').trim(); if (f) named.add(f.toLowerCase()); }
+  }
+  return SKIN_FONTS.filter((f) => named.has(f.family.toLowerCase())).map((f) => f.family);
+}
+const SAFE_FONT_FILE = /^[a-z0-9-]+\/[a-z0-9-]+\.woff2$/;
+/** The @font-face rules of some bundled families (unknown names are left out), served from `SKIN_FONTS_PATH`. */
+export function fontFaceCss(families: readonly string[]): string {
+  const want = new Set(families.map((f) => f.toLowerCase()));
+  const out: string[] = [];
+  for (const f of SKIN_FONTS) {
+    if (!want.has(f.family.toLowerCase())) continue;
+    for (const face of f.faces) {
+      if (!SAFE_FONT_FILE.test(face.file) || !/^\d{3,4}( \d{3,4})?$/.test(face.weight)) continue;
+      out.push(`@font-face { font-family: '${f.family}'; src: url('${SKIN_FONTS_PATH}${face.file}') format('woff2'); font-weight: ${face.weight}; font-style: normal; font-display: swap; }`);
+    }
+  }
+  return out.length ? `${out.join('\n')}\n` : '';
 }
 
 /**
@@ -282,7 +320,7 @@ export function lookCss(look: ShellLook, o: { scope?: string } = {}): string {
   if (look.mode === 'dark') out.push(`${at} { ${block(dark, 'dark')} }`);
   else out.push(`${at} { ${block(light, 'light')} }`);
   if (look.mode === 'system') out.push(`@media (prefers-color-scheme: dark) { ${at} { ${block(dark, 'dark')} } }`);
-  return `${out.join('\n')}\n`;
+  return `${fontFaceCss(look.fonts ?? [])}${out.join('\n')}\n`;
 }
 
 /**

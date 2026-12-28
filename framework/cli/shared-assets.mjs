@@ -59,6 +59,10 @@ export function sharedSet(root = ROOT) {
     for (const n of readdirSync(join(fw, t))) {
       if (!n.endsWith('.json')) continue;
       if (t === 'settings' && forOnly.size && forOnly.has(readJson(join(fw, t, n))?.data?.builtFor)) continue;
+      // an asset tagged for the AmberX shell alone (the skins made for its desktop, Dec 28 2026, and the colour and
+      // style themes and icon packs only they use) is not baked into the older apps: none of them draws the desktop,
+      // and the shell reads framework/assets itself
+      if ((readJson(join(fw, t, n))?.tags ?? []).includes(AMBERX_ONLY_TAG)) continue;
       refs.push(`${t}/${n.slice(0, -5)}`);
     }
   }
@@ -80,6 +84,9 @@ export function sharedSet(root = ROOT) {
  * baked app draws, so its copy of the skin is the skin without them (as the default settings interface of a type only
  * the shell draws stays out, above). The shell reads framework/assets itself.
  */
+/** The tag that keeps a framework asset out of the shared set: it is the AmberX shell's alone. */
+export const AMBERX_ONLY_TAG = 'amberx-only';
+
 export const SHELL_ONLY_FIELDS = Object.freeze({ skin: ['desktop'] });
 /** The bytes an app is baked with for one shared asset: the file, less the fields only the AmberX shell reads. */
 export function bakedBytes(ref, file) {

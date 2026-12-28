@@ -13,8 +13,15 @@
   "settingsNone": "A skin is picked once, in the Appearance box at the top of the desktop's Settings (or an app's own Appearance when it runs by itself), and a person's own sizes and wallpaper are in Desktop settings; the library itself has nothing more to set.",
   "skins": {
     "dir": "framework/assets/skin",
-    "presets": ["harbor", "meadow", "sandstone", "rosewood", "arctic", "daybreak", "sage", "coral", "terminal", "neon"],
-    "starter": "amberx-starter"
+    "presets": ["harbor", "meadow", "sandstone", "arctic", "sage", "terminal", "graphite", "boardroom", "steel", "lens", "folio", "ticker", "brass", "blocks", "pitch", "station", "rosewood", "daybreak", "coral", "neon", "funnies", "crayon", "webring", "eightbit", "diner"],
+    "groups": {
+      "professional": ["harbor", "meadow", "sandstone", "arctic", "sage", "terminal", "graphite", "boardroom", "steel", "lens", "folio", "ticker", "brass", "blocks", "pitch", "station"],
+      "fun": ["rosewood", "daybreak", "coral", "neon", "funnies", "crayon", "webring", "eightbit", "diner"]
+    },
+    "proposed": ["graphite", "boardroom", "steel", "lens", "folio", "ticker", "brass", "blocks", "pitch", "station", "funnies", "crayon", "webring", "eightbit", "diner"],
+    "declined": [],
+    "starter": "amberx-starter",
+    "fonts": "framework/libs/skins/fonts/fonts.json"
   },
   "parts": [
     { "id": "titlebar", "label": "Title bar", "description": "How tall, its fill, where the name sits, how heavy, the line under it, and how a window that is not on top looks." },
@@ -27,7 +34,8 @@
     { "id": "scrollbars", "label": "Scroll bars", "description": "How wide, and the colour of the thumb, in every app." },
     { "id": "statusbar", "label": "Status bar and badges", "description": "The status bar of an app that has one, and the row of badges." },
     { "id": "phone", "label": "Phone bars", "description": "In the phone app: the colour behind the phone's own status and navigation bars, and of the app's tab bar." },
-    { "id": "wallpaper", "label": "Wallpaper", "description": "The skin's own wallpaper, one for light and one for dark. A wallpaper the person picked for themselves wins." }
+    { "id": "wallpaper", "label": "Wallpaper", "description": "The skin's own wallpaper, one for light and one for dark. A wallpaper the person picked for themselves wins." },
+    { "id": "controls", "label": "Controls", "description": "The edge every button, field, chip, card, menu and dialog is drawn with (the control asset's own, ink, sketched, bevelled, pixel steps or a neon glow), and whether a button's words are set in capitals." }
   ],
   "engines": {
     "parts": "framework/core/engines/desk-skin.mjs",

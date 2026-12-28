@@ -48,7 +48,9 @@
         "name": "center",
         "weight": "medium",
         "divider": "none",
-        "inactive": "same"
+        "inactive": "same",
+        "font": "ui",
+        "case": "asis"
       },
       "buttons": {
         "shape": "lights",
@@ -95,7 +97,8 @@
       "wallpaper": {
         "light": "glass",
         "dark": "aurora"
-      }
+      },
+      "controls": "framework"
     }
   }
 }

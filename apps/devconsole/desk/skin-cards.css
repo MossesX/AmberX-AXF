@@ -12,22 +12,21 @@
 /* the small picture: wallpaper, icons, a window, the dock */
 .amberx-skinpic {
   position: relative; aspect-ratio: 16 / 10; overflow: hidden;
-  background: radial-gradient(circle at 80% 10%, color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-tint) * 200%), transparent), transparent 60%),
-    linear-gradient(160deg, var(--fx-surface2), var(--fx-bg));
+  background: var(--fx-desk-wall); background-color: var(--fx-bg);
   border-bottom: var(--fx-border-w) solid var(--fx-border);
 }
 .amberx-skinpic__icons { position: absolute; top: calc(var(--fx-font-size) * 0.5 * 1.2); left: calc(var(--fx-font-size) * 0.5 * 1.2); display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); }
 .amberx-skinpic__icon {
-  display: block; width: calc(var(--fx-font-size) * 0.5 * 2.2); height: calc(var(--fx-font-size) * 0.5 * 2.2); border-radius: var(--fx-desk-tile-round);
+  display: block; width: calc(var(--fx-font-size) * 0.5 * 2.2); height: calc(var(--fx-font-size) * 0.5 * 2.2); border-radius: var(--fx-desk-tile-shape);
   background: linear-gradient(145deg, var(--fx-accent), color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-muted) * 100%), var(--fx-surface))); box-shadow: var(--fx-desk-tile-shadow);
 }
 .amberx-skinpic__win {
   position: absolute; top: 16%; left: 22%; right: 7%; bottom: 24%; display: flex; flex-direction: column; overflow: hidden;
-  background: var(--fx-surface); border: var(--fx-desk-win-edge-w) solid var(--fx-desk-win-edge); border-radius: var(--fx-desk-win-radius); box-shadow: var(--fx-desk-win-shadow);
+  background: var(--fx-surface); border: var(--fx-desk-win-edge-w) var(--fx-desk-win-edge-style) var(--fx-desk-win-edge); border-radius: var(--fx-desk-win-radius); box-shadow: var(--fx-desk-win-shadow);
 }
 .amberx-skinpic__bar {
   display: flex; align-items: center; gap: var(--fx-dens-gap-sm); padding: var(--fx-dens-gap-md) var(--fx-dens-gap-lg);
-  background: var(--fx-desk-title-bg); color: var(--fx-desk-title-text); border-bottom: var(--fx-border-w) solid var(--fx-desk-title-divider);
+  background: var(--fx-desk-title-bg); background-image: var(--fx-desk-title-image); color: var(--fx-desk-title-text); border-bottom: var(--fx-border-w) solid var(--fx-desk-title-divider);
 }
 .amberx-skinpic__dot { display: block; width: calc(var(--fx-font-size) * 0.5 * 0.7); height: calc(var(--fx-font-size) * 0.5 * 0.7); border-radius: var(--fx-desk-btn-radius); background: var(--fx-muted); }
 .amberx-skinpic__dot:first-child { background: var(--fx-danger); }
@@ -53,17 +52,17 @@
 .amberx-skinbig {
   display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); padding: var(--fx-dens-gap-2xl); overflow: hidden;
   border-radius: var(--fx-radius-lg); border: var(--fx-border-w) solid var(--fx-border);
-  background: linear-gradient(160deg, var(--fx-surface2), var(--fx-bg));
+  background: var(--fx-desk-wall); background-color: var(--fx-bg);
 }
 .amberx-skinbig__side { margin: 0; }
 .amberx-skinbig__desk { position: relative; display: grid; grid-template-columns: auto 1fr; gap: var(--fx-dens-gap-xl); align-items: start; }
 .amberx-skinbig__icons { display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); }
 .amberx-skinbig__glyph {
-  display: grid; place-items: center; width: calc(var(--fx-font-size) * 0.5 * 3.2); height: calc(var(--fx-font-size) * 0.5 * 3.2); border-radius: var(--fx-desk-tile-round);
+  display: grid; place-items: center; width: calc(var(--fx-font-size) * 0.5 * 3.2); height: calc(var(--fx-font-size) * 0.5 * 3.2); border-radius: var(--fx-desk-tile-shape);
   background: linear-gradient(145deg, var(--fx-accent), color-mix(in srgb, var(--fx-accent) calc(var(--fx-opacity-muted) * 100%), var(--fx-surface))); color: var(--fx-accent-text); box-shadow: var(--fx-desk-tile-shadow);
 }
 .amberx-skinbig__win { position: relative; inset: auto; min-height: calc(var(--fx-font-size) * 0.5 * 20); }
-.amberx-skinbig__title { margin-inline: auto; font-weight: var(--fx-desk-title-weight); font-size: var(--fx-font-size); }
+.amberx-skinbig__title { margin-inline: auto; font-weight: var(--fx-desk-title-weight); font-size: var(--fx-font-size); font-family: var(--fx-font-titlebar); text-transform: var(--fx-desk-title-case); letter-spacing: var(--fx-desk-title-tracking); }
 .amberx-skinbig__body { padding: var(--fx-dens-gap-xl); }
 .amberx-skinbig__input { display: block; }
 .amberx-skinbig__menu { grid-column: 2; justify-self: start; padding: var(--fx-dens-gap-sm); border-radius: var(--fx-desk-menu-radius); }

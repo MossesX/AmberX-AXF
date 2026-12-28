@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "brass-night",
+  "name": "Brass Night",
+  "version": "1.0.0",
+  "description": "Brass skin, dark side: Warm stone and brass.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "warm",
+    "stone",
+    "brass",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#1b1814",
+      "surface": "#24201b",
+      "surface2": "#29241e",
+      "surface3": "#342e26",
+      "text": "#ece4d6",
+      "muted": "#b3a691",
+      "border": "#3d362c",
+      "accent": "#d4ad62",
+      "accentText": "#1b1814",
+      "accentSoft": "rgba(212,173,98,0.16)",
+      "danger": "#f08f80",
+      "success": "#9cc98c",
+      "warning": "#f0b36a",
+      "info": "#9bbfdc",
+      "focus": "#d4ad62",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}
