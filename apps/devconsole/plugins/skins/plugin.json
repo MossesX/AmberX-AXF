@@ -8,10 +8,10 @@
   "single": true,
   "audience": "everyone",
   "commands": [
-    { "id": "screen", "label": "The Skins page", "effect": "host", "phrases": ["skins page", "draw the skins page"], "group": "Screen" },
-    { "id": "open", "label": "Open the Skin Manager", "effect": "read", "phrases": ["skin manager", "open the skin manager", "show the skin manager", "manage the skins"], "group": "Skins" },
-    { "id": "list", "label": "Which skins there are and which is in use", "effect": "read", "phrases": ["which skins do i have", "what skin am i using", "which skin is in use"], "group": "Skins" },
-    { "id": "help", "label": "What the Skin Manager does", "effect": "read", "phrases": ["skin manager help", "how do skins work", "what can i do with skins"], "group": "Skins" }
+    { "id": "screen", "label": "The Skins page", "phrases": ["skins page", "draw the skins page"], "group": "Screen" },
+    { "id": "open", "label": "Open the Skin Manager", "phrases": ["skin manager", "open the skin manager", "show the skin manager", "manage the skins"], "group": "Skins" },
+    { "id": "list", "label": "Which skins there are and which is in use", "phrases": ["which skins do i have", "what skin am i using", "which skin is in use"], "group": "Skins" },
+    { "id": "help", "label": "What the Skin Manager does", "phrases": ["skin manager help", "how do skins work", "what can i do with skins"], "group": "Skins" }
   ],
   "settings": [
     { "key": "favoritesFirst", "label": "Favorites first", "type": "boolean", "default": true, "level": "simple", "section": "The list", "hint": "On: your favorite skins are listed first in their group. Off: every group keeps the order the skins ship in." },

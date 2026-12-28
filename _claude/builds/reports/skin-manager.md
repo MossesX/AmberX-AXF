@@ -42,6 +42,14 @@ desktop plugin."
 
 ## Known gaps
 
+- The plugin's own four commands are not offered to axHub as MCP tools (no `effect` in its manifest: offering them
+  would change `deploy/axhub/devconsole.downstream.json`, outside this step's files). Claude still reaches every skin
+  action through axHub's `say` and by voice; offering them is a one-line follow-up.
+- The sweep's other red lines on this box are the box itself: no `python`, Node 20 without `--experimental-strip-types`,
+  no `react` / `jsdom` for some spec checks, pip blocked by PEP 668, the docker port and `/tmp/sweep` in use by
+  another run. The devconsole tests that pin exact lists (`users-desktop`, `dock-windows`) were updated: every user
+  now also has the Skin Manager, and it runs in one window only.
+
 - "What a new account starts with" applies to every account that never picked a skin (there is no record of when an
   account was made in the shell); an account's own pick always wins.
 - A shell re-reads another person's change (an offer, the starter) at most once a second.
