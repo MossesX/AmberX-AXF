@@ -1,6 +1,6 @@
 {
   "$axf": "libraries@1",
-  "generatedAt": "2026-12-27T23:46:23.512Z",
+  "generatedAt": "2026-12-28T21:41:07.968Z",
   "items": [
     {
       "$axf": "library@1",
@@ -1310,6 +1310,189 @@
         {
           "capability": "axf.recorder.audio",
           "note": "Microphone narration while recording — not built."
+        }
+      ]
+    },
+    {
+      "$axf": "library@1",
+      "id": "ai.amberx.axf.skins",
+      "module": "lib-skins",
+      "version": "1.0.0",
+      "name": "Skins (the whole look of the desktop and every app on it: themes, controls, icons, title bars, window buttons, dock, menus, status bars, wallpaper)",
+      "description": "Every skin the framework ships, the parts a skin sets, how one is checked and how one is put on, in one library (Brett, Dec 27 2026, voice: \"Can we make skins a library?\"). The skins are asset@1 files of type skin in framework/assets/skin (one copy, never a second): a layout, colour and style theme with a light and a dark side, the assets of the control slots, an icon pack, and the desktop's own parts in data.desktop (desk-skin@1, framework/core/engines/desk-skin.mjs: title bar, window buttons, window edge, app icons, dock, menus, dialogs, scroll bars, status bar and badges, the phone's bars, wallpaper for light and dark). The presets below are the skins every app and the desktop offer, in order; adding one here and its file in framework/assets/skin is all a new skin takes, nothing in the desktop changes. Put on with framework/core/amberx-look.ts (shellLook: the parts' --fx-desk-* tokens join the look's compiled variables and their data-fx-desk-* attributes go on the root), the same on the desktop and in an app run by itself. Checked by framework/spec/check-skins-library.mts (CI): every preset sets every part or marks it \"framework\", every value on its list, the title bar, menu bar, status bar and the phone's tab bar read at WCAG AA on both sides, the window buttons at 3:1, a window button on a phone never under 44 px, each preset different from every other; and every app and plugin on the desktop wears the skin through the tokens only (a colour, size or font of its own fails, named by file and line). Kotlin twin deferred (Android on hold, framework/spec/PORTING.md).",
+      "features": [],
+      "dependsOn": [],
+      "manifestKey": "libraries.skins",
+      "params": [],
+      "settings": [],
+      "settingsNone": "A skin is picked once, in the Appearance box at the top of the desktop's Settings (or an app's own Appearance when it runs by itself), and a person's own sizes and wallpaper are in Desktop settings; the library itself has nothing more to set.",
+      "skins": {
+        "dir": "framework/assets/skin",
+        "presets": [
+          "harbor",
+          "meadow",
+          "sandstone",
+          "arctic",
+          "sage",
+          "terminal",
+          "graphite",
+          "boardroom",
+          "steel",
+          "lens",
+          "folio",
+          "ticker",
+          "brass",
+          "blocks",
+          "pitch",
+          "station",
+          "rosewood",
+          "daybreak",
+          "coral",
+          "neon",
+          "funnies",
+          "crayon",
+          "webring",
+          "eightbit",
+          "diner"
+        ],
+        "groups": {
+          "professional": [
+            "harbor",
+            "meadow",
+            "sandstone",
+            "arctic",
+            "sage",
+            "terminal",
+            "graphite",
+            "boardroom",
+            "steel",
+            "lens",
+            "folio",
+            "ticker",
+            "brass",
+            "blocks",
+            "pitch",
+            "station"
+          ],
+          "fun": [
+            "rosewood",
+            "daybreak",
+            "coral",
+            "neon",
+            "funnies",
+            "crayon",
+            "webring",
+            "eightbit",
+            "diner"
+          ]
+        },
+        "proposed": [
+          "graphite",
+          "boardroom",
+          "steel",
+          "lens",
+          "folio",
+          "ticker",
+          "brass",
+          "blocks",
+          "pitch",
+          "station",
+          "funnies",
+          "crayon",
+          "webring",
+          "eightbit",
+          "diner"
+        ],
+        "declined": [],
+        "starter": "amberx-starter",
+        "fonts": "framework/libs/skins/fonts/fonts.json"
+      },
+      "parts": [
+        {
+          "id": "titlebar",
+          "label": "Title bar",
+          "description": "How tall, its fill, where the name sits, how heavy, the line under it, and how a window that is not on top looks."
+        },
+        {
+          "id": "buttons",
+          "label": "Window buttons",
+          "description": "Close, Minimize and Maximize: lights, round, square, bare glyphs or one pill; what a hover and a press do. Their side is the person's own (desktop-look@1)."
+        },
+        {
+          "id": "frame",
+          "label": "Window edge",
+          "description": "The window's edge, corners, shadow (on top and behind) and see-through."
+        },
+        {
+          "id": "icons",
+          "label": "App icons",
+          "description": "On the desktop and in the dock: tile shape, fill, depth and how the names are drawn. The glyph set is the skin's icon pack; an app keeps its own glyph."
+        },
+        {
+          "id": "dock",
+          "label": "Dock",
+          "description": "Floating, edge to edge or a pill; its marks for an app that is open and the one on top."
+        },
+        {
+          "id": "menus",
+          "label": "Menus",
+          "description": "The menu bar inside a window and the corners of the right-click menus."
+        },
+        {
+          "id": "dialogs",
+          "label": "Dialogs",
+          "description": "A dialog's corners and what is laid over the screen behind it."
+        },
+        {
+          "id": "scrollbars",
+          "label": "Scroll bars",
+          "description": "How wide, and the colour of the thumb, in every app."
+        },
+        {
+          "id": "statusbar",
+          "label": "Status bar and badges",
+          "description": "The status bar of an app that has one, and the row of badges."
+        },
+        {
+          "id": "phone",
+          "label": "Phone bars",
+          "description": "In the phone app: the colour behind the phone's own status and navigation bars, and of the app's tab bar."
+        },
+        {
+          "id": "wallpaper",
+          "label": "Wallpaper",
+          "description": "The skin's own wallpaper, one for light and one for dark. A wallpaper the person picked for themselves wins."
+        },
+        {
+          "id": "controls",
+          "label": "Controls",
+          "description": "The edge every button, field, chip, card, menu and dialog is drawn with (the control asset's own, ink, sketched, bevelled, pixel steps or a neon glow), and whether a button's words are set in capitals."
+        }
+      ],
+      "engines": {
+        "parts": "framework/core/engines/desk-skin.mjs",
+        "apply": "framework/core/amberx-look.ts",
+        "preview": "framework/core/amberx-skins.ts",
+        "rules": "framework/core/engines/skin-rules.mjs",
+        "switch": "framework/core/engines/skin-switch.mjs",
+        "coverage": "framework/core/engines/skin-coverage.mjs",
+        "check": "framework/spec/check-skins-library.mts"
+      },
+      "ports": {
+        "web": {
+          "status": "compiled",
+          "dir": "libs/skins",
+          "core": "core/engines/desk-skin.mjs"
+        },
+        "android": {
+          "status": "deferred",
+          "note": "Android on hold (Oct 21 2026): the phone app's bars follow the skin through the page (the status and navigation bars are drawn by the page under the phone's see-through bars; the tab bar takes its colours over the app's theme bridge)."
+        }
+      },
+      "placeholders": [
+        {
+          "capability": "axf.skins.library-manager",
+          "note": "The Library Manager is not built on AmberX yet; this library lists no settings of its own (settingsNone says why), and its panel shows the parts and the presets when it is."
         }
       ]
     },
