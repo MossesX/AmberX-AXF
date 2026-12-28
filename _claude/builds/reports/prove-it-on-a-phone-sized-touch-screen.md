@@ -112,7 +112,7 @@ None of this ran on his Galaxy S26 Ultra. It ran in Chromium on the build box, s
 
 - `deploy/devconsole-touch.drill.ts` (new, the only code this step adds): before 39 of 56, after 56 of 56.
 - `node framework/cli/framework-rules.mjs check`: 27 rule checks passed. `check-theme`, `check-json-data-writes`: pass.
-- `node framework/cli/ci-scope.mjs tests --run`: see the step's notes for the count.
+- `node framework/cli/ci-scope.mjs tests --run` for this step's files: 125 of 151 pass. The 26 that are red are old-console plugin tests that cannot start on the build box and read none of this step's files, the same 26 as in the steps before: Node 20 has no `--experimental-strip-types` (13), no `python` command (6), the hub tests' missing packages (6), and `token-control/test.mjs`.
 
 ## Known gaps
 
