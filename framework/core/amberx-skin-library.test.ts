@@ -174,6 +174,50 @@ const kept = await run(ann, C.keep);
 check('Keep uses it on the side it was tried on, saved on axHub', kept.ok && ann.lib.trying() === null && kept.library.inForce.id === 'meadow' && kept.library.inForce.mode === 'light' && (await ann.preview.view()).inForce.id === 'meadow');
 check('Keep with nothing tried on says so', (await run(ann, C.keep)).code === 'invalid');
 
+/* ------------------------------------------------------------------ picking a skin ends the try-on, every way */
+
+// (in use: Meadow, light. Each pick is made while another skin is being tried on; what the desktop then wears is the
+// skin in use, because the host shows the one tried on first and none is)
+const wears = async (p: Person) => { const t = p.lib.trying(); return t ? t.skin : (await libOf(p)).inForce.id; };
+await run(ann, C.tryOn, { skin: 'coral' });
+const usedCard = await run(ann, 'skins.use', { skin: 'harbor', scheme: 'light' });
+const afterCard = await libOf(ann);
+check('Use on a card while another skin is tried on: the try-on ends and the desktop wears it at once', usedCard.ok && ann.lib.trying() === null && (await wears(ann)) === 'harbor' && afterCard.trying === null && afterCard.cards.find((c) => c.id === 'harbor')!.inUse && afterCard.cards.every((c) => !c.trying));
+await run(ann, C.tryOn, { skin: 'coral' });
+await run(ann, C.card, { skin: 'sage' });
+check('Use in the bigger look while another skin is tried on', (await run(ann, 'skins.use', { skin: 'sage', scheme: (await libOf(ann)).side })).ok && ann.lib.trying() === null && (await wears(ann)) === 'sage');
+await run(ann, C.cardClose);
+await run(ann, C.tryOn, { skin: 'coral' });
+check('the Skin list in Settings (a skin named, no side) while another skin is tried on', (await run(ann, 'skins.use', { skin: 'neon' })).ok && ann.lib.trying() === null && (await wears(ann)) === 'neon');
+await run(ann, C.tryOn, { skin: 'coral' });
+const usedVoice = (await ann.shell.voice('use the terminal skin')) as any;
+check('by voice: "use the terminal skin" while another skin is tried on', usedVoice.ok && usedVoice.command === 'amberx.skins.use' && ann.lib.trying() === null && (await wears(ann)) === 'terminal');
+await run(ann, C.tryOn, { skin: 'coral' });
+check('using the very skin being tried on ends the try-on too', (await run(ann, 'skins.use', { skin: 'coral' })).ok && ann.lib.trying() === null && (await wears(ann)) === 'coral');
+await run(ann, C.tryOn, { skin: 'sage' });
+check('a side picked for the desktop while a skin is tried on shows at once', (await run(ann, 'skins.side', { side: 'dark' })).ok && ann.lib.trying() === null && (await libOf(ann)).inForce.mode === 'dark' && (await wears(ann)) === 'coral');
+await run(ann, C.tryOn, { skin: 'sage' });
+check('the side the desktop wears already, picked while a skin is tried on, shows too', (await run(ann, 'skins.side', { side: 'dark' })).ok && ann.lib.trying() === null);
+await run(ann, C.tryOn, { skin: 'sage' });
+check('Back to the default while a skin is tried on: the default shows at once', (await run(ann, 'skins.reset')).ok && ann.lib.trying() === null && (await wears(ann)) === STARTER_SKIN);
+await run(ann, C.tryOn, { skin: 'sage' });
+check('Back to the default with nothing picked still ends the try-on', (await run(ann, 'skins.reset')).ok && ann.lib.trying() === null && (await wears(ann)) === STARTER_SKIN);
+// the preview (every element on one screen) is a try-on as well: a skin picked by name shows there, not the one it was on
+await run(ann, 'skins.open', { skin: 'coral', preview: true });
+check('the preview is trying a skin on', same(ann.preview.trying(), { skin: 'coral', mode: 'system' }));
+check('a skin picked by name while the preview shows another: the preview shows the one picked', (await run(ann, 'skins.use', { skin: 'meadow', scheme: 'light' })).ok && same(ann.preview.trying(), { skin: 'meadow', mode: 'light' }));
+await run(ann, 'skins.next', {});
+const shownNext = ann.preview.trying()!.skin;
+check('Use on the skin the preview shows keeps the preview on it', shownNext !== 'meadow' && (await run(ann, 'skins.use', {})).ok && ann.preview.trying()!.skin === shownNext && (await libOf(ann)).inForce.id === shownNext);
+await run(ann, 'skins.next', {});
+// (the default is shown by the preview when it is one of its skins; else the preview closes and the desktop wears it)
+check('Back to the default while the preview shows another skin: the default is what the page wears', (await run(ann, 'skins.reset')).ok && (ann.preview.trying()?.skin ?? STARTER_SKIN) === STARTER_SKIN && (await libOf(ann)).inForce.id === STARTER_SKIN);
+await run(ann, 'skins.close');
+// (as it was before these: Meadow, light, nothing tried on, the Skin Manager open)
+await run(ann, 'skins.use', { skin: 'meadow', scheme: 'light' });
+await ann.shell.run('amberx.open', { app: SKIN_MANAGER_APP });
+check('after all of them: Meadow in use, nothing tried on', ann.lib.trying() === null && ann.preview.trying() === null && (await libOf(ann)).inForce.id === 'meadow' && (await libOf(ann)).inForce.mode === 'light');
+
 /* ------------------------------------------------------------------ two people at once */
 
 await run(bob, 'skins.use', { skin: 'neon' });
