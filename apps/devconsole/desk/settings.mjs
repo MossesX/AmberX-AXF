@@ -103,10 +103,11 @@ function settingsDialog(screen, commands, body) {
     const first = all[0]; const last = all[all.length - 1];
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
-  // a dialog that just opened takes the keyboard, once: its search, else its close
+  // a dialog that just opened takes the keyboard, once: its search, else its close. On a touch screen its close: a
+  // dialog never brings the on-screen keyboard up by itself, the search is pressed for it
   if (settingsDialogShown !== screen.address) {
     settingsDialogShown = screen.address;
-    if (!focusNext) focusNext = screen.search?.address ?? closeAt;
+    if (!focusNext) focusNext = (touchScreen() ? null : screen.search?.address) ?? closeAt;
   }
   return back;
 }
