@@ -73,6 +73,8 @@ import type { EditLand } from '../../../framework/core/amberx-edit-land';
 import { LOOK_DOC, lookCss, lookSummary, previewLook, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
 import type { AppSettings } from '../../../framework/core/amberx-settings';
 import type { SkinPreview } from '../../../framework/core/amberx-skins';
+import type { SkinLibrary } from '../../../framework/core/amberx-skin-library';
+import { APPEARANCE_FRAME, normalizeAppearance } from '../../../framework/core/engines/appearance';
 import { PAGE_KIND, pageProblems } from '../../../framework/core/engines/page';
 import type { ShellMcp } from '../../../framework/core/amberx-mcp';
 import { SHELL_ID, SHELL_STORE_OWNER, type AmberxShell, type ShellCommandSpec, type ShellResult } from '../../../framework/core/amberx-shell';
@@ -182,6 +184,8 @@ export interface HostWorld {
   edit?: AppEdit;
   land?: EditLand;
   skins?: SkinPreview;
+  /** the person's own skins (amberx-skin-library@1): their copies, a skin tried on in the Skin Manager, the starter skin */
+  skinLibrary?: SkinLibrary;
 }
 
 /** Users' own desktops (amberx-users@1): whether users may come in, and the desktop of each. */
@@ -227,6 +231,8 @@ export interface HostOptions {
   land?: EditLand;
   /** the skin preview (amberx-skin-preview@1): the preset skins tried on, one at a time, with every element on one screen */
   skins?: SkinPreview;
+  /** the owner's own skins (amberx-skin-library@1): his copies, a skin tried on in the Skin Manager */
+  skinLibrary?: SkinLibrary;
   /** the accounts (amberx-accounts@1): the stable id of who the hub named; none = people have a role and no id */
   accounts?: Pick<Accounts, 'person'>;
   /**
@@ -441,19 +447,30 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
    * While the skin preview is open the page wears the skin being tried on instead, as it ships, on the side picked
    * there; closing the preview puts this look back. Signed out nothing is tried on.
    */
-  const ownerWorld: HostWorld = { shell: o.shell, apps: o.apps, settings: o.settings, edit: o.edit, land: o.land, skins: o.skins };
+  const ownerWorld: HostWorld = { shell: o.shell, apps: o.apps, settings: o.settings, edit: o.edit, land: o.land, skins: o.skins, skinLibrary: o.skinLibrary };
 
   async function look(w: HostWorld = ownerWorld): Promise<ShellLook | null> {
     if (!o.assets) return null;
-    const trying = w.skins?.trying();
+    // the person's own copies are skins like the ones that ship (amberx-skin-library@1)
+    const lib = w.skinLibrary;
+    if (lib) { try { await lib.load(); } catch { /* the rows held last time stand */ } }
+    const assets = lib ? lib.assets : o.assets;
+    // a skin tried on in the Skin Manager (the whole desktop and every window), else in the preview
+    const trying = lib?.trying() ?? w.skins?.trying();
     if (trying && (!w.shell.auth || (await w.shell.auth.check()).signedIn)) {
-      const tried = previewLook(o.assets, trying.skin, trying.mode);
+      const tried = previewLook(assets, trying.skin, trying.mode);
       if (tried) return tried;
     }
     let appearance: unknown = null;
     // (read as whoever is asking: the owner's look, or the user's own)
     try { appearance = w.shell.db ? await w.shell.db.store(SHELL_STORE_OWNER).value(LOOK_DOC, null) : null; } catch { appearance = null; }
-    return shellLook(o.assets, appearance);
+    // an account that picked no skin wears the one the owner picked for new accounts
+    if (lib && !normalizeAppearance(appearance)?.skin) {
+      let starter: string | null = null;
+      try { starter = await lib.starter(); } catch { starter = null; }
+      if (starter) appearance = { ...(normalizeAppearance(appearance) ?? { $axf: APPEARANCE_FRAME }), skin: { id: starter } };
+    }
+    return shellLook(assets, appearance);
   }
 
   /**
@@ -616,6 +633,13 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         // the look in force, then each overriding app's own, for its window only
         return file('css', [lookCss(l), ...Object.entries(await appLooks(w)).map(([app, own]) => lookCss(own, { scope: windowScope(app) }))].join(''));
       },
+      // the Skin Manager's cards (amberx-skin-library@1): every skin in the person's list, each side, scoped to its
+      // card, so the small picture of a desktop in it is drawn from the skin's own tokens
+      '/skins.css': async () => {
+        if (!w.skinLibrary) return refuse(404, 'not_available', 'This desktop has no skins to show.');
+        await w.skinLibrary.load();
+        return file('css', w.skinLibrary.cardCss());
+      },
     } : {};
     if (Object.hasOwn(files, path)) {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'a page is read with GET');
@@ -669,7 +693,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         ...(w.settings.deskWidgets ? { deskWidgets: await (async () => { const v = await w.settings.deskWidgets!() as { widgets?: Array<Record<string, unknown>> }; return guard?.viewer ? { ...v, list: [], widgets: (v.widgets ?? []).map((x) => ({ ...x, menu: [], again: undefined })) } : v; })() } : {}),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
-        ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),
+        ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...(w.skinLibrary ? [`r${w.skinLibrary.rev()}`] : []), ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),
       });
     }
 

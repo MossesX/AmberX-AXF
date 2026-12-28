@@ -50,12 +50,22 @@ const good = (): PageDoc => ({
       ], actions: [press('add', 'timer.start', { fields: ['name', 'minutes'] })] },
       { kind: 'text', text: 'Saved on axHub.', tone: 'muted' },
     ] },
+    { kind: 'skins', id: 'looks', label: 'Skins', sheet: 'skins.css?k=3', groups: [{ id: 'pro', label: 'Professional', cards: [
+      { id: 'harbor', name: 'Harbor', line: 'Crisp blue.', side: 'system', on: true, chips: [{ label: 'In use', tone: 'success' }], action: press('look', 'timer.look'), actions: [press('use', 'timer.use', { tone: 'primary' })], menu: [press('hide', 'timer.hide')] },
+    ] }], empty: { kind: 'state', state: 'empty', title: 'No skins', text: 'Clear the search.' } },
   ],
   dialog: { id: 'ask', title: 'Stop it?', size: 'small', blocks: [{ kind: 'text', text: 'It stops now.' }], actions: [press('yes', 'timer.stop')], close: press('close', 'timer.close') },
 });
 
 check('a good page has nothing wrong with it', pageProblems(good()).length === 0, pageProblems(good()));
 check('a page that came through the shell (the shell\'s frame in $axf) is still a page', pageProblems({ ...good(), $axf: 'amberx-shell@1' }).length === 0);
+{
+  const withSkins = (patch: Record<string, unknown>) => { const d = good() as any; const b = d.blocks.find((x: any) => x.kind === 'skins'); Object.assign(b, patch); return pageProblems(d); };
+  check('a skins block wears the host\'s own skins.css only', withSkins({ sheet: 'https://elsewhere.example/x.css' }).some((p) => p.includes('sheet')) && withSkins({ sheet: 'skins.css' }).length === 0);
+  check('a skin card needs a side, and a large look shows one card', withSkins({ groups: [{ id: 'g', label: 'G', cards: [{ id: 'harbor', name: 'Harbor', side: 'sideways' }] }] }).some((p) => p.includes('side is light'))
+    && withSkins({ size: 'large', groups: [{ id: 'g', label: 'G', cards: [{ id: 'a1', name: 'A', side: 'light' }, { id: 'b1', name: 'B', side: 'dark' }] }] }).some((p) => p.includes('one card')));
+  check('every press of a skin card is a press of the page', ['look', 'use', 'hide'].every((id) => pageActions(good()).some((a) => a.id === id && a.command.startsWith('timer.'))));
+}
 check('every block kind is in the good page, or is one a port knows', PAGE_BLOCKS.every((k) => JSON.stringify(good()).includes(`"kind":"${k}"`)), PAGE_BLOCKS.filter((k) => !JSON.stringify(good()).includes(`"kind":"${k}"`)));
 
 const bad = (change: (d: any) => void): string[] => { const d: any = good(); change(d); return pageProblems(d); };

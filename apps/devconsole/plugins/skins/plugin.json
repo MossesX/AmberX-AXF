@@ -1,0 +1,24 @@
+{
+  "$axf": "amberx-plugin@1",
+  "id": "skins",
+  "label": "Skins",
+  "version": "1.0.0",
+  "description": "The Skin Manager: every skin as a card with a live picture of a desktop in it, in Professional and Fun, the one in use marked and favorites first. Try one on (the whole desktop and every open window wear it, nothing is saved until Keep), use it, make it a favorite, hide it, or copy it and change its main color, corners, spacing, table rows, icon style and wallpaper. Every person has their own pick, favorites and copies. The skins themselves and the pick are the framework's (amberx-skin-library@1): removing this plugin leaves the skin in use and the Skin list in Appearance as they are.",
+  "icon": "layers",
+  "single": true,
+  "audience": "everyone",
+  "commands": [
+    { "id": "screen", "label": "The Skins page", "effect": "host", "phrases": ["skins page", "draw the skins page"], "group": "Screen" },
+    { "id": "open", "label": "Open the Skin Manager", "effect": "read", "phrases": ["skin manager", "open the skin manager", "show the skin manager", "manage the skins"], "group": "Skins" },
+    { "id": "list", "label": "Which skins there are and which is in use", "effect": "read", "phrases": ["which skins do i have", "what skin am i using", "which skin is in use"], "group": "Skins" },
+    { "id": "help", "label": "What the Skin Manager does", "effect": "read", "phrases": ["skin manager help", "how do skins work", "what can i do with skins"], "group": "Skins" }
+  ],
+  "settings": [
+    { "key": "favoritesFirst", "label": "Favorites first", "type": "boolean", "default": true, "level": "simple", "section": "The list", "hint": "On: your favorite skins are listed first in their group. Off: every group keeps the order the skins ship in." },
+    { "key": "showLines", "label": "Show each skin's line", "type": "boolean", "default": true, "level": "basic", "section": "The list", "hint": "The short line under a skin's name that says what it is like." },
+    { "key": "groups", "label": "Group the skins", "type": "boolean", "default": true, "level": "basic", "section": "The list", "hint": "On: Professional, Fun, shared copies and your copies each under their own heading. Off: one list." }
+  ],
+  "tables": [],
+  "events": [],
+  "builtWith": { "model": "claude-opus-5-5", "builtAt": "2026-12-28" }
+}

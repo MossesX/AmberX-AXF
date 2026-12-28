@@ -257,7 +257,12 @@ const SCOPE_INHERITED = 'color: var(--fx-text); font-family: var(--fx-font); fon
 
 /** Where an app's own look applies: its window, as a port marks it (`data-axf-window="<app id>"`). */
 export const windowScope = (appId: string): string => `[data-axf-window="${appId}"]`;
-const SAFE_SCOPE = /^\[data-axf-window="[a-z][a-z0-9-]*"\]$/;
+/**
+ * Where a skin card's small picture of a desktop applies (amberx-skin-library@1): the card, on one side. The card
+ * wears that skin's own tokens there, so the picture is drawn from the skin itself and is never out of date.
+ */
+export const skinCardScope = (skinId: string, side: LookScheme): string => `[data-axf-skin-card="${skinId}"][data-axf-skin-side="${side}"]`;
+const SAFE_SCOPE = /^(?:\[data-axf-window="[a-z][a-z0-9-]*"\]|\[data-axf-skin-card="[a-z0-9][a-z0-9-]*"\]\[data-axf-skin-side="(?:light|dark)"\])$/;
 
 /**
  * The look as one stylesheet, served after the framework's base stylesheet: the shared variables and the first

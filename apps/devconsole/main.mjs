@@ -268,6 +268,7 @@ function drawAppMenu(w, menu, commands, editing, edited = null) {
 //@part desk/settings-list.mjs
 //@part desk/panes.mjs
 //@part desk/page.mjs
+//@part desk/skin-cards.mjs
 //@part desk/windows.mjs
 //@part desk/dock.mjs
 //@part desk/draw.mjs

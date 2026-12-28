@@ -13,7 +13,9 @@ function drawPlace(screen, commands) {
     el('div', 'fx-card__body fx-stack', {},
       el('p', 'fx-text fx-text--sm fx-muted', {}, look.locked ?? look.hint),
       drawSelect(look.skin, commands),
-      drawSegmented(look.side, commands))),
+      drawSegmented(look.side, commands),
+      // More skins: the Skin Manager, where every skin is a picture to try on
+      ...(look.more ? [el('div', 'fx-row', {}, settingsAction(look.more, commands, 'fx-btn'))] : []))),
   el('hr', 'fx-divider', { 'aria-hidden': 'true' })] : [];
   return [el('div', 'fx-stack fx-stack--lg', { 'data-axf-target': screen.address, 'data-axf-settings-place': '' },
     el('div', 'fx-row fx-row--between', {},

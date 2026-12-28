@@ -361,6 +361,8 @@ function pageBlocks(blocks, P) {
     else if (b.kind === 'state') out.push(pageState(b, P, b.id ? `${P.base}/button:state-${b.id}` : undefined));
     else if (b.kind === 'text') out.push(el('p', `fx-text${b.tone === 'muted' ? ' fx-muted' : b.tone ? ` is-${b.tone}` : ''}${b.mono ? ' fx-text--mono fx-pagetext--pre' : ''}`, {}, b.text));
     else if (b.kind === 'actions') out.push(el('div', `fx-row fx-row--wrap${b.align === 'end' ? ' fx-row--end' : ''}`, {}, ...b.items.map((a) => pageButton(a, P, pageButtonClass(a), { scope: b.id ?? 'actions' }))));
+    // skin cards, each a live picture in that skin's own tokens (desk/skin-cards.mjs)
+    else if (b.kind === 'skins') out.push(pageSkins(b, P));
   }
   return out;
 }

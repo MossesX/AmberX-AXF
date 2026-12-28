@@ -2302,6 +2302,12 @@
     "module": "lib-skins",
     "notes": "Dec 28 2026 (pv1 plan p-ccf05508, Brett Dec 26/27 voice: skins change everything from icons to title bars and status bars; every app run from the desktop follows; skins are a library): desk-skin@1 (framework/core/engines/desk-skin.mjs) — the parts a skin sets in data.desktop: title bar, window buttons, window edge, app icons, dock, menus, dialogs, scroll bars, status bar and badges, phone bars, wallpaper for light and dark; put on by amberx-look as --fx-desk-* tokens and data-fx-desk-* attributes; the ten presets each set every part differently. Library framework/libs/skins (library.json: presets, parts, engines; amberx-settings reads its presets). The skin preview shows a sample desktop per skin. Checks: spec/check-skins-library.mts (CI), apps/devconsole/skins.clickthrough.test.ts (browser). Older apps are baked without data.desktop (shared-assets SHELL_ONLY_FIELDS). Kotlin twin and native phone bars deferred (PORTING.md)."
   },
+  "f.skins.manager": {
+    "status": "built",
+    "wave": 1,
+    "module": "lib-skins",
+    "notes": "Dec 28 2026 (pv1 plan p-ccf05508 step 2, Brett Dec 26 voice: a skin manager, a desktop plugin): apps/devconsole/plugins/skins on amberx-skin-library@1 (framework/core/amberx-skin-library.ts): skin cards with live pictures from each skin's tokens (/skins.css, page@1 block skins), Professional / Fun, favorites, hidden, search, light / dark / device; try on with Keep and Put it back; copies (main color, corners, spacing, table rows, icon style, wallpaper) compiled by copyAssets, delete falls back to the skin it came from; the owner offers copies and picks the new-account skin. Tests framework/core/amberx-skin-library.test.ts, apps/devconsole/plugins/skins/skins.test.ts. Kotlin twin deferred."
+  },
   "f.appearance.hubskinonly": {
     "status": "built",
     "wave": 1,

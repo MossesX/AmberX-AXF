@@ -22,6 +22,7 @@ import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader
 import { createAppSettings } from '../../../framework/core/amberx-settings';
 import { SHELL_STORE_OWNER, createAmberxShell, type AmberxShell, type ShellCommandSpec } from '../../../framework/core/amberx-shell';
 import { createSkinPreview } from '../../../framework/core/amberx-skins';
+import { createSharedSkins, createSkinLibrary } from '../../../framework/core/amberx-skin-library';
 import { createUserDesks, createUsersPolicy, starterOf, userCatalog, usersCommands, type AccountApps, type UserDesks, type UserWorld, type UsersPolicyStore } from '../../../framework/core/amberx-users';
 import { createSettingsPages, type SettingsOwner, type SettingsPages } from '../../../framework/core/settings-page';
 import type { TipsPolicy } from '../../../framework/core/desktop-tips';
@@ -71,11 +72,17 @@ export function createUserHost(o: {
   const policy = createUsersPolicy({ store: () => (db ? db.store(SHELL_STORE_OWNER) : null), asConsole });
   const userApps = () => userCatalog(o.apps, policy.last());
   const manifestOf = (folder: string) => o.plugins.find((f) => f.folder === folder)?.manifest as Record<string, unknown> | undefined;
-  /** the plugin folders of apps for everyone: the only code a user's shell ever loads */
+  /** the plugin folders of apps for everyone, and the plugins on their own that are for everyone: the only code a user's shell ever loads */
   const userPluginFolders = () => {
     const open = userApps();
-    return o.plugins.filter((f) => { const app = (f.manifest as { app?: unknown } | null)?.app; return typeof app === 'string' && open.some((m) => m.id === app && m.plugins.includes(f.folder)); });
+    return o.plugins.filter((f) => {
+      const m = f.manifest as { app?: unknown; audience?: unknown } | null;
+      if (m && m.app === undefined) return m.audience === 'everyone';
+      return typeof m?.app === 'string' && open.some((x) => x.id === m.app && x.plugins.includes(f.folder));
+    });
   };
+  /** the plugins on their own for everyone (the Skin Manager): each its own icon and window on every user's desktop */
+  const userDeskPlugins = () => userPluginFolders().filter((f) => (f.manifest as { app?: unknown } | null)?.app === undefined).map((f) => f.folder);
 
   const desks = createUserDesks({
     idleMs: o.idleMs, max: o.max,
@@ -112,14 +119,21 @@ export function createUserHost(o: {
           ...loader.plugins().map((p): SettingsOwner => ({ id: p.id, label: p.label, kind: 'plugin', ...(p.app ? { app: p.app } : {}), manifest: manifestOf(p.folder) ?? {} })),
         ],
       });
-      const skins = createSkinPreview({ shell, assets: o.assets });
+      // their own skins (amberx-skin-library@1): copies, favorites, hidden skins, a skin tried on; what the owner offers
+      // everybody and the skin a new account starts with are read from the console's own rows, never written here
+      const skinLibrary = o.assets ? createSkinLibrary({
+        shell, assets: o.assets,
+        shared: createSharedSkins({ store: () => (db ? db.store(SHELL_STORE_OWNER) : null), asConsole, owner: false }),
+      }) : undefined;
+      const skins = createSkinPreview({ shell, assets: o.assets, ...(skinLibrary ? { library: skinLibrary } : {}) });
       skinsOf = skins;
       const r = await reg.restore();
-      if (!r.ok) { pages.dispose(); skins.dispose(); reg.dispose(); loader.dispose(); shell.dispose(); throw new Error(r.message); }
+      if (!r.ok) { pages.dispose(); skins.dispose(); skinLibrary?.dispose(); reg.dispose(); loader.dispose(); shell.dispose(); throw new Error(r.message); }
+      for (const folder of userDeskPlugins()) if (!loader.plugins().some((p) => p.folder === folder)) await loader.load(folder);
       const ownPages = pages;
       const world: HostWorld & UserWorld = {
-        shell, apps: reg, settings: ownPages, skins,
-        dispose: () => { reg.dispose(); skins.dispose(); ownPages.dispose(); loader.dispose(); shell.dispose(); },
+        shell, apps: reg, settings: ownPages, skins, ...(skinLibrary ? { skinLibrary } : {}),
+        dispose: () => { reg.dispose(); skins.dispose(); skinLibrary?.dispose(); ownPages.dispose(); loader.dispose(); shell.dispose(); },
       };
       return world;
     },

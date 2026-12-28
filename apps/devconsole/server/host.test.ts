@@ -640,7 +640,8 @@ async function main() {
   check('signed out nobody is shown a skin being tried on', (await skinHost.handle({ method: 'GET', url: '/api/shell', headers: { host: HOST_DOMAIN }, body: '' } as HostRequest)).status === 401);
   check('the page draws Use beside Back to desktop, where it stays on screen on a phone', js.includes('screen.pick') && js.includes("'data-axf-toolbar': 'skin-preview-back'"));
   check('the page draws the preview with the framework\'s controls: buttons, fields, a table, collapsible cards, a menu, tabs, a dialog, a toolbar and cards', ['drawSkins', 'view.skins?.toggle', 'data-axf-skin-preview', 'fx-btn--primary', 'fx-btn--danger', 'fx-field__input', 'fx-table', 'data-fx-collapsible', 'fx-menu__item', 'fx-tabs', 'fx-dialog__head', 'fx-backdrop', "role: 'toolbar', 'aria-label': 'Sample toolbar'", 'fx-card__actions', 'fx-note', 'fx-switch__input', 'fx-check'].every((x) => js.includes(x)));
-  check('the process gives the host the skin preview', mainText.includes('createSkinPreview({ shell, assets: files.assets, landed: () => files.landed })') && mainText.includes('skins.adopt()') && mainText.includes('createHost({ shell, apps, settings, edit, land, skins,'));
+  check('the process gives the host the skin preview', mainText.includes('createSkinPreview({ shell, assets: files.assets, landed: () => files.landed') && mainText.includes('skins.adopt()') && mainText.includes('createHost({ shell, apps, settings, edit, land, skins,'));
+  check('the process gives the preview and the host the owner\'s skin library (amberx-skin-library@1), with what he shares as the console\'s own rows', mainText.includes('createSkinLibrary({') && mainText.includes('library: skinLibrary') && mainText.includes('createSharedSkins({') && mainText.includes('...(skinLibrary ? { skinLibrary } : {})'));
   check('a host with no skin preview answers as before', view.data.skins === undefined);
 
   const docker = read('apps/devconsole/Dockerfile');

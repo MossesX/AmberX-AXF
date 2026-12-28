@@ -44,6 +44,7 @@ import { FILES_MIN_SECRET, createAmberxFiles, type AmberxFiles } from '../../../
 import { createFilesCommands, filesFamily } from '../../../framework/core/amberx-files-commands';
 import { createFilesRelay, httpTransport, type FilesRelay } from './files-relay';
 import { createSkinPreview } from '../../../framework/core/amberx-skins';
+import { createSharedSkins, createSkinLibrary } from '../../../framework/core/amberx-skin-library';
 import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
 import { createRulesStore, rulesDefaults, type RulesDb } from '../../../framework/core/rules-store';
@@ -273,7 +274,13 @@ async function main() {
   // The skin preview (amberx-skin-preview@1): the ten preset skins tried on with every element on one screen. Which
   // one is tried on is the running shell's; a pick is one row in Postgres (axHub's appearance document), logged as a
   // row of its own. A landed pick that came with the image is worn from this start on (once: a later pick stays).
-  skins = createSkinPreview({ shell, assets: files.assets, landed: () => files.landed });
+  // The owner's own skins (amberx-skin-library@1): his copies, favorites and hidden skins, a skin tried on in the Skin
+  // Manager, and what he offers to everybody (the console's own rows: the copies offered, what a new account starts with).
+  const skinLibrary = files.assets ? createSkinLibrary({
+    shell, assets: files.assets, owner: true,
+    shared: createSharedSkins({ store: () => (db ? db.store(SHELL_STORE_OWNER) : null), asConsole: (run) => asking.run(CONSOLE_PERSON, run), owner: true }),
+  }) : undefined;
+  skins = createSkinPreview({ shell, assets: files.assets, landed: () => files.landed, ...(skinLibrary ? { library: skinLibrary } : {}) });
   try { if (await skins.adopt()) log('the landed skin pick this image ships with is now the skin in force'); } catch (e) { log(`the landed skin pick could not be taken on yet: ${(e as Error).message}`); }
   landings = (id) => land.landings(id);
   for (const a of apps.apps()) {
@@ -312,7 +319,7 @@ async function main() {
   pausedOf = async (person) => (await hands.gate(person)).paused;
   const handed = shell.extend(hands.commands);
   if (!handed.ok) log(`the accounts' own commands could not be added: ${handed.message}`);
-  const host = createHost({ shell, apps, settings, edit, land, skins, env, page: files.page, assets: files.assets, mcp, accounts, users: people.users, people: hands, as: (person, run) => asking.run(person, run) });
+  const host = createHost({ shell, apps, settings, edit, land, skins, ...(skinLibrary ? { skinLibrary } : {}), env, page: files.page, assets: files.assets, mcp, accounts, users: people.users, people: hands, as: (person, run) => asking.run(person, run) });
 
   const server = createServer((req, res) => {
     // a file's bytes never go through the shell: straight to the file service and back, as streams
