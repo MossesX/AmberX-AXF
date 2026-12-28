@@ -130,8 +130,9 @@ function pressables(node, out = []) {
 
 /** What only says which skin or side is on (and so may differ between skins); everything else is the screen itself. */
 const LOOK_ONLY = new Set(['look', 'lookKey', 'appLooks', 'skins', 'on', 'value', 'skin', 'mode']);
-/** A window's place in the stack counts up with every focus; it says nothing of what is on the screen. */
-const STACK_ONLY = new Set(['z']);
+/** A window's place in the stack counts up with every focus, and the shell's turn with every command (an open page
+ * watches it to hear changes made elsewhere); neither says anything of what is on the screen. */
+const STACK_ONLY = new Set(['z', 'turn']);
 /** A screen without its look: what is on it, in its order, with every label, command, address and map part. */
 const shapeOf = (view) => JSON.stringify(view, (k, v) => (LOOK_ONLY.has(k) || STACK_ONLY.has(k) ? undefined : v));
 /** Two shapes are the same; when not, the message shows where they part instead of both screens whole. */

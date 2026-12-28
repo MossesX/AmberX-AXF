@@ -49,8 +49,10 @@ function heardLeave(dl) {
 // app a leave said anywhere; in the app and in a browser, a command run on another device, by voice through Phone
 // Connect, REST or MCP (a skin said to the phone is worn on the computer at once, every window and what is typed kept)
 const LEAVE_POLL_MS = 2000;
-setInterval(async () => {
-  if (document.visibilityState === 'hidden' || !shown?.ok) return;
+// (only in a page: a test that loads this script in Node has no document to watch, or a stand-in that goes away, and
+// the timer never keeps such a test running)
+const leaveWatch = typeof document === 'undefined' ? null : setInterval(async () => {
+  if (typeof document === 'undefined' || document.visibilityState === 'hidden' || !shown?.ok) return;
   if (!inApp && typeof shown.turn !== 'number') return;
   const r = await ask('api/shell/leave');
   if (!r?.ok) return;
@@ -61,6 +63,7 @@ setInterval(async () => {
   const elsewhere = typeof r.turn === 'number' && typeof shown.turn === 'number' && r.turn !== shown.turn && !dragging && !ctxMenu && !rowMenu;
   if ((tips || elsewhere) && !busy) void draw(true);
 }, LEAVE_POLL_MS);
+leaveWatch?.unref?.();
 
 /** Whether something covers the desktop: a dialog, the Settings place, the skin preview, a menu. Taps there are not on empty desktop. */
 const deskCovered = () => Boolean(ctxMenu || rowMenu || shown?.settingsPlace?.screen || shown?.skins?.screen || document.querySelector('#amberx-windows .fx-backdrop'));

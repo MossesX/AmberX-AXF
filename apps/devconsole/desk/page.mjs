@@ -305,10 +305,11 @@ function pageForm(b, P) {
     node.addEventListener('change', (e) => {
       e.stopPropagation();
       keep();
-      // a field that saves by itself: sent when it is left, and only when it changed. A field the page drew again
-      // while it was being typed in was not left: the one drawn in its place has the keyboard and what is typed, and
-      // saves when it is left (else half a word was sent, a colour code missing its last letter)
-      if (!node.isConnected) return;
+      // a field that saves by itself: sent when it is left, and only when it changed. A field the page draws again
+      // while it is typed in is not left (the browser says `change` as it takes the old one away): the one drawn in its
+      // place has the keyboard and what is typed, and saves when it is left (else half a word was sent, a colour code
+      // missing its last letter)
+      if (painting || !node.isConnected) return;
       if (!f.save || !saveCommand || !typedPage.has(tk)) return;
       const v = value();
       if (f.required && v === '') { toast(`${f.label} cannot be empty.`, 'warning'); typedPage.delete(tk); paint(); return; }
