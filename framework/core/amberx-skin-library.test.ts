@@ -191,7 +191,7 @@ check('search finds by name or feel', (await run(ann, C.find, { text: 'mono' }))
 /* ------------------------------------------------------------------ a copy, changed and deleted while in use */
 
 const made = await run(ann, C.copy, { skin: 'harbor', name: 'Ann blue' });
-const id = made.copy as string;
+const id = made.made as string;
 check('a copy is made from any skin and opened to change', made.ok && /^copy-ann-blue-/.test(id) && made.library.edit?.copy.id === id && made.library.cards.find((c: any) => c.id === id)?.group === 'copies');
 check('nobody else has it', !(await libOf(bob)).cards.some((c) => c.id === id) && !(await libOf(brett)).cards.some((c) => c.id === id));
 check('the skins that ship cannot be changed or deleted', (await run(ann, C.change, { copy: 'harbor', part: 'corners', value: 'square' })).code === 'invalid' && (await run(ann, C.remove, { copy: 'harbor', confirm: true })).code === 'invalid');
@@ -208,26 +208,26 @@ check('Keep it closes the question and keeps the copy', (await run(ann, C.askClo
 const gone = await run(ann, C.remove, { copy: id, confirm: true });
 check('deleted while in use, the desktop falls back to the skin it came from, on the same side', gone.ok && gone.library.inForce.id === 'harbor' && gone.library.inForce.mode === 'dark' && !gone.library.cards.some((c: any) => c.id === id) && !ann.preview.skins().some((s) => s.id === id));
 const tryCopy = await run(ann, C.copy, { skin: 'sage' });
-await run(ann, C.tryOn, { skin: tryCopy.copy });
-await run(ann, C.remove, { copy: tryCopy.copy, confirm: true });
+await run(ann, C.tryOn, { skin: tryCopy.made });
+await run(ann, C.remove, { copy: tryCopy.made, confirm: true });
 check('deleted while tried on, the skin it came from is tried on instead', ann.lib.trying()?.skin === 'sage');
 await run(ann, C.putBack);
 
 /* ------------------------------------------------------------------ what the owner shares */
 
 const bc = await run(brett, C.copy, { skin: 'coral', name: 'House coral' });
-await run(brett, C.change, { copy: bc.copy, part: 'accent', value: '#b45309' });
-check('a user cannot offer or pick for new accounts', (await run(ann, C.offer, { copy: bc.copy })).code === 'not_available' && (await run(ann, C.starter, { skin: 'neon' })).code === 'not_available');
-check('a copy of his own must be offered before new accounts can start with it', (await run(brett, C.starter, { skin: bc.copy })).code === 'invalid');
-check('the owner offers a copy of his to everybody', (await run(brett, C.offer, { copy: bc.copy, on: true })).ok && (await libOf(brett)).cards.find((c) => c.id === bc.copy)!.offered);
-const shared = (await libOf(bob)).cards.find((c) => c.id === bc.copy);
-check('every account sees it, under Shared with everybody, read-only', !!shared && shared.group === 'shared' && shared.kind === 'shared' && (await run(bob, C.change, { copy: bc.copy, part: 'corners', value: 'square' })).code === 'invalid');
-check('it wears the owner\'s changes', shellLook(bob.lib.assets, null, bc.copy).vars.light['--fx-accent'] === '#b45309');
-check('a user can copy it to change it', (await run(bob, C.copy, { skin: bc.copy })).ok && (await libOf(bob)).cards.filter((c) => c.kind === 'copy').length === 1);
-check('the owner picks what a new account starts with', (await run(brett, C.starter, { skin: bc.copy })).ok);
+await run(brett, C.change, { copy: bc.made, part: 'accent', value: '#b45309' });
+check('a user cannot offer or pick for new accounts', (await run(ann, C.offer, { copy: bc.made })).code === 'not_available' && (await run(ann, C.starter, { skin: 'neon' })).code === 'not_available');
+check('a copy of his own must be offered before new accounts can start with it', (await run(brett, C.starter, { skin: bc.made })).code === 'invalid');
+check('the owner offers a copy of his to everybody', (await run(brett, C.offer, { copy: bc.made, on: true })).ok && (await libOf(brett)).cards.find((c) => c.id === bc.made)!.offered);
+const shared = (await libOf(bob)).cards.find((c) => c.id === bc.made);
+check('every account sees it, under Shared with everybody, read-only', !!shared && shared.group === 'shared' && shared.kind === 'shared' && (await run(bob, C.change, { copy: bc.made, part: 'corners', value: 'square' })).code === 'invalid');
+check('it wears the owner\'s changes', shellLook(bob.lib.assets, null, bc.made).vars.light['--fx-accent'] === '#b45309');
+check('a user can copy it to change it', (await run(bob, C.copy, { skin: bc.made })).ok && (await libOf(bob)).cards.filter((c) => c.kind === 'copy').length === 1);
+check('the owner picks what a new account starts with', (await run(brett, C.starter, { skin: bc.made })).ok);
 const cleo = make(consoleDb.for('u-cleo'), false);
 const vc = await libOf(cleo);
-check('an account that picked nothing starts with it; its own pick still wins', vc.inForce.id === bc.copy && vc.inForce.picked === false && (await cleo.preview.view()).inForce.id === bc.copy && (await libOf(ann)).inForce.id === 'harbor');
+check('an account that picked nothing starts with it; its own pick still wins', vc.inForce.id === bc.made && vc.inForce.picked === false && (await cleo.preview.view()).inForce.id === bc.made && (await libOf(ann)).inForce.id === 'harbor');
 check('the owner himself keeps his own', (await libOf(brett)).inForce.id === STARTER_SKIN);
 check('back to the default for new accounts', (await run(brett, C.starter, { skin: '' })).ok && (await libOf(cleo)).inForce.id === STARTER_SKIN);
 

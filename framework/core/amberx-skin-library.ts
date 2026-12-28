@@ -676,7 +676,7 @@ export function createSkinLibrary(o: {
         await saveMine();
         await load(true);
         ui.edit = c.id; ui.open = '';
-        return answer(`${c.name} is made: change its parts here. ${s.name} itself stays as it is.`, { copy: c.id });
+        return answer(`${c.name} is made: change its parts here. ${s.name} itself stays as it is.`, { made: c.id });
       },
     },
     {

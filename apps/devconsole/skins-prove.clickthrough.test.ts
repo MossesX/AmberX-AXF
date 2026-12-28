@@ -186,6 +186,20 @@ const seen = (p: any) => p.evaluate(() => {
   };
 });
 
+/** How well a dialog's title reads on its head: the contrast of its words on the colour behind them (WCAG). */
+const headContrast = (p: any, sel: string) => p.evaluate((q: string) => {
+  const h = document.querySelector(`${q} .fx-dialog__head :is(h2, .fx-heading)`);
+  if (!h) return null;
+  const px = (c: string) => { const m = c.match(/[\d.]+/g); if (!m) return null; const v = m.slice(0, 4).map(Number); return /^color\(srgb/.test(c) ? [v[0]! * 255, v[1]! * 255, v[2]! * 255, v[3] ?? 1] : v; };
+  const lum = (c: number[]) => { const [r, g, b] = c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+  let bg: number[] | null = null;
+  for (let n: Element | null = h; n && !bg; n = n.parentElement) { const c = px(getComputedStyle(n).backgroundColor); if (c && (c[3] === undefined || c[3] > 0.6)) bg = c; }
+  const fg = px(getComputedStyle(h).color);
+  if (!fg || !bg) return null;
+  const [x, y] = [lum(fg), lum(bg)].sort((a, b) => b - a);
+  return Number(((x! + 0.05) / (y! + 0.05)).toFixed(2));
+}, sel);
+
 /** What the second user wears, from her own shell: nothing Brett does may change it. */
 const herDesk = async () => {
   const v = await shell('ann');
@@ -299,6 +313,8 @@ async function round(b: any, size: 'desktop' | 'phone', side: 'light' | 'dark', 
     const worn = await until(p, async () => (await rootSkin(p)) === 'diner');
     const v = await seen(p);
     check(`${at}: with the dialog open, a skin said by voice is worn at once`, worn, await rootSkin(p));
+    const hc = await headContrast(p, '[data-axf-settings-dialog]');
+    check(`${at}: the dialog's title reads at AA on its head, in Diner`, hc === null || hc >= 4.5, hc);
     check(`${at}: the dialog stays open and wears it, its search words kept`, (v.dialogs as any[]).some((d) => d.id && d.same) && (await valueOf(p, FIELDS.search)) === 'branch', [v.dialogs, await valueOf(p, FIELDS.search)]);
     await shot(p, `${size}-${side}-${by}-dialog-diner`);
     const back = await say('brett', 'put it back');
@@ -339,6 +355,8 @@ async function round(b: any, size: 'desktop' | 'phone', side: 'light' | 'dark', 
     check(`${at}: the copy is renamed and its main color changed`, c && c.name === copyName && /^#?0f766e$/i.test(String(accent)), { name: c?.name, accent });
     // and its live picture follows: the card's sample button is the new main color
     check(`${at}: the copy's picture shows its new main color`, await until(p, async () => /15, 118, 110/.test(await p.evaluate((id: string) => { const n = document.querySelector(`.amberx-skinpic[data-axf-skin-card="${id}"] .amberx-skinpic__btn`); return n ? getComputedStyle(n).backgroundColor : ''; }, copyId))));
+    const ec = await headContrast(p, '[data-axf-page-dialog="edit"]');
+    check(`${at}: the copy editor's title reads at AA on its head`, ec === null || ec >= 4.5, ec);
     await shot(p, `${size}-${side}-${by}-copy-editor`);
     // offered to everybody (the owner's own), then used
     if (by === 'tap') { await run('brett', 'amberx.skins.edit.close', {}); await p.locator(`[data-axf-target="${PAGE}/dialog:edit/button:edit-close"], [data-axf-page-dialog="edit"] [data-axf-target$="/button:edit-close"]`).first().click().catch(() => null); await p.waitForTimeout(500); }

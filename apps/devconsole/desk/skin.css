@@ -9,6 +9,9 @@
 
 /* a dialog's corners, and what lies over the screen behind it */
 :root:not([data-fx-desk-dialogs-corners='asset']) .fx-dialog { border-radius: var(--fx-desk-dialog-radius); }
+/* a filled dialog head (a skin whose dialogs carry the accent bar): its title is the accent's words colour too, not
+   the page's text colour (the base sheet colours the head but its heading keeps --fx-text; this keeps it readable) */
+[data-fx-dialog-header='filled'] .fx-dialog__head :is(h2, .fx-heading) { color: var(--fx-accent-text); }
 :root[data-fx-desk-dialogs-scrim='dim'] .fx-backdrop { background: var(--fx-scrim); backdrop-filter: none; -webkit-backdrop-filter: none; }
 :root[data-fx-desk-dialogs-scrim='blur'] .fx-backdrop { background: color-mix(in srgb, var(--fx-bg) calc(var(--fx-opacity-scrim) * 80%), transparent); backdrop-filter: blur(var(--fx-blur)); -webkit-backdrop-filter: blur(var(--fx-blur)); }
 :root[data-fx-desk-dialogs-scrim='clear'] .fx-backdrop { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }

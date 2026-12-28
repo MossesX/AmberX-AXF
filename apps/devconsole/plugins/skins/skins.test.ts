@@ -135,10 +135,12 @@ async function main() {
   const p3 = await page();
   check('a card opens to a bigger look: light and dark, its themes and what it sets on the desktop', p3.dialog?.id === 'look' && JSON.stringify(p3.dialog).includes('"size":"large"') && JSON.stringify(p3.dialog).includes('"label":"Light"') && JSON.stringify(p3.dialog).includes('Title bar') && pageProblems(p3).length === 0 && pressesOk(p3).length === 0);
   const made = await run('amberx.skins.copy', { skin: 'harbor', name: 'Mine' });
+  // (`copy` in an answer is words the page puts on the clipboard: a new copy's id is `made`, never that)
+  check('Make a copy answers with the new copy as `made`, and nothing for the clipboard', typeof made.made === 'string' && made.copy === undefined);
   const p4 = await page();
   check('Make a copy opens its editor: name, main color, corners, spacing, table rows, icon style, wallpaper', made.ok && p4.dialog?.id === 'edit' && ['Name', 'Main color', 'Corners', 'Spacing', 'Table rows', 'Icon style', 'Wallpaper'].every((w) => JSON.stringify(p4.dialog).includes(`"label":"${w}"`)) && pageProblems(p4).length === 0 && pressesOk(p4).length === 0, pageProblems(p4).join('; '));
-  check('the editor shows a live picture of the copy', JSON.stringify(p4.dialog).includes(`"id":"${made.copy}"`) && JSON.stringify(p4.dialog).includes('"kind":"skins"'));
-  await run('amberx.skins.change', { copy: made.copy, part: 'corners', value: 'square' });
+  check('the editor shows a live picture of the copy', JSON.stringify(p4.dialog).includes(`"id":"${made.made}"`) && JSON.stringify(p4.dialog).includes('"kind":"skins"'));
+  await run('amberx.skins.change', { copy: made.made, part: 'corners', value: 'square' });
   const p5 = await page();
   check('a changed part can be reset on its own, or every part', JSON.stringify(p5.dialog).includes('"id":"reset-corners"') && JSON.stringify(p5.dialog).includes('"id":"reset-all"'));
   // the editor by voice: the value names its part; a said name starts with a capital
@@ -148,14 +150,14 @@ async function main() {
   check('by voice: "make the main color meadow", "set the corners to round", "make the table rows shaded"', said.every((r) => r.ok) && part('accent') === '#167e4d' && part('corners') === 'round' && part('rows') === 'shaded', said.map((r) => r.said ?? r.message)); // theme-ok: the colour a copy is given in a test
   check('by voice: a colour code works too, and a word on no list says what it takes', (await d.shell.voice('make the main color #0f766e') as any).ok && (await run('amberx.skins.library')).library?.edit?.parts.find((x: any) => x.id === 'accent')?.value === '#0f766e' && /none of the choices/.test((await d.shell.voice('make the main color fhqwhgads') as any).message ?? '')); // theme-ok: the colour a copy is given in a test
   check('by voice: a said name starts with a capital', ed?.copy?.name === 'Mine by voice', ed?.copy?.name);
-  await run('amberx.skins.change', { copy: made.copy, part: 'corners', value: 'square' });
+  await run('amberx.skins.change', { copy: made.made, part: 'corners', value: 'square' });
   // deleting by voice: asked, then "confirm delete the skin" deletes it (a spare copy, so the rest of the test keeps Mine)
   const spare = await run('amberx.skins.copy', { skin: 'harbor', name: 'Spare' });
   const asked = await d.shell.voice('delete my spare copy') as any;
   const gone = await d.shell.voice('confirm delete the skin') as any;
-  check('by voice: "delete my spare copy" asks, "confirm delete the skin" deletes it', asked.ok && gone.ok && !d.lib.listed().some((x) => x.id === spare.copy), [asked.said ?? asked.message, gone.said ?? gone.message]);
-  await run('amberx.skins.edit', { copy: made.copy });
-  await run('amberx.skins.ask', { copy: made.copy });
+  check('by voice: "delete my spare copy" asks, "confirm delete the skin" deletes it', asked.ok && gone.ok && !d.lib.listed().some((x) => x.id === spare.made), [asked.said ?? asked.message, gone.said ?? gone.message]);
+  await run('amberx.skins.edit', { copy: made.made });
+  await run('amberx.skins.ask', { copy: made.made });
   const p6 = await page();
   check('deleting asks first, in a small dialog, with Keep it', p6.dialog?.id === 'ask' && p6.dialog.size === 'small' && p6.dialog.close.label === 'Keep it' && JSON.stringify(p6.dialog.actions).includes('"confirm":true'));
   await run('amberx.skins.ask.close');
@@ -176,7 +178,7 @@ async function main() {
   /* ---------------------------------------------------------------- Appearance agrees, and More skins */
 
   const box = appearanceBox({ list: d.preview.skins(), inForce: (await d.preview.view()).inForce }, { more: true });
-  check('the Skin list in Appearance has the same skins, the copy included, and the one in use picked', same(box.skin.options!.slice(1).map((o) => o.id), d.lib.listed().map((s) => s.id)) && box.skin.options!.some((o) => o.id === made.copy) && box.skin.value === 'coral');
+  check('the Skin list in Appearance has the same skins, the copy included, and the one in use picked', same(box.skin.options!.slice(1).map((o) => o.id), d.lib.listed().map((s) => s.id)) && box.skin.options!.some((o) => o.id === made.made) && box.skin.value === 'coral');
   check('Appearance has More skins, which opens the Skin Manager', box.more?.command === 'amberx.open' && (box.more?.args as any).app === SKIN_MANAGER_APP);
   const menu = desktopMenu({ appearance: box, tiles: [], windows: 0 } as any);
   check('so does the desktop\'s hold menu', JSON.stringify(menu).includes('"id":"more-skins"'));
@@ -186,7 +188,7 @@ async function main() {
   const off = await d.loader.unload('skins');
   check('the plugin can be removed', off.ok && !d.shell.commands().some((c) => c.id.startsWith('skins.')));
   check('removed, the skin in use stays', (await d.preview.view()).inForce.id === 'coral');
-  check('and the Skin list in Appearance still offers every skin, copies included', d.preview.skins().some((s) => s.id === made.copy) && d.preview.skins().length === PRESET_SKINS.length + 1);
+  check('and the Skin list in Appearance still offers every skin, copies included', d.preview.skins().some((s) => s.id === made.made) && d.preview.skins().length === PRESET_SKINS.length + 1);
   check('and the dock\'s Skins button opens the preview again', (await run(dock.toggle.command, dock.toggle.args)).ok && (await d.preview.view()).open === true);
   await run('amberx.skins.close');
   const back = await d.loader.load('skins');
@@ -203,7 +205,7 @@ async function main() {
   check('uninstalled, no command, icon or window of it is left', un.ok && left.length === 0 && !d.shell.apps().some((a) => a.id === SKIN_MANAGER_APP) && !(await d.shell.workspace()).windows.some((w) => w.app === SKIN_MANAGER_APP), JSON.stringify({ un, left }));
   const kept = await (d.loader as any).scan?.();
   check('and no setting of it is left', JSON.stringify(await (async () => { try { return await ownerStoreList(); } catch { return []; } })()).indexOf('showLines') === -1, JSON.stringify(kept ?? '').slice(0, 200));
-  check('uninstalled, the skin in use and every copy stay (they are the framework\'s, not the plugin\'s)', (await d.preview.view()).inForce.id === 'coral' && d.preview.skins().some((s) => s.id === made.copy));
+  check('uninstalled, the skin in use and every copy stay (they are the framework\'s, not the plugin\'s)', (await d.preview.view()).inForce.id === 'coral' && d.preview.skins().some((s) => s.id === made.made));
 
   /* ---------------------------------------------------------------- a user, and the skins away */
 
@@ -211,7 +213,7 @@ async function main() {
   await u.loader.load('skins');
   const pu = (await u.shell.run('skins.screen', { width: 1000 })) as any;
   check('a user\'s page has no For everybody section and no owner presses', pageProblems(pu).length === 0 && !JSON.stringify(pu).includes('"id":"everybody"') && !JSON.stringify(pu).includes('amberx.skins.offer') && !JSON.stringify(pu).includes('amberx.skins.starter'));
-  check('a user sees none of the owner\'s copies unless he offers them', !JSON.stringify(pu).includes(made.copy));
+  check('a user sees none of the owner\'s copies unless he offers them', !JSON.stringify(pu).includes(made.made));
   const bare = createAmberxShell();
   const bareLoader = createPluginLoader({ shell: bare, source: pluginSource(folders.filter((f) => f.folder === 'skins')) });
   await bareLoader.load('skins');
