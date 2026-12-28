@@ -594,8 +594,11 @@ button.fx-banner__badge:focus-visible { outline: 2px solid var(--fx-accent); out
 @media (prefers-reduced-motion: reduce) { .fx-menu__spinner { animation: none; border-top-color: var(--fx-border); } }
 
 /* context-menu asset variants */
-.fx-ctx { position: fixed; min-width: 220px; padding: var(--fx-dens-gap-md); z-index: 80; animation: fx-pop 120ms ease both; }
+.fx-ctx { position: fixed; min-width: 220px; padding: var(--fx-dens-gap-md); z-index: 80; animation: fx-pop-solid 120ms ease both; }
 @keyframes fx-pop { from { opacity: 0; transform: scale(.97); } }
+/* a menu is solid from its first frame (a hold opens it under the finger: nothing behind it ever shows through) */
+@keyframes fx-pop-solid { from { transform: scale(.97); } }
+@keyframes fx-in-solid { from { transform: translateY(4px); } }
 [data-fx-ctx='compact'] .fx-ctx .fx-menu__item { padding: var(--fx-dens-gap-md) var(--fx-dens-gap-xl); font-size: var(--fx-type-scale-sm); }
 [data-fx-ctx='roomy'] .fx-ctx { padding: var(--fx-dens-gap-lg); min-width: 250px; }
 [data-fx-ctx='roomy'] .fx-ctx .fx-menu__item { padding: var(--fx-dens-gap-xl) var(--fx-dens-gap-2xl); }
@@ -1710,6 +1713,16 @@ textarea.fx-input { resize: vertical; white-space: pre; }
 [data-fx-popup-open='fade'] .fx-ctx, [data-fx-popup-open='fade'] .fx-popover, [data-fx-popup-open='fade'] .fx-toast { animation: fx-fade var(--fx-motion) var(--fx-ease) both; }
 [data-fx-popup-open='scale'] .fx-ctx, [data-fx-popup-open='scale'] .fx-popover, [data-fx-popup-open='scale'] .fx-toast { animation: fx-pop var(--fx-motion) var(--fx-ease) both; }
 [data-fx-popup-open='slide'] .fx-ctx, [data-fx-popup-open='slide'] .fx-popover, [data-fx-popup-open='slide'] .fx-toast { animation: fx-in calc(var(--fx-motion) * 1.4) var(--fx-ease) both; }
+/* a context menu never fades in, whatever the behaviour theme picks: it moves in solid (fade = it is simply there) */
+[data-fx-popup-open='fade'] .fx-ctx { animation: none; }
+[data-fx-popup-open='scale'] .fx-ctx { animation-name: fx-pop-solid; }
+[data-fx-popup-open='slide'] .fx-ctx { animation-name: fx-in-solid; }
+
+/* An animation plays once, when a thing opens (open-once). A page that draws everything again (the AmberX desktop
+   draws the whole screen with every answer) marks what was already open with data-fx-shown: an open dialog, its
+   backdrop, a menu, a sheet or a picker stays solid through every draw instead of fading, scaling or sliding in again,
+   in every skin and with every dialog, drawer and pop-up animation the behaviour theme picks. */
+:is(.fx-backdrop, .fx-dialog, .fx-ctx, .fx-popover, .fx-menu__sub, .fx-toast, .fx-panes__scrim, .fx-panes__sheet, .fx-pick__panel, .fx-pick__scrim, .fx-taptip, .fx-help-tip, .fx-ref-peek)[data-fx-shown] { animation: none !important; }
 
 /* toast corners the pop-up asset doesn't have */
 [data-fx-toast-pos='top-left'] .fx-toasts { top: 16px; left: 16px; }

@@ -248,6 +248,60 @@ window.addEventListener('popstate', () => {
   if (ctxMenu) { focusNext = ctxMenu.back ?? ctxMenu.base; ctxMenu = null; paint(); }
 });
 
+/**
+ * An animation plays once, when a thing opens (framework/ui/axf.css, `[data-fx-shown]`). Every draw makes the open
+ * dialogs, backdrops and menus again, so their opening animation would play again with each one. The stylesheet says
+ * which things open with an animation; this only reads what the page is playing: whatever finished its animation is
+ * marked as shown, what is shown (or still opening) is noted before a draw by what it is, its address and the window
+ * it is in, and after the draw the same ones are marked again, so they stay solid instead of coming in once more.
+ */
+const SHOWN_ATTRS = ['data-axf-target', 'data-axf-dialog-of', 'data-axf-sample-dialog', 'data-axf-page-dialog', 'data-axf-settings-dialog', 'data-axf-settings-dialog-of', 'data-axf-rowmenu', 'data-axf-window-key', 'aria-label'];
+const shownAttrs = (x) => SHOWN_ATTRS.map((a) => x.getAttribute?.(a) ?? '');
+function openKey(n) {
+  const parts = [[n.localName, n.getAttribute('class') ?? '', ...shownAttrs(n)].join('|')];
+  for (let x = n.parentElement; x && x !== document.body; x = x.parentElement) {
+    const attrs = shownAttrs(x);
+    if (attrs.some(Boolean)) parts.push(attrs.join('|'));
+  }
+  return parts.join('>');
+}
+/** What is coming in right now: the things an animation that ends (never a spinner, which goes round for good) plays on. */
+function opening() {
+  const out = new Set();
+  try {
+    for (const a of document.getAnimations()) {
+      const n = a.effect?.target;
+      if (n?.nodeType === 1 && !a.effect.pseudoElement && Number.isFinite(a.effect.getComputedTiming().iterations)) out.add(n);
+    }
+  } catch { /* nothing kept */ }
+  return out;
+}
+document.addEventListener('animationend', (e) => { if (!e.pseudoElement && e.target?.nodeType === 1) e.target.setAttribute('data-fx-shown', ''); }, true);
+function openNow() {
+  const seen = new Map();
+  const kinds = new Set();
+  try {
+    for (const n of new Set([...document.querySelectorAll('[data-fx-shown]'), ...opening()])) {
+      const k = openKey(n);
+      seen.set(k, (seen.get(k) ?? 0) + 1);
+      if (n.classList[0]) kinds.add(n.classList[0]);
+    }
+  } catch { /* nothing kept */ }
+  return { seen, kinds };
+}
+/** After a draw: the things of the same kinds as what was open, each marked when it was there before (in page order). */
+function markShown({ seen, kinds }) {
+  try {
+    const now = new Set();
+    for (const kind of kinds) for (const n of document.getElementsByClassName(kind)) now.add(n);
+    for (const n of [...now].sort((x, y) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))) {
+      const k = openKey(n);
+      const left = seen.get(k) ?? 0;
+      if (left > 0) { n.setAttribute('data-fx-shown', ''); seen.set(k, left - 1); }
+    }
+  } catch { /* the draw stands as it is */ }
+}
+
 /** Whether a draw ever went through: until one has, what is on the page is only the first load's grey shapes. */
 let painted = false;
 /** Whether a draw is under way: a field taken away by it was not left by the person, and saves nothing. */
@@ -257,8 +311,9 @@ let painting = false;
 function paint() {
   if (dragging) { paintLater = true; return; }
   const putBack = keepPlace();
+  const wasOpen = openNow();
   painting = true;
-  try { paintView(); painted = true; fitRoom(); fitRows(); } catch (e) {
+  try { paintView(); markShown(wasOpen); painted = true; fitRoom(); fitRows(); } catch (e) {
     pageErrors.report('draw', e);
     // (the grey shapes of the first load are no page: they go too)
     if (!painted || !$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));

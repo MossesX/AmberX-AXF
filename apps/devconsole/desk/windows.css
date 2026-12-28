@@ -2,6 +2,8 @@
 
 /* the windows stack among themselves: a window's own order (it grows with every focus) never lifts it over a menu or over what the shell says (the toasts) */
 #amberx-windows { position: relative; z-index: 50; }
+/* an open menu or dialog is above the dock (and its bottom edge) even while the dock floats over the windows by itself */
+#amberx-windows:has(> :is(.fx-ctx, .fx-backdrop)) { z-index: 57; }
 /* how tall a window's bar is: the skin's (desk-skin@1 titlebar.height) until the person picks Small or Large for
    themselves (desktop-look@1), which wins. Its buttons and name grow with it */
 :is(#amberx-windows, .amberx-skindesk) .fx-window { --amberx-bar-scale: var(--fx-desk-title-scale); }
