@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "pitch",
+  "name": "Pitch",
+  "version": "1.0.0",
+  "description": "Deep black for OLED phones. True black for OLED screens, one cool accent, nothing else lit.",
+  "author": "AmberX AXF",
+  "tags": [
+    "black",
+    "oled",
+    "minimal",
+    "skin",
+    "preset",
+    "professional",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "focus-top",
+    "colorTheme": "pitch-white",
+    "colorThemes": {
+      "light": "pitch-white",
+      "dark": "pitch-black"
+    },
+    "styleTheme": "pitch-oled",
+    "behaviorTheme": "minimal-motion",
+    "assets": {
+      "button": "lounge",
+      "container": "lounge",
+      "dialog": "lounge",
+      "popup": "lounge",
+      "tab-group": "pills",
+      "context-menu": "glass-minimal",
+      "toolbar": "minimal-glass",
+      "typography": "standard",
+      "density": "standard",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "True black for OLED screens, one cool accent, nothing else lit.",
+      "group": "professional"
+    },
+    "extras": {
+      "spacing": "compact"
+    },
+    "iconPack": "amberx-hairline",
+    "desktop": {
+      "titlebar": {
+        "height": "standard",
+        "fill": "bg",
+        "name": "center",
+        "weight": "medium",
+        "divider": "none",
+        "inactive": "same",
+        "font": "ui",
+        "case": "asis"
+      },
+      "buttons": {
+        "shape": "glyph",
+        "hover": "ring"
+      },
+      "frame": {
+        "edge": "hairline",
+        "corners": "round",
+        "shadow": "none",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "circle",
+        "fill": "outline",
+        "depth": "flat",
+        "label": "plain"
+      },
+      "dock": {
+        "style": "pill",
+        "marks": "dot"
+      },
+      "menus": {
+        "bar": "transparent",
+        "corners": "round"
+      },
+      "dialogs": {
+        "corners": "xl",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "thin",
+        "thumb": "muted"
+      },
+      "statusbar": {
+        "fill": "bg",
+        "divider": "none",
+        "badges": "dot"
+      },
+      "phone": {
+        "status": "bg",
+        "nav": "bg",
+        "tabs": "bg"
+      },
+      "wallpaper": {
+        "light": "void",
+        "dark": "void"
+      },
+      "controls": {
+        "edge": "asset",
+        "labels": "asset"
+      }
+    }
+  }
+}

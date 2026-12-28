@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "pitch-oled",
+  "name": "Pitch OLED",
+  "version": "1.0.0",
+  "description": "Pitch skin's style: Deep black for OLED phones.",
+  "author": "AmberX AXF",
+  "tags": [
+    "black",
+    "oled",
+    "minimal",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Sora', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontDisplay": "'Sora', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 14,
+    "radius": {
+      "sm": 8,
+      "md": 12,
+      "lg": 16
+    },
+    "space": 9,
+    "borderWidth": 1,
+    "shadow": {
+      "sm": "none",
+      "md": "0 0 0 1px var(--fx-border)",
+      "lg": "0 0 0 1px var(--fx-border)"
+    },
+    "density": "comfortable",
+    "motion": 160,
+    "blur": 0,
+    "headingWeight": 600,
+    "tracking": -0.01,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 1,
+    "wrapGroups": false
+  }
+}

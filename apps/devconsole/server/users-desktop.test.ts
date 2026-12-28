@@ -109,7 +109,9 @@ async function main() {
   const run = (who: [string, 'admin' | 'user'], command: string, args: Record<string, unknown> = {}) => call(who, 'POST', '/api/shell/run', { command, args });
   const say = (who: [string, 'admin' | 'user'], text: string) => call(who, 'POST', '/api/shell/voice', { text });
   const view = async (who: [string, 'admin' | 'user']) => (await call(who, 'GET', '/api/shell')).data;
-  const tiles = async (who: [string, 'admin' | 'user']) => ((await view(who)).desktop?.tiles ?? []).map((t: { id: string }) => t.id).join(',');
+  // (the apps of a desktop; the Skin Manager, a desktop plugin for everybody, is checked on its own below)
+  const allTiles = async (who: [string, 'admin' | 'user']) => ((await view(who)).desktop?.tiles ?? []).map((t: { id: string }) => t.id);
+  const tiles = async (who: [string, 'admin' | 'user']) => (await allTiles(who)).filter((id: string) => id !== 'skins').join(',');
 
   // closed: the "not ready" page, as before
   const closed = await call(SAM, 'GET', '/api/shell');
@@ -127,6 +129,7 @@ async function main() {
   const samView = await view(SAM);
   check('a user gets a desktop of their own', samView.ok === true && samView.desk?.for === 'user' && samView.desk?.name === 'sam');
   check('a new user starts with exactly the starter set', (await tiles(SAM)) === 'notes', await tiles(SAM));
+  check('every user also has the Skin Manager, a desktop plugin for everybody, with its own icon', (await allTiles(SAM)).includes('skins'), (await allTiles(SAM)).join());
   check('a user is offered only apps for everyone', (samView.available ?? []).map((a: { id: string }) => a.id).join() === 'todo');
   const samCommands: string[] = samView.commands.map((c: { id: string }) => c.id);
   check('none of Brett\'s commands is in a user\'s shell', !samCommands.some((id) => /^amberx\.(users|rules|accounts|host|edit|land)\b/.test(id) || id.startsWith('devconsole.') || id.startsWith('server-screens.')), samCommands.filter((id) => /users|rules|devconsole/.test(id)).join());

@@ -136,6 +136,8 @@ export interface PlaceAppearance {
   side: SettingsItem;
   /** set when no look can be picked here, with why */
   locked?: string;
+  /** More skins: opens the Skin Manager (amberx-skin-library@1) where every skin is seen, tried on and copied; none = it is not on this desktop */
+  more?: SettingsAction;
 }
 
 export interface DesktopSettingsScreen {
@@ -167,7 +169,13 @@ export function matches(thing: { label: string; hint?: string; words?: string },
 }
 
 /** The Appearance box as a port draws it. Pure. `skins` null = this host has no skins to pick from. */
-export function appearanceBox(skins: { list: Array<{ id: string; name: string; caption: string }>; inForce: { id: string; name: string; picked: boolean; mode: 'light' | 'dark' | 'system' } } | null): PlaceAppearance {
+/** The Skin Manager's More skins press (the plugin `skins` on the desktop). */
+export const MORE_SKINS: SettingsAction = Object.freeze({
+  id: 'more-skins', label: 'More skins…', hint: 'Every skin as a picture: try one on, keep it, make a copy and change it', command: 'amberx.open', args: Object.freeze({ app: 'skins' }) as Record<string, unknown>,
+  address: `${APPEARANCE_ADDRESS}/button:more-skins`,
+});
+
+export function appearanceBox(skins: { list: Array<{ id: string; name: string; caption: string; group?: string }>; inForce: { id: string; name: string; picked: boolean; mode: 'light' | 'dark' | 'system' } } | null, o: { more?: boolean } = {}): PlaceAppearance {
   const address = APPEARANCE_ADDRESS;
   const list = skins?.list ?? [];
   const force = skins?.inForce ?? { id: '', name: '', picked: false, mode: 'system' as const };
@@ -179,7 +187,7 @@ export function appearanceBox(skins: { list: Array<{ id: string; name: string; c
     kind: 'select', level: 'simple', shown: true, value: picked, address: `${address}/setting:skin`, part: part('skin'),
     options: [
       { id: APPEARANCE_DEFAULT, label: force.name && picked === APPEARANCE_DEFAULT ? `Default (${force.name})` : 'Default', hint: 'The skin axHub names', on: picked === APPEARANCE_DEFAULT, command: command(C.skin), args: { skin: APPEARANCE_DEFAULT }, address: `${address}/button:skin-${APPEARANCE_DEFAULT}` },
-      ...list.map((s) => ({ id: s.id, label: s.name, ...(s.caption ? { hint: s.caption } : {}), on: s.id === picked, command: command(C.skin), args: { skin: s.id }, address: `${address}/button:skin-${dashed(s.id)}` })),
+      ...list.map((s) => ({ id: s.id, label: s.name, ...(s.caption ? { hint: s.caption } : {}), ...(s.group ? { group: s.group } : {}), on: s.id === picked, command: command(C.skin), args: { skin: s.id }, address: `${address}/button:skin-${dashed(s.id)}` })),
     ],
   };
   const side: SettingsItem = {
@@ -192,6 +200,7 @@ export function appearanceBox(skins: { list: Array<{ id: string; name: string; c
     id: 'appearance', label: 'Appearance', address,
     hint: 'The skin, and light, dark or follow the device, for the whole desktop: every app and plugin on it wears it. A pick shows at once and is kept on axHub.',
     skin: locked ? { ...skin, locked } : skin, side: locked ? { ...side, locked } : side, ...(locked ? { locked } : {}),
+    ...(o.more && !locked ? { more: { ...MORE_SKINS, args: { ...MORE_SKINS.args } } } : {}),
   };
 }
 
@@ -248,7 +257,10 @@ export function desktopMenu(s: DesktopMenuState): DesktopMenu {
     const choice = (o: SettingsOption, prefix: string): DesktopMenuItem => ({ id: `${prefix}-${dashed(o.id)}`, label: o.label, ...(o.hint ? { hint: o.hint } : {}), command: o.command!, args: { ...(o.args ?? {}) }, on: Boolean(o.on) });
     items.push({
       id: 'appearance', label: 'Appearance', hint: look.hint,
-      items: [...(look.skin.options ?? []).map((o) => choice(o, 'skin')), { id: 'appearance-sep', label: '', separator: true }, ...(look.side.options ?? []).map((o) => choice(o, 'side'))],
+      items: [
+        ...(look.skin.options ?? []).map((o) => choice(o, 'skin')), { id: 'appearance-sep', label: '', separator: true }, ...(look.side.options ?? []).map((o) => choice(o, 'side')),
+        ...(look.more ? [{ id: 'appearance-sep-more', label: '', separator: true as const }, { id: look.more.id, label: look.more.label, ...(look.more.hint ? { hint: look.more.hint } : {}), command: look.more.command, args: { ...look.more.args } }] : []),
+      ],
     });
   }
   if (s.look) {
@@ -523,7 +535,9 @@ export function createDesktopSettings(o: {
   const appearance = async (): Promise<PlaceAppearance> => {
     const s = o.skins?.();
     if (!s) return appearanceBox(null);
-    try { return appearanceBox({ list: s.skins(), inForce: (await s.view()).inForce }); } catch { return appearanceBox(null); }
+    // (More skins when the Skin Manager is on this desktop)
+    const more = shell.commands().some((c) => c.id === 'skins.screen');
+    try { const inForce = (await s.view()).inForce; return appearanceBox({ list: s.skins(), inForce }, { more }); } catch { return appearanceBox(null); }
   };
   const ran = async (id: string, args: Record<string, unknown>) => {
     const r = await shell.run(id, args);

@@ -58,6 +58,8 @@ export const ROUTES: readonly AccessRoute[] = Object.freeze([
   route('/axf.css', READ, 'everyone', 'host', 'the framework\'s stylesheet'),
   route('/desktop.css', READ, 'everyone', 'host', 'the desktop\'s layout'),
   route('/look.css', READ, 'everyone', 'host', 'the look you wear: your own pick'),
+  route('/skins.css', READ, 'everyone', 'host', 'the Skin Manager\'s cards: every skin in your own list, each wearing its own tokens'),
+  route('/fonts', READ, 'everyone', 'host', 'the fonts the skins wear, bundled with the app, each with its licence beside it: the framework\'s own files, no data', true),
   route('/api/shell', READ, 'everyone', 'host', 'your own desktop as data'),
   route('/api/shell/run', ['POST'], 'everyone', 'host', 'run a command of your own shell; each command says who may use it'),
   route('/api/shell/voice', ['POST'], 'everyone', 'host', 'run what was said, on your own shell'),
@@ -93,6 +95,8 @@ export const SHELL_COMMANDS: Readonly<Record<string, AccessWho>> = Object.freeze
   tile: 'everyone', tiles: 'everyone', window: 'everyone', windows: 'everyone',
   // your own settings and look: the skin and side, the dock, the windows' bar and buttons, the wallpaper
   settings: 'everyone', skins: 'everyone', appearance: 'everyone', dock: 'everyone', wallpaper: 'everyone',
+  // offering a copy of a skin to everybody, and the skin a new account starts with, are the owner's
+  'skins.offer': 'owner', 'skins.starter': 'owner',
   // the tips of your own desktop; whether everybody else gets them is the owner's
   tips: 'everyone', 'tips.users': 'owner',
   // the widgets of your own desktop: which are on, where, how big, their own settings

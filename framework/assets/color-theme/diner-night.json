@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "diner-night",
+  "name": "Diner Night",
+  "version": "1.0.0",
+  "description": "Diner skin, dark side: A diner menu: checkerboard and a neon sign.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "diner",
+    "neon",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#120a14",
+      "surface": "#1d1220",
+      "surface2": "#241628",
+      "surface3": "#2f1d34",
+      "text": "#fff0f5",
+      "muted": "#d2b3c4",
+      "border": "#4a2c50",
+      "accent": "#ff3d8b",
+      "accentText": "#120a14",
+      "accentSoft": "rgba(255,61,139,0.16)",
+      "danger": "#ff7a7a",
+      "success": "#4dffc3",
+      "warning": "#ffd166",
+      "info": "#3df5ff",
+      "focus": "#3df5ff",
+      "shadow": "rgba(0,0,0,0.6)"
+    }
+  }
+}

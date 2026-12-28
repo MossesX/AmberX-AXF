@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "diner-day",
+  "name": "Diner Day",
+  "version": "1.0.0",
+  "description": "Diner skin, light side: A diner menu: checkerboard and a neon sign.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "diner",
+    "neon",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#fdf3e1",
+      "surface": "#ffffff",
+      "surface2": "#fff8ec",
+      "surface3": "#f3e3c7",
+      "text": "#2a1414",
+      "muted": "#664540",
+      "border": "#d9bfa0",
+      "accent": "#c00f2c",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(192,15,44,0.1)",
+      "danger": "#8f0b1f",
+      "success": "#1f6f5c",
+      "warning": "#7e4b00",
+      "info": "#0f6670",
+      "focus": "#0f6670",
+      "shadow": "rgba(60,20,20,0.2)"
+    }
+  }
+}

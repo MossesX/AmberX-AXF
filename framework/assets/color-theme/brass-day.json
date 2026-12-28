@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "brass-day",
+  "name": "Brass Day",
+  "version": "1.0.0",
+  "description": "Brass skin, light side: Warm stone and brass.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "warm",
+    "stone",
+    "brass",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#f1ede6",
+      "surface": "#faf7f2",
+      "surface2": "#f5f1ea",
+      "surface3": "#e6dfd3",
+      "text": "#2a241d",
+      "muted": "#655a4d",
+      "border": "#d8cfc0",
+      "accent": "#7f5c1d",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(127,92,29,0.1)",
+      "danger": "#a2342a",
+      "success": "#3f6b3a",
+      "warning": "#9a4f0e",
+      "info": "#3d6280",
+      "focus": "#7f5c1d",
+      "shadow": "rgba(60,45,25,0.14)"
+    }
+  }
+}

@@ -59,6 +59,10 @@ export function sharedSet(root = ROOT) {
     for (const n of readdirSync(join(fw, t))) {
       if (!n.endsWith('.json')) continue;
       if (t === 'settings' && forOnly.size && forOnly.has(readJson(join(fw, t, n))?.data?.builtFor)) continue;
+      // an asset tagged for the AmberX shell alone (the skins made for its desktop, Dec 28 2026, and the colour and
+      // style themes and icon packs only they use) is not baked into the older apps: none of them draws the desktop,
+      // and the shell reads framework/assets itself
+      if ((readJson(join(fw, t, n))?.tags ?? []).includes(AMBERX_ONLY_TAG)) continue;
       refs.push(`${t}/${n.slice(0, -5)}`);
     }
   }
@@ -74,10 +78,31 @@ export function sharedSet(root = ROOT) {
   return out;
 }
 
+/**
+ * Fields of a shared asset only the AmberX shell reads, left out of what is baked into the apps: a skin's desktop
+ * parts (`data.desktop`, desk-skin@1: title bars, window buttons, dock, wallpaper …) are for the desktop, which no
+ * baked app draws, so its copy of the skin is the skin without them (as the default settings interface of a type only
+ * the shell draws stays out, above). The shell reads framework/assets itself.
+ */
+/** The tag that keeps a framework asset out of the shared set: it is the AmberX shell's alone. */
+export const AMBERX_ONLY_TAG = 'amberx-only';
+
+export const SHELL_ONLY_FIELDS = Object.freeze({ skin: ['desktop'] });
+/** The bytes an app is baked with for one shared asset: the file, less the fields only the AmberX shell reads. */
+export function bakedBytes(ref, file) {
+  const raw = readFileSync(file);
+  const drop = SHELL_ONLY_FIELDS[ref.split('/')[0]];
+  if (!drop) return raw;
+  const a = JSON.parse(raw.toString('utf8'));
+  if (!a?.data || !drop.some((k) => k in a.data)) return raw;
+  for (const k of drop) delete a.data[k];
+  return Buffer.from(`${JSON.stringify(a, null, 2)}\n`);
+}
+
 /** rel path under src/axf → hash, for the shared set as it should be baked. */
 export function sharedTree(root = ROOT) {
   const out = {};
-  for (const [ref, file] of sharedSet(root)) out[`assets/${ref}.json`] = sha(readFileSync(file));
+  for (const [ref, file] of sharedSet(root)) out[`assets/${ref}.json`] = sha(bakedBytes(ref, file));
   return out;
 }
 
@@ -90,7 +115,7 @@ export function bake(dir, root = ROOT) {
   for (const [ref, file] of sharedSet(root)) {
     const to = join(target, `${ref}.json`);
     mkdirSync(dirname(to), { recursive: true });
-    writeFileSync(to, readFileSync(file));
+    writeFileSync(to, bakedBytes(ref, file));
     n++;
   }
   return n;

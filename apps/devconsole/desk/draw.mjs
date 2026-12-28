@@ -168,16 +168,20 @@ window.addEventListener('popstate', () => {
 
 /** Whether a draw ever went through: until one has, what is on the page is only the first load's grey shapes. */
 let painted = false;
+/** Whether a draw is under way: a field taken away by it was not left by the person, and saves nothing. */
+let painting = false;
 
 /** Draw what the shell last said. A draw that throws is logged and says so; it never leaves an empty page. */
 function paint() {
   if (dragging) { paintLater = true; return; }
   const putBack = keepPlace();
+  painting = true;
   try { paintView(); painted = true; fitRoom(); fitRows(); } catch (e) {
     pageErrors.report('draw', e);
     // (the grey shapes of the first load are no page: they go too)
     if (!painted || !$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));
   }
+  painting = false;
   putBack();
   syncMenuHistory();
   if (focusNext) {

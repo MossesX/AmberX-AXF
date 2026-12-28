@@ -34,6 +34,7 @@
  *
  * Pure: no DOM, no React, no file system. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
+import skinsLibraryJson from '../libs/skins/library.json';
 import { DESKTOP_ADDRESS } from './amberx-desktop';
 import { LOOK_DOC, shellLook, skinShips, type LookAssets, type LookMode } from './amberx-look';
 import { PRESET_SKINS } from './amberx-settings';
@@ -41,6 +42,7 @@ import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec,
 import { APPEARANCE_FRAME, mergeAppearance, normalizeAppearance } from './engines/appearance';
 import { CONSOLE_ASSET_REFS, type SettingsLayout } from './engines/console-assets.mjs';
 import { validateAsset } from './validate';
+import { DESK_SKIN_PARTS } from './engines/desk-skin.mjs';
 // @ts-ignore: a plain .mjs engine with no type declarations yet (its results are typed here: SkinArrangement)
 import { skinArrangeErrors, skinArrangement, skinSettingsArrangement } from './engines/skin-assets.mjs';
 
@@ -215,6 +217,24 @@ export function skinScreenArrangement(maps: SkinMaps, skin: { data?: Record<stri
   };
 }
 
+/** One part of the desktop a skin sets, as the preview says it: its name, what it is set to, and whose it is. */
+export interface SkinDeskPart { id: string; label: string; says: string; from: 'skin' | 'framework' }
+
+/** What each field of a part is called on screen. */
+const DESK_FIELD_WORDS: Record<string, string> = {
+  height: 'Height', fill: 'Fill', name: 'Name', weight: 'Weight', divider: 'Line', inactive: 'Behind', shape: 'Shape', hover: 'On hover', edge: 'Edge',
+  corners: 'Corners', shadow: 'Shadow', glass: 'See-through', tile: 'Tile', depth: 'Depth', label: 'Names', style: 'Style', marks: 'Marks', bar: 'Bar',
+  scrim: 'Behind it', width: 'Width', thumb: 'Thumb', badges: 'Badges', status: 'Status bar', nav: 'Navigation bar', tabs: 'Tab bar', light: 'Light', dark: 'Dark',
+};
+
+/** The desktop's parts a skin sets (desk-skin@1), in plain words: "Title bar: tall, tint, name in the middle". */
+export function skinDeskWords(desk: { parts: Record<string, Record<string, string>>; from: Record<string, 'skin' | 'framework'> }): SkinDeskPart[] {
+  return DESK_SKIN_PARTS.map((p) => ({
+    id: p.id, label: p.label, from: desk.from[p.id] ?? 'framework',
+    says: desk.from[p.id] === 'skin' ? Object.entries(desk.parts[p.id] ?? {}).map(([k, v]) => `${DESK_FIELD_WORDS[k] ?? k}: ${v}`).join(' · ') : 'the framework\'s own',
+  }));
+}
+
 /** One logged pick: the skin picked and the side it was picked on, or `skin: null` for back to the default. */
 export interface SkinPick {
   $axf: typeof SKIN_PICK_FRAME;
@@ -299,7 +319,7 @@ export interface SkinPreviewScreen {
   title: string;
   hint: string;
   /** the skin being tried on */
-  skin: { id: string; name: string; caption: string; description: string; n: number; of: number; styleTheme: string; themes: { light: string; dark: string }; inForce: boolean };
+  skin: { id: string; name: string; caption: string; description: string; n: number; of: number; styleTheme: string; themes: { light: string; dark: string }; inForce: boolean; /** the desktop's parts it sets, in plain words, for the preview's sample desktop (desk-skin@1) */ desk: SkinDeskPart[] };
   /** every preset skin, the one tried on marked */
   skins: SkinCard[];
   scheme: LookMode;
@@ -343,7 +363,7 @@ export interface SkinPreviewView {
 export interface SkinPreview {
   readonly frame: typeof SKIN_PREVIEW_FRAME;
   /** the preset skins this host ships whole, in the order they are offered */
-  skins(): Array<{ id: string; name: string; caption: string }>;
+  skins(): Array<{ id: string; name: string; caption: string; group?: string }>;
   /** the skin being tried on and its side, or null while the preview is closed */
   trying(): { skin: string; mode: LookMode } | null;
   /** the dock button, the skin in force and, while it is open, the preview */
@@ -372,13 +392,23 @@ export function createSkinPreview(o: {
   shell: AmberxShell; assets?: LookAssets; presets?: readonly string[]; store?: ShellStoreSource; now?: () => string; maps?: SkinMaps;
   /** the landed assets that came with the image (asset@1 documents, as they were read); none = it ships no landed pick */
   landed?: () => unknown;
+  /**
+   * the person's own skins (amberx-skin-library@1): their copies can be picked like a preset, the skins they hid are
+   * left out of `skins()` (the Skin list in Appearance), and an account that picked nothing wears the starter skin
+   * the owner chose. None = the presets alone.
+   */
+  library?: { readonly assets: LookAssets; listed(): Array<{ id: string; name: string; caption: string }>; starter(): Promise<string | null>; load(): Promise<void> };
 }): SkinPreview {
   const { shell } = o;
   const { cleanPhrase } = shell.engines.get('console-control-voice');
   const now = o.now ?? (() => new Date().toISOString());
+  /** the assets a look is compiled from: the host's, with the person's copies on top when there is a library */
+  const lookAssets: LookAssets | undefined = o.assets ? (type, id) => (o.library ? o.library.assets : o.assets!)(type, id) : undefined;
+  /** the Skin Manager on the desktop (the plugin `skins`): the dock's Skins button and "skins" open it when it is there */
+  const managerHere = () => shell.commands().some((c) => c.id === 'skins.screen');
 
   // the presets this host ships whole; one it lacks is never shown
-  const skins: Array<{ id: string; name: string; caption: string; description: string; styleTheme: string; themes: { light: string; dark: string } }> = [];
+  const skins: Array<{ id: string; name: string; caption: string; description: string; styleTheme: string; themes: { light: string; dark: string }; desk: SkinDeskPart[] }> = [];
   for (const id of o.presets ?? PRESET_SKINS) {
     if (!o.assets || skins.some((s) => s.id === id) || !skinShips(o.assets, id)) continue;
     const asset = o.assets('skin', id)!;
@@ -390,6 +420,7 @@ export function createSkinPreview(o: {
       description: typeof (asset as { description?: unknown }).description === 'string' ? (asset as unknown as { description: string }).description : '',
       styleTheme: o.assets('style-theme', look.styleTheme)?.name ?? look.styleTheme,
       themes: { light: themeName(look.themes.light), dark: themeName(look.themes.dark) },
+      desk: skinDeskWords(look.desk),
     });
   }
 
@@ -421,11 +452,15 @@ export function createSkinPreview(o: {
   };
   /** The skin the shell wears when nothing is being tried on. */
   const inForce = async (): Promise<SkinPreviewView['inForce']> => {
-    if (!o.assets) return { id: '', name: '', source: 'starter', picked: false, mode: 'system' };
-    const doc = await appearance();
-    const look = shellLook(o.assets, doc);
+    if (!o.assets || !lookAssets) return { id: '', name: '', source: 'starter', picked: false, mode: 'system' };
+    if (o.library) { try { await o.library.load(); } catch { /* the rows held last time stand */ } }
+    let doc = await appearance();
+    // an account that picked nothing wears the skin the owner picked for new accounts (it is not a pick of its own)
+    const starter = o.library && !normalizeAppearance(doc)?.skin ? await o.library.starter().catch(() => null) : null;
+    if (starter) doc = { $axf: APPEARANCE_FRAME, skin: { id: starter } };
+    const look = shellLook(lookAssets, doc);
     const source = look.source === 'axhub' ? 'axhub' : 'starter';
-    return { id: look.skin.id, name: look.skin.name, source, picked: source === 'axhub' && normalizeAppearance(doc)?.skin?.id === look.skin.id, mode: look.mode };
+    return { id: look.skin.id, name: look.skin.name, source, picked: !starter && source === 'axhub' && normalizeAppearance(doc)?.skin?.id === look.skin.id, mode: look.mode };
   };
   /**
    * Write the shell-wide skin into axHub's document, or take it out; every other key of the document is kept. A side
@@ -435,7 +470,7 @@ export function createSkinPreview(o: {
   const pick = async (skinId: string | null, side: LookMode, by: string): Promise<void> => {
     const s = store();
     const base = normalizeAppearance(await s.value(LOOK_DOC, null));
-    const theme = skinId && o.assets && side !== 'system' ? shellLook(o.assets, null, skinId).themes[side] : '';
+    const theme = skinId && lookAssets && side !== 'system' ? shellLook(lookAssets, null, skinId).themes[side] : '';
     await s.set(LOOK_DOC, mergeAppearance(base ?? { $axf: APPEARANCE_FRAME }, { skin: skinId ? { id: skinId, ...(theme ? { colorTheme: theme } : {}) } : null }, by, now()));
   };
 
@@ -509,7 +544,7 @@ export function createSkinPreview(o: {
   const action = (id: string, label: string, cmd: string, args: Record<string, unknown>, hint?: string): SkinAction =>
     ({ id, label, ...(hint ? { hint } : {}), command: command(cmd), args, address: skinButtonAddress(id) });
   const toggle = (): SkinOption => ({
-    id: 'skins', label: 'Skins', hint: open ? 'Close the skin preview' : 'Skins: try one on, with every element on one screen',
+    id: 'skins', label: 'Skins', hint: open ? 'Close the skin preview' : managerHere() ? 'Skins: every skin, try one on, use it' : 'Skins: try one on, with every element on one screen',
     command: command(open ? SKIN_COMMANDS.close : SKIN_COMMANDS.open), args: {}, address: SKIN_TOGGLE_ADDRESS, on: open,
   });
 
@@ -525,7 +560,7 @@ export function createSkinPreview(o: {
       address: SKIN_PREVIEW_ADDRESS,
       title: 'Skins',
       hint: `Trying on ${s.name}: the whole page wears it until the preview is closed. ${isForce ? '' : 'It is kept only when Use is pressed. '}${force.name ? `In force: ${force.name}.` : ''}`.trim(),
-      skin: { id: s.id, name: s.name, caption: s.caption, description: s.description, n: at + 1, of: skins.length, styleTheme: s.styleTheme, themes: { ...s.themes }, inForce: isForce },
+      skin: { id: s.id, name: s.name, caption: s.caption, description: s.description, n: at + 1, of: skins.length, styleTheme: s.styleTheme, themes: { ...s.themes }, inForce: isForce, desk: s.desk.map((d) => ({ ...d })) },
       skins: skins.map((x) => ({
         id: x.id, label: x.name, caption: x.caption, hint: x.caption, on: x.id === s.id, inForce: force.id === x.id,
         command: command(SKIN_COMMANDS.show), args: { skin: x.id }, address: skinButtonAddress(`skin-${x.id}`),
@@ -570,11 +605,22 @@ export function createSkinPreview(o: {
   /* ---------------- commands ---------------- */
 
   /** The preset a command names: its id, its name, or the start of its name. */
+  /** Every skin that can be picked: the presets, then the person's own copies and the ones shared with them. */
+  const known = (): Array<{ id: string; name: string }> => [
+    ...skins, ...(o.library ? o.library.listed().filter((x) => !skins.some((s) => s.id === x.id) && !!lookAssets && skinShips(lookAssets, x.id)) : []),
+  ];
   const skinOf = (asked: unknown) => {
     const w = cleanPhrase(asked).replace(/\s+(?:skin|theme)$/, '').replace(/^the\s+/, '');
     const name = (s: { name: string }) => cleanPhrase(s.name);
-    const hit = skins.find((s) => s.id === asked) ?? skins.find((s) => name(s) === w || cleanPhrase(s.id) === w) ?? (w ? skins.find((s) => name(s).startsWith(w)) : undefined);
-    if (!hit) throw new ShellError('not_available', `no skin called "${String(asked ?? '')}" is here${skins.length ? `: ${skins.map((s) => s.name).join(', ')}` : ''}`);
+    const list = known();
+    const hit = list.find((s) => s.id === asked) ?? list.find((s) => name(s) === w || cleanPhrase(s.id) === w) ?? (w ? list.find((s) => name(s).startsWith(w)) : undefined);
+    if (!hit) throw new ShellError('not_available', `no skin called "${String(asked ?? '')}" is here${list.length ? `: ${list.map((s) => s.name).join(', ')}` : ''}`);
+    return hit;
+  };
+  /** A preset the preview can show (a copy is tried on in the Skin Manager, not here). */
+  const presetOf = (asked: unknown) => {
+    const hit = skinOf(asked);
+    if (!skins.some((s) => s.id === hit.id)) throw new ShellError('invalid', `${hit.name} is tried on in the Skin Manager: say "try on ${hit.name}".`);
     return hit;
   };
   const named = (v: unknown) => v !== undefined && v !== null && String(v).trim() !== '';
@@ -606,7 +652,7 @@ export function createSkinPreview(o: {
     const w = cleanPhrase(asked).replace(/\s+(?:mode|side)$/, '');
     return w ? SKIN_PREVIEW_SCHEMES.find((m) => m.id === w || cleanPhrase(m.label) === w)?.id : undefined;
   };
-  const nameOf = (id: string) => skins.find((s) => s.id === id)?.name ?? id;
+  const nameOf = (id: string) => known().find((s) => s.id === id)?.name ?? id;
 
   const at = (fn: string) => `${DESKTOP_ADDRESS}/function:skins-${fn}`;
   const specs: ShellCommandSpec[] = [
@@ -615,7 +661,14 @@ export function createSkinPreview(o: {
       phrases: ['skins', 'show the skins', 'skin preview', 'open the skin preview', 'preview the skins', 'try on a skin'],
       run: async (args, ctx) => {
         need();
-        if (named(args.skin)) shown = skinOf(args.skin).id;
+        // with the Skin Manager on the desktop, its window is where the skins are (the preview stays for its other commands)
+        if (managerHere() && !named(args.skin) && args.preview !== true) {
+          closeAll();
+          const r = await ctx.run('amberx.open', { app: 'skins' }) as { ok?: boolean; message?: string };
+          if (r && r.ok === false) throw new ShellError('failed', r.message ?? 'The Skin Manager could not be opened.');
+          return answer('The Skin Manager is open: every skin, try one on, use it.');
+        }
+        if (named(args.skin)) shown = presetOf(args.skin).id;
         await reveal(ctx);
         return answer(`Trying on ${nameOf(shown)}, skin ${skins.findIndex((s) => s.id === shown) + 1} of ${skins.length}.`);
       },
@@ -630,7 +683,15 @@ export function createSkinPreview(o: {
       phrases: ['preview the * skin', 'show the * skin', 'try the * skin', 'try on the * skin', 'preview skin *'],
       run: async (args, ctx) => {
         need();
-        shown = skinOf(args.skin ?? args.words).id;
+        // with the Skin Manager on the desktop (and the preview closed) a skin is tried on there: the real desktop and
+        // every open window wear it, with Keep and Put it back
+        if (managerHere() && !open && args.preview !== true) {
+          const hit = skinOf(args.skin ?? args.words);
+          const r = await ctx.run('amberx.skins.try', { skin: hit.id }) as { ok?: boolean; message?: string; said?: string };
+          if (r && r.ok === false) throw new ShellError('failed', r.message ?? 'The skin could not be tried on.');
+          return { ...(await view()), said: r?.said ?? `Trying on ${hit.name}.` };
+        }
+        shown = presetOf(args.skin ?? args.words).id;
         await reveal(ctx);
         return answer(`Trying on ${nameOf(shown)}.`);
       },
@@ -698,10 +759,10 @@ export function createSkinPreview(o: {
         const force = await inForce();
         if (!force.id) throw new ShellError('not_available', 'this host ships no skins: there is no side to pick');
         const label = SKIN_PREVIEW_SCHEMES.find((m) => m.id === side)!.label;
-        if (force.mode === side && (side !== 'system' || !force.picked || skins.some((s) => s.id === force.id))) return answer(side === 'system' ? 'The desktop follows the device already.' : `The desktop wears the ${side} side already.`);
+        if (force.mode === side && (side !== 'system' || !force.picked || known().some((s) => s.id === force.id))) return answer(side === 'system' ? 'The desktop follows the device already.' : `The desktop wears the ${side} side already.`);
         const by = ctx.user()?.name ?? SKIN_PREVIEW_FRAME;
         // the default skin that was only pinned to a side goes back to being no pick at all
-        const keep = force.picked && (side !== 'system' || skins.some((s) => s.id === force.id));
+        const keep = force.picked && (side !== 'system' || known().some((s) => s.id === force.id));
         const skinId = keep || side !== 'system' ? force.id : null;
         await pick(skinId, side, by);
         const logged = await logPick(skinId, side, by);
@@ -780,7 +841,8 @@ export function createSkinPreview(o: {
 
   return Object.freeze({
     frame: SKIN_PREVIEW_FRAME,
-    skins: () => skins.map((s) => ({ id: s.id, name: s.name, caption: s.caption })),
+    // the Skin list in Appearance: every skin the person has and did not hide, the same list the Skin Manager shows
+    skins: () => (o.library ? o.library.listed() : skins.map((s) => ({ id: s.id, name: s.name, caption: s.caption, group: (skinsLibraryJson.skins.groups.fun as string[]).includes(s.id) ? 'Fun' : 'Professional' }))),
     trying: () => (open && shown ? { skin: shown, mode: scheme } : null),
     view,
     picks,

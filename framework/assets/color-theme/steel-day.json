@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "steel-day",
+  "name": "Steel Day",
+  "version": "1.0.0",
+  "description": "Steel skin, light side: Dark steel, dense, for long days of work.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "dark",
+    "dense",
+    "steel",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#e9ecef",
+      "surface": "#f6f7f9",
+      "surface2": "#eff1f4",
+      "surface3": "#dde2e7",
+      "text": "#1a2028",
+      "muted": "#545e6b",
+      "border": "#c6cdd5",
+      "accent": "#1f6f9c",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(31,111,156,0.1)",
+      "danger": "#b3261e",
+      "success": "#1d7044",
+      "warning": "#835400",
+      "info": "#1f6690",
+      "focus": "#1f6f9c",
+      "shadow": "rgba(15,20,26,0.14)"
+    }
+  }
+}

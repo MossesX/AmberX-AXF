@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "blocks-night",
+  "name": "Blocks Night",
+  "version": "1.0.0",
+  "description": "Blocks skin, dark side: Flat and bold: big blocks of colour, no shadows.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "flat",
+    "bold",
+    "blocks",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#0f0f10",
+      "surface": "#18181a",
+      "surface2": "#1f1f22",
+      "surface3": "#2a2a2e",
+      "text": "#f5f5f5",
+      "muted": "#b0b0b5",
+      "border": "#3a3a40",
+      "accent": "#5b87ff",
+      "accentText": "#0a0f1f",
+      "accentSoft": "rgba(91,135,255,0.16)",
+      "danger": "#ff5a5a",
+      "success": "#3fd68a",
+      "warning": "#ffc233",
+      "info": "#a98bff",
+      "focus": "#5b87ff",
+      "shadow": "rgba(0,0,0,0)"
+    }
+  }
+}

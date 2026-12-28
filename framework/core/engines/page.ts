@@ -22,6 +22,11 @@
  *   state     nothing here, nothing found, an error, not allowed, loading: what happened, what it means, the way on
  *   text      a paragraph
  *   actions   a row of presses
+ *   skins     skin cards in groups: each a small live picture of a desktop drawn from that skin's own tokens (the port
+ *             loads `sheet`, the host's stylesheet of every listed skin scoped to its card, and draws the picture with
+ *             the framework's classes inside the card), its name, its line, its marks and its presses. `size: large`
+ *             is one card's bigger look: windows, a table with its rows, a menu, a dialog, fields and icons, light
+ *             and dark side by side
  *
  * and, over the page, one `dialog` (blocks again) at a time.
  *
@@ -41,7 +46,9 @@ export const PAGE_KIND = 'page';
 /** The command an app or a plugin answers its page with (registered as `<id>.screen`). */
 export const PAGE_COMMAND = 'screen';
 
-export const PAGE_BLOCKS = Object.freeze(['nav', 'head', 'note', 'toolbar', 'badges', 'grid', 'facts', 'section', 'form', 'state', 'text', 'actions'] as const);
+export const PAGE_BLOCKS = Object.freeze(['nav', 'head', 'note', 'toolbar', 'badges', 'grid', 'facts', 'section', 'form', 'state', 'text', 'actions', 'skins'] as const);
+/** The stylesheet a skins block's pictures wear: a path of the host, never another site. */
+export const PAGE_SKIN_SHEET_RE = /^skins\.css(?:\?k=[A-Za-z0-9._-]{1,40})?$/;
 export type PageBlockKind = (typeof PAGE_BLOCKS)[number];
 export const PAGE_TONES = Object.freeze(['', 'accent', 'success', 'warning', 'danger', 'muted'] as const);
 export type PageTone = (typeof PAGE_TONES)[number];
@@ -181,6 +188,27 @@ export interface PageBadge {
   action?: PageAction;
 }
 
+/** One skin card of a `skins` block. */
+export interface PageSkinCard {
+  /** the skin's id: the picture wears its tokens (`[data-axf-skin-card="<id>"][data-axf-skin-side="<side>"]`) */
+  id: string;
+  name: string;
+  /** its line, under the name */
+  line?: string;
+  /** the side the picture is drawn in; `system` follows the device */
+  side: 'light' | 'dark' | 'system';
+  /** what it is (In use, Favorite, Trying on…): a word each, never a colour alone */
+  chips?: PageChip[];
+  /** it is the one in use */
+  on?: boolean;
+  /** a press on the card (its bigger look) */
+  action?: PageAction;
+  /** the presses under it */
+  actions?: PageAction[];
+  /** what works on this card and nothing else (right-click, a held finger) */
+  menu?: PageMenuItem[];
+}
+
 export type PageBlock =
   | { kind: 'nav'; id: string; label: string; items: PageNavItem[] }
   | { kind: 'head'; id?: string; title: string; eyebrow?: string; text?: string; actions?: PageAction[] }
@@ -193,7 +221,8 @@ export type PageBlock =
   | { kind: 'form'; id: string; label: string; /** one line: the fields side by side, the presses at its end */ inline?: boolean; fields: PageField[]; actions?: PageAction[] }
   | PageStateBlock
   | { kind: 'text'; id?: string; text: string; tone?: PageTone; mono?: boolean }
-  | { kind: 'actions'; id?: string; items: PageAction[]; align?: 'end' };
+  | { kind: 'actions'; id?: string; items: PageAction[]; align?: 'end' }
+  | { kind: 'skins'; id: string; label: string; sheet: string; size?: 'small' | 'large'; groups: Array<{ id: string; label: string; hint?: string; cards: PageSkinCard[] }>; empty?: PageStateBlock };
 
 export interface PageStateBlock { kind: 'state'; id?: string; state: (typeof PAGE_STATES)[number]; title: string; text: string; actions?: PageAction[]; detail?: string }
 
@@ -286,9 +315,9 @@ function blocksProblems(blocks: unknown, where: string, out: string[], depth: nu
     const at = `${where}[${i}]`;
     if (!isObj(b) || !(PAGE_BLOCKS as readonly unknown[]).includes(b.kind)) { out.push(`${at}: a block's kind is one of ${PAGE_BLOCKS.join(', ')}`); return; }
     const here = `${at} ${b.kind}`;
-    const needsId = ['nav', 'toolbar', 'badges', 'grid', 'section', 'form'].includes(b.kind as string);
+    const needsId = ['nav', 'toolbar', 'badges', 'grid', 'section', 'form', 'skins'].includes(b.kind as string);
     if (needsId && (typeof b.id !== 'string' || !ID_RE.test(b.id))) out.push(`${here}: needs an id`);
-    if (['nav', 'toolbar', 'badges', 'grid', 'form'].includes(b.kind as string) && !isText(b.label, 200)) out.push(`${here}: needs a label (what a screen reader calls it)`);
+    if (['nav', 'toolbar', 'badges', 'grid', 'form', 'skins'].includes(b.kind as string) && !isText(b.label, 200)) out.push(`${here}: needs a label (what a screen reader calls it)`);
     for (const a of Array.isArray(b.actions) ? b.actions : []) actionProblems(a, here, out);
     switch (b.kind) {
       case 'nav':
@@ -396,6 +425,28 @@ function blocksProblems(blocks: unknown, where: string, out: string[], depth: nu
       case 'actions':
         if (!Array.isArray(b.items)) out.push(`${here}: items is a list of presses`); else for (const a of b.items) actionProblems(a, here, out);
         break;
+      case 'skins': {
+        if (typeof b.sheet !== 'string' || !PAGE_SKIN_SHEET_RE.test(b.sheet)) out.push(`${here}: sheet is the host's skins.css (with its key)`);
+        if (b.size !== undefined && b.size !== 'small' && b.size !== 'large') out.push(`${here}: size is small or large`);
+        if (!Array.isArray(b.groups)) { out.push(`${here}: groups is a list`); break; }
+        const seen = new Set<string>();
+        for (const g of b.groups) {
+          if (!isObj(g) || typeof g.id !== 'string' || !ID_RE.test(g.id) || !isText(g.label, 120) || !Array.isArray(g.cards)) { out.push(`${here}: a group needs an id, a label and its cards`); continue; }
+          for (const c of g.cards) {
+            if (!isObj(c) || typeof c.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(c.id) || !isText(c.name, 120)) { out.push(`${here}: a card needs the skin's id and its name`); continue; }
+            if (seen.has(c.id)) out.push(`${here}: card "${c.id}" is there twice`);
+            seen.add(c.id);
+            if (!['light', 'dark', 'system'].includes(c.side as string)) out.push(`${here}: card "${c.id}": side is light, dark or system`);
+            for (const x of Array.isArray(c.chips) ? c.chips : []) chipProblems(x, `${here} card "${c.id}"`, out);
+            if (c.action !== undefined) actionProblems(c.action, `${here} card "${c.id}"`, out);
+            for (const a of Array.isArray(c.actions) ? c.actions : []) actionProblems(a, `${here} card "${c.id}"`, out);
+            if (c.menu !== undefined) menuProblems(c.menu, `${here} card "${c.id}" menu`, out);
+          }
+        }
+        if (b.size === 'large' && b.groups.reduce((n: number, g: unknown) => n + (isObj(g) && Array.isArray(g.cards) ? g.cards.length : 0), 0) !== 1) out.push(`${here}: a large look shows one card`);
+        if (b.empty !== undefined) blocksProblems([b.empty], `${here} empty`, out, depth + 1);
+        break;
+      }
       default:
     }
   });
@@ -458,6 +509,10 @@ export function pageActions(doc: PageDoc): PageAction[] {
         case 'section': if (b.fold) out.push(b.fold); walk(b.blocks); break;
         case 'form': for (const f of b.fields) if (f.save) out.push(f.save); break;
         case 'actions': out.push(...b.items); break;
+        case 'skins':
+          for (const g of b.groups) for (const c of g.cards) { if (c.action) out.push(c.action); out.push(...(c.actions ?? [])); menu(c.menu); }
+          if (b.empty) walk([b.empty]);
+          break;
         default:
       }
     }

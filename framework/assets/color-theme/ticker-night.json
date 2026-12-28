@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "ticker-night",
+  "name": "Ticker Night",
+  "version": "1.0.0",
+  "description": "Ticker skin, dark side: A trading floor: dark and exact, numbers first.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "dark",
+    "data",
+    "exact",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#07090c",
+      "surface": "#0d1116",
+      "surface2": "#11161c",
+      "surface3": "#18202a",
+      "text": "#e3e8ee",
+      "muted": "#8b96a3",
+      "border": "#1f2833",
+      "accent": "#f5a524",
+      "accentText": "#0a0c0f",
+      "accentSoft": "rgba(245,165,36,0.16)",
+      "danger": "#ff5d5d",
+      "success": "#2fd27a",
+      "warning": "#f5c542",
+      "info": "#4db3ff",
+      "focus": "#f5a524",
+      "shadow": "rgba(0,0,0,0.6)"
+    }
+  }
+}

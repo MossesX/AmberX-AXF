@@ -63,6 +63,10 @@ const CY: Who = ['cyzebra', 'user'];
 const WORD: Record<string, string> = { bossquartz: 'quartz', annwalrus: 'walrus', cyzebra: 'zebra' };
 const nameOf = (who: Who) => (who ? who[0] : 'nobody');
 const SHARED_APP = 'shared-notes';
+/** what every desktop has besides its own apps: the plugins that are for everyone (the Skin Manager, Dec 28 2026) */
+const EVERYONE = ['skins'];
+/** a user's tiles as the desktop lists them: the shared app, the ones for everyone and their own, in name order */
+const own = (app: string) => [SHARED_APP, ...EVERYONE, app].sort().join();
 const manifest = (id: string, name: string) => ({ $axf: 'amberx-app@1', id, name, icon: 'grid', plugins: [], noSettings: 'A test app of the proof, with nothing of its own to set.' });
 
 interface Things { app: string; account: string; file: string; fileOwner: string; secret: string; link: string; needles: string[] }
@@ -148,7 +152,7 @@ async function main() {
     const ownerCommands = await commandsOf(OWNER);
     const userCommands = await commandsOf(ANN);
     // (a user's own desktop has the desktop's own settings too: its dock, appearance, window bar, icons and wallpaper)
-    check('the owner\'s shell is the whole console and a user\'s is a small part of it', ownerCommands.length > 300 && userCommands.length > 40 && userCommands.length < 140 && userCommands.length * 3 < ownerCommands.length, `${ownerCommands.length} / ${userCommands.length}`);
+    check('the owner\'s shell is the whole console and a user\'s is a small part of it', ownerCommands.length > 300 && userCommands.length > 40 && userCommands.length < 180 && userCommands.length * 3 < ownerCommands.length, `${ownerCommands.length} / ${userCommands.length}`);
     const findings = accessFindings({ paths, owner: ownerCommands, user: userCommands, audience });
     check('every route and every command says who may use it, and a user has nothing of the owner\'s', findings.length === 0, findings.map((f) => f.message).join('\n     '));
     // every tip that ships names commands the real console has (desktop-tips@1): one that names a command that does not exist fails
@@ -258,7 +262,7 @@ async function main() {
     const usersIn = (table: Map<string, string>, user: string) => [...table.keys()].filter((k) => k.split('|')[1] === user).length;
     check('each has rows of their own in Postgres under their own user id, and bytes in a place of their own', usersIn(startRows, A.account) > 3 && usersIn(startRows, C.account) > 3 && usersIn(startRows, B.account) > 50 && [...bytesNow().keys()].some((p) => p.includes(`/u-${A.account}/`)) && [...bytesNow().keys()].some((p) => p.includes(`/u-${C.account}/`)));
 
-    check('each desktop shows its own apps and nobody else\'s', (await tiles(ANN)) === `${SHARED_APP},walrus-notes` && (await tiles(CY)) === `${SHARED_APP},zebra-notes` && (await tiles(OWNER)).includes('quartz-notes') && !/walrus|zebra/.test(await tiles(OWNER)), `${await tiles(ANN)} | ${await tiles(CY)} | ${await tiles(OWNER)}`);
+    check('each desktop shows its own apps and nobody else\'s', (await tiles(ANN)) === own('walrus-notes') && (await tiles(CY)) === own('zebra-notes') && (await tiles(OWNER)).includes('quartz-notes') && !/walrus|zebra/.test(await tiles(OWNER)), `${await tiles(ANN)} | ${await tiles(CY)} | ${await tiles(OWNER)}`);
     const looks = { boss: (await ask(OWNER, 'GET', '/look.css')).text, ann: (await ask(ANN, 'GET', '/look.css')).text, cy: (await ask(CY, 'GET', '/look.css')).text };
     check('each wears the look they picked', md5(looks.boss) !== md5(looks.ann) && md5(looks.ann) !== md5(looks.cy) && md5(looks.boss) !== md5(looks.cy));
 
@@ -491,7 +495,7 @@ async function main() {
       }
     }
     check('the owner\'s plan is as it was, and nobody else\'s words are in his plans', (await plansOf()).includes(PLAN) && !/walrus|zebra/.test(await plansOf()));
-    check('each desktop still shows its own apps and nobody else\'s', (await tiles(ANN)) === `${SHARED_APP},walrus-notes` && (await tiles(CY)) === `${SHARED_APP},zebra-notes` && !/walrus|zebra/.test(await tiles(OWNER)));
+    check('each desktop still shows its own apps and nobody else\'s', (await tiles(ANN)) === own('walrus-notes') && (await tiles(CY)) === own('zebra-notes') && !/walrus|zebra/.test(await tiles(OWNER)));
     check('each still wears the look they picked', (await ask(OWNER, 'GET', '/look.css')).text === looks.boss && (await ask(ANN, 'GET', '/look.css')).text === looks.ann && (await ask(CY, 'GET', '/look.css')).text === looks.cy);
 
     /* ================================================================== 5. the owner's own ways in */
@@ -532,8 +536,8 @@ async function main() {
     check('the owner pauses one user', (await run(OWNER, 'amberx.people.pause', { user: 'cyzebra' })).data.ok === true);
     const paused = [await ask(CY, 'GET', '/api/shell'), await run(CY, 'amberx.apps'), await say(CY, 'show the apps'), await ask(CY, 'GET', C.link), await run(CY, 'amberx.files.list', { owner: C.fileOwner })];
     check('a paused account reaches nothing: no desktop, no command, no phrase, no file link', paused.every((r) => r.status === 403) && !paused.some((r) => r.text.includes(C.secret) || r.text.includes('zebra-notes')), paused.map((r) => `${r.status}:${r.data.code}`).join());
-    check('the other user is not touched by it', (await tiles(ANN)) === `${SHARED_APP},walrus-notes` && (await ask(ANN, 'GET', A.link)).status === 200);
-    check('let back in, everything is as they left it', (await run(OWNER, 'amberx.people.resume', { user: 'cyzebra' })).data.ok === true && (await tiles(CY)) === `${SHARED_APP},zebra-notes` && (await ask(CY, 'GET', C.link)).text.includes(C.secret));
+    check('the other user is not touched by it', (await tiles(ANN)) === own('walrus-notes') && (await ask(ANN, 'GET', A.link)).status === 200);
+    check('let back in, everything is as they left it', (await run(OWNER, 'amberx.people.resume', { user: 'cyzebra' })).data.ok === true && (await tiles(CY)) === own('zebra-notes') && (await ask(CY, 'GET', C.link)).text.includes(C.secret));
 
     check('the owner closes AmberX to users', (await run(OWNER, 'amberx.users.close')).data.open === false);
     const shut = [await ask(ANN, 'GET', '/api/shell'), await run(ANN, 'amberx.apps'), await ask(ANN, 'GET', A.link), await ask(CY, 'GET', C.link), await run(CY, 'amberx.files.list', { owner: C.fileOwner })];
@@ -541,7 +545,7 @@ async function main() {
     await run(OWNER, 'amberx.users.open');
 
     await s.restart();
-    check('after a restart each desktop comes back from its own rows', (await tiles(ANN)) === `${SHARED_APP},walrus-notes` && (await tiles(CY)) === `${SHARED_APP},zebra-notes` && (await tiles(OWNER)).includes('quartz-notes') && !/walrus|zebra/.test(await tiles(OWNER)));
+    check('after a restart each desktop comes back from its own rows', (await tiles(ANN)) === own('walrus-notes') && (await tiles(CY)) === own('zebra-notes') && (await tiles(OWNER)).includes('quartz-notes') && !/walrus|zebra/.test(await tiles(OWNER)));
     check('and the links and the looks are whose they were', (await ask(ANN, 'GET', A.link)).text.includes(A.secret) && (await ask(CY, 'GET', A.link)).status === 403 && (await ask(ANN, 'GET', C.link)).status === 403 && (await ask(ANN, 'GET', B.link)).status === 403 && (await ask(ANN, 'GET', '/look.css')).text === looks.ann && (await ask(CY, 'GET', '/look.css')).text === looks.cy);
     check('and a user is still refused the owner\'s commands', refusedAs(await run(ANN, 'build-studio.plans')) && refusedAs(await run(CY, 'pipeline.off', { confirm: true })) && refusedAs(await run(ANN, 'sandbox.approve')) && refusedAs(await run(CY, 'amberx.people.remove', { user: 'annwalrus', confirm: true, hereOnly: true })));
 
@@ -591,10 +595,10 @@ async function main() {
     // the same person signs in on axHub again (their hub account was not deleted in this run): a new account, empty
     const back = await ask(ANN, 'GET', '/api/shell');
     const reborn = ((await run(OWNER, 'amberx.accounts.list')).data.accounts as Array<{ id: string; username: string; closed?: unknown }>).find((a) => a.username === 'annwalrus' && !a.closed);
-    check('signing in again they are a new account with an empty desktop and nothing of what the old one had', back.status === 200 && !!reborn && reborn.id !== A.account && !back.text.includes('walrus-notes') && !back.text.includes(A.secret) && (back.data.desktop?.tiles ?? []).length === 0, `${back.status} ${back.text.slice(0, 160)}`);
+    check('signing in again they are a new account with an empty desktop and nothing of what the old one had', back.status === 200 && !!reborn && reborn.id !== A.account && !back.text.includes('walrus-notes') && !back.text.includes(A.secret) && (back.data.desktop?.tiles ?? []).map((t: { id: string }) => t.id).join() === EVERYONE.join(), `${back.status} ${back.text.slice(0, 160)}`);
     const dead = [await ask(ANN, 'GET', A.link), await ask(CY, 'GET', A.link), await ask(OWNER, 'GET', A.link), await run(ANN, 'amberx.files.restore', { owner: A.fileOwner, id: A.file }), await run(ANN, 'amberx.files.get', { owner: A.fileOwner, id: A.file })];
     check('the removed account\'s files open for nobody: not the old link, not the new account, not the owner', dead.every((r) => r.status >= 400 && !r.text.includes(A.secret)), dead.map((r) => r.status).join());
-    check('the other user and the owner are as they were', (await tiles(CY)) === `${SHARED_APP},zebra-notes` && (await ask(CY, 'GET', C.link)).text.includes(C.secret) && (await ask(OWNER, 'GET', B.link)).text.includes(B.secret) && (await plansOf()).includes(PLAN));
+    check('the other user and the owner are as they were', (await tiles(CY)) === own('zebra-notes') && (await ask(CY, 'GET', C.link)).text.includes(C.secret) && (await ask(OWNER, 'GET', B.link)).text.includes(B.secret) && (await plansOf()).includes(PLAN));
     check('the owner removes the second test user, and the account the first one came back as', (await run(OWNER, 'amberx.people.remove', { user: 'cyzebra', confirm: true, hereOnly: true })).data.ok === true && (await run(OWNER, 'amberx.people.remove', { user: 'annwalrus', confirm: true, hereOnly: true })).data.ok === true);
     // the trash's 30 days pass (their records are aged in Postgres), and the store's own housekeeping takes the bytes
     for (const { s: schema, t } of await tablesWithUser()) if (t === 'amberx_files') await s.rows(`UPDATE "${schema}"."${t}" SET trashed_at = now() - interval '31 days' WHERE user_id = ANY($1) AND state = 'trashed'`, [[A.account, C.account]]);

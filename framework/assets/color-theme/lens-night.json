@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "lens-night",
+  "name": "Lens Night",
+  "version": "1.0.0",
+  "description": "Lens skin, dark side: Clear glass over a soft wallpaper.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "glass",
+    "soft",
+    "clear",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#0e1220",
+      "surface": "#171c2e",
+      "surface2": "#1c2236",
+      "surface3": "#252c44",
+      "text": "#eef1f8",
+      "muted": "#a3abc2",
+      "border": "#2e3652",
+      "accent": "#a5a6ff",
+      "accentText": "#12142a",
+      "accentSoft": "rgba(165,166,255,0.16)",
+      "danger": "#ff8b84",
+      "success": "#6ad6a0",
+      "warning": "#f0bf5a",
+      "info": "#85c3ff",
+      "focus": "#a5a6ff",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}

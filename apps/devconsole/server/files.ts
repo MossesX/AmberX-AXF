@@ -44,6 +44,20 @@ export interface HostFiles {
   widgets: unknown[];
 }
 
+/**
+ * The fonts the skins wear (skin-fonts@1, framework/libs/skins/fonts): every `<family>/<file>.woff2` and each family's
+ * licence (`<family>/OFL.txt`), as bytes, by that path. They ship in the image beside the page (`web/fonts`).
+ */
+export function readFonts(root: string): Record<string, Uint8Array> {
+  const out: Record<string, Uint8Array> = {};
+  if (!existsSync(root)) return out;
+  for (const fam of readdirSync(root, { withFileTypes: true })) {
+    if (!fam.isDirectory() || !/^[a-z0-9-]+$/.test(fam.name)) continue;
+    for (const n of readdirSync(join(root, fam.name))) if (/^[a-z0-9-]+\.woff2$|^OFL\.txt$/.test(n)) out[`${fam.name}/${n}`] = readFileSync(join(root, fam.name, n));
+  }
+  return out;
+}
+
 /** Every landed asset under `root` (`<type>/<id>.json` of the types a landing writes), as it was read. */
 export function readLanded(root: string): unknown[] {
   const out: unknown[] = [];
@@ -127,7 +141,7 @@ export function loadHostFiles(): HostFiles {
     apps, widgets,
     landed: readLanded(image ? join(here, 'landed') : resolve(here, '../assets')),
     plugins: readPluginFolders(image ? join(here, 'plugins') : resolve(here, '../plugins')),
-    page: { html: read(join(web, 'index.html')), script: whole('main.mjs'), widgetRules: read(image ? join(web, 'desktop-widget-rules.mjs') : resolve(here, '../../../framework/core/engines/desktop-widget-rules.mjs')), dropdown: read(image ? join(web, 'dropdown.mjs') : resolve(here, '../../../framework/core/dropdown.mjs')), errorsScript: read(join(web, 'page-errors.mjs')), baseCss: read(css), desktopCss: whole('desktop.css') },
+    page: { fonts: readFonts(image ? join(web, 'fonts') : resolve(here, '../../../framework/libs/skins/fonts')), html: read(join(web, 'index.html')), script: whole('main.mjs'), widgetRules: read(image ? join(web, 'desktop-widget-rules.mjs') : resolve(here, '../../../framework/core/engines/desktop-widget-rules.mjs')), dropdown: read(image ? join(web, 'dropdown.mjs') : resolve(here, '../../../framework/core/dropdown.mjs')), errorsScript: read(join(web, 'page-errors.mjs')), baseCss: read(css), desktopCss: whole('desktop.css') },
     assets: (type, id) => byRef.get(`${type}/${id}`) ?? null,
     assetCount: byRef.size,
   };

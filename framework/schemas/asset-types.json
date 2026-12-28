@@ -1410,6 +1410,7 @@
         "extras": "{ spacing: tight | compact | regular, hidden: asset type \u2192 true / false, settings: appearance settings key \u2192 value }",
         "iconPack": "icon-pack asset id \u2014 the icon pack the skin draws with (sets axf.icons.pack.<scope>); absent = the branding's",
         "parts": "{ <asset type>: { <customize token>: value } } \u2014 style parts for any type with a style target (schemas/customize.json): the type's box, text, icon and items under this skin",
+        "desktop": "{ <part>: { <field>: choice } | \"framework\" } — the desktop's parts the skin sets (desk-skin@1, core/engines/desk-skin.mjs; the skins library framework/libs/skins): titlebar, buttons, frame, icons, dock, menus, dialogs, scrollbars, statusbar, phone, wallpaper (light / dark); a part left out or marked \"framework\" is the framework's own",
         "chrome": "{ <chrome kind>: { interface?: settings asset id, instances?: { <instance>: { <field>: value } } } } \u2014 chrome settings per chrome-settings@1 kind (tab-group, toolbar, banner, nav-menu, app-menu, context-menu): the settings interface its dialog renders through (axf.chrome.settings.<kind>) and field overrides per instance (axf.chrome.<kind>.<instance>, the kind's CHROME_FIELDS only); lands in the composed look's settings after extras.settings"
       },
       "roll": {

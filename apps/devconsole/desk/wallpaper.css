@@ -15,6 +15,12 @@
   background-color: var(--fx-bg);
 }
 
+/* ---- the skin's own wallpaper (desk-skin@1 wallpaper): one for light and one for dark, worn while the person has not
+   picked one of their own (theirs wins: the rules below). The look hands each side its wallpaper as one token,
+   `--fx-desk-wall`, drawn by the engine from the look's colour and size tokens only (framework/core/engines/desk-skin.mjs
+   DESK_WALLS), so the skin's light and dark sides repaint it and a skin card draws the same one ---- */
+:is(.amberx-desk, .amberx-wallpreview)[data-amberx-wall='look'] { background: var(--fx-desk-wall); background-color: var(--fx-bg); }
+
 /* ---- desktop-look@1: each person's own wallpaper. A colour or a gradient is the look's own colours by name, so another
    skin repaints it; a picture is a link to one of their files on axHub. How dim it is lays the look's page colour
    over it, mixed by the look's transparency tokens. ---- */
@@ -70,5 +76,8 @@
 
 /* the screen and the dock's row let the wallpaper through */
 .amberx-desk > .fx-shell, .amberx-desk .fx-main { background: transparent; }
+/* the desktop is one region edge to edge, whatever columns the skin's layout gives an app's shell (a nav, an
+   inspector): those are an app's, and the desktop has neither, so its screen and its windows get the whole width */
+.amberx-desk > .fx-shell { grid-template-areas: "main"; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .amberx-desk .fx-main__inner:has(> .amberx-screen > .amberx-icons) { max-width: none; }
 

@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "folio-editorial",
+  "name": "Folio Editorial",
+  "version": "1.0.0",
+  "description": "Folio skin's style: Paper white with editorial type.",
+  "author": "AmberX AXF",
+  "tags": [
+    "paper",
+    "editorial",
+    "serif",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Newsreader', Georgia, 'Times New Roman', serif",
+    "fontDisplay": "'Fraunces', Georgia, 'Times New Roman', serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 15,
+    "radius": {
+      "sm": 0,
+      "md": 2,
+      "lg": 2
+    },
+    "space": 9,
+    "borderWidth": 1,
+    "shadow": {
+      "sm": "none",
+      "md": "0 0 0 1px var(--fx-border)",
+      "lg": "0 10px 30px var(--fx-shadow)"
+    },
+    "density": "comfortable",
+    "motion": 160,
+    "blur": 0,
+    "headingWeight": 700,
+    "tracking": -0.015,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.95,
+    "wrapGroups": false
+  }
+}

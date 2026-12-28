@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "eightbit-day",
+  "name": "8-Bit Day",
+  "version": "1.0.0",
+  "description": "8-Bit skin, light side: An eight-bit game: pixel type and blocky buttons.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "pixel",
+    "game",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#8bd3ff",
+      "surface": "#fdfdf5",
+      "surface2": "#f2f2e6",
+      "surface3": "#e0e0cc",
+      "text": "#0d1b2a",
+      "muted": "#2c3b4f",
+      "border": "#0d1b2a",
+      "accent": "#9b1515",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(155,21,21,0.1)",
+      "danger": "#7d0a0a",
+      "success": "#145218",
+      "warning": "#5e3900",
+      "info": "#173f8a",
+      "focus": "#0d1b2a",
+      "shadow": "rgba(13,27,42,0.55)"
+    }
+  }
+}

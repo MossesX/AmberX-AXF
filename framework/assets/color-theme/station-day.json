@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "station-day",
+  "name": "Station Day",
+  "version": "1.0.0",
+  "description": "Station skin, light side: A classic workstation, crisp edges, made modern.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "classic",
+    "crisp",
+    "workstation",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#d9dde2",
+      "surface": "#eef0f2",
+      "surface2": "#e4e7ea",
+      "surface3": "#cfd4da",
+      "text": "#14181d",
+      "muted": "#454d57",
+      "border": "#9aa3ad",
+      "accent": "#1d5c7a",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(29,92,122,0.1)",
+      "danger": "#9a1f19",
+      "success": "#1b613a",
+      "warning": "#704a00",
+      "info": "#245485",
+      "focus": "#1d5c7a",
+      "shadow": "rgba(20,28,40,0.38)"
+    }
+  }
+}

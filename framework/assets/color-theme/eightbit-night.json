@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "eightbit-night",
+  "name": "8-Bit Night",
+  "version": "1.0.0",
+  "description": "8-Bit skin, dark side: An eight-bit game: pixel type and blocky buttons.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "pixel",
+    "game",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#0b0b23",
+      "surface": "#16163a",
+      "surface2": "#1c1c48",
+      "surface3": "#262659",
+      "text": "#f8f8f2",
+      "muted": "#b8b8d0",
+      "border": "#6c6cc4",
+      "accent": "#ff4d6d",
+      "accentText": "#0b0b23",
+      "accentSoft": "rgba(255,77,109,0.16)",
+      "danger": "#ff6b6b",
+      "success": "#5dff7a",
+      "warning": "#ffd23f",
+      "info": "#5ec8ff",
+      "focus": "#ffd23f",
+      "shadow": "rgba(0,0,0,0.7)"
+    }
+  }
+}

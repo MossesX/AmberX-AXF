@@ -31,7 +31,8 @@ function drawTyped(item, commands) {
     if (preview) preview.textContent = item.previewOf.replace(/\{value\}/g, `${input.value}${item.unit ? ` ${item.unit}` : ''}`);
     if (picked) picked.textContent = input.value;
   });
-  input.addEventListener('change', (e) => { e.stopPropagation(); commitSetting(item, item.kind === 'number' && input.value.trim() !== '' && Number.isFinite(Number(input.value)) ? Number(input.value) : input.value); });
+  // (a field the page draws again while it is typed in is not left: the one in its place saves when it is)
+  input.addEventListener('change', (e) => { e.stopPropagation(); if (painting || !input.isConnected) return; commitSetting(item, item.kind === 'number' && input.value.trim() !== '' && Number.isFinite(Number(input.value)) ? Number(input.value) : input.value); });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
   return el('div', 'fx-field', {},
     el('label', 'fx-field__label', { for: id }, item.unit ? `${item.label} (${item.unit})` : item.label),
@@ -60,6 +61,7 @@ function drawWords(item, commands) {
   input.addEventListener('input', (e) => { e.stopPropagation(); typedSettings.set(item.address, input.value); });
   input.addEventListener('change', (e) => {
     e.stopPropagation();
+    if (painting || !input.isConnected) return;
     const more = input.value.split(',').map((w) => w.trim()).filter((w) => w && !list.includes(w));
     typedSettings.delete(item.address);
     if (more.length) send([...list, ...new Set(more)]);
@@ -83,6 +85,7 @@ function drawSecret(item, commands) {
   input.addEventListener('input', (e) => { e.stopPropagation(); typedSettings.set(item.address, input.value); });
   input.addEventListener('change', (e) => {
     e.stopPropagation();
+    if (painting || !input.isConnected) return;
     const key = input.value;
     typedSettings.delete(item.address);
     input.value = '';

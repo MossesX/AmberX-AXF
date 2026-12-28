@@ -40,6 +40,65 @@
     "extras": {
       "spacing": "compact"
     },
-    "iconPack": "pack-053"
+    "iconPack": "pack-053",
+    "desktop": {
+      "titlebar": {
+        "height": "standard",
+        "fill": "accent",
+        "name": "start",
+        "weight": "strong",
+        "divider": "none",
+        "inactive": "dim",
+        "font": "ui",
+        "case": "asis"
+      },
+      "buttons": {
+        "shape": "round",
+        "hover": "fill"
+      },
+      "frame": {
+        "edge": "none",
+        "corners": "soft",
+        "shadow": "soft",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "circle",
+        "fill": "tone",
+        "depth": "raised",
+        "label": "plain"
+      },
+      "dock": {
+        "style": "edge",
+        "marks": "bar"
+      },
+      "menus": {
+        "bar": "surface",
+        "corners": "soft"
+      },
+      "dialogs": {
+        "corners": "soft",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "auto",
+        "thumb": "accent"
+      },
+      "statusbar": {
+        "fill": "surface2",
+        "divider": "none",
+        "badges": "pill"
+      },
+      "phone": {
+        "status": "accent",
+        "nav": "surface",
+        "tabs": "accent"
+      },
+      "wallpaper": {
+        "light": "mesh",
+        "dark": "solid"
+      },
+      "controls": "framework"
+    }
   }
 }

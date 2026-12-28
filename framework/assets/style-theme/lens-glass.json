@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "lens-glass",
+  "name": "Lens Glass",
+  "version": "1.0.0",
+  "description": "Lens skin's style: Clear glass over a soft wallpaper.",
+  "author": "AmberX AXF",
+  "tags": [
+    "glass",
+    "soft",
+    "clear",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontDisplay": "'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 14,
+    "radius": {
+      "sm": 10,
+      "md": 14,
+      "lg": 20
+    },
+    "space": 9,
+    "borderWidth": 1,
+    "shadow": {
+      "sm": "0 2px 8px var(--fx-shadow)",
+      "md": "0 12px 32px var(--fx-shadow)",
+      "lg": "0 28px 72px var(--fx-shadow)"
+    },
+    "density": "comfortable",
+    "motion": 200,
+    "blur": 28,
+    "headingWeight": 700,
+    "tracking": 0,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.55,
+    "wrapGroups": false
+  }
+}

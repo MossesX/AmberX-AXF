@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "ticker",
+  "name": "Ticker",
+  "version": "1.0.0",
+  "description": "A trading floor: dark and exact, numbers first. A trading desk: near black, amber and tabular figures.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "data",
+    "exact",
+    "skin",
+    "preset",
+    "professional",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "data-grid",
+    "colorTheme": "ticker-day",
+    "colorThemes": {
+      "light": "ticker-day",
+      "dark": "ticker-night"
+    },
+    "styleTheme": "ticker-exact",
+    "behaviorTheme": "instant",
+    "assets": {
+      "button": "data-pro",
+      "container": "data-pro",
+      "dialog": "data-pro",
+      "popup": "data-pro",
+      "tab-group": "data-pro",
+      "context-menu": "editor-pro",
+      "toolbar": "data-grid-tools",
+      "typography": "compact",
+      "density": "dense",
+      "sizing": "compact"
+    },
+    "preview": {
+      "caption": "A trading desk: near black, amber and tabular figures.",
+      "group": "professional"
+    },
+    "extras": {
+      "spacing": "tight"
+    },
+    "iconPack": "amberx-block",
+    "desktop": {
+      "titlebar": {
+        "height": "compact",
+        "fill": "bg",
+        "name": "start",
+        "weight": "body",
+        "divider": "line",
+        "inactive": "same",
+        "font": "mono",
+        "case": "caps"
+      },
+      "buttons": {
+        "shape": "square",
+        "hover": "ring"
+      },
+      "frame": {
+        "edge": "hairline",
+        "corners": "square",
+        "shadow": "none",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "square",
+        "fill": "outline",
+        "depth": "flat",
+        "label": "caps"
+      },
+      "dock": {
+        "style": "edge",
+        "marks": "bar"
+      },
+      "menus": {
+        "bar": "transparent",
+        "corners": "square"
+      },
+      "dialogs": {
+        "corners": "square",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "thin",
+        "thumb": "accent"
+      },
+      "statusbar": {
+        "fill": "bg",
+        "divider": "accent",
+        "badges": "square"
+      },
+      "phone": {
+        "status": "bg",
+        "nav": "bg",
+        "tabs": "bg"
+      },
+      "wallpaper": {
+        "light": "ticker",
+        "dark": "ticker"
+      },
+      "controls": {
+        "edge": "asset",
+        "labels": "caps"
+      }
+    }
+  }
+}

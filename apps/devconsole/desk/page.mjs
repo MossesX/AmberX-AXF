@@ -305,7 +305,11 @@ function pageForm(b, P) {
     node.addEventListener('change', (e) => {
       e.stopPropagation();
       keep();
-      // a field that saves by itself: sent when it is left, and only when it changed
+      // a field that saves by itself: sent when it is left, and only when it changed. A field the page draws again
+      // while it is typed in is not left (the browser says `change` as it takes the old one away): the one drawn in its
+      // place has the keyboard and what is typed, and saves when it is left (else half a word was sent, a colour code
+      // missing its last letter)
+      if (painting || !node.isConnected) return;
       if (!f.save || !saveCommand || !typedPage.has(tk)) return;
       const v = value();
       if (f.required && v === '') { toast(`${f.label} cannot be empty.`, 'warning'); typedPage.delete(tk); paint(); return; }
@@ -361,6 +365,8 @@ function pageBlocks(blocks, P) {
     else if (b.kind === 'state') out.push(pageState(b, P, b.id ? `${P.base}/button:state-${b.id}` : undefined));
     else if (b.kind === 'text') out.push(el('p', `fx-text${b.tone === 'muted' ? ' fx-muted' : b.tone ? ` is-${b.tone}` : ''}${b.mono ? ' fx-text--mono fx-pagetext--pre' : ''}`, {}, b.text));
     else if (b.kind === 'actions') out.push(el('div', `fx-row fx-row--wrap${b.align === 'end' ? ' fx-row--end' : ''}`, {}, ...b.items.map((a) => pageButton(a, P, pageButtonClass(a), { scope: b.id ?? 'actions' }))));
+    // skin cards, each a live picture in that skin's own tokens (desk/skin-cards.mjs)
+    else if (b.kind === 'skins') out.push(pageSkins(b, P));
   }
   return out;
 }

@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "ticker-exact",
+  "name": "Ticker Exact",
+  "version": "1.0.0",
+  "description": "Ticker skin's style: A trading floor: dark and exact, numbers first.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "data",
+    "exact",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontDisplay": "'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 13,
+    "radius": {
+      "sm": 2,
+      "md": 2,
+      "lg": 3
+    },
+    "space": 6,
+    "borderWidth": 1,
+    "shadow": {
+      "sm": "none",
+      "md": "0 0 0 1px var(--fx-border)",
+      "lg": "0 8px 24px var(--fx-shadow)"
+    },
+    "density": "compact",
+    "motion": 80,
+    "blur": 0,
+    "headingWeight": 600,
+    "tracking": 0,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.95,
+    "wrapGroups": false
+  }
+}

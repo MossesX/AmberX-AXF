@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "webring-night",
+  "name": "Web Ring Night",
+  "version": "1.0.0",
+  "description": "Web Ring skin, dark side: A loud nineties home page: tiled background, chunky bevels.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "nineties",
+    "retro",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#000033",
+      "surface": "#0f0f4a",
+      "surface2": "#16165a",
+      "surface3": "#20206b",
+      "text": "#ffffcc",
+      "muted": "#d0d0a8",
+      "border": "#8080ff",
+      "accent": "#ff66ff",
+      "accentText": "#1a0033",
+      "accentSoft": "rgba(255,102,255,0.16)",
+      "danger": "#ff7777",
+      "success": "#66ff99",
+      "warning": "#ffcc33",
+      "info": "#66ccff",
+      "focus": "#ffff33",
+      "shadow": "rgba(0,0,0,0.7)"
+    }
+  }
+}

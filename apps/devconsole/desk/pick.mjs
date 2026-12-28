@@ -9,7 +9,7 @@
  */
 function deskPick({ options, value, label, className = '', size, id, address, command, describedBy, required, disabled, onPick }) {
   const d = createDropdown({
-    options: (options ?? []).map((o) => ({ value: String(o.id), label: String(o.label ?? o.id), hint: o.hint, disabled: Boolean(o.disabled) })),
+    options: (options ?? []).map((o) => ({ value: String(o.id), label: String(o.label ?? o.id), hint: o.hint, ...(o.group ? { group: String(o.group) } : {}), disabled: Boolean(o.disabled) })),
     value: String(value ?? ''), label, title: label, className, size, id, address, command, describedBy, required, disabled: Boolean(disabled),
     onChange: (v) => onPick?.(String(v)),
   });

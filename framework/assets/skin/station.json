@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "station",
+  "name": "Station",
+  "version": "1.0.0",
+  "description": "A classic workstation, crisp edges, made modern. A classic workstation made modern: crisp bevels, solid bars.",
+  "author": "AmberX AXF",
+  "tags": [
+    "classic",
+    "crisp",
+    "workstation",
+    "skin",
+    "preset",
+    "professional",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "classic-ide",
+    "colorTheme": "station-day",
+    "colorThemes": {
+      "light": "station-day",
+      "dark": "station-night"
+    },
+    "styleTheme": "station-crisp",
+    "behaviorTheme": "precise",
+    "assets": {
+      "button": "field-rugged",
+      "container": "field-rugged",
+      "dialog": "field-rugged",
+      "popup": "field-rugged",
+      "tab-group": "segmented",
+      "context-menu": "navigator",
+      "toolbar": "editor-classic",
+      "typography": "compact",
+      "density": "compact",
+      "sizing": "compact"
+    },
+    "preview": {
+      "caption": "A classic workstation made modern: crisp bevels, solid bars.",
+      "group": "professional"
+    },
+    "extras": {
+      "spacing": "tight"
+    },
+    "iconPack": "amberx-block",
+    "desktop": {
+      "titlebar": {
+        "height": "standard",
+        "fill": "accent",
+        "name": "start",
+        "weight": "strong",
+        "divider": "none",
+        "inactive": "dim",
+        "font": "ui",
+        "case": "asis"
+      },
+      "buttons": {
+        "shape": "bevel",
+        "hover": "fill"
+      },
+      "frame": {
+        "edge": "bevel",
+        "corners": "square",
+        "shadow": "soft",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "square",
+        "fill": "bevel",
+        "depth": "flat",
+        "label": "plain"
+      },
+      "dock": {
+        "style": "shelf",
+        "marks": "bar"
+      },
+      "menus": {
+        "bar": "surface2",
+        "corners": "square"
+      },
+      "dialogs": {
+        "corners": "square",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "auto",
+        "thumb": "border"
+      },
+      "statusbar": {
+        "fill": "surface2",
+        "divider": "line",
+        "badges": "square"
+      },
+      "phone": {
+        "status": "accent",
+        "nav": "surface2",
+        "tabs": "surface2"
+      },
+      "wallpaper": {
+        "light": "blueprint",
+        "dark": "blueprint"
+      },
+      "controls": {
+        "edge": "bevel",
+        "labels": "asset"
+      }
+    }
+  }
+}

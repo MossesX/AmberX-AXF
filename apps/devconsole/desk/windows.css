@@ -2,16 +2,37 @@
 
 /* the windows stack among themselves: a window's own order (it grows with every focus) never lifts it over a menu or over what the shell says (the toasts) */
 #amberx-windows { position: relative; z-index: 50; }
-/* desktop-look@1: how tall a window's bar is. Its lights, buttons and name grow with it (Medium is what it starts at) */
-#amberx-windows .fx-window { --amberx-bar-scale: 1; }
-#amberx-windows .fx-window[data-amberx-bar='small'] { --amberx-bar-scale: 0.85; }
-#amberx-windows .fx-window[data-amberx-bar='large'] { --amberx-bar-scale: 1.35; }
-#amberx-windows .fx-window__title { padding-block: calc(var(--fx-dens-gap-lg) * var(--amberx-bar-scale)); font-size: calc(var(--fx-type-root-md) * var(--amberx-bar-scale)); }
+/* how tall a window's bar is: the skin's (desk-skin@1 titlebar.height) until the person picks Small or Large for
+   themselves (desktop-look@1), which wins. Its buttons and name grow with it */
+:is(#amberx-windows, .amberx-skindesk) .fx-window { --amberx-bar-scale: var(--fx-desk-title-scale); }
+:is(#amberx-windows, .amberx-skindesk) .fx-window[data-amberx-bar='small'] { --amberx-bar-scale: 0.85; }
+:is(#amberx-windows, .amberx-skindesk) .fx-window[data-amberx-bar='large'] { --amberx-bar-scale: 1.35; }
+:is(#amberx-windows, .amberx-skindesk) .fx-window__title { padding-block: calc(var(--fx-dens-gap-lg) * var(--amberx-bar-scale)); font-size: calc(var(--fx-type-root-md) * var(--amberx-bar-scale)); }
 .amberx-winbtns .fx-iconbtn { width: calc(var(--fx-size-icon-button-size) * var(--amberx-bar-scale)); height: calc(var(--fx-size-icon-button-size) * var(--amberx-bar-scale)); }
+/* the skin's title bar (desk-skin@1): its fill, its words, the line under it, and how it looks behind another window */
+:is(#amberx-windows, .amberx-skindesk) .fx-window__title { background: color-mix(in srgb, var(--fx-desk-title-bg) calc(var(--fx-opacity-settings) * var(--fx-desk-title-alpha) * 100%), transparent); background-image: var(--fx-desk-title-image); color: var(--fx-desk-title-text); font-weight: var(--fx-desk-title-weight); border-bottom-color: var(--fx-desk-title-divider); transition: background var(--fx-motion) ease, color var(--fx-motion) ease; }
+:is(#amberx-windows, .amberx-skindesk) .fx-window:not(.is-focused) .fx-window__title { background: color-mix(in srgb, var(--fx-desk-title-bg-back) calc(var(--fx-opacity-settings) * var(--fx-desk-title-alpha) * 100%), transparent); background-image: var(--fx-desk-title-image-back); color: var(--fx-desk-title-text-back); }
+/* the name's lettering (desk-skin@1 titlebar.font, titlebar.case): the look's body, display or monospace font, as written or in capitals */
+:is(#amberx-windows, .amberx-skindesk) :is(.fx-window__name, .amberx-skindesk__name) { font-family: var(--fx-font-titlebar); text-transform: var(--fx-desk-title-case); letter-spacing: var(--fx-desk-title-tracking); }
+:is(#amberx-windows, .amberx-skindesk) .fx-window__title .fx-iconbtn { color: inherit; }
+:root[data-fx-desk-titlebar-name='center'] .amberx-titlebar { justify-content: center; padding-inline-start: 0; }
+:root[data-fx-desk-titlebar-name='center'] .amberx-titlebar .fx-window__name { flex: 0 1 auto; }
 /* the window's buttons on the right: Settings and Pin go to the left end, the name stays in the middle of the rest */
-#amberx-windows .fx-window__title[data-amberx-buttons='right'] .amberx-titlebar { padding-inline-start: 0; }
-#amberx-windows .fx-window { border-radius: calc(var(--fx-radius-lg) * 1.6); }
-#amberx-windows .fx-window.is-maximized { border-radius: 0; }
+:is(#amberx-windows, .amberx-skindesk) .fx-window__title[data-amberx-buttons='right'] .amberx-titlebar { padding-inline-start: 0; }
+/* the skin's window edge (desk-skin@1 frame): corners, edge, shadow and see-through; the window on top is marked by
+   its edge and a deeper shadow */
+:is(#amberx-windows, .amberx-skindesk) .fx-window {
+  border-radius: var(--fx-desk-win-radius);
+  border-width: var(--fx-desk-win-edge-w);
+  border-color: var(--fx-desk-win-edge);
+  border-style: var(--fx-desk-win-edge-style);
+  box-shadow: var(--fx-desk-win-shadow-back);
+  background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-settings) * var(--fx-desk-win-alpha) * 100%), transparent);
+  backdrop-filter: var(--fx-desk-win-blur);
+  -webkit-backdrop-filter: var(--fx-desk-win-blur);
+}
+:is(#amberx-windows, .amberx-skindesk) .fx-window.is-focused { border-color: var(--fx-desk-win-edge-top); box-shadow: var(--fx-desk-win-shadow); }
+:is(#amberx-windows, .amberx-skindesk) .fx-window.is-maximized { border-radius: 0; box-shadow: none; }
 /* the Settings place: a row per app and plugin, its art at the size of a button, its words taking the room that is left */
 [data-axf-settings-place] .amberx-art { --amberx-tile: var(--fx-size-button-height); flex: none; box-shadow: none; }
 [data-axf-settings-place] [data-axf-row] > :first-child { min-width: 0; flex: 1 1 auto; }
@@ -41,6 +62,46 @@
 /* the glyphs show when the pointer is over the lights, or always on a touch screen */
 .amberx-lights:hover .amberx-light, .amberx-light:focus-visible { color: var(--fx-bg); }
 @media (hover: none) { .amberx-light[data-fx-row] { color: var(--fx-bg); } }
+.amberx-light[data-fx-row] { transition: background var(--fx-motion) ease, color var(--fx-motion) ease, transform var(--fx-motion) ease, box-shadow var(--fx-motion) ease; }
+
+/* ---- the skin's window buttons (desk-skin@1 buttons.shape): lights (above) are the framework's; round, square, bare
+   glyphs and one pill draw the glyphs in the bar's own words colour, always shown ---- */
+:root:not([data-fx-desk-buttons-shape='lights']) .amberx-lights { gap: var(--fx-dens-gap-xs); }
+/* (their size: a pointer's only; on a phone or any touch screen they keep a finger's size, below) */
+@media (pointer: fine) {
+  :root:not([data-fx-desk-buttons-shape='lights']):not([data-fx-narrow]) .amberx-light[data-fx-row] { width: calc(var(--fx-font-size) * 1.9 * var(--amberx-bar-scale)); height: calc(var(--fx-font-size) * 1.9 * var(--amberx-bar-scale)); }
+}
+:root:not([data-fx-desk-buttons-shape='lights']) .amberx-light[data-fx-row] {
+  border-radius: var(--fx-desk-btn-radius);
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
+}
+:root:not([data-fx-desk-buttons-shape='lights']) .amberx-light > .fx-icon { width: 56%; height: 56%; }
+:root[data-fx-desk-buttons-shape='round'] .amberx-light[data-fx-row] { background: color-mix(in srgb, currentColor calc(var(--fx-opacity-tint) * 100%), transparent); }
+:root[data-fx-desk-buttons-shape='glyph'] .amberx-light[data-fx-row] { opacity: var(--fx-opacity-muted); }
+:root[data-fx-desk-buttons-shape='pill'] .amberx-lights { gap: 0; padding: var(--fx-border-w); border-radius: var(--fx-desk-btn-radius); background: color-mix(in srgb, currentColor calc(var(--fx-opacity-tint) * 100%), transparent); }
+/* raised and lit from the top left (a workstation's or a home page's buttons), pressed in on a press */
+:root[data-fx-desk-buttons-shape='bevel'] .amberx-light[data-fx-row] { background: var(--fx-surface2); color: var(--fx-text); box-shadow: inset var(--fx-border-w) var(--fx-border-w) 0 0 color-mix(in srgb, var(--fx-accent-text) calc(var(--fx-opacity-muted) * 100%), transparent), inset calc(var(--fx-border-w) * -1.5) calc(var(--fx-border-w) * -1.5) 0 0 var(--fx-shadow); }
+:root[data-fx-desk-buttons-shape='bevel'] .amberx-light[data-fx-row]:active { transform: none; box-shadow: inset calc(var(--fx-border-w) * 1.5) calc(var(--fx-border-w) * 1.5) 0 0 var(--fx-shadow); }
+/* blocky: square, an outline in the bar's words colour with the corner pixels left out */
+:root[data-fx-desk-buttons-shape='pixel'] .amberx-light[data-fx-row] { box-shadow: 0 calc(var(--fx-border-w) * -1) 0 0 currentColor, 0 var(--fx-border-w) 0 0 currentColor, calc(var(--fx-border-w) * -1) 0 0 0 currentColor, var(--fx-border-w) 0 0 0 currentColor; }
+:root[data-fx-desk-buttons-shape='pixel'] .amberx-light[data-fx-row]:active { transform: translate(var(--fx-border-w), var(--fx-border-w)); }
+/* drawn by hand: an inked ring that is not quite round */
+:root[data-fx-desk-buttons-shape='sketch'] .amberx-light[data-fx-row] { box-shadow: inset 0 0 0 calc(var(--fx-border-w) * 1.5) currentColor; background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent); color: var(--fx-text); }
+/* a flat square block in the bar's words colour, the glyph cut out of it */
+:root[data-fx-desk-buttons-shape='block'] .amberx-light[data-fx-row] { background: color-mix(in srgb, currentColor calc(var(--fx-opacity-tint) * 160%), transparent); }
+/* on hover and press (desk-skin@1 buttons.hover): a tint, a fill (Close in the danger colour), a ring or a lift */
+@media (hover: hover) {
+  :root[data-fx-desk-buttons-hover='tint']:not([data-fx-desk-buttons-shape='lights']) .amberx-light[data-fx-row]:hover { background: color-mix(in srgb, currentColor calc(var(--fx-opacity-hover) * 200%), transparent); opacity: 1; }
+  :root[data-fx-desk-buttons-hover='fill'] .amberx-light[data-fx-row]:hover { background: var(--fx-accent); color: var(--fx-accent-text); opacity: 1; }
+  :root[data-fx-desk-buttons-hover='fill'] .amberx-light--close[data-fx-row]:hover { background: var(--fx-danger); color: var(--fx-accent-text); }
+  :root[data-fx-desk-buttons-hover='ring'] .amberx-light[data-fx-row]:hover { box-shadow: inset 0 0 0 calc(var(--fx-border-w) * 2) currentColor; opacity: 1; }
+  :root[data-fx-desk-buttons-hover='ring'] .amberx-light--close[data-fx-row]:hover { color: var(--fx-danger); }
+  :root[data-fx-desk-buttons-hover='lift'] .amberx-light[data-fx-row]:hover { transform: translateY(calc(var(--fx-border-w) * -2)); box-shadow: var(--fx-shadow-sm); opacity: 1; }
+}
+.amberx-light[data-fx-row]:active { transform: scale(0.9); }
+@media (prefers-reduced-motion: reduce) { .amberx-light[data-fx-row], .amberx-light[data-fx-row]:is(:hover, :active) { transition: none; transform: none; } }
 
 /* an app with no screen of its own yet: its tile, its name and what it answers to, in the middle of the window */
 .amberx-blank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--fx-dens-gap-lg); text-align: center; min-height: 100%; padding: var(--fx-dens-gap-3xl) var(--fx-dens-gap-xl); }

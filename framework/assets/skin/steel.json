@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "steel",
+  "name": "Steel",
+  "version": "1.0.0",
+  "description": "Dark steel, dense, for long days of work. Dark brushed steel, tight rows, easy on the eyes for hours.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "dense",
+    "steel",
+    "skin",
+    "preset",
+    "professional",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "console-pro",
+    "colorTheme": "steel-day",
+    "colorThemes": {
+      "light": "steel-day",
+      "dark": "steel-night"
+    },
+    "styleTheme": "steel-dense",
+    "behaviorTheme": "precise",
+    "assets": {
+      "button": "dense-ops",
+      "container": "dense-ops",
+      "dialog": "dense-ops",
+      "popup": "dense-ops",
+      "tab-group": "dense-ops",
+      "context-menu": "compact-classic",
+      "toolbar": "ops-monitor",
+      "typography": "compact",
+      "density": "dense",
+      "sizing": "compact"
+    },
+    "preview": {
+      "caption": "Dark brushed steel, tight rows, easy on the eyes for hours.",
+      "group": "professional"
+    },
+    "extras": {
+      "spacing": "tight"
+    },
+    "iconPack": "pack-053",
+    "desktop": {
+      "titlebar": {
+        "height": "compact",
+        "fill": "surface2",
+        "name": "start",
+        "weight": "strong",
+        "divider": "line",
+        "inactive": "dim",
+        "font": "ui",
+        "case": "asis"
+      },
+      "buttons": {
+        "shape": "square",
+        "hover": "fill"
+      },
+      "frame": {
+        "edge": "hairline",
+        "corners": "square",
+        "shadow": "none",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "square",
+        "fill": "tone",
+        "depth": "flat",
+        "label": "plain"
+      },
+      "dock": {
+        "style": "edge",
+        "marks": "bar"
+      },
+      "menus": {
+        "bar": "surface2",
+        "corners": "square"
+      },
+      "dialogs": {
+        "corners": "square",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "thin",
+        "thumb": "border"
+      },
+      "statusbar": {
+        "fill": "surface2",
+        "divider": "line",
+        "badges": "square"
+      },
+      "phone": {
+        "status": "surface2",
+        "nav": "surface2",
+        "tabs": "surface2"
+      },
+      "wallpaper": {
+        "light": "brushed",
+        "dark": "brushed"
+      },
+      "controls": {
+        "edge": "asset",
+        "labels": "asset"
+      }
+    }
+  }
+}

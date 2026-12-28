@@ -73,6 +73,8 @@ import type { EditLand } from '../../../framework/core/amberx-edit-land';
 import { LOOK_DOC, lookCss, lookSummary, previewLook, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
 import type { AppSettings } from '../../../framework/core/amberx-settings';
 import type { SkinPreview } from '../../../framework/core/amberx-skins';
+import type { SkinLibrary } from '../../../framework/core/amberx-skin-library';
+import { APPEARANCE_FRAME, normalizeAppearance } from '../../../framework/core/engines/appearance';
 import { PAGE_KIND, pageProblems } from '../../../framework/core/engines/page';
 import type { ShellMcp } from '../../../framework/core/amberx-mcp';
 import { SHELL_ID, SHELL_STORE_OWNER, type AmberxShell, type ShellCommandSpec, type ShellResult } from '../../../framework/core/amberx-shell';
@@ -167,12 +169,12 @@ export interface HostRequest {
   /** the body as text ('' when none) */
   body?: string;
 }
-export interface HostResponse { status: number; headers: Record<string, string>; body: string }
+export interface HostResponse { status: number; headers: Record<string, string>; /** text, or the bytes of a font */ body: string | Uint8Array }
 /** Who the hub's signed headers name: the hub username, the hub role, and the hub's own user id when it signs one. */
 export interface HostCaller { name: string; role: 'admin' | 'user'; uid?: string }
 
 /** The page, as text (read from the image when the process starts; the host itself opens no file). */
-export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; /** what the script imports to lay out the desktop's widgets: the framework's desktop-widget rules (desktop-widget@1) */ widgetRules?: string; /** what the script imports to draw every drop-down: the framework's core/dropdown.mjs (dropdown@1) */ dropdown?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string }
+export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; /** what the script imports to lay out the desktop's widgets: the framework's desktop-widget rules (desktop-widget@1) */ widgetRules?: string; /** what the script imports to draw every drop-down: the framework's core/dropdown.mjs (dropdown@1) */ dropdown?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string; /** the fonts the skins wear (skin-fonts@1), by their path under /fonts/ (`<family>/<file>.woff2`), and each family's licence (`<family>/OFL.txt`) */ fonts?: Record<string, Uint8Array> }
 
 /** What one desktop is drawn from: the owner's (the options below), or one account's own (amberx-users@1). */
 export interface HostWorld {
@@ -182,6 +184,8 @@ export interface HostWorld {
   edit?: AppEdit;
   land?: EditLand;
   skins?: SkinPreview;
+  /** the person's own skins (amberx-skin-library@1): their copies, a skin tried on in the Skin Manager, the starter skin */
+  skinLibrary?: SkinLibrary;
 }
 
 /** Users' own desktops (amberx-users@1): whether users may come in, and the desktop of each. */
@@ -227,6 +231,8 @@ export interface HostOptions {
   land?: EditLand;
   /** the skin preview (amberx-skin-preview@1): the preset skins tried on, one at a time, with every element on one screen */
   skins?: SkinPreview;
+  /** the owner's own skins (amberx-skin-library@1): his copies, a skin tried on in the Skin Manager */
+  skinLibrary?: SkinLibrary;
   /** the accounts (amberx-accounts@1): the stable id of who the hub named; none = people have a role and no id */
   accounts?: Pick<Accounts, 'person'>;
   /**
@@ -274,6 +280,15 @@ const file = (kind: keyof typeof FILE_TYPES, body: string): HostResponse => ({
   body,
 });
 
+/** A bundled font or its licence (`/fonts/<family>/<file>`): the framework's own files, the same for everybody, kept a day. */
+const FONT_PATH_RE = /^\/fonts\/([a-z0-9-]+\/(?:[a-z0-9-]+\.woff2|OFL\.txt))$/;
+function fontFile(page: HostPage | undefined, path: string): HostResponse | null {
+  const m = FONT_PATH_RE.exec(path);
+  const bytes = m && page?.fonts ? page.fonts[m[1]!] : undefined;
+  if (!m || !bytes) return null;
+  const woff = m[1]!.endsWith('.woff2');
+  return { status: 200, headers: { 'content-type': woff ? 'font/woff2' : 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin' }, body: bytes };
+}
 const answer = (status: number, data: unknown): HostResponse => ({ status, headers: { ...JSON_HEADERS }, body: `${JSON.stringify(data)}\n` });
 const refuse = (status: number, code: string, message: string): HostResponse => answer(status, { $axf: HOST_FRAME, ok: false, code, message });
 const statusOf = (r: ShellResult): number => (r.ok ? 200 : r.code === 'not_available' ? 404 : r.code === 'invalid' ? 400 : 500);
@@ -441,19 +456,42 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
    * While the skin preview is open the page wears the skin being tried on instead, as it ships, on the side picked
    * there; closing the preview puts this look back. Signed out nothing is tried on.
    */
-  const ownerWorld: HostWorld = { shell: o.shell, apps: o.apps, settings: o.settings, edit: o.edit, land: o.land, skins: o.skins };
+  /**
+   * How many commands each shell has run, whoever ran them (a tap on another device, voice through Phone Connect,
+   * REST, MCP): a page that sees the count move draws again, so a skin said to the phone reaches the desktop open on
+   * the computer at once, with every window and what is typed in it kept. Counted from the first time it is asked.
+   */
+  const turns = new WeakMap<AmberxShell, { n: number }>();
+  const turnOf = (shell: AmberxShell): number => {
+    let t = turns.get(shell);
+    if (!t) { const c = { n: 0 }; t = c; turns.set(shell, c); shell.ran(() => { c.n += 1; }); }
+    return t.n;
+  };
+
+  const ownerWorld: HostWorld = { shell: o.shell, apps: o.apps, settings: o.settings, edit: o.edit, land: o.land, skins: o.skins, skinLibrary: o.skinLibrary };
 
   async function look(w: HostWorld = ownerWorld): Promise<ShellLook | null> {
     if (!o.assets) return null;
-    const trying = w.skins?.trying();
+    // the person's own copies are skins like the ones that ship (amberx-skin-library@1)
+    const lib = w.skinLibrary;
+    if (lib) { try { await lib.load(); } catch { /* the rows held last time stand */ } }
+    const assets = lib ? lib.assets : o.assets;
+    // a skin tried on in the Skin Manager (the whole desktop and every window), else in the preview
+    const trying = lib?.trying() ?? w.skins?.trying();
     if (trying && (!w.shell.auth || (await w.shell.auth.check()).signedIn)) {
-      const tried = previewLook(o.assets, trying.skin, trying.mode);
+      const tried = previewLook(assets, trying.skin, trying.mode);
       if (tried) return tried;
     }
     let appearance: unknown = null;
     // (read as whoever is asking: the owner's look, or the user's own)
     try { appearance = w.shell.db ? await w.shell.db.store(SHELL_STORE_OWNER).value(LOOK_DOC, null) : null; } catch { appearance = null; }
-    return shellLook(o.assets, appearance);
+    // an account that picked no skin wears the one the owner picked for new accounts
+    if (lib && !normalizeAppearance(appearance)?.skin) {
+      let starter: string | null = null;
+      try { starter = await lib.starter(); } catch { starter = null; }
+      if (starter) appearance = { ...(normalizeAppearance(appearance) ?? { $axf: APPEARANCE_FRAME }), skin: { id: starter } };
+    }
+    return shellLook(assets, appearance);
   }
 
   /**
@@ -564,6 +602,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     const reads = method === 'GET' || method === 'HEAD';
     if (reads && o.page && path === '/axf.css') return file('css', o.page.baseCss);
     if (reads && o.assets && path === '/look.css') { const l = shellLook(o.assets, null); if (l) return file('css', lookCss(l)); }
+    if (reads && path.startsWith('/fonts/')) { const f = fontFile(o.page, path); if (f) return f; }
     if (reads && !path.startsWith('/api/') && path !== MCP_PATH && /text\/html/.test(hdr(req, 'accept'))) return { ...file('html', html), status: 403 };
     return refuse(403, code, message);
   }
@@ -616,7 +655,19 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         // the look in force, then each overriding app's own, for its window only
         return file('css', [lookCss(l), ...Object.entries(await appLooks(w)).map(([app, own]) => lookCss(own, { scope: windowScope(app) }))].join(''));
       },
+      // the Skin Manager's cards (amberx-skin-library@1): every skin in the person's list, each side, scoped to its
+      // card, so the small picture of a desktop in it is drawn from the skin's own tokens
+      '/skins.css': async () => {
+        if (!w.skinLibrary) return refuse(404, 'not_available', 'This desktop has no skins to show.');
+        await w.skinLibrary.load();
+        return file('css', w.skinLibrary.cardCss());
+      },
     } : {};
+    // the fonts the look names: bytes, the same for everybody (a name not shipped is nothing)
+    if (o.page && path.startsWith('/fonts/')) {
+      if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'a font is read with GET');
+      return fontFile(o.page, path) ?? refuse(404, 'not_available', 'No such font.');
+    }
     if (Object.hasOwn(files, path)) {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'a page is read with GET');
       return files[path]();
@@ -624,6 +675,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
 
     if (path === '/' || path === '/api/shell') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'the shell is read with GET');
+      const turn = turnOf(w.shell);
       const l = await look(w);
       const view = await shellView(w.shell, w.apps);
       // a user's own desktop says whose it is, and what its empty state says to them
@@ -646,6 +698,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       if (w.land) Object.assign(view, { landing: await w.land.views((view.workspace as { windows: Array<{ app: string }> }).windows) });
       // the skin preview: the dock's Skins button, the skin in force and, while it is open, the skin tried on
       if (w.skins) Object.assign(view, { skins: await w.skins.view() });
+      Object.assign(view, { turn });
       if (!w.settings) return answer(200, { ...view, ...(l ? { look: lookSummary(l) } : {}) });
       const own = await appLooks(w);
       return answer(200, {
@@ -669,16 +722,17 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         ...(w.settings.deskWidgets ? { deskWidgets: await (async () => { const v = await w.settings.deskWidgets!() as { widgets?: Array<Record<string, unknown>> }; return guard?.viewer ? { ...v, list: [], widgets: (v.widgets ?? []).map((x) => ({ ...x, menu: [], again: undefined })) } : v; })() } : {}),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
-        ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),
+        ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...(w.skinLibrary ? [`r${w.skinLibrary.rev()}`] : []), ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),
       });
     }
 
-    // what a page in the AXF Console app asks every moment: whether a leave was asked by voice, REST or MCP (desktop-leave@1)
+    // what a page asks every moment: whether a leave was asked by voice, REST or MCP (desktop-leave@1, in the AXF Console app), and how many commands ran
     if (path === '/api/shell/leave') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'it is read with GET');
-      if (guard?.viewer || !w.settings?.deskLeave) return answer(200, { ok: true, deskLeave: null });
+      // and how many commands ran (a change made somewhere else: the page draws again)
+      if (guard?.viewer || !w.settings?.deskLeave) return answer(200, { ok: true, deskLeave: null, turn: turnOf(w.shell) });
       // and whether the tips card is there and which tip it is on (desktop-tips@1): changed somewhere else, the page draws the desktop again
-      return answer(200, { ok: true, deskLeave: await w.settings.deskLeave(), ...(w.settings.deskTipsOpen ? { tipsOpen: w.settings.deskTipsOpen() } : {}), ...(w.settings.deskTipsShowing ? { tipsShowing: w.settings.deskTipsShowing() } : {}) });
+      return answer(200, { ok: true, turn: turnOf(w.shell), deskLeave: await w.settings.deskLeave(), ...(w.settings.deskTipsOpen ? { tipsOpen: w.settings.deskTipsOpen() } : {}), ...(w.settings.deskTipsShowing ? { tipsShowing: w.settings.deskTipsShowing() } : {}) });
     }
 
     if (path === '/api/shell/run' || path === '/api/shell/voice') {

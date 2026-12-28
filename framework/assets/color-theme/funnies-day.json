@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "funnies-day",
+  "name": "Funnies Day",
+  "version": "1.0.0",
+  "description": "Funnies skin, light side: The comic one: a friendly comic hand, inked outlines, speech-bubble menus.",
+  "author": "AmberX AXF",
+  "tags": [
+    "light",
+    "comic",
+    "ink",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "light",
+    "tokens": {
+      "bg": "#fff4cc",
+      "surface": "#ffffff",
+      "surface2": "#fffaf0",
+      "surface3": "#ffe9a8",
+      "text": "#111111",
+      "muted": "#463e33",
+      "border": "#111111",
+      "accent": "#c4122f",
+      "accentText": "#ffffff",
+      "accentSoft": "rgba(196,18,47,0.1)",
+      "danger": "#8f0c20",
+      "success": "#1c7a3a",
+      "warning": "#7d5200",
+      "info": "#1a55bd",
+      "focus": "#1a55bd",
+      "shadow": "rgba(0,0,0,0.38)"
+    }
+  }
+}

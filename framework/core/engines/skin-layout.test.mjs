@@ -89,8 +89,8 @@ function arrangeFor(i) {
   };
 }
 
-test('there are ten preset skins and each ships a light and a dark colour theme', () => {
-  assert.equal(PRESET_SKINS.length, 10);
+test('there are twenty-five preset skins and each ships a light and a dark colour theme', () => {
+  assert.equal(PRESET_SKINS.length, 25);
   for (const id of PRESET_SKINS) {
     const skin = shipped('skin', id);
     assert.ok(skin, `skin ${id} ships`);
@@ -235,7 +235,7 @@ test('the skin preview gives both sides of the tried-on skin\'s layout, reached 
   // no maps handed in: no arrangement, nothing breaks
   const bare = createSkinPreview({ shell: createAmberxShell(), assets });
   await bare.view();
-  assert.equal(bare.skins().length, 10);
+  assert.equal(bare.skins().length, 25);
 });
 
 for (const [name, fn] of tests) { await fn(); n++; console.log(`ok ${n} ${name}`); }

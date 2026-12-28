@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "lens",
+  "name": "Lens",
+  "version": "1.0.0",
+  "description": "Clear glass over a soft wallpaper. Clear glass panes over soft blooms of colour.",
+  "author": "AmberX AXF",
+  "tags": [
+    "glass",
+    "soft",
+    "clear",
+    "skin",
+    "preset",
+    "professional",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "signature-dock",
+    "colorTheme": "lens-day",
+    "colorThemes": {
+      "light": "lens-day",
+      "dark": "lens-night"
+    },
+    "styleTheme": "lens-glass",
+    "behaviorTheme": "fluid",
+    "assets": {
+      "button": "frosted-dock",
+      "container": "frosted-dock",
+      "dialog": "frosted-dock",
+      "popup": "frosted-dock",
+      "tab-group": "frosted-dock",
+      "context-menu": "glass-flyout",
+      "toolbar": "minimal-glass",
+      "typography": "standard",
+      "density": "standard",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Clear glass panes over soft blooms of colour.",
+      "group": "professional"
+    },
+    "extras": {
+      "spacing": "compact"
+    },
+    "iconPack": "amberx-hairline",
+    "desktop": {
+      "titlebar": {
+        "height": "tall",
+        "fill": "glass",
+        "name": "start",
+        "weight": "medium",
+        "divider": "none",
+        "inactive": "same",
+        "font": "ui",
+        "case": "asis"
+      },
+      "buttons": {
+        "shape": "round",
+        "hover": "ring"
+      },
+      "frame": {
+        "edge": "hairline",
+        "corners": "xl",
+        "shadow": "float",
+        "glass": "clear"
+      },
+      "icons": {
+        "tile": "circle",
+        "fill": "glass",
+        "depth": "raised",
+        "label": "shadow"
+      },
+      "dock": {
+        "style": "pill",
+        "marks": "ring"
+      },
+      "menus": {
+        "bar": "transparent",
+        "corners": "round"
+      },
+      "dialogs": {
+        "corners": "xl",
+        "scrim": "blur"
+      },
+      "scrollbars": {
+        "width": "thin",
+        "thumb": "muted"
+      },
+      "statusbar": {
+        "fill": "surface",
+        "divider": "none",
+        "badges": "pill"
+      },
+      "phone": {
+        "status": "surface",
+        "nav": "surface",
+        "tabs": "surface"
+      },
+      "wallpaper": {
+        "light": "bloom",
+        "dark": "bloom"
+      },
+      "controls": {
+        "edge": "asset",
+        "labels": "asset"
+      }
+    }
+  }
+}

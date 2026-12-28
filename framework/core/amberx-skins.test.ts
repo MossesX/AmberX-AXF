@@ -1,10 +1,10 @@
 /**
- * The ten preset skins and the skin preview that tries them on (amberx-skin-preview@1).
+ * The preset skins (twenty-five: the library's two groups) and the skin preview that tries them on (amberx-skin-preview@1).
  *
  *   npx -y tsx framework/core/amberx-skins.test.ts
  *
  * Fails when:
- *   - there are not ten preset skins, one does not ship whole (a light and a dark colour theme, a style theme), two
+ *   - the presets are not the skins library's (twenty-five), one does not ship whole (a light and a dark colour theme, a style theme), two
  *     of them are the same look, or one leaves a colour token of the look unfilled on either side
  *   - a preset names a control asset (button, container, dialog, popup, tab group, context menu, toolbar, type scale)
  *     the framework does not ship
@@ -112,14 +112,14 @@ function postgres() {
   };
 }
 
-/* ------------------------------------------------------------------ the ten presets */
+/* ------------------------------------------------------------------ the presets (the skins library's) */
 
-check('there are ten preset skins, and the starter is not one of them', PRESET_SKINS.length === 10 && new Set(PRESET_SKINS).size === 10 && !PRESET_SKINS.includes(STARTER_SKIN));
+check('there are twenty-five preset skins (ten professional, ten new professional and fun ones in two groups), and the starter is not one of them', PRESET_SKINS.length === 25 && new Set(PRESET_SKINS).size === 25 && !PRESET_SKINS.includes(STARTER_SKIN));
 check('every preset ships whole: the skin, a light and a dark colour theme, its style theme', PRESET_SKINS.every((id) => skinShips(assets, id)), PRESET_SKINS.filter((id) => !skinShips(assets, id)).join());
 const looks = PRESET_SKINS.filter((id) => skinShips(assets, id)).map((id) => shellLook(assets, null, id));
 check('each is compiled as itself, by the framework\'s engines', looks.every((l, i) => l.skin.id === PRESET_SKINS[i] && l.source === 'app' && l.mode === 'system'));
-check('no two presets share a light theme, a dark theme or a style theme: ten different looks',
-  new Set(looks.map((l) => l.themes.light)).size === 10 && new Set(looks.map((l) => l.themes.dark)).size === 10 && new Set(looks.map((l) => l.styleTheme)).size === 10,
+check('no two presets share a light theme, a dark theme or a style theme: every one its own look',
+  new Set(looks.map((l) => l.themes.light)).size === PRESET_SKINS.length && new Set(looks.map((l) => l.themes.dark)).size === PRESET_SKINS.length && new Set(looks.map((l) => l.styleTheme)).size === PRESET_SKINS.length,
   looks.map((l) => `${l.skin.id}=${l.themes.light}/${l.themes.dark}/${l.styleTheme}`).join(' '));
 check('the light side is a light theme and the dark side a dark one', looks.every((l) => assets('color-theme', l.themes.light)!.data.scheme === 'light' && assets('color-theme', l.themes.dark)!.data.scheme === 'dark'));
 // every colour token the starter fills, every preset fills on both sides; every shared variable too
@@ -137,7 +137,7 @@ check('every preset names a control asset of every kind, and each one ships', un
 check('every preset draws its buttons, cards, dialogs, tabs and menus its own way (the root attributes the stylesheet keys off)',
   looks.every((l) => ['data-fx-btn', 'data-fx-card', 'data-fx-dialog', 'data-fx-tabs', 'data-fx-ctx', 'data-fx-toast'].every((a) => typeof l.attrs[a] === 'string' && l.attrs[a])), looks.map((l) => Object.keys(l.attrs).length).join());
 check('every preset has a name, a caption and an icon pack with glyphs', PRESET_SKINS.every((id) => { const a = assets('skin', id)!; return !!a.name && typeof (a.data.preview as any)?.caption === 'string' && (a.data.preview as any).caption.length > 10; }) && looks.every((l) => Object.keys(l.icons.glyphs).length > 0));
-check('the presets an app offers in its Appearance settings are these ten, in this order', same(createAppSettings({ shell: createAmberxShell(), assets }).presets().map((p) => p.id), [...PRESET_SKINS]));
+check('the presets an app offers in its Appearance settings are these, in this order', same(createAppSettings({ shell: createAmberxShell(), assets }).presets().map((p) => p.id), [...PRESET_SKINS]));
 
 /* ------------------------------------------------------------------ a shell with the preview */
 
@@ -156,7 +156,8 @@ const say = async (text: string) => (await shell.voice(text)) as any;
 const viewNow = async () => (await preview.view()) as SkinPreviewView;
 const screenNow = async () => (await viewNow()).screen as SkinPreviewScreen;
 
-check('the preview lists the ten presets', same(preview.skins().map((s) => s.id), [...PRESET_SKINS]));
+check('the preview lists every preset', same(preview.skins().map((s) => s.id), [...PRESET_SKINS]));
+check('the Skin list puts each preset under its group, Professional or Fun (the library\'s groups)', preview.skins().every((s) => s.group === (['funnies', 'crayon', 'webring', 'eightbit', 'diner', 'rosewood', 'daybreak', 'coral', 'neon'].includes(s.id) ? 'Fun' : 'Professional')) && preview.skins().filter((s) => s.group === 'Fun').length === 9);
 const closed = await viewNow();
 check('it starts closed: nothing is tried on, and the shell wears its starter', closed.$axf === SKIN_PREVIEW_FRAME && closed.open === false && closed.screen === null && preview.trying() === null && closed.inForce.id === STARTER_SKIN && closed.inForce.source === 'starter' && closed.inForce.picked === false);
 check('the dock has a Skins button: a registered command with an address', closed.toggle.command === `amberx.${SKIN_COMMANDS.open}` && closed.toggle.address === SKIN_TOGGLE_ADDRESS && parses(SKIN_TOGGLE_ADDRESS) && commands().has(closed.toggle.command) && closed.toggle.on === false);
@@ -168,7 +169,7 @@ check('what only the preview shows is refused while it is closed', (await run(SK
 check('an app is open before the preview is', (await shell.run('amberx.open', { app: 'notes' })).ok && (await shell.workspace()).focused === 'notes');
 const opened = await run(closed.toggle.command.replace('amberx.', ''), closed.toggle.args);
 const s0 = await screenNow();
-check('the Skins button opens the preview on the first preset', opened.ok === true && opened.open === true && s0.skin.id === PRESET_SKINS[0] && s0.skin.n === 1 && s0.skin.of === 10 && same(preview.trying(), { skin: PRESET_SKINS[0], mode: 'system' }));
+check('the Skins button opens the preview on the first preset', opened.ok === true && opened.open === true && s0.skin.id === PRESET_SKINS[0] && s0.skin.n === 1 && s0.skin.of === PRESET_SKINS.length && same(preview.trying(), { skin: PRESET_SKINS[0], mode: 'system' }));
 check('it is drawn on the desktop: every window is put away first', (await shell.workspace()).focused === null && (await shell.workspace()).windows.every((w) => w.minimized));
 check('the button now closes it', (await viewNow()).toggle.command === `amberx.${SKIN_COMMANDS.close}` && (await viewNow()).toggle.on === true);
 const WANTED = ['buttons', 'fields', 'tables', 'rows', 'menus', 'tabs', 'dialogs', 'toolbars', 'cards'];
@@ -194,9 +195,9 @@ check('a skin the host does not ship cannot be tried on', previewLook(assets, 'n
 
 const next = await run(s0.bar.next.command.replace('amberx.', ''), s0.bar.next.args);
 check('Next tries the next preset on', next.ok && (await screenNow()).skin.id === PRESET_SKINS[1] && preview.trying()!.skin === PRESET_SKINS[1]);
-for (let i = 0; i < 9; i++) await run(SKIN_COMMANDS.next);
+for (let i = 0; i < PRESET_SKINS.length - 1; i++) await run(SKIN_COMMANDS.next);
 check('after the last comes the first again', (await screenNow()).skin.id === PRESET_SKINS[0]);
-check('Previous goes back, past the first to the last', (await run(SKIN_COMMANDS.previous)).ok && (await screenNow()).skin.id === PRESET_SKINS[9]);
+check('Previous goes back, past the first to the last', (await run(SKIN_COMMANDS.previous)).ok && (await screenNow()).skin.id === PRESET_SKINS[PRESET_SKINS.length - 1]);
 const card = (await screenNow()).skins.find((k) => k.id === 'sage')!;
 check('a tap on a skin\'s card tries that one on', (await run(card.command.replace('amberx.', ''), card.args)).ok && (await screenNow()).skin.id === 'sage' && (await screenNow()).skins.find((k) => k.on)!.id === 'sage');
 check('a skin that is not a preset is not here', (await run(SKIN_COMMANDS.show, { skin: 'clinic' })).code === 'not_available' && (await screenNow()).skin.id === 'sage');
@@ -246,7 +247,7 @@ check('by voice: "sample tab settings" picks the tab', v3.ok && (await screenNow
 const v4 = await say('open the sample dialog');
 check('by voice: "open the sample dialog" opens it, "close the sample dialog" closes it', v4.ok && (await screenNow()).dialog.on === true && (await say('close the sample dialog')).ok && (await screenNow()).dialog.on === false);
 const v5 = await say('list the skins');
-check('by voice: "list the skins" names all ten', v5.ok && v5.skins.length === 10 && PRESET_SKINS.every((id) => v5.said.includes(assets('skin', id)!.name!)));
+check('by voice: "list the skins" names every one', v5.ok && v5.skins.length === PRESET_SKINS.length && PRESET_SKINS.every((id) => v5.said.includes(assets('skin', id)!.name!)));
 
 /* ------------------------------------------------------------------ nothing is saved by looking; a pick is saved on axHub */
 

@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "crayon-wax",
+  "name": "Crayon Wax",
+  "version": "1.0.0",
+  "description": "Crayon Box skin's style: Crayon on construction paper.",
+  "author": "AmberX AXF",
+  "tags": [
+    "crayon",
+    "paper",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Patrick Hand', 'Comic Neue', 'Patrick Hand', system-ui, sans-serif",
+    "fontDisplay": "'Caveat Brush', 'Comic Neue', 'Patrick Hand', system-ui, sans-serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 16,
+    "radius": {
+      "sm": 10,
+      "md": 16,
+      "lg": 22
+    },
+    "space": 9,
+    "borderWidth": 2,
+    "shadow": {
+      "sm": "none",
+      "md": "0 3px 0 var(--fx-shadow)",
+      "lg": "0 6px 0 var(--fx-shadow)"
+    },
+    "density": "comfortable",
+    "motion": 120,
+    "blur": 0,
+    "headingWeight": 400,
+    "tracking": 0.01,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.95,
+    "wrapGroups": false
+  }
+}

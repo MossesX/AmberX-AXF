@@ -68,9 +68,9 @@ async function main() {
   /* ---------------- which may be open twice ---------------- */
 
   const single = (id: string) => manifestOf(id)?.single === true;
-  check('Build Studio, Rules and Users say they run in one window only', ['build-studio', 'rules', 'users'].every(single));
+  check('Build Studio, Rules, Skins and Users say they run in one window only', ['build-studio', 'rules', 'skins', 'users'].every(single));
   check('Sandbox, Pipeline and Phone Connect may be open twice', ['sandbox', 'pipeline', 'phone-connect'].every((id) => !single(id)));
-  check('the shell knows each of them as it says', same(shell.apps().filter((a) => a.single).map((a) => a.id).sort(), ['build-studio', 'rules', 'users']));
+  check('the shell knows each of them as it says', same(shell.apps().filter((a) => a.single).map((a) => a.id).sort(), ['build-studio', 'rules', 'skins', 'users']));
 
   /* ---------------- two windows of Sandbox ---------------- */
 
@@ -104,7 +104,7 @@ async function main() {
   await shell.voice('dock settings');
   const page: any = await pages.desktop();
   const multi = page.sections.find((s: any) => s.label === 'Dock').settings.find((s: any) => s.key === 'desktop.dock.multi');
-  check('Dock settings names the ones it is never offered for', /Not offered for Build Studio, Rules, Users/.test(multi.hint), multi.hint);
+  check('Dock settings names the ones it is never offered for', /Not offered for Build Studio, Rules, Skins, Users/.test(multi.hint), multi.hint);
 
   shell.dispose();
   console.log(`dock-windows: ${passed} passed, ${failed} failed`);

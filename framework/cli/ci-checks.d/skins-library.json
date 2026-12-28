@@ -1,0 +1,7 @@
+{
+  "id": "skins-library",
+  "job": "engine",
+  "what": "the skins library (ai.amberx.axf.skins, desk-skin@1): its description file, name and version; every preset ships whole, sets every part of the desktop (title bar, window buttons and edge, app icons, dock, menus, dialogs, scroll bars, status bar and badges, the phone's bars, wallpaper for light and dark) or marks it the framework's, every value on its list, readable at WCAG AA light and dark, window buttons a finger's size on a phone, and really different from every other preset; the compiled look carries every part's token and attribute; the desktop reads only those and has no rule for one skin; every app and plugin on the desktop wears the skin through the tokens only (file and line named)",
+  "run": "npx -y tsx framework/spec/check-skins-library.mts",
+  "paths": ["framework/libs/skins/", "framework/assets/skin/", "framework/assets/color-theme/", "framework/assets/style-theme/", "framework/core/engines/desk-skin.mjs", "framework/core/engines/desk-skin.d.mts", "framework/core/amberx-look.ts", "framework/core/amberx-settings.ts", "framework/core/amberx-skins.ts", "framework/spec/check-skins-library.mts", "framework/cli/check-theme.mjs", "framework/cli/surface-rule.mjs", "apps/devconsole/desk/", "apps/devconsole/main.mjs", "apps/devconsole/desktop.css", "apps/devconsole/plugins/"]
+}

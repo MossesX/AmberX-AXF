@@ -1,0 +1,45 @@
+{
+  "$axf": "asset@1",
+  "type": "style-theme",
+  "id": "boardroom-serif",
+  "name": "Boardroom Serif",
+  "version": "1.0.0",
+  "description": "Boardroom skin's style: Boardroom navy with fine rules and a serif for names.",
+  "author": "AmberX AXF",
+  "tags": [
+    "navy",
+    "formal",
+    "serif",
+    "amberx-only"
+  ],
+  "data": {
+    "fontFamily": "'Source Sans 3', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "fontDisplay": "'Source Serif 4', Georgia, 'Times New Roman', serif",
+    "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
+    "fontSize": 14,
+    "radius": {
+      "sm": 2,
+      "md": 3,
+      "lg": 4
+    },
+    "space": 8,
+    "borderWidth": 1,
+    "shadow": {
+      "sm": "0 1px 0 var(--fx-border)",
+      "md": "0 4px 14px var(--fx-shadow)",
+      "lg": "0 14px 36px var(--fx-shadow)"
+    },
+    "density": "comfortable",
+    "motion": 150,
+    "blur": 0,
+    "headingWeight": 600,
+    "tracking": 0,
+    "opacityDisabled": 0.4,
+    "opacityMuted": 0.62,
+    "opacityHover": 0.08,
+    "opacityTint": 0.14,
+    "opacityScrim": 0.5,
+    "opacityGlass": 0.95,
+    "wrapGroups": false
+  }
+}

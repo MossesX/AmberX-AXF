@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "funnies",
+  "name": "Funnies",
+  "version": "1.0.0",
+  "description": "The comic one: a friendly comic hand, inked outlines, speech-bubble menus. Comic-strip ink, a friendly hand-lettered font, speech-bubble menus.",
+  "author": "AmberX AXF",
+  "tags": [
+    "comic",
+    "ink",
+    "funny",
+    "skin",
+    "preset",
+    "fun",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "canvas-studio",
+    "colorTheme": "funnies-day",
+    "colorThemes": {
+      "light": "funnies-day",
+      "dark": "funnies-night"
+    },
+    "styleTheme": "funnies-ink",
+    "behaviorTheme": "playful",
+    "assets": {
+      "button": "kiosk-bold",
+      "container": "kiosk-bold",
+      "dialog": "kiosk-bold",
+      "popup": "kiosk-bold",
+      "tab-group": "chips",
+      "context-menu": "roomy-touch",
+      "toolbar": "touch-dock",
+      "typography": "standard",
+      "density": "standard",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Comic-strip ink, a friendly hand-lettered font, speech-bubble menus.",
+      "group": "fun"
+    },
+    "extras": {
+      "spacing": "regular"
+    },
+    "iconPack": "amberx-heavy",
+    "desktop": {
+      "titlebar": {
+        "height": "tall",
+        "fill": "accent",
+        "name": "start",
+        "weight": "strong",
+        "divider": "none",
+        "inactive": "flat",
+        "font": "display",
+        "case": "caps"
+      },
+      "buttons": {
+        "shape": "sketch",
+        "hover": "lift"
+      },
+      "frame": {
+        "edge": "ink",
+        "corners": "wobbly",
+        "shadow": "offset",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "wobbly",
+        "fill": "ink",
+        "depth": "offset",
+        "label": "bubble"
+      },
+      "dock": {
+        "style": "floating",
+        "marks": "dot"
+      },
+      "menus": {
+        "bar": "surface",
+        "corners": "bubble"
+      },
+      "dialogs": {
+        "corners": "wobbly",
+        "scrim": "dim"
+      },
+      "scrollbars": {
+        "width": "auto",
+        "thumb": "text"
+      },
+      "statusbar": {
+        "fill": "surface",
+        "divider": "line",
+        "badges": "stamp"
+      },
+      "phone": {
+        "status": "surface",
+        "nav": "surface",
+        "tabs": "accent"
+      },
+      "wallpaper": {
+        "light": "halftone",
+        "dark": "halftone"
+      },
+      "controls": {
+        "edge": "ink",
+        "labels": "asset"
+      }
+    }
+  }
+}

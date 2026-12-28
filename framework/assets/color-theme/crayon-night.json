@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "crayon-night",
+  "name": "Crayon Night",
+  "version": "1.0.0",
+  "description": "Crayon Box skin, dark side: Crayon on construction paper.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "crayon",
+    "paper",
+    "funny",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#1c1b22",
+      "surface": "#26252e",
+      "surface2": "#2c2b35",
+      "surface3": "#36343f",
+      "text": "#f7f1e3",
+      "muted": "#c4bba8",
+      "border": "#6b6578",
+      "accent": "#ffb03a",
+      "accentText": "#1c1b22",
+      "accentSoft": "rgba(255,176,58,0.16)",
+      "danger": "#ff8577",
+      "success": "#8ee07a",
+      "warning": "#ffd65a",
+      "info": "#b79bff",
+      "focus": "#ffb03a",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}

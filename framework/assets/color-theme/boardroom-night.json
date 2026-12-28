@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "boardroom-night",
+  "name": "Boardroom Night",
+  "version": "1.0.0",
+  "description": "Boardroom skin, dark side: Boardroom navy with fine rules and a serif for names.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "navy",
+    "formal",
+    "serif",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#0b1424",
+      "surface": "#111c31",
+      "surface2": "#15223a",
+      "surface3": "#1c2b47",
+      "text": "#e8edf6",
+      "muted": "#9aa8c2",
+      "border": "#26365a",
+      "accent": "#9dbcf0",
+      "accentText": "#0b1424",
+      "accentSoft": "rgba(157,188,240,0.16)",
+      "danger": "#ff8f87",
+      "success": "#6fd3a0",
+      "warning": "#e7b858",
+      "info": "#84c1f5",
+      "focus": "#9dbcf0",
+      "shadow": "rgba(0,0,0,0.5)"
+    }
+  }
+}

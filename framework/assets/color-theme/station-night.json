@@ -1,0 +1,37 @@
+{
+  "$axf": "asset@1",
+  "type": "color-theme",
+  "id": "station-night",
+  "name": "Station Night",
+  "version": "1.0.0",
+  "description": "Station skin, dark side: A classic workstation, crisp edges, made modern.",
+  "author": "AmberX AXF",
+  "tags": [
+    "dark",
+    "classic",
+    "crisp",
+    "workstation",
+    "amberx-only"
+  ],
+  "data": {
+    "scheme": "dark",
+    "tokens": {
+      "bg": "#1c2127",
+      "surface": "#262c33",
+      "surface2": "#2c333b",
+      "surface3": "#353d46",
+      "text": "#e3e8ed",
+      "muted": "#a2acb7",
+      "border": "#4a545f",
+      "accent": "#6fb3d9",
+      "accentText": "#0f1820",
+      "accentSoft": "rgba(111,179,217,0.16)",
+      "danger": "#f08a82",
+      "success": "#7fd1a1",
+      "warning": "#e7bd62",
+      "info": "#8dbfe8",
+      "focus": "#6fb3d9",
+      "shadow": "rgba(0,0,0,0.6)"
+    }
+  }
+}

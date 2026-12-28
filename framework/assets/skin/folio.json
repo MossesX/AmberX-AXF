@@ -1,0 +1,110 @@
+{
+  "$axf": "asset@1",
+  "type": "skin",
+  "id": "folio",
+  "name": "Folio",
+  "version": "1.0.0",
+  "description": "Paper white with editorial type. Paper white, ink black and a newspaper\u2019s serif type.",
+  "author": "AmberX AXF",
+  "tags": [
+    "paper",
+    "editorial",
+    "serif",
+    "skin",
+    "preset",
+    "professional",
+    "amberx-only"
+  ],
+  "data": {
+    "layoutTheme": "split-review",
+    "colorTheme": "folio-day",
+    "colorThemes": {
+      "light": "folio-day",
+      "dark": "folio-night"
+    },
+    "styleTheme": "folio-editorial",
+    "behaviorTheme": "quiet",
+    "assets": {
+      "button": "paper-cut",
+      "container": "paper-cut",
+      "dialog": "paper-cut",
+      "popup": "paper-cut",
+      "tab-group": "plain-centered",
+      "context-menu": "reader-minimal",
+      "toolbar": "reader-bar",
+      "typography": "reader",
+      "density": "roomy",
+      "sizing": "standard"
+    },
+    "preview": {
+      "caption": "Paper white, ink black and a newspaper\u2019s serif type.",
+      "group": "professional"
+    },
+    "extras": {
+      "spacing": "regular"
+    },
+    "iconPack": "amberx-hairline",
+    "desktop": {
+      "titlebar": {
+        "height": "standard",
+        "fill": "bg",
+        "name": "center",
+        "weight": "strong",
+        "divider": "line",
+        "inactive": "flat",
+        "font": "display",
+        "case": "asis"
+      },
+      "buttons": {
+        "shape": "glyph",
+        "hover": "fill"
+      },
+      "frame": {
+        "edge": "hairline",
+        "corners": "square",
+        "shadow": "deep",
+        "glass": "solid"
+      },
+      "icons": {
+        "tile": "bare",
+        "fill": "mono",
+        "depth": "flat",
+        "label": "caps"
+      },
+      "dock": {
+        "style": "edge",
+        "marks": "dot"
+      },
+      "menus": {
+        "bar": "transparent",
+        "corners": "square"
+      },
+      "dialogs": {
+        "corners": "square",
+        "scrim": "clear"
+      },
+      "scrollbars": {
+        "width": "thin",
+        "thumb": "text"
+      },
+      "statusbar": {
+        "fill": "bg",
+        "divider": "line",
+        "badges": "dot"
+      },
+      "phone": {
+        "status": "bg",
+        "nav": "bg",
+        "tabs": "bg"
+      },
+      "wallpaper": {
+        "light": "paper",
+        "dark": "solid"
+      },
+      "controls": {
+        "edge": "asset",
+        "labels": "asset"
+      }
+    }
+  }
+}
