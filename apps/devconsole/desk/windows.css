@@ -35,7 +35,22 @@
 }
 :is(#amberx-windows, .amberx-skindesk) .fx-window.is-focused { border-color: var(--fx-desk-win-edge-top); box-shadow: var(--fx-desk-win-shadow); }
 :is(#amberx-windows, .amberx-skindesk) .fx-window.is-maximized { border-radius: 0; box-shadow: none; }
-/* the Settings place: a row per app and plugin, its art at the size of a button, its words taking the room that is left */
+/* the Settings place: it lies straight on the wallpaper, not in a window, so it is a sheet of the look's own surface
+   like a window is (the skin's corners, edge, shadow and blur; the settings transparency token): its heading, words and
+   search read on any wallpaper (the look's own, a colour, a gradient or a picture) in every skin, light and dark */
+[data-axf-settings-place] {
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: var(--fx-dens-gap-xl);
+  color: var(--fx-text);
+  background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-settings) * 100%), transparent);
+  border: var(--fx-border-w) solid var(--fx-border);
+  border-radius: var(--fx-desk-win-radius);
+  box-shadow: var(--fx-desk-win-shadow-back);
+  backdrop-filter: var(--fx-desk-win-blur);
+  -webkit-backdrop-filter: var(--fx-desk-win-blur);
+}
+/* a row per app and plugin, its art at the size of a button, its words taking the room that is left */
 [data-axf-settings-place] .amberx-art { --amberx-tile: var(--fx-size-button-height); flex: none; box-shadow: none; }
 [data-axf-settings-place] [data-axf-row] > :first-child { min-width: 0; flex: 1 1 auto; }
 [data-axf-settings-place] [data-axf-row] > :last-child { flex: none; }

@@ -4,7 +4,7 @@
  * serves, every preset of the skins library (framework/libs/skins/library.json) worn in turn, light and dark, at a
  * phone's and a computer's width.
  *
- *   npx tsx apps/devconsole/skins-gallery.clickthrough.test.ts [--shots <dir>] [--skins a,b,c] [--sizes desktop,phone] [--parts pictures,words]
+ *   npx tsx apps/devconsole/skins-gallery.clickthrough.test.ts [--shots <dir>] [--skins a,b,c] [--sizes desktop,phone] [--parts pictures,words,place]
  *
  * For every skin and side it takes, on a computer: the desktop with its icons, two windows (Build Studio on top with
  * real rows, Sandbox behind) and a row's right-click menu open; and the Settings page with a dialog open over it. On a
@@ -21,6 +21,10 @@
  *     name under an icon shows whole, inside its own background, inside the screen and clear of the next name; every
  *     button of Desktop settings holds its words; and a dock with more apps than fit says so (its cut edge fades) and
  *     shows each of them whole once it is scrolled to. `--parts words` runs this part alone (no pictures).
+ *   - the Settings page reads on any wallpaper (Brett, Dec 28 2026, seen in the video: its dark words sat straight on
+ *     the green gradient): light and dark, on the look's own wallpaper, a colour, a gradient and a picture, the page
+ *     is a sheet of the look's surface that is not see-through, and every word on it reads at AA on that sheet (never
+ *     on the wallpaper under it). `--parts place` runs this part alone.
  *
  * The pictures (JPEG) and `gallery.json` (what each showed) go to --shots; `framework/cli/skins-contact-sheet.mjs` lays them out on one
  * sheet for the report and UI Review.
@@ -43,7 +47,7 @@ const list = (v: string | null) => (v ?? '').split(',').map((x) => x.trim()).fil
 const SKINS: string[] = list(arg('skins')).length ? list(arg('skins')) : [...skinsLibrary.skins.presets];
 const SIZES_ON: string[] = list(arg('sizes')).length ? list(arg('sizes')) : ['desktop', 'phone'];
 const SIDES = ['light', 'dark'] as const;
-const PARTS: string[] = list(arg('parts')).length ? list(arg('parts')) : ['pictures', 'words'];
+const PARTS: string[] = list(arg('parts')).length ? list(arg('parts')) : ['pictures', 'words', 'place'];
 const ICON_SIZES = ['small', 'medium', 'large', 'xlarge'] as const;
 
 let STAGE: WallsStage;
@@ -145,6 +149,7 @@ const focusRing = async (page: any) => {
 
 const gallery: Array<{ skin: string; side: string; size: string; shots: string[]; seen: unknown }> = [];
 const words: unknown[] = [];
+const places: unknown[] = [];
 
 async function seed() {
   // real rows for Build Studio: plans with steps, as Brett makes them
@@ -367,6 +372,87 @@ async function wordsShots(b: any, skin: string) {
   return { names, dock, dialog, errs };
 }
 
+/** The wallpapers the Settings page is checked on: the look's own, a colour, a gradient (sea: the green one of the video), a picture. */
+const WALLS = [
+  { kind: 'look', args: { kind: 'look' } },
+  { kind: 'color', args: { kind: 'color', color: 'success' } },
+  { kind: 'gradient', args: { kind: 'gradient', gradient: 'sea' } },
+  { kind: 'picture', args: { kind: 'look' } },
+] as const;
+/**
+ * A picture wallpaper as the page shows one (an image behind the desktop, `desk/wallpaper.mjs` stampWall): a busy one
+ * of black and white stripes, so dark or light words straight on it fail either way. The picture is put in the page
+ * itself (a picture of one's own needs a file on axHub, which the stage has none of); the stylesheet paints it the same.
+ */
+const PICTURE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#fff"/><path d="M0 0h32v64H0z" fill="#000"/></svg>')}`;
+const placeReads = (page: any) => page.evaluate(() => {
+  const px = (c: string) => {
+    const m = c.match(/[\d.]+/g); if (!m) return null;
+    const v = m.slice(0, 4).map(Number);
+    return /^color\(srgb/.test(c) ? [v[0]! * 255, v[1]! * 255, v[2]! * 255, v[3] ?? 1] : [v[0]!, v[1]!, v[2]!, v[3] ?? 1];
+  };
+  const lum = (c: number[]) => { const [r, g, b] = c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+  const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
+  const place = document.querySelector('[data-axf-settings-place]');
+  if (!place) return null;
+  const own = px(getComputedStyle(place).backgroundColor);
+  // every element that holds words of its own, and the sheet under it: the nearest fill that is not see-through, inside the page
+  const out: unknown[] = [];
+  let count = 0;
+  for (const e of [place, ...place.querySelectorAll('*')]) {
+    const text = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '').join('').trim();
+    if (!text && !(e instanceof HTMLInputElement && e.placeholder)) continue;
+    const r = e.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(e).visibility === 'hidden') continue;
+    count++;
+    let under: number[] | null = null; let inside = false; let painted = false;
+    for (let n: Element | null = e; n; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      // a control the skin paints with a picture of its own (a gradient button): its words are its control asset's, read
+      // on that picture and not on the wallpaper; the page under it is what this check is about
+      if (n !== place && cs.backgroundImage !== 'none') { painted = place.contains(n); break; }
+      const c = px(cs.backgroundColor); if (c && c[3]! > 0.9) { under = c; inside = place.contains(n); break; }
+      if (n === place) break;
+    }
+    if (painted) continue;
+    const fg = px(getComputedStyle(e).color);
+    const ar = under && fg ? Number(ratio(fg, under).toFixed(2)) : null;
+    if (!inside || ar === null || ar < 4.5) out.push({ text: (text || (e as HTMLInputElement).placeholder).slice(0, 40), inside, ratio: ar });
+  }
+  return { alpha: own?.[3] ?? 0, count, out };
+});
+
+/** In one skin and side, at a computer's and a phone's width: the Settings page on every kind of wallpaper. */
+async function placeShots(b: any, skin: string, side: string) {
+  const seen: Array<{ size: string; wall: string; reads: any; shot: string }> = [];
+  for (const size of SIZES_ON) {
+    const ctx = await b.newContext({ ...SIZES[size], colorScheme: side });
+    await ctx.addInitScript(NAMED);
+    const p = await ctx.newPage(); quiet(p);
+    for (const w of WALLS) {
+      await tidy('brett');
+      await run('brett', 'amberx.wallpaper', { ...w.args });
+      await run('brett', 'amberx.settings.all', {});
+      await p.goto(`${S.brett}/`, { waitUntil: 'networkidle' }); await settle(p, 700);
+      if (w.kind === 'picture') {
+        await p.evaluate((src: string) => {
+          const desk = document.querySelector('.amberx-desk'); if (!desk) return;
+          desk.setAttribute('data-amberx-wall', 'picture');
+          const img = document.createElement('img'); img.className = 'amberx-wallpic'; img.alt = ''; img.src = src; desk.prepend(img);
+        }, PICTURE);
+        await settle(p, 200);
+      }
+      const reads = await placeReads(p);
+      seen.push({ size, wall: w.kind, reads, shot: await shot(p, `place-${skin}-${side}-${size}-${w.kind}`) });
+    }
+    await run('brett', 'amberx.wallpaper', { kind: 'look' });
+    await tidy('brett');
+    const errs = p.errors.splice(0);
+    seen.push({ size, wall: 'errors', reads: errs, shot: '' });
+    await ctx.close();
+  }
+  return seen;
+}
+
 async function main() {
   for (const pkg of [process.env.PLAYWRIGHT_PKG, join(HERE, 'apps/devconsole/node_modules/playwright'), '/root/expense-tracker/node_modules/playwright'].filter(Boolean) as string[]) {
     try { chromium = createRequire(join(pkg, 'package.json'))('playwright').chromium; break; } catch { /* the next place */ }
@@ -416,9 +502,22 @@ async function main() {
         check(`${skin}, phone: every app in the dock shows whole once it is scrolled to`, d && d.hidden.length === 0, d?.hidden);
         check(`${skin}, phone, words: no page error`, w.errs.length === 0, w.errs);
       }
+      if (PARTS.includes('place')) {
+        for (const side of SIDES) {
+          check(`${skin}, ${side}: picked (Settings page)`, await wear(skin, side));
+          const seen = await placeShots(b, skin, side);
+          places.push({ skin, side, seen });
+          for (const v of seen) {
+            const at = `${skin}, ${side}, ${v.size}`;
+            if (v.wall === 'errors') { check(`${at}, Settings page: no page error`, v.reads.length === 0, v.reads); continue; }
+            check(`${at}, ${v.wall} wallpaper: the Settings page is a sheet of its own (not see-through)`, v.reads && v.reads.alpha > 0.9, v.reads?.alpha);
+            check(`${at}, ${v.wall} wallpaper: every word on the Settings page reads at AA on that sheet (${v.reads?.count} pieces)`, v.reads && v.reads.count > 0 && v.reads.out.length === 0, v.reads?.out);
+          }
+        }
+      }
     }
     mkdirSync(SHOTS, { recursive: true });
-    writeFileSync(join(SHOTS, 'gallery.json'), `${JSON.stringify({ at: new Date().toISOString(), skins: SKINS, groups: skinsLibrary.skins.groups, proposed: skinsLibrary.skins.proposed, gallery, words }, null, 2)}\n`);
+    writeFileSync(join(SHOTS, 'gallery.json'), `${JSON.stringify({ at: new Date().toISOString(), skins: SKINS, groups: skinsLibrary.skins.groups, proposed: skinsLibrary.skins.proposed, gallery, words, places }, null, 2)}\n`);
     failed = results.filter((c) => !c.ok).length;
     console.log(`\n${failed ? `FAILED ${failed} of ${results.length}` : `all ${results.length} checks passed`}; the pictures are in ${SHOTS}`);
   } finally {
