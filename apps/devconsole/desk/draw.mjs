@@ -166,6 +166,38 @@ window.addEventListener('popstate', () => {
   if (ctxMenu) { focusNext = ctxMenu.back ?? ctxMenu.base; ctxMenu = null; paint(); }
 });
 
+/**
+ * An animation plays once, when a thing opens (framework/ui/axf.css, `[data-fx-shown]`). Every draw makes the open
+ * dialogs, backdrops and menus again, so before a draw what is open is noted (by kind, address and the window it is
+ * in), and after it the same ones are marked as shown: they stay solid instead of fading or popping in again.
+ */
+const OPEN_KINDS = ['fx-backdrop', 'fx-dialog', 'fx-ctx', 'fx-popover', 'fx-menu__sub', 'fx-panes__scrim', 'fx-panes__sheet', 'fx-pick__panel', 'fx-pick__scrim'];
+const OPEN_SELECTOR = OPEN_KINDS.map((k) => `.${k}`).join(', ');
+const OPEN_ATTRS = ['data-axf-target', 'data-axf-dialog-of', 'data-axf-sample-dialog', 'data-axf-page-dialog', 'data-axf-settings-dialog', 'data-axf-settings-dialog-of', 'data-axf-rowmenu', 'data-axf-window-key', 'aria-label'];
+function openKey(n) {
+  const parts = [];
+  for (let x = n; x && x !== document.body; x = x.parentElement) {
+    const kinds = OPEN_KINDS.filter((k) => x.classList?.contains(k));
+    if (!kinds.length && !x.hasAttribute?.('data-axf-window-key')) continue;
+    parts.push([kinds.join('.'), ...OPEN_ATTRS.map((a) => x.getAttribute(a) ?? '')].join('|'));
+  }
+  return parts.join('>');
+}
+function openNow() {
+  const seen = new Map();
+  try { for (const n of document.querySelectorAll(OPEN_SELECTOR)) { const k = openKey(n); seen.set(k, (seen.get(k) ?? 0) + 1); } } catch { /* nothing kept */ }
+  return seen;
+}
+function markShown(before) {
+  try {
+    for (const n of document.querySelectorAll(OPEN_SELECTOR)) {
+      const k = openKey(n);
+      const left = before.get(k) ?? 0;
+      if (left > 0) { n.setAttribute('data-fx-shown', ''); before.set(k, left - 1); }
+    }
+  } catch { /* the draw stands as it is */ }
+}
+
 /** Whether a draw ever went through: until one has, what is on the page is only the first load's grey shapes. */
 let painted = false;
 /** Whether a draw is under way: a field taken away by it was not left by the person, and saves nothing. */
@@ -175,8 +207,9 @@ let painting = false;
 function paint() {
   if (dragging) { paintLater = true; return; }
   const putBack = keepPlace();
+  const wasOpen = openNow();
   painting = true;
-  try { paintView(); painted = true; fitRoom(); fitRows(); } catch (e) {
+  try { paintView(); markShown(wasOpen); painted = true; fitRoom(); fitRows(); } catch (e) {
     pageErrors.report('draw', e);
     // (the grey shapes of the first load are no page: they go too)
     if (!painted || !$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));
