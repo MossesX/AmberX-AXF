@@ -4,7 +4,7 @@
   "id": "amberx-block",
   "name": "AmberX Block",
   "version": "1.0.0",
-  "description": "The framework’s glyphs in a square, blocky stroke, for the flat, exact and retro skins.",
+  "description": "The framework\u2019s glyphs in a square, blocky stroke, for the flat, exact and retro skins.",
   "author": "AmberX AXF",
   "tags": [
     "sharp",
@@ -14,7 +14,7 @@
   "data": {
     "style": "sharp",
     "grid": 24,
-    "stroke": 2.4,
+    "stroke": 2.25,
     "linecap": "square",
     "fallback": "framework",
     "glyphs": {

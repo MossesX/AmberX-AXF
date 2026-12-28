@@ -4,7 +4,7 @@
   "id": "amberx-heavy",
   "name": "AmberX Heavy",
   "version": "1.0.0",
-  "description": "The framework’s glyphs in a heavy round stroke, like a marker, for the playful skins.",
+  "description": "The framework\u2019s glyphs in a heavy round stroke, like a marker, for the playful skins.",
   "author": "AmberX AXF",
   "tags": [
     "rounded",
@@ -14,7 +14,7 @@
   "data": {
     "style": "rounded",
     "grid": 24,
-    "stroke": 2.6,
+    "stroke": 2.25,
     "linecap": "round",
     "fallback": "framework",
     "glyphs": {

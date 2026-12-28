@@ -30,7 +30,7 @@
       "lg": "0 8px 24px var(--fx-shadow)"
     },
     "density": "compact",
-    "motion": 60,
+    "motion": 80,
     "blur": 0,
     "headingWeight": 600,
     "tracking": 0,

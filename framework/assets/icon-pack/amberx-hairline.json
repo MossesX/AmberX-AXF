@@ -4,7 +4,7 @@
   "id": "amberx-hairline",
   "name": "AmberX Hairline",
   "version": "1.0.0",
-  "description": "The framework’s glyphs in a hairline stroke, for the quiet skins.",
+  "description": "The framework\u2019s glyphs in a hairline stroke, for the quiet skins.",
   "author": "AmberX AXF",
   "tags": [
     "outline",
@@ -14,7 +14,7 @@
   "data": {
     "style": "outline",
     "grid": 24,
-    "stroke": 1.25,
+    "stroke": 1.5,
     "linecap": "round",
     "fallback": "framework",
     "glyphs": {

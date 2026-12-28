@@ -108,7 +108,7 @@
         "--fx-radius-sm": "6px",
         "--fx-radius-md": "10px",
         "--fx-radius-lg": "13px",
-        "--fx-font-size": "17px"
+        "--fx-font-size": "16px"
       },
       "compact": {
         "--fx-space": "7.2px",
@@ -117,7 +117,7 @@
         "--fx-radius-sm": "8px",
         "--fx-radius-md": "13px",
         "--fx-radius-lg": "18px",
-        "--fx-font-size": "17px"
+        "--fx-font-size": "16px"
       },
       "regular": {
         "--fx-space": "9px",
@@ -126,7 +126,7 @@
         "--fx-radius-sm": "10px",
         "--fx-radius-md": "16px",
         "--fx-radius-lg": "22px",
-        "--fx-font-size": "17px"
+        "--fx-font-size": "16px"
       }
     },
     "dense-grid": {
@@ -195,7 +195,7 @@
         "--fx-radius-sm": "0px",
         "--fx-radius-md": "0px",
         "--fx-radius-lg": "0px",
-        "--fx-font-size": "18px"
+        "--fx-font-size": "16px"
       },
       "compact": {
         "--fx-space": "6.4px",
@@ -204,7 +204,7 @@
         "--fx-radius-sm": "0px",
         "--fx-radius-md": "0px",
         "--fx-radius-lg": "0px",
-        "--fx-font-size": "18px"
+        "--fx-font-size": "16px"
       },
       "regular": {
         "--fx-space": "8px",
@@ -213,7 +213,7 @@
         "--fx-radius-sm": "0px",
         "--fx-radius-md": "0px",
         "--fx-radius-lg": "0px",
-        "--fx-font-size": "18px"
+        "--fx-font-size": "16px"
       }
     },
     "enterprise": {

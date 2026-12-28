@@ -66,6 +66,13 @@ or logo (the glyphs are the framework's own pack in three new strokes).
 - Seen and redone by looking: Lens's tracking ran words together (now 0); 8-Bit's body font read "Close" as "Olose"
   (now VT323, Press Start 2P for titles only); a sketched card turned into a blob (corners now from the radius token, not
   shares of the box); the comic burst and Blocks' brown block toned and recoloured.
+- Held to the framework's own bounds by its checks: Folio and Lens shared every layout token with Meadow and Arctic
+  (`asset-map-e2e` wants every pair to differ in layout), so they took layouts nobody else wears (split-review,
+  signature-dock); `check-design-language` keeps base sizes at 13 to 16, motion at 80 to 320 ms and icon strokes at 1.5
+  to 2.25, so Crayon Box and 8-Bit are 16, Ticker and 8-Bit move at 80 ms, and the three new icon packs stroke at 1.5
+  (hairline), 2.25 round (heavy) and 2.25 square (block). Those five were shot again: 167 / 167.
+- `walls-proof.test.ts` (8 red, from step 2): every desktop now also has the Skin Manager (for everyone), so its pinned
+  tile lists and the user's command count were out of date. Updated: 376 / 376.
 
 ## Tests
 
@@ -75,7 +82,8 @@ or logo (the glyphs are the framework's own pack in three new strokes).
 | `npx -y tsx framework/spec/check-skins-library.mts` | 233 checks, 25 presets, 12 parts |
 | `framework/core/amberx-skins.test.ts` 99, `amberx-skin-library.test.ts` 57, `amberx-settings.test.ts` 97, `desktop-settings.test.ts` 73, `settings-page.test.ts` 150, `desktop-look.test.ts` 70, `apps/devconsole/plugins/skins/skins.test.ts` 51, `server/host.test.ts` 277, `page-errors.test.mjs` 38, `asset-map-e2e` 7/7, `skin-layout.test.mjs` 9/9 | all pass |
 | `check-theme-contrast`, `check-theme` (1339 files), `check-controls`, `check-chrome-assets`, `check-skin`, `check-skin-coverage`, `check-appearance` (fixtures regenerated for the 30 colour themes), `token-registry check` (376), `shared-assets check` (4 apps, 594), `axf validate --framework` (665), `check-json-data-writes` | all pass |
-| `framework-rules.mjs check`, `ci-scope.mjs tests --run` | at the end of this report |
+| `framework-rules.mjs check` | 27 rule checks pass for 288 changed files |
+| `ci-scope.mjs tests --run` (what CI runs: everything, a shared asset changed) | 288 / 348 on this box. Of the 60 red, mine and fixed after the run: `asset-map-e2e` (now 9 / 9) and `amberx-walls-proof` (376 / 376), see above. The rest are this box, as in the last two reports: every python test and `console-server-*` (pip refuses: externally-managed-environment), the old console's `.mts` plugin tests and `step:*` (Node 20 has no `--experimental-strip-types`), `check-help-mode` / `check-chrome-interface-tab` / `check-context-lead` / `check-ui-driver-dom` / `check-approvals-menu` / `check-approval-expand` (no jsdom), `deploy-helpers`, `init-templates`, `axf-data-*` (pip), `check-windows` and `step:token-control` (red on clean main here too) |
 
 ## Gaps, said plainly
 

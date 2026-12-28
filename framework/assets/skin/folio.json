@@ -4,7 +4,7 @@
   "id": "folio",
   "name": "Folio",
   "version": "1.0.0",
-  "description": "Paper white with editorial type. Paper white, ink black and a newspaper’s serif type.",
+  "description": "Paper white with editorial type. Paper white, ink black and a newspaper\u2019s serif type.",
   "author": "AmberX AXF",
   "tags": [
     "paper",
@@ -16,7 +16,7 @@
     "amberx-only"
   ],
   "data": {
-    "layoutTheme": "document-reader",
+    "layoutTheme": "split-review",
     "colorTheme": "folio-day",
     "colorThemes": {
       "light": "folio-day",
@@ -37,7 +37,7 @@
       "sizing": "standard"
     },
     "preview": {
-      "caption": "Paper white, ink black and a newspaper’s serif type.",
+      "caption": "Paper white, ink black and a newspaper\u2019s serif type.",
       "group": "professional"
     },
     "extras": {

@@ -16,7 +16,7 @@
     "fontFamily": "'VT323', ui-monospace, 'SFMono-Regular', Menlo, monospace",
     "fontDisplay": "'Press Start 2P', ui-monospace, 'SFMono-Regular', Menlo, monospace",
     "fontMono": "'VT323', ui-monospace, 'SFMono-Regular', Menlo, monospace",
-    "fontSize": 18,
+    "fontSize": 16,
     "radius": {
       "sm": 0,
       "md": 0,
@@ -30,7 +30,7 @@
       "lg": "7px 7px 0 var(--fx-shadow)"
     },
     "density": "comfortable",
-    "motion": 0,
+    "motion": 80,
     "blur": 0,
     "headingWeight": 400,
     "tracking": 0,

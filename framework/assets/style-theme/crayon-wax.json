@@ -16,7 +16,7 @@
     "fontFamily": "'Patrick Hand', 'Comic Neue', 'Patrick Hand', system-ui, sans-serif",
     "fontDisplay": "'Caveat Brush', 'Comic Neue', 'Patrick Hand', system-ui, sans-serif",
     "fontMono": "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
-    "fontSize": 17,
+    "fontSize": 16,
     "radius": {
       "sm": 10,
       "md": 16,
