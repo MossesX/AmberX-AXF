@@ -29,6 +29,7 @@ import ai.amberx.axf.platform.AxfApplication
 import ai.amberx.axf.ui.theme.AxfTheme
 import ai.amberx.phoneconnect.overlay.OverlayFeatures
 import org.json.JSONObject
+import ai.amberx.axf.webpick.WebPick
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -182,7 +183,12 @@ object PopupOverlay {
 
             override fun onPageStarted(view: WebView, started: String?, favicon: Bitmap?) { card.pageOurs = started == url }
 
-            override fun onPageFinished(view: WebView, finished: String?) { card.pageOurs = finished == url }
+            override fun onPageFinished(view: WebView, finished: String?) {
+                card.pageOurs = finished == url
+                // the card's own pickers (select, date, time, datalist) open as the framework's drop-down: an overlay
+                // window has no activity for the phone's own list; the window takes no typing (webpick@1)
+                if (card.pageOurs) WebPick.inject(view, false)
+            }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 if (request.isForMainFrame) fail(card, "unreachable")

@@ -74,24 +74,17 @@ function drawList(item, commands) {
 
 
 /**
- * A select: the framework's select field, one compact dropdown of the setting's options. Picking one runs that
+ * A select: the framework's drop-down (desk/pick.mjs), one compact list of the setting's options. Picking one runs that
  * option's command at once. One that is locked is greyed out under a note saying why.
  */
 function drawSelect(item, commands) {
   const id = `axf-setting-${++fieldIds}`;
   const picked = (item.options ?? []).find((o) => o.on);
-  const select = el('select', 'fx-input fx-field__input', { id, 'data-axf-target': item.address, 'data-axf-command': picked?.command, 'aria-describedby': `${id}-hint` });
-  for (const opt of item.options ?? []) {
-    const node = el('option', '', { value: opt.id, 'data-axf-target': opt.address, title: opt.hint }, opt.label);
-    node.selected = opt.on;
-    select.append(node);
-  }
-  select.disabled = Boolean(item.locked) || !(item.options ?? []).some((o) => commands.get(o.command));
-  select.addEventListener('click', (e) => e.stopPropagation());
-  select.addEventListener('change', (e) => {
-    e.stopPropagation();
-    const opt = (item.options ?? []).find((o) => o.id === select.value);
-    if (opt && commands.get(opt.command)) void run(opt.command, opt.args);
+  const select = deskPick({
+    id, label: item.label, className: 'fx-field__input', address: item.address, command: picked?.command, describedBy: `${id}-hint`,
+    options: (item.options ?? []).map((o) => ({ id: o.id, label: o.label, hint: o.hint, disabled: !commands.get(o.command) })), value: picked?.id ?? '',
+    disabled: Boolean(item.locked) || !(item.options ?? []).some((o) => commands.get(o.command)),
+    onPick: (v) => { const opt = (item.options ?? []).find((o) => o.id === v); if (opt && commands.get(opt.command)) void run(opt.command, opt.args); },
   });
   return el('div', 'fx-field', {},
     el('label', 'fx-field__label', { for: id }, item.label),

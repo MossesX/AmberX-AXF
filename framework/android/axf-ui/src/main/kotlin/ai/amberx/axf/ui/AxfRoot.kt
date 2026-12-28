@@ -116,7 +116,8 @@ public fun AxfRoot(
                             var signingIn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                             if (signingIn && hubSignIn != null) hubSignIn { signingIn = false; runtime.refreshFromSaved() }
                             else ai.amberx.axf.ui.components.AxfWaitingForHub(waiting, runtime.appearanceHub(), onRetry = { runtime.refreshFromSaved() }, onSignIn = if (hubSignIn != null) ({ signingIn = true }) else null)
-                        } else content()
+                        // every drop-down in the app draws its list in this layer (dropdown@1): never a window of its own
+                        } else ai.amberx.axf.ui.components.AxfDropdownHost(Modifier.fillMaxSize()) { content() }
                         if (wm != null) ai.amberx.axf.ui.windows.FloatingWindowsHost(wm)
                         AxfToastHost()
                         AxfDialogHost(dialogs)

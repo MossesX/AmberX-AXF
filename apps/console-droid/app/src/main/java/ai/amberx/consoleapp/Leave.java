@@ -3,6 +3,7 @@ package ai.amberx.consoleapp;
 import android.os.Handler;
 import android.os.Looper;
 import android.webkit.WebView;
+import ai.amberx.axf.webpick.WebPick;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -23,12 +24,17 @@ final class Leave {
     }
 
     /**
-     * The phone's Back: the page on screen is asked first ({@link LeaveRules#BACK_JS}); the desktop closes what it has
-     * open, or says {@code leave}. A page with no answer, or one that takes too long, gets the app's own Back.
+     * The phone's Back: an open list of the page's own pickers closes first (webpick@1, in the overlay); then the page
+     * on screen is asked ({@link LeaveRules#BACK_JS}); the desktop closes what it has open, or says {@code leave}. A
+     * page with no answer, or one that takes too long, gets the app's own Back.
      */
     static void back() {
         WebView w = WebHost.current();
         if (w == null) { act(LeaveRules.back("", false, expanded())); return; }
+        WebPick.back(w, () -> pageBack(w));
+    }
+
+    private static void pageBack(WebView w) {
         if (!ShellRules.bridgeAllowed(NativeBridge.currentUrl)) { act(LeaveRules.back("", w.canGoBack(), expanded())); return; }
         AtomicBoolean done = new AtomicBoolean();
         Handler ui = new Handler(Looper.getMainLooper());

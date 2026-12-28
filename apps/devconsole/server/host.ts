@@ -12,6 +12,7 @@
  *                                          variables, the desktop's own layout (tokens only)
  *   GET  /page-errors.mjs   what the script imports to log the page's own errors on axHub (amberx-page-errors@1)
  *   GET  /desktop-widget-rules.mjs   what the script imports to lay out the desktop's widgets (desktop-widget@1)
+ *   GET  /dropdown.mjs      what the script imports to draw every drop-down: the framework's (dropdown@1)
  *   GET  /api/shell         the shell as data: the desktop, its windows and dock, the installed apps, every command,
  *                           the engine ids, the look; with an app registry also the nav and app menu of every open
  *                           app (`appViews`) and the apps that can be installed (`available`); with app settings
@@ -171,7 +172,7 @@ export interface HostResponse { status: number; headers: Record<string, string>;
 export interface HostCaller { name: string; role: 'admin' | 'user'; uid?: string }
 
 /** The page, as text (read from the image when the process starts; the host itself opens no file). */
-export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; /** what the script imports to lay out the desktop's widgets: the framework's desktop-widget rules (desktop-widget@1) */ widgetRules?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string }
+export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; /** what the script imports to lay out the desktop's widgets: the framework's desktop-widget rules (desktop-widget@1) */ widgetRules?: string; /** what the script imports to draw every drop-down: the framework's core/dropdown.mjs (dropdown@1) */ dropdown?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string }
 
 /** What one desktop is drawn from: the owner's (the options below), or one account's own (amberx-users@1). */
 export interface HostWorld {
@@ -605,6 +606,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       '/page-errors.mjs': () => file('js', o.page!.errorsScript ?? ''),
       // the desktop widgets' rules, the framework's own file: the page lays the widgets out with the engine itself
       '/desktop-widget-rules.mjs': () => file('js', o.page!.widgetRules ?? ''),
+      // the framework's drop-down, its own file: every drop-down on the desktop is drawn with it
+      '/dropdown.mjs': () => file('js', o.page!.dropdown ?? ''),
       '/axf.css': () => file('css', o.page!.baseCss),
       '/desktop.css': () => file('css', o.page!.desktopCss ?? ''),
       '/look.css': async () => {

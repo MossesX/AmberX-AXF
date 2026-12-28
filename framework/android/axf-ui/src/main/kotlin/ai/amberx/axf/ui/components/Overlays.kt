@@ -9,6 +9,7 @@ import ai.amberx.axf.kernel.asset.PopupVariant
 import ai.amberx.axf.kernel.engine.DialogStyle
 import ai.amberx.axf.kernel.engine.PopupStyle
 import ai.amberx.axf.kernel.engine.WindowClass
+import androidx.activity.compose.BackHandler
 import ai.amberx.axf.kernel.runtime.Toast
 import ai.amberx.axf.kernel.runtime.ToastKind
 import ai.amberx.axf.ui.DialogContribution
@@ -71,8 +72,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
 
@@ -102,7 +101,9 @@ public fun AxfDialogHost(dialogs: Map<String, DialogContribution>, style: Dialog
     LaunchedEffect(open.id) { visible = true }
     val close: () -> Unit = { runtime.closeDialog() }
 
-    Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = true, dismissOnClickOutside = style.closeOnBackdrop, decorFitsSystemWindows = false)) {
+    // drawn in AxfRoot's layer, never a window of its own (Compose's Dialog cannot open in an overlay window): Back closes it
+    Box(Modifier.fillMaxSize().zIndex(95f)) {
+        BackHandler(onBack = close)
         val backdropColor = when (style.backdrop) { Backdrop.DIM -> c.scrim; Backdrop.BLUR -> c.bg.copy(alpha = 0.4f); Backdrop.NONE -> c.scrim.copy(alpha = 0f) }
         Box(
             Modifier.fillMaxSize().background(backdropColor)

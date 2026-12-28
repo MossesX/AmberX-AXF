@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Drop-downs: every state</title>
+  <link rel="stylesheet" href="/axf.css">
+  <link rel="stylesheet" href="/look.css">
+  <style>
+    /* the demo's own layout only (tokens of the look; no control is restyled) */
+    body { margin: 0; background: var(--fx-bg); color: var(--fx-text); font-family: var(--fx-font); font-size: var(--fx-font-size); }
+    #demo { box-sizing: border-box; max-width: calc(var(--fx-dialog-w) * 1.6); margin: 0 auto; padding: var(--fx-dens-gap-3xl); gap: var(--fx-dens-gap-3xl); display: flex; flex-direction: column; }
+    #demo h1 { margin: 0; font-size: var(--fx-type-scale-2xl); }
+    #demo h2 { margin: 0; font-size: var(--fx-type-scale-lg); }
+    #demo .fx-card { padding: var(--fx-card-pad); gap: var(--fx-dens-gap-2xl); display: flex; flex-direction: column; }
+    #demo .fx-row { display: flex; flex-wrap: wrap; gap: var(--fx-dens-gap-xl); }
+  </style>
+</head>
+<body data-fx-backdrop="dim">
+  <main class="fx-stack" id="demo" aria-label="Drop-downs: every state"></main>
+  <script type="module" src="/demo.mjs"></script>
+</body>
+</html>

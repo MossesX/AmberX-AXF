@@ -20,6 +20,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import ai.amberx.axf.webpick.WebPick;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -244,6 +245,8 @@ final class WebHost {
         h.setBackgroundColor(ShellTheme.bg);
         showActive();
         Insets.attached(parent);
+        // a page's own pickers: the phone's list in the activity, the framework's drop-down in the overlay (webpick@1)
+        for (Tab t : pages.values()) WebPick.set(t.view, true);
     }
 
     /** Takes the pages out of {@code parent} (they keep running, nothing shows them). */
@@ -251,6 +254,8 @@ final class WebHost {
         if (host == null || host.getParent() != parent) return;
         parent.removeView(host);
         ctx.setBaseContext(ctx.getApplicationContext());
+        // an open list goes with the window; with no activity the pickers are the framework's until one shows the pages
+        for (Tab t : pages.values()) { WebPick.close(t.view); WebPick.set(t.view, true); }
     }
 
     /**
@@ -350,6 +355,8 @@ final class WebHost {
         @Override
         public void onPageFinished(WebView view, String url) {
             at(view, url);
+            // every tab gets the stand-in for its own pickers, on while no activity shows it (webpick@1)
+            WebPick.inject(view, true);
             if (view != web) return; // a tab that is not on screen gets the safe area when it is shown
             Insets.push(); // the page gets the safe-area insets as soon as it can use them
             ContentUpdate.pageLoaded(view, url);

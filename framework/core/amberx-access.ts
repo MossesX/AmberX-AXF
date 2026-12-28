@@ -54,6 +54,7 @@ export const ROUTES: readonly AccessRoute[] = Object.freeze([
   route('/main.mjs', READ, 'everyone', 'host', 'the page\'s script'),
   route('/page-errors.mjs', READ, 'everyone', 'host', 'what the script imports to log the page\'s own errors'),
   route('/desktop-widget-rules.mjs', READ, 'everyone', 'host', 'what the script imports to lay out the widgets of the desktop: the framework\'s own rules, no data'),
+  route('/dropdown.mjs', READ, 'everyone', 'host', 'what the script imports to draw every drop-down: the framework\'s own drop-down (dropdown@1), no data'),
   route('/axf.css', READ, 'everyone', 'host', 'the framework\'s stylesheet'),
   route('/desktop.css', READ, 'everyone', 'host', 'the desktop\'s layout'),
   route('/look.css', READ, 'everyone', 'host', 'the look you wear: your own pick'),

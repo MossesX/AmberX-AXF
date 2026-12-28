@@ -35,6 +35,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.IOException
 import java.util.UUID
+import ai.amberx.axf.webpick.WebPick
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -145,7 +146,10 @@ object OverlayWebPanel {
     }
 
     /** Takes the panel off the drop-down; the page stays loaded for the next [attach]. */
-    fun fold() { host?.let { (it.parent as? ViewGroup)?.removeView(it) } }
+    fun fold() {
+        web?.let { WebPick.close(it) } // an open list goes with the drop-down
+        host?.let { (it.parent as? ViewGroup)?.removeView(it) }
+    }
 
     /** The bubble left the screen (or the phone was unpaired): the page goes too. */
     fun release() {
@@ -179,6 +183,9 @@ object OverlayWebPanel {
 
             override fun onPageFinished(view: WebView, url: String?) {
                 pageOurs = url == panel
+                // the panel's own pickers (select, date, time, datalist) open as the framework's drop-down: an overlay
+                // window has no activity for the phone's own list; the window takes no typing (webpick@1)
+                if (pageOurs) WebPick.inject(view, false)
                 if (pageOurs && !broken) show(null)
             }
 

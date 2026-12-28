@@ -89,6 +89,8 @@ deskMain.addEventListener('pointercancel', () => { tapDown = null; taps = []; },
  */
 window.axfDesktopBack = () => {
   try {
+    // an open drop-down closes first (dropdown@1)
+    if (closeOpenDropdown()) return 'menu';
     if (ctxMenu || rowMenu) { focusNext = ctxMenu ? (ctxMenu.back ?? ctxMenu.base) : ''; ctxMenu = null; rowMenu = null; paint(); return 'menu'; }
     const backs = [...document.querySelectorAll('#amberx-windows .fx-backdrop')];
     const top = backs[backs.length - 1]?.querySelector('.fx-dialog');

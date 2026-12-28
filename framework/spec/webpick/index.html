@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<!-- axf-own-pickers: allowed file (the test page of webpick@1: it holds the browser's own pickers on purpose, to prove the overlay opens them as the framework's drop-down) -->
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Pickers in an overlay WebView (webpick@1)</title>
+  <link rel="stylesheet" href="axf.css">
+  <link rel="stylesheet" href="look.css">
+  <link rel="stylesheet" href="page.css">
+</head>
+<body>
+  <main id="page" aria-label="Pickers">
+    <h1>A page's own pickers</h1>
+    <label class="fx-field">Fruit
+      <select id="fruit" class="fx-input">
+        <option value="">Pick one</option>
+        <option value="apple">Apple</option>
+        <option value="banana" selected>Banana</option>
+        <option value="cherry" disabled>Cherry (out)</option>
+        <optgroup label="Citrus"><option value="lemon">Lemon</option><option value="lime">Lime</option></optgroup>
+      </select>
+    </label>
+    <label class="fx-field">Country <select id="long" class="fx-input"></select></label>
+    <label class="fx-field">Toppings
+      <select id="many" class="fx-input" multiple>
+        <option value="cheese" selected>Cheese</option><option value="ham">Ham</option><option value="olive">Olive</option>
+      </select>
+    </label>
+    <label class="fx-field">Day <input id="day" class="fx-input" type="date" value="2026-12-24" min="2026-12-01" max="2027-01-31"></label>
+    <label class="fx-field">Time <input id="time" class="fx-input" type="time" step="900" value="10:00"></label>
+    <label class="fx-field">Meeting <input id="when" class="fx-input" type="datetime-local" value="2026-12-24T09:30"></label>
+    <label class="fx-field">Month <input id="month" class="fx-input" type="month" value="2026-12"></label>
+    <label class="fx-field">Week <input id="week" class="fx-input" type="week" value="2026-W52"></label>
+    <label class="fx-field">Colour <input id="colour" class="fx-input" list="colours" autocomplete="off"></label>
+    <datalist id="colours"><option value="Amber"></option><option value="Apricot"></option><option value="Blue"></option></datalist>
+    <div class="menu-host">
+      <button id="own-menu" class="fx-btn" type="button" aria-haspopup="menu" aria-expanded="false">The page's own menu</button>
+      <div id="own-list" class="fx-card" role="menu" hidden><button class="fx-btn fx-btn--ghost" role="menuitem" type="button">Rename</button></div>
+    </div>
+    <p id="spacer" aria-hidden="true"></p>
+  </main>
+  <script type="module" src="page.mjs"></script>
+</body>
+</html>

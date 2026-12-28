@@ -18,6 +18,7 @@
  *   rule-plugin-contract-only       a plugin of the new console reaches nothing but the plugin contract
  *   rule-uninstall-leaves-nothing   every plugin of the new console has a test, run by CI, that uninstalls it
  *   rule-voice-commands             every command of every plugin has words to say, and a test says some
+ *   rule-own-pickers                every drop-down, picker and question is the framework's own, on the web and Android
  *   rule-checks-tied                every rule says whether CI enforces it; the gaps list only gets shorter
  *
  * A check follows its rule's state: On = a finding fails the build, Watch = it says what it would have stopped and
@@ -33,6 +34,7 @@
  *   node framework/core/rules-checks.mjs gaps --shrink     lower or remove entries that are no longer true
  *   add --json for JSON (run: results in the shape rules-book@1 `report` takes)
  */
+// axf-own-pickers: allowed file (the check of the rule: it names what it looks for and how to fix it)
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
@@ -163,6 +165,142 @@ const SECRETS = [
 const SECRET_TEXT = /\.(ts|tsx|mts|cts|mjs|cjs|js|jsx|json|py|sh|yml|yaml|toml|env|html|css|kt|kts|gradle|sql|conf|ini|cfg|properties)$/;
 const HARD_CODED = /\b(pass(?:word|wd)?|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\b["']?\s*[:=]\s*(['"`])(?![$<{])(?![A-Z][A-Z0-9_]*['"`])[^'"`\s]{8,}\2/i;
 const CRED_WORD = /pass(word|wd)|secret|token|api[_-]?key|credential|session/i;
+
+/* ------------------------------------------------------------------ rule-own-pickers: the browser's and the phone's own lists */
+
+/** A line (or the one above it) that says why a native one has to stay: `axf-own-pickers: allowed (<reason>)`. */
+const PICKER_OK = /axf-own-pickers: allowed \(\s*\S[^)]*\)/;
+/** A file that names them only to find or explain them (a check, a spec), saying so in its first lines: `axf-own-pickers: allowed file (<reason>)`. */
+const PICKER_FILE_OK = /axf-own-pickers: allowed file \(\s*\S[^)]*\)/;
+const pickerFileOk = (text) => PICKER_FILE_OK.test(String(text).split('\n').slice(0, 40).join('\n'));
+const WEB_PAGE = /\.(html?|vue|svelte)$/;
+/** Generated or vendored copies (made from a source the check reads): not read twice. */
+const PICKER_SKIP = /(^|\/)(vendor|third_party)\/|^framework\/spec\/(check|gen)-[^/]+$|\.min\.(js|mjs|css)$|^framework\/android\/webpick\/assets\//;
+const ANDROID_CODE = /\.(kt|kts|java)$/;
+const ANDROID_TEST = /(^|\/)src\/(test|androidTest|testDebug|testRelease)\//;
+const ANDROID_LAYOUT = /(^|\/)res\/layout[^/]*\/[^/]+\.xml$/;
+
+const WEB_FIX = {
+  select: 'Use the framework\'s drop-down: web `createDropdown` (framework/core/dropdown.mjs), React `<Select>` / `<Dropdown>` (framework/react/components/Dropdown.tsx). Good: <Select options={sizes} value={size} onChange={setSize} />. Bad: <select onChange={…}><option>…</option></select>.',
+  datalist: 'Use the framework\'s drop-down with search (`search: true`) on the field instead of a <datalist>. Good: <Dropdown search options={names} …/>. Bad: <input list="names"><datalist id="names">…</datalist>.',
+  'date-time': 'Use the framework\'s drop-down of kind date or time (`kind: \'date\'` opens a month to tap a day in, `kind: \'time\'` lists the times). Good: <Dropdown kind="date" value={day} onChange={setDay} />. Bad: <input type="date">.',
+  alert: 'Use the framework\'s message box: `await tellMessage({ title, message })` (framework/core/dropdown.mjs), or the app\'s DialogHost. Good: await tellMessage({ title: \'Saved\', message: \'…\' }). Bad: alert(\'Saved\').',
+  confirm: 'Use the framework\'s yes-or-no question: `if (await askYesNo({ title, message, danger }))` (framework/core/dropdown.mjs), or the app\'s DialogHost. Good: if (await askYesNo({ title: \'Delete it?\', danger: true })) …. Bad: if (confirm(\'Delete it?\')) ….',
+  prompt: 'Ask in a dialog with a field of the framework (the app\'s DialogHost, or a dialog asset with a TextField). Good: const name = await dialogs.ask({ title: \'Name\', field: \'text\' }). Bad: const name = prompt(\'Name\').',
+};
+const WEB_SAYS = { select: 'a <select> (the browser draws its list)', datalist: 'a <datalist> (the browser draws its list)', 'date-time': 'a native date or time input (the browser or phone draws its picker)', alert: 'alert() (the browser\'s own message box)', confirm: 'confirm() (the browser\'s own question)', prompt: 'prompt() (the browser\'s own question)' };
+const DIALOG_NAMES = ['alert', 'confirm', 'prompt'];
+const CALL = /(^|[^\w$.:])(?:(?:window|globalThis|self)\s*\.\s*)?(alert|confirm|prompt)\(/g;
+const DEFINES = (name) => new RegExp(`\\b(?:const|let|var|function)\\s+${name}\\b|[{,(]\\s*${name}\\s*[,})=:]|\\bas\\s+${name}\\b`);
+/** After the name: a definition (`confirm(msg: string) {`), not a call. */
+const DEF_AFTER = /^\([^)]*\)\s*(?::\s*[^={;()]+)?\{/;
+
+/** Web code: findings { kind, where, line, what, fix }. */
+function webPickerFindings(f, text) {
+  const out = [];
+  const raw = String(text).split('\n');
+  const local = new Set(DIALOG_NAMES.filter((n) => DEFINES(n).test(text)));
+  for (const l of codeLines(text)) {
+    if (PICKER_OK.test(l.raw) || PICKER_OK.test(raw[l.n - 2] || '')) continue;
+    const t = l.text;
+    const kinds = new Set();
+    if (/<select(?=[\s>/]|$)/.test(t) || /createElement\(\s*(['"`])select\1/.test(t)) kinds.add('select');
+    if (/<datalist(?=[\s>/]|$)/.test(t) || /createElement\(\s*(['"`])datalist\1/.test(t)) kinds.add('datalist');
+    if (/\btype\s*=\s*\{?\s*(['"`])(date|time|datetime-local|month|week)\1/.test(t) || /setAttribute\(\s*(['"`])type\1\s*,\s*(['"`])(date|time|datetime-local|month|week)\2/.test(t)) kinds.add('date-time');
+    for (const m of t.matchAll(CALL)) {
+      const end = m.index + m[0].length - 1;   // at the "("
+      if (!local.has(m[2]) && !/function\s*$/.test(t.slice(0, m.index + m[1].length)) && !DEF_AFTER.test(t.slice(end))) kinds.add(m[2]);
+    }
+    for (const kind of kinds) out.push({ kind, where: f, line: l.n, what: `it uses ${WEB_SAYS[kind]}`, fix: WEB_FIX[kind] });
+  }
+  return out;
+}
+
+/** The Android pieces that open a window of their own, by what they are and where they are imported from. */
+const ANDROID_PIECES = [
+  ['spinner', 'a Spinner', ['android.widget.Spinner', 'androidx.appcompat.widget.AppCompatSpinner']],
+  ['popup-menu', 'a PopupMenu', ['android.widget.PopupMenu', 'androidx.appcompat.widget.PopupMenu']],
+  ['list-popup', 'a ListPopupWindow', ['android.widget.ListPopupWindow', 'androidx.appcompat.widget.ListPopupWindow']],
+  ['popup-window', 'a PopupWindow', ['android.widget.PopupWindow']],
+  ['alert-dialog', 'an AlertDialog', ['android.app.AlertDialog', 'androidx.appcompat.app.AlertDialog', 'com.google.android.material.dialog.MaterialAlertDialogBuilder', 'androidx.compose.material3.AlertDialog', 'androidx.compose.material.AlertDialog', 'androidx.compose.material3.BasicAlertDialog']],
+  ['date-picker', 'a DatePickerDialog', ['android.app.DatePickerDialog', 'androidx.compose.material3.DatePickerDialog', 'com.google.android.material.datepicker.MaterialDatePicker']],
+  ['time-picker', 'a TimePickerDialog', ['android.app.TimePickerDialog', 'androidx.compose.material3.TimePickerDialog', 'com.google.android.material.timepicker.MaterialTimePicker']],
+  ['dropdown-menu', 'Compose\'s DropdownMenu', ['androidx.compose.material3.DropdownMenu', 'androidx.compose.material.DropdownMenu', 'androidx.compose.material3.ExposedDropdownMenuBox', 'androidx.compose.material.ExposedDropdownMenuBox']],
+  ['compose-dialog', 'Compose\'s Dialog', ['androidx.compose.ui.window.Dialog']],
+  ['compose-popup', 'Compose\'s Popup', ['androidx.compose.ui.window.Popup']],
+  ['dialog', 'a dialog in a window of its own', ['android.app.Dialog', 'androidx.appcompat.app.AppCompatDialog', 'androidx.fragment.app.DialogFragment', 'com.google.android.material.bottomsheet.BottomSheetDialog', 'com.google.android.material.bottomsheet.BottomSheetDialogFragment', 'androidx.compose.material3.ModalBottomSheet']],
+];
+const ANDROID_FIX = {
+  spinner: 'Use the framework\'s drop-down: Compose `AxfDropdown` / `AxfSelectField` (in AxfRoot\'s layer), a plain View `AxfDropdownView` (overlay windows). Good: AxfSelectField("Size", options, value) { … }. Bad: Spinner(context).adapter = ….',
+  'popup-menu': 'Use the framework\'s drop-down or the app\'s context-menu asset, drawn in the window it is in: Compose `AxfDropdown`, a plain View `AxfDropdownView`. Good: AxfDropdown(open, options, …). Bad: PopupMenu(context, anchor).show().',
+  'list-popup': 'Use the framework\'s drop-down: Compose `AxfDropdown`, a plain View `AxfDropdownView`. Good: AxfDropdownView(context, theme, options = …). Bad: ListPopupWindow(context).show().',
+  'popup-window': 'Draw it in the window it is in: Compose `AxfDropdown` / `AxfQuestion`, plain Views `AxfDropdownView` / `AxfQuestionView`. Good: AxfDropdownView(context, theme, …). Bad: PopupWindow(view).showAsDropDown(anchor).',
+  'alert-dialog': 'Use the framework\'s question: Compose `AxfQuestion` / `AxfMessage`, a plain View `AxfQuestionView.ask(root, theme, …)`. Good: AxfQuestion("Delete it?", "…", onAnswer = { … }, danger = true). Bad: AlertDialog.Builder(context).setMessage("Delete it?").show().',
+  'date-picker': 'Use the framework\'s drop-down of kind date (the kernel\'s DropdownRules.monthGrid, drawn by AxfDropdown). Good: a date AxfDropdown. Bad: DatePickerDialog(context, …).show().',
+  'time-picker': 'Use the framework\'s drop-down of kind time (DropdownRules.timeOptions, drawn by AxfDropdown / AxfDropdownView). Good: AxfDropdownView(context, theme, options = times). Bad: TimePickerDialog(context, …).show().',
+  'dropdown-menu': 'Use the framework\'s drop-down: `AxfDropdown` / `AxfSelectField` (drawn in AxfRoot\'s layer, never a window of its own). Good: AxfSelectField("Size", options, value) { … }. Bad: DropdownMenu(expanded, onDismissRequest) { … }.',
+  'compose-dialog': 'Draw it in the window it is in: `AxfQuestion` / `AxfMessage`, or the app\'s dialog in AxfRoot\'s layer. Good: if (asking) AxfQuestion(…). Bad: Dialog(onDismissRequest) { … }.',
+  'compose-popup': 'Draw it in the window it is in: `AxfDropdown` (AxfDropdownHost layer). Good: AxfDropdown(…). Bad: Popup(alignment) { … }.',
+  dialog: 'Draw it in the window it is in: Compose `AxfQuestion` / `AxfMessage` or a dialog in AxfRoot\'s layer, plain Views `AxfQuestionView`. Good: AxfQuestionView.ask(root, theme, "Leave?", "…") { … }. Bad: Dialog(context).show().',
+};
+const stripStrings = (t) => t.replace(/"(?:[^"\\\n]|\\.)*"/g, '""').replace(/'(?:[^'\\\n]|\\.)'/g, "''");
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Android code and layouts: findings { kind, where, line, what, fix }. */
+function androidPickerFindings(f, text) {
+  const out = [];
+  const raw = String(text).split('\n');
+  const ok = (n) => PICKER_OK.test(raw[n - 1] || '') || PICKER_OK.test(raw[n - 2] || '');
+  if (ANDROID_LAYOUT.test(f)) {
+    raw.forEach((line, i) => {
+      if (ok(i + 1) || !/<(Spinner|androidx\.appcompat\.widget\.AppCompatSpinner)\b/.test(line)) return;
+      out.push({ kind: 'spinner', where: f, line: i + 1, what: 'it uses a Spinner (Android opens its list in a window of its own)', fix: ANDROID_FIX.spinner });
+    });
+    return out;
+  }
+  const lines = codeLines(text);
+  const imports = lines.map((l) => l.text.match(/^\s*import\s+([\w.]+(?:\.\*)?)\s*;?\s*$/)).filter(Boolean).map((m) => m[1]);
+  const named = (fq) => imports.includes(fq) || imports.includes(fq.replace(/\.\w+$/, '.*'));
+  const looks = ANDROID_PIECES.flatMap(([kind, says, fqs]) => fqs.map((fq) => ({ kind, says, fq, simple: named(fq) ? new RegExp(`(^|[^\\w.$])${esc(fq.split('.').pop())}\\b`) : null, full: new RegExp(`\\b${esc(fq)}\\b`) })));
+  for (const l of lines) {
+    if (/^\s*(import|package)\s/.test(l.text) || ok(l.n)) continue;
+    const t = stripStrings(l.text);
+    const kinds = new Map();
+    for (const x of looks) if ((x.simple && x.simple.test(t)) || x.full.test(t)) kinds.set(x.kind, x.says);
+    for (const [kind, says] of kinds) out.push({ kind, where: f, line: l.n, what: `it uses ${says} (Android opens it in a window of its own, which does nothing in an overlay window)`, fix: ANDROID_FIX[kind] });
+  }
+  return out;
+}
+
+/** rule-own-pickers over a tree: web code and pages, Android code and layouts. */
+function ownPickerFindings(tree) {
+  const out = [];
+  for (const f of tree.files) {
+    if (SKIP.test(f) || PICKER_SKIP.test(f)) continue;
+    const text = (ANDROID_CODE.test(f) || ANDROID_LAYOUT.test(f) || isSource(f) || WEB_PAGE.test(f)) ? tree.read(f) : '';
+    if (!text || pickerFileOk(text)) continue;
+    if (ANDROID_CODE.test(f) || ANDROID_LAYOUT.test(f)) {
+      if (ANDROID_TEST.test(f) || TEST.test(f)) continue;
+      out.push(...androidPickerFindings(f, text));
+    } else if ((isSource(f) || (WEB_PAGE.test(f) && !TEST.test(f)))) {
+      out.push(...webPickerFindings(f, text));
+    }
+  }
+  return out;
+}
+
+/** What breaks rule-own-pickers, counted per app or framework part (apps/<app>, framework/<part>, else the top folder). */
+export function pickerCounts(findings) {
+  const by = new Map();
+  for (const f of findings) {
+    const p = f.where.split('/');
+    const at = p[0] === 'apps' || p[0] === 'framework' || p[0] === 'services' ? p.slice(0, 2).join('/') : p[0];
+    const k = by.get(at) || { at, web: 0, android: 0 };
+    if (ANDROID_CODE.test(f.where) || ANDROID_LAYOUT.test(f.where)) k.android++; else k.web++;
+    by.set(at, k);
+  }
+  return [...by.values()].sort((a, b) => (b.web + b.android) - (a.web + a.android) || (a.at < b.at ? -1 : 1));
+}
 
 /**
  * The checks written here. `rules` are the rules a check belongs to (first = the one a failure names). `look(tree)`
@@ -305,6 +443,11 @@ export const CHECKS = Object.freeze([
     },
   },
   {
+    id: 'rule-own-pickers', rules: ['own-dropdowns-and-popups'],
+    what: 'every drop-down, picker and yes-or-no question is the framework\'s own, drawn by the page or the app: no <select>, <datalist>, native date or time input, alert(), confirm() or prompt() in web code, and no Spinner, PopupMenu, ListPopupWindow, PopupWindow, AlertDialog, DatePickerDialog, TimePickerDialog, DropdownMenu or a Compose dialog or popup in a window of its own in Android code',
+    look: ownPickerFindings,
+  },
+  {
     id: 'rule-checks-tied', rules: [], noGaps: ['tie', 'gaps', 'gaps-grew'],
     what: 'every framework rule says whether CI enforces it (the checks it names run in CI) or why it is words only; the gaps list only gets shorter',
     look(tree) {
@@ -369,7 +512,8 @@ export function tieProblems(doc, ci = []) {
   for (const id of Object.keys(RULE_TIES)) if (!rows.some((r) => r.id === id)) out.push(`RULE_TIES names ${id}, which is not a framework rule any more`);
   for (const c of CHECKS) {
     if (!reg.has(c.id)) out.push(`the check ${c.id} is not in framework/cli/ci-checks.mjs, so CI does not run it`);
-    for (const id of c.rules) if (!(RULE_TIES[id]?.checks || []).includes(c.id)) out.push(`the check ${c.id} belongs to ${id}, which does not name it`);
+    // a rule of `rules` names its checks on its own row; the store's rows that came without one name them in RULE_TIES
+    for (const id of c.rules) if (!(RULE_TIES[id]?.checks || doc.rules.find((r) => r.id === id)?.checks || []).includes(c.id)) out.push(`the check ${c.id} belongs to ${id}, which does not name it`);
   }
   return out;
 }
@@ -400,12 +544,17 @@ export function gapsProblems(doc) {
   return out;
 }
 
-/** What a gaps document holds that the one before it (main's) did not: a new entry or a higher count. No `before` = the first list. */
+/**
+ * What a gaps document holds that the one before it (main's) did not: a new entry or a higher count. No `before` = the
+ * first list. A check main's list has never named (a new check) brings its first list with it; once named, its key
+ * stays (an emptied list is kept as []), so a list can never be filled again.
+ */
 export function gapsGrew(before, now) {
   if (!before || !now || !now.gaps) return [];
   const out = [];
   for (const [id, list] of Object.entries(now.gaps)) {
     if (!Array.isArray(list)) continue;
+    if (!before.gaps || !Object.prototype.hasOwnProperty.call(before.gaps, id)) continue;   // a new check's first list
     const old = new Map(gapList(before, id).map((g) => [gapKey(g), g.count]));
     for (const g of list) {
       if (!g || typeof g.where !== 'string') continue;
@@ -547,7 +696,7 @@ async function main(argv) {
       if (argv.includes('--shrink')) {
         const have = new Map(list.map((g) => [gapKey(g), g.count]));
         const kept = gapList(gaps, c.id).map((g) => ({ ...g, count: Math.min(g.count, have.get(gapKey(g)) || 0) })).filter((g) => g.count > 0);
-        if (kept.length) now.gaps[c.id] = kept;
+        if (kept.length || Object.prototype.hasOwnProperty.call(gaps?.gaps || {}, c.id)) now.gaps[c.id] = kept;   // a listed check keeps its key: an emptied list is never filled again
       } else if (list.length) now.gaps[c.id] = list;
     }
     if (argv.includes('--shrink')) {

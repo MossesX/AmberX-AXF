@@ -47,6 +47,8 @@ COPY framework/assets/skin ./assets/skin
 # the desktop's own widgets (desktop-widget@1) and the rules the page lays them out with
 COPY framework/assets/desktop-widget ./assets/desktop-widget
 COPY framework/core/engines/desktop-widget-rules.mjs ./web/desktop-widget-rules.mjs
+# the framework's drop-down (dropdown@1): the page draws every drop-down with it
+COPY framework/core/dropdown.mjs ./web/dropdown.mjs
 COPY framework/assets/color-theme ./assets/color-theme
 COPY framework/assets/style-theme ./assets/style-theme
 COPY framework/assets/layout ./assets/layout
