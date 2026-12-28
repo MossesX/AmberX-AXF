@@ -242,7 +242,6 @@ check('a change to a copy changes the key the cards and the look are read with',
 /* ------------------------------------------------------------------ signed out, and no store */
 
 await run(ann, C.tryOn, { skin: 'neon' });
-ann.shell.emit?.('signed.out');
 const bare = createAmberxShell();
 const bareLib = createSkinLibrary({ shell: bare, assets });
 const bv = (await bare.run(`amberx.${C.library}`)) as any;

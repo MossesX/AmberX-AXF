@@ -456,6 +456,18 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
    * While the skin preview is open the page wears the skin being tried on instead, as it ships, on the side picked
    * there; closing the preview puts this look back. Signed out nothing is tried on.
    */
+  /**
+   * How many commands each shell has run, whoever ran them (a tap on another device, voice through Phone Connect,
+   * REST, MCP): a page that sees the count move draws again, so a skin said to the phone reaches the desktop open on
+   * the computer at once, with every window and what is typed in it kept. Counted from the first time it is asked.
+   */
+  const turns = new WeakMap<AmberxShell, { n: number }>();
+  const turnOf = (shell: AmberxShell): number => {
+    let t = turns.get(shell);
+    if (!t) { const c = { n: 0 }; t = c; turns.set(shell, c); shell.ran(() => { c.n += 1; }); }
+    return t.n;
+  };
+
   const ownerWorld: HostWorld = { shell: o.shell, apps: o.apps, settings: o.settings, edit: o.edit, land: o.land, skins: o.skins, skinLibrary: o.skinLibrary };
 
   async function look(w: HostWorld = ownerWorld): Promise<ShellLook | null> {
@@ -663,6 +675,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
 
     if (path === '/' || path === '/api/shell') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'the shell is read with GET');
+      const turn = turnOf(w.shell);
       const l = await look(w);
       const view = await shellView(w.shell, w.apps);
       // a user's own desktop says whose it is, and what its empty state says to them
@@ -685,6 +698,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       if (w.land) Object.assign(view, { landing: await w.land.views((view.workspace as { windows: Array<{ app: string }> }).windows) });
       // the skin preview: the dock's Skins button, the skin in force and, while it is open, the skin tried on
       if (w.skins) Object.assign(view, { skins: await w.skins.view() });
+      Object.assign(view, { turn });
       if (!w.settings) return answer(200, { ...view, ...(l ? { look: lookSummary(l) } : {}) });
       const own = await appLooks(w);
       return answer(200, {
@@ -712,12 +726,13 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       });
     }
 
-    // what a page in the AXF Console app asks every moment: whether a leave was asked by voice, REST or MCP (desktop-leave@1)
+    // what a page asks every moment: whether a leave was asked by voice, REST or MCP (desktop-leave@1, in the AXF Console app), and how many commands ran
     if (path === '/api/shell/leave') {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'it is read with GET');
-      if (guard?.viewer || !w.settings?.deskLeave) return answer(200, { ok: true, deskLeave: null });
+      // and how many commands ran (a change made somewhere else: the page draws again)
+      if (guard?.viewer || !w.settings?.deskLeave) return answer(200, { ok: true, deskLeave: null, turn: turnOf(w.shell) });
       // and whether the tips card is there and which tip it is on (desktop-tips@1): changed somewhere else, the page draws the desktop again
-      return answer(200, { ok: true, deskLeave: await w.settings.deskLeave(), ...(w.settings.deskTipsOpen ? { tipsOpen: w.settings.deskTipsOpen() } : {}), ...(w.settings.deskTipsShowing ? { tipsShowing: w.settings.deskTipsShowing() } : {}) });
+      return answer(200, { ok: true, turn: turnOf(w.shell), deskLeave: await w.settings.deskLeave(), ...(w.settings.deskTipsOpen ? { tipsOpen: w.settings.deskTipsOpen() } : {}), ...(w.settings.deskTipsShowing ? { tipsShowing: w.settings.deskTipsShowing() } : {}) });
     }
 
     if (path === '/api/shell/run' || path === '/api/shell/voice') {

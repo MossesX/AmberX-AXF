@@ -4,7 +4,7 @@
   "id": "pitch-white",
   "name": "Pitch White",
   "version": "1.0.0",
-  "description": "Pitch skin, light side: Deep black for OLED phones.",
+  "description": "Pitch skin, light side: pure white with ink-black frames, the black side turned inside out.",
   "author": "AmberX AXF",
   "tags": [
     "light",
@@ -22,7 +22,7 @@
       "surface3": "#ededed",
       "text": "#000000",
       "muted": "#5c5c5c",
-      "border": "#e0e0e0",
+      "border": "#2b2b2b",
       "accent": "#00749a",
       "accentText": "#ffffff",
       "accentSoft": "rgba(0,116,154,0.1)",

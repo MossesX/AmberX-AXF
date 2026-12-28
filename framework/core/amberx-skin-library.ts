@@ -695,7 +695,9 @@ export function createSkinLibrary(o: {
       run: async (args) => {
         await load(true);
         const c = copyOfMine(args.copy ?? ui.edit);
-        const name = clean(args.name ?? args.words);
+        // a name said comes in small letters: it starts with a capital, as a typed one would
+        const said = clean(args.name ?? args.words);
+        const name = args.name === undefined && said === said.toLowerCase() ? said.charAt(0).toUpperCase() + said.slice(1) : said;
         if (!name) throw new ShellError('invalid', `Give it a name (${SKIN_NAME_MAX} letters at most).`);
         const next = { ...c, name, at: now() };
         await saveCopy(next); await reoffer(next); await load(true);
@@ -708,8 +710,23 @@ export function createSkinLibrary(o: {
       run: async (args) => {
         await load(true);
         const c = copyOfMine(args.copy ?? ui.edit);
-        const part = String(args.part ?? '') as SkinCopyPart;
+        let part = String(args.part ?? '') as SkinCopyPart;
         let value = typeof args.value === 'string' ? args.value.trim() : '';
+        // said ("make the main color meadow", "set the corners to square"): the phrase hands over only the value, and
+        // the value names its part (each choice's words are on one part's list only): a colour code or a colour
+        // theme's name is the main color, else the part one of whose choices is called that
+        if (!part && !value && typeof args.words === 'string' && args.words.trim()) {
+          const w = words(args.words);
+          const hex = w.replace(/\s+/g, '').match(/^#?([0-9a-f]{6})$/);
+          const accent = copyPartChoices('accent', o.assets).find((x) => words(x.label.replace(/\s*\(#[0-9a-f]{6}\)$/i, '')) === w);
+          if (hex) { part = 'accent'; value = `#${hex[1]}`; }
+          else if (accent) { part = 'accent'; value = accent.id; }
+          else {
+            const hit = SKIN_COPY_PART_IDS.filter((p) => p !== 'accent').map((p) => ({ p, x: copyPartChoices(p, o.assets).find((x) => x.id === w || words(x.label) === w) })).find((h) => h.x);
+            if (!hit) throw new ShellError('invalid', `"${args.words.trim()}" is none of the choices. Say a colour theme's name or a colour code for the main color, or one of the corners, spacing, table rows, icon style or wallpaper choices.`);
+            part = hit.p; value = hit.x!.id;
+          }
+        }
         if (part !== 'accent' && value) {
           // a value said in words: the label of one of its choices
           const hit = copyPartChoices(part, o.assets).find((x) => x.id === value || words(x.label) === words(value));
@@ -758,7 +775,8 @@ export function createSkinLibrary(o: {
     {
       id: C.remove, label: 'Delete a copy', group: 'Skins', address: at('delete'), effect: 'remove',
       takes: '{ copy, confirm: true }',
-      phrases: ['confirm delete the skin', 'yes delete the skin copy'],
+      // (said, "confirm" or "yes" comes as the phrase's words: an exact phrase would hand over none, and be asked again)
+      phrases: ['* delete the skin', '* delete the skin copy'],
       run: async (args, ctx) => {
         await load(true);
         const c = copyOfMine(args.copy ?? ui.ask?.copy ?? ui.edit);

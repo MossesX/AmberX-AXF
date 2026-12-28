@@ -45,14 +45,21 @@ function heardLeave(dl) {
   if (leaveSeen < 0 || n < leaveSeen) { leaveSeen = n; return; }
   if (n > leaveSeen && asked.agoMs >= 0 && asked.agoMs <= (dl.freshMs ?? 10000)) { leaveSeen = n; leaveDesktop(); } else if (n > leaveSeen) leaveSeen = n;
 }
-// in the app, a leave said anywhere is heard within a moment (one small read, only while the desktop is on screen)
+// a change made somewhere else is heard within a moment (one small read, only while the desktop is on screen): in the
+// app a leave said anywhere; in the app and in a browser, a command run on another device, by voice through Phone
+// Connect, REST or MCP (a skin said to the phone is worn on the computer at once, every window and what is typed kept)
 const LEAVE_POLL_MS = 2000;
-if (inApp) setInterval(async () => {
-  if (document.visibilityState === 'hidden' || !shown?.ok || !shown.deskLeave) return;
+setInterval(async () => {
+  if (document.visibilityState === 'hidden' || !shown?.ok) return;
+  if (!inApp && typeof shown.turn !== 'number') return;
   const r = await ask('api/shell/leave');
-  if (r?.ok && r.deskLeave) heardLeave(r.deskLeave);
+  if (!r?.ok) return;
+  if (inApp && r.deskLeave) heardLeave(r.deskLeave);
   // the tips asked for, paged or put away somewhere else ("show me the tips" said to the phone): the desktop is drawn again
-  if (r?.ok && typeof r.tipsOpen === 'boolean' && (r.tipsOpen !== Boolean(shown.deskTips?.card) || (typeof r.tipsShowing === 'string' && r.tipsShowing !== (shown.deskTips?.card?.tip?.id ?? ''))) && !busy) void draw(true);
+  const tips = inApp && shown.deskLeave && typeof r.tipsOpen === 'boolean' && (r.tipsOpen !== Boolean(shown.deskTips?.card) || (typeof r.tipsShowing === 'string' && r.tipsShowing !== (shown.deskTips?.card?.tip?.id ?? '')));
+  // (never in the middle of a press, a drag or an open menu: the next look, a moment later, catches it)
+  const elsewhere = typeof r.turn === 'number' && typeof shown.turn === 'number' && r.turn !== shown.turn && !dragging && !ctxMenu && !rowMenu;
+  if ((tips || elsewhere) && !busy) void draw(true);
 }, LEAVE_POLL_MS);
 
 /** Whether something covers the desktop: a dialog, the Settings place, the skin preview, a menu. Taps there are not on empty desktop. */

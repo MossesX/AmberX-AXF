@@ -154,6 +154,12 @@ async function main() {
   check('a command runs through the shell', run.status === 200 && run.data.ok === true && ran === 1 && run.data.given === 'milk', JSON.stringify(run.data));
   const said = await call('POST', '/api/shell/voice', session(), { text: 'add a note buy coffee milk' });
   check('a spoken phrase runs the same command', said.status === 200 && said.data.ok === true && ran === 2, JSON.stringify(said.data));
+  // a command run anywhere (another device, voice through Phone Connect, MCP) moves the count an open page watches
+  const turnBefore = (await call('GET', '/api/shell/leave', session())).data.turn;
+  await call('POST', '/api/shell/run', session(), { command: 'notes.add', args: { title: 'tea' } });
+  const turnAfter = (await call('GET', '/api/shell/leave', session())).data.turn;
+  check('the page\'s watch: GET /api/shell/leave says how many commands ran, and a command moves it', typeof turnBefore === 'number' && turnAfter === turnBefore + 1 && (await call('GET', '/api/shell', session())).data.turn === turnAfter, [turnBefore, turnAfter]);
+  ran -= 1;
   const own = await call('POST', '/api/shell/voice', { ...session(), origin: `https://${HOST_DOMAIN}` }, { text: 'list the apps' });
   check('the shell\'s own commands work by voice, from this site', own.status === 200 && own.data.ok === true, JSON.stringify(own.data));
   const missing = await call('POST', '/api/shell/run', session(), { command: 'nobody.home' });

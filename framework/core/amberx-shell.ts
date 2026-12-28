@@ -774,10 +774,24 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     return fallback;
   }
 
+  /**
+   * Run what was said. A phrase two commands both say word for word ("put it back": a skin tried on, a piece changed
+   * in edit mode) goes to the one it fits now: the first in order runs, and if it answers `invalid` (what it acts on
+   * is not there: no skin is being tried on, edit mode is off) the next one is asked, until one answers otherwise.
+   * Every such answer changes nothing, so asking the next is safe; none fits = the first one's answer.
+   */
   async function voice(text: unknown): Promise<ShellResult> {
     const m = match(text);
     if (!m) return shellFailure('not_available', `nothing here answers to "${String(text ?? '').trim()}"`);
-    return run(m.command, m.args);
+    const first = await run(m.command, m.args);
+    if (first.ok || first.code !== 'invalid' || Object.keys(m.args).length) return first;
+    const said = cleanPhrase(text);
+    const others = patterns().filter((p) => p.exact && p.command !== m.command && p.re.test(said)).map((p) => p.command);
+    for (const command of [...new Set(others)]) {
+      const r = await run(command, {});
+      if (r.ok || r.code !== 'invalid') return r;
+    }
+    return first;
   }
 
   return Object.freeze({

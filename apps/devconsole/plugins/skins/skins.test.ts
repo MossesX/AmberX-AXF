@@ -12,7 +12,7 @@
  *   - the dock's Skins button and "skins" do not open it; it cannot be driven by voice
  *   - removed, the skin in use or the Skin list in Appearance goes with it; put back, it does not show the same list
  */
-import { SHELL_STORE_OWNER, createAmberxShell } from '../../../../framework/core/amberx-shell';
+import { SHELL_STORE_OWNER, ShellError, createAmberxShell } from '../../../../framework/core/amberx-shell';
 import { createPluginLoader, type PluginStore } from '../../../../framework/core/amberx-plugin-loader';
 import { checkPlugins } from '../../../../framework/core/amberx-plugin-contract';
 import { LOOK_ASSET_TYPES, type LookAsset, type LookAssets } from '../../../../framework/core/amberx-look';
@@ -118,6 +118,12 @@ async function main() {
   const p1 = await page();
   check('while trying on, a note says so with Keep and Put it back', JSON.stringify(block(p1, 'note')).includes('amberx.skins.keep') && JSON.stringify(block(p1, 'note')).includes('amberx.skins.putback') && pageProblems(p1).length === 0);
   check('"keep it" uses it', (await d.shell.voice('keep it') as any).ok && d.lib.trying() === null && (await d.preview.view()).inForce.id === 'coral');
+  // a phrase two commands say word for word ("put it back": edit mode's reset of a piece, too) goes to the one it fits
+  // now: with edit mode off, the skin tried on is put back
+  const stub = d.shell.extend([{ id: 'edit-stub.reset', label: 'Put a piece back (edit mode, off)', phrases: ['put it back'], run: () => { throw new ShellError('invalid', 'Edit mode is off.'); } }]);
+  await d.shell.voice('try on the sage skin');
+  const back1 = await d.shell.voice('put it back') as any;
+  check('"put it back" said while another command shares the phrase puts the skin back', stub.ok && back1.ok && d.lib.trying() === null && (await d.preview.view()).inForce.id === 'coral', JSON.stringify(back1).slice(0, 300));
   const p2 = await page();
   const coral = block(p2, 'skins').groups.flatMap((g: any) => g.cards).find((c: any) => c.id === 'coral');
   check('the one in use is marked, in words', coral.on === true && coral.chips.some((x: any) => x.label === 'In use') && !coral.actions.some((a: any) => a.command === 'amberx.skins.use'));
@@ -135,6 +141,20 @@ async function main() {
   await run('amberx.skins.change', { copy: made.copy, part: 'corners', value: 'square' });
   const p5 = await page();
   check('a changed part can be reset on its own, or every part', JSON.stringify(p5.dialog).includes('"id":"reset-corners"') && JSON.stringify(p5.dialog).includes('"id":"reset-all"'));
+  // the editor by voice: the value names its part; a said name starts with a capital
+  const said = [await d.shell.voice('make the main color meadow'), await d.shell.voice('set the corners to round'), await d.shell.voice('make the table rows shaded'), await d.shell.voice('call this skin mine by voice')] as any[];
+  const ed = (await run('amberx.skins.library')).library?.edit;
+  const part = (id: string) => ed?.parts.find((x: any) => x.id === id)?.value;
+  check('by voice: "make the main color meadow", "set the corners to round", "make the table rows shaded"', said.every((r) => r.ok) && part('accent') === '#167e4d' && part('corners') === 'round' && part('rows') === 'shaded', said.map((r) => r.said ?? r.message)); // theme-ok: the colour a copy is given in a test
+  check('by voice: a colour code works too, and a word on no list says what it takes', (await d.shell.voice('make the main color #0f766e') as any).ok && (await run('amberx.skins.library')).library?.edit?.parts.find((x: any) => x.id === 'accent')?.value === '#0f766e' && /none of the choices/.test((await d.shell.voice('make the main color fhqwhgads') as any).message ?? '')); // theme-ok: the colour a copy is given in a test
+  check('by voice: a said name starts with a capital', ed?.copy?.name === 'Mine by voice', ed?.copy?.name);
+  await run('amberx.skins.change', { copy: made.copy, part: 'corners', value: 'square' });
+  // deleting by voice: asked, then "confirm delete the skin" deletes it (a spare copy, so the rest of the test keeps Mine)
+  const spare = await run('amberx.skins.copy', { skin: 'harbor', name: 'Spare' });
+  const asked = await d.shell.voice('delete my spare copy') as any;
+  const gone = await d.shell.voice('confirm delete the skin') as any;
+  check('by voice: "delete my spare copy" asks, "confirm delete the skin" deletes it', asked.ok && gone.ok && !d.lib.listed().some((x) => x.id === spare.copy), [asked.said ?? asked.message, gone.said ?? gone.message]);
+  await run('amberx.skins.edit', { copy: made.copy });
   await run('amberx.skins.ask', { copy: made.copy });
   const p6 = await page();
   check('deleting asks first, in a small dialog, with Keep it', p6.dialog?.id === 'ask' && p6.dialog.size === 'small' && p6.dialog.close.label === 'Keep it' && JSON.stringify(p6.dialog.actions).includes('"confirm":true'));

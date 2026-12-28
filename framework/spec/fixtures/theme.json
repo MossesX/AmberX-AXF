@@ -798,7 +798,7 @@
     "--fx-surface3": "#ededed",
     "--fx-text": "#000000",
     "--fx-muted": "#5c5c5c",
-    "--fx-border": "#e0e0e0",
+    "--fx-border": "#2b2b2b",
     "--fx-accent": "#00749a",
     "--fx-accent-text": "#ffffff",
     "--fx-accent-soft": "rgba(0,116,154,0.1)",
