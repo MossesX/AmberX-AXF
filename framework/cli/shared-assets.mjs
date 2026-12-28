@@ -74,10 +74,28 @@ export function sharedSet(root = ROOT) {
   return out;
 }
 
+/**
+ * Fields of a shared asset only the AmberX shell reads, left out of what is baked into the apps: a skin's desktop
+ * parts (`data.desktop`, desk-skin@1: title bars, window buttons, dock, wallpaper …) are for the desktop, which no
+ * baked app draws, so its copy of the skin is the skin without them (as the default settings interface of a type only
+ * the shell draws stays out, above). The shell reads framework/assets itself.
+ */
+export const SHELL_ONLY_FIELDS = Object.freeze({ skin: ['desktop'] });
+/** The bytes an app is baked with for one shared asset: the file, less the fields only the AmberX shell reads. */
+export function bakedBytes(ref, file) {
+  const raw = readFileSync(file);
+  const drop = SHELL_ONLY_FIELDS[ref.split('/')[0]];
+  if (!drop) return raw;
+  const a = JSON.parse(raw.toString('utf8'));
+  if (!a?.data || !drop.some((k) => k in a.data)) return raw;
+  for (const k of drop) delete a.data[k];
+  return Buffer.from(`${JSON.stringify(a, null, 2)}\n`);
+}
+
 /** rel path under src/axf → hash, for the shared set as it should be baked. */
 export function sharedTree(root = ROOT) {
   const out = {};
-  for (const [ref, file] of sharedSet(root)) out[`assets/${ref}.json`] = sha(readFileSync(file));
+  for (const [ref, file] of sharedSet(root)) out[`assets/${ref}.json`] = sha(bakedBytes(ref, file));
   return out;
 }
 
@@ -90,7 +108,7 @@ export function bake(dir, root = ROOT) {
   for (const [ref, file] of sharedSet(root)) {
     const to = join(target, `${ref}.json`);
     mkdirSync(dirname(to), { recursive: true });
-    writeFileSync(to, readFileSync(file));
+    writeFileSync(to, bakedBytes(ref, file));
     n++;
   }
   return n;

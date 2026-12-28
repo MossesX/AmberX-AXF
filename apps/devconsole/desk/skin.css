@@ -27,12 +27,12 @@ body::after { inset-block-end: 0; block-size: var(--fx-safe-bottom); background:
 
 /* the skin preview's sample of the desktop: two windows (one on top, one behind), the dock, icons, a menu and a
    status bar, drawn with the desktop's own pieces at a small size */
-.amberx-skindesk { position: relative; isolation: isolate; overflow: hidden; inline-size: 100%; min-block-size: calc(var(--fx-size-button-height) * 13); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-lg); --amberx-tile: calc(var(--fx-size-button-height) * 1.2); --amberx-bar-scale: var(--fx-desk-title-scale); }
-.amberx-skindesk__icons { display: flex; gap: var(--fx-dens-gap-xl); padding: var(--fx-dens-gap-xl); }
+.amberx-skindesk { position: relative; isolation: isolate; display: block; overflow: hidden; inline-size: 100%; max-inline-size: calc(var(--fx-size-button-height) * 30); aspect-ratio: 16 / 9; min-block-size: calc(var(--fx-size-button-height) * 11); border: var(--fx-border-w) solid var(--fx-border); border-radius: var(--fx-radius-lg); --amberx-tile: calc(var(--fx-size-button-height) * 1.2); --amberx-bar-scale: var(--fx-desk-title-scale); }
+.amberx-skindesk__icons { position: absolute; inset-block-start: 0; inset-inline-start: 0; display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); padding: var(--fx-dens-gap-xl); }
 .amberx-skindesk__icons .amberx-tile[data-fx-row] { inline-size: auto; pointer-events: none; }
 .amberx-skindesk .fx-window { position: absolute; min-width: 0; min-height: 0; pointer-events: none; }
-.amberx-skindesk .fx-window.is-behind { inset-block-start: 18%; inset-inline-start: 34%; inline-size: 56%; block-size: 50%; }
-.amberx-skindesk .fx-window.is-front { inset-block-start: 30%; inset-inline-start: 8%; inline-size: 58%; block-size: 52%; }
+.amberx-skindesk .fx-window.is-behind { inset-block-start: 8%; inset-inline-start: 46%; inline-size: 48%; block-size: 56%; }
+.amberx-skindesk .fx-window.is-front { inset-block-start: 22%; inset-inline-start: 20%; inline-size: 50%; block-size: 58%; }
 .amberx-skindesk .fx-window__body { flex-direction: column; gap: var(--fx-dens-gap-md); }
 .amberx-skindesk .fx-menubar { block-size: auto; padding-block: var(--fx-dens-gap-xs); }
 .amberx-skindesk .amberx-dockrow { position: absolute; inset-inline: 0; inset-block-end: 0; padding-block-end: var(--fx-dens-gap-md); }

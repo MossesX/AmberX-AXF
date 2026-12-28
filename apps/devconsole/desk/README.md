@@ -70,7 +70,8 @@ two builds that change different things on the desktop change different files.
 | `wallpaper.css` | The wallpaper, edge to edge, and each person's own (desktop-look@1) |
 | `icons.css` | The icon grid |
 | `dock.css` | The dock, and each person's own dock (dock-prefs@1) |
-| `windows.css` | Windows: the slim title bar with icon controls |
+| `windows.css` | Windows: the slim title bar with icon controls; the skin's title bar, window buttons and edge (desk-skin@1) |
+| `skin.css` | The skin's other parts (desk-skin@1): menus, dialogs, the status bar and badges, the phone's bars, and the skin preview's sample desktop |
 | `phone.css` | A phone, and any touch screen |
 | `menu.css` | The desktop's menu |
 | `widgets.css` | Widgets on the desktop (the tips are a card among them, so they have no layout of their own) |

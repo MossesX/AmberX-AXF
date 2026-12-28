@@ -219,11 +219,18 @@ export function skinScreenArrangement(maps: SkinMaps, skin: { data?: Record<stri
 /** One part of the desktop a skin sets, as the preview says it: its name, what it is set to, and whose it is. */
 export interface SkinDeskPart { id: string; label: string; says: string; from: 'skin' | 'framework' }
 
+/** What each field of a part is called on screen. */
+const DESK_FIELD_WORDS: Record<string, string> = {
+  height: 'Height', fill: 'Fill', name: 'Name', weight: 'Weight', divider: 'Line', inactive: 'Behind', shape: 'Shape', hover: 'On hover', edge: 'Edge',
+  corners: 'Corners', shadow: 'Shadow', glass: 'See-through', tile: 'Tile', depth: 'Depth', label: 'Names', style: 'Style', marks: 'Marks', bar: 'Bar',
+  scrim: 'Behind it', width: 'Width', thumb: 'Thumb', badges: 'Badges', status: 'Status bar', nav: 'Navigation bar', tabs: 'Tab bar', light: 'Light', dark: 'Dark',
+};
+
 /** The desktop's parts a skin sets (desk-skin@1), in plain words: "Title bar: tall, tint, name in the middle". */
 export function skinDeskWords(desk: { parts: Record<string, Record<string, string>>; from: Record<string, 'skin' | 'framework'> }): SkinDeskPart[] {
   return DESK_SKIN_PARTS.map((p) => ({
     id: p.id, label: p.label, from: desk.from[p.id] ?? 'framework',
-    says: desk.from[p.id] === 'skin' ? Object.entries(desk.parts[p.id] ?? {}).map(([k, v]) => `${k} ${v}`).join(', ') : 'the framework\'s own',
+    says: desk.from[p.id] === 'skin' ? Object.entries(desk.parts[p.id] ?? {}).map(([k, v]) => `${DESK_FIELD_WORDS[k] ?? k}: ${v}`).join(' · ') : 'the framework\'s own',
   }));
 }
 
