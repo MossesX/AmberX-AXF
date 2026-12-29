@@ -25,7 +25,7 @@ def scratch(tmp: Path) -> Path:
     r = tmp / "models-repo"
     for p in ("plugin.json", "model.ts", "index.ts", "screen.ts", "model.test.ts"):
         (r / PL / p).parent.mkdir(parents=True, exist_ok=True)
-        (r / PL / p).write_text(json.dumps({"label": "Deals Desk"}) if p == "plugin.json" else "x\n")
+        (r / PL / p).write_text(json.dumps({"label": "Deals Desk"}) if p == "plugin.json" else "x\n")   # axf-data: not data (a test's scratch repo)
     return r
 
 
