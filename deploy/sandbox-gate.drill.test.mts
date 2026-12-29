@@ -1,6 +1,6 @@
 /**
- * The sandbox gate drill: approve and deny for real, with one build that changes a screen and one that changes
- * nothing on screen. Nothing here is played by a flag: the commits, branches and merges are real git (a bare
+ * The sandbox gate drill: approve and deny for real, with one build that changes a screen and one the gate cannot
+ * tell about (so it waits for him too), then one that changes only text. Nothing here is played by a flag: the commits, branches and merges are real git (a bare
  * repository stands where GitHub's is, with a live checkout and the sandbox's test copy cloned from it), the answers
  * are given through the real Sandbox plugin on the Dev Console's own host parts (by voice and by tap), the tick is the
  * real `gateTick`, the answers are signed with a real key and recorded by the same code merge-gate.yml runs, and a
@@ -8,6 +8,9 @@
  * folder: nothing on this machine or on GitHub changes.
  *
  *   npx -y tsx deploy/sandbox-gate.drill.test.mts
+ *
+ * It also fails when a build that changes only text is put in the sandbox or waits for him, merges before CI is
+ * green, or is missing from the approval history; or when a build of text and a screen gets through without him.
  *
  * For each of the two builds it fails when:
  *   - a merge without Brett's approval gets through (before it is asked, while it waits, after a denial, with an
@@ -71,7 +74,8 @@ async function main() {
     cp.execFileSync('git', ['init', '--quiet', '--bare', '-b', 'main', ORIGIN], { env: gitEnv });
     cp.execFileSync('git', ['clone', '--quiet', ORIGIN, WORK], { env: gitEnv, stdio: 'ignore' });
     const SCREEN_FILE = 'apps/thing/src/History.tsx';
-    const TOOL_FILE = 'deploy/tool.mjs';
+    const TOOL_FILE = 'apps/thing/tool.mjs'; // not a file the gate knows: it cannot tell, so this build waits for him too
+    const NOTES_FILE = 'docs/how-it-works.md'; // text: the gate knows it changes no screen
     const screen = (words: string) => `export const History = () => <p>${words}</p>;\n`;
     const tool = (words: string) => `console.log(${JSON.stringify(words)});\n`;
     write(WORK, SCREEN_FILE, screen('history, as it is live'));
@@ -109,13 +113,15 @@ async function main() {
         async pulls() { return [...gh.prs.values()].filter((p) => p.state === 'open').map((p) => ({ number: p.number, title: p.title, body: p.body, branch: p.branch, sha: headOf(p.branch), draft: false, sameRepo: true })); },
         async pull(n: number) { const p = gh.prs.get(n); return p ? { state: p.state, merged: p.merged, mergeSha: p.mergeSha, sha: headOf(p.branch), base: 'main' } : { state: 'closed', merged: false }; },
         async files(n: number) { return git(ORIGIN, 'diff', '--name-only', `main...${gh.prs.get(n).branch}`).split('\n').filter(Boolean); },
+        // the files the pull request really changes, read off git itself, with the commit the list is of
+        async changes(n: number) { const files = (await gh.api.files(n)).map((path: string) => ({ path })); return { sha: headOf(gh.prs.get(n).branch), total: files.length, files }; },
         async checks(sha: string) { return REQUIRED_CHECKS.filter((c: string) => gh.statusOf(sha, c) === 'success').map((name: string) => ({ name, conclusion: 'success' })); },
         // merge-gate.yml, run from main: the same code, the public key only. A refused answer is a red run and no status
         async dispatch(payload: any) {
           try {
             await recordAnswer(JSON.parse(JSON.stringify(payload)), {
               publicLine: key.publicLine, repo: REPO, now: Date.now(),
-              github: { pull: (n: number) => gh.api.pull(n), async status(sha: string, body: any) { const m = gh.statuses.get(sha) ?? new Map(); m.set(body.context, body.state); gh.statuses.set(sha, m); } },
+              github: { pull: (n: number) => gh.api.pull(n), changes: (n: number) => gh.api.changes(n), async status(sha: string, body: any) { const m = gh.statuses.get(sha) ?? new Map(); m.set(body.context, body.state); gh.statuses.set(sha, m); } },
             });
           } catch (e: any) { gh.redRuns.push(String(e?.message ?? e)); }
         },
@@ -248,7 +254,7 @@ async function main() {
     check('the denial is on the commit and on the pull request with his note', gh.statusOf(a1, GATE_CONTEXT) === 'failure' && gh.comments.some((c) => c.n === A && /the list is upside down/.test(c.body)), JSON.stringify(gh.comments));
     await blocked('the screen build after he denied it', A, a1, /Sandbox approval \(Brett\)" is failure/);
     const b1row = await rowOf(B, b1);
-    check('the build with nothing on screen goes in next: what changed in words and the proof it works', b1row.state === 'showing' && b1row.screens === false && /Nothing on screen changes/.test(b1row.look) && /Makes the tool say less/.test(b1row.changed) && b1row.proof === `${REQUIRED_CHECKS.length} of ${REQUIRED_CHECKS.length} checks passed.` && sandboxSha() === b1, JSON.stringify(b1row));
+    check('the build with nothing on screen goes in next: what changed in words and the proof it works', b1row.state === 'showing' && b1row.judged === 'unknown' && /cannot tell whether it changes a screen/.test(b1row.look) && /Makes the tool say less/.test(b1row.changed) && b1row.proof === `${REQUIRED_CHECKS.length} of ${REQUIRED_CHECKS.length} checks passed.` && sandboxSha() === b1, JSON.stringify(b1row));
     await blocked('the build with nothing on screen while it waits on Brett', B, b1, /Sandbox approval \(Brett\)" is pending/);
     const noB = await tap('sandbox.deny', { note: 'it still says too much' });
     check('by tap: Brett denies the build with nothing on screen', noB.ok && (await rowOf(B, b1)).state === 'denied', JSON.stringify(noB));
@@ -315,11 +321,48 @@ async function main() {
     check('live runs that commit: the tool says what it said in the sandbox when he approved', goLive() === mainOf.now && gitOk(LIVE, 'merge-base', '--is-ancestor', b3, 'HEAD') && runTool(LIVE) === lookedAtTool && lookedAtTool === 'tool, second version', `live says "${runTool(LIVE)}", the sandbox said "${lookedAtTool}"`);
     check('and still the screen he approved', fs.readFileSync(path.join(LIVE, SCREEN_FILE), 'utf8') === lookedAtScreen);
 
+    /* ============================================================== a build that changes no screen does not wait for him */
+    const C = 103;
+    git(WORK, 'fetch', '--quiet', 'origin');
+    const c1 = push('claude/notes-build', NOTES_FILE, 'How it works, first version.\n', 'Notes, first version');
+    gh.open(C, 'claude/notes-build', 'Notes', 'Writes down how it works. Text only.');
+    const before = { sandbox: sandboxSha(), ci: gh.ciStarted.length, red: gh.redRuns.length };
+    await blocked('the text-only build before the gate judged it', C, c1, /is expected/);
+    await tick();
+    const c1row = await rowOf(C, c1);
+    check('the text-only build is judged from its files and passes without him: signed, recorded, said in plain words', c1row?.send === 'noscreen' && c1row.judged === 'none' && c1row.state === 'merging' && !c1row.answeredAt && /^No screen changed/.test(c1row.look) && gh.statusOf(c1, GATE_CONTEXT) === 'success' && gh.redRuns.length === before.red, JSON.stringify([c1row, gh.redRuns]));
+    check('it is never put in the sandbox', sandboxSha() === before.sandbox);
+    await blocked('the text-only build before CI ran on it', C, c1, /is expected/);
+    await tick();
+    check('CI is started on it, once', gh.ciStarted.length === before.ci + 1 && gh.ciStarted.at(-1) === 'claude/notes-build');
+    await tick(); await tick();
+    const mergedC = gh.merged.find((m) => m.n === C);
+    const mainAfterB = mainOf.now;
+    mainOf.now = headOf('main');
+    check('it merges by itself once CI is green: that exact commit, and nobody was asked', mergedC?.sha === c1 && git(ORIGIN, 'rev-parse', 'main^2') === c1 && git(ORIGIN, 'rev-parse', 'main^1') === mainAfterB && (await rowOf(C, c1)).state === 'merged' && !(await rowOf(C, c1)).answeredAt && gh.ciStarted.length === before.ci + 1 && sandboxSha() === before.sandbox, JSON.stringify(gh.merged));
+    const listed = await say('approval history');
+    check('by voice: the pass is in the approval history, as a build that changed no screen', listed.ok && (listed.reviews ?? []).some((v: any) => v.pr === C && v.noScreen === true && v.state === 'merged'), JSON.stringify(listed).slice(0, 600));
+    // a later build on the same file that also touches a screen is not let through on the strength of the first
+    git(WORK, 'fetch', '--quiet', 'origin');
+    const d1 = push('claude/notes-and-screen', NOTES_FILE, 'How it works, second version.\n', 'Notes, second version');
+    const d2 = push('claude/notes-and-screen', SCREEN_FILE, screen('history, with notes'), 'And the history screen');
+    gh.open(104, 'claude/notes-and-screen', 'Notes and a screen', 'Text only, nothing on screen.');
+    gh.ci(d2);
+    await tick(); await tick(); await tick();
+    const d2row = await rowOf(104, d2);
+    check('a mix of text and a screen waits for him in the sandbox, whatever it says about itself', d1 !== d2 && d2row?.state === 'showing' && d2row.judged === 'screen' && sandboxSha() === d2 && gh.statusOf(d2, GATE_CONTEXT) === 'pending' && !gh.merged.some((m) => m.n === 104), JSON.stringify(d2row));
+    await blocked('the mixed build while it waits on Brett', 104, d2, /Sandbox approval \(Brett\)" is pending/);
+    const noD = await tap('sandbox.deny', { note: 'not this one' });
+    check('by tap: Brett denies it', noD.ok && (await rowOf(104, d2)).state === 'denied', JSON.stringify(noD));
+    await tick();
+    gh.prs.get(104).state = 'closed';
+    await tick();
+
     /* ============================================================== nothing else ever merged */
     const rows = await io.rows();
-    check('two merges, and each is a commit Brett approved in the sandbox', gh.merged.length === 2 && gh.merged.every((m) => rows.some((r) => r.data.sha === m.sha && r.data.state === 'merged' && r.data.answeredAt)), JSON.stringify(gh.merged));
-    check('no commit he denied or never saw carries the approval', [a1, b1].every((s) => gh.statusOf(s, GATE_CONTEXT) === 'failure') && [...gh.statuses].filter(([, m]) => m.get(GATE_CONTEXT) === 'success').map(([s]) => s).sort().join() === [a2, b3].sort().join());
-    check('main holds the two merges and nothing more', git(ORIGIN, 'rev-list', '--first-parent', '--count', `${mainBefore}..main`) === '2');
+    check('three merges: two are commits Brett approved in the sandbox, the third changed no screen and says so', gh.merged.length === 3 && gh.merged.every((m) => rows.some((r) => r.data.sha === m.sha && r.data.state === 'merged' && (m.n === C ? r.data.send === 'noscreen' && !r.data.answeredAt : r.data.answeredAt && !r.data.send))), JSON.stringify(gh.merged));
+    check('no commit he denied or never saw carries the approval', [a1, b1, d2].every((s) => gh.statusOf(s, GATE_CONTEXT) === 'failure') && [...gh.statuses].filter(([, m]) => m.get(GATE_CONTEXT) === 'success').map(([s]) => s).sort().join() === [a2, b3, c1].sort().join());
+    check('main holds the three merges and nothing more', git(ORIGIN, 'rev-list', '--first-parent', '--count', `${mainBefore}..main`) === '3');
     const after = await say('what needs my approval');
     check('by voice: nothing is left waiting', after.ok && after.review === null && after.queued === 0, JSON.stringify(after));
     check('the tick logged no trouble', logs.length === 0, logs.join('; '));

@@ -1,9 +1,14 @@
-# The merge gate (sandbox-gate@1): nothing merges into main until Brett approved that exact commit in the sandbox.
+# The merge gate (sandbox-gate@1): a build that changes a screen merges into main only after Brett approved that exact
+# commit in the sandbox; a build that changes nothing on screen does not wait for him (Brett, Dec 28 2026).
 #
 # Main's ruleset requires the commit status "Sandbox approval (Brett)" from GitHub Actions on every pull request
 # (deploy/branch-protection.mjs). This workflow is the only thing that writes it, and it writes it only for an answer
 # the VPS signed with the gate's key after Brett approved or denied the build in the sandbox, by tap or by voice
-# (deploy/sandbox-gate.mjs; apps/devconsole/plugins/sandbox).
+# (deploy/sandbox-gate.mjs; apps/devconsole/plugins/sandbox), or after the gate found that the build changes no screen.
+#
+# - A no-screen pass is checked again here: this run reads the files the pull request really changes (pull-requests:
+#   read) and judges them with main's copy of the rule. If any file could change a screen, or the gate cannot tell, the
+#   pass is refused: the run is red and no status is written, whatever the signed answer says.
 #
 # - It runs on `repository_dispatch` only, so it always runs from main: a build cannot change the gate in its own
 #   branch, and no push, pull request or manual run starts it.

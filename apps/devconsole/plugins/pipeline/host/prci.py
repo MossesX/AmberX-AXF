@@ -387,6 +387,7 @@ def gate_installed() -> bool:
 
 def gate(number: int, cwd: Path) -> dict[str, Any]:
     """Where a PR stands at the sandbox gate: {state: merged | none | pending | approved | denied | failed, sha, note}.
+    `approved` with `noScreen` = the gate passed it because it changes no screen; he was not asked.
     `none` = the gate has written no status for the PR's head (it has not seen the PR yet, or there is no gate).
     Read from the PR's own head commit, since the gate may have pulled main into the branch: his answer is always for
     one exact commit. Only a status GitHub Actions wrote counts (the merge gate's workflow is the one writer; a status
@@ -408,7 +409,9 @@ def gate(number: int, cwd: Path) -> dict[str, Any]:
     if mine is None:
         return {"state": "none", "sha": sha, "note": ""}
     words = str(mine.get("description") or "")
-    return {"state": GATE_STATES.get(str(mine.get("state")), "pending"), "sha": sha, "note": words.split(": ", 1)[1] if ": " in words else ""}
+    # a build that changes no screen is passed by the gate itself, not by him (Brett, Dec 28 2026): its status says so
+    return {"state": GATE_STATES.get(str(mine.get("state")), "pending"), "sha": sha, "note": words.split(": ", 1)[1] if ": " in words else "",
+            "noScreen": mine.get("state") == "success" and words.startswith("No screen changed")}
 
 
 def _mine(item: dict[str, Any], ref: str) -> bool:

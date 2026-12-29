@@ -1,15 +1,20 @@
 #!/usr/bin/env node
 /**
- * The sandbox gate (sandbox-gate@1): nothing merges into main until Brett approved that exact commit in the sandbox.
+ * The sandbox gate (sandbox-gate@1): a build that changes a screen merges into main only after Brett approved that
+ * exact commit in the sandbox; a build that changes nothing on screen does not wait for him and merges by itself
+ * once its CI is green (Brett, Dec 28 2026: "You don't need to do things in the sandbox unless it's a UI.").
  * Run as root from the live checkout of AmberX-AXF, by cron; the last mode runs on GitHub.
  *
  *   node deploy/sandbox-gate.mjs --tick      one pass (below)
+ *   node deploy/sandbox-gate.mjs --watch     look for a new answer of his every 2 seconds and start a pass for it at
+ *                                            once (below: "His answer acts right away"); it starts passes, nothing else
  *   node deploy/sandbox-gate.mjs --check     say what is waiting, whether the sandbox answers and whether main is
  *                                            protected; changes nothing
  *   node deploy/sandbox-gate.mjs --old       the old pull requests that are kept out of Brett's line, grouped
  *   node deploy/sandbox-gate.mjs --install   switch the gate on: check that the sandbox answers with a valid
- *                                            certificate, make the gate's key if there is none, write the 5-minute
- *                                            cron line, and protect main (the ruleset of branch-protection.mjs)
+ *                                            certificate, make the gate's key if there is none, write the cron
+ *                                            lines (the watch and the 5-minute timer), and protect main (the ruleset
+ *                                            of branch-protection.mjs)
  *   node deploy/sandbox-gate.mjs --record    on GitHub only (.github/workflows/merge-gate.yml): check a signed answer
  *                                            and write the commit status that the merge is blocked on
  *
@@ -17,6 +22,14 @@
  *   1. Every open pull request into main gets a review row for its head commit, whoever opened it and whatever it
  *      changes (screens or not, emergency or not): owner `plugins/sandbox`, table `reviews`, in the sandbox's own
  *      database (`amberx_sandbox`). Nobody has to ask; a build cannot skip it.
+ *   1b. The gate judges each row once, from the files the pull request really changes on GitHub (`judgeChange`),
+ *      never from what the build says about itself. Only a build whose every file is one the gate knows cannot
+ *      change a screen (notes and docs, tests, server code, the installers) passes without him: its row becomes a
+ *      no-screen pass (`send: 'noscreen'`), which is signed and sent like an approval, says in plain words that no
+ *      screen changed, and stays in the approval history. It goes on from step 4 (CI, then the merge) and is never
+ *      put in the sandbox. Anything else waits for him as below: a file that draws (a page, dialog, menu, style,
+ *      skin, icon, phone screen or overlay), a file the gate does not know, a list of files it could not read whole,
+ *      and the gate's own files. A new commit is a new row, so it is judged again.
  *   2. One at a time, oldest first, the tick puts the build in the sandbox. Work that stays in the sandbox runs no
  *      CI (Brett, Dec 25 2026): the gate starts none and waits for none before it shows a build. Main is pulled into
  *      its branch first if main moved on (a new commit, so a new row that keeps its place in the line). A build
@@ -49,6 +62,17 @@
  *      answer) is told to GitHub as denied, so that commit can no longer merge. After it merged, tweaks are taken
  *      back by a landing that puts the files back (the switch's "Take it back"); a whole build by a new build.
  *
+ * His answer acts right away: pressing or saying Approve or Deny (or taking a send back) only writes the row, and
+ * the watch (`--watch`, the second cron line) sees that row within 2 seconds and starts a pass for it at once, instead
+ * of leaving it to the timer. The pass it starts is the same `--tick` under the same lock (`GATE_LOCK`), so every rule
+ * above holds as it is and there is one pass at a time: when a pass is already running, the watch waits for it to end
+ * and runs the next one straight after. Right after his approval was sent it starts one more pass, which starts CI on
+ * that commit. The watch starts a pass once for each answer; an answer that could not be sent (GitHub did not take
+ * it) is tried again by the timer, which stays as the backup: every 5 minutes, whatever the watch does.
+ *
+ * A no-screen pass is checked twice: merge-gate.yml, from main's copy of this file, reads the pull request's files
+ * itself and refuses the pass when any of them could change a screen, whatever the signed answer says.
+ *
  * Why a build cannot skip it: main's ruleset requires the status `Sandbox approval (Brett)` from GitHub Actions
  * (`deploy/branch-protection.mjs`), with no bypass. Only merge-gate.yml writes it, it always runs from main (never
  * from the build's branch), and it writes success only for an answer signed with the gate's key, which is on the VPS
@@ -71,7 +95,7 @@
  * Environment (names only): AXF_DIR (the live checkout; this script's), SANDBOX_HOME (/srv/devconsole-sandbox),
  *   SANDBOX_STATE_DIR (/etc/devconsole-sandbox), GATE_DBS ("amberx_sandbox"), GATE_REPO (MossesX/AmberX-AXF),
  *   GATE_MERGE (on | off: off leaves the merge to the repo's merge queue), GATE_CRON_DIR (/etc/cron.d), GATE_LOG
- *   (/var/log/sandbox-gate.log), AXF_DATA_DB (axf-data-db), AXF_DATA_PG_ADMIN (axf), GATE_OLD_UPTO (a number: pull
+ *   (/var/log/sandbox-gate.log), GATE_WATCH_MS (2000: how often the watch looks), AXF_DATA_DB (axf-data-db), AXF_DATA_PG_ADMIN (axf), GATE_OLD_UPTO (a number: pull
  *   requests up to it are old; 0 lets them all in), GATE_LET_IN (numbers of old pull requests he let in), GATE_NOTE_DBS ("amberx_sandbox amberx":
  *   where the "main is not protected" line is written), GATE_PHONE (off: no phone notice; the console asked is
  *   AXF_DEVCONSOLE_CONTAINER / AXF_DEVCONSOLE_DOMAIN, as in deploy/devconsole-phone.mjs). On GitHub:
@@ -82,7 +106,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { REQUIRED_CHECKS, RULESET_NAME, notReporting, ruleset } from './branch-protection.mjs';
@@ -126,6 +150,16 @@ export const GATE_FRESH_MS = 60 * 60 * 1000;
 export const GATE_STUCK_MS = 60 * 60 * 1000;
 /** Finished rows kept. */
 export const GATE_KEEP = 200;
+/** The one lock every pass takes (the timer's and the watch's): one pass at a time. */
+export const GATE_LOCK = '/run/sandbox-gate.lock';
+/** The watch's own lock: one watch at a time (cron starts it every minute; a second one leaves at once). */
+export const GATE_WATCH_LOCK = '/run/sandbox-gate-watch.lock';
+/** How often the watch looks for a new answer of his. */
+export const GATE_WATCH_MS = 2000;
+/** How long the watch waits for a pass that is already running to end before it gives the answer to the timer. */
+export const GATE_WATCH_WAIT_S = 60 * 60;
+/** A watch leaves after this long, or when this file changed (cron starts the new one within the minute). */
+export const GATE_WATCH_LIFE_MS = 6 * 60 * 60 * 1000;
 
 /** The one row that says whether main is protected (the Sandbox page reads it): table, id and frame. */
 export const NOTE_TABLE = 'gate';
@@ -133,7 +167,9 @@ export const NOTE_ID = 'main';
 export const NOTE_FRAME = 'sandbox-gate-note@1';
 
 /** What a signed answer may say, and the commit status each becomes. */
-export const GATE_STATES = Object.freeze({ pending: 'pending', approved: 'success', denied: 'failure', failed: 'error' });
+export const GATE_STATES = Object.freeze({ pending: 'pending', approved: 'success', denied: 'failure', failed: 'error', noscreen: 'success' });
+/** A row the gate let through because no screen changed carries this in `send`; the signed answer says `noscreen`. */
+export const GATE_NO_SCREEN = 'noscreen';
 /** Rows the tick still has work on. `denied`, `merged`, `closed` and `failed` are finished. */
 export const OPEN_STATES = Object.freeze(['asked', 'building', 'showing', 'approved', 'merging']);
 
@@ -144,8 +180,61 @@ const ID_RE = /^v[0-9]{6}-[0-9a-f]{12}$/;
 const SLUG_RE = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 /** The gate's own files: a build that changes one is called out before he approves it. */
 const GATE_FILES = Object.freeze(['deploy/sandbox-gate.mjs', 'deploy/branch-protection.mjs', 'deploy/install-sandbox.sh', 'deploy/devconsole-land.mjs']);
-/** Files that change what is on screen. Anything else is shown in words, with the proof it works. */
-const SCREEN_RE = /\.(tsx|jsx|css|html|svg|png|jpe?g|webp|kt)$|(^|\/)assets\/|(^|\/)main\.mjs$/;
+/** GitHub lists at most this many files of a pull request: at or past it the list cannot be trusted to be whole. */
+export const GATE_FILES_MAX = 3000;
+/** Notes, session logs and the tracker: written by every build, drawn by none (pictures in a report included). */
+const NOTES_RE = /^(_claude|sessions|changes)\/|^tracker\.json$/;
+/** Tests, drills and benches, by name: they run in CI and draw nothing. */
+const TEST_RE = /(^|[./_-])(test|bench|drill)\.(ts|mts|mjs|js|py|sh)$|(^|\/)test_[^/]+\.py$|^framework\/spec\/check-[^/]+\.(mjs|mts)$/;
+/** Files that draw: what is on a page, dialog, menu, style, skin, icon, phone screen or overlay. */
+const SCREEN_RE = /\.(tsx|jsx|vue|css|html|svg|png|jpe?g|webp|gif|ico|woff2?|ttf|otf|kt|kts|java|xml)$|(^|\/)assets\/|(^|\/)(main\.mjs|screen\.ts|plugin\.json|app\.manifest\.json)$/;
+/**
+ * Files the gate knows cannot change a screen: docs and text, server code (Python, SQL, the container files), the
+ * installers and host scripts of deploy/, the data service, and the build tools. The list is short on purpose: a
+ * file that is not on it counts as a screen change.
+ */
+const QUIET_RE = /\.(md|txt|py|sql|toml)$|(^|\/)(Dockerfile[^/]*|\.dockerignore|\.gitignore|\.gitattributes|requirements[^/]*\.txt|compose\.ya?ml)$|^deploy\/.+\.(sh|mjs|cron|service|timer|conf)$|^services\/.+\.(sh|json|ya?ml|conf)$|^framework\/(cli|deploy|catalog)\/.+\.(mjs|json|sh)$/;
+
+/**
+ * What one changed file is to the gate, by its path alone: `gate` (the gate's own files and the CI workflows: he
+ * always sees those), `quiet` (cannot change a screen), `screen` (draws), or `unknown` (the gate cannot tell, so
+ * it counts as a screen change). Pure.
+ */
+export function fileKind(path) {
+  const p = typeof path === 'string' ? path : '';
+  if (!p || p !== p.trim() || p.startsWith('/') || p.split('/').includes('..')) return 'unknown';
+  if (GATE_FILES.includes(p) || p.startsWith('.github/')) return 'gate';
+  if (NOTES_RE.test(p)) return 'quiet';
+  if (TEST_RE.test(p)) return 'quiet';
+  if (SCREEN_RE.test(p)) return 'screen';
+  return QUIET_RE.test(p) ? 'quiet' : 'unknown';
+}
+
+/**
+ * Does this pull request change a screen? Judged from the files it really changes: `change` is what GitHub lists,
+ * `{ total, files: [{ path, was }] }` (`total` = how many files GitHub says it changes, `was` = the old name of a
+ * renamed file, judged too). Answers `{ screens, kind, why, names }`: `screens` false only when the whole list was
+ * read and every file is one the gate knows cannot change a screen. Anything it cannot tell counts as a screen
+ * change. `why` is one plain line for Brett. Pure.
+ */
+export function judgeChange(change) {
+  const waits = (kind, why, names = []) => ({ screens: true, kind, why, names: names.slice(0, 10) });
+  const list = Array.isArray(change?.files) ? change.files : null;
+  const total = change?.total;
+  if (!list || !Number.isInteger(total) || total < 1 || total >= GATE_FILES_MAX || list.length !== total || list.some((f) => typeof f?.path !== 'string' || !f.path)) {
+    return waits('unknown', 'The gate could not read every file this build changes, so it counts as a screen change and waits for you.');
+  }
+  const by = { gate: [], screen: [], unknown: [], quiet: [] };
+  for (const f of list) {
+    by[fileKind(f.path)].push(f.path);
+    if (f.was !== undefined && f.was !== null && f.was !== f.path) by[fileKind(f.was)].push(String(f.was));
+  }
+  const some = (names) => `${names.slice(0, 3).map((n) => plain(n, 100)).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''}`;
+  if (by.screen.length) return waits('screen', `It changes what is on screen (${some(by.screen)}): look at it here in the sandbox.`, by.screen);
+  if (by.unknown.length) return waits('unknown', `The gate cannot tell whether it changes a screen (${some(by.unknown)}), so it counts as one: look at it here in the sandbox.`, by.unknown);
+  if (by.gate.length) return waits('gate', `No screen changes, but it changes the merge gate or the CI workflows (${some(by.gate)}), and those always wait for you.`, by.gate);
+  return { screens: false, kind: 'none', why: `No screen changed: ${total === 1 ? 'its one file is' : `all ${total} of its files are`} notes, tests or server code, so it did not wait for you. It merges by itself once CI is green.`, names: [] };
+}
 
 export const plain = (s, max = 200) => String(s ?? '').replace(/[^A-Za-z0-9 .,:;#()'/_-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 export const branchOk = (b) => typeof b === 'string' && BRANCH_RE.test(b) && !b.includes('..') && !b.endsWith('/') && !b.endsWith('.lock');
@@ -196,13 +285,16 @@ export function statusOf(answer, { reach = null } = {}) {
     approved: 'Brett approved this exact commit in the sandbox',
     denied: `Brett denied it in the sandbox${answer.note ? `: ${answer.note}` : ''}`,
     failed: `It could not be put in the sandbox${answer.note ? `: ${answer.note}` : ''}`,
+    noscreen: 'No screen changed (notes, tests or server code only): not waiting for Brett, it merges once CI is green',
   }[answer.state];
   return { state: GATE_STATES[answer.state], context: GATE_CONTEXT, description: words.slice(0, 140), target_url: SANDBOX_URL };
 }
 
 /**
- * On GitHub: record a signed answer. `github` is `pull(n)` and `status(sha, body)`. Answers what it did; throws only
- * for an answer that is not the gate's (the run goes red and nothing is written).
+ * On GitHub: record a signed answer. `github` is `pull(n)`, `status(sha, body)` and `changes(n)` (the files the
+ * pull request really changes). Answers what it did; throws only for an answer that is not the gate's, or a no-screen
+ * pass for a pull request that GitHub's own list of files says could change a screen (the run goes red and nothing
+ * is written).
  */
 export async function recordAnswer(payload, { publicLine, repo, now, github, reach = null }) {
   const c = checkAnswer(payload, { publicLine, repo, now });
@@ -211,6 +303,13 @@ export async function recordAnswer(payload, { publicLine, repo, now, github, rea
   const p = await github.pull(a.pr);
   if (p.state !== 'open' || p.base !== 'main') return { recorded: false, why: `pull request #${a.pr} is not open against main` };
   if (p.sha !== a.sha) return { recorded: false, why: `pull request #${a.pr} has moved on to another commit: the answer was for ${a.sha.slice(0, 12)}` };
+  if (a.state === GATE_NO_SCREEN) {
+    // checked again here, from main's copy of the rule and GitHub's own list: the signed answer alone is not enough
+    let change = null;
+    try { change = github.changes ? await github.changes(a.pr) : null; } catch { change = null; }
+    const j = change && change.sha === a.sha ? judgeChange(change) : null;
+    if (!j || j.screens) throw new Error(`refused: a no-screen pass for pull request #${a.pr}, but ${j ? `its files say otherwise (${j.kind}: ${j.names.map((n) => plain(n, 100)).join(', ') || 'the list could not be read whole'})` : 'its files could not be read for that commit'}. It waits for Brett in the sandbox`);
+  }
   const status = statusOf(a, { reach });
   await github.status(a.sha, status);
   return { recorded: true, pr: a.pr, sha: a.sha, status: status.state, description: status.description };
@@ -306,9 +405,15 @@ export function sentLanding(pull, landings = [], files = []) {
 /* ================================================================== the tick */
 
 /** What a review row shows of a build: what changed in plain words, and the proof it works. Pure. */
-export function describeBuild({ pull, files = [], checks = [] }) {
+export function describeBuild({ pull, files = [], checks = [], judged = null }) {
   const names = files.map((f) => plain(f, 160)).filter(Boolean);
-  const screens = names.some((f) => SCREEN_RE.test(f));
+  const kinds = new Set(files.map((f) => fileKind(f)));
+  const screens = kinds.has('screen') || kinds.has('unknown');
+  // why it waits for him: the gate's own judgement when it read the pull request's files, else what the names say
+  const why = judged?.why ? plain(judged.why, 400)
+    : kinds.has('screen') ? 'It changes what is on screen: look at it here in the sandbox.'
+      : kinds.has('unknown') ? 'The gate cannot tell whether it changes a screen, so it counts as one: look at it here in the sandbox.'
+        : 'Nothing on screen changes: this is what changed and the proof it works.';
   const done = checks.filter((c) => c.conclusion);
   const good = done.filter((c) => GOOD.includes(c.conclusion));
   const bad = done.filter((c) => !GOOD.includes(c.conclusion));
@@ -320,7 +425,7 @@ export function describeBuild({ pull, files = [], checks = [] }) {
     changed: plain(pull.body, 900) || 'The build wrote nothing about this change.',
     files: { count: names.length, names: names.slice(0, 25) },
     screens,
-    look: `${screens ? 'It changes what is on screen: look at it here in the sandbox.' : 'Nothing on screen changes: this is what changed and the proof it works.'}${names.some((f) => f.startsWith('.github/')) ? ' Careful: it changes the CI workflows, which is where the merge gate lives. Read that change before approving.' : ''}${names.some((f) => GATE_FILES.includes(f)) ? ' Careful: it changes the merge gate itself (who may approve, or what main requires). Read that change before approving.' : ''}`,
+    look: `${why}${names.some((f) => f.startsWith('.github/')) ? ' Careful: it changes the CI workflows, which is where the merge gate lives. Read that change before approving.' : ''}${names.some((f) => GATE_FILES.includes(f)) ? ' Careful: it changes the merge gate itself (who may approve, or what main requires). Read that change before approving.' : ''}`,
     proof,
   };
 }
@@ -328,7 +433,7 @@ export function describeBuild({ pull, files = [], checks = [] }) {
 /**
  * One pass. `io` is everything outside this process: `slug`, `merge` (false = leave merging to the queue), `rows()`
  * (every review row), `put(db, id, data)`, `mark(db, id, patch, from)` (only while the row is still in state `from`),
- * `drop(db, id)`, `db` (where new rows go), `github` (`pulls()`, `pull(n)`, `files(n)`, `checks(sha)`, `dispatch
+ * `drop(db, id)`, `db` (where new rows go), `github` (`pulls()`, `pull(n)`, `files(n)`, `checks(sha)`, `changes(n)` (the files it really changes: `{ sha, total, files: [{ path, was }] }`), `dispatch
  * (payload)`, `merge(n, sha)`, `comment(n, body)`, `behind(n)` (has main moved on past the branch), `update(n, sha)`
  * (pull main into the branch), `startCi(branch)`), `sandbox(branch, sha)` (put that commit in the sandbox), `sign
  * (answer)`, `log`, `now()`, and optionally `required` (the checks CI has to report), `oldUpTo` and `letIn` (the old
@@ -408,6 +513,30 @@ export async function gateTick(io) {
     try { await io.put(io.db, id, data); rows.push({ db: io.db, id, data }); did.push(sent ? `${id}: sent live with the switch, not asked again (#${p.number}, landing ${sent.id})` : `${id}: asked (#${p.number}, round ${data.round})`); } catch (e) { io.log(`${id}: could not be asked: ${plain(e?.message)}`); }
   }
 
+  // 2b. does it change a screen? Judged once for each row, from the files the pull request really changes. Only a
+  //     build the gate knows changes no screen passes without him; a list that cannot be read is tried again next
+  //     pass, and the build waits meanwhile
+  if (io.github.changes) {
+    for (const r of rows.filter((x) => x.data.state === 'asked' && !x.data.judged)) {
+      const d = r.data;
+      try {
+        const change = await io.github.changes(d.pr);
+        if (change?.sha !== d.sha) continue; // the branch moved on: pass 1 closes this row, the new commit is judged
+        const j = judgeChange(change);
+        if (j.screens) { await mark(r, { judged: j.kind, screens: true, waits: plain(j.why, 400) }); continue; }
+        const pull = byPr.get(d.pr) ?? { body: '' };
+        const names = change.files.map((f) => plain(f.path, 160)).filter(Boolean);
+        await mark(r, {
+          state: 'approved', judged: 'none', send: GATE_NO_SCREEN, passedAt: stamp(), stage: 'sent', screens: false,
+          changed: plain(pull.body, 900) || 'The build wrote nothing about this change.',
+          files: { count: names.length, names: names.slice(0, 25) }, look: plain(j.why, 400),
+          note: 'Sent: no screen changed, so it does not wait for Brett; CI is asked for on this commit and nothing merges until it is green',
+        });
+        did.push(`${r.id}: no screen changed, not put in the sandbox and not waiting for Brett (#${d.pr}, ${names.length} ${names.length === 1 ? 'file' : 'files'})`);
+      } catch (e) { io.log(`${r.id}: its files could not be read, so it waits like a screen change and is judged again next pass: ${plain(e?.message)}`); }
+    }
+  }
+
   // 3a. a send he took back before it was live: that commit can no longer merge
   for (const r of rows.filter((x) => (x.data.state === 'approved' || x.data.state === 'merging') && x.data.back)) {
     const note = 'taken back by Brett before it was live';
@@ -420,11 +549,16 @@ export async function gateTick(io) {
 
   // 3. sent live and told to GitHub: CI runs now (never before he sent it), and that exact commit merges once it is
   //    green and everything else GitHub requires is too
+  const fresh = (r) => r.data.stage !== 'failed' && io.now() - Date.parse(r.data.at || '') < GATE_MERGE_WAIT_MS;
+  // a build Brett sent live that is still on its way into main: a no-screen pass merges right after it, never under it
+  const hisOnTheWay = (me) => rows.some((x) => x !== me && x.data.send !== GATE_NO_SCREEN && !x.data.back && (x.data.state === 'approved' || (x.data.state === 'merging' && fresh(x))));
   for (const r of rows.filter((x) => x.data.state === 'merging')) {
     const d = r.data;
+    const quiet = d.send === GATE_NO_SCREEN;
+    const again = quiet ? 'is judged again' : 'comes back to the sandbox';
     try {
       const ci = ciOf(await io.github.checks(d.sha), io.required ?? []);
-      if (ci.state === 'red') { await tell(r, 'failed', `Failed: CI failed on this commit (${ci.failed.join(', ')}). It did not merge; a fix is a new commit, which comes back to the sandbox`); continue; }
+      if (ci.state === 'red') { await tell(r, 'failed', `Failed: CI failed on this commit (${ci.failed.join(', ')}). It did not merge; a fix is a new commit, which ${again}`); continue; }
       if (ci.state === 'none') {
         if (!d.ciAskedAt) { await io.github.startCi(d.branch); await mark(r, { ciAskedAt: stamp(), stage: 'sent', note: 'Sent: CI was started on this commit; nothing merges until it is green' }); did.push(`${r.id}: sent live, CI started (#${d.pr})`); }
         else if (io.now() - Date.parse(d.ciAskedAt) > GATE_STUCK_MS) await tell(r, 'failed', 'Failed: CI was started on this commit and never reported. Start it again on the branch, or push a new commit');
@@ -432,12 +566,13 @@ export async function gateTick(io) {
       }
       if (ci.state === 'running') { await tell(r, 'testing', 'Testing: CI is running on this commit; it goes live when CI is green'); continue; }
       if (io.merge === false) { await tell(r, 'testing', 'Testing: CI is green; the merge queue merges it'); continue; } // the queue merges; pass 1 sees it merged
+      if (quiet && hisOnTheWay(r)) { await tell(r, 'testing', 'Testing: CI is green; it merges right after the build Brett sent live, so main does not move under that one'); continue; }
       const m = await io.github.merge(d.pr, d.sha);
       if (m.merged) { await mark(r, { state: 'merged', mergedSha: SHA_RE.test(m.sha ?? '') ? m.sha : '', doneAt: stamp(), stage: 'live', note: 'Live: merged into main; the live console picks it up within minutes' }); did.push(`${r.id}: merged (#${d.pr})`); }
       else {
         // main moved on after he sent it: the code has to change to merge, so it goes back to the sandbox
         const moved = await pullMain(r).catch(() => ({ behind: false }));
-        if (moved.behind && moved.ok) { await tell(r, 'failed', 'Failed: main moved on before it merged. Main was pulled into the branch and the new commit comes back to the sandbox'); did.push(`${r.id}: main pulled in after the approval (#${d.pr})`); }
+        if (moved.behind && moved.ok) { await tell(r, 'failed', `Failed: main moved on before it merged. Main was pulled into the branch and the new commit ${again}`); did.push(`${r.id}: main pulled in after the approval (#${d.pr})`); }
         else if (moved.behind) await tell(r, 'failed', `Failed: main moved on and cannot be pulled into the branch (${moved.why || 'a conflict'})`);
         else await tell(r, 'testing', `Testing: CI is green; not merged yet: ${plain(m.why, 160) || 'GitHub is still waiting on its other checks'}`);
       }
@@ -446,7 +581,12 @@ export async function gateTick(io) {
 
   // 4. his answers: sign them and send them to GitHub
   for (const r of rows.filter((x) => x.data.state === 'approved')) {
-    try { await send(r, 'approved'); await mark(r, { state: 'merging', at: stamp(), stage: 'sent', note: 'Sent: CI is asked for on this commit; nothing merges until it is green' }); did.push(`${r.id}: approved, sent to GitHub (#${r.data.pr})`); } catch (e) { io.log(`${r.id}: the approval could not be sent: ${plain(e?.message)}`); }
+    const quiet = r.data.send === GATE_NO_SCREEN;
+    try {
+      await send(r, quiet ? GATE_NO_SCREEN : 'approved');
+      await mark(r, { state: 'merging', at: stamp(), stage: 'sent', note: quiet ? 'Sent: no screen changed, so it does not wait for Brett; CI is asked for on this commit and nothing merges until it is green' : 'Sent: CI is asked for on this commit; nothing merges until it is green' });
+      did.push(quiet ? `${r.id}: no screen changed, the pass was sent to GitHub (#${r.data.pr})` : `${r.id}: approved, sent to GitHub (#${r.data.pr})`);
+    } catch (e) { io.log(`${r.id}: the ${quiet ? 'no-screen pass' : 'approval'} could not be sent: ${plain(e?.message)}`); }
   }
   for (const r of rows.filter((x) => x.data.state === 'denied' && !x.data.told)) {
     const note = plain(r.data.note, 300);
@@ -459,7 +599,6 @@ export async function gateTick(io) {
 
   // 5. the sandbox is one place: when nothing is in it waiting for him, and no build he sent live is still on its way
   //    into main, the first build in the line goes in (main pulled in; no CI: that runs when he sends it live)
-  const fresh = (r) => r.data.stage !== 'failed' && io.now() - Date.parse(r.data.at || '') < GATE_MERGE_WAIT_MS;
   if (!rows.some((x) => x.data.state === 'showing' || x.data.state === 'building' || (x.data.state === 'merging' && fresh(x)))) {
     const line = rows.filter((x) => x.data.state === 'asked').sort((a, b) => lineAt(a).localeCompare(lineAt(b)) || a.id.localeCompare(b.id));
     for (const next of line.slice(0, GATE_LOOK)) {
@@ -484,7 +623,7 @@ export async function gateTick(io) {
         if (!put.ok) { await fail(plain(put.why, 100) || 'the sandbox could not be built from it'); break; }
         const files = await io.github.files(d.pr).catch(() => []);
         const pull = byPr.get(d.pr) ?? { title: d.title, body: '' };
-        await mark(next, { state: 'showing', shownAt: stamp(), note: '', ...describeBuild({ pull, files, checks }) });
+        await mark(next, { state: 'showing', shownAt: stamp(), note: '', ...describeBuild({ pull, files, checks, judged: d.waits ? { why: d.waits } : null }) });
         await send(next, 'pending').catch((e) => io.log(`${next.id}: "waiting" could not be sent: ${plain(e?.message)}`));
         did.push(`${next.id}: in the sandbox, waiting for Brett (#${d.pr})`);
         break;
@@ -496,6 +635,71 @@ export async function gateTick(io) {
   const finished = rows.filter((x) => !OPEN_STATES.includes(x.data.state) && !(x.data.state === 'denied' && !x.data.told)).sort((a, b) => String(a.data.askedAt).localeCompare(String(b.data.askedAt)));
   for (const r of finished.slice(0, Math.max(0, finished.length - GATE_KEEP))) { try { await io.drop(r.db, r.id); } catch { /* next pass */ } }
   return did;
+}
+
+/* ================================================================== his answer acts right away (the watch) */
+
+/**
+ * The rows a pass has work on right now because of something he said: an answer not sent to GitHub yet (approved,
+ * denied; a no-screen pass the gate made itself is sent the same way), a send he took back, and an approval that was sent and whose CI has not been asked for. Each has a `key`
+ * that changes when what he said changes, and `what` in plain words. Nothing else starts a pass early: a build
+ * waiting for him, CI that is running and the line itself are the timer's. Pure.
+ */
+export function answersWaiting(rows = []) {
+  const out = [];
+  for (const r of rows) {
+    const d = r?.data;
+    if (!ID_RE.test(r?.id ?? '') || !d || typeof d !== 'object' || d.$axf !== REVIEW_FRAME || !Number.isInteger(d.pr) || !SHA_RE.test(d.sha ?? '')) continue;
+    const add = (tag, what) => out.push({ id: r.id, pr: d.pr, key: `${r.id}:${tag}`, what });
+    if ((d.state === 'approved' || d.state === 'merging') && d.back) add(`${d.state}:back`, 'he took the send back');
+    else if (d.state === 'approved') add('approved', d.send === GATE_NO_SCREEN ? 'no screen changed: its pass is sent, it does not wait for him' : 'he approved it');
+    else if (d.state === 'denied' && !d.told) add('denied', 'he denied it');
+    else if (d.state === 'merging' && !d.ciAskedAt && d.stage !== 'failed') add('merging:ci', 'his approval was sent: CI is started on that commit');
+  }
+  return out;
+}
+
+/**
+ * Which of the waiting answers are new to the watch. `seen` is the set of keys it already started a pass for; the
+ * answer is `{ fresh, seen }` with the new set: the keys still waiting, so an answer that is done is forgotten and
+ * one that could not be sent is not tried again by the watch (the timer does that). Pure.
+ */
+export function watchStep(seen, waiting) {
+  const fresh = waiting.filter((w) => !seen.has(w.key));
+  return { fresh, seen: new Set(waiting.map((w) => w.key)) };
+}
+
+/**
+ * The watch: look for a new answer, and start a pass for it at once. `io` is `waiting()` (the review rows a pass may
+ * have work on), `pass()` (run one pass: it waits for a pass that is already running, so there is one at a time),
+ * `alive()` (false = leave), `sleep(ms)`, `every` and `log`. It starts passes and does nothing else: it signs
+ * nothing, sends nothing and writes no row. Answers how many passes it started, for the test.
+ */
+export async function gateWatch(io) {
+  let seen = new Set();
+  let passes = 0;
+  let trouble = '';
+  while (io.alive()) {
+    let waiting = null;
+    try { waiting = answersWaiting(await io.waiting()); if (trouble) io.log('the watch can read his answers again'); trouble = ''; } catch (e) {
+      // said once, not every 2 seconds; the timer goes on by itself
+      const why = plain(e?.message) || 'no answer';
+      if (why !== trouble) io.log(`the watch could not read his answers (${why}); it keeps trying, and the timer still runs every 5 minutes`);
+      trouble = why;
+    }
+    if (waiting) {
+      const step = watchStep(seen, waiting);
+      seen = step.seen;
+      if (step.fresh.length) {
+        io.log(`the watch starts a pass now, not at the timer: ${step.fresh.map((w) => `${w.id} (#${w.pr}): ${w.what}`).join('; ')}`);
+        try { await io.pass(); } catch (e) { io.log(`the pass the watch started did not finish (${plain(e?.message) || 'no reason given'}); the timer tries again within 5 minutes`); }
+        passes += 1;
+        continue; // look again at once: the pass may have left the next thing to do (CI to start after his approval)
+      }
+    }
+    await io.sleep(io.every);
+  }
+  return passes;
 }
 
 /* ================================================================== GitHub (the VPS and the workflow) */
@@ -511,6 +715,24 @@ function githubApi(slug, token, agent) {
     if (!res.ok) throw new Error(`GitHub answered ${res.status} to ${method} ${path.split('?')[0]}`);
     return res.status === 204 ? {} : res.json();
   };
+}
+
+/**
+ * The files a pull request really changes, as GitHub lists them: every page, with how many GitHub says there are and
+ * the commit the list is of. A list that moved while it was read is not a list of one commit: it throws.
+ */
+export async function changesOf(api, n) {
+  const p = await api('GET', `/pulls/${n}`);
+  const files = [];
+  for (let page = 1; page <= GATE_FILES_MAX / 100; page++) {
+    const list = await api('GET', `/pulls/${n}/files?per_page=100&page=${page}`);
+    if (!Array.isArray(list)) throw new Error('GitHub did not list the files');
+    files.push(...list.map((f) => ({ path: f.filename, ...(f.previous_filename ? { was: f.previous_filename } : {}) })));
+    if (list.length < 100) break;
+  }
+  const after = await api('GET', `/pulls/${n}`);
+  if (!p.head?.sha || after.head?.sha !== p.head.sha) throw new Error('the branch moved while its files were read');
+  return { sha: p.head.sha, total: after.changed_files, files };
 }
 
 /* ================================================================== the VPS (only below this line is anything real touched) */
@@ -554,6 +776,33 @@ function realIo(env) {
       }
       return out;
     },
+    // the watch's look, every 2 seconds: only the rows a pass may have work on, and only what says so
+    async waiting() {
+      const out = [];
+      let read = 0;
+      let last = null;
+      for (const db of dbs) {
+        let text = '';
+        try {
+          text = psql(db, `SELECT id, jsonb_build_object('$axf', data->'$axf', 'pr', data->'pr', 'sha', data->'sha', 'state', data->'state', 'back', data->'back', 'told', data->'told', 'ciAskedAt', data->'ciAskedAt', 'stage', data->'stage', 'send', data->'send')::text FROM amberx_rows WHERE owner = '${REVIEW_OWNER}' AND tbl = '${REVIEW_TABLE}' AND data->>'state' IN ('approved', 'merging', 'denied') AND NOT (data->>'state' = 'denied' AND coalesce(data->>'told', '') = 'true') ORDER BY id;\n`);
+          read += 1;
+        } catch (e) { last = e; continue; }
+        for (const line of text.split('\n')) {
+          const [id, ...rest] = line.split('\t');
+          if (!ID_RE.test(id ?? '')) continue;
+          try { out.push({ db, id, data: JSON.parse(rest.join('\t')) }); } catch { /* not JSON: not a review */ }
+        }
+      }
+      if (!read) throw new Error(plain(String(last?.stderr || last?.message || 'the database did not answer').split('\n')[0], 120));
+      return out;
+    },
+    // one pass, started by the watch: the same --tick under the same lock as the timer's. A pass that is already
+    // running is waited for, so the answer is handled as soon as it ends; a fresh process, so always the live code
+    async pass() {
+      execFileSync('flock', ['-w', String(GATE_WATCH_WAIT_S), GATE_LOCK, process.execPath, fileURLToPath(import.meta.url), '--tick'], { stdio: ['ignore', 'inherit', 'inherit'] });
+    },
+    every: /^[0-9]{3,6}$/.test(env.GATE_WATCH_MS ?? '') ? Number(env.GATE_WATCH_MS) : GATE_WATCH_MS,
+    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     async put(db, id, data) { rowOk(db, id); psql(db, `INSERT INTO amberx_rows (owner, tbl, id, data) VALUES ('${REVIEW_OWNER}', '${REVIEW_TABLE}', '${id}', ${quoted(data)}) ON CONFLICT DO NOTHING;\n`); },
     async mark(db, id, patch, from) {
       rowOk(db, id);
@@ -602,6 +851,7 @@ function realIo(env) {
       },
       async pull(n) { const p = await api('GET', `/pulls/${n}`); return { state: p.state, merged: p.merged === true, mergeSha: p.merge_commit_sha, sha: p.head?.sha, base: p.base?.ref }; },
       async files(n) { const l = await api('GET', `/pulls/${n}/files?per_page=100`); return (Array.isArray(l) ? l : []).map((f) => f.filename); },
+      changes: (n) => changesOf(api, n),
       async checks(sha) { const c = await api('GET', `/commits/${sha}/check-runs?per_page=100`); return (c.check_runs ?? []).map((x) => ({ name: x.name, conclusion: x.conclusion })); },
       async dispatch(payload) { await api('POST', '/dispatches', { event_type: GATE_EVENT, client_payload: payload }); },
       async merge(n, sha) {
@@ -724,7 +974,19 @@ export const protectNotice = (row) => ({
 });
 
 /** The cron line: it runs only once the live checkout's gate knows about the old pull requests (this version or later). */
-export const cronLine = ({ node, live, logFile }) => `2-59/5 * * * * root grep -q GATE_OLD_UPTO ${join(live, 'deploy/sandbox-gate.mjs')} && flock -n /run/sandbox-gate.lock ${node} ${join(live, 'deploy/sandbox-gate.mjs')} --tick >> ${logFile} 2>&1\n`;
+export const cronLine = ({ node, live, logFile }) => `2-59/5 * * * * root grep -q GATE_OLD_UPTO ${join(live, 'deploy/sandbox-gate.mjs')} && flock -n ${GATE_LOCK} ${node} ${join(live, 'deploy/sandbox-gate.mjs')} --tick >> ${logFile} 2>&1\n`;
+/**
+ * The watch's cron line: every minute cron makes sure one watch is running (a second one leaves at once: its own
+ * lock), only from a live checkout whose gate has the watch. The watch is what makes his answer act right away; the
+ * line above stays as the backup.
+ */
+export const watchLine = ({ node, live, logFile }) => `* * * * * root grep -q GATE_WATCH_MS ${join(live, 'deploy/sandbox-gate.mjs')} && flock -n ${GATE_WATCH_LOCK} ${node} ${join(live, 'deploy/sandbox-gate.mjs')} --watch >> ${logFile} 2>&1\n`;
+/** The whole cron file: the watch (his answer acts right away) and the 5-minute timer (the backup). */
+export const cronFile = (o) => `# The sandbox gate (deploy/sandbox-gate.mjs): nothing merges into main without Brett's approval in the sandbox.\n# His answer acts right away (the watch); the 5-minute timer is the backup.\n${watchLine(o)}${cronLine(o)}`;
+/** A cron file written before the watch, with the watch's line added and every line it had kept as it was. Pure. */
+export const withWatch = (text, o) => `${text.endsWith('\n') ? text : `${text}\n`}# His answer acts right away (the watch); the timer above is the backup.\n${watchLine(o)}`;
+/** Does a cron file written before the watch still lack its line? Pure. */
+export const cronLacksWatch = (text) => typeof text === 'string' && /--tick\b/.test(text) && !/--watch\b/.test(text);
 
 /**
  * Main's protection, every pass: created when there is none and the token may; said once when it is not there (the
@@ -769,9 +1031,26 @@ async function install(env) {
   else throw new Error(`the key on this server is not the one in deploy/sandbox-gate.mjs: GitHub would refuse every answer. Put this line in GATE_PUBLIC_LINE (a pull request, which the old key's owner has to approve), or bring the old key back to ${io.keyFile}:\n${value}`);
   const dir = env.GATE_CRON_DIR || '/etc/cron.d';
   const logFile = env.GATE_LOG || '/var/log/sandbox-gate.log';
-  writeFileSync(join(dir, 'sandbox-gate'), `# The sandbox gate (deploy/sandbox-gate.mjs): nothing merges into main without Brett's approval in the sandbox.\n${cronLine({ node: process.execPath, live: io.live, logFile })}`, { mode: 0o644 });
-  io.log(`the gate's tick runs every 5 minutes (${join(dir, 'sandbox-gate')}); its log is ${logFile}`);
+  writeFileSync(join(dir, 'sandbox-gate'), cronFile({ node: process.execPath, live: io.live, logFile }), { mode: 0o644 });
+  io.log(`his answer starts a pass at once (the watch) and the timer runs every 5 minutes as the backup (${join(dir, 'sandbox-gate')}); its log is ${logFile}`);
   await protect(io, { make: true });
+}
+
+/**
+ * A gate that was switched on before the watch has a cron file with the timer only: the timer's own pass adds the
+ * watch's line, once, so nobody has to run --install again. A gate that is not switched on (no file) stays off.
+ * Never throws.
+ */
+function keepCron(env, io) {
+  try {
+    const file = join(env.GATE_CRON_DIR || '/etc/cron.d', 'sandbox-gate');
+    if (!existsSync(file)) return;
+    const text = readFileSync(file, 'utf8');
+    if (!cronLacksWatch(text)) return;
+    // the timer's line is kept exactly as it is on this server (it is the backup); only the watch's line is added
+    writeFileSync(file, withWatch(text, { node: process.execPath, live: io.live, logFile: env.GATE_LOG || '/var/log/sandbox-gate.log' }), { mode: 0o644 });
+    io.log(`the watch was added to the gate's cron file (${file}): his answer now starts a pass at once; the timer stays as the backup`);
+  } catch (e) { io.log(`the watch could not be added to the gate's cron file: ${plain(e?.message)}`); }
 }
 
 async function record(env) {
@@ -786,6 +1065,7 @@ async function record(env) {
     github: {
       async pull(n) { const p = await api('GET', `/pulls/${n}`); return { state: p.state, sha: p.head?.sha, base: p.base?.ref }; },
       async status(sha, body) { await api('POST', `/statuses/${sha}`, body); },
+      changes: (n) => changesOf(api, n),
     },
   });
   console.log(r.recorded ? `[merge-gate] #${r.pr} ${r.sha.slice(0, 12)}: ${r.status} (${r.description})` : `[merge-gate] nothing recorded: ${r.why}`);
@@ -797,7 +1077,7 @@ async function main() {
   const mode = process.argv[2] ?? '';
   if (mode === '--record') return record(process.env);
   if (mode === '--install') return install(process.env);
-  if (!['--tick', '--check', '--old'].includes(mode)) { console.error('usage: sandbox-gate.mjs --tick | --check | --old | --install | --record'); process.exit(2); }
+  if (!['--tick', '--watch', '--check', '--old'].includes(mode)) { console.error('usage: sandbox-gate.mjs --tick | --watch | --check | --old | --install | --record'); process.exit(2); }
   const io = realIo(process.env);
   if (mode === '--old') {
     const groups = groupOld(await io.github.pulls(), { upTo: io.oldUpTo, letIn: io.letIn });
@@ -814,10 +1094,21 @@ async function main() {
     io.log(reach.ok ? `the sandbox answers with a valid certificate (${SANDBOX_URL}, ${reach.status})` : `the sandbox does NOT answer (${SANDBOX_URL}): ${reach.why}`);
     await protect(io, { make: false });
     if (!rows.length) io.log('no build is waiting');
-    for (const r of rows) io.log(`${r.id} (${r.db}): #${r.data.pr} ${plain(r.data.branch, 100)}, ${r.data.state}${GATE_STAGES.includes(r.data.stage) ? ` (${r.data.stage})` : ''}${r.data.note ? `, ${plain(r.data.note)}` : ''}`);
+    // a build that changes no screen is never in the sandbox: its row says so (send: noscreen) and where its merge is
+    for (const r of rows) io.log(`${r.id} (${r.db}): #${r.data.pr} ${plain(r.data.branch, 100)}, ${r.data.state}${GATE_STAGES.includes(r.data.stage) ? ` (${r.data.stage})` : ''}${r.data.send === GATE_NO_SCREEN ? ', no screen changed (not waiting for Brett)' : ''}${r.data.note ? `, ${plain(r.data.note)}` : ''}`);
     return;
   }
   if (!keyOk) { io.log(`no key, or not the one in deploy/sandbox-gate.mjs (${io.keyFile}): run --install`); process.exit(1); }
+  if (mode === '--watch') {
+    // it leaves when this file changed (a new version went live) or after its time; cron starts the next one
+    const self = fileURLToPath(import.meta.url);
+    const stamp = () => { try { return statSync(self).mtimeMs; } catch { return -1; } };
+    const [was, since] = [stamp(), Date.now()];
+    const n = await gateWatch({ ...io, alive: () => stamp() === was && Date.now() - since < GATE_WATCH_LIFE_MS });
+    io.log(`the watch leaves (${stamp() === was ? 'its time is up' : 'a new version of the gate is live'}; it started ${n} ${n === 1 ? 'pass' : 'passes'}); cron starts the next one within the minute`);
+    return;
+  }
+  keepCron(process.env, io);
   // every pass: main stays protected (created when there is none and the token may; said loudly when it may not)
   await protect(io, { make: true, quiet: true });
   for (const line of await gateTick(io)) io.log(line);
