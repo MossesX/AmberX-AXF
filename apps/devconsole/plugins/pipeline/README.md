@@ -306,6 +306,14 @@ node deploy/rules-brief.test.mjs                                 # the rules doo
 PLAYWRIGHT_PKG=<…/package.json> npx -y tsx apps/devconsole/plugins/pipeline/pipeline.test.ts shots /tmp/pipeline-shots
 ```
 
+## The original pipeline, kept for reference
+
+`reference/` holds the old console's first pipeline whole, as it stood at commit `b55cb0029` (Dec 4 2026): its 161
+files and the 290 it imports, each under its original path with `.ref` added, byte for byte, with the SHA-256 of
+every one in `reference/MANIFEST.sha256`. It is switched on by nothing and run by nothing; work on the splitter starts
+from a copy taken out of it. `node apps/devconsole/plugins/pipeline/reference/verify.mjs` checks it (CI check
+`pipeline-reference`); what is in it and what is not: `reference/README.md`.
+
 ## Not done here, and why
 
 - **The step editor does not say the file list is a hard fence.** It is `apps/devconsole/plugins/build-studio/screen.ts`

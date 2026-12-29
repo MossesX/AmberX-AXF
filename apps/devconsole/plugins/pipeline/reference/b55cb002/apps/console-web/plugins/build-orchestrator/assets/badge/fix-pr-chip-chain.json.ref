@@ -1,0 +1,47 @@
+{
+ "$axf": "asset@1",
+ "type": "badge",
+ "id": "fix-pr-chip-chain",
+ "name": "fix-pr-chip: The whole chain: one chip per fix attempt",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "The row shows every attempt, oldest first: Fix 1 #1051 · CI red, Fix 2 #1053 · Fix PR open. You see how many fix PRs were red without opening the row. Longer rows on the phone. The merge queue view always uses this one.",
+ "tags": [
+  "ui-choice",
+  "choice-set:fix-pr-chip",
+  "choice-option:chain"
+ ],
+ "data": {
+  "icon": "branch",
+  "label": "Fix PR",
+  "tone": "warning",
+  "shape": "pill",
+  "fixPr": {
+   "layout": "chain",
+   "shows": "every attempt as a chip: number, PR link, state",
+   "action": "build-orchestrator.fix-pr-layout:chain"
+  },
+  "states": {
+   "fix-pending": [
+    "Fix pending",
+    "warning"
+   ],
+   "fix-open": [
+    "Fix PR open",
+    "accent"
+   ],
+   "ci-red": [
+    "CI red",
+    "danger"
+   ],
+   "fix-landed": [
+    "Fix landed",
+    "success"
+   ],
+   "landing-on-fix": [
+    "Landing on the fix",
+    "accent"
+   ]
+  }
+ }
+}

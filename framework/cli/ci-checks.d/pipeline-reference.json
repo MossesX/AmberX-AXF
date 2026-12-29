@@ -1,0 +1,7 @@
+{
+  "id": "pipeline-reference",
+  "job": "console",
+  "what": "the reference copy of the original pipeline in the new console's pipeline plugin (the old build-orchestrator plugin at commit b55cb0029 and every file it imports, 451 files): every file is there under its original path plus .ref with the SHA-256 the manifest lists, the folder holds nothing else, and no code of the plugin names it, so it stays whole, unchanged and run by nothing",
+  "run": "node apps/devconsole/plugins/pipeline/reference/verify.mjs",
+  "paths": ["apps/devconsole/plugins/pipeline/reference/"]
+}

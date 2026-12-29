@@ -1,0 +1,47 @@
+{
+ "$axf": "asset@1",
+ "type": "badge",
+ "id": "fix-pr-chip-dot",
+ "name": "fix-pr-chip: Quiet: a coloured dot and the attempt count",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "The row shows a dot in the state's colour, Fix 2/2, the PR link and the state in muted words. No chip border: quietest in a long table. The card still lists every attempt.",
+ "tags": [
+  "ui-choice",
+  "choice-set:fix-pr-chip",
+  "choice-option:dot"
+ ],
+ "data": {
+  "icon": "branch",
+  "label": "Fix PR",
+  "tone": "warning",
+  "shape": "dot",
+  "fixPr": {
+   "layout": "dot",
+   "shows": "a dot in the state's colour, attempt n of total, PR link, state",
+   "action": "build-orchestrator.fix-pr-layout:dot"
+  },
+  "states": {
+   "fix-pending": [
+    "Fix pending",
+    "warning"
+   ],
+   "fix-open": [
+    "Fix PR open",
+    "accent"
+   ],
+   "ci-red": [
+    "CI red",
+    "danger"
+   ],
+   "fix-landed": [
+    "Fix landed",
+    "success"
+   ],
+   "landing-on-fix": [
+    "Landing on the fix",
+    "accent"
+   ]
+  }
+ }
+}
