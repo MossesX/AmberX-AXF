@@ -12,6 +12,8 @@
  *   try it on     the real desktop and every open window wear the skin at once (`trying()`, read by the host when it
  *                 compiles the look). Nothing is saved: Keep uses it, Put it back (or closing the Skin Manager's
  *                 window, or signing out) goes back to the skin in use
+ *                 Picking a skin any way (Use, the Skin list in Settings, by voice, back to the default, a side)
+ *                 ends the try-on (`settle()`), so what was picked is on the desktop at once
  *   a copy        of any skin (amberx-skin-copy@1): its own name and up to six changes, each one of a list or a colour
  *                 (main color, corners, spacing, table rows plain or shaded, icon style, wallpaper). A copy is a recipe,
  *                 not a file: `copyAssets` turns the recipes into skin, colour theme and style theme assets on top of the
@@ -389,6 +391,11 @@ export interface SkinLibrary {
   load(force?: boolean): Promise<void>;
   /** the skin tried on and its side, or null */
   trying(): { skin: string; mode: LookMode } | null;
+  /**
+   * A skin was picked (Use, the Skin list in Settings, by voice, back to the default, a side): the try-on ends, so
+   * the desktop wears what was picked at once instead of the skin that was being tried on.
+   */
+  settle(): void;
   /** the skin an account starts with until it picks one (a user's shell only; null in the owner's) */
   starter(): Promise<string | null>;
   /** the skins the Skin list in Appearance offers: every one not hidden, presets first then copies */
@@ -786,7 +793,8 @@ export function createSkinLibrary(o: {
         }
         const f = await inForce();
         // in use: the desktop goes back to the skin it came from, on the side it was worn
-        if (f.id === c.id) await use(ctx, c.from, f.mode);
+        // (a fallback, not a pick of the person's: another skin being tried on stays on)
+        if (f.id === c.id) { const held = trying; await use(ctx, c.from, f.mode); trying = held; }
         if (trying?.skin === c.id) trying = { ...trying, skin: c.from };
         if (owner && o.shared?.offer && shared.offered.some((x) => x.id === c.id)) await o.shared.offer(c, false);
         if (shared.starter === c.id && o.shared?.setStarter) await o.shared.setStarter(null);
@@ -856,6 +864,7 @@ export function createSkinLibrary(o: {
     get assets() { return overlay; },
     load,
     trying: () => (trying && skinShips(overlay, trying.skin) ? { ...trying } : null),
+    settle: () => { trying = null; },
     starter: async () => { if (owner) return null; await load(); return shared.starter && skinShips(overlay, shared.starter) ? shared.starter : null; },
     listed,
     hidden: () => new Set(mine.hidden),

@@ -73,6 +73,9 @@
    name is the same size, whichever control it has (a switch row's name and a field's name were two sizes) */
 [data-axf-settings-section] > .fx-card__head h3 { font-size: var(--fx-type-scale-lg); }
 [data-axf-settings-section] .fx-field__label { font-size: inherit; }
+/* words fit their button: a press with a long name (Put the wallpaper back as it was) is never wider than its row and
+   wraps its words inside itself, in every skin's type, instead of running out of its background. Layout only. */
+:is([data-axf-settings-place], [data-axf-settings-dialog]) .fx-btn { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
 /* a finger needs 44 px, whatever the skin's scale (the same floor the viewing note and the widgets use): every press,
    field, choice and switch row of the Settings place and of a settings dialog. Layout only. */
 @media (pointer: coarse) {
