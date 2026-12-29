@@ -144,10 +144,25 @@ without changing or starting anything:
 python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json                 # a copy: what build-studio.plan answers
 python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json --model off     # the words alone, no model pass
 python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json --answers dir   # keep the model's answer and use it again
+python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json --design --slots 6    # the new way: Fable's own build steps
+python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json --compare [--md]      # the old way and the new, side by side
 ```
 
 It prints the rounds, each step's files and, for every waiting step, Build Studio's own line on what it waits for.
 Report: `_claude/builds/reports/splitter-proved-on-real-plans.md`.
+
+`--compare` (Dec 29 2026) puts the two ways side by side for a copy of a plan: the plan's steps kept as they are
+(`split`) and Fable's own build steps (`design`, cut for `--slots` step slots, then the file pass and Build Studio's
+rounds as at a take). For each: the steps, how many start at once, the most slots used at the same time, every step's
+model and why, and for the design which build steps do the work of every planning step. It exits 1 when a planning
+step is covered by no build step, and a design that fell back is shown as no design, with the loud note. Report:
+`_claude/builds/reports/splitter-design-proved.md`.
+
+**The splitter is never again told to keep the plan's steps as they are** (`split_proven.py`, run by `test.py`): the
+design brief may not carry that instruction in any wording; a take asks the design first; the prompt that keeps steps
+goes out for a plan's own steps only behind the loud fallback (SPLITTER FELL BACK: note, split log, alert); and the
+places in `host/__init__.py` that call `split` are pinned (the file pass over Fable's own build steps, the loud
+fallback, the files of a build still in the queue), so a new one fails the test until it is looked at.
 
 ## It stays off until the switch, and there are never two
 

@@ -15,6 +15,8 @@ Fails when:
   own steps
 - the keep prompt goes out for a plan's own steps and the answer is not a LOUD fallback (the note and the alert that
   start with SPLITTER FELL BACK), or the fallback's steps are shown as a design
+- words carried into a build step from the plan ("From the plan's step 1 …", "Then …") make it wait for a build step:
+  a build step waits only on what Fable said, and on a step before it that changes the same file
 - the host (`split_next`) asks anything before `design`, or a new place in the host's code calls `split` on a plan
   (the places are pinned: the file pass over Fable's own build steps, the loud fallback, and the files of a build
   still waiting in the queue, which never become the steps a build runs)
@@ -103,6 +105,27 @@ def run(SP: Any, PV: Any, DS: Any, check: Callable[..., None], tmp: Path) -> Non
     made = [{**x, "status": "todo"} for x in d["steps"]]
     SP.split({**PLAN, "steps": made}, R, asker=asker(DESIGN, KEPT, asked), keep=True)
     ck(len(asked) == 1, "never keep: the file pass over Fable's own build steps asks nothing more when each has its files and model", [len(asked)])
+
+    # 2b. found by the first real build of a design (Dec 29 2026): a limit the plan states is carried into every build
+    # step that covers it under "From the plan's step 1 …", and those words made every such build step wait for BUILD
+    # step 1 (4 that could start at once ran 1, then 3). A build step waits on what Fable said, not on the plan's numbers
+    pages = {"id": "p-pages", "title": "Deals Desk: three pages", "steps": [
+        {"id": "pp", "title": "A page for each of three parts", "text": "One page each for the model, the screen and the exporter. Each page is at most 40 lines."},
+        {"id": "pq", "title": "Then the list of pages", "text": "Then list them. See step 1."}]}
+    rows = [{"title": f"The page for {f}", "text": f"Write the page for {f}.", "files": [f"{PL}howto-{i}.md"], "dependsOn": [], "why": "a new file of its own", "minutes": 10,
+             "model": "Opus", "modelWhy": "words from one file", "covers": ["p1"]} for i, f in enumerate(("model.ts", "screen.ts", "export.ts"), 1)]
+    rows.append({"title": "The list of the pages", "text": "Then list them. See step 1.", "files": [f"{PL}howto.md"], "dependsOn": [3], "why": "it lists the last page",
+                 "minutes": 5, "model": "Opus", "modelWhy": "a list", "covers": ["p2"]})
+    dp = SP.design(pages, R, 6, asker=asker(rows, KEPT, []))
+    passed = SP.split({**pages, "steps": [{**x, "status": "todo"} for x in dp["steps"]]}, R, asker=asker(rows, KEPT, []), keep=True)
+    ck(dp["by"] == "fable" and all("From the plan's step 1" in x["text"] and x["carried"] for x in dp["steps"][:3])
+       and [x["after"] for x in passed["steps"]] == [[], [], [], ["s3"]],
+       "a build step waits on what Fable said it waits on: words carried in from the plan (\"From the plan's step 1\", \"Then\", \"See step 1\") never make it wait for a build step",
+       [[x["after"] for x in passed["steps"]], dp.get("why")])
+    two = SP.split({**pages, "steps": [{**x, "status": "todo", **({"files": [f"{PL}howto-1.md"]} if i == 1 else {})} for i, x in enumerate(dp["steps"])]}, R, asker=asker(rows, KEPT, []), keep=True)
+    ck(two["steps"][1]["after"] == ["s1"], "and two build steps on the same file are still put in order", [x["after"] for x in two["steps"]])
+    keep_plan = SP.split({**pages, "steps": [{**x, "files": [f"{PL}howto-{i}.md"]} for i, x in enumerate(pages["steps"])]}, R, asker=lambda _p, _r: ("", "off"))
+    ck(keep_plan["steps"][1]["after"] == ["pp"], "while a plan's own step that says \"Then\" or names a step still waits for it (the way of before, unchanged)", keep_plan["steps"])
 
     # 3. the keep prompt for a plan's own steps goes out only behind a loud fallback
     asked = []

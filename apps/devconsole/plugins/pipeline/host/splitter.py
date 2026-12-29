@@ -634,7 +634,11 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
                     known[i] = list(dict.fromkeys([*known[i], *ans["files"][i]]))[:MAX_FILES]
                     src[i] = "text+model" if src[i] == "text" else "model"
     known = [notes.strip(k)[0] for k in known]   # a model that names a status or notes file: never a step's file
-    r_deps = rules_deps([{"text": f"{s.get('title') or ''}\n{s.get('text') or ''}", "files": known[i]} for i, s in enumerate(steps)])
+    # a build step of a design (it says which planning steps it covers) waits on what Fable said it waits on, kept below as
+    # its own `after`: its words are not read for "step 2" or "Then …". They are Fable's and the plan's, carried in word for
+    # word, and name the PLAN's steps ("From the plan's step 1 …" made every build step wait for build step 1: found by the
+    # first real build of a design, Dec 29 2026). Two steps on one file are still put in order.
+    r_deps = rules_deps([{"text": "" if s.get("covers") else f"{s.get('title') or ''}\n{s.get('text') or ''}", "files": known[i]} for i, s in enumerate(steps)])
     pos = {s["id"]: i for i, s in enumerate(steps)}
     out_steps = []
     for i, s in enumerate(steps):
