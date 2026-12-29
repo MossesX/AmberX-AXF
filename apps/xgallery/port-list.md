@@ -10,8 +10,8 @@ Build `p-745c87bb`, step `s-5ad04f99`, Dec 29 2026. Rules version: d28-b55a7c63 
 - Live container: `xgallery-app` (image `xgallery-app:local`, built Nov 5 2026 from that commit, up and healthy).
   Its data volume `xgallery_xgallery_data` (mounted at `/data`) was read with a read-only SQLite connection, for
   table names, row counts and column shapes only. No values were copied.
-- Framework version: `apps/xgallery` (contract `apps/xgallery/spec/XGALLERY.md`, xgallery@1), the console plugin
-  in this folder, and the Dec 6 report `_claude/builds/reports/x-gallery-bring-back-steps-21-22-server.md`.
+- Framework version: `apps/xgallery` (contract `apps/xgallery/spec/XGALLERY.md`, xgallery@1), the old console's
+  X Gallery plugin, and the Dec 6 report `_claude/builds/reports/x-gallery-bring-back-steps-21-22-server.md`.
 
 Nothing in the live app, its repo or its data was changed. Every row below was checked against the live code.
 
@@ -26,11 +26,11 @@ VPS, GitHub, terminal, shell, commander, tasks, setup wizard, new project, Andro
    posts, and no galleries. Brett described the port as "just a gallery for his own photos and videos", which
    matches the framework model. The rows marked **Brett decides** below are live features that only make sense
    with members. They are listed so nothing is lost, and are not built unless he says so (rule 26: no widening).
-2. **The console part sits in the old console.** The X Gallery console plugin (this folder,
-   `apps/console-web/plugins/xgallery`) was built for the old console. Rules 13 and 24 say no build changes the old
+2. **The console part sits in the old console.** The X Gallery console plugin
+   (`apps/console-web/plugins/xgallery`) was built for the old console. Rules 13 and 24 say no build changes the old
    console any more, so its panels (Media, Albums, Feed, Comments, Overview) can be read and copied, but must not be
    continued here. Managing X Gallery from the console means a new plugin in `apps/devconsole/plugins/xgallery`.
-   The step asked for this list at `apps/console-web/plugins/xgallery/port-list.md`. Rule 24's check fails on any
+   The step asked for this list inside that old-console plugin folder. Rule 24's check fails on any
    new file there, so the list is at `apps/xgallery/port-list.md`, next to the app it is about.
 
 ## Screens and features
@@ -56,7 +56,7 @@ VPS, GitHub, terminal, shell, commander, tasks, setup wizard, new project, Andro
 | Look and themes | Own theme engine: `themes` table (3 rows), light and dark, CSS variables `--c-*`, theme and layout editors | Framework skins: Ember, Studio, Cinema, each with light and dark colour themes, style, layout, density, sizing, banner, toolbar and nav assets. Brett's pick is waiting in UI Review (item `r-20261205-a6d320e0`) | Brett's skin pick, then set as default in `axf.manifest.json`. The live themes are not migrated (the skins replace them) |
 | App settings | Site settings row `site`: site title, tagline, brand name, active theme, default layout, allow comments, allow likes, allow downloads, hero album | Framework settings interface (lib-settings) with the level toolbar | Rule 27: the app's own settings listed in its manifest (site title, tagline, default layout, allow comments, likes and downloads, hero album, upload cap), so the framework makes the page |
 | Menus | Context menu on items, albums and galleries (copy links), app navigation | Nav and app menu assets exist (`default-xgallery-nav`, `default-xgallery-appmenu`) | Rules 6 and 9: Brett has not asked for a nav or app menu. Ask him, or remove them. Context menu with only what works on what was clicked (rule 10) |
-| Console management | None (the live app manages itself in `/me` and `/admin`) | Console plugin in the old console (this folder): Overview, Media, Albums, Feed, Comments panels, relay, health check. Owner actions from the console answer 401 (Dec 6 open item 6: no service token path) | A new-console plugin (`apps/devconsole/plugins/xgallery`), see "Two things" above. The service token path for owner actions |
+| Console management | None (the live app manages itself in `/me` and `/admin`) | Console plugin in the old console: Overview, Media, Albums, Feed, Comments panels, relay, health check. Owner actions from the console answer 401 (Dec 6 open item 6: no service token path) | A new-console plugin (`apps/devconsole/plugins/xgallery`), see "Two things" above. The service token path for owner actions |
 | Members and social | Users page, groups and policies, buddies, private messages, notifications, owner inbox (account requests, contact form), activity log, AI assistant | None | **Brett decides**, most likely not ported (one owner, anonymous visitors) |
 | Go live | Live at `xgallery.amberxai.com` | Never deployed. Dec 6 list: axf-data env for the gallery not written, owner password not set, install script not run | All of the Dec 6 go-live list, then the switch-over of the domain from the live container |
 
