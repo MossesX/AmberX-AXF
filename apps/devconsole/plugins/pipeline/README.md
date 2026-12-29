@@ -123,6 +123,17 @@ On Dec 27 2026 it was run on copies of three real plans, and what that found was
   is said loudly: "SPLITTER FELL BACK: …" on the build's note and in the split log, and an alert
   (`pipeline:splitter-fallback:<build>`, an error; a warning in the test lane). A build already running when this
   landed has no build steps and finishes on its plan's own steps.
+- **A build that could use more slots than it does is told about** (Dec 29 2026). After a split, a build of three or
+  more steps that never runs two side by side, while there is more than one step slot, says so with the reason: what
+  ties its steps together (the file every step changes, the step whose work a step needs with the splitter's why, the
+  file two steps share, a step that lists no file). It is in the build's note and at the top of the split log
+  ("COULD USE MORE SLOTS: …", `splitter.narrow`), and Brett gets one phone notice (alert
+  `pipeline:more-slots:<build>`, a warning marked for the phone; in the test lane only a line on the screen). The
+  same when step slots stay free for 10 minutes while a step that could start is waiting (`idle_slots`: every step
+  whose work it needs is finished and no unfinished step before it changes the same files, so it waits only for its
+  round): the pass keeps a quiet alert from the moment it is seen (`pipeline:idle-slots:<build>`), and once it has
+  lasted Brett is told once and the line is written into the build's split log with the time (`split_log_add`). The
+  alert closes when the step starts. Nothing is started early by this: the rounds stay as the split set them.
 - **"Prove it …" waits for every step before it**, with or without the model pass.
 
 A forecast is still a guess. On the desktop build it named 40 of the 172 files the steps really changed; the real
@@ -339,7 +350,8 @@ from a copy taken out of it. `node apps/devconsole/plugins/pipeline/reference/ve
   that touch the same files never run side by side."
 - **`framework/cli/ci-checks.mjs` does not list the two tests.** Outside this step's list too. CI reaches them through
   the installer's dry run (`deploy/dryrun/devconsole.sh`), which it already runs.
-- **The push to the phone is the Phone Connect plugin's** (`../phone-connect/`): it hears a loud `pipeline.alert` and
+- **The push to the phone is the Phone Connect plugin's** (`../phone-connect/`): it hears a loud `pipeline.alert`, one
+  marked for the phone (`phone: true`: advice such as a build that could use more slots, told once in its own words) and
   `pipeline.gave-up` and sends them to the phone. The axHub tool above is a second road, used only when one is set.
 - **A build Brett denies is not rebuilt by itself.** It holds the line with his note; he re-plans it or gives up.
 - **The old markers on the VPS** (329 `refs/pv1-jam/*` and `refs/pv1/*` in the checkout) are left: they can no longer

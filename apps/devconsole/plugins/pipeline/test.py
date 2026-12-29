@@ -583,6 +583,12 @@ SM = importlib.util.module_from_spec(_sm)
 _sm.loader.exec_module(SM)
 SM.run(PV.splitter, PV, check, TMP)
 
+# a build that could use more slots than it does: said after the split, and when free slots stay empty (Dec 29 2026)
+_sl = importlib.util.spec_from_file_location("pipeline_split_slots", HERE / "split_slots.py")
+SL = importlib.util.module_from_spec(_sl)
+_sl.loader.exec_module(SL)
+SL.run(PV.splitter, PV, DRV, D, check)
+
 # two steps that change the same file anyway are caught and nothing is lost (Dec 27 2026): clash.py, kept word for word
 # the same in both copies of the pipeline
 _cl = importlib.util.spec_from_file_location("pipeline_clash", HERE / "clash.py")
@@ -701,6 +707,70 @@ check(len(loud) == 1 and loud[0]["severity"] == "error" and "SPLITTER FELL BACK"
 (HD / f"go-pv1-{pfz}-{fz1}"[:51]).write_text("")
 os.environ.update(STUB_HOLD="", STUB_CMD="")
 run("pipeline.give-up", {"id": pfz, "confirm": True, "why": "test over"})
+
+# a build that could use more slots than it does, with the real Build Studio and real passes: three steps that all
+# change one file never run two side by side, so the build says so with the reason and Brett is told once
+os.environ.update(STUB_TOUCH="a.py", STUB_HOLD="1", STUB_CMD="")
+slots_total = (bs("pipeline.slots").get("slots") or {}).get("total") or 0
+pns, (ns1, ns2, ns3) = new_plan("Serial plan", [{"title": "Add the list", "text": "edit a.py"}, {"title": "Sort the list", "text": "edit a.py"}, {"title": "Count the list", "text": "edit a.py"}])
+bs("queue", {"id": pns})
+a_pass()
+p = plan_of(pns)
+lines = ((p.get("build") or {}).get("split") or {}).get("lines") or []
+key = f"pipeline:more-slots:{pns}"
+told = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
+check(slots_total >= 2 and p["status"] == "building" and any(ln.startswith(f"COULD USE MORE SLOTS: 3 steps and never two side by side, with {slots_total} step slots") for ln in lines)
+      and "what ties the steps together: every step changes a.py" in lines and [ln for ln in lines if ln.startswith("round ")] == ["round 1: step 1", "round 2: step 2", "round 3: step 3"],
+      "three steps that never run two side by side: the build's split log says it could use more slots, and what ties the steps together", [slots_total, p["status"], lines])
+check(len(told) == 1 and told[0]["severity"] == "warning" and told[0].get("phone") is True and "every step changes a.py" in told[0]["body"] and told[0]["title"] == "Could use more slots: Serial plan",
+      "and Brett is told once: one warning, marked for the phone, with the reason", told)
+first_at = told[0]["firstAt"] if told else 0
+a_pass()
+told = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
+check(len(told) == 1 and told[0]["firstAt"] == first_at, "a later pass does not tell it again", told)
+(HD / f"go-pv1-{pns}-{ns1}"[:51]).write_text("")
+run("pipeline.give-up", {"id": pns, "confirm": True, "why": "test over"})
+a_pass()
+
+# free slots stay empty while a step that could start waits: step 3 shares its file with step 1 only; step 1 is done,
+# step 2 of the same round still runs. Quiet when first seen; after ten minutes Brett is told once and the split log says it
+pis, (is1, is2, is3) = new_plan("Idle plan", [{"title": "Add the table", "text": "edit a.py"}, {"title": "Add the chart", "text": "edit b.py"}, {"title": "Sort the table", "text": "edit a.py"}])
+ni = {k: f"pv1-{pis}-{k}"[:48] for k in (is1, is2, is3)}
+os.environ.update(STUB_TOUCH="", STUB_HOLD="1", I2=is2, STUB_CMD='case "$name" in *"$I2"*) echo "by $name" >> b.py;; *) echo "by $name" >> a.py;; esac')
+bs("queue", {"id": pis})
+passes_until(lambda: ni[is1] in launches() and ni[is2] in launches(), 6)
+check(not PV.idle_slots(pis) and not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == f"pipeline:idle-slots:{pis}"],
+      "idle slots: while the step it shares a file with still runs, nothing is claimed", PV.idle_slots(pis))
+(HD / f"go-{ni[is1]}").write_text("")
+ended(ni[is1])
+passes_until(lambda: plan_of(pis)["steps"][0]["status"] == "done", 6)
+p = plan_of(pis)
+key = f"pipeline:idle-slots:{pis}"
+quiet = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
+idle_now = PV.idle_slots(pis)
+check([x["status"] for x in p["steps"]] == ["done", "running", "todo"] and idle_now and [x["n"] for x in idle_now["steps"]] == [3] and "step 3 ('Sort the table') could start" in idle_now["why"]
+      and len(quiet) == 1 and quiet[0]["severity"] == "info" and not quiet[0].get("phone"),
+      "idle slots: step 1 is done, step 2 still runs, slots are free and step 3 waits for its round: the pass sees it and keeps one quiet alert", [[x["status"] for x in p["steps"]], idle_now, quiet])
+t = D.Teller(ST.Door(), ST.Refused)
+D.tell_slots(t, {"idle": [idle_now]}, t.open(), time.time() + 11 * 60, log=lambda bid, ls: PV.split_log_add(bid, ls, "test"))
+D.tell_slots(t, {"idle": [idle_now]}, t.open(), time.time() + 14 * 60, log=lambda bid, ls: PV.split_log_add(bid, ls, "test"))
+p = plan_of(pis)
+lines = ((p.get("build") or {}).get("split") or {}).get("lines") or []
+loud = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
+check(len(loud) == 1 and loud[0]["severity"] == "warning" and loud[0].get("phone") is True and "Free for 1" in loud[0]["body"] and loud[0]["firstAt"] == quiet[0]["firstAt"],
+      "idle slots: after ten minutes the same alert is told once: a warning, marked for the phone", loud)
+check(len([ln for ln in lines if "step slots stayed empty for 1" in ln and "step 3 ('Sort the table') could start" in ln]) == 1 and any(ln.startswith("round 1: step 1, 2 side by side") for ln in lines)
+      and any(ln.startswith("step 1 model: ") for ln in lines) and p["status"] == "building" and [x["status"] for x in p["steps"]] == ["done", "running", "todo"],
+      "idle slots: the build's split log has the line, once, after the lines of the split; nothing else of the build moved", lines)
+(HD / f"go-{ni[is2]}").write_text("")
+ended(ni[is2])
+passes_until(lambda: plan_of(pis)["steps"][2]["status"] == "running", 6)
+check(plan_of(pis)["steps"][2]["status"] == "running" and not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key],
+      "idle slots: once the round is over the step starts and the alert closes", [x["status"] for x in plan_of(pis)["steps"]])
+(HD / f"go-{ni[is3]}").write_text("")
+run("pipeline.give-up", {"id": pis, "confirm": True, "why": "test over"})
+a_pass()
+os.environ.update(STUB_TOUCH="", STUB_HOLD="", STUB_CMD="")
 
 # two steps side by side change a file neither named, with the real Build Studio and real passes: the first is kept,
 # the other runs again on top of it, the build's history says so, and the next split of a like step knows the file

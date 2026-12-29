@@ -234,7 +234,7 @@ const alerts: PluginRun = async (args, ctx) => {
 const alert: PluginRun = async (args, ctx) => {
   const key = str(args.key, 200);
   const title = str(args.title, 200);
-  if (!key || !title) throw fail('invalid', 'an alert has a key and a title: { key, title, body?, severity?, meta? }');
+  if (!key || !title) throw fail('invalid', 'an alert has a key and a title: { key, title, body?, severity?, meta?, phone? }');
   const severity = (SEVERITIES as readonly string[]).includes(String(args.severity)) ? String(args.severity) : 'info';
   const table = ctx.table('alerts');
   const id = alertRow(key);
@@ -242,12 +242,15 @@ const alert: PluginRun = async (args, ctx) => {
   const old: Rec | null = isObj(was) && !was.resolved ? was : null;
   const at = Date.now();
   const meta = { ...(old?.meta && isObj(old.meta) ? old.meta : {}), ...(isObj(args.meta) ? Object.fromEntries(Object.entries(args.meta).map(([k, v]) => [str(k, 40), str(v, 300)])) : {}) };
-  const row = { key, severity, title, body: text(args.body), firstAt: old ? Number(old.firstAt) || at : at, at, ...(Object.keys(meta).length ? { meta } : {}) };
+  // `phone`: advice that goes to the phone once though it is not loud (a build that could use more slots); kept on the row, so it is told once
+  const phone = args.phone === true;
+  const hadPhone = old?.phone === true;
+  const row = { key, severity, title, body: text(args.body), firstAt: old ? Number(old.firstAt) || at : at, at, ...(Object.keys(meta).length ? { meta } : {}), ...(phone || hadPhone ? { phone: true } : {}) };
   await table.put(id, row);
-  // told once when it is new, and once more when it turns loud
+  // told once when it is new, once more when it turns loud, and once when it is to go to the phone
   const loud = SEVERITIES.indexOf(severity as typeof SEVERITIES[number]) >= SEVERITIES.indexOf('error');
   const wasLoud = old ? SEVERITIES.indexOf(String(old.severity) as typeof SEVERITIES[number]) >= SEVERITIES.indexOf('error') : false;
-  if (!old || (loud && !wasLoud)) ctx.emit('alert', { key, severity, title });
+  if (!old || (loud && !wasLoud) || (phone && !hadPhone)) ctx.emit('alert', { key, severity, title, ...(phone && !hadPhone ? { phone: true, body: str(args.body, 600) } : {}) });
   return { kept: true, key, severity, new: !old, said: `${title}.` };
 };
 

@@ -41,6 +41,12 @@ with AXF_PIPELINE_ALERT_ARGS), once each, as a second road. The first road is th
 plugin hears a loud alert and sends it to the phone (deploy/devconsole-phone.mjs carries it). With no tool set
 that is the only road; a tool that is set and fails is told once, as an alert.
 
+**A build that could use more slots than it does** (Dec 29 2026) is told as a warning with one phone notice and no
+second road (it is advice, nothing is stuck): after a split, a build of three or more steps that never runs two side
+by side (`more-slots`, with what ties its steps together), and step slots that stayed free for IDLE_SLOTS_S while a
+step that could start waited for its round (`idle-slots`: quiet when first seen, told once it has lasted, written
+into the build's split log, closed when it is over).
+
 Env (names only; each from the environment, else AXF_PIPELINE_ENV, default /etc/devconsole/pipeline.env, never
 printed): AXF_PIPELINE_DOOR, AXF_DEVCONSOLE_CONTAINER, AXF_DEVCONSOLE_DOMAIN (host/door.py), AXF_PIPELINE_V1_DIR
 (worktrees and briefs, default /root/axf-builds/pv1), AXF_PIPELINE_REPO (the checkout worktrees are made from, default
@@ -72,6 +78,7 @@ OLD_ENV = "/opt/axf/.axf-console/env"
 OLD_URL = "https://console.amberxai.com"
 
 STUCK_ALERT_S = 15 * 60
+IDLE_SLOTS_S = 10 * 60   # step slots free this long while a step that could start waits: Brett is told once
 SEVERITIES = ["info", "success", "warning", "error", "critical"]
 
 
@@ -188,9 +195,11 @@ class Teller:
             return {}
         return {str(a.get("key")): a for a in got.get("alerts") or [] if isinstance(a, dict) and not a.get("resolved")}
 
-    def alert(self, severity: str, key: str, title: str, body: str, meta: dict | None = None) -> None:
+    def alert(self, severity: str, key: str, title: str, body: str, meta: dict | None = None, phone: bool = False) -> None:
+        """Keep one alert. `phone`: it goes to the phone once even though it is not loud (advice, not a stuck build)."""
         try:
-            self.door.run(f"{PLUGIN}.alert", {"severity": severity, "key": key[:200], "title": title[:200], "body": body[:1500], **({"meta": meta} if meta else {})})
+            self.door.run(f"{PLUGIN}.alert", {"severity": severity, "key": key[:200], "title": title[:200], "body": body[:1500], **({"meta": meta} if meta else {}),
+                                              **({"phone": True} if phone else {})})
         except self.Refused as e:
             print(f"drive: alert not kept ({e})", file=sys.stderr)
 
@@ -305,13 +314,47 @@ def tell_signin(t: Teller, out: dict, open_: dict, back=None) -> None:
     t.resolve(gone)
 
 
-def tell(t: Teller, out: dict, now: float | None = None, back=None, stuck_s: int = STUCK_ALERT_S) -> None:
+MORE_SLOTS_DOING = ("What the pipeline is doing: the build goes on as it was split, one step at a time. To have it use more slots, "
+                    "recall it, cut its steps so they change different files, and send it again.")
+
+
+def tell_slots(t: Teller, out: dict, open_: dict, now: float, idle_s: int = IDLE_SLOTS_S, log=None) -> None:
+    """Step slots free while a step that could start waits for its round (the pass's `idle`): one alert per build,
+    quiet when first seen (info, it only keeps when it began), and once it has lasted `idle_s` Brett is told once: a
+    warning with one phone notice, and a line in the build's split log (`log(build id, [lines])`). It closes when the
+    slots are used or the step started; if it comes back it is timed anew."""
+    now_keys = set()
+    for x in out.get("idle") or []:
+        key = f"{SOURCE}:idle-slots:{x.get('id')}"[:200]
+        now_keys.add(key)
+        a = open_.get(key) or {}
+        title = f"Step slots stay empty: {x.get('title')}"
+        body = f"{x.get('why') or ''}\nWhat the pipeline is doing: nothing more; the step starts when its round comes. The rounds were set at the split."
+        first = float(a.get("firstAt") or now * 1000) / 1000
+        mins = int((now - first) // 60)
+        if not a:
+            t.alert("info", key, title, body)
+        elif not a.get("phone") and now - first >= idle_s:
+            t.alert("warning", key, title, f"{body}\nFree for {mins} min.", phone=True)
+            if log is not None:
+                at = time.strftime("%Y-%m-%d %H:%M", time.gmtime(now))
+                try:
+                    log(x.get("id"), [f"{at} UTC: step slots stayed empty for {mins} min while a step that could start waited. {x.get('why') or ''}"])
+                except Exception as e:  # noqa: BLE001 — the alert told it; the log line is tried no second time
+                    print(f"drive: the split log of {x.get('id')} was not written ({e})", file=sys.stderr)
+        elif not a.get("phone") and (a.get("body") or "") != body:
+            t.alert(a.get("severity") or "info", key, title, body)
+    t.resolve([k for k in open_ if k.startswith(f"{SOURCE}:idle-slots:") and k not in now_keys])
+
+
+def tell(t: Teller, out: dict, now: float | None = None, back=None, stuck_s: int = STUCK_ALERT_S, idle_s: int = IDLE_SLOTS_S, log=None) -> None:
     """One alert per build and stuck reason, for builds that hold the line and builds the jam fix is working on: quiet
     at first (info), loud once the reason is `stuck_s` old (error, once, and the other way out). The text follows what
     the pipeline is doing. Alerts of builds that moved on resolve; one alert per build that landed or was given up on."""
     now = time.time() if now is None else now
     open_ = t.open()
     tell_signin(t, out, open_, back)
+    tell_slots(t, out, open_, now, idle_s, log)
     now_keys = set()
     for x in [*(out.get("stuck") or []), *(out.get("fixing") or [])]:
         key = f"{SOURCE}:stuck:{x.get('id') or 'queue'}:{x.get('reason') or 'stuck'}"[:200]
@@ -341,6 +384,8 @@ def tell(t: Teller, out: dict, now: float | None = None, back=None, stuck_s: int
             body = f"{e['note']}\nWhat the pipeline is doing: the build goes on with the plan's own steps. Recall it and send it again to have its steps designed."
             how = t.other_way(title, body)
             t.alert("error", f"{SOURCE}:splitter-fallback:{e['id']}", title, body, {"otherWay": how} if how else None)
+        elif e["kind"] == "more-slots":   # three or more steps and never two side by side: advice, told once (a warning, one phone notice)
+            t.alert("warning", f"{SOURCE}:more-slots:{e['id']}", f"Could use more slots: {e['title']}", f"{e['note']}\n{MORE_SLOTS_DOING}", phone=True)
         else:
             title = f"Pipeline gave up: {e['title']}"
             body = f"{e['note']}\nWhat the pipeline is doing: the build is reported failed, the line is free and the next queued build starts."
@@ -359,6 +404,8 @@ def tell_test(t: Teller, out: dict) -> None:
         elif e["kind"] == "splitter-fallback":
             t.alert("warning", f"{SOURCE}:test:splitter-fallback:{e['id']}", f"Test lane: the splitter fell back on {e['title']}",
                     f"{e['note']}\nThe test build goes on with the plan's own steps.")
+        elif e["kind"] == "more-slots":   # a drill: said on the Pipeline's screen, never sent to the phone
+            t.alert("info", f"{SOURCE}:test:more-slots:{e['id']}", f"Test lane: {e['title']} could use more slots", e["note"])
 
 
 # ── a pass ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -457,7 +504,8 @@ def one_pass(dry_run: bool = False) -> int:
     out = driver.drive(pv)
     out.update(state=state_of(out), epoch=s.epoch, rules=said)
     post(door, studio.Refused, out)
-    tell(teller, out, back=pv.jam.works_again, stuck_s=max(1, int(cfg.get("stuckAlertMinutes", STUCK_ALERT_S // 60))) * 60)
+    tell(teller, out, back=pv.jam.works_again, stuck_s=max(1, int(cfg.get("stuckAlertMinutes", STUCK_ALERT_S // 60))) * 60,
+         log=lambda bid, lines: pv.split_log_add(bid, lines, "pipeline driver"))
     print(json.dumps(out, default=str))
     note = out.get("note") or ""
     if cfg.get("testLane", True) is not False:

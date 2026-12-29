@@ -280,7 +280,8 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
 def drive(pv: Any, now: float | None = None, lane: str = "live") -> dict[str, Any]:
     """One pass over one lane. Returns {at, lane, did: [lines], stuck: [{id, title, why, reason, doing, since?}], fixing:
     [the same, for builds the jam fix is working on], signin: [{id, title, account, state, why, doing}: accounts that
-    need a sign-in], events: [{kind: landed | failed | splitter-fallback, id, title, note}], paused, note}."""
+    need a sign-in], events: [{kind: landed | failed | splitter-fallback | more-slots, id, title, note}], idle: [{id,
+    title, free, total, steps, round, running, why}: step slots free while a step that could start waits], paused, note}."""
     use = getattr(pv, "use_lane", None)
     if use is None:
         if lane != "live":
@@ -337,11 +338,14 @@ def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
                 did.append(f"{r.get('title') or r['took']}: taken from the queue, {r.get('note')}")
             if r.get("took") and isinstance(r.get("loud"), dict):   # the splitter fell back to the plan's own steps: never silent
                 events.append({"kind": "splitter-fallback", "id": r["took"], "title": r.get("title") or r["took"], "note": str(r["loud"].get("note") or "")[:600]})
-            elif r.get("refused"):
+            if r.get("took") and r.get("ok") and isinstance(r.get("narrow"), dict):   # three or more steps, never two side by side: told once
+                events.append({"kind": "more-slots", "id": r["took"], "title": r.get("title") or r["took"], "note": str(r["narrow"].get("note") or "")[:900]})
+            if r.get("refused") and not isinstance(r.get("loud"), dict):
                 stuck[r.get("took") or "queue"] = {"id": r.get("took") or "", "title": r.get("title") or "the queue", "why": f"split: {r['refused']}",
                                                    "reason": "split", "doing": "it tries again every pass; " + WAITS}
         if not moved:
             break
+    idle = [] if paused else _idle(pv, s, {*stuck, *(x["id"] for x in signin.values())})
     c = s.control()
     note = ("paused" + (f": {c['why']}" if c.get("why") else "")) if c.get("paused") else (
         f"{len(stuck)} stuck, holding the line" if stuck else f"waiting for an account ({', '.join(f'{a} is out on its usage limit' if a in limited else f'{a} needs a sign-in' for a in waiting)})" if waiting else (f"{len(fixing)} fixing itself" if fixing else (f"{c.get('active', 0)} of {c.get('cap')} running" if c.get("active") else "idle")))
@@ -352,12 +356,33 @@ def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
     sl = c.get("stepSlots") if isinstance(c.get("stepSlots"), dict) else None
     if sl and not sl.get("free"):   # step slots: step runs at once across every build; full = steps wait their turn
         note += f"; step slots full ({sl.get('used')} of {sl.get('total')}): steps wait their turn"
+    if idle:
+        note += f"; step slots free while {sum(len(x['steps']) for x in idle)} step{'' if sum(len(x['steps']) for x in idle) == 1 else 's'} that could start wait{'s' if sum(len(x['steps']) for x in idle) == 1 else ''} for a round"
     if thr.get("on"):
         note += f"; throttled: {thr.get('runs', 0)} run{'' if thr.get('runs') == 1 else 's'} slowed evenly (load {thr.get('perCpu')} per CPU), nothing killed"
     return {"at": datetime.fromtimestamp(now, timezone.utc).isoformat().replace("+00:00", "Z"), "lane": lane, "did": did,
-            "stuck": list(stuck.values()), "fixing": list(fixing.values()), "signin": list(signin.values()), "parked": list(parked.values()), "events": events, "paused": bool(c.get("paused")), "note": note,
+            "stuck": list(stuck.values()), "fixing": list(fixing.values()), "signin": list(signin.values()), "parked": list(parked.values()), "events": events, "idle": idle, "paused": bool(c.get("paused")), "note": note,
             **({"throttle": thr} if thr else {}),
             **({"stepSlots": {k: sl.get(k) for k in ("total", "used", "free")}} if sl else {})}
+
+
+def _idle(pv: Any, s: Any, skip: set[str]) -> list[dict[str, Any]]:
+    """The building builds with step slots free while a step that could start waits for its round (pv.idle_slots), as
+    the pass leaves them. Not for a build that is stuck or waits for an account (it has its own alert). A pipeline
+    without the piece, or a read that failed, lists nothing."""
+    fn = getattr(pv, "idle_slots", None)
+    if fn is None:
+        return []
+    out = []
+    try:
+        for b in s.running():
+            if b.get("status") == "building" and b["id"] not in skip and not b.get("stop"):
+                r = fn(b["id"])
+                if r:
+                    out.append(r)
+    except Exception:  # noqa: BLE001 — asked again on the next pass
+        return out
+    return out
 
 
 def _kills(pv: Any, did: list[str]) -> list[dict[str, Any]]:

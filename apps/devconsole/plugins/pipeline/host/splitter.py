@@ -35,6 +35,10 @@ What pipeline-v1 adds:
   that step is done, whatever their files (Build Studio's groups put it after the group holding that step).
 - **A split log** (`explain`): each step's files and where they came from, and why a step is in its round: it starts
   at once, it waits for a step's work, it shares a file with a step before it, or it lists no file and runs alone.
+- **A build that could use more slots than it does** (`narrow`, Dec 29 2026): three or more steps, more than one
+  step slot, and never two steps side by side. The split says so with what ties the steps together (the file they all
+  change, the step whose work each needs, a step that lists no file), in the build's note and the split log, and the
+  host tells Brett once (drive.py, `more-slots`).
 
 A folder in a plan's list is a scope (Dec 27 2026): where the splitter looks and where the step may work, never a
 file two steps fight over (`plan_list`). Files a person listed one by one are kept as they are (`from: "plan"`); a step
@@ -1051,3 +1055,53 @@ def explain(groups: list[list[str]], steps: list[dict[str, Any]], result: dict[s
         if sid in num:
             lines.append(f"step {num[sid]}: dropped from the model's list (a folder or not a repo path): {', '.join(dr)}")
     return lines
+
+
+NARROW = "COULD USE MORE SLOTS"   # how the line starts: a build of three or more steps that never runs two side by side
+NARROW_MIN = 3                     # a build with fewer steps is not told about
+
+
+def _meet(a: str, b: str) -> bool:
+    """Two listed paths meet as Build Studio's groups read them: the same file, or a folder (ending in '/') and a file in it."""
+    return a == b or (a.endswith("/") and b.startswith(a)) or (b.endswith("/") and a.startswith(b))
+
+
+def shared(a: list[str] | None, b: list[str] | None) -> list[str]:
+    """The paths of `a` that meet one of `b` (status and notes files never count: each step writes its own notes file)."""
+    return sorted({x for x in a or [] if not notes.is_notes(x) and any(_meet(x, y) for y in b or [] if not notes.is_notes(y))})
+
+
+def narrow(groups: list[list[str]], steps: list[dict[str, Any]], slots: int, result: dict[str, Any] | None = None) -> dict[str, Any] | None:
+    """A build that could use more slots than it does: `NARROW_MIN` or more steps, more than one step slot, and no
+    round with two steps in it. → None, or {steps, slots, ties, note, lines}: `ties` = what ties the steps together in
+    plain words (one file every step changes; else, per step, the step whose work it needs with the splitter's why, the
+    file it shares with a step before it, or that it lists no file and so runs alone), `note` = one line for the
+    build's note and the alert, `lines` = the split log's lines. Steps are numbered in the order they run in."""
+    n = len(steps)
+    if n < NARROW_MIN or int(slots or 1) < 2 or not groups or any(len(g) > 1 for g in groups):
+        return None
+    num = {s["id"]: i for i, s in enumerate(steps, 1)}
+    info = {x["id"]: x for x in (result or {}).get("steps") or []}
+    lists = [[f for f in s.get("files") or [] if not notes.is_notes(f)] for s in steps]
+    every = sorted(f for f in set(lists[0]) if all(any(_meet(f, y) for y in other) for other in lists[1:])) if all(lists) else []
+    ties: list[str] = []
+    if every:
+        ties.append(f"every step {'works in' if every[0].endswith('/') else 'changes'} {', '.join(_short(f) for f in every[:2])}" + (f" and {len(every) - 2} more" if len(every) > 2 else ""))
+    for i, s in enumerate(steps):
+        after = [a for a in s.get("after") or [] if a in num and a != s["id"]]
+        why = str(s.get("why") or info.get(s["id"], {}).get("why") or "").strip()
+        if after:
+            ties.append(f"step {i + 1} needs the work of step {', '.join(str(num[a]) for a in after)}" + (f" ({why[:140]})" if why else ""))
+        elif not lists[i]:
+            ties.append(f"step {i + 1} lists no file, so it runs alone")
+        elif not every and i:
+            near = next((j for j in range(i - 1, -1, -1) if shared(lists[i], lists[j])), None)
+            if near is not None:
+                both = shared(lists[i], lists[near])
+                ties.append(f"step {i + 1} and step {near + 1} both change {_short(both[0])}" + (f" and {len(both) - 1} more" if len(both) > 1 else ""))
+            elif not lists[i - 1]:
+                ties.append(f"step {i + 1} comes after step {i}, which lists no file and runs alone")
+    said = "; ".join(ties[:6]) + (f"; and {len(ties) - 6} more" if len(ties) > 6 else "") if ties else "the split gave no reason"
+    head = f"{NARROW}: {n} steps and never two side by side, with {slots} step slots. It runs one step at a time"
+    return {"steps": n, "slots": int(slots), "ties": ties, "note": f"{head}. What ties the steps together: {said}",
+            "lines": [head, *[f"what ties the steps together: {x}" for x in (ties or [said])]]}

@@ -358,6 +358,21 @@ async function main() {
   for (let i = 0; i < 60; i++) await run('pipeline.alert', { key: `pipeline:landed:p-${i}`, severity: 'success', title: `Landed on main: ${i}`, body: '' });
   const cleared = await shell.voice('clear the pipeline alerts') as any;
   check('by voice: "clear the pipeline alerts" clears them, and only the newest 50 closed ones are kept', cleared.ok && cleared.cleared === 61 && (await run('pipeline.alerts', { open: true })).alerts.length === 0 && (await run('pipeline.alerts')).alerts.length === 50, [cleared, (await run('pipeline.alerts')).alerts.length]);
+  // advice marked for the phone (a build that could use more slots): told once with its own words, though it is not loud
+  const SLOTS = 'pipeline:more-slots:p-9';
+  const before = tolds.length;
+  await run('pipeline.alert', { key: SLOTS, severity: 'warning', title: 'Could use more slots: Port the grid', body: 'COULD USE MORE SLOTS: 3 steps and never two side by side, with 6 step slots.', phone: true });
+  await run('pipeline.alert', { key: SLOTS, severity: 'warning', title: 'Could use more slots: Port the grid', body: 'COULD USE MORE SLOTS: 3 steps and never two side by side, with 6 step slots.', phone: true });
+  const IDLE = 'pipeline:idle-slots:p-9';
+  await run('pipeline.alert', { key: IDLE, severity: 'info', title: 'Step slots stay empty: Port the grid', body: 'step 3 could start' });
+  await run('pipeline.alert', { key: IDLE, severity: 'warning', title: 'Step slots stay empty: Port the grid', body: 'step 3 could start\nFree for 10 min.', phone: true });
+  await run('pipeline.alert', { key: IDLE, severity: 'warning', title: 'Step slots stay empty: Port the grid', body: 'step 3 could start\nFree for 12 min.' });
+  const marked = tolds.slice(before);
+  const rows = (await run('pipeline.alerts', { open: true })).alerts.filter((a: any) => a.key === SLOTS || a.key === IDLE);
+  check('an alert marked for the phone is told once with its words, new or when the mark is added, and the row keeps the mark',
+    marked.length === 3 && marked[0].phone === true && /never two side by side/.test(marked[0].body) && marked[0].severity === 'warning' && marked[1].phone === undefined && marked[1].key === IDLE
+    && marked[2].phone === true && /Free for 10 min/.test(marked[2].body) && rows.length === 2 && rows.every((a: any) => a.phone === true), [marked, rows]);
+  await run('pipeline.alerts.clear');
 
   /* ---------------------------------------------------------------- give up goes through Build Studio's report, with the epoch */
 
