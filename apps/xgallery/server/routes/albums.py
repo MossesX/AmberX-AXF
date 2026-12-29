@@ -1,7 +1,8 @@
 """Albums API for X Gallery (xgallery@1).
 
 Routes
-  GET    /api/albums                          public albums; the owner sees every album, private ones flagged
+  GET    /api/albums?sort=newest|manual       public albums; the owner sees every album, private ones flagged;
+                                              manual = the owner's order (PUT /api/albums/order, in library.py)
   POST   /api/albums                          owner; { title, description?, private? } -> 201
   GET    /api/albums/{id}                     one album (grant)
   PATCH  /api/albums/{id}                     owner; { title?, description?, cover? | coverMediaId? }
@@ -175,6 +176,7 @@ def _media_view(row: dict, owner: Any, share: str = "") -> dict:
     if owner:
         out["size"] = row.get("size")
         out["filename"] = row.get("filename")
+        out["favorite"] = bool(row.get("favorite_at"))
     return out
 
 
@@ -209,7 +211,19 @@ def _album_view(album: dict, items: list[dict], owner: Any, share: str = "") -> 
     if owner:
         out["private"] = bool(album.get("private"))
         out["hasPassword"] = bool(album.get("password_hash") or album.get("passwordHash"))
+        out["favorite"] = bool(album.get("favorite_at"))
+        out["sortOrder"] = album.get("sort_order") if isinstance(album.get("sort_order"), int) else None
     return out
+
+
+def _manual_order(albums: list[dict]) -> list[dict]:
+    """The owner's order (PUT /api/albums/order): albums made since the last reorder first, newest first, then the
+    ordered ones by their place."""
+    placed = [a for a in albums if isinstance(a.get("sort_order"), int)]
+    fresh = [a for a in albums if not isinstance(a.get("sort_order"), int)]
+    fresh.sort(key=lambda a: (str(a.get("created_at") or ""), str(a.get("id"))), reverse=True)
+    placed.sort(key=lambda a: (a["sort_order"], str(a.get("id"))))
+    return fresh + placed
 
 
 def _body_ids(body: Any) -> list[str]:
@@ -283,18 +297,36 @@ def list_albums(request: Request, owner: Any = Depends(current_owner)):
         albums = [a for a in albums if not a.get("private")]
     elif visibility != "all":
         albums = [a for a in albums if bool(a.get("private")) == (visibility == "private")]
-    # Newest first; the cursor is the (createdAt, id) of the last album sent.
-    albums.sort(key=lambda a: (str(a.get("created_at") or ""), str(a.get("id"))), reverse=True)
+    sort = q.get("sort") or "newest"
+    if sort not in ("newest", "manual"):
+        raise _error(400, "invalid", "sort is newest or manual", field="sort")
     after = _decode_cursor(q.get("cursor") or q.get("after") or "")
-    if after:
-        albums = [a for a in albums if (str(a.get("created_at") or ""), str(a.get("id"))) < tuple(map(str, after))]
     limit = _limit(q.get("limit"))
-    page = albums[:limit]
+    if sort == "manual":
+        # The owner's order; the cursor is ["manual", <albums already sent>].
+        albums = _manual_order(albums)
+        start = 0
+        if after:
+            if len(after) != 2 or after[0] != "manual" or not isinstance(after[1], int) or after[1] < 0:
+                raise _error(400, "bad_cursor", "Unknown cursor")
+            start = after[1]
+        rest = albums[start:]
+        page = rest[:limit]
+        more = len(rest) > limit
+        nxt_key: Optional[tuple] = ("manual", start + limit) if more else None
+    else:
+        # Newest first; the cursor is the (createdAt, id) of the last album sent.
+        albums.sort(key=lambda a: (str(a.get("created_at") or ""), str(a.get("id"))), reverse=True)
+        if after:
+            albums = [a for a in albums if (str(a.get("created_at") or ""), str(a.get("id"))) < tuple(map(str, after))]
+        page = albums[:limit]
+        more = len(albums) > limit
+        nxt_key = (str(page[-1].get("created_at") or ""), str(page[-1]["id"])) if more else None
     items: dict[str, list[dict]] = {}
     for row in _list(ITEMS_TABLE):
         items.setdefault(str(row.get("album_id")), []).append(row)
     out = [_album_view(a, sorted(items.get(str(a["id"]), []), key=_item_order), owner) for a in page]
-    nxt = _encode_cursor((str(page[-1].get("created_at") or ""), str(page[-1]["id"]))) if len(albums) > limit else ""
+    nxt = _encode_cursor(nxt_key) if nxt_key else ""
     return {"$axf": "xg-list@1", "items": out, "next": nxt}
 
 
