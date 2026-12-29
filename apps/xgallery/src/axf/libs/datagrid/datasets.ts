@@ -148,7 +148,7 @@ export function useDataset<R>(info: { id: string; label: string; fields: Dataset
 // ---------------------------------------------------------------- row hooks (grid-hook@1, Oct 29 2026)
 /**
  * Row hooks: a plugin adds an action to every row that stands for a given kind of entity (a build in the orchestrator,
- * a pending item, a build-queue step, a plan feature, a change-log entry…) without the grid knowing which plugins
+ * a plan feature, a change-log entry…) without the grid knowing which plugins
  * exist, and the grid never names the plugin. The grid says what a row *is* (`rowRef(r) → { kind, id }`; `DataGrid`
  * takes it as a prop), the plugin says which kinds it serves. The hook shows as a small button on the row (when
  * `button` allows) and as an item in the row's right-click / long-press menu.

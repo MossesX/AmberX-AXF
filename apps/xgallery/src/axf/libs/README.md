@@ -22,6 +22,20 @@ Install it with `installLibraries(rt, [settingsLibrary, ...])`; open it with `ap
 Manager when that plugin is installed. Plugins never ship a settings screen of their own: they add groups, panels or
 sub-tabs under Plugins.
 
+## dropdown (`ai.amberx.axf.dropdown`)
+
+The framework's drop-down (dropdown@1, contract `framework/spec/DROPDOWN.md`), one library with a web half and an
+Android half that behave the same (one shared fixture). The web component is the framework's own: new apps and the AmberX
+desktop use `Dropdown` / `Select` (`framework/react/components/Dropdown.tsx`) on the plain-JavaScript core `framework/core/dropdown.mjs` (`SelectField` and the settings library's fields, used only by the old console, stay a
+native select: rule 24, listed in `framework/schemas/rules-check-gaps.json`); `Select` takes a native `<select>`'s inputs, so a select moves
+over by its tag. One choice or many, search, groups, icons, disabled choices, a None choice, loading and empty states;
+the list is drawn in the page (never a window of its own, never cut off), a sheet on a phone for a long list;
+keyboard, Back, a tap outside, screen readers and voice (`target` / `dropdownAt(address).say(...)`). Also `askYesNo`,
+`tellMessage` (instead of confirm / alert) and `kind: 'time' | 'date'`. This library adds its settings (Settings →
+Plugins → Drop-downs) and re-exports the pieces: `installLibraries(rt, [settingsLibrary, dropdownLibrary, ...])`. Demo:
+`libs/dropdown/demo`, walked by `npx -y tsx framework/spec/dropdown-demo.mts`. Android: axf-ui `AxfDropdown`,
+`AxfDropdownView` (overlay windows), `AxfQuestion`.
+
 ## alerts (`ai.amberx.axf.alerts`)
 
 Developer alerts for any AXF app. Engine: `framework/core/engines/alerts.ts` (alert@1: one alert per key, repeats bump

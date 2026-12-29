@@ -44,7 +44,22 @@ export interface WindowSpec {
   restore?: Rect | null;
   /** per-window size floor (absent = WINDOW_MIN); the engine never lets a resize go below it */
   minWidth?: number; minHeight?: number;
+  /** the mapped asset it shows (asset-map@1 ref, `page:amberx.window`); absent = the frame's default for its type (WINDOW_ASSET_MAP) */
+  asset?: string;
 }
+
+/* ---------- mapped assets: a window and a tab name the asset they draw (asset-map@1) ---------- */
+
+/** An asset ref: `<map>:<id>` (asset-map@1 ids: lower-case words joined by `.` or `-`). */
+export const ASSET_REF = /^[a-z][a-z0-9-]*:[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
+export const isAssetRef = (v: unknown): v is string => typeof v === 'string' && v.length <= 200 && ASSET_REF.test(v);
+/** The map a window of each type is drawn from: a dialog is a dialog asset, an element window a pop-up, the rest pages. */
+export const WINDOW_ASSET_MAP: Readonly<Record<WindowType, string>> = Object.freeze({
+  main: 'page', dock: 'page', tool: 'page', panel: 'page', floating: 'page', dialog: 'dialog', element: 'popup',
+});
+/** The asset a window is drawn from (null = none named), and the map an asset of its type belongs in. */
+export const windowAsset = (w: Pick<WindowSpec, 'asset'>): string | null => (isAssetRef(w.asset) ? w.asset : null);
+export const windowAssetMap = (type: WindowType): string => WINDOW_ASSET_MAP[type] ?? 'page';
 
 /* ---------- geometry: rects, resize handles, maximize (windows-terminal s17) ---------- */
 
@@ -159,7 +174,7 @@ export const forcesToolbar = (w: WindowSpec) => isFloating(w) && w.type !== 'ele
 export const effectiveToolbar = (w: WindowSpec) => w.toolbarsAllowed && (w.toolbarEnabled || forcesToolbar(w));
 
 /** A tab: what it shows is up to the app (`kind` + `payload`), the engine only moves it around. */
-export interface TabSpec { id: string; title: string; kind: string; payload?: string; icon?: string | null; closable?: boolean }
+export interface TabSpec { id: string; title: string; kind: string; payload?: string; icon?: string | null; closable?: boolean; /** the mapped asset the tab shows (asset-map@1 ref) */ asset?: string }
 
 /** Nested layout of a window's content: a leaf group, a split with weights, or a grid of groups. */
 export type Pane =

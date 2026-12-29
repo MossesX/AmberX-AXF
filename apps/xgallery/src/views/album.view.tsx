@@ -8,6 +8,10 @@
  * Privacy, which lazily opens ../components/AlbumPrivacyDialog when that component is part of the app (and is not
  * offered when it is not), and Favorite, which marks the whole album as one of the owner's favorites.
  *
+ * Select several: Select on the album's bar, a press and hold on a tile (phone), its tick box or Shift + click (computer).
+ * The selection bar then moves, copies (to an album picked from the framework's drop-down), removes from this album or
+ * deletes them together (delete asks first). Upload opens the upload screen with this album already chosen.
+ *
  * A tap on a photo or video opens the full-screen viewer (../components/GalleryViewer) over the album, at that item,
  * with every loaded item of the current tab in album order. Copy link in the viewer gives out the album's private
  * link when the album is private (it is made when there is none), else the item's own page.
@@ -15,7 +19,7 @@
  * Layout only below: every colour, size, gap and radius is a theme token; controls are the framework's.
  */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent, type MouseEvent } from 'react';
-import { Button, Container, Icon, IconButton, Note, TabGroup, TextField, type TabDef } from '../axf/react';
+import { Button, Container, Icon, IconButton, Note, TabGroup, TextField, askYesNo, type TabDef } from '../axf/react';
 import {
   addAlbumItems, countLine, deleteAlbum, formatDuration, getAlbum, listAlbumItems, listAllAlbumItems, listLibraryMedia,
   patchAlbum, removeAlbumItem, reorderAlbumItems, stillOf, useIsOwner, type Album, type AlbumKind, type AlbumMedia,
@@ -24,6 +28,7 @@ import { favoriteErrorMessage, setFavorite } from '../api/favorites';
 import { makeShareLink } from '../api/share';
 import { currentShare } from '../api/social';
 import { useGalleryViewer, type CopyLink, type GalleryMedia } from '../components/GalleryViewer';
+import { SELECTION_CSS, SelectTick, SelectionBar, useSelection, type Selection } from '../components/Selection';
 import { isHttpError } from '../lib/http';
 import { navigate } from '../lib/router';
 import type { ViewProps } from '../lib/views';
@@ -166,16 +171,18 @@ interface ItemTools {
   onRemove: () => void;
 }
 
-function Tile({ m, isCover, tools, onOpen }: { m: AlbumMedia; isCover: boolean; tools?: ItemTools; onOpen?: (e: MouseEvent) => void }) {
+function Tile({ m, isCover, tools, onOpen, sel, index }: { m: AlbumMedia; isCover: boolean; tools?: ItemTools; onOpen?: (e: MouseEvent) => void; sel?: Selection; index: number }) {
   const moveHint = tools && !tools.canMove ? ' (on the All tab)' : '';
+  const press = sel ? sel.pressProps(index) : null;
   return (
-    <li className="xg-album__cell">
+    <li {...(press ?? {})} className={`xg-album__cell${press ? ` ${press.className}` : ''}`}>
+      {sel && <SelectTick sel={sel} index={index} id={m.id} label={describe(m)} />}
       <a className="xg-album__tile" href={`/m/${encodeURIComponent(m.id)}`} data-kind={m.kind} title={m.caption || undefined} aria-label={describe(m)} onClick={onOpen}>
         <Still m={m} />
         <DurationChip m={m} />
         {isCover && <span className="xg-album__chip xg-album__chip--cover"><Icon name="star" size={10} />Cover</span>}
       </a>
-      {tools && (
+      {tools && !sel?.active && (
         <div className="xg-album__tools" role="toolbar" aria-label="Item tools" data-axf-toolbar="xgallery.album.item">
           <IconButton icon="arrow-left" label={`Move earlier${moveHint}`} disabled={tools.busy || !tools.canMove || tools.first} onClick={() => tools.onMove(-1)} />
           <IconButton icon="arrow-right" label={`Move later${moveHint}`} disabled={tools.busy || !tools.canMove || tools.last} onClick={() => tools.onMove(1)} />
@@ -501,6 +508,18 @@ export function Component({ params }: ViewProps) {
     }
   };
 
+  const askRemoveAlbum = async () => {
+    if (!album || deleting) return;
+    const yes = await askYesNo({
+      title: `Delete the album “${album.title}”?`,
+      message: 'The album goes away. Its photos and videos stay in the library and in any other album.',
+      yes: 'Delete album',
+      no: 'Keep',
+      danger: true,
+    });
+    if (yes) void removeAlbum();
+  };
+
   const added = (n: number, already: number, hiddenPosts: number) => {
     setPanel('');
     const parts = [n ? `Added ${plural(n, 'item')}.` : 'Nothing new to add.'];
@@ -512,6 +531,9 @@ export function Component({ params }: ViewProps) {
   };
 
   const inAlbum = useMemo(() => new Set(items.map((m) => m.id)), [items]);
+  const itemIds = useMemo(() => items.map((m) => m.id), [items]);
+  const sel = useSelection(itemIds);
+  const bulkDone = () => { void loadAlbum(); void loadItems(); };
   const coverId = album?.cover?.id ?? items[0]?.id ?? '';
 
   if (status === 'loading') {
@@ -541,6 +563,7 @@ export function Component({ params }: ViewProps) {
   return (
     <div className="xg-album">
       <style>{CSS}</style>
+      {owner && <style>{SELECTION_CSS}</style>}
       <header className="xg-album__head">
         <div className="xg-album__bar xg-album__bar--split">
           <div className="xg-album__bar" role="toolbar" aria-label="Album" data-axf-toolbar="xgallery.album.nav">
@@ -548,13 +571,15 @@ export function Component({ params }: ViewProps) {
           </div>
           {owner && (
             <div className="xg-album__bar" role="toolbar" aria-label="Album tools" data-axf-toolbar="xgallery.album.tools">
-              <Button tone="primary" size="sm" icon="plus" onClick={() => setPanel(panel === 'add' ? '' : 'add')} aria-expanded={panel === 'add'}>Add from library</Button>
+              <Button tone="primary" size="sm" icon="upload" onClick={() => navigate(`/upload?album=${encodeURIComponent(id)}`)}>Upload</Button>
+              <Button size="sm" icon="plus" onClick={() => setPanel(panel === 'add' ? '' : 'add')} aria-expanded={panel === 'add'}>Add from library</Button>
+              {!sel.active && <Button size="sm" icon="check" disabled={!items.length} onClick={sel.start}>Select</Button>}
               <Button size="sm" icon="star" aria-pressed={!!album.favorite} busy={faving} onClick={() => void toggleAlbumFavorite()}>
                 {album.favorite ? 'Favorite' : 'Add to favorites'}
               </Button>
               {PrivacyDialog && <Button size="sm" icon="lock" onClick={() => setPrivacyOpen(true)}>Privacy and links</Button>}
               <Button size="sm" icon="edit" onClick={() => setPanel(panel === 'edit' ? '' : 'edit')} aria-expanded={panel === 'edit'}>Edit</Button>
-              <Button tone="danger" size="sm" icon="trash" busy={deleting} confirm={`Delete the album “${album.title}”? The photos and videos stay in the library.`} onClick={() => void removeAlbum()}>Delete</Button>
+              <Button tone="danger" size="sm" icon="trash" busy={deleting} onClick={() => void askRemoveAlbum()}>Delete album</Button>
             </div>
           )}
         </div>
@@ -581,7 +606,9 @@ export function Component({ params }: ViewProps) {
         <LibraryPicker albumId={id} kind={kind} inAlbum={inAlbum} onAdded={added} onClose={() => setPanel('')} />
       )}
 
-      <TabGroup id="xgallery.album.kind" asset="xg-album-kind" label="Show" value={kind} onChange={setKind} tabs={tabs} />
+      {owner && <SelectionBar sel={sel} albumId={id} albumTitle={album.title} onDone={bulkDone} />}
+
+      <TabGroup id="xgallery.album.kind" asset="xg-album-kind" label="Show" value={kind} onChange={(k) => { sel.exit(); setKind(k); }} tabs={tabs} />
 
       {itemsState === 'loading' && <p className="xg-album__empty" role="status" aria-live="polite">Loading…</p>}
       {itemsState === 'error' && (
@@ -599,6 +626,8 @@ export function Component({ params }: ViewProps) {
               key={m.id}
               m={m}
               isCover={m.id === coverId}
+              index={i}
+              sel={owner ? sel : undefined}
               onOpen={viewer.click(items, i)}
               tools={owner ? {
                 canMove: kind === 'all',

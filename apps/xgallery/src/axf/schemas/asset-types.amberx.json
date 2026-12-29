@@ -1,0 +1,60 @@
+{
+  "$id": "axf/asset-types.amberx",
+  "description": "Asset types only the AmberX shell (the desktop of the new console, apps/devconsole) draws. Layered on top of asset-types.json by the build engine (cli/build-engine.mjs) and by core/validate.ts, the way asset-types.android.json holds the Android port's own types. They are never part of the shared set: no other app bakes them, and the default settings interface built for one stays out of the other apps too.",
+  "frameworkVersion": "0.2.0",
+  "types": {
+    "desktop-widget": {
+      "label": "Desktop widget",
+      "group": "Widgets",
+      "icon": "grid",
+      "shared": false,
+      "description": "A desktop widget (desktop-widget@1, rules core/engines/desktop-widget-rules.mjs, running half core/desktop-widgets.ts): data with a written contract that the AmberX desktop draws over the wallpaper, beside the icons and under every window. It names whose it is (the desktop, or the app or plugin that ships it), its icon, what it shows (text, a number, a state, rows, buttons that run commands) or the command that answers what it shows now, the sizes it can be in cells of the desktop's grid, its own settings, who it is for and how often it is read again. It has no code and no look of its own: the framework draws it and it wears the skin through the tokens. An app or plugin lists its widgets in its manifest (`widgets`); the desktop's own ship as assets of this type. Each person has their own widgets, places and settings on axHub. It is the AmberX shell's alone, so it is listed here and not in asset-types.json: no other app bakes it and no slot, roll or appearance document names it. Not a banner or toolbar widget (those are the types with \"widget\": true): it is placed on the desktop only, never attached to a host of another app.",
+      "required": [
+        "sizes"
+      ],
+      "enums": {
+        "for": [
+          "everybody",
+          "owner"
+        ],
+        "starts": [
+          "on",
+          "off"
+        ],
+        "icon": [
+          "bell",
+          "check",
+          "grid",
+          "home",
+          "layers",
+          "menu",
+          "package",
+          "plus",
+          "search",
+          "settings",
+          "star",
+          "x"
+        ]
+      },
+      "optional": true,
+      "roll": {
+        "slot": false,
+        "asset": false
+      },
+      "optional_fields": {
+        "owner": "\"desktop\" (default), or the id of the app or plugin it belongs to",
+        "icon": "a glyph every icon pack has (default grid)",
+        "shows": "{ text?, number?: { value, label? }, state?: { label, tone }, rows?: [{ label, value?, icon?, command?, args? }], buttons?: [{ label, command, args? }] }: what it shows, as data",
+        "read": "{ command, args? }: the command that answers what it shows now, in the shape of `shows`; it is given the person's settings of the widget and its size",
+        "settings": "[{ key, label, type: switch | choice, default, options?: [{ id, label }], hint? }] (up to 8)",
+        "for": "everybody (default) or owner",
+        "refresh": "seconds between two reads, 5 to 86400 (default 0: read when the desktop is drawn)",
+        "starts": "on = it is on a desktop that never chose; off (default) = it waits in the Widgets list"
+      },
+      "skin": {
+        "by": "none",
+        "why": "A desktop widget is data, not a design: the desktop draws it with the container, type and colour tokens the skin sets, and a skin restyles its parts through the desktop-widget map."
+      }
+    }
+  }
+}

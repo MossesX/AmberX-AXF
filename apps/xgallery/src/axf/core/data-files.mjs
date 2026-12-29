@@ -8,6 +8,7 @@
  *   import { readJson, writeJson, appendJsonl, readJsonSync, writeJsonSync, pluginData, keyFor } from '…/data-files.mjs';
  *   const doc = await readJson(path, fallback);          await writeJson(path, doc);     await appendJsonl(path, entry);
  *   const items = pluginData('ui-review');                await items.writeJson('items.json', doc);
+ *   const mine = pluginStore('my-plugin');             await mine.set('items/a1.json', item);   // the store only, no file
  *
  * Python twin: apps/console-web/server/data_store.py (same map, same modes). The map is
  * framework/schemas/data-store-paths.json; a path no rule maps stays a plain local file whatever the mode.
@@ -21,18 +22,14 @@
  *
  * axf-data: AXF_DATA_URL + AXF_DATA_TOKEN (the env files deploy/install-data.sh writes), or on the VPS host the
  * `conf/env/host.env` file it writes for processes outside the containers (remoteConfig). Tests pass `remote`.
- * No pipeline status file (Nov 25 2026): `_claude/builds/orchestrator.json` and its per-profile twins map to no key
- * (keyFor), so this layer never carries the whole-document status to or from axf-data. Build status is read and
- * written as rows of the builds store (framework/cli/builds-store.mjs readBuild / withBuild / queryBuilds).
- * Modes are per namespace with key-level overrides (data-store-mode@1 `keys`): the builds store and its journal moved
- * first (Nov 18 2026), the rest of `builds` follows namespace by namespace.
+ * Modes are per namespace with key-level overrides (data-store-mode@1 `keys`).
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { DataStoreError, NAMESPACES, LIMITS, PATTERNS, canonical, createDataStore, etagOf, httpBackend, kindOfFile } from './data-store.mjs';
+import { DataStoreError, NAMESPACES, LIMITS, PATTERNS, canonical, createDataStore, etagOf, httpBackend, kindOfFile, ownerStore } from './data-store.mjs';
 import { clip } from './clip.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -135,7 +132,7 @@ export function keyFor(p, env = process.env) {
   }
   return null;
 }
-const JOURNAL_KEYS = /^(builds\/journal\/[^/]+|planner\/shipped-log|console\/deploys\/log|notes\/_history\/.+)$/;
+const JOURNAL_KEYS = /^(planner\/shipped-log|console\/deploys\/log|notes\/_history\/.+)$/;
 export function kindOfKey(key) {
   let kind = JOURNAL_KEYS.test(key) ? 'journal' : kindOfFile(key);
   if (!NAMESPACES[key.split('/')[0]].kinds.includes(kind)) kind = 'blob';
@@ -396,7 +393,7 @@ export const CALL_SYNC_MAX_BUFFER = Math.ceil((Math.max(LIMITS.blobBytes, LIMITS
 export const SYNC_READ_PAGE = 100;
 /**
  * One data-store@1 call, synchronously (a child node process runs framework/cli/data-call.mjs): for sync code that
- * must work in cutover (builds-store.mjs). Throws DataStoreError with the server's code. AXF_DATA_CALL_SYNC may name
+ * must work in cutover. Throws DataStoreError with the server's code. AXF_DATA_CALL_SYNC may name
  * another helper (tests point it at an in-process store).
  */
 export function callSync(req) {
@@ -410,13 +407,13 @@ export function callSync(req) {
 }
 
 /**
- * SQLite files kept as one blob (migration policy blob-sqlite: shipped-features/ledger.sqlite, chat-viewer/chats.db).
+ * SQLite files kept as one blob (migration policy blob-sqlite, e.g. chat-viewer/chats.db).
  * The local file stays the working copy SQLite opens; in shadow / cutover a consistent copy (VACUUM INTO) is uploaded
  * after each write transaction, and in cutover / rollback the newest copy is fetched before opening. `<file>.axf-etag`
  * remembers the etag last synced, so a copy written elsewhere (axf-molly, another console) is fetched, and an upload
  * that finds a newer copy there is a conflict: logged as drift, then written (the ledgers re-merge from build hooks).
  *
- * Shadow uploads are spaced (Nov 29 2026): the copy is the whole file, and the shipped-features ledger (105 MB) was
+ * Shadow uploads are spaced (Nov 29 2026): the copy is the whole file, and a 105 MB ledger was
  * sent after every write transaction, several times a minute. In shadow the local file is the truth and axf-data a
  * mirror, so a write inside AXF_DATA_SQLITE_UPLOAD_GAP_S (default 300; 0 = every write) of the last upload only marks
  * the file (`<file>.axf-dirty`) and the next write after the gap sends one copy. Cutover is not spaced: there axf-data
@@ -470,7 +467,32 @@ export function sqliteUpload(file, db, { force = false } = {}) {
   }
 }
 
-/** A plugin's lifecycle dataDir through the layer: relative paths, same calls. */
+/**
+ * A plugin's part of the one store on axHub (axf-data, its Postgres), with no file behind it: every call goes to the
+ * store, whatever the namespace's mode, and nothing is written in the app, the shell or the plugin's folder.
+ *
+ *   const mine = pluginStore('my-plugin');
+ *   await mine.set('items/a1.json', item);   await mine.value('items/a1.json', null);   await mine.append('log.jsonl', [e]);
+ *
+ * The calls are ownerStore's (data-store.mjs). Where axf-data is not configured a call answers `unavailable`; nothing
+ * falls back to a file. A key that is still kept in a file (its namespace is listed as local, shadow or rolling back, or
+ * the file is there and nothing lists it) refuses writes with `read_only` until it is cut over, so the file and the
+ * store never hold two truths; reads always answer what the store has. Tests pass `store`.
+ */
+export function pluginStore(folder, { store, env = process.env } = {}) {
+  if (!FOLDER.test(String(folder || ''))) throw new DataStoreError('invalid_key', `bad plugin folder "${folder}"`);
+  const owner = Object.keys(NAMESPACES).find((ns) => NAMESPACES[ns].pluginFolder === folder) || `plugins/${folder}`;
+  const guard = (key) => {
+    const id = nsIdOf(key); const mode = modeOf(key, env);
+    if (mode === 'cutover') return;
+    const listed = !!modeDoc(env).namespaces?.[id];
+    if (!listed) { const f = pathForKey(key, env); if (!f || !existsSync(f)) return; }
+    throw new DataStoreError('read_only', mode === 'rollback' ? `${id} is rolling back: writes wait until it is local again` : `${key} is still kept in a file (${id} is ${mode}): cut it over before writing it on the store`);
+  };
+  return ownerStore(() => store || remoteStore(env), owner, { guard });
+}
+
+/** A plugin's lifecycle dataDir through the layer: relative paths, same calls. `store` is the same plugin on the one store, with no file (pluginStore). */
 export function pluginData(folder, env = process.env) {
   if (!FOLDER.test(String(folder || ''))) throw new DataStoreError('invalid_key', `bad plugin folder "${folder}"`);
   const dir = join(roots(env).plugins, folder);
@@ -481,6 +503,7 @@ export function pluginData(folder, env = process.env) {
     appendJsonl: (rel, e) => appendJsonl(path(rel), e), readText: (rel, fb) => readText(path(rel), fb), writeText: (rel, t) => writeText(path(rel), t),
     readJsonSync: (rel, fb) => readJsonSync(path(rel), fb), writeJsonSync: (rel, doc, indent) => writeJsonSync(path(rel), doc, indent), appendJsonlSync: (rel, e) => appendJsonlSync(path(rel), e),
     exists: (rel) => existsSync(path(rel)),
+    get store() { return pluginStore(folder, { env }); },
   };
 }
 export { canonical };

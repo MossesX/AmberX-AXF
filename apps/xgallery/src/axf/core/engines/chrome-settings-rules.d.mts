@@ -84,5 +84,7 @@ export interface ChromeInstanceInterface { type: ChromeType; instance: string; i
 export function chromeInstanceInterfaceList(saved: unknown): ChromeInstanceInterface[];
 export function chromeSettingsChoices(type: ChromeType | string, assets: AssetLike[]): ChromeSettingsChoice[];
 export function customCopy(defaultAsset: AssetLike, app: string | { id: string; name?: string }): { $axf: 'asset@1'; type: 'settings'; id: string; name: string; version: string; description: string; author: string; tags: string[]; data: Record<string, unknown> };
-export function chromeSettingsPlan(appId: string): ChromeSettingsPlanEntry[];
-export function chromeSettingsMissing(appId: string, ids: string[]): string[];
+export const CHROME_MENU_TYPES: string[];
+export function chromeTypesForApp(defaults?: unknown): string[];
+export function chromeSettingsPlan(appId: string, types?: readonly string[]): ChromeSettingsPlanEntry[];
+export function chromeSettingsMissing(appId: string, ids: string[], types?: readonly string[]): string[];

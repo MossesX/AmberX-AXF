@@ -1,0 +1,371 @@
+{
+  "$axf": "skin-fonts@1",
+  "$comment": "The fonts the skins wear, bundled with the app (Brett, Dec 26 2026: fonts must be free to ship, bundled, licence beside them). Every one is under the SIL Open Font License 1.1 (OFL.txt in its folder), the latin subset as fontsource publishes it, unmodified. A style theme names a family here by its family name; amberx-look@1 writes an @font-face for every family the look uses, served from /fonts/<file>.",
+  "fonts": [
+    {
+      "id": "bangers",
+      "family": "Bangers",
+      "licence": "OFL-1.1",
+      "licenceFile": "bangers/OFL.txt",
+      "source": "@fontsource/bangers@6.0.1 (fontsource, latin subset)",
+      "variable": false,
+      "faces": [
+        {
+          "file": "bangers/bangers-400.woff2",
+          "weight": "400",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "bungee",
+      "family": "Bungee",
+      "licence": "OFL-1.1",
+      "licenceFile": "bungee/OFL.txt",
+      "source": "@fontsource/bungee@6.0.1 (fontsource, latin subset)",
+      "variable": false,
+      "faces": [
+        {
+          "file": "bungee/bungee-400.woff2",
+          "weight": "400",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "caveat-brush",
+      "family": "Caveat Brush",
+      "licence": "OFL-1.1",
+      "licenceFile": "caveat-brush/OFL.txt",
+      "source": "@fontsource/caveat-brush@6.0.0 (fontsource, latin subset)",
+      "variable": false,
+      "faces": [
+        {
+          "file": "caveat-brush/caveat-brush-400.woff2",
+          "weight": "400",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "comic-neue",
+      "family": "Comic Neue",
+      "licence": "OFL-1.1",
+      "licenceFile": "comic-neue/OFL.txt",
+      "source": "@fontsource/comic-neue@6.0.0 (fontsource, latin subset)",
+      "variable": false,
+      "faces": [
+        {
+          "file": "comic-neue/comic-neue-400.woff2",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "file": "comic-neue/comic-neue-700.woff2",
+          "weight": "700",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "marcellus",
+      "family": "Marcellus",
+      "licence": "OFL-1.1",
+      "licenceFile": "marcellus/OFL.txt",
+      "source": "@fontsource/marcellus@6.0.0 (fontsource, latin subset)",
+      "variable": false,
+      "faces": [
+        {
+          "file": "marcellus/marcellus-400.woff2",
+          "weight": "400",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "pacifico",
+      "family": "Pacifico",
+      "licence": "OFL-1.1",
+      "licenceFile": "pacifico/OFL.txt",
+      "source": "@fontsource/pacifico@6.0.1 (fontsource, latin subset)",
+      "variable": false,
+      "faces": [
+        {
+          "file": "pacifico/pacifico-400.woff2",
+          "weight": "400",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "patrick-hand",
+      "family": "Patrick Hand",
+      "licence": "OFL-1.1",
+      "licenceFile": "patrick-hand/OFL.txt",
+      "source": "@fontsource/patrick-hand@6.0.1 (fontsource, latin subset)",
+      "variable": false,
+      "faces": [
+        {
+          "file": "patrick-hand/patrick-hand-400.woff2",
+          "weight": "400",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "press-start-2p",
+      "family": "Press Start 2P",
+      "licence": "OFL-1.1",
+      "licenceFile": "press-start-2p/OFL.txt",
+      "source": "@fontsource/press-start-2p@6.0.0 (fontsource, latin subset)",
+      "variable": false,
+      "faces": [
+        {
+          "file": "press-start-2p/press-start-2p-400.woff2",
+          "weight": "400",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "archivo",
+      "family": "Archivo",
+      "licence": "OFL-1.1",
+      "licenceFile": "archivo/OFL.txt",
+      "source": "@fontsource-variable/archivo@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "archivo/archivo.woff2",
+          "weight": "100 900",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "arimo",
+      "family": "Arimo",
+      "licence": "OFL-1.1",
+      "licenceFile": "arimo/OFL.txt",
+      "source": "@fontsource-variable/arimo@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "arimo/arimo.woff2",
+          "weight": "400 700",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "fraunces",
+      "family": "Fraunces",
+      "licence": "OFL-1.1",
+      "licenceFile": "fraunces/OFL.txt",
+      "source": "@fontsource-variable/fraunces@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "fraunces/fraunces.woff2",
+          "weight": "100 900",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "fredoka",
+      "family": "Fredoka",
+      "licence": "OFL-1.1",
+      "licenceFile": "fredoka/OFL.txt",
+      "source": "@fontsource-variable/fredoka@6.0.0 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "fredoka/fredoka.woff2",
+          "weight": "300 700",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "ibm-plex-sans",
+      "family": "IBM Plex Sans",
+      "licence": "OFL-1.1",
+      "licenceFile": "ibm-plex-sans/OFL.txt",
+      "source": "@fontsource-variable/ibm-plex-sans@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "ibm-plex-sans/ibm-plex-sans.woff2",
+          "weight": "100 700",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "inter",
+      "family": "Inter",
+      "licence": "OFL-1.1",
+      "licenceFile": "inter/OFL.txt",
+      "source": "@fontsource-variable/inter@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "inter/inter.woff2",
+          "weight": "100 900",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "inter-tight",
+      "family": "Inter Tight",
+      "licence": "OFL-1.1",
+      "licenceFile": "inter-tight/OFL.txt",
+      "source": "@fontsource-variable/inter-tight@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "inter-tight/inter-tight.woff2",
+          "weight": "100 900",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "jetbrains-mono",
+      "family": "JetBrains Mono",
+      "licence": "OFL-1.1",
+      "licenceFile": "jetbrains-mono/OFL.txt",
+      "source": "@fontsource-variable/jetbrains-mono@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "jetbrains-mono/jetbrains-mono.woff2",
+          "weight": "100 800",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "manrope",
+      "family": "Manrope",
+      "licence": "OFL-1.1",
+      "licenceFile": "manrope/OFL.txt",
+      "source": "@fontsource-variable/manrope@6.0.0 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "manrope/manrope.woff2",
+          "weight": "200 800",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "newsreader",
+      "family": "Newsreader",
+      "licence": "OFL-1.1",
+      "licenceFile": "newsreader/OFL.txt",
+      "source": "@fontsource-variable/newsreader@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "newsreader/newsreader.woff2",
+          "weight": "200 800",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "nunito-sans",
+      "family": "Nunito Sans",
+      "licence": "OFL-1.1",
+      "licenceFile": "nunito-sans/OFL.txt",
+      "source": "@fontsource-variable/nunito-sans@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "nunito-sans/nunito-sans.woff2",
+          "weight": "200 1000",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "public-sans",
+      "family": "Public Sans",
+      "licence": "OFL-1.1",
+      "licenceFile": "public-sans/OFL.txt",
+      "source": "@fontsource-variable/public-sans@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "public-sans/public-sans.woff2",
+          "weight": "100 900",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "sora",
+      "family": "Sora",
+      "licence": "OFL-1.1",
+      "licenceFile": "sora/OFL.txt",
+      "source": "@fontsource-variable/sora@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "sora/sora.woff2",
+          "weight": "100 800",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "source-sans-3",
+      "family": "Source Sans 3",
+      "licence": "OFL-1.1",
+      "licenceFile": "source-sans-3/OFL.txt",
+      "source": "@fontsource-variable/source-sans-3@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "source-sans-3/source-sans-3.woff2",
+          "weight": "200 900",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "source-serif-4",
+      "family": "Source Serif 4",
+      "licence": "OFL-1.1",
+      "licenceFile": "source-serif-4/OFL.txt",
+      "source": "@fontsource-variable/source-serif-4@6.0.1 (fontsource, latin subset)",
+      "variable": true,
+      "faces": [
+        {
+          "file": "source-serif-4/source-serif-4.woff2",
+          "weight": "200 900",
+          "style": "normal"
+        }
+      ]
+    },
+    {
+      "id": "vt323",
+      "family": "VT323",
+      "licence": "OFL-1.1",
+      "licenceFile": "vt323/OFL.txt",
+      "source": "@fontsource/vt323@6.0.1 (fontsource, latin subset)",
+      "variable": false,
+      "faces": [
+        {
+          "file": "vt323/vt323-400.woff2",
+          "weight": "400",
+          "style": "normal"
+        }
+      ]
+    }
+  ]
+}

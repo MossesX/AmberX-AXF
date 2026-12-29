@@ -102,6 +102,11 @@
       "type": "boolean",
       "description": "the plugin exports `device_router`, mounted at /api/plugins/<folder>/device/ without the console token; every route there authenticates its own caller (Phone Connect: the device token)"
     },
+    "deviceRouteAliases": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+      "description": "older folder names whose /api/plugins/<alias>/device/ addresses this plugin's device routes still answer at, so links and connectors made before the plugin was split or renamed keep working (needs deviceRoutes)"
+    },
     "enabledByDefault": {
       "type": "boolean"
     },

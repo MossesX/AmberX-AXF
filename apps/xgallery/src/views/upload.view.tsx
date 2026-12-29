@@ -1,13 +1,15 @@
 /**
- * Upload (/upload, owner only). Pick photos and videos, or drop them anywhere on the drop area, add one caption for
- * the batch, and send. Files go up one at a time, each with its own progress bar, error and cancel; a failed file
+ * Upload (/upload, owner only). Pick photos and videos (many at once, from the phone's gallery too), or drop them on
+ * the drop area, choose the album they go into (the framework's drop-down; `/upload?album=<id>`, as an album's Upload
+ * button opens it, starts with that album chosen), add one caption for the batch, and send. Files go up one at a time, each with its own progress bar, error and cancel; a failed file
  * can be retried without sending the others again. The server decides what a file is from its bytes, so nothing is
  * refused here by name or extension.
  */
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ChangeEvent, type DragEvent } from 'react';
-import { Button, Container, Icon, IconButton, Meter, Note, TextField } from '../axf/react';
-import { CAPTION_MAX, formatBytes, isAbort, mediaErrorMessage, uploadMedia, type Media } from '../api/media';
-import { navigate } from '../lib/router';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ChangeEvent, type DragEvent } from 'react';
+import { Button, Container, Dropdown, Icon, IconButton, Meter, Note, TextField } from '../axf/react';
+import { listEveryAlbum, type Album } from '../api/albums';
+import { CAPTION_MAX, formatBytes, isAbort, mediaErrorMessage, uploadFile, type Media } from '../api/media';
+import { navigate, useLocation } from '../lib/router';
 
 export const path = '/upload';
 export const title = 'Upload';
@@ -25,6 +27,10 @@ interface Entry {
   percent: number;
   error?: string;
   media?: Media;
+  /** the album it was sent into ('' = the library only), fixed when it starts so a retry goes to the same place */
+  albumId?: string;
+  /** the same bytes were already in the gallery */
+  duplicate?: boolean;
 }
 
 /* ---------------- layout (tokens only) ---------------- */
@@ -89,6 +95,10 @@ const entryOf = (file: File): Entry => ({ key: `u${++serial}`, file, status: 'qu
 /** The same file picked twice is one upload. */
 const sameFile = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
 
+const fieldWrap: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 'var(--fx-dens-gap-xs)', minInlineSize: 0 };
+const fieldLabel: CSSProperties = { fontSize: 'var(--fx-type-scale-sm)', fontWeight: 'var(--fx-type-weights-strong)', color: 'var(--fx-text)' };
+const fieldHint: CSSProperties = { fontSize: 'var(--fx-type-scale-xs)', color: 'var(--fx-muted)' };
+
 const isVideoFile = (f: File) => f.type.startsWith('video/') || /\.(mp4|mov|webm|m4v)$/i.test(f.name);
 
 function statusText(e: Entry): string {
@@ -96,7 +106,7 @@ function statusText(e: Entry): string {
     case 'queued': return 'Waiting';
     case 'uploading': return `Uploading ${Math.round(e.percent)}%`;
     case 'processing': return 'Finishing…';
-    case 'done': return 'Uploaded';
+    case 'done': return e.duplicate ? 'Already in the gallery' : 'Uploaded';
     case 'cancelled': return 'Cancelled';
     case 'failed': return e.error ?? 'Failed';
   }
@@ -104,7 +114,7 @@ function statusText(e: Entry): string {
 
 /* ---------------- one file ---------------- */
 
-function FileRow({ entry, onRemove, onCancel, onRetry }: { entry: Entry; onRemove: () => void; onCancel: () => void; onRetry: () => void }) {
+function FileRow({ entry, albumName, onRemove, onCancel, onRetry }: { entry: Entry; albumName: string; onRemove: () => void; onCancel: () => void; onRetry: () => void }) {
   const { file, status, media } = entry;
   const active = status === 'uploading' || status === 'processing';
   const stopped = status === 'failed' || status === 'cancelled';
@@ -123,7 +133,7 @@ function FileRow({ entry, onRemove, onCancel, onRetry }: { entry: Entry; onRemov
           <Meter small value={status === 'uploading' ? entry.percent : 100} active={active} done={status === 'done'} label={`${file.name}: ${statusText(entry)}`} />
         )}
         <span style={status === 'failed' ? failedLine : statusLine} className={status === 'failed' ? undefined : 'fx-muted'} role={status === 'failed' ? 'alert' : undefined}>
-          {statusText(entry)}
+          {statusText(entry)}{status === 'done' && albumName ? ` · in “${albumName}”` : ''}
         </span>
       </div>
       <div style={actions}>
@@ -139,6 +149,13 @@ function FileRow({ entry, onRemove, onCancel, onRetry }: { entry: Entry; onRemov
 /* ---------------- screen ---------------- */
 
 export function Component() {
+  const { search } = useLocation();
+  const wanted = useMemo(() => new URLSearchParams(search).get('album') ?? '', [search]);
+  const [albums, setAlbums] = useState<Album[] | null>(null);
+  const [albumsError, setAlbumsError] = useState(false);
+  const [albumId, setAlbumId] = useState(wanted);
+  const albumRef = useRef(albumId);
+  albumRef.current = albumId;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [caption, setCaption] = useState('');
   const [running, setRunning] = useState(false);
@@ -158,6 +175,19 @@ export function Component() {
     alive.current = true;
     return () => { alive.current = false; stopAll.current = true; current.current?.ctl.abort(); };
   }, []);
+
+  const loadAlbums = useCallback(async () => {
+    setAlbumsError(false);
+    try { setAlbums(await listEveryAlbum()); } catch { setAlbumsError(true); }
+  }, []);
+  useEffect(() => { void loadAlbums(); }, [loadAlbums]);
+  // opened again from another album: that one is chosen
+  useEffect(() => { setAlbumId(wanted); }, [wanted]);
+  // an album that is not there (deleted, a bad link) is not kept as the choice
+  useEffect(() => { if (albums && albumId && !albums.some((a) => a.id === albumId)) setAlbumId(''); }, [albums, albumId]);
+
+  const albumName = (id?: string) => (id ? albums?.find((a) => a.id === id)?.title ?? '' : '');
+  const albumChoices = useMemo(() => (albums ?? []).map((a) => ({ value: a.id, label: a.title, icon: a.private ? 'lock' : 'folder', hint: a.private ? 'Private' : 'Public' })), [albums]);
 
   const patch = useCallback((key: string, change: Partial<Entry>) => {
     if (!alive.current) return;
@@ -186,15 +216,18 @@ export function Component() {
       if (!next || stopAll.current || !alive.current) break;
       const ctl = new AbortController();
       current.current = { key: next.key, ctl };
-      patch(next.key, { status: 'uploading', percent: 0, error: undefined });
+      // a retry goes to the album the file was first sent to; a new file to the one chosen now
+      const target = next.albumId ?? albumRef.current;
+      patch(next.key, { status: 'uploading', percent: 0, error: undefined, albumId: target });
       try {
-        const media = await uploadMedia(next.file, {
+        const result = await uploadFile(next.file, {
+          albumId: target || undefined,
           caption: captionRef.current,
           signal: ctl.signal,
           // every byte sent: the server is now storing the file and making its thumbnail
           onProgress: (p) => patch(next.key, p.percent >= 100 ? { status: 'processing', percent: 100 } : { status: 'uploading', percent: p.percent }),
         });
-        patch(next.key, { status: 'done', percent: 100, media });
+        patch(next.key, { status: 'done', percent: 100, media: result.item, duplicate: result.duplicate });
       } catch (e) {
         patch(next.key, isAbort(e) ? { status: 'cancelled', percent: 0 } : { status: 'failed', percent: 0, error: mediaErrorMessage(e) });
       }
@@ -245,6 +278,27 @@ export function Component() {
             <input ref={input} type="file" multiple accept={ACCEPT} style={hidden} tabIndex={-1} aria-hidden="true" onChange={onPick} />
           </div>
 
+          <div style={fieldWrap}>
+            <span style={fieldLabel} id="xg-upload-album-label">Album</span>
+            <Dropdown
+              label="Album"
+              none="No album (library only)"
+              value={albumId}
+              options={albumChoices}
+              loading={albums === null && !albumsError}
+              disabled={running}
+              empty="No albums yet. Make one on Albums."
+              onChange={(v) => setAlbumId(String(v))}
+              target="setting:xgallery.upload.album"
+            />
+            <span style={fieldHint}>
+              {albumId ? `Everything in this upload goes into “${albumName(albumId)}”.` : 'They go into the library; add them to an album later.'}
+            </span>
+            {albumsError && (
+              <Note tone="warning">Could not load the albums. <Button size="sm" tone="ghost" icon="refresh" onClick={() => void loadAlbums()}>Try again</Button></Note>
+            )}
+          </div>
+
           <TextField
             label="Caption"
             value={caption}
@@ -259,12 +313,19 @@ export function Component() {
           {entries.length > 0 && (
             <ul style={list} aria-label="Files">
               {entries.map((e) => (
-                <FileRow key={e.key} entry={e} onRemove={() => remove(e.key)} onCancel={() => cancel(e.key)} onRetry={() => retry(e.key)} />
+                <FileRow key={e.key} entry={e} albumName={albumName(e.albumId)} onRemove={() => remove(e.key)} onCancel={() => cancel(e.key)} onRetry={() => retry(e.key)} />
               ))}
             </ul>
           )}
 
-          {allDone && <Note tone="success">{done === 1 ? 'Uploaded. It is in the library now.' : `All ${done} uploaded. They are in the library now.`}</Note>}
+          {allDone && (
+            <Note tone="success">
+              {done === 1 ? 'Uploaded.' : `All ${done} uploaded.`}{' '}
+              {albumName(entries[0]?.albumId) && entries.every((e) => e.albumId === entries[0]?.albumId)
+                ? <Button size="sm" tone="ghost" icon="folder" onClick={() => navigate(`/albums/${encodeURIComponent(entries[0]!.albumId!)}`)}>Open “{albumName(entries[0]?.albumId)}”</Button>
+                : <Button size="sm" tone="ghost" icon="grid" onClick={() => navigate('/library')}>Open the library</Button>}
+            </Note>
+          )}
           {!running && failed > 0 && <Note tone="warning">{failed === 1 ? 'One file did not upload.' : `${failed} files did not upload.`} Use the retry button on its row to send it again.</Note>}
 
           <div style={bar} role="toolbar" aria-label="Upload">

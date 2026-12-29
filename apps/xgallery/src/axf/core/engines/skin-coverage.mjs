@@ -28,6 +28,10 @@
  * is [plugin, ui, app, global, default] and the child overrides the parent. `default` is the hub default skin (Nov 14
  * 2026): the floor every app stands on without opting in.
  *
+ * Maps (asset-map@1, engines/asset-map.mjs): a skin changes what is on screen through the asset maps, so every
+ * registered asset type must have its map in the map of maps. `typeMaps` says which map each type's assets are in and
+ * `typesWithoutMap` is what CI fails on; both read the map of maps the asset-map engine answers, nothing is listed here.
+ *
  * Plain JS shared by the TS engine (skin.ts), the build engine, the CLI and the console server. Pure.
  */
 
@@ -230,4 +234,24 @@ export function partsErrors(parts, spec, targets = {}) {
     if (!isObj(values)) out.push(`data.parts.${type} must be an object (token → value)`);
   }
   return out;
+}
+
+/* ---------------------------------------------------------------- maps (asset-map@1) */
+
+/**
+ * Which asset map each registered type's assets are in. `spec` = asset-types.json `types`, `mapOfMaps` = what the
+ * asset-map engine answers (`createAssetMaps().mapOfMaps()`, after `adoptAssetTypes(spec)`). Registry order; `map` is
+ * '' for a type no map takes.
+ */
+export function typeMaps(spec, mapOfMaps) {
+  const maps = isObj(mapOfMaps) && Array.isArray(mapOfMaps.maps) ? mapOfMaps.maps.filter(isObj) : [];
+  return Object.keys(isObj(spec) ? spec : {}).map((type) => {
+    const m = maps.find((x) => Array.isArray(x.assetTypes) && x.assetTypes.includes(type));
+    return { type, label: str(spec[type]?.label, 80) || type, map: m ? str(m.id, 60) : '', standalone: m?.standalone === true };
+  });
+}
+
+/** The types with no map in the map of maps: a skin can't reach their assets. The rows CI fails on. */
+export function typesWithoutMap(spec, mapOfMaps) {
+  return typeMaps(spec, mapOfMaps).filter((r) => !r.map);
 }
