@@ -1,0 +1,812 @@
+[
+ {
+  "id": "p-12c1d5ff",
+  "title": "Overlay fixes",
+  "slots": 6,
+  "old": {
+   "id": "p-12c1d5ff",
+   "title": "Overlay fixes",
+   "by": "rules+model",
+   "model": {
+    "asked": true,
+    "error": "",
+    "dropped": {},
+    "said": [],
+    "index": {
+     "shown": 1500,
+     "total": 4343
+    }
+   },
+   "rounds": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ],
+    [
+     5
+    ],
+    [
+     6
+    ]
+   ],
+   "steps": [
+    {
+     "n": 1,
+     "id": "s-818e2e3c",
+     "title": "Double tap the bubble to mute or unmute everywhere, triple tap to mute or unmute only the console",
+     "round": 1,
+     "files": [
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/TapRules.kt",
+      "apps/phone-connect/app/src/test/java/ai/amberx/phoneconnect/overlaymenu/TapRulesTest.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/micmute/MicMuteController.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/micmute/MicMuteRules.kt",
+      "apps/phone-connect/app/src/test/java/ai/amberx/phoneconnect/micmute/MicMuteRulesTest.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/connect/OverlayConnect.kt",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/WebHost.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/PhoneConnectProvider.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/PhoneConnectRoad.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/PhoneConnectRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/PhoneConnectRulesTest.java"
+     ],
+     "from": "model",
+     "after": [],
+     "wait": "",
+     "why": "Double and triple tap on the bubble with a tap-wait setting, global mute through MicMuteController, and a new console-only mic mute in console-droid asked for over the shared road; needs no other step.",
+     "scope": [
+      "apps/phone-connect/",
+      "apps/console-droid/",
+      "framework/",
+      "_claude/"
+     ],
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "New mute verb on the private road between two apps plus WebView microphone internals: a cross-port contract."
+    },
+    {
+     "n": 2,
+     "id": "s-231fb8a1",
+     "title": "No floating Close button: an X at the end of the tab bar, by the plus, closes the whole app",
+     "round": 1,
+     "files": [
+      "apps/console-droid/OVERLAY.md",
+      "README.md",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/TabStrip.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/TabRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/TabRulesTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayService.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayRulesTest.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayTapTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/SafeArea.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/SafeAreaTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ConsoleActivity.java",
+      "apps/console-droid/app/src/main/res/values/strings.xml",
+      "apps/console-droid/README.md"
+     ],
+     "from": "text+model",
+     "after": [],
+     "wait": "",
+     "why": "Removes the docked Close toolbar in the floating full screen and adds a fixed X by the plus in the tab bar that closes the whole app; needs no other step.",
+     "scope": [
+      "apps/console-droid/",
+      "apps/console-web/plugins/approvals-banner/",
+      "apps/devconsole/",
+      "framework/",
+      "_claude/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Native UI and wiring inside one app, with tests and docs."
+    },
+    {
+     "n": 3,
+     "id": "s-64de8bf8",
+     "title": "The console app's overlay can be edited just like the Phone Connect bubble",
+     "round": 2,
+     "files": [
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayContract.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayContractTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayService.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayRulesTest.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayTapTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/NativeBridge.java",
+      "apps/console-droid/OVERLAY.md",
+      "apps/devconsole/plugins/phone-connect/overlay-look.ts",
+      "apps/devconsole/plugins/phone-connect/overlay-look.test.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts"
+     ],
+     "from": "text+model",
+     "after": [
+      1,
+      2
+     ],
+     "wait": "Waits for step 2: both change apps/console-droid/OVERLAY.md and 4 more",
+     "why": "One shared overlay-look contract and one settings screen for both overlays, on the new desktop and from the overlay's long press menu; builds on s1's OverlayMenuPrefs.kt (tap-wait setting) and on s2's OverlayService.java, OverlayRules and OVERLAY.md without the docked toolbar.",
+     "scope": [
+      "apps/console-droid/",
+      "apps/phone-connect/",
+      "apps/console-web/plugins/approvals-banner/",
+      "apps/devconsole/",
+      "framework/",
+      "_claude/"
+     ],
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Shared look contract across two Android apps and the desktop, with carry-over of current values: cross-port contract and migration."
+    },
+    {
+     "n": 4,
+     "id": "s-bc00e01f",
+     "title": "Holding Record call, Background audio or Background video opens a player with those recordings",
+     "round": 2,
+     "files": [
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/views/RecordingsView.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/recorder/RecordingList.kt",
+      "apps/phone-connect/app/src/test/kotlin/ai/amberx/axf/phoneconnect/link/RecordingListTest.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/recorder/Uploader.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/Commands.kt",
+      "apps/phone-connect/app/src/main/AndroidManifest.xml",
+      "apps/phone-connect/app/src/main/res/values/strings.xml",
+      "apps/phone-connect/app/build.gradle.kts"
+     ],
+     "from": "text+model",
+     "after": [
+      1
+     ],
+     "wait": "Waits for step 1: both change apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt",
+     "why": "Holding Record call, Background audio or Background video opens a new player listing local and uploaded recordings; builds on s1's OverlayBubble.kt touch handling (same file).",
+     "scope": [
+      "apps/phone-connect/",
+      "apps/devconsole/",
+      "framework/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "App UI, a player screen and tests inside one app."
+    },
+    {
+     "n": 5,
+     "id": "s-42144949",
+     "title": "Approvals come up on the overlay, or in the new dialog on the desktop, never in the old console's dialog",
+     "round": 3,
+     "files": [
+      "apps/console-web/plugins/phone-connect/web/OverlayMenuView.tsx",
+      "apps/devconsole/plugins/phone-connect/approvals.ts",
+      "apps/devconsole/plugins/phone-connect/approvals.test.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts",
+      "apps/devconsole/plugins/phone-connect/screen.ts",
+      "apps/devconsole/plugins/phone-connect/shared.ts",
+      "apps/devconsole/plugins/phone-connect/phone-connect.test.ts",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/ApprovalOverlay.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/WatchService.kt",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ApprovalFeed.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ApprovalFeedRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/ApprovalFeedRulesTest.java"
+     ],
+     "from": "text+model",
+     "after": [
+      3
+     ],
+     "wait": "Waits for step 3: both change apps/devconsole/plugins/phone-connect/index.ts",
+     "why": "New console's own approval dialog on the desktop, the overlay everywhere else, Approve and Deny on the overlay row, never in two places; old console untouched. Adds to the new console's phone-connect index.ts that s3 also changes.",
+     "scope": [
+      "apps/devconsole/",
+      "apps/phone-connect/",
+      "framework/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI on the new console plus routing and wiring; no new contract design."
+    },
+    {
+     "n": 6,
+     "id": "s-8fa6d694",
+     "title": "Clear all on the Phone Connect overlay really clears the list",
+     "round": 4,
+     "files": [
+      "apps/console-web/plugins/phone-connect/web/OverlayMenuView.tsx",
+      "framework/react/components/Controls.tsx",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayWebPanel.kt",
+      "apps/devconsole/plugins/phone-connect/screen.ts",
+      "apps/devconsole/plugins/phone-connect/shared.ts",
+      "apps/devconsole/plugins/phone-connect/phone-connect.test.ts"
+     ],
+     "from": "text+model",
+     "after": [
+      5
+     ],
+     "wait": "Waits for step 5: both change apps/console-web/plugins/phone-connect/web/OverlayMenuView.tsx and 3 more",
+     "why": "Clear all works from the panel itself with no browser confirm, waiting items stay, badge count is right; builds on the new console's overlay panel rows in screen.ts and shared.ts as s5 leaves them.",
+     "scope": [
+      "apps/devconsole/",
+      "apps/phone-connect/",
+      "framework/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Small plugin UI fix with tests."
+    }
+   ],
+   "log": [
+    "model pass: named files and dependencies",
+    "model pass: the file list was cut to 1500 of 4343 files in the places it looks (small places whole, then the likeliest by the steps' words)",
+    "round 1: step 1, 2 side by side",
+    "round 2: step 3, 4 side by side",
+    "round 3: step 5",
+    "round 4: step 6",
+    "step 1 (round 1): apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/TapRules.kt, apps/phone-connect/app/src/test/java/ai/amberx/phoneconnect/overlaymenu/TapRulesTest.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt +9 [the model pass]; starts at once",
+    "step 1: the plan's folders are where it looks and works, not files it shares: apps/phone-connect/, apps/console-droid/, framework/, _claude/",
+    "step 1: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json",
+    "step 2 (round 1): apps/console-droid/OVERLAY.md, README.md, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/TabStrip.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/TabRules.java +10 [its text and the model pass]; starts at once",
+    "step 2: the plan's folders are where it looks and works, not files it shares: apps/console-droid/, approvals-banner/, apps/devconsole/, framework/ +1",
+    "step 2: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json",
+    "step 3 (round 2): apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayContract.java, apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayContractTest.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayService.java +8 [its text and the model pass]; waits for step 1, 2's work (One shared overlay-look contract and one settings screen for both overlays, on the new desktop and from the overlay's long press menu; builds on s1's OverlayMenuPrefs.kt (tap-wait setting) and on s2's OverlayService.java, OverlayRules and OVERLAY.md without the docked toolbar.); after step 1: both change apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt",
+    "step 3: the plan's folders are where it looks and works, not files it shares: apps/console-droid/, apps/phone-connect/, approvals-banner/, apps/devconsole/ +2",
+    "step 3: status and notes files are not counted, its lines go in its own notes file: changes/, sessions/, tracker.json",
+    "step 4 (round 2): apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/views/RecordingsView.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/recorder/RecordingList.kt, apps/phone-connect/app/src/test/kotlin/ai/amberx/axf/phoneconnect/link/RecordingListTest.kt +5 [its text and the model pass]; waits for step 1's work (Holding Record call, Background audio or Background video opens a new player listing local and uploaded recordings; builds on s1's OverlayBubble.kt touch handling (same file).); after step 1: both change apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt",
+    "step 4: the plan's folders are where it looks and works, not files it shares: apps/phone-connect/, apps/devconsole/, framework/",
+    "step 5 (round 3): phone-connect/web/OverlayMenuView.tsx, phone-connect/approvals.ts, phone-connect/approvals.test.ts, phone-connect/index.ts +8 [its text and the model pass]; waits for step 3's work (New console's own approval dialog on the desktop, the overlay everywhere else, Approve and Deny on the overlay row, never in two places; old console untouched. Adds to the new console's phone-connect index.ts that s3 also changes.); after step 3: both change apps/devconsole/plugins/phone-connect/index.ts",
+    "step 5: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, apps/phone-connect/, framework/",
+    "step 6 (round 4): phone-connect/web/OverlayMenuView.tsx, framework/react/components/Controls.tsx, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayWebPanel.kt, phone-connect/screen.ts +2 [its text and the model pass]; waits for step 5's work (Clear all works from the panel itself with no browser confirm, waiting items stay, badge count is right; builds on the new console's overlay panel rows in screen.ts and shared.ts as s5 leaves them.); after step 5: both change apps/console-web/plugins/phone-connect/web/OverlayMenuView.tsx, apps/devconsole/plugins/phone-connect/phone-connect.test.ts \u2026",
+    "step 6: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, apps/phone-connect/, framework/"
+   ]
+  },
+  "new": {
+   "id": "p-12c1d5ff",
+   "title": "Overlay fixes",
+   "by": "fable",
+   "slots": 6,
+   "asks": 1,
+   "refused": [],
+   "planning": [
+    {
+     "n": 1,
+     "id": "s-818e2e3c",
+     "title": "Double tap the bubble to mute or unmute everywhere, triple tap to mute or unmute only the console"
+    },
+    {
+     "n": 2,
+     "id": "s-231fb8a1",
+     "title": "No floating Close button: an X at the end of the tab bar, by the plus, closes the whole app"
+    },
+    {
+     "n": 3,
+     "id": "s-64de8bf8",
+     "title": "The console app's overlay can be edited just like the Phone Connect bubble"
+    },
+    {
+     "n": 4,
+     "id": "s-bc00e01f",
+     "title": "Holding Record call, Background audio or Background video opens a player with those recordings"
+    },
+    {
+     "n": 5,
+     "id": "s-42144949",
+     "title": "Approvals come up on the overlay, or in the new dialog on the desktop, never in the old console's dialog"
+    },
+    {
+     "n": 6,
+     "id": "s-8fa6d694",
+     "title": "Clear all on the Phone Connect overlay really clears the list"
+    }
+   ],
+   "model": {
+    "asked": true,
+    "error": "",
+    "dropped": {},
+    "index": {
+     "shown": 1500,
+     "total": 4343
+    }
+   },
+   "rounds": [
+    [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    [
+     7,
+     8,
+     9,
+     10,
+     13
+    ],
+    [
+     11,
+     12
+    ]
+   ],
+   "steps": [
+    {
+     "n": 1,
+     "id": "s1",
+     "title": "Console app: a microphone mute for the console alone, asked for over the private road",
+     "round": 1,
+     "files": [
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ConsoleMute.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ConsoleMuteRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/ConsoleMuteRulesTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/WebHost.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/PhoneConnectRoad.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/PhoneConnectProvider.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/PhoneConnectRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/PhoneConnectRulesTest.java",
+      "apps/console-droid/app/src/main/res/values/strings_mute.xml",
+      "apps/console-droid/CONSOLE-MUTE.md"
+     ],
+     "after": [],
+     "why": "Adds the console-only microphone mute to the console app and the road calls that ask for it; needs no other step's output.",
+     "wait": "",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "A cross-port contract between two apps (the private road) plus WebView audio internals.",
+     "covers": [
+      1
+     ],
+     "carried": 0,
+     "chars": 3610
+    },
+    {
+     "n": 2,
+     "id": "s2",
+     "title": "Console app: no floating Close button, an X at the end of the tab bar closes the whole app",
+     "round": 1,
+     "files": [
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/TabStrip.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/TabRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/TabRulesTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayService.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayRulesTest.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayTapTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/SafeArea.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/SafeAreaTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ShellRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/ShellRulesTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ConsoleActivity.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/NativeBridge.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/Opens.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OpensRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OpensRulesTest.java",
+      "apps/console-droid/app/src/main/res/values/strings.xml",
+      "apps/console-droid/OVERLAY.md",
+      "apps/console-droid/README.md"
+     ],
+     "after": [],
+     "why": "Removes the docked toolbar in the floating full screen and adds the X, the approvals count and the close action to the tab bar; needs no other step's output.",
+     "wait": "",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Android shell UI, rules and tests inside one app.",
+     "covers": [
+      2
+     ],
+     "carried": 0,
+     "chars": 3763
+    },
+    {
+     "n": 3,
+     "id": "s3",
+     "title": "One shared overlay-look contract for both overlays (Phone Connect bubble and console app)",
+     "round": 1,
+     "files": [
+      "framework/core/overlay-look.mjs",
+      "framework/core/overlay-look.test.mjs",
+      "framework/spec/OVERLAY-LOOK.md"
+     ],
+     "after": [],
+     "why": "Writes the one overlay-look@1 contract, the carry-over mapping and the delivery rules that the settings screen and both apps build on; needs no other step's output.",
+     "wait": "",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "A cross-port contract with schema and migration design that changes how the overlays work across apps.",
+     "covers": [
+      3
+     ],
+     "carried": 0,
+     "chars": 5368
+    },
+    {
+     "n": 4,
+     "id": "s4",
+     "title": "New desktop: its own approval dialog, and the rule for where an approval shows",
+     "round": 1,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/approval-route.ts",
+      "apps/devconsole/plugins/phone-connect/approval-route.test.ts",
+      "apps/devconsole/plugins/phone-connect/approval-actions.ts",
+      "apps/devconsole/plugins/phone-connect/approvals-dialog.ts",
+      "apps/devconsole/plugins/phone-connect/approvals-dialog.test.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts",
+      "apps/devconsole/plugins/phone-connect/README.md"
+     ],
+     "after": [],
+     "why": "Adds the new desktop's approval dialog, the where-it-shows rule with its presence signal, and the one place that reads and decides approvals through the hub; needs no other step's output.",
+     "wait": "",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Defines the cross-port contract (presence signal and routing rule) between the new desktop and the phone app.",
+     "covers": [
+      5
+     ],
+     "carried": 0,
+     "chars": 4651
+    },
+    {
+     "n": 5,
+     "id": "s5",
+     "title": "Clear all on the Phone Connect overlay panel really clears the list (new console)",
+     "round": 1,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/clear-all.ts",
+      "apps/devconsole/plugins/phone-connect/clear-all.test.ts",
+      "apps/devconsole/plugins/phone-connect/screen.ts",
+      "apps/devconsole/plugins/phone-connect/phone-connect.test.ts"
+     ],
+     "after": [],
+     "why": "Makes Clear all work from the panel itself with no browser dialog; needs no other step's output.",
+     "wait": "",
+     "minutes": 20,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI fix and tests on the framework.",
+     "covers": [
+      6
+     ],
+     "carried": 0,
+     "chars": 2707
+    },
+    {
+     "n": 6,
+     "id": "s6",
+     "title": "Phone Connect: a player that lists and plays call, background audio and background video recordings",
+     "round": 1,
+     "files": [
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsPlayerActivity.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsPlayer.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsIndex.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsRemote.kt",
+      "apps/phone-connect/app/src/test/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsIndexTest.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/recorder/Uploader.kt",
+      "apps/phone-connect/app/src/main/AndroidManifest.xml",
+      "apps/phone-connect/app/build.gradle.kts",
+      "apps/phone-connect/app/src/main/res/values/strings_player.xml"
+     ],
+     "after": [],
+     "why": "Adds the recordings player and its list of local and uploaded recordings to Phone Connect; needs no other step's output.",
+     "wait": "",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "App screen, file listing and tests inside one app.",
+     "covers": [
+      4
+     ],
+     "carried": 0,
+     "chars": 3996
+    },
+    {
+     "n": 7,
+     "id": "s7",
+     "title": "Phone Connect bubble: double tap mutes everywhere, triple tap mutes only the console",
+     "round": 2,
+     "files": [
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/TapRules.kt",
+      "apps/phone-connect/app/src/test/java/ai/amberx/phoneconnect/overlay/TapRulesTest.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/micmute/MicMuteController.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/micmute/MicMuteRules.kt",
+      "apps/phone-connect/app/src/test/java/ai/amberx/phoneconnect/micmute/MicMuteRulesTest.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/micmute/ConsoleMuteRoad.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/Commands.kt",
+      "apps/phone-connect/app/src/main/res/values/strings_taps.xml"
+     ],
+     "after": [
+      1
+     ],
+     "why": "Adds double and triple tap, their settings, the two mute signs and the voice commands to the bubble; needs from s1 the console-only mute and its road calls (CONSOLE-MUTE.md) that the triple tap asks for.",
+     "wait": "Waits for step 1: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Touch handling, settings and tests inside one app, on a contract already written.",
+     "covers": [
+      1
+     ],
+     "carried": 0,
+     "chars": 4724
+    },
+    {
+     "n": 8,
+     "id": "s8",
+     "title": "New desktop: one overlay settings dialog for both overlays, with live preview and voice commands",
+     "round": 2,
+     "files": [
+      "apps/devconsole/plugins/overlay-look/plugin.json",
+      "apps/devconsole/plugins/overlay-look/index.ts",
+      "apps/devconsole/plugins/overlay-look/screen.ts",
+      "apps/devconsole/plugins/overlay-look/overlay-look.test.ts",
+      "apps/devconsole/plugins/overlay-look/README.md",
+      "apps/devconsole/desk/settings-list.mjs"
+     ],
+     "after": [
+      3
+     ],
+     "why": "Adds the one overlay settings dialog to the new desktop; needs from s3 the shared overlay-look contract (fields, capability table, commands) and the delivery path it sends changes along.",
+     "wait": "Waits for step 3: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI on the framework, drawn from a contract already written.",
+     "covers": [
+      3
+     ],
+     "carried": 0,
+     "chars": 4467
+    },
+    {
+     "n": 9,
+     "id": "s9",
+     "title": "Phone Connect: approvals and vetoes reach the overlay with no console page open, and only when he is not on the desktop",
+     "round": 2,
+     "files": [
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/WatchService.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/ApprovalOverlay.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/PopupOverlay.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/ConsoleOverlay.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/ApprovalRoute.kt",
+      "apps/phone-connect/app/src/test/kotlin/ai/amberx/axf/phoneconnect/watch/ApprovalRouteTest.kt",
+      "apps/phone-connect/app/src/main/res/values/strings_approvals.xml"
+     ],
+     "after": [
+      4
+     ],
+     "why": "Makes the phone app bring approvals to the overlay by itself and stay quiet while the desktop has them; needs from s4 the where-it-shows rule and the presence signal it must follow, and how approvals are read and decided through the hub.",
+     "wait": "Waits for step 4: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "App service work and tests on a contract already written.",
+     "covers": [
+      5
+     ],
+     "carried": 0,
+     "chars": 5298
+    },
+    {
+     "n": 10,
+     "id": "s10",
+     "title": "Overlay panel (new console): Approve and Deny on every waiting row, and say when approvals cannot be read",
+     "round": 2,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/notice-row.ts",
+      "apps/devconsole/plugins/phone-connect/notice-row.test.ts",
+      "apps/devconsole/plugins/phone-connect/screen.ts",
+      "apps/devconsole/plugins/phone-connect/phone-connect.test.ts",
+      "apps/devconsole/plugins/phone-connect/approval-actions.ts"
+     ],
+     "after": [
+      4,
+      5
+     ],
+     "why": "Adds Approve and Deny to the panel's collapsed rows and the cannot-read and decided texts; needs from s4 approval-actions.ts (reading and deciding through the hub) and approval-route.ts, and from s5 the panel in screen.ts and phone-connect.test.ts as it left them, since both steps change those files",
+     "wait": "Waits for step 5: both change apps/devconsole/plugins/phone-connect/phone-connect.test.ts and 1 more",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI and tests on the framework.",
+     "covers": [
+      5
+     ],
+     "carried": 0,
+     "chars": 4939
+    },
+    {
+     "n": 11,
+     "id": "s11",
+     "title": "Phone Connect: holding Record call, Background audio or Background video opens the player (rows and voice)",
+     "round": 3,
+     "files": [
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/RowHoldRules.kt",
+      "apps/phone-connect/app/src/test/java/ai/amberx/phoneconnect/overlay/RowHoldRulesTest.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/Commands.kt"
+     ],
+     "after": [
+      6,
+      7
+     ],
+     "why": "Wires the hold on the three recorder rows and the voice commands to the player; needs from s6 the player and its public entry, and from s7 OverlayBubble.kt and Commands.kt as it left them, since both steps change those files.",
+     "wait": "Waits for step 7: both change apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt and 1 more",
+     "minutes": 20,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Small wiring and tests inside one app.",
+     "covers": [
+      4
+     ],
+     "carried": 0,
+     "chars": 3742
+    },
+    {
+     "n": 12,
+     "id": "s12",
+     "title": "Phone Connect side of the shared overlay look: same contract, carries the console app's look with no page loaded",
+     "round": 3,
+     "files": [
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/sync/OverlayCommandReceiver.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/sync/OverlayStateReporter.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/sync/ConsoleLookRoad.kt",
+      "apps/phone-connect/app/src/test/java/ai/amberx/phoneconnect/overlaymenu/OverlayLookContractTest.kt"
+     ],
+     "after": [
+      3,
+      7
+     ],
+     "why": "Brings the Phone Connect bubble onto the shared contract and makes the app carry the console app's look with no page loaded; needs from s3 the contract and the delivery path, and from s7 OverlayMenuPrefs.kt as it left it (both steps change that file) and its road client to follow.",
+     "wait": "Waits for step 7: both change apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "App wiring and tests on a contract already written.",
+     "covers": [
+      3
+     ],
+     "carried": 0,
+     "chars": 4094
+    },
+    {
+     "n": 13,
+     "id": "s13",
+     "title": "Console app: its overlay takes the full shared look, with current values carried over and a long press menu to edit it",
+     "round": 2,
+     "files": [
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayLookRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayLookRulesTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayService.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayContract.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayContractTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayRulesTest.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/TabStrip.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/PhoneConnectRoad.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/PhoneConnectProvider.java",
+      "apps/console-droid/app/src/main/java/ai/amberx/consoleapp/PhoneConnectRules.java",
+      "apps/console-droid/app/src/test/java/ai/amberx/consoleapp/PhoneConnectRulesTest.java",
+      "apps/console-droid/OVERLAY.md"
+     ],
+     "after": [
+      1,
+      2,
+      3
+     ],
+     "why": "Makes the console app's overlay draw from the shared look, carry his values over and offer Edit overlay; needs from s3 the contract, mapping and road messages, from s2 the overlay and tab bar files with the X and its long press menu as it left them, and from s1 the road files as it left them, since ",
+     "wait": "Waits for step 2: both change apps/console-droid/OVERLAY.md and 4 more",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Android shell work and tests inside one app, on a contract already written.",
+     "covers": [
+      3
+     ],
+     "carried": 0,
+     "chars": 4870
+    }
+   ],
+   "covers": {
+    "1": [
+     1,
+     7
+    ],
+    "2": [
+     2
+    ],
+    "3": [
+     3,
+     8,
+     12,
+     13
+    ],
+    "4": [
+     6,
+     11
+    ],
+    "5": [
+     4,
+     9,
+     10
+    ],
+    "6": [
+     5
+    ]
+   },
+   "uncovered": [],
+   "log": [
+    "design: Fable made 13 build steps from the plan's 6 planning steps for 6 slots; 6 can start at once",
+    "design: the file list was cut to 1500 of 4343 files in the places it looks (small places whole, then the likeliest by the plan's words)",
+    "plan step 1 (Double tap the bubble to mute or unmute everywhere, triple t) \u2192 build step 1, 7",
+    "plan step 2 (No floating Close button: an X at the end of the tab bar, by) \u2192 build step 2",
+    "plan step 3 (The console app's overlay can be edited just like the Phone ) \u2192 build step 3, 8, 12, 13",
+    "plan step 4 (Holding Record call, Background audio or Background video op) \u2192 build step 6, 11",
+    "plan step 5 (Approvals come up on the overlay, or in the new dialog on th) \u2192 build step 4, 9, 10",
+    "plan step 6 (Clear all on the Phone Connect overlay really clears the lis) \u2192 build step 5",
+    "build step 1: Console app: a microphone mute for the console alone, asked for over the private [Fable (the splitter picked: A cross-port contract between two apps (the private road) plus WebView audio internals.), 30 min]: apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ConsoleMute.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ConsoleMuteRules.java, apps/console-droid/app/src/test/java/ai/amberx/consoleapp/ConsoleMuteRulesTest.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/WebHost.java +6; starts at once",
+    "build step 2: Console app: no floating Close button, an X at the end of the tab bar closes the [Opus (the splitter picked: Android shell UI, rules and tests inside one app.), 30 min]: apps/console-droid/app/src/main/java/ai/amberx/consoleapp/TabStrip.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/TabRules.java, apps/console-droid/app/src/test/java/ai/amberx/consoleapp/TabRulesTest.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayService.java +15; starts at once",
+    "build step 3: One shared overlay-look contract for both overlays (Phone Connect bubble and con [Fable (the splitter picked: A cross-port contract with schema and migration design that changes how the overlays work across apps.), 30 min]: framework/core/overlay-look.mjs, framework/core/overlay-look.test.mjs, framework/spec/OVERLAY-LOOK.md; starts at once",
+    "build step 4: New desktop: its own approval dialog, and the rule for where an approval shows [Fable (the splitter picked: Defines the cross-port contract (presence signal and routing rule) between the new desktop and the phone app.), 30 min]: phone-connect/approval-route.ts, phone-connect/approval-route.test.ts, phone-connect/approval-actions.ts, phone-connect/approvals-dialog.ts +3; starts at once",
+    "build step 5: Clear all on the Phone Connect overlay panel really clears the list (new console [Opus (the splitter picked: Plugin UI fix and tests on the framework.), 20 min]: phone-connect/clear-all.ts, phone-connect/clear-all.test.ts, phone-connect/screen.ts, phone-connect/phone-connect.test.ts; starts at once",
+    "build step 6: Phone Connect: a player that lists and plays call, background audio and backgrou [Opus (the splitter picked: App screen, file listing and tests inside one app.), 30 min]: apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsPlayerActivity.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsPlayer.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsIndex.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsRemote.kt +5; starts at once",
+    "build step 7: Phone Connect bubble: double tap mutes everywhere, triple tap mutes only the con [Opus (the splitter picked: Touch handling, settings and tests inside one app, on a contract already written.), 30 min]: apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/TapRules.kt, apps/phone-connect/app/src/test/java/ai/amberx/phoneconnect/overlay/TapRulesTest.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt +6; waits for step 1's work (Adds double and triple tap, their settings, the two mute signs and the voice commands to the bubble; needs from s1 the console-only mute and its road calls (CONSOLE-MUTE.md) that the triple tap asks for.)",
+    "build step 8: New desktop: one overlay settings dialog for both overlays, with live preview an [Opus (the splitter picked: Plugin UI on the framework, drawn from a contract already written.), 30 min]: overlay-look/plugin.json, overlay-look/index.ts, overlay-look/screen.ts, overlay-look/overlay-look.test.ts +2; waits for step 3's work (Adds the one overlay settings dialog to the new desktop; needs from s3 the shared overlay-look contract (fields, capability table, commands) and the delivery path it sends changes along.)",
+    "build step 9: Phone Connect: approvals and vetoes reach the overlay with no console page open, [Opus (the splitter picked: App service work and tests on a contract already written.), 30 min]: apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/WatchService.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/ApprovalOverlay.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/PopupOverlay.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/ConsoleOverlay.kt +3; waits for step 4's work (Makes the phone app bring approvals to the overlay by itself and stay quiet while the desktop has them; needs from s4 the where-it-shows rule and the presence signal it must follow, and how approvals are read and decided through the hub.)",
+    "build step 10: Overlay panel (new console): Approve and Deny on every waiting row, and say when [Opus (the splitter picked: Plugin UI and tests on the framework.), 30 min]: phone-connect/notice-row.ts, phone-connect/notice-row.test.ts, phone-connect/screen.ts, phone-connect/phone-connect.test.ts +1; waits for step 4, 5's work (Adds Approve and Deny to the panel's collapsed rows and the cannot-read and decided texts; needs from s4 approval-actions.ts (reading and deciding through the hub) and approval-route.ts, and from s5 the panel in screen.ts and phone-connect.test.ts as it left them, since both steps change those files)",
+    "build step 11: Phone Connect: holding Record call, Background audio or Background video opens t [Opus (the splitter picked: Small wiring and tests inside one app.), 20 min]: apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/RowHoldRules.kt, apps/phone-connect/app/src/test/java/ai/amberx/phoneconnect/overlay/RowHoldRulesTest.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/Commands.kt; waits for step 6, 7's work (Wires the hold on the three recorder rows and the voice commands to the player; needs from s6 the player and its public entry, and from s7 OverlayBubble.kt and Commands.kt as it left them, since both steps change those files.)",
+    "build step 12: Phone Connect side of the shared overlay look: same contract, carries the consol [Opus (the splitter picked: App wiring and tests on a contract already written.), 30 min]: apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/sync/OverlayCommandReceiver.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/sync/OverlayStateReporter.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/sync/ConsoleLookRoad.kt +1; waits for step 3, 7's work (Brings the Phone Connect bubble onto the shared contract and makes the app carry the console app's look with no page loaded; needs from s3 the contract and the delivery path, and from s7 OverlayMenuPrefs.kt as it left it (both steps change that file) and its road client to follow.)",
+    "build step 13: Console app: its overlay takes the full shared look, with current values carried [Opus (the splitter picked: Android shell work and tests inside one app, on a contract already written.), 30 min]: apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayLookRules.java, apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayLookRulesTest.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayService.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayContract.java +9; waits for step 1, 2, 3's work (Makes the console app's overlay draw from the shared look, carry his values over and offer Edit overlay; needs from s3 the contract, mapping and road messages, from s2 the overlay and tab bar files with the X and its long press menu as it left them, and from s1 the road files as it left them, since )",
+    "round 1: step 1, 2, 3, 4, 5, 6 side by side",
+    "round 2: step 7, 8, 9, 10, 13 side by side",
+    "round 3: step 11, 12 side by side",
+    "step 1 (round 1): apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ConsoleMute.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/ConsoleMuteRules.java, apps/console-droid/app/src/test/java/ai/amberx/consoleapp/ConsoleMuteRulesTest.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/WebHost.java +6 [worked out before it was taken]; starts at once",
+    "step 2 (round 1): apps/console-droid/app/src/main/java/ai/amberx/consoleapp/TabStrip.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/TabRules.java, apps/console-droid/app/src/test/java/ai/amberx/consoleapp/TabRulesTest.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayService.java +15 [worked out before it was taken]; starts at once",
+    "step 3 (round 1): framework/core/overlay-look.mjs, framework/core/overlay-look.test.mjs, framework/spec/OVERLAY-LOOK.md [worked out before it was taken]; starts at once",
+    "step 4 (round 1): phone-connect/approval-route.ts, phone-connect/approval-route.test.ts, phone-connect/approval-actions.ts, phone-connect/approvals-dialog.ts +3 [worked out before it was taken]; starts at once",
+    "step 5 (round 1): phone-connect/clear-all.ts, phone-connect/clear-all.test.ts, phone-connect/screen.ts, phone-connect/phone-connect.test.ts [worked out before it was taken]; starts at once",
+    "step 6 (round 1): apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsPlayerActivity.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsPlayer.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsIndex.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/player/RecordingsRemote.kt +5 [worked out before it was taken]; starts at once",
+    "step 7 (round 2): apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/TapRules.kt, apps/phone-connect/app/src/test/java/ai/amberx/phoneconnect/overlay/TapRulesTest.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt +6 [worked out before it was taken]; waits for step 1's work",
+    "step 8 (round 2): overlay-look/plugin.json, overlay-look/index.ts, overlay-look/screen.ts, overlay-look/overlay-look.test.ts +2 [worked out before it was taken]; waits for step 3's work",
+    "step 9 (round 2): apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/WatchService.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/ApprovalOverlay.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/PopupOverlay.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/ConsoleOverlay.kt +3 [worked out before it was taken]; waits for step 4's work",
+    "step 10 (round 2): phone-connect/notice-row.ts, phone-connect/notice-row.test.ts, phone-connect/screen.ts, phone-connect/phone-connect.test.ts +1 [worked out before it was taken]; waits for step 4, 5's work; after step 4: both change apps/devconsole/plugins/phone-connect/approval-actions.ts",
+    "step 11 (round 3): apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/RowHoldRules.kt, apps/phone-connect/app/src/test/java/ai/amberx/phoneconnect/overlay/RowHoldRulesTest.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/Commands.kt [worked out before it was taken]; waits for step 6, 7's work; after step 7: both change apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlay/OverlayBubble.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/watch/Commands.kt",
+    "step 12 (round 3): apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/sync/OverlayCommandReceiver.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/sync/OverlayStateReporter.kt, apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/sync/ConsoleLookRoad.kt +1 [worked out before it was taken]; waits for step 3, 7's work; after step 7: both change apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayMenuPrefs.kt",
+    "step 13 (round 2): apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayLookRules.java, apps/console-droid/app/src/test/java/ai/amberx/consoleapp/OverlayLookRulesTest.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayService.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/OverlayContract.java +9 [worked out before it was taken]; waits for step 1, 2, 3's work; after step 1: both change apps/console-droid/app/src/main/java/ai/amberx/consoleapp/PhoneConnectProvider.java, apps/console-droid/app/src/main/java/ai/amberx/consoleapp/PhoneConnectRoad.java \u2026"
+   ]
+  },
+  "oldShape": {
+   "steps": 6,
+   "rounds": 4,
+   "atOnce": 2,
+   "peak": 2,
+   "models": {
+    "Fable": 2,
+    "Opus": 4
+   },
+   "minutes": {
+    "work": 0,
+    "wall": 0
+   }
+  },
+  "newShape": {
+   "steps": 13,
+   "rounds": 3,
+   "atOnce": 6,
+   "peak": 6,
+   "models": {
+    "Fable": 3,
+    "Opus": 10
+   },
+   "minutes": {
+    "work": 370,
+    "wall": 90
+   }
+  }
+ }
+]

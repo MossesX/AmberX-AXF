@@ -172,6 +172,10 @@ file. Its words are not read for "step 2" or "Then …": they are the plan's, ca
 plan's steps (found by the first real build of a design: "From the plan's step 1 …" made every build step wait for
 build step 1).
 
+**The host's test is in CI** (Dec 29 2026): the check `devconsole-pipeline-host`
+(`framework/cli/ci-checks.d/devconsole-pipeline-host.json`) runs `test.py` for any change to this plugin or Build
+Studio. Before, CI ran only `pipeline.test.ts`, and `test.py` was run by hand.
+
 **The splitter is never again told to keep the plan's steps as they are** (`split_proven.py`, run by `test.py`): the
 design brief may not carry that instruction in any wording; a take asks the design first; the prompt that keeps steps
 goes out for a plan's own steps only behind the loud fallback (SPLITTER FELL BACK: note, split log, alert); and the
