@@ -161,6 +161,17 @@ gave a named failure and exit 1.
 
 ## Tests
 
-See the step's result for the runs. The checks that cover this change: `pipeline-reference` (new),
-`devconsole-pipeline-plugin`, `python3 apps/devconsole/plugins/pipeline/test.py`, `ci-checks-parts`, and the
-framework rules' checks (`framework-rules.mjs check`).
+| Run | Result |
+| --- | --- |
+| `node apps/devconsole/plugins/pipeline/reference/verify.mjs --git` | 451 of 451 hashes the same, copy and commit |
+| The verifier made to fail (a byte added, a file deleted, a file too many) | 3 named failures, exit 1 |
+| `node framework/cli/framework-rules.mjs check` | 20 rule checks passed for 457 changed files |
+| `python3 apps/devconsole/plugins/pipeline/test.py` | 215 passed, 0 failed |
+| `node framework/cli/ci-scope.mjs tests --run` (what CI runs for this change) | 494 passed, 30 red |
+
+The 30 red ones are this box, not this change: 29 were run again on the commit before this one and are red there
+too (the old console's plugin tests that need Node 22's `--experimental-strip-types` or a `python` command this box
+does not have, and its token-control test), and `init-templates` found a folder another session left in
+`/tmp/sweep`. None is in the new console or names the reference folder. The new check `pipeline-reference`, the
+pipeline plugin's test, the theme, JSON-data, drop-down, toolbar, plugin-contract and stored-on-axHub checks are
+green.
