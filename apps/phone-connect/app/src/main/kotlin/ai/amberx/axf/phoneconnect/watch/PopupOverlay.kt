@@ -145,6 +145,15 @@ object PopupOverlay {
     /** Takes the card of pop-up [id] off the screen (the pop-up itself is untouched). */
     fun dismiss(id: String) { ui.post { cards[id]?.let { remove(it) } } }
 
+    /**
+     * Main thread. The console app's floating full screen went up over the cards ([ConsoleOverlay.front]): their window
+     * is added again as it is, so they stay within reach.
+     */
+    internal fun raiseNow() {
+        val host = root ?: return
+        if (!ConsoleOverlay.again(host)) cards.values.filter { it.shown }.forEach { remove(it) } // each still waits in the notifications
+    }
+
     private fun theme(ctx: Context): AxfTheme? =
         runCatching { AxfTheme.from((ctx.applicationContext as AxfApplication).kernel.runtime.compiled.value.theme) }.getOrNull()
 

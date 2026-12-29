@@ -107,4 +107,31 @@ public class OverlayRulesTest {
         assertEquals(OverlayRules.TOOLBAR, OverlayRules.verb(OverlayRules.APPROVALS, "dismiss"));
         assertEquals(OverlayRules.EXPANDED, OverlayRules.verb(OverlayRules.EXPANDED, "dismiss"));
     }
+
+    /**
+     * Brett, Dec 26 2026: the Phone Connect bubble did not show over the console. The floating full screen is a
+     * window over other apps; over the app's own screen it covered everything floating above the app and stayed.
+     */
+    @Test public void theFloatingFormNeverGoesUpOverTheAppsOwnScreen() {
+        for (String now : new String[] { OverlayRules.TOOLBAR, OverlayRules.APPROVALS })
+            for (String verb : new String[] { "expand", "toggle", "approvals" }) {
+                assertEquals(now + " " + verb, now, OverlayRules.verb(now, verb, true));
+                assertEquals(now + " " + verb, OverlayRules.EXPANDED, OverlayRules.verb(now, verb, false)); // over another app: as before
+            }
+        // everything else is the same with the app in front
+        assertEquals(OverlayRules.TOOLBAR, OverlayRules.verb(OverlayRules.APPROVALS, "dismiss", true));
+        assertEquals(OverlayRules.TOOLBAR, OverlayRules.verb(OverlayRules.APPROVALS, "collapse", true));
+        // one that is already up can still be folded, and is not folded by a verb that keeps it up
+        assertEquals(OverlayRules.TOOLBAR, OverlayRules.verb(OverlayRules.EXPANDED, "collapse", true));
+        assertEquals(OverlayRules.TOOLBAR, OverlayRules.verb(OverlayRules.EXPANDED, "toggle", true));
+        assertEquals(OverlayRules.EXPANDED, OverlayRules.verb(OverlayRules.EXPANDED, "expand", true));
+        assertEquals(OverlayRules.EXPANDED, OverlayRules.verb(OverlayRules.EXPANDED, "approvals", true));
+    }
+
+    /** Every way in goes through the rule: the service asks it with whether the app's own screen is in front. */
+    @Test public void theServiceAsksWithTheAppInFront() throws Exception {
+        String svc = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get("src/main/java/ai/amberx/consoleapp/OverlayService.java")), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(svc.contains("running.show(OverlayRules.verb(state, verb, ContentUpdate.appVisible));"));
+        assertFalse(svc.contains("OverlayRules.verb(state, verb)"));
+    }
 }

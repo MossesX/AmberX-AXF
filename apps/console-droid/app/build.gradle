@@ -18,7 +18,9 @@ android {
         // a plain release version. 0.3.0 (Dec 26 2026): the app opens the new desktop, with the Opens switch back to
         // the old console. 0.4.0 (Dec 27 2026): the desktop can be left (a triple tap, Back, its hold menu, voice).
         // 0.4.1 (Dec 27 2026): a page's own drop-downs, date and time pickers open in the floating full screen (webpick@1).
-        versionName "0.4.1"
+        // 0.4.2 (Dec 29 2026): the floating full screen no longer goes up over the app's own screen, Phone Connect is told
+        // when it goes up so its bubble stays on top, and the toolbar keeps clear of the bubble (PhoneConnectRoad).
+        versionName "0.4.2"
         // Release history the old console reads from this file (apps/console-web/src/native/nativeRules.test.mjs looks
         // for the release that first had the page dialogs, by this exact text; keep the line when the version moves):
         //   dialogs first shipped in versionName "0.2.0"

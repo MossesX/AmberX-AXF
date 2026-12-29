@@ -54,3 +54,28 @@ loaded page now gets `axf-webpick.js` (`ai.amberx.axf.webpick.WebPick.inject`, f
 same copy the console app uses), which opens them as the framework's drop-down drawn in the page, in its theme; these
 windows take no typing, so long lists have no search box, and folding the panel closes an open list. Spec and tests:
 `framework/spec/WEBPICK.md`.
+
+## The bubble stays on top of the console app (Dec 29 2026)
+
+Brett, Dec 26 2026: the bubble did not show over the console app. The console app's floating full screen is a window
+of the same kind as the bubble, and Android puts the one added last on top, so it covered the bubble (why it came up
+over the console's own screen, and what that app does now: `apps/console-droid/OVERLAY.md` → Phone Connect's bubble
+stays on top).
+
+- **Told by the console app.** It calls this app's `ConsoleRoad` provider (`content://ai.amberx.axf.phoneconnect.console`,
+  method `front`, extra `expanded`; in `watch/ConsoleOverlay.kt`) right after its full-screen window is added. Only
+  the console app's package may call; Android vouches for it. The answer says where the bubble is.
+- **The bubble's window is added again** (`OverlayBubble.raiseNow`): a new window in the same place with the menu open
+  or folded as it was and the console's panel moved over as it is (not loaded again); the old window goes only once
+  the new one is drawn, so there is no moment without a bubble. With a finger on the bubble or its menu it waits for
+  the lift.
+- **Approval cards follow** (`ApprovalOverlay.raiseNow`, `PopupOverlay.raiseNow`), added last, so Approve and Deny
+  are never under the console or the bubble.
+- **An older console app** says nothing, so after a page this app handed over opened in its floating form
+  (`ConsoleOverlay.open` answers `overlay: true`) the same happens from here.
+- **Never on the console's toolbar.** When the bubble first shows and after each drag it asks the console app where
+  its floating toolbar is (`state` → `toolbar`) and settles just below or above it (`LinkRules.clear`), keeping that
+  place. The console's toolbar does the same for the bubble when it is the one that moved.
+
+No console app, or one that cannot say: nothing changes. Tests: `LinkRulesTest` (the box text and the settling rule),
+and console-droid's `PhoneConnectRulesTest` checks the names and both manifests against each other.

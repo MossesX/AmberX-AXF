@@ -129,5 +129,41 @@ object LinkRules {
         null -> message.ifBlank { "This prompt is no longer open." } + " Nothing was decided. Tap to open it in the console."
     }
 
+    // ---- beside the console app's floating toolbar (console-overlay@1; twins in console-droid's PhoneConnectRules / SafeArea) ----
+
+    /** A box on screen as text, `x,y,width,height` in px; "" for a box with no size. */
+    fun box(x: Int, y: Int, w: Int, h: Int): String = if (w <= 0 || h <= 0) "" else "$x,$y,$w,$h"
+
+    /** [box] read back as x, y, width, height; null for anything that is not four whole numbers with a size. */
+    fun box(s: String?): IntArray? {
+        val parts = s?.trim()?.split(',') ?: return null
+        if (parts.size != 4) return null
+        val o = IntArray(4)
+        for (k in 0 until 4) o[k] = parts[k].trim().toIntOrNull() ?: return null
+        return if (o[2] <= 0 || o[3] <= 0) null else o
+    }
+
+    /** True when a piece [size] long from [from] and the stretch [oFrom]..[oTo] share any pixel (one axis). */
+    fun meets(from: Int, size: Int, oFrom: Int, oTo: Int): Boolean = from < oTo && oFrom < from + size.coerceAtLeast(0)
+
+    /**
+     * Where a piece [size] long that wants to start at [from] goes so it is clear of [oFrom]..[oTo] with [gap] between
+     * them, inside [min]..[max]: the nearer side that has room, else the other side, else where it was (nothing fits,
+     * so nothing jumps). Unchanged when the two do not meet.
+     */
+    fun clear(from: Int, size: Int, oFrom: Int, oTo: Int, gap: Int, min: Int, max: Int): Int {
+        if (!meets(from, size, oFrom, oTo)) return from
+        val after = oTo + gap.coerceAtLeast(0)
+        val before = oFrom - gap.coerceAtLeast(0) - size
+        val fitsAfter = after + size <= max
+        val fitsBefore = before >= min
+        return when {
+            fitsAfter && fitsBefore -> if (after - from <= from - before) after else before
+            fitsAfter -> after
+            fitsBefore -> before
+            else -> from
+        }
+    }
+
     fun approvalPage(hub: String, approvalId: String): String? = if (isUuid(approvalId)) "${hub.trimEnd('/')}/auth/admin/approvals/$approvalId" else null
 }

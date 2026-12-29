@@ -17,12 +17,14 @@ import org.json.JSONObject;
  *   {@code ?axf-overlay=expand|collapse} runs that verb instead. With the toolbar off the app itself comes to the
  *   front on the page, started from the background ("Display over other apps" is Android's exemption). Answers
  *   {@code {ok: true, json: <the open answer> + how}} only once the page is really on screen.
- * - {@code call("state", null, null)}: {@code {ok: true, json: {overlay, canDraw, on, visible}}}.
+ * - {@code call("state", null, null)}: {@code {ok: true, json: {overlay, canDraw, on, visible, toolbar}}}
+ *   ({@code toolbar}: where the floating toolbar is on screen, {@link PhoneConnectRules#box}).
  * - Refusals: {@code {ok: false, code, message}} with {@code denied} (not Phone Connect), {@code validation} (no such
  *   method, a url outside Brett's sites), {@code no_overlay} (the permission isn't granted), {@code browser} (asked
  *   for the browser) or {@code unavailable} (Android held the start back).
  *
- * Only Phone Connect's package and this app may call; Android vouches for the calling package.
+ * Only Phone Connect's package and this app may call; Android vouches for the calling package. The road the other way,
+ * this app telling Phone Connect that its full-screen form went up, is {@link PhoneConnectRoad}.
  */
 public class PhoneConnectProvider extends ContentProvider {
     @Override public boolean onCreate() { return true; }
@@ -38,7 +40,9 @@ public class PhoneConnectProvider extends ContentProvider {
             if (PhoneConnectRules.STATE.equals(method)) {
                 return ok(new JSONObject().put("overlay", new JSONObject(OverlayService.stateJson()))
                     .put("canDraw", canDraw).put("on", OverlayService.config.on).put("visible", ContentUpdate.appVisible)
-                    .put("contract", PhoneConnectRules.VERSION));
+                    .put("contract", PhoneConnectRules.VERSION)
+                    // where the toolbar is on screen ("" while it is not up), so Phone Connect's bubble keeps clear of it
+                    .put(PhoneConnectRules.K_TOOLBAR, PhoneConnectRoad.toolbarBox()));
             }
             String where = extras == null ? "" : extras.getString(PhoneConnectRules.EXTRA_WHERE, "");
             String handOff = PhoneConnectRules.handOff(where, OverlayService.config.on, canDraw);

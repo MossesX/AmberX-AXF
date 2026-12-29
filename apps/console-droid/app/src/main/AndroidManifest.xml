@@ -11,6 +11,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Phone Connect is told when the floating full screen goes up, so its bubble stays on top (PhoneConnectRoad). -->
+    <queries>
+        <package android:name="ai.amberx.axf.phoneconnect" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

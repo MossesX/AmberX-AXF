@@ -66,4 +66,27 @@ final class SafeArea {
         if (dockPx > 0) return new int[] { 0, i[RIGHT], i[BOTTOM], i[LEFT] };
         return i;
     }
+
+    // ---- keeping clear of Phone Connect's bubble (two floating things never sit on each other) -----------------------
+
+    /** True when a piece {@code size} long from {@code from} and the stretch {@code oFrom..oTo} share any pixel (one axis). */
+    static boolean meets(int from, int size, int oFrom, int oTo) {
+        return from < oTo && oFrom < from + Math.max(0, size);
+    }
+
+    /**
+     * Where a piece {@code size} long that wants to start at {@code from} goes so it is clear of {@code oFrom..oTo}
+     * with {@code gap} between them, inside {@code min..max}: the nearer side that has room, else the other side, else
+     * where it was (nothing fits, so nothing jumps). Unchanged when the two do not meet. One axis: y for the floating
+     * toolbar, x for the docked one.
+     */
+    static int clear(int from, int size, int oFrom, int oTo, int gap, int min, int max) {
+        if (!meets(from, size, oFrom, oTo)) return from;
+        int after = oTo + Math.max(0, gap), before = oFrom - Math.max(0, gap) - size;
+        boolean fitsAfter = after + size <= max, fitsBefore = before >= min;
+        if (fitsAfter && fitsBefore) return after - from <= from - before ? after : before;
+        if (fitsAfter) return after;
+        if (fitsBefore) return before;
+        return from;
+    }
 }

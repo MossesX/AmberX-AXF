@@ -109,4 +109,28 @@ class LinkRulesTest {
             LinkRules.approvalPage("https://axhub.amberxai.com/", "7a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d"))
         assertNull(LinkRules.approvalPage("https://axhub.amberxai.com", "../../evil"))
     }
+
+    /** Where the bubble and the console app's toolbar are goes between the two apps as text (twin: console-droid's PhoneConnectRules.box). */
+    @Test fun boxesGoBetweenTheAppsAsText() {
+        assertEquals("10,20,30,40", LinkRules.box(10, 20, 30, 40))
+        assertEquals("", LinkRules.box(10, 20, 0, 40))
+        assertEquals("", LinkRules.box(10, 20, 30, -1))
+        assertEquals(listOf(10, 20, 30, 40), LinkRules.box("10,20,30,40")?.toList())
+        assertEquals(listOf(-5, 20, 30, 40), LinkRules.box(" -5, 20 ,30,40 ")?.toList())
+        for (bad in listOf(null, "", "1,2,3", "1,2,3,4,5", "a,b,c,d", "1,2,0,4", "1,2,3,0", "1.5,2,3,4")) assertNull(bad, LinkRules.box(bad))
+    }
+
+    /** The bubble never sits on the console app's floating toolbar: it settles on the nearer side that has room (twin: SafeArea.clear). */
+    @Test fun theBubbleSettlesBesideTheToolbar() {
+        assertEquals(608, LinkRules.clear(500, 100, 450, 600, 8, 110, 2337)) // below is nearer
+        assertEquals(292, LinkRules.clear(420, 100, 400, 600, 8, 110, 2337)) // above is nearer
+        assertEquals(300, LinkRules.clear(300, 100, 400, 600, 8, 110, 2337)) // not meeting: it stays
+        assertEquals(600, LinkRules.clear(600, 100, 400, 600, 8, 110, 2337)) // touching is not meeting
+        assertEquals(708, LinkRules.clear(150, 100, 120, 700, 8, 110, 2337)) // no room above
+        assertEquals(1992, LinkRules.clear(2200, 100, 2100, 2300, 8, 110, 2337)) // no room below
+        assertEquals(500, LinkRules.clear(500, 100, 150, 2300, 8, 110, 2337)) // no room at all: nothing jumps
+        assertTrue(LinkRules.meets(500, 100, 450, 600))
+        assertFalse(LinkRules.meets(500, 100, 600, 700))
+        assertFalse(LinkRules.meets(608, 100, 450, 600))
+    }
 }

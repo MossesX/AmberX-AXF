@@ -21,6 +21,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.AccelerateInterpolator
@@ -36,6 +37,7 @@ import ai.amberx.axf.kernel.asset.ColorTheme
 import ai.amberx.axf.kernel.asset.Scheme
 import ai.amberx.axf.kernel.asset.StyleTheme
 import ai.amberx.axf.kernel.engine.ThemeEngine
+import ai.amberx.axf.phoneconnect.link.LinkRules
 import ai.amberx.axf.phoneconnect.link.PhoneStore
 import ai.amberx.axf.phoneconnect.watch.ConsoleOverlay
 import ai.amberx.axf.platform.AxfApplication
@@ -73,6 +75,13 @@ import kotlin.math.min
  *
  * While the bubble is on screen Android also lets the app start the recorders' foreground services from the
  * background (the visible-overlay exemption), so console commands can start them.
+ *
+ * It stays on top of the AXF Console app (Brett, Dec 26 2026). That app's floating full screen is a window of the
+ * same kind, and Android puts the one added last on top, so when it goes up the bubble's window is added again
+ * ([raiseNow]): a new window in the same place with the menu as it was, the old one taken away only once the new one
+ * is drawn, so there is never a moment without a bubble; never while a finger is on the bubble or its menu (it waits
+ * for the lift). And it never sits on the console's floating toolbar: where it lands on it after a drag, or first
+ * shows on it, it settles just below or above ([clearOfToolbar]).
  */
 object OverlayBubble {
     private val ui = Handler(Looper.getMainLooper())
@@ -99,6 +108,10 @@ object OverlayBubble {
     /** Brett hid the bubble from its menu: it stays away until the link comes up again, the app restarts or the console shows it. */
     @Volatile private var hiddenByBrett = false
     @Volatile private var listening = false
+    /** A finger is on the bubble or its menu: the window is not taken from under it. */
+    private var touching = false
+    /** The window is to be added again ([raiseNow]) once the finger lifts. */
+    private var raiseWaits = false
 
     fun allowed(ctx: Context): Boolean = Settings.canDrawOverlays(ctx)
 
@@ -168,11 +181,118 @@ object OverlayBubble {
         }
         ui.post {
             runCatching {
-                if (root == null) build(a)
+                val first = root == null
+                if (first) build(a)
                 if (expand && !expanded) { expanded = true; redraw(animate = true) } else redraw(animate = false)
+                if (first) clearOfToolbar(a)
             }
         }
         return true
+    }
+
+    /** Where the bubble itself is on screen as [LinkRules.box] (its resting place while tucked away); "" while it is not up. Main thread. */
+    internal fun box(): String {
+        val f = face ?: return ""
+        if (root == null || !f.isAttachedToWindow) return ""
+        val at = IntArray(2)
+        f.getLocationOnScreen(at)
+        return LinkRules.box(at[0] - f.translationX.toInt(), at[1], f.width, f.height)
+    }
+
+    /** The same as [raiseNow], from any thread. */
+    fun raise() { ui.post { raiseNow() } }
+
+    /**
+     * Main thread. Another app's overlay window went up over the bubble (the AXF Console app's floating full screen):
+     * the bubble's window is added again, which puts it on top. Same place, same look, the menu open or folded as it
+     * was, with the console's panel kept as it is (it moves into the new menu, it is not loaded again). The old window
+     * goes only after the new one is drawn. With a finger on the bubble or its menu it waits for the lift.
+     */
+    internal fun raiseNow() {
+        val old = root ?: return
+        val a = app ?: return
+        if (touching) { raiseWaits = true; return }
+        raiseWaits = false
+        runCatching {
+            val keep = expanded
+            val was = face
+            val alpha = was?.alpha
+            val tucked = was?.translationX
+            ui.removeCallbacks(idle)
+            pulse?.cancel(); pulse = null
+            was?.animate()?.cancel()
+            menu?.animate()?.cancel()
+            root = null
+            build(a)
+            val fresh = root
+            if (fresh == null) { root = old; return } // no theme or window service just now: the one on screen stays
+            expanded = keep
+            // faded or tucked away for being idle: it comes back the same, not woken
+            if (alpha != null && tucked != null) face?.let { it.alpha = alpha; it.translationX = tucked }
+            redraw(animate = false)
+            dropOnceDrawn(fresh, old)
+        }.onFailure {
+            Log.w("OverlayBubble", "raise failed: ${it.javaClass.simpleName}")
+            if (root == null) root = old
+        }
+    }
+
+    /** Takes the [old] window away once the [fresh] one has been drawn (or, with the screen off, after a moment). */
+    private fun dropOnceDrawn(fresh: View, old: View) {
+        var dropped = false
+        val drop = Runnable {
+            if (!dropped) {
+                dropped = true
+                runCatching { old.context.getSystemService(WindowManager::class.java)?.removeViewImmediate(old) }
+            }
+        }
+        fresh.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                fresh.viewTreeObserver.removeOnPreDrawListener(this)
+                ui.postDelayed(drop, DRAWN_MS)
+                return true
+            }
+        })
+        ui.postDelayed(drop, UNDRAWN_MS)
+    }
+    /** From the new window's first draw to the frame being on screen (a few frames), and the wait when nothing draws. */
+    private const val DRAWN_MS = 64L
+    private const val UNDRAWN_MS = 1_000L
+
+    /**
+     * The bubble never sits on the AXF Console app's floating toolbar: asked off the main thread where the toolbar is
+     * ([ConsoleOverlay.toolbar]; nothing to do when that app is missing, older, or its toolbar is not up), then
+     * [stepAside]. Called when the bubble first shows and after a drag, so the piece that just moved makes room.
+     */
+    private fun clearOfToolbar(ctx: Context) {
+        Thread {
+            val bar = runCatching { ConsoleOverlay.toolbar(ctx) }.getOrNull() ?: return@Thread
+            ui.post { runCatching { stepAside(ctx, bar, again = true) } }
+        }.apply { isDaemon = true }.start()
+    }
+
+    /** Main thread. Where the bubble meets the toolbar ([bar]: x, y, width, height on screen) it moves just below or above it, and keeps that place. */
+    private fun stepAside(ctx: Context, bar: IntArray, again: Boolean) {
+        val host = root ?: return
+        val f = face ?: return
+        val lp = params ?: return
+        val t = theme ?: return
+        if (expanded || touching) return
+        if (!f.isAttachedToWindow || f.width == 0) { if (again) f.post { runCatching { stepAside(ctx, bar, again = false) } }; return } // not laid out yet
+        val wm = ctx.getSystemService(WindowManager::class.java) ?: return
+        val at = IntArray(2)
+        f.getLocationOnScreen(at)
+        // where it rests: not tucked away, and at the end of a snap to the edge that may still be moving
+        val x = at[0] - f.translationX.toInt() + (bx - lp.x)
+        if (!LinkRules.meets(x, f.width, bar[0], bar[0] + bar[2])) return
+        val (_, sh) = screen(wm, ctx)
+        val to = LinkRules.clear(at[1], f.height, bar[1], bar[1] + bar[3], px(ctx, t.spacing.one.value), topInset(wm), sh)
+        if (to == at[1]) return
+        by += to - at[1]
+        clamp(wm, ctx)
+        lp.y = by
+        runCatching { wm.updateViewLayout(host, lp) }
+        OverlayMenuPrefs.saveBubbleY(ctx, by, landscape(ctx))
     }
 
     private fun px(ctx: Context, dp: Float): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, ctx.resources.displayMetrics).toInt()
@@ -289,7 +409,19 @@ object OverlayBubble {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT,
         ).apply { gravity = Gravity.TOP or Gravity.START }
-        val host = LinearLayout(ctx).apply {
+        val host = object : LinearLayout(ctx) {
+            /** A finger on the bubble or its menu: the window is never added again under it ([raiseNow] waits for the lift). */
+            override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> touching = true
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        touching = false
+                        if (raiseWaits) ui.post { raiseNow() } // after the tap itself has run
+                    }
+                }
+                return super.dispatchTouchEvent(e)
+            }
+        }.apply {
             // a tap anywhere else folds the menu (when that setting is on)
             setOnTouchListener { _, e ->
                 if (e.actionMasked == MotionEvent.ACTION_OUTSIDE && expanded && look.closeOnOutsideTap) { expanded = false; redraw(animate = true) }
@@ -513,6 +645,7 @@ object OverlayBubble {
         OverlayMenuPrefs.saveBubbleX(ctx, bx, land)
         OverlayMenuPrefs.saveBubbleY(ctx, by, land)
         if (expanded) redraw(animate = false)
+        clearOfToolbar(ctx) // dropped on the console's floating toolbar: it settles beside it
     }
 
     /** Idle: fade it or tuck it toward its edge after the idle time, unless its menu is down. */
@@ -729,6 +862,7 @@ object OverlayBubble {
         pulse?.cancel(); pulse = null
         runCatching { host.context.getSystemService(WindowManager::class.java)?.removeView(host) }
         root = null; params = null; face = null; bubble = null; icon = null; dot = null; badge = null; menu = null; expanded = false
+        touching = false; raiseWaits = false // a window taken away under a finger never sees the lift
         OverlayWebPanel.release()
     }
 
