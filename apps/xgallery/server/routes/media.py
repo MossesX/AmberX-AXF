@@ -9,6 +9,9 @@ Routes
   PATCH  /api/media/{id}            owner only; caption
   DELETE /api/media/{id}            owner only
 
+Upload into a chosen album one file at a time (with retry that makes no second copy), and actions on many items at
+once, are in `library.py` (POST /api/media/upload, POST /api/media/bulk).
+
 Visibility: a media item that belongs to at least one album, and only to private albums, is private.
 Private media is answered as 404 (never 403, so its existence does not leak) unless the request
 carries the owner session or an unlocked share for one of the private albums that hold it.
@@ -389,6 +392,7 @@ def _public_view(row: dict, private: bool, owner: Any) -> dict:
     if owner:
         out["private"] = private
         out["filename"] = row.get("filename")
+        out["favorite"] = bool(row.get("favorite_at"))
     return out
 
 
@@ -586,7 +590,19 @@ def _ranged(data: bytes, content_type: str, range_header: Optional[str], private
 
 @router.get("/{media_id}/file")
 async def media_file(media_id: str, request: Request, owner: Any = Depends(current_owner)):
+    """The original. Piped from the store in chunks (a <video> seeks with Range requests, answered 206) when the
+    store client streams; a client that cannot is read whole and cut here."""
     row, private = await _load_visible(request, owner, media_id)
+    stream = getattr(store.blobs, "stream", None)
+    if row.get("blob") and callable(stream):
+        out = await run_in_threadpool(stream, row["blob"], request.headers.get("range"), None,
+                                      "private, no-store" if private else "public, max-age=3600")
+        if out.status_code == 404:
+            raise HTTPException(status_code=404, detail={"code": "not_found"})
+        out.headers["X-Content-Type-Options"] = "nosniff"
+        if out.status_code in (200, 206):
+            out.headers["Content-Type"] = row.get("content_type") or "application/octet-stream"
+        return out
     data = await _blob_get(row.get("blob") or "") if row.get("blob") else None
     if data is None:
         raise HTTPException(status_code=404, detail={"code": "not_found"})
