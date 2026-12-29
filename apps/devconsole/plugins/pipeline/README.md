@@ -158,6 +158,20 @@ model and why, and for the design which build steps do the work of every plannin
 step is covered by no build step, and a design that fell back is shown as no design, with the loud note. Report:
 `_claude/builds/reports/splitter-design-proved.md`.
 
+**How long the design may take** (Dec 29 2026, measured on real plans: 6 planning steps → 13 build steps in 318 s,
+11 → 13 in 325 s, 22 → 39 in 656 s). The design writes every build step's full text, so it has its own limit
+(`DESIGN_TIMEOUT_S`, 780 s; naming files keeps `ASK_TIMEOUT_S`, 420 s). A pass says when it must be over
+(`AXF_PIPELINE_PASS_ENDS`, `PASS_CAP_S` = the `timeout 900` of its cron line) and a model call gets what is left of
+it, less a minute to report (`splitter.budget`); with under a minute to give, the model is not asked and the reason
+says so. So a pass is never cut off in the middle of a call, which would ask the same thing again on every pass. A
+plan too big to design in that time falls back, loudly, as any other. While a design is asked the pass holds the
+line: nothing else is collected or started until it answers. `dry_split.py --ask-timeout <s>` measures a real answer.
+
+A build step of a design waits on what Fable said it waits on (`after`), and on a step before it that changes the same
+file. Its words are not read for "step 2" or "Then …": they are the plan's, carried in word for word, and name the
+plan's steps (found by the first real build of a design: "From the plan's step 1 …" made every build step wait for
+build step 1).
+
 **The splitter is never again told to keep the plan's steps as they are** (`split_proven.py`, run by `test.py`): the
 design brief may not carry that instruction in any wording; a take asks the design first; the prompt that keeps steps
 goes out for a plan's own steps only behind the loud fallback (SPLITTER FELL BACK: note, split log, alert); and the
