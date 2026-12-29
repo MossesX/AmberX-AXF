@@ -2,6 +2,8 @@ package ai.amberx.consoleapp;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -48,5 +50,27 @@ public class SafeAreaTest {
         assertArrayEquals(new int[] { 0, 126, 0, 110 }, SafeArea.pageInsets(LAND_LEFT_CUT, 90, true));
         // negative values never leak
         assertArrayEquals(new int[4], SafeArea.pageInsets(new int[] { -1, -2, -3, -4 }, 0, true));
+    }
+
+    /** The toolbar and Phone Connect's bubble never sit on each other: the toolbar stands aside, on the nearer side with room. */
+    @Test public void standsAsideForTheBubble() {
+        // toolbar 100 tall wanted at y 500; the bubble is at 450..600; the screen band is 110..2337
+        assertEquals(608, SafeArea.clear(500, 100, 450, 600, 8, 110, 2337)); // below is nearer
+        assertEquals(292, SafeArea.clear(420, 100, 400, 600, 8, 110, 2337)); // above is nearer
+        // not meeting: it stays, touching edges included
+        assertEquals(300, SafeArea.clear(300, 100, 400, 600, 8, 110, 2337));
+        assertEquals(600, SafeArea.clear(600, 100, 400, 600, 8, 110, 2337));
+        // no room on the nearer side: the other one
+        assertEquals(708, SafeArea.clear(150, 100, 120, 700, 8, 110, 2337));
+        assertEquals(1992, SafeArea.clear(2200, 100, 2100, 2300, 8, 110, 2337));
+        // no room on either side: it stays where it was, nothing jumps
+        assertEquals(500, SafeArea.clear(500, 100, 150, 2300, 8, 110, 2337));
+        // never out of the band
+        int y = SafeArea.clear(500, 100, 450, 600, 8, 110, 2337);
+        assertTrue(y >= 110 && y + 100 <= 2337);
+        assertTrue(SafeArea.meets(500, 100, 450, 600));
+        assertFalse(SafeArea.meets(500, 100, 600, 700));
+        assertFalse(SafeArea.meets(500, 100, 300, 500));
+        assertFalse(SafeArea.meets(608, 100, 450, 600));
     }
 }

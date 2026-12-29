@@ -87,6 +87,11 @@ public class OverlayService extends Service {
     private WindowManager.LayoutParams lp;
     private FrameLayout full;
     private WindowManager.LayoutParams fullLp;
+    /** Where Phone Connect's bubble is on screen, {x, y, width, height} px, as it last said ({@link PhoneConnectRoad}); null: none. */
+    private static int[] bubble;
+    /** How far the toolbar stands aside for the bubble: down or up while it floats, sideways while it is docked. */
+    private int aside, dockAside;
+    private final Runnable clear = this::keepClearNow;
 
     // ---- control from the app, the bridge and intents ------------------------------------------------------------
 
@@ -124,7 +129,8 @@ public class OverlayService extends Service {
         expandedForCard = false; // his own move: the overlay stays where he puts it
         if (OverlayContract.DISMISS.equals(verb)) { dismissedAt = waiting; markSeen(); }
         if (OverlayContract.APPROVALS_VERB.equals(verb)) openApprovalsPage(c);
-        running.show(OverlayRules.verb(state, verb));
+        // with the app's own screen in front the page is already on screen: nothing floats up over it
+        running.show(OverlayRules.verb(state, verb, ContentUpdate.appVisible));
     }
 
     /** axHub's approvals page in the one WebView (it keeps its place when it already shows). */
@@ -156,6 +162,21 @@ public class OverlayService extends Service {
         if (OverlayRules.CARD_EVENT.equals(how)) NativeBridge.emit(OverlayContract.EV_APPROVALS_OPEN, OverlayContract.openJson(id));
         else if (OverlayRules.CARD_CONSOLE.equals(how)) WebHost.open(c, OverlayContract.approvalsLink() + (id == null ? "" : ":" + id));
         else openApprovalsPage(c);
+    }
+
+    /** Phone Connect said where its bubble is (null: no bubble, or no Phone Connect): the toolbar keeps clear of it. */
+    static void bubbleAt(int[] box) {
+        bubble = box;
+        if (running != null) running.keepClear();
+    }
+
+    /** Where the toolbar is on screen as {@link PhoneConnectRules#box}, "" while it is not up. UI thread. */
+    static String toolbarBox() {
+        OverlayService s = running;
+        if (s == null || s.toolbar == null || !s.toolbar.isAttachedToWindow()) return "";
+        int[] at = new int[2];
+        s.toolbar.getLocationOnScreen(at);
+        return PhoneConnectRules.box(at[0], at[1], s.toolbar.getWidth(), s.toolbar.getHeight());
     }
 
     /** New settings from the page (the console's approvals-banner.overlay.* values). */
@@ -279,6 +300,7 @@ public class OverlayService extends Service {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         buildToolbar();
         show(OverlayRules.afterApprovals(OverlayRules.TOOLBAR, config, waiting, held, dismissedAt));
+        PhoneConnectRoad.tell(this, false); // where is the bubble: the toolbar starts clear of it
         NativeBridge.emit("overlay", stateJson());
         android.content.IntentFilter woke = new android.content.IntentFilter(Intent.ACTION_SCREEN_ON);
         woke.addAction(Intent.ACTION_USER_PRESENT);
@@ -299,6 +321,7 @@ public class OverlayService extends Service {
         try { unregisterReceiver(screen); } catch (IllegalArgumentException ignored) { /* never registered */ }
         tick.removeCallbacks(ticker);
         tick.removeCallbacks(fold);
+        if (toolbar != null) toolbar.removeCallbacks(clear);
         closeFull();
         if (toolbar != null && toolbar.isAttachedToWindow()) wm.removeViewImmediate(toolbar);
         running = null;
@@ -346,6 +369,8 @@ public class OverlayService extends Service {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
         restyle();
         wm.addView(toolbar, lp);
+        // the bar opening or a longer label makes it wider: it may now reach the bubble
+        toolbar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> { if (r - l != or - ol || b - t != ob - ot) keepClear(); });
     }
 
     private TextView button(String text, View.OnClickListener tap) {
@@ -391,15 +416,60 @@ public class OverlayService extends Service {
         int screenH = screenHeight();
         lp.gravity = Gravity.TOP | ("start".equals(config.edge) ? Gravity.START : Gravity.END);
         lp.x = SafeArea.toolbarX(config.edge, ins); // clear of a side cutout or navigation bar (landscape)
-        lp.y = SafeArea.toolbarY(config.top, screenH, toolbar.getHeight(), ins);
+        lp.y = SafeArea.toolbarY(config.top, screenH, toolbar.getHeight(), ins) + aside;
         if (toolbar.getParent() == full && full != null) {
             int[] d = SafeArea.dock(ins); // docked top-left inside the safe area
+            int left = d[0] + dockAside;
             FrameLayout.LayoutParams dl = (FrameLayout.LayoutParams) toolbar.getLayoutParams();
-            if (dl != null && (dl.leftMargin != d[0] || dl.topMargin != d[1])) { dl.leftMargin = d[0]; dl.topMargin = d[1]; toolbar.setLayoutParams(dl); }
+            if (dl != null && (dl.leftMargin != left || dl.topMargin != d[1])) { dl.leftMargin = left; dl.topMargin = d[1]; toolbar.setLayoutParams(dl); }
         }
         toolbar.setAlpha(OverlayRules.opacity(config, waiting) / 100f);
         if (toolbar.isAttachedToWindow() && !OverlayRules.EXPANDED.equals(state)) wm.updateViewLayout(toolbar, lp);
         if (full != null) full.setBackgroundColor(ShellTheme.bg);
+        keepClear();
+    }
+
+    /**
+     * The toolbar and Phone Connect's bubble never sit on each other: where they would, the toolbar stands aside, just
+     * below or above the bubble while it floats, beside it while it is docked. Checked once the toolbar is laid out
+     * where it was last put (a posted call runs after the pending layout), so it is always measured from where the
+     * toolbar would be with nothing in the way and cannot swing back and forth.
+     */
+    private void keepClear() {
+        if (toolbar == null) return;
+        toolbar.removeCallbacks(clear);
+        toolbar.post(clear);
+    }
+
+    private void keepClearNow() {
+        if (toolbar == null || !toolbar.isAttachedToWindow() || toolbar.getWidth() == 0 || (drag != null && drag.held)) return;
+        int[] at = new int[2];
+        toolbar.getLocationOnScreen(at);
+        int w = toolbar.getWidth(), h = toolbar.getHeight(), gap = dp(ShellTheme.gapDp);
+        int[] ins = SafeArea.safe(screenInsets());
+        int[] b = bubble;
+        if (toolbar.getParent() == full && full != null) {
+            int x = at[0] - dockAside;
+            int want = b == null || !SafeArea.meets(at[1], h, b[1], b[1] + b[3]) ? x
+                : SafeArea.clear(x, w, b[0], b[0] + b[2], gap, ins[SafeArea.LEFT], screenWidth() - ins[SafeArea.RIGHT]);
+            if (want - x == dockAside) return;
+            dockAside = want - x;
+            restyle();
+            return;
+        }
+        if (OverlayRules.EXPANDED.equals(state)) return; // on its way into the full-screen window
+        int y = at[1] - aside;
+        int want = b == null || !SafeArea.meets(at[0], w, b[0], b[0] + b[2]) ? y
+            : SafeArea.clear(y, h, b[1], b[1] + b[3], gap, ins[SafeArea.TOP], screenHeight() - ins[SafeArea.BOTTOM]);
+        if (want - y == aside) return;
+        lp.y += want - y - aside;
+        aside = want - y;
+        wm.updateViewLayout(toolbar, lp);
+    }
+
+    private int screenWidth() {
+        if (Build.VERSION.SDK_INT >= 30) return wm.getCurrentWindowMetrics().getBounds().width();
+        return getResources().getDisplayMetrics().widthPixels;
     }
 
     /** The screen's insets {top, right, bottom, left} px for the toolbar window (it has no insets listener of its own). */
@@ -437,6 +507,10 @@ public class OverlayService extends Service {
         reword();
         if (OverlayRules.EXPANDED.equals(state)) openFull(); else closeFull();
         restyle();
+        // Android puts the overlay window added last on top, so the full-screen window just went over Phone Connect's
+        // bubble: told right after the window is added, Phone Connect adds its own again, above it. Folded: where the
+        // bubble is now, for the toolbar to keep clear of.
+        if (moved) PhoneConnectRoad.tell(this, OverlayRules.EXPANDED.equals(state));
         NativeBridge.emit("overlay", stateJson());
         ContentUpdate.visibility(); // expanded = the page is on screen
     }
@@ -529,23 +603,29 @@ public class OverlayService extends Service {
         if (toolbar.getParent() == full) { full.removeView(toolbar); wm.addView(toolbar, lp); }
         if (full.isAttachedToWindow()) wm.removeViewImmediate(full);
         full = null;
+        dockAside = 0;
         Insets.dockToolbar(0);
     }
 
     /** Drag the toolbar by its button; a short touch is a tap, a hold picks what the app opens. Settles on the nearer side, remembers the height. */
     private final class Drag implements View.OnTouchListener {
         float downX, downY; int startY; boolean moved;
+        /** A finger is on the button: the toolbar is not moved from under it. */
+        boolean held;
 
         @Override public boolean onTouch(View v, MotionEvent e) {
             if (OverlayRules.EXPANDED.equals(state)) return false;
             switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN: downX = e.getRawX(); downY = e.getRawY(); startY = lp.y; moved = false; return false;
+                case MotionEvent.ACTION_DOWN: downX = e.getRawX(); downY = e.getRawY(); startY = lp.y; moved = false; held = true; return false;
                 case MotionEvent.ACTION_MOVE:
                     if (Math.abs(e.getRawY() - downY) > dp(6) || Math.abs(e.getRawX() - downX) > dp(6)) moved = true;
                     if (moved) { lp.y = SafeArea.clampY(startY + Math.round(e.getRawY() - downY), screenHeight(), toolbar.getHeight(), screenInsets()); wm.updateViewLayout(toolbar, lp); }
                     return moved;
+                case MotionEvent.ACTION_CANCEL: held = false; keepClear(); return false;
                 case MotionEvent.ACTION_UP:
-                    if (!moved) return false;
+                    held = false;
+                    if (!moved) { keepClear(); return false; }
+                    aside = 0; // where he dropped it is where it is; the place is checked against the bubble again below
                     int w = getResources().getDisplayMetrics().widthPixels, h = screenHeight();
                     Map<String, Object> m = new java.util.HashMap<>();
                     m.put("on", config.on); m.put("size", config.size); m.put("expand", config.expand); m.put("idleOpacity", config.idleOpacity); m.put("show", config.show);
@@ -554,6 +634,7 @@ public class OverlayService extends Service {
                     configure(OverlayService.this, m);
                     // the page saves the new place into approvals-banner.overlay.edge / .top (the console's own settings)
                     NativeBridge.emit("overlay.moved", "{\"edge\":\"" + config.edge + "\",\"top\":" + config.top + "}");
+                    PhoneConnectRoad.tell(OverlayService.this, false); // dropped on the bubble: the toolbar stands aside
                     return true;
                 default: return false;
             }

@@ -159,6 +159,17 @@ final class OverlayRules {
         }
     }
 
+    /**
+     * The same, knowing whether the app's own screen is in front. The floating full-screen form never goes up over the
+     * app's ordinary screen: that screen already shows the page, and the floating form is a window over other apps, so
+     * it would cover everything that floats above the app (Phone Connect's bubble, Brett, Dec 26 2026) and stay there,
+     * because the screen underneath never comes "back" to fold it. The page a verb opens still loads, in the app.
+     */
+    static String verb(String now, String verb, boolean appInFront) {
+        String next = verb(now, verb);
+        return appInFront && EXPANDED.equals(next) && !EXPANDED.equals(now) ? now : next;
+    }
+
     // ---- a tap on the toolbar (Brett, Nov 23 2026: "it should bring me to the approvals, not to the console") --------
 
     /**
