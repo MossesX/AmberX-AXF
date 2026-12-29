@@ -52,7 +52,7 @@ const BROUGHT: Array<[string, string, string]> = [
   ['r-268b714b', 'on', 'f071dddf'],
   ['r-5b63bbfe', 'on', '08285cb6'],
   // reworded Dec 28 2026 (Brett: "You don't need to do things in the sandbox unless it's a UI."); it was 1cc310bd
-  ['r-b6a4ea5b', 'on', 'bd52824e'],
+  ['r-b6a4ea5b', 'on', '4980be97'],
   ['r-2fce2d5c', 'on', 'a9322793'],
   ['r-40df8d2f', 'on', 'af09ea40'],
   ['r-0db70d6e', 'on', '24263841'],
