@@ -33,7 +33,9 @@
 #      by the console's update script; this never pulls)
 #      and /etc/cron.d/devconsole-land: every 5 minutes, the landing tick (deploy/devconsole-land.mjs --tick), which
 #      turns a landing asked in the selection matrix into a pull request and never merges anything itself
-#      and /etc/cron.d/devconsole-pipeline: every 2 minutes, one pass of the pipeline's driver on this host
+#      and /etc/cron.d/devconsole-pipeline: every 2 minutes, on the odd minutes, one pass of the pipeline's driver on
+#      this host. The old pipeline's line runs on the even minutes and shares the driver's lock, so the two never
+#      start together, and a pass waits up to 45 seconds for the lock before it starts
 #      and /etc/cron.d/devconsole-build-studio-copy: every 5 minutes until the switch, Build Studio's store read from
 #      the old one into this console (deploy/build-studio-copy.mjs; it only reads the old rows, and removes itself)
 #      and /etc/cron.d/devconsole-switch: every minute, one look of the switch from the old pipeline and back
@@ -74,6 +76,7 @@
 #   AXF_WALL_SECRET        replaces the saved wall secret. Not given: the hub's secret is read from the copy the old
 #                          console keeps ($DIR/.axf-console/wall-secret, read only), else what was saved before.
 #   DEVCONSOLE_STATE_DIR (/etc/devconsole)  DEVCONSOLE_CRON_DIR (/etc/cron.d)  AXF_DATA_NET (axf-data)
+#   DEVCONSOLE_PIPELINE_LOCK_WAIT (45)  seconds a pipeline pass waits for the one-pass lock (AXF_PIPELINE_LOCK)
 #   AXF_DATA_DB (axf-data-db)  AXF_DATA_PG_ADMIN (axf)  AXF_DEPLOY_LOG
 #   The sandbox (sandbox.amberxai.com) is this same script run by deploy/install-sandbox.sh from a test copy of the
 #   repo, with its own names: DOMAIN, NAME, DEVCONSOLE_TARGET, DEVCONSOLE_ROUTER, DEVCONSOLE_PG_ROLE,
@@ -123,6 +126,9 @@ CRON="${DEVCONSOLE_CRON:-on}"
 LAND_LOG="${DEVCONSOLE_LAND_LOG:-/var/log/devconsole-land.log}"
 PIPE_LOG="${DEVCONSOLE_PIPELINE_LOG:-/var/log/devconsole-pipeline.log}"
 PIPE_DRIVE="$DIR/apps/devconsole/plugins/pipeline/drive.py"   # the pipeline's driver: runs on this host, never in the container
+PIPE_LOCK="${AXF_PIPELINE_LOCK:-/run/axf-pipeline-v1.lock}"   # the one-pass lock the driver takes (the old pipeline's own lock file)
+PIPE_LOCK_WAIT="${DEVCONSOLE_PIPELINE_LOCK_WAIT:-45}"         # seconds a pass waits for that lock before it starts (under a minute)
+case "$PIPE_LOCK_WAIT" in ''|*[!0-9]*) PIPE_LOCK_WAIT=45 ;; esac
 PHONE_LOG="${DEVCONSOLE_PHONE_LOG:-/var/log/devconsole-phone.log}"
 PHONE_CARRIER="$DIR/deploy/devconsole-phone.mjs"             # the carrier of the console's phone notices: runs on this host
 HUB_FILE="$STATE_DIR/axhub.env"                              # axHub's token for the console's MCP door, where axHub reads it
@@ -439,14 +445,19 @@ if [ -d "$CRON_DIR" ] && [ "$CRON" != off ]; then
   fi
   # The pipeline's driver (the Pipeline plugin's host part): one pass every two minutes. Never for the sandbox (a
   # sandbox builds nothing), and it does nothing until the plugin is switched on in the console. One pass at a time
-  # and never beside the old pipeline's: the driver takes the old pipeline's own lock file itself.
+  # and never beside the old pipeline's: the driver takes the old pipeline's own lock file itself. The old pipeline's
+  # line runs on the even minutes (*/2) and takes that lock without waiting, so this one runs on the odd minutes
+  # (two timers on the same minute made this pipeline lose the lock and skip its passes, 40 minutes of them on
+  # Dec 28 2026), and it first waits up to $PIPE_LOCK_WAIT seconds for a pass that is still going to let the lock go,
+  # instead of giving up at once. The wait only waits (it holds nothing afterwards); a pass that outlasts it is left
+  # alone and this pass says so and ends, as before.
   if [ "$SANDBOX" != 1 ] && [ -f "$PIPE_DRIVE" ] && command -v python3 >/dev/null 2>&1; then
     {
       echo "# The Dev Console's pipeline driver (apps/devconsole/plugins/pipeline). Removes itself when the plugin is gone."
       echo "SHELL=/bin/sh"
       echo "PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
       echo "HOME=/root"
-      echo "*/2 * * * * root if [ -f $PIPE_DRIVE ]; then AXF_DEVCONSOLE_CONTAINER=$NAME AXF_DEVCONSOLE_DOMAIN=$DOMAIN timeout 900 python3 $PIPE_DRIVE pass >> $PIPE_LOG 2>&1; else rm -f $CRON_DIR/$NAME-pipeline; fi"
+      echo "1-59/2 * * * * root if [ -f $PIPE_DRIVE ]; then flock -w $PIPE_LOCK_WAIT $PIPE_LOCK true; AXF_DEVCONSOLE_CONTAINER=$NAME AXF_DEVCONSOLE_DOMAIN=$DOMAIN timeout 900 python3 $PIPE_DRIVE pass >> $PIPE_LOG 2>&1; else rm -f $CRON_DIR/$NAME-pipeline; fi"
     } > "$CRON_DIR/$NAME-pipeline"
     chmod 644 "$CRON_DIR/$NAME-pipeline"
   else

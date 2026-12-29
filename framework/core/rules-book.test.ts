@@ -81,7 +81,7 @@ const against = planWarnings(shipped, plans);
 check('a parked plan that goes against a rule is named with that rule', against.some((w) => w.kind === 'plan' && w.a === old.id && w.b === 'p-old'), against);
 check('a plan that keeps the rules is not', !against.some((w) => w.b === 'p-fine'), against);
 check('what a rule protects is said for the ones that protect something, and only those', ruleProtects(old) === 'the old console from being changed' && !!ruleProtects(shipped.find((r) => /All credentials live on axHub/.test(r.title))!)
-  && !!ruleProtects(shipped.find((r) => /approves everything in the sandbox/.test(r.title))!) && ruleProtects(shipped.find((r) => r.id === 'token-driven-styling')!) === '');
+  && !!ruleProtects(shipped.find((r) => /approves every screen change in the sandbox/.test(r.title))!) && ruleProtects(shipped.find((r) => r.id === 'token-driven-styling')!) === '');
 
 /* ------------------------------------------------------------------ pure: finding, counting, ids, differences */
 
