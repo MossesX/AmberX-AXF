@@ -12,7 +12,8 @@ import { createAlbum, listAlbums, useIsOwner, type Album } from '../api/albums';
 import { AlbumCard, ALBUM_CARD_CSS } from '../components/AlbumCard';
 import { AlbumManager } from '../components/AlbumManager';
 import { isHttpError } from '../lib/http';
-import { navigate } from '../lib/router';
+import { navigate, useLocation } from '../lib/router';
+import { useGalleryChanged, useScreen } from '../gallery/live';
 
 export const path = '/albums';
 export const title = 'Albums';
@@ -39,8 +40,8 @@ const CSS = `
 :where([data-fx-narrow]) .xg-albums__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--fx-dens-gap-md) var(--fx-dens-gap-sm); }
 `;
 
-function NewAlbumForm({ onCancel }: { onCancel: () => void }) {
-  const [name, setName] = useState('');
+function NewAlbumForm({ onCancel, initialName = '' }: { onCancel: () => void; initialName?: string }) {
+  const [name, setName] = useState(initialName);
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -85,6 +86,8 @@ export function Component() {
   const [creating, setCreating] = useState(false);
   const [arranging, setArranging] = useState(false);
   const [stale, setStale] = useState(false);
+  const [newName, setNewName] = useState('');
+  const location = useLocation();
 
   const load = useCallback(async () => {
     setState('loading');
@@ -100,6 +103,20 @@ export function Component() {
 
   // the owner sees private albums too: ask again when the session changes
   useEffect(() => { void load(); }, [load, owner]);
+
+  // a menu or voice changed an album: read them again
+  useGalleryChanged((what) => { if (what === 'albums' && !arranging) void load(); });
+
+  const startNew = (name: string) => { setArranging(false); setNewName(name); setCreating(true); };
+  // ?new=<name> (New album from another screen's menu or by voice): open the form, then drop it from the address
+  useEffect(() => {
+    const want = new URLSearchParams(location.search).get('new');
+    if (want === null || !owner) return;
+    startNew(want === '1' ? '' : want);
+    navigate('/albums', { replace: true });
+  }, [location.search, owner]);
+
+  useScreen({ screen: 'albums', reload: () => void load(), ...(owner ? { newAlbum: startNew } : {}) });
 
   const loadMore = async () => {
     if (!next || more) return;
@@ -137,12 +154,12 @@ export function Component() {
               if (arranging && stale) { setStale(false); void load(); }
               setArranging(!arranging);
             }}>{arranging ? 'Done arranging' : 'Arrange'}</Button>
-            {!creating && <Button tone="primary" icon="plus" onClick={() => setCreating(true)}>New album</Button>}
+            {!creating && <Button tone="primary" icon="plus" onClick={() => startNew('')}>New album</Button>}
           </div>
         )}
       </header>
 
-      {owner && creating && <NewAlbumForm onCancel={() => setCreating(false)} />}
+      {owner && creating && <NewAlbumForm key={newName} initialName={newName} onCancel={() => setCreating(false)} />}
 
       {owner && arranging && <AlbumManager onChanged={() => setStale(true)} />}
 

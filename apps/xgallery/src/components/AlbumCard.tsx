@@ -6,6 +6,7 @@
  */
 import { Icon } from '../axf/react';
 import { countLine, stillOf, type Album } from '../api/albums';
+import { CTX, rememberAlbums } from '../gallery/live';
 
 export const ALBUM_CARD_CSS = `
 .xg-albums__card {
@@ -50,10 +51,11 @@ export const ALBUM_CARD_CSS = `
 `;
 
 export function AlbumCard({ album, favorite }: { album: Album; favorite?: boolean }) {
+  rememberAlbums([{ id: album.id, title: album.title, private: album.private, link: (album as Album & { link?: string }).link, cover: album.cover ? { id: album.cover.id } : null }]);
   const still = stillOf(album.cover);
   const items = album.photoCount + album.videoCount;
   return (
-    <a className="xg-albums__card" href={`/albums/${encodeURIComponent(album.id)}`} aria-label={`${album.title}${album.private ? ', private' : ''}${favorite ? ', favorite' : ''}: ${countLine(album.photoCount, album.videoCount)}`}>
+    <a className="xg-albums__card" href={`/albums/${encodeURIComponent(album.id)}`} data-fx-ctx-target={CTX.album} data-fx-ctx-payload={album.id} aria-label={`${album.title}${album.private ? ', private' : ''}${favorite ? ', favorite' : ''}: ${countLine(album.photoCount, album.videoCount)}`}>
       <span className="xg-albums__cover">
         {still ? <img className="xg-albums__img" src={still} alt="" loading="lazy" /> : <Icon name="folder" size={32} />}
         {album.private && (

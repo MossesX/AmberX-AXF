@@ -13,6 +13,7 @@ import { PostCard } from '../components/PostCard';
 import { PostComposer } from '../components/PostComposer';
 import { useGalleryViewer } from '../components/GalleryViewer';
 import { useOwnerState } from '../lib/session';
+import { useScreen } from '../gallery/live';
 
 export const path = '/';
 export const title = 'Feed';
@@ -62,6 +63,7 @@ export function Component() {
   const who = useOwnerState();
   const owner = who === 'owner';
   const viewer = useGalleryViewer({ label: 'Feed' });
+  useScreen({ screen: 'feed' });
   const [posts, setPosts] = useState<Post[]>([]);
   const [next, setNext] = useState('');
   const [phase, setPhase] = useState<Phase>('first');

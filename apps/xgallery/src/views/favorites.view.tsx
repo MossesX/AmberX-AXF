@@ -3,7 +3,7 @@
  * marked as a whole. A tap on a photo or video opens the full-screen viewer over the favorites; its star unmarks one
  * (it leaves the list when the viewer closes, so the viewer never jumps). Each album has Remove from favorites.
  *
- * Reached from the Albums screen (Favorites) and by address; there is no nav entry (Brett has not asked for one).
+ * Reached from the nav (Favorites, the step that asked for the gallery's places), the Albums screen and by address.
  * Layout only below: every colour, size, gap and radius is a theme token; controls are the framework's.
  */
 import { useCallback, useEffect, useState, type MouseEvent } from 'react';
@@ -14,11 +14,13 @@ import type { Album } from '../api/albums';
 import { AlbumCard, ALBUM_CARD_CSS } from '../components/AlbumCard';
 import { useGalleryViewer } from '../components/GalleryViewer';
 import { navigate } from '../lib/router';
+import { CTX, rememberMedia, useGalleryChanged, useScreen } from '../gallery/live';
 
 export const path = '/favorites';
 export const title = 'Favorites';
 export const icon = 'star';
 export const ownerOnly = true;
+export const nav = { label: 'Favorites', icon: 'star', order: 35 };
 
 const CSS = `
 .xg-favs { display: flex; flex-direction: column; gap: var(--fx-dens-gap-xl); padding: var(--fx-dens-gap-lg); min-width: 0; }
@@ -83,7 +85,7 @@ function MediaTile({ m, onOpen }: { m: Media; onOpen: (e: MouseEvent) => void })
   const what = video ? 'Video' : 'Photo';
   return (
     <li>
-      <a className="xg-favs__tile" href={`/m/${encodeURIComponent(m.id)}`} data-kind={m.kind} title={m.caption || undefined}
+      <a className="xg-favs__tile" href={`/m/${encodeURIComponent(m.id)}`} data-kind={m.kind} data-fx-ctx-target={CTX.media} data-fx-ctx-payload={m.id} title={m.caption || undefined}
         aria-label={`${what}${m.private ? ', private' : ''}${m.caption ? `: ${m.caption}` : ''}`} onClick={onOpen}>
         {src ? <img className="xg-favs__img" src={src} alt="" loading="lazy" draggable={false} /> : <Icon name={video ? 'play' : 'file'} size={24} />}
         {m.private && <span className="xg-favs__chip xg-favs__chip--lock"><Icon name="lock" size={10} />Private</span>}
@@ -113,6 +115,8 @@ export function Component() {
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  // a menu or voice marked, unmarked, moved or deleted something
+  useGalleryChanged(() => { if (!viewer.isOpen) void load(); });
 
   const viewer = useGalleryViewer({
     label: 'Favorites',
@@ -122,6 +126,8 @@ export function Component() {
   // unmarked in the viewer: they leave the list once it closes
   const media = list.filter((f): f is Extract<Favorite, { kind: 'media' }> => f.kind === 'media')
     .filter((f) => viewer.isOpen || !unmarked.has(f.id)).map((f) => ({ ...f.media, favorite: !unmarked.has(f.id) }));
+  useEffect(() => { rememberMedia(media); });
+  useScreen({ screen: 'favorites', reload: () => void load(), ...(media.length ? { view: (mid?: string) => viewer.open(media, Math.max(0, media.findIndex((m) => m.id === mid))) } : {}) });
   const albums: Album[] = list.filter((f): f is Extract<Favorite, { kind: 'album' }> => f.kind === 'album').map((f) => f.album);
 
   const unmarkAlbum = async (a: Album) => {

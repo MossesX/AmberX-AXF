@@ -7,7 +7,7 @@
  * A private item the visitor may not see answers 404, so it reads the same as one that does not exist.
  */
 import { Suspense, lazy, useEffect, useState, type CSSProperties, type ComponentType, type FormEvent } from 'react';
-import { Button, Chip, Icon, Note, TextField } from '../axf/react';
+import { Button, Chip, Icon, Note, TextField, askYesNo } from '../axf/react';
 import { CAPTION_MAX, deleteMedia, formatBytes, formatDuration, getMedia, isAbort, mediaErrorMessage, patchCaption, type Media } from '../api/media';
 import { favoriteErrorMessage, setFavorite } from '../api/favorites';
 import { currentShare } from '../api/social';
@@ -15,6 +15,7 @@ import { useGalleryViewer } from '../components/GalleryViewer';
 import { isHttpError } from '../lib/http';
 import { navigate } from '../lib/router';
 import { useOwnerState } from '../lib/session';
+import { CTX, rememberMedia, useGalleryChanged, useScreen } from '../gallery/live';
 import type { ViewProps } from '../lib/views';
 
 export const path = '/m/:id';
@@ -196,6 +197,11 @@ export function Component({ params }: ViewProps) {
 
   const item = load.state === 'ready' ? load.item : undefined;
 
+  // what the menus and voice act on: this photo or video ("favorite", "copy to Trip", "delete", "full screen")
+  useEffect(() => { if (item) rememberMedia([{ id: item.id, kind: item.kind, caption: item.caption, favorite: item.favorite }]); }, [item]);
+  useGalleryChanged((what) => { if (what === 'media') setAttempt((n) => n + 1); });
+  useScreen({ screen: 'media', mediaId: id, ...(item ? { view: () => viewer.open([item], 0) } : {}) });
+
   // the tab title follows the caption
   useEffect(() => {
     if (!item?.caption) return;
@@ -224,6 +230,18 @@ export function Component({ params }: ViewProps) {
       </div>
     );
   }
+
+  // asks in the framework's own question box (never the browser's confirm)
+  const askRemove = async () => {
+    const yes = await askYesNo({
+      title: `Delete this ${item.kind === 'video' ? 'video' : 'photo'}?`,
+      message: 'It is removed from every album and cannot be brought back.',
+      yes: 'Delete',
+      no: 'Keep',
+      danger: true,
+    });
+    if (yes) void remove();
+  };
 
   const remove = async () => {
     setDeleting(true);
@@ -255,10 +273,9 @@ export function Component({ params }: ViewProps) {
 
   const isVideo = item.kind === 'video';
   const when = longDate(item.createdAt);
-  const what = isVideo ? 'video' : 'photo';
 
   return (
-    <article style={page} data-kind={item.kind}>
+    <article style={page} data-kind={item.kind} data-fx-ctx-target={CTX.media} data-fx-ctx-payload={item.id}>
       <div style={bar} role="toolbar" aria-label={isVideo ? 'Video' : 'Photo'}>
         <Button tone="ghost" size="sm" icon="arrow-left" onClick={back}>Back</Button>
         <span style={grow} />
@@ -272,7 +289,7 @@ export function Component({ params }: ViewProps) {
           <Button size="sm" icon="edit" disabled={deleting} onClick={() => setEditing(true)}>{item.caption ? 'Edit caption' : 'Add caption'}</Button>
         )}
         {isOwner && (
-          <Button tone="danger" size="sm" icon="trash" busy={deleting} confirm={`Delete this ${what}? It is removed from every album and cannot be brought back.`} onClick={() => void remove()}>Delete</Button>
+          <Button tone="danger" size="sm" icon="trash" busy={deleting} onClick={() => void askRemove()}>Delete</Button>
         )}
       </div>
 

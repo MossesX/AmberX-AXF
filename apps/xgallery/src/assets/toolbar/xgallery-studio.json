@@ -3,8 +3,8 @@
   "type": "toolbar",
   "id": "xgallery-studio",
   "name": "X Gallery Studio",
-  "version": "1.0.0",
-  "description": "X Gallery Studio toolbar (role toolbar, settings id \"xgallery-studio\"): the gallery's screens on the left (a live list of the app's views), the owner's posting actions next, settings last; the search finds photos, videos and albums. Owner-only buttons ask for the owner session.",
+  "version": "1.1.0",
+  "description": "X Gallery Studio toolbar (role toolbar, settings id \"xgallery-studio\"): the gallery's actions and nothing else (the same ones as the app menu): its places, Upload, New album and Select, then What can I say and Settings. The search finds photos, videos and albums.",
   "author": "AmberX AXF",
   "tags": [
     "xgallery",
@@ -26,20 +26,55 @@
     "groups": [
       {
         "id": "browse",
-        "label": "Browse",
-        "items": [],
-        "provider": "views",
-        "max": 5
+        "label": "Places",
+        "items": [
+          {
+            "id": "feed",
+            "label": "Feed",
+            "icon": "home",
+            "action": "go.feed"
+          },
+          {
+            "id": "albums",
+            "label": "Albums",
+            "icon": "folder",
+            "action": "go.albums"
+          },
+          {
+            "id": "favorites",
+            "label": "Favorites",
+            "icon": "star",
+            "action": "go.favorites"
+          },
+          {
+            "id": "library",
+            "label": "Library",
+            "icon": "grid",
+            "action": "go.library"
+          }
+        ]
       },
       {
-        "id": "post",
-        "label": "Post",
+        "id": "gallery",
+        "label": "Gallery",
         "items": [
           {
             "id": "upload",
-            "icon": "upload",
             "label": "Upload",
-            "action": "nav:upload"
+            "icon": "upload",
+            "action": "go.upload"
+          },
+          {
+            "id": "new-album",
+            "label": "New album",
+            "icon": "plus",
+            "action": "xgallery.album.new"
+          },
+          {
+            "id": "select",
+            "label": "Select",
+            "icon": "check",
+            "action": "xgallery.select"
           }
         ]
       },
@@ -48,9 +83,15 @@
         "label": "App",
         "items": [
           {
+            "id": "voice",
+            "label": "What can I say",
+            "icon": "mic",
+            "action": "xgallery.voice.help"
+          },
+          {
             "id": "settings",
-            "icon": "settings",
             "label": "Settings",
+            "icon": "settings",
             "action": "app.settings"
           }
         ]

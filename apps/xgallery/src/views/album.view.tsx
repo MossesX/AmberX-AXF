@@ -17,6 +17,11 @@
  * with every loaded item of the current tab in album order. Copy link in the viewer gives out the album's private
  * link when the album is private (it is made when there is none), else the item's own page.
  *
+ * Right-click (or the item's More in the viewer) on a photo or video, or on the screen's empty space, opens a menu of
+ * only what works there (src/gallery/commands.ts); every action is also a command said by voice ("pick a cover",
+ * "rename the album", "make it public"). `?do=edit` opens Edit and `?do=cover` the cover picker, so the menus and
+ * voice reach them from any screen.
+ *
  * Layout only below: every colour, size, gap and radius is a theme token; controls are the framework's.
  */
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent, type MouseEvent } from 'react';
@@ -32,7 +37,8 @@ import { AlbumLinkCard } from '../components/AlbumLinkCard';
 import { useGalleryViewer, type CopyLink, type GalleryMedia } from '../components/GalleryViewer';
 import { SELECTION_CSS, SelectTick, SelectionBar, useSelection, type Selection } from '../components/Selection';
 import { isHttpError } from '../lib/http';
-import { navigate } from '../lib/router';
+import { navigate, useLocation } from '../lib/router';
+import { CTX, rememberAlbums, rememberMedia, useGalleryChanged, useScreen } from '../gallery/live';
 import type { ViewProps } from '../lib/views';
 
 export const path = '/albums/:id';
@@ -179,7 +185,7 @@ function Tile({ m, isCover, tools, onOpen, sel, index }: { m: AlbumMedia; isCove
   return (
     <li {...(press ?? {})} className={`xg-album__cell${press ? ` ${press.className}` : ''}`}>
       {sel && <SelectTick sel={sel} index={index} id={m.id} label={describe(m)} />}
-      <a className="xg-album__tile" href={`/m/${encodeURIComponent(m.id)}`} data-kind={m.kind} title={m.caption || undefined} aria-label={describe(m)} onClick={onOpen}>
+      <a className="xg-album__tile" href={`/m/${encodeURIComponent(m.id)}`} data-kind={m.kind} data-fx-ctx-target={CTX.media} data-fx-ctx-payload={m.id} title={m.caption || undefined} aria-label={describe(m)} onClick={onOpen}>
         <Still m={m} />
         <DurationChip m={m} />
         {isCover && <span className="xg-album__chip xg-album__chip--cover"><Icon name="star" size={10} />Cover</span>}
@@ -353,6 +359,9 @@ export function Component({ params }: ViewProps) {
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [faving, setFaving] = useState(false);
+  /** Pick a cover: the next tap on a photo or video makes it the cover instead of opening it */
+  const [picking, setPicking] = useState(false);
+  const location = useLocation();
   // the newest items request wins: a slow answer for an old tab never overwrites the current one
   const seq = useRef(0);
 
@@ -370,6 +379,7 @@ export function Component({ params }: ViewProps) {
   }, [album?.private, owner, id]);
   const viewer = useGalleryViewer({
     label: album?.title,
+    albumId: id,
     linkFor,
     onFavorite: (mid, on) => setItems((list) => list.map((x) => (x.id === mid ? { ...x, favorite: on } : x))),
   });
@@ -532,11 +542,47 @@ export function Component({ params }: ViewProps) {
     void loadItems();
   };
 
+  // what the menus and voice act on (src/gallery/live.ts)
+  useEffect(() => {
+    if (album) rememberAlbums([{ id: album.id, title: album.title, private: album.private, link: album.link ?? undefined, cover: album.cover ? { id: album.cover.id } : null }]);
+  }, [album]);
+  useEffect(() => { rememberMedia(items.map((m) => ({ id: m.id, kind: m.kind, caption: m.caption, favorite: m.favorite, albumIds: m.albumIds }))); }, [items]);
+  useGalleryChanged(() => { void loadAlbum(); void loadItems(); });
+
+  // ?do=edit / ?do=cover (a menu or voice on another screen): open it once the album is here, then drop it
+  useEffect(() => {
+    if (status !== 'ready' || !owner) return;
+    const step = new URLSearchParams(location.search).get('do');
+    if (!step) return;
+    if (step === 'edit') { setPicking(false); setPanel('edit'); }
+    if (step === 'cover') { setPanel(''); setPicking(true); }
+    navigate(`/albums/${encodeURIComponent(id)}`, { replace: true });
+  }, [status, owner, location.search, id]);
+
   const inAlbum = useMemo(() => new Set(items.map((m) => m.id)), [items]);
   const itemIds = useMemo(() => items.map((m) => m.id), [items]);
   const sel = useSelection(itemIds);
   const bulkDone = () => { void loadAlbum(); void loadItems(); };
   const coverId = album?.cover?.id ?? items[0]?.id ?? '';
+
+  useScreen({
+    screen: 'album',
+    albumId: id,
+    reload: () => { void loadAlbum(); void loadItems(); },
+    ...(owner && items.length ? { select: sel.start, selectAll: sel.selectAll } : {}),
+    ...(sel.active ? { selectDone: sel.exit } : {}),
+    show: (k) => { sel.exit(); setKind(k); },
+    ...(items.length ? { view: (mid?: string) => viewer.open(items, Math.max(0, items.findIndex((m) => m.id === mid))) } : {}),
+    ...(owner ? {
+      edit: () => { setPicking(false); setPanel('edit'); },
+      pickCover: () => {
+        if (!items.length) { setMessage({ tone: 'warning', text: 'The album is empty: add a photo or video first, then pick it as the cover.' }); return; }
+        setPanel('');
+        sel.exit();
+        setPicking(true);
+      },
+    } : {}),
+  });
 
   if (status === 'loading') {
     return <div className="xg-album"><style>{CSS}</style><p className="xg-album__empty" role="status" aria-live="polite">Loading the album…</p></div>;
@@ -603,6 +649,12 @@ export function Component({ params }: ViewProps) {
         </Note>
       )}
 
+      {owner && picking && (
+        <Note tone="info" icon="star">
+          Pick the cover: tap the photo or video to use. <Button size="sm" tone="ghost" icon="x" onClick={() => setPicking(false)}>Cancel</Button>
+        </Note>
+      )}
+
       {owner && panel === 'edit' && (
         <EditDetails album={album} onCancel={() => setPanel('')} onSaved={(a) => { setAlbum(a); setPanel(''); setMessage({ tone: 'success', text: 'Saved.' }); }} />
       )}
@@ -632,7 +684,7 @@ export function Component({ params }: ViewProps) {
               isCover={m.id === coverId}
               index={i}
               sel={owner ? sel : undefined}
-              onOpen={viewer.click(items, i)}
+              onOpen={picking ? (e) => { e.preventDefault(); setPicking(false); void setCover(m); } : viewer.click(items, i)}
               tools={owner ? {
                 canMove: kind === 'all',
                 first: i === 0,

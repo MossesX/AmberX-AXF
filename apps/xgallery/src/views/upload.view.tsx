@@ -10,6 +10,8 @@ import { Button, Container, Dropdown, Icon, IconButton, Meter, Note, TextField }
 import { listEveryAlbum, type Album } from '../api/albums';
 import { CAPTION_MAX, formatBytes, isAbort, mediaErrorMessage, uploadFile, type Media } from '../api/media';
 import { navigate, useLocation } from '../lib/router';
+import { useScreen } from '../gallery/live';
+import { findByName, foldName } from '../gallery/words';
 
 export const path = '/upload';
 export const title = 'Upload';
@@ -242,6 +244,30 @@ export function Component() {
   const remove = (key: string) => { queue.current = queue.current.filter((e) => e.key !== key); setEntries(queue.current); };
   const retry = (key: string) => { patch(key, { status: 'queued', percent: 0, error: undefined }); if (running) return; void run(); };
   const clearDone = () => { queue.current = queue.current.filter((e) => e.status !== 'done'); setEntries(queue.current); };
+
+  // every button here is also a command (src/gallery/words.ts): "choose files", "upload to Trip", "send", "try again"
+  useScreen({
+    screen: 'upload',
+    upload: {
+      choose: () => input.current?.click(),
+      send: () => { if (!queue.current.some((e) => e.status === 'queued')) return false; void run(); return true; },
+      stop: () => { if (!current.current) return false; cancelAll(); return true; },
+      retry: () => {
+        const failed = queue.current.filter((e) => e.status === 'failed' || e.status === 'cancelled');
+        for (const e of failed) patch(e.key, { status: 'queued', percent: 0, error: undefined });
+        if (failed.length && !current.current) void run();
+        return failed.length;
+      },
+      clear: () => { const n = queue.current.filter((e) => e.status === 'done').length; clearDone(); return n; },
+      album: (words) => {
+        if (/^(no|no album|none|nothing|library|library only|no album library only)$/.test(foldName(words))) { setAlbumId(''); return ''; }
+        const a = findByName(albums ?? [], words, (x) => x.title);
+        if (!a) return null;
+        setAlbumId(a.id);
+        return a.title;
+      },
+    },
+  });
 
   const onPick = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) add(Array.from(e.target.files));

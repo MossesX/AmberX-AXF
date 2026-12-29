@@ -1,25 +1,27 @@
 /**
  * Library (/library, owner only): every photo and video in the gallery, newest first, with All / Photos / Videos. It is
  * where the owner selects several at once and acts on them together: add them to an album (the album picked from the
- * framework's drop-down) or delete them (asks first). Reached from Albums → Library and from the app menu (Gallery →
- * Library); it has no nav entry of its own.
+ * framework's drop-down) or delete them (asks first). Reached from the nav, Albums → Library and the app menu (Go →
+ * Library). `/library?select=1` (Select from another screen's menu or by voice) opens it in select mode.
  *
  * Select mode: press and hold a tile on a phone, the tick box or Shift + click on a computer, or Select on the bar
  * (components/Selection). A tap outside select mode opens the item as before.
  *
  * Layout only below: every colour, size, gap and radius is a theme token; controls are the framework's.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, TabGroup, type TabDef } from '../axf/react';
 import type { Media, MediaFilter } from '../api/media';
 import { MediaGrid } from '../components/MediaGrid';
 import { SelectionBar, useSelection } from '../components/Selection';
-import { navigate } from '../lib/router';
+import { navigate, useLocation } from '../lib/router';
+import { useScreen } from '../gallery/live';
 
 export const path = '/library';
 export const title = 'Library';
 export const icon = 'grid';
 export const ownerOnly = true;
+export const nav = { label: 'Library', icon: 'grid', order: 40 };
 
 const CSS = `
 .xg-library { display: flex; flex-direction: column; gap: var(--fx-dens-gap-lg); padding: var(--fx-dens-gap-lg); min-width: 0; }
@@ -39,6 +41,23 @@ export function Component() {
   const ids = useMemo(() => items.map((m) => m.id), [items]);
   const sel = useSelection(ids);
   const onItems = useCallback((all: Media[]) => setItems(all), []);
+  const location = useLocation();
+  const wantSelect = new URLSearchParams(location.search).get('select') === '1';
+
+  // ?select=1: start select mode once there is something to select, then drop it from the address
+  useEffect(() => {
+    if (!wantSelect || !items.length) return;
+    sel.start();
+    navigate('/library', { replace: true });
+  }, [wantSelect, items.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useScreen({
+    screen: 'library',
+    reload: () => setReload((n) => n + 1),
+    ...(items.length ? { select: sel.start, selectAll: sel.selectAll } : {}),
+    ...(sel.active ? { selectDone: sel.exit } : {}),
+    show: (k) => { sel.exit(); setKind(k); },
+  });
 
   const tabs: TabDef<MediaFilter>[] = [
     { value: 'all', label: 'All' },

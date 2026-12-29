@@ -36,8 +36,11 @@ async function start(): Promise<void> {
     render(<PublicAlbumPage link={link} />);
     return;
   }
-  const [{ App }, { registerActions }, { resolveView }] = await Promise.all([import('./App'), import('./actions'), import('./lib/views')]);
+  const [{ App }, { registerActions }, { installGallery }, { resolveView }] = await Promise.all([
+    import('./App'), import('./actions'), import('./gallery/commands'), import('./lib/views'),
+  ]);
   registerActions(axf);
+  installGallery(axf);
   // Before the first paint: the screen the address bar names.
   axf.navigate(resolveView(currentLocation().pathname).id);
   render(<App />);
