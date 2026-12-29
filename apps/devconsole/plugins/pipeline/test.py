@@ -651,7 +651,7 @@ bs("queue", {"id": pdz})
     {"title": "The list", "text": "edit a.py", "files": ["a.py"], "dependsOn": [], "minutes": 10, "model": "Opus", "modelWhy": "one small file", "covers": ["p1"]},
     {"title": "The sorting", "text": "edit b.py", "files": ["b.py"], "dependsOn": [], "minutes": 10, "model": "Opus", "modelWhy": "one small file", "covers": ["p1"]},
     {"title": "The notes", "text": "edit c.py", "files": ["c.py"], "dependsOn": [1], "why": "it describes the list", "minutes": 5, "model": "Opus", "modelWhy": "words only", "covers": ["p2"]}]}))
-os.environ["AXF_PIPELINE_SPLITTER"] = f"cat > '{TMP}/design-prompt.txt'; cat '{TMP}/design-answer.json'"
+os.environ["AXF_PIPELINE_SPLITTER"] = f"tee -a '{TMP}/design-prompts.log' > '{TMP}/design-prompt.txt'; cat '{TMP}/design-answer.json'"   # the log: every ask of this take
 try:
     rdz = PV.split_next(by="test")
 finally:
@@ -707,6 +707,21 @@ check(len(loud) == 1 and loud[0]["severity"] == "error" and "SPLITTER FELL BACK"
 (HD / f"go-pv1-{pfz}-{fz1}"[:51]).write_text("")
 os.environ.update(STUB_HOLD="", STUB_CMD="")
 run("pipeline.give-up", {"id": pfz, "confirm": True, "why": "test over"})
+
+# the splitter is never again told to keep the plan's steps as they are, and the dry run that shows the old way and the
+# new way side by side (Dec 29 2026): split_proven.py. Then the same on what the real host asked at the take above
+_sv = importlib.util.spec_from_file_location("pipeline_split_proven", HERE / "split_proven.py")
+SV = importlib.util.module_from_spec(_sv)
+_sv.loader.exec_module(SV)
+_dsp = importlib.util.spec_from_file_location("pipeline_dry_split", HERE / "dry_split.py")
+DSP = importlib.util.module_from_spec(_dsp)
+_dsp.loader.exec_module(DSP)
+SV.run(PV.splitter, PV, DSP, check, TMP)
+asked_at_take = (TMP / "design-prompts.log").read_text()
+check(asked_at_take.count("You are the AmberX AXF build pipeline's splitting stage.") == 1 and "Design the build steps for the plan below" in asked_at_take
+      and "p1. Make the list and its sorting" in asked_at_take and not SV.KEEP_RE.search(asked_at_take),
+      "never keep, end to end: the one thing the real host asked the splitter at the take was the design brief, with the plan's steps as planning notes and no word of keeping them",
+      [asked_at_take.count("splitting stage"), [m.group(0) for m in SV.KEEP_RE.finditer(asked_at_take)]])
 
 # a build that could use more slots than it does, with the real Build Studio and real passes: three steps that all
 # change one file never run two side by side, so the build says so with the reason and Brett is told once
