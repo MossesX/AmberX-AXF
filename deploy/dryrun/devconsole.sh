@@ -172,14 +172,27 @@ grep -qxE "\*/5 \* \* \* \* root flock -n /run/devconsole-land\.lock [^ ]*node $
 [ "$(stat -c %a "$T/cron/devconsole-land")" = 644 ] || fail "landing tick cron mode"
 ok "cron: the landing tick every 5 minutes (it opens pull requests; it never merges)"
 PD="$T/axf/apps/devconsole/plugins/pipeline/drive.py"
-grep -qxF "*/2 * * * * root if [ -f $PD ]; then AXF_DEVCONSOLE_CONTAINER=devconsole AXF_DEVCONSOLE_DOMAIN=devconsole.amberxai.com timeout 900 python3 $PD pass >> $T/pipeline.log 2>&1; else rm -f $T/cron/devconsole-pipeline; fi" "$T/cron/devconsole-pipeline" \
+grep -qxF "1-59/2 * * * * root if [ -f $PD ]; then flock -w 45 /run/axf-pipeline-v1.lock true; AXF_DEVCONSOLE_CONTAINER=devconsole AXF_DEVCONSOLE_DOMAIN=devconsole.amberxai.com timeout 900 python3 $PD pass >> $T/pipeline.log 2>&1; else rm -f $T/cron/devconsole-pipeline; fi" "$T/cron/devconsole-pipeline" \
   || fail "pipeline driver cron line: $(cat "$T/cron/devconsole-pipeline" 2>/dev/null)"
 grep -qxF "HOME=/root" "$T/cron/devconsole-pipeline" && grep -q "^PATH=/root/.local/bin:" "$T/cron/devconsole-pipeline" && [ "$(stat -c %a "$T/cron/devconsole-pipeline")" = 644 ] || fail "pipeline driver cron: HOME, PATH or mode"
 sed 's/devconsole//g' "$T/cron/devconsole-pipeline" | grep -q "axf-console\|console\.amberxai\.com\|console-web" && fail "the pipeline's cron line names the old console"
 ok "cron: the pipeline's driver every 2 minutes, on the host, asking this console's own container; nothing of the old console in it"
+# The two pipelines share one lock and the old one's line starts on the even minutes (*/2) without waiting: this one
+# starts on the odd minutes, and waits for a pass that is still going instead of giving up at once.
+PL="$(sed -n 's/^1-59\/2 \* \* \* \* root //p' "$T/cron/devconsole-pipeline")"
+[ -n "$PL" ] && ! grep -q '^\*/2 ' "$T/cron/devconsole-pipeline" || fail "the pipeline's cron line is not on the odd minutes: $(cat "$T/cron/devconsole-pipeline")"
+PLT="$(printf '%s' "$PL" | sed "s#/run/axf-pipeline-v1.lock#$T/pass.lock#")"
+( flock -n 8 || exit 1; touch "$T/pass.held"; sleep 2; rm -f "$T/pass.held" ) 8> "$T/pass.lock" &
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -e "$T/pass.held" ] && break; sleep 0.2; done
+[ -e "$T/pass.held" ] || fail "the stand-in pass never took the lock"
+( cd "$T" && sh -c "[ ! -e $T/pass.held ] || echo waited-from-held > $T/pass.seen; $PLT; [ -e $T/pass.held ] && echo still-held >> $T/pass.seen || echo free >> $T/pass.seen" )
+wait
+[ "$(tr '\n' ' ' < "$T/pass.seen")" = "waited-from-held free " ] || fail "the pipeline's pass did not wait for the lock: $(cat "$T/pass.seen" 2>/dev/null)"
+rm -f "$T/pass.lock" "$T/pass.seen"
+ok "the pipeline's pass runs on the odd minutes (the old pipeline's are the even ones) and waits for a pass that holds the lock"
 # the line removes its own file once the plugin is gone, and a re-install without the plugin leaves no line
 mv "$PD" "$PD.away"
-( cd "$T" && sh -c "$(sed -n 's/^\*\/2 \* \* \* \* root //p' "$T/cron/devconsole-pipeline")" ) || true
+( cd "$T" && sh -c "$(sed -n 's/^1-59\/2 \* \* \* \* root //p' "$T/cron/devconsole-pipeline")" ) || true
 [ ! -e "$T/cron/devconsole-pipeline" ] || fail "the pipeline's cron line did not remove itself once the plugin was gone"
 mv "$PD.away" "$PD"
 ok "the pipeline's cron line removes its own file once the plugin folder is gone"
