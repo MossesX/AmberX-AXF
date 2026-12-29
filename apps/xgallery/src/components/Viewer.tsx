@@ -15,6 +15,10 @@
  *     by themselves after a few seconds; a tap on the photo brings them back (and a second tap hides them again)
  *   - turning the phone refits at once: the fit is pure CSS on the stage and the upright / sideways switch is read
  *     synchronously from the orientation media query
+ *   - it covers the screen wherever a page puts it: it is drawn through a portal, outside the page's content box. In
+ *     the real app shell the content box (`.fx-main__inner`) keeps the transform of its entry animation, which turns
+ *     `position: fixed` into "fill the content box" (sideways it came out 1806 px tall and shifted up). The portal goes
+ *     to the framework's portal root unless that root sits inside such a box, then to the document body.
  *
  * Next and previous: swipe on a phone, the arrow keys on a computer (Home / End for the first and last), the two
  * buttons in the bar, or a thumbnail. Escape closes. Videos play in the browser's own player inside the stage.
@@ -27,7 +31,8 @@
  * targets through IconButton, so Next, Previous, Close and every action can be pressed by voice too.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { Icon, IconButton, Note } from '../axf/react';
+import { createPortal } from 'react-dom';
+import { Icon, IconButton, Note, usePortalRoot } from '../axf/react';
 
 export type ViewerKind = 'photo' | 'video';
 
@@ -171,13 +176,30 @@ function useOnline(): boolean {
   return useSyncExternalStore(subscribe, () => globalThis.navigator?.onLine !== false, () => true);
 }
 
+/**
+ * The viewer's bars answer one tap on a phone: Next, Previous and Close are how a person moves through an album, and
+ * nothing in them destroys anything (a page's own destructive action confirms by itself).
+ */
+const ONE_TAP = 'viewer navigation must answer a single tap; nothing in the viewer bar destroys anything';
 const FOCUSABLE = 'button:not([disabled]), [href], video[controls], [tabindex]:not([tabindex="-1"])';
 const wordOf = (k: ViewerKind) => (k === 'video' ? 'Video' : 'Photo');
 const clamp = (i: number, n: number) => (n <= 0 ? 0 : Math.min(n - 1, Math.max(0, Math.trunc(Number(i) || 0))));
 
 /* ---------------- the viewer ---------------- */
 
+/** The element to draw the viewer in: the portal root, unless an ancestor of it turns `position: fixed` local. */
+function fullScreenHost(root: HTMLElement | null): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  for (let el = root; el && el !== document.body; el = el.parentElement) {
+    const c = getComputedStyle(el);
+    if (c.transform !== 'none' || c.filter !== 'none' || c.perspective !== 'none' || /paint|layout|strict|content/.test(c.contain) || c.containerType !== 'normal') return document.body;
+  }
+  return root ?? document.body;
+}
+
 export function Viewer({ items, index, onClose, onIndexChange, actions = [], onAction, label, wrap = true, hideAfterMs = 3000, overlay = 'auto' }: ViewerProps) {
+  const portalRoot = usePortalRoot();
+  const host = useMemo(() => fullScreenHost(portalRoot), [portalRoot]);
   const count = items.length;
   const [at, setAt] = useState(() => clamp(index, count));
   useEffect(() => { setAt(clamp(index, count)); }, [index, count]);
@@ -321,7 +343,8 @@ export function Viewer({ items, index, onClose, onIndexChange, actions = [], onA
   }, [over, shown, reduce]);
 
   const what = current ? wordOf(current.kind) : '';
-  const title = current?.title?.trim() || (current ? `${what} ${at + 1}` : (label || 'Album'));
+  // an item with no caption is named by its album (the counter already says which one it is), else by its kind
+  const title = current?.title?.trim() || label || what || 'Album';
   const isBroken = !!current && broken === key;
   const isLoading = !!current && !isBroken && loaded !== key;
   const mediaStyle: CSSProperties = { ...media, ...(current?.thumbUrl && isLoading ? { backgroundImage: `url("${encodeURI(current.thumbUrl)}")` } : {}), transition: reduce ? 'none' : 'transform var(--fx-motion) ease' };
@@ -339,12 +362,12 @@ export function Viewer({ items, index, onClose, onIndexChange, actions = [], onA
     </div>
   );
 
-  return (
+  const view = (
     <div
       ref={rootRef}
       role="dialog"
       aria-modal="true"
-      aria-label={label ? `${label}: ${title}` : title}
+      aria-label={label && label !== title ? `${label}: ${title}` : title}
       tabIndex={-1}
       style={{ ...root, ...(over ? layered : stacked) }}
       onKeyDown={onKey}
@@ -352,7 +375,7 @@ export function Viewer({ items, index, onClose, onIndexChange, actions = [], onA
       data-xg-layout={over ? 'overlay' : 'stacked'}
       data-xg-chrome={shown ? 'shown' : 'hidden'}
     >
-      <div ref={barRef} role="toolbar" aria-label="Viewer" data-axf-toolbar="xgallery.viewer" data-xg-part="bar" style={{ ...bar, ...(over ? { alignSelf: 'start' } : { gridRow: '1', gridTemplateColumns: 'auto minmax(0, 1fr)' }), ...fade }} onPointerDown={arm} onFocus={reveal}>
+      <div ref={barRef} role="toolbar" aria-label="Viewer" data-axf-toolbar="xgallery.viewer" data-axf-tap-confirm="off" data-axf-tap-confirm-reason={ONE_TAP} data-xg-part="bar" style={{ ...bar, ...(over ? { alignSelf: 'start' } : { gridRow: '1', gridTemplateColumns: 'auto minmax(0, 1fr)' }), ...fade }} onPointerDown={arm} onFocus={reveal}>
         <IconButton icon="x" label="Close" size={18} style={tap} onClick={onClose} />
         <div style={titleBox}>
           <h2 style={titleText} title={title} data-xg-part="title">{title}</h2>
@@ -428,13 +451,13 @@ export function Viewer({ items, index, onClose, onIndexChange, actions = [], onA
       </div>
 
       {!over && (
-        <div role="toolbar" aria-label="Viewer actions" data-axf-toolbar="xgallery.viewer.actions" data-xg-part="actions" style={actionsRow}>
+        <div role="toolbar" aria-label="Viewer actions" data-axf-toolbar="xgallery.viewer.actions" data-axf-tap-confirm="off" data-axf-tap-confirm-reason={ONE_TAP} data-xg-part="actions" style={actionsRow}>
           {buttonRow}
         </div>
       )}
 
       {count > 1 && (
-        <div ref={stripRef} role="toolbar" aria-label="Thumbnails" data-axf-toolbar="xgallery.viewer.thumbnails" data-axf-tap-confirm-reason="a thumbnail only opens that item; nothing to confirm"
+        <div ref={stripRef} role="toolbar" aria-label="Thumbnails" data-axf-toolbar="xgallery.viewer.thumbnails" data-axf-tap-confirm="off" data-axf-tap-confirm-reason="a thumbnail only opens that item; nothing to confirm"
           data-xg-part="strip" style={{ ...strip, ...(over ? {} : { gridRow: '4' }), ...fade }} onPointerDown={arm} onScroll={arm} onFocus={reveal}>
           {items.map((it, i) => (
             <button
@@ -458,6 +481,7 @@ export function Viewer({ items, index, onClose, onIndexChange, actions = [], onA
       <span style={srOnly} aria-live="polite">{over && !shown ? 'Tap the photo to show the controls.' : ''}</span>
     </div>
   );
+  return host ? createPortal(view, host) : view;
 }
 
 export default Viewer;

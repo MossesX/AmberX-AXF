@@ -37,6 +37,8 @@ export interface Media {
   private?: boolean;
   /** Owner only: the uploaded file name. */
   filename?: string;
+  /** Owner only: one of the owner's favorites (api/favorites.ts). */
+  favorite?: boolean;
 }
 
 export interface MediaPage {

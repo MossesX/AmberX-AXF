@@ -10,7 +10,7 @@
  * loaded on demand, never imported by name: without it the card still renders, with the counts and no way to add to
  * them. Layout only below: every colour, size, gap and radius is a theme token; controls are the framework's.
  */
-import { Suspense, lazy, useEffect, useState, type ComponentType } from 'react';
+import { Suspense, lazy, useEffect, useState, type ComponentType, type MouseEvent } from 'react';
 import { Button, Chip, Container, Icon, Note, TextField } from '../axf/react';
 import { POST_TEXT_MAX, countLabel, deletePost, feedErrorMessage, fullTime, getPost, timeAgo, updatePost, type Post } from '../api/feed';
 import { formatDuration, type Media } from '../api/media';
@@ -23,6 +23,11 @@ export interface PostCardProps {
   onChanged?: (post: Post) => void;
   /** The post was deleted. */
   onDeleted?: (id: string) => void;
+  /**
+   * A tile was clicked: open the full-screen viewer over the post's photos and videos at `index` (call
+   * `e.preventDefault()` to stay on the feed). Without it a tile goes to `/m/<id>`.
+   */
+  onOpenMedia?: (media: Media[], index: number, e: MouseEvent) => void;
 }
 
 /* ---------------- likes and comments slot ---------------- */
@@ -138,7 +143,7 @@ function useCardStyles(): void {
 /** How many tiles a post shows before the last one turns into "+N". */
 const MEDIA_SHOWN = 4;
 
-function Tile({ item, extra }: { item: Media; extra: number }) {
+function Tile({ item, extra, onOpen }: { item: Media; extra: number; onOpen?: (e: MouseEvent) => void }) {
   const [broken, setBroken] = useState(false);
   const video = item.kind === 'video';
   // A photo without a thumbnail shows the photo itself; a video without a poster shows a play mark.
@@ -146,7 +151,7 @@ function Tile({ item, extra }: { item: Media; extra: number }) {
   const what = video ? 'video' : 'photo';
   const label = `Open ${what}${item.caption ? `: ${item.caption}` : ''}${extra > 0 ? `, and ${extra} more` : ''}`;
   return (
-    <a className="xg-post__tile" href={`/m/${encodeURIComponent(item.id)}`} data-kind={item.kind} aria-label={label} title={item.caption || undefined}>
+    <a className="xg-post__tile" href={`/m/${encodeURIComponent(item.id)}`} data-kind={item.kind} aria-label={label} title={item.caption || undefined} onClick={onOpen}>
       {src && !broken
         ? <img className="xg-post__img" src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(true)} />
         : <Icon name={video ? 'play' : 'file'} size={24} />}
@@ -169,7 +174,7 @@ const HIDDEN_WHY: Record<string, string> = {
   no_media: 'Visitors do not see this post: its photos and videos are gone or not ready.',
 };
 
-export function PostCard({ post, owner = false, onChanged, onDeleted }: PostCardProps) {
+export function PostCard({ post, owner = false, onChanged, onDeleted, onOpenMedia }: PostCardProps) {
   useCardStyles();
   const [social, setSocial] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -260,7 +265,9 @@ export function PostCard({ post, owner = false, onChanged, onDeleted }: PostCard
 
         {shown.length > 0 && (
           <div className="xg-post__media" data-count={shown.length}>
-            {shown.map((item, i) => <Tile key={item.id} item={item} extra={i === shown.length - 1 ? extra : 0} />)}
+            {shown.map((item, i) => (
+              <Tile key={item.id} item={item} extra={i === shown.length - 1 ? extra : 0} onOpen={onOpenMedia ? (e) => onOpenMedia(post.media, i, e) : undefined} />
+            ))}
           </div>
         )}
 
