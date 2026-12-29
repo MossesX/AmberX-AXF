@@ -18,8 +18,8 @@ changed or started: each plan was read once (`build-studio.plan`, a read) and sa
 | | new | 13 | 6 | 6 | 3 | 3 Fable, 10 Opus |
 
 "Old" is the plan's steps kept as they are (`split`). "New" is Fable's own build steps from the whole plan
-(`design`), then the file pass and Build Studio's own rounds, as the host does at a take. Fable answered each design
-the first time it was asked; none was refused. Every planning step of all
+(`design`), then the file pass and Build Studio's own rounds, as the host does at a take. No design answer was
+refused; one (Overlay fixes) ran past the old 420 second limit on its first try (fault 2). Every planning step of all
 three plans is covered by at least one build step (counted by the dry run itself, not taken from the splitter's
 word); the tables are below. Every step has a model and one line why.
 
@@ -27,7 +27,7 @@ One real small build then ran in a test lane with this branch's code: Fable made
 steps, and **4 of them ran in 4 slots at the same time for 15 minutes 37 seconds** (07:22:44 to 07:38:21 UTC), 3 for
 another 4 minutes. Times of every step are below.
 
-**The proof found five faults. Three are fixed in this step, two are written down for Brett.** Without the two fixes
+**The proof found five faults. Three are fixed in this step, two are written down for Brett.** Without the first two
 the real build would have run one step, then three, and Phone Connect 2.0 would have fallen back to its 22 steps.
 
 ## What the proof found
