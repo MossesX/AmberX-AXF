@@ -193,6 +193,10 @@ async function main() {
   check('steps are added on the line under them', s1.ok && s2.ok && s2.plan.steps.length === 2, s2);
   p = await page();
   let steps = block(p, 'grid', 'steps');
+  check('every step row says who picked its model (the word lists before a split, the splitter after, or by hand)', steps.rows.length > 0 && steps.rows.every((r: any) => {
+    const who = ['the splitter picked', 'the word lists picked', 'set by hand for the step', 'set by hand for the build'];
+    return r.cells.length === 3 ? who.includes(r.cells[1].sub) : who.some((w) => String(r.cells[0].sub).includes(`(${w})`));
+  }), steps.rows.map((r: any) => r.cells.map((c: any) => c.sub)));
   check('the steps are rows; the one just added is open with its fields', steps.rows.length === 2 && steps.rows[1].open === true && steps.rows[1].detail.some((b: any) => b.kind === 'form'), steps.rows.map((r: any) => r.open));
   const stepMenu = steps.rows[1].menu;
   check('a step\'s menu holds only what works on it, in groups: done, add above or below, move, archive, remove', ['open', 'done', 'add', 'move', 'archive', 'remove'].every((id) => stepMenu.some((m: any) => m.id === id)) && inMenu(stepMenu, 'move', 'up') && !inMenu(stepMenu, 'move', 'down'), stepMenu.map((m: any) => m.id));

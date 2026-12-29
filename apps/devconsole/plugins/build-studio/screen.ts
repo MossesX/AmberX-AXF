@@ -352,7 +352,7 @@ export function createScreen(deps: ScreenDeps) {
       const status = (st.status as string) || 'todo';
       const running = status === 'running';
       const wait = waits.get(st.id) ?? '';
-      const bits = [wait, M.modelLabel(run.model), (st.files ?? []).length ? `${st.files.length} file${s(st.files.length)}` : '', running ? `running ${span(M.ranFor(st, d.at))}` : '', firstLine(st.result, 90)].filter(Boolean).join(' · ');
+      const bits = [wait, `${M.modelLabel(run.model)} (${M.pickedBy(run.source)})`, (st.files ?? []).length ? `${st.files.length} file${s(st.files.length)}` : '', running ? `running ${span(M.ranFor(st, d.at))}` : '', firstLine(st.result, 90)].filter(Boolean).join(' · ');
       const menu: Rec[] = [act('open', open ? 'Close' : 'Open', 'step.show', { id: it.id, step: st.id })];
       if (editable) {
         menu.push(mut(d, act('done', st.done ? 'Mark not done' : 'Mark done', 'step.done', { id: it.id, step: st.id, done: !st.done })));
@@ -400,7 +400,7 @@ export function createScreen(deps: ScreenDeps) {
       }
       return {
         id: st.id, open, ...(open ? { detail } : {}), ...(running ? { anim: 'running' } : {}),
-        cells: d.narrow ? [{ text: `${i + 1}. ${st.title}`, sub: bits }, { chip: stepChip(st) }] : [{ text: `${i + 1}. ${st.title}`, sub: bits }, { text: M.modelLabel(run.model), sub: run.source === 'auto' ? 'splitter' : run.source === 'step' ? 'picked for the step' : 'the build\'s' }, { chip: stepChip(st) }],
+        cells: d.narrow ? [{ text: `${i + 1}. ${st.title}`, sub: bits }, { chip: stepChip(st) }] : [{ text: `${i + 1}. ${st.title}`, sub: bits }, { text: M.modelLabel(run.model), sub: M.pickedBy(run.source) }, { chip: stepChip(st) }],
         action: act('open', open ? 'Close the step' : 'Open the step', 'step.show', { id: it.id, step: st.id }), menu,
       };
     });
@@ -921,7 +921,7 @@ export function createScreen(deps: ScreenDeps) {
                   { label: 'Build', value: String(v.title), ...(it ? { chip: statusChip(it, d.at) } : {}) },
                   { label: 'Step', value: `${v.n} of ${v.total}: ${v.stepTitle}` },
                   { label: 'Lane', value: v.lane === 'test' ? 'Test lane' : 'Live' },
-                  { label: 'Model', value: `${M.modelLabel(String(v.model))}${it && st ? `: ${M.stepModel(it, st).why}` : ''}` },
+                  { label: 'Model', value: `${M.modelLabel(String(v.model))}${it && st ? ` (${M.pickedBy(M.stepModel(it, st).source)}): ${M.stepModel(it, st).why}` : ''}` },
                   { label: 'Running since', value: `${shortStamp(String(v.since))} (${v.ran})${st?.overtime ? `, past the ${M.stepCap(d.doc).minutes} minute cap` : ''}` },
                   ...(it ? [{ label: 'Steps done', value: `${(it.steps as Rec[]).filter((x) => x.status === 'done').length} of ${v.total}` }] : []),
                   ...(st?.kill ? [{ label: 'Asked to stop', value: st.kill.reason === 'loop' ? 'Stuck in a loop' : `by ${st.kill.by || 'someone'}` }] : []),

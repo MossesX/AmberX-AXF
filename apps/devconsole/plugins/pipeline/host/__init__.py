@@ -227,7 +227,8 @@ def work_out_queued(s: Any, by: str, but: str = "") -> list[dict[str, Any]]:
         learned(s, it, res, repo)   # what steps like these changed beyond their forecast before
         status = {x["id"]: x.get("status") or "todo" for x in it["steps"]}
         # a list a person named that held a status or notes file is told again without it (still the plan's list)
-        rep = [{"id": x["id"], "status": status[x["id"]], "files": x["files"], "filesFrom": "splitter" if x["filled"] else "plan", "after": x["after"]}
+        # with the splitter's model pick for the step, when it made one (kept at the take, so it is not asked twice)
+        rep = [{"id": x["id"], "status": status[x["id"]], "files": x["files"], "filesFrom": "splitter" if x["filled"] else "plan", "after": x["after"], **_pick(x)}
                for x in res["steps"] if x["files"] and (x["filled"] or x.get("notes"))]
         entry: dict[str, Any] = {"id": it["id"], "title": it.get("title", ""), "steps": len(rep), "by": res["by"],
                                  **({"error": res["model"]["error"]} if res["model"].get("error") else {})}
@@ -241,6 +242,12 @@ def work_out_queued(s: Any, by: str, but: str = "") -> list[dict[str, Any]]:
             _PRESPLIT[it["id"]] = splitter.signature({**it, "steps": [{**st, **({"files": told[st["id"]]["files"], "filesFrom": told[st["id"]]["filesFrom"]} if st["id"] in told else {})} for st in it["steps"]]})
         out.append(entry)
     return out
+
+
+def _pick(x: dict[str, Any]) -> dict[str, Any]:
+    """The splitter's own model pick for a step, as it is told to Build Studio ({splitModel, splitModelWhy}); nothing
+    when a person set the model by hand (it wins as it is) or the splitter could not answer (the word lists decide)."""
+    return {"splitModel": x["model"], "splitModelWhy": x.get("modelWhy") or ""} if x.get("modelBy") == "splitter" and x.get("model") else {}
 
 
 def learned(s: Any, item: dict[str, Any], res: dict[str, Any], repo: Path) -> list[str]:
@@ -313,11 +320,14 @@ def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
     knew = learned(s, item, res, launcher.root())   # what steps like these changed beyond their forecast before
     status = {x["id"]: x.get("status") or "todo" for x in steps}
     filled = [x for x in res["steps"] if x["filled"]]
-    reported = [{"id": x["id"], "status": status[x["id"]], "after": x["after"],
+    # the model the splitter picked for each step goes with it (`splitModel`: it is what runs, unless a person set one
+    # by hand); a step it could not answer for is left to Build Studio's word lists
+    reported = [{"id": x["id"], "status": status[x["id"]], "after": x["after"], **_pick(x),
                  **({"files": x["files"], "filesFrom": "splitter"} if x["filled"] else
                     {"files": x["files"], "filesFrom": "plan"} if x.get("notes") else {})} for x in res["steps"]]
     out: dict[str, Any] = {"ok": True, "took": item["id"], "title": item.get("title", ""), "files": {x["id"]: x["files"] for x in filled},
                            "after": {x["id"]: x["after"] for x in res["steps"] if x["after"]}, "by": res["by"],
+                           "models": {x["id"]: {"model": x.get("model") or "", "by": x.get("modelBy") or "words", "why": x.get("modelWhy") or ""} for x in res["steps"]},
                            "rules": [r["id"] for r in item.get("rules") or []], "dryRun": False, "reports": [],
                            **({"workedOut": worked} if worked else {})}
     n = len(steps)
@@ -337,7 +347,7 @@ def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
     groups = s.parallel_groups(item["id"])
     note = groups_note(groups, steps)
     now_steps = [{**st, **{k: x[k] for k in ("files", "after") if k in x}} for st, x in zip(steps, reported)]
-    log = splitter.explain(groups, now_steps, res) + knew
+    log = splitter.explain(groups, now_steps, res) + knew + list(res.get("models") or [])   # who picked the models: Build Studio adds each step's line
     out.update(groups=groups, note=note, log=log)
     try:
         r = s.report({"id": item["id"], "status": "building", "note": note, "split": {"how": res["by"], "lines": log}}, by)

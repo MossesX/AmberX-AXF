@@ -577,6 +577,12 @@ NF = importlib.util.module_from_spec(_nf)
 _nf.loader.exec_module(NF)
 NF.run(PV, check, TMP)
 
+# the splitter picks the model of every step; a model set by hand wins; the word lists are only the fallback (Dec 29 2026)
+_sm = importlib.util.spec_from_file_location("pipeline_split_models", HERE / "split_models.py")
+SM = importlib.util.module_from_spec(_sm)
+_sm.loader.exec_module(SM)
+SM.run(PV.splitter, PV, check, TMP)
+
 # two steps that change the same file anyway are caught and nothing is lost (Dec 27 2026): clash.py, kept word for word
 # the same in both copies of the pipeline
 _cl = importlib.util.spec_from_file_location("pipeline_clash", HERE / "clash.py")
@@ -595,6 +601,38 @@ sq_.report({"id": pq, "steps": [{"id": sq, "status": "todo", "files": ["qdir/q.p
 check(step_of(pq)["files"] == ["qdir/q.py"] and step_of(pq)["filesFrom"] == "splitter" and plan_of(pq)["status"] == "queued",
       "a queued build's real files, worked out before the take, are kept by Build Studio (it stays queued)", step_of(pq))
 bs("recall", {"id": pq, "by": "test", "why": "test over"})
+
+# the real Build Studio and the real split: the model the splitter picked is what the step runs on, a model set by hand
+# wins, the word lists decide only where the splitter could not answer, and the split log and the steps say who picked
+pmo, (mo1, mo2, mo3) = new_plan("Model plan", [{"title": "Change the schema of the list", "text": "edit a.py", "files": ["a.py"]},
+                                               {"title": "Fix a typo in the label", "text": "edit b.py", "files": ["b.py"]},
+                                               {"title": "Tidy the list", "text": "edit c.py", "files": ["c.py"]}])
+bs("model.set", {"id": pmo, "step": mo3, "model": "fable", "by": "test"})
+bs("queue", {"id": pmo})
+(TMP / "model-answer.json").write_text(json.dumps({"steps": [
+    {"files": [], "dependsOn": [], "model": "Opus", "modelWhy": "one field renamed in one file"},
+    {"files": [], "dependsOn": [], "model": "Haiku", "modelWhy": "tiny"},
+    {"files": [], "dependsOn": [], "model": "Opus", "modelWhy": "a tidy-up"}]}))
+os.environ["AXF_PIPELINE_SPLITTER"] = f"cat > '{TMP}/model-prompt.txt'; cat '{TMP}/model-answer.json'"
+try:
+    rmo = PV.split_next(by="test")
+finally:
+    os.environ["AXF_PIPELINE_SPLITTER"] = "off"
+p = plan_of(pmo)
+ron = [(x["runsOn"]["model"], x["runsOn"]["source"]) for x in p["steps"]]
+lines = ((p.get("build") or {}).get("split") or {}).get("lines") or []
+check(rmo.get("took") == pmo and ron[0] == ("opus", "splitter") and p["steps"][0]["runsOn"]["why"] == "one field renamed in one file" and ron[1][1] == "auto" and ron[2] == ("fable", "step"),
+      "the splitter's own pick is what a step runs on (over the word lists, which read 'schema' as Fable); a model set by hand wins; a pick of Haiku is not taken and the word lists decide", [rmo, ron])
+check(any(ln.startswith("step 1 model: Opus") and "(the splitter picked: one field renamed in one file)" in ln for ln in lines)
+      and any(ln.startswith("step 2 model: ") and "(the word lists picked, the splitter could not answer: " in ln for ln in lines)
+      and any(ln.startswith("step 3 model: Fable") and "(by hand: set by hand for this step; the word lists' pick was " in ln for ln in lines)
+      and any(ln.startswith("models: the splitter picked 1 of 3; 1 set by hand (kept); 1 left to Build Studio's word lists") for ln in lines)
+      and "[model set by hand: Fable, keep it]" in (TMP / "model-prompt.txt").read_text(),
+      "the split log says who picked each step's model: the splitter, the word lists (the fallback) or by hand; the splitter was told what was set by hand", lines)
+act = next((b for b in ST.ShellStudio(ST.Door()).running() if b["id"] == pmo), {})
+check([(x["model"], x["modelFrom"], x["modelPick"]) for x in act.get("steps") or []][::2] == [("opus", "splitter", ""), ("fable", "step", "fable")],
+      "the build as the pipeline takes it: each step's model is the one picked, with who picked it", act.get("steps"))
+run("pipeline.give-up", {"id": pmo, "confirm": True, "why": "test over"})
 
 # two steps side by side change a file neither named, with the real Build Studio and real passes: the first is kept,
 # the other runs again on top of it, the build's history says so, and the next split of a like step knows the file

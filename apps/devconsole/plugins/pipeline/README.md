@@ -107,6 +107,11 @@ On Dec 27 2026 it was run on copies of three real plans, and what that found was
   screenshots.)
 - **A file in a folder the build itself makes is kept** (a new plugin: `apps/devconsole/plugins/deals/model.ts`), so
   the steps of a new app have files to compare. A path outside the repo's own folders is still dropped.
+- **The splitter picks the model of every step** (Dec 29 2026): in the same model pass Fable names Fable or Opus for
+  each step and why, in one line; the host reports it (`splitModel`, `splitModelWhy`) and that is what the step runs
+  on. A model set by hand on the step or the plan always wins and the splitter is told to keep it. Build Studio's
+  word lists decide only for a step the splitter could not answer for, and the split log says who picked. The pass
+  is asked whenever a step has no model yet, not only when one needs files. Never Sonnet or Haiku.
 - **"Prove it …" waits for every step before it**, with or without the model pass.
 
 A forecast is still a guess. On the desktop build it named 40 of the 172 files the steps really changed; the real

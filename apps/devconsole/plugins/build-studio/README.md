@@ -159,7 +159,8 @@ node deploy/build-studio-copy.mjs check | backup | copy | compare | tick | insta
   and the loop check's limits. The numbers are **settings of the plugin** (so "build studio settings" lists them with
   the rest); each has its own command ("set builds at once to 3"), and every change is logged with who and why.
 - **Models.** Fable or Opus for every step, never Sonnet or Haiku: the step's pick by hand, else the build's, else the
-  splitter's own pick from the word lists.
+  model the pipeline's splitter picked for the step while splitting; the word lists are only the fallback when the
+  splitter could not answer. The step rows and the split log say who picked.
 - **The archive.** An archived plan or step is a row of its own table and never read with the live plans. It comes
   back only when asked (always as a planned plan). Deleting one for good asks first: the first ask says what would
   go, the second within 30 seconds deletes it.

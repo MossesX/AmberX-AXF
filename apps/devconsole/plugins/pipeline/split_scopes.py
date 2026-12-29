@@ -89,7 +89,7 @@ def run(SP: Any, PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, An
     digest["foldersOnly"] = files(r1)
 
     # 2. folders and files mixed: the named file is kept as it is, the folder is a scope, no model pass for it
-    r2 = SP.split({"title": "Mixed", "steps": [
+    r2 = SP.split({"title": "Mixed", "model": "opus", "steps": [
         {"id": "a", "title": "Model", "text": "rework the queue", "files": [f"{BS}model.ts", PH]},
         {"id": "b", "title": "Own list", "files": [f"{BS}index.ts"]}]}, R, asker=_no_model)
     ck(files(r2) == [[f"{BS}model.ts"], [f"{BS}index.ts"]] and [x["from"] for x in r2["steps"]] == ["plan", "plan"]
@@ -160,8 +160,8 @@ def run(SP: Any, PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, An
     ck(len(asked8) == 1 and files(r8) == [[f"{PH}host/splitter.py", f"{PH}host/__init__.py", f"{PH}README.md"], [f"{PH}host/launcher.py", f"{PH}host/__init__.py"]]
           and [x["from"] for x in r8["steps"]] == ["text+model", "text+model"] and r8["steps"][1]["after"] == ["a"],
           "thin words: a step whose words name a file still goes through the model pass; its files are added, and the file both then share puts one after the other", r8)
-    r8n = SP.split({"title": "Named by a person", "steps": [{"id": "a", "title": "x", "files": [f"{BS}model.ts"]}, {"id": "b", "title": "y", "files": [f"{BS}index.ts"]}]}, R, asker=_no_model)
-    r8k = SP.split({"title": "Worked out before", "steps": [{"id": "a", "title": "x", "files": [f"{BS}model.ts"], "filesFrom": "splitter"}]}, R, asker=_no_model, keep=True)
+    r8n = SP.split({"title": "Named by a person", "model": "opus", "steps": [{"id": "a", "title": "x", "files": [f"{BS}model.ts"]}, {"id": "b", "title": "y", "files": [f"{BS}index.ts"]}]}, R, asker=_no_model)
+    r8k = SP.split({"title": "Worked out before", "model": "opus", "steps": [{"id": "a", "title": "x", "files": [f"{BS}model.ts"], "filesFrom": "splitter"}]}, R, asker=_no_model, keep=True)
     ck(not r8n["model"]["asked"] and not r8k["model"]["asked"] and r8k["steps"][0]["from"] == "before",
           "no model pass for files a person listed one by one, or worked out before the build was taken", [r8n["model"], r8k])
     digest["thin"] = [files(r8), [x["after"] for x in r8["steps"]]]

@@ -30,7 +30,7 @@ import { pluginSource } from '../../server/plugins';
 import { CONTRACT, MODEL_POLICY } from './contract';
 import * as FC from './forecast';
 import * as M from './model';
-import { stepBrief } from './pipeline';
+import { forPipeline, stepBrief } from './pipeline';
 import { KNOBS } from './rows';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -128,6 +128,26 @@ async function main() {
     && M.appOfPath('framework/core/x.ts') === 'framework' && M.inferApp({ title: 'New app: Media Drop', steps: [] }) === 'media-drop' && M.inferApp({ title: 'Something', steps: [{ files: ['framework/a.ts', 'framework/b.ts', 'deploy/x.sh'] }] }) === 'framework');
   check('the splitter picks Fable when a step might need it, Opus when it clearly does not, Fable when unsure', M.adviseModel({ title: 'Change the schema' }).model === 'fable'
     && M.adviseModel({ title: 'Rename the label' }).model === 'opus' && M.adviseModel({ title: 'Do the thing' }).model === 'fable');
+  { // the splitter's own pick runs; a pick by hand wins; the word lists are only the fallback (Dec 29 2026)
+    const mk = (extra: any = {}) => M.normStep({ id: 's1', title: 'Change the schema', text: '', ...extra });
+    const picked = mk({ splitModel: 'Opus', splitModelWhy: 'one field\n renamed' });
+    const sm = (it: any, st: any) => { const m = M.stepModel(it, st); return [m.model, m.source, m.why].join(' | '); };
+    check('a step keeps the splitter\'s pick and its one line why; anything but Fable or Opus is no pick', picked.splitModel === 'opus' && picked.splitModelWhy === 'one field renamed'
+      && mk({ splitModel: 'sonnet', splitModelWhy: 'x' }).splitModel === '' && mk({ splitModel: 'haiku' }).splitModelWhy === '' && mk().splitModel === '', picked);
+    check('the splitter\'s pick is what runs, over the word lists', sm({}, picked) === 'opus | splitter | one field renamed' && M.stepModel({}, picked).suggestedBy === 'splitter', sm({}, picked));
+    check('the word lists decide only when the splitter gave no pick', M.stepModel({}, mk()).source === 'auto' && M.stepModel({}, mk()).model === 'fable' && M.stepModel({}, mk()).suggestedBy === 'words', sm({}, mk()));
+    check('a model set by hand always wins: on the step, else on the build', sm({ model: 'opus' }, { ...picked, splitModel: 'fable', model: 'fable' }).startsWith('fable | step |')
+      && sm({ model: 'fable' }, picked).startsWith('fable | build |') && M.stepModel({ model: 'fable' }, picked).suggested === 'opus', sm({ model: 'fable' }, picked));
+    const it: any = { id: 'p-x', title: 'X', model: '', steps: [picked, mk({ id: 's2' }), mk({ id: 's3', model: 'opus', splitModel: 'fable', splitModelWhy: 'a contract' }), mk({ id: 's4', model: 'opus' })] };
+    const ml = M.modelLines(it);
+    check('the split log says who picked each step\'s model: the splitter, the word lists (the fallback) or by hand', ml[0] === 'step 1 model: Opus 5.5 (the splitter picked: one field renamed)'
+      && ml[1]!.startsWith('step 2 model: Fable 5.2 (the word lists picked, the splitter could not answer: "schema" might need')
+      && ml[2] === 'step 3 model: Opus 5.5 (by hand: set by hand for this step; the splitter\'s pick was Fable 5.2: a contract)'
+      && ml[3]!.startsWith('step 4 model: Opus 5.5 (by hand: set by hand for this step; the word lists\' pick was Fable 5.2: '), ml);
+    const fp = forPipeline(it, []).steps as any[];
+    check('the pipeline is handed who picked', same(fp.map((x) => [x.model, x.modelFrom, x.modelPick]), [['opus', 'splitter', ''], ['fable', 'auto', ''], ['opus', 'step', 'opus'], ['opus', 'step', 'opus']]) && fp[0].modelWhy === 'one field renamed', fp.map((x) => [x.model, x.modelFrom]));
+    check('who picked, in words, for the step rows', M.pickedBy('splitter') === 'the splitter picked' && M.pickedBy('auto') === 'the word lists picked' && M.pickedBy('step') === 'set by hand for the step' && M.pickedBy('build') === 'set by hand for the build');
+  }
   check('only Fable and Opus can be picked', same(M.MODELS, ['', 'fable', 'opus']) && same(Object.keys(MODEL_POLICY.labels).sort(), ['fable', 'opus']));
   const brief = stepBrief('Rules every build follows:\n1. One', { title: 'T', text: 'Do it', files: ['a.ts'], checks: ['It is fast'] });
   check('a brief is the rules, the step, its files, then Done means with the step\'s own checks first', brief.startsWith('Rules every build follows:') && brief.includes('Step: T\n\nDo it') && brief.includes('Files this step may touch:\n- a.ts')
@@ -285,6 +305,18 @@ async function main() {
   const split = await run('pipeline.report', { id: made.plan.id, status: 'splitting', split: { how: 'words', lines: ['step 1: a.ts'] }, steps: [{ id: s0[0], files: ['a.ts'], filesFrom: 'splitter', status: 'todo' }, { id: s0[1], files: ['b.ts'], filesFrom: 'splitter', status: 'todo' }] });
   check('a start report moves the build, stamps when it started and keeps the split log with each step\'s model', split.ok && split.build.status === 'splitting' && split.build.startedAt && split.build.build.split.lines.some((l: string) => /^step 1 model: /.test(l))
     && split.build.steps[0].filesFrom === 'splitter' && heard.some(([e, d]) => e === 'build.status' && d.to === 'splitting'), split.build?.build);
+  { // the splitter reports its model pick with the step; it is kept, shown and run, until the step's words change
+    const pk = await run('plan.add', { title: 'Pick plan', steps: ['Change the schema', 'Rename the label'] });
+    const ids = pk.plan.steps.map((x: any) => x.id);
+    const told = await run('pipeline.report', { id: pk.plan.id, steps: [{ id: ids[0], status: 'todo', splitModel: 'Opus', splitModelWhy: 'one field in one file' }, { id: ids[1], status: 'todo', splitModel: 'Haiku', splitModelWhy: 'tiny' }] });
+    const got = (await run('plan', { id: pk.plan.id })).plan.steps;
+    check('a report with the splitter\'s model pick: the step runs on it and says the splitter picked; Haiku is never kept', told.ok && got[0].runsOn.model === 'opus' && got[0].runsOn.source === 'splitter' && got[0].runsOn.why === 'one field in one file'
+      && got[1].splitModel === '' && got[1].runsOn.source === 'auto', [told, got.map((x: any) => x.runsOn)]);
+    const edited = await run('step.edit', { id: pk.plan.id, step: ids[0], text: 'And every table that reads it' });
+    const after = (await run('plan', { id: pk.plan.id })).plan.steps[0];
+    check('a step whose words were edited loses the splitter\'s pick (it was for the old words): the word lists stand in until the next split', edited.ok && after.splitModel === '' && after.runsOn.source === 'auto' && after.runsOn.model === 'fable', [edited, after.runsOn]);
+    await run('plan.remove', { id: pk.plan.id, confirm: true });
+  }
   await run('pipeline.report', { id: made.plan.id, status: 'building', branch: 'claude/fix', steps: [{ id: s0[0], status: 'running' }] });
   check('a person cannot recall, edit or archive a build by moving it: a started build is the pipeline\'s', (await run('pend', { id: made.plan.id })).code === 'invalid' && (await run('plan.remove', { id: made.plan.id })).code === 'invalid' && (await run('archive.add', { id: made.plan.id })).code === 'invalid');
   await run('pipeline.report', { id: third.plan.id, status: 'building' });

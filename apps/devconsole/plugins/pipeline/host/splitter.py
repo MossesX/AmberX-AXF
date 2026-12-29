@@ -61,6 +61,15 @@ once. Exact words of Brett's, limits and tests in a planning step are carried in
 it falls back to the way above (`split`: the plan's steps kept as they are) and says so loudly: `loud` holds the
 build's note and the alert, and the same line goes to stderr; never silently. Kept as they were: files not folders,
 the status and notes files left out, "Prove it" waits for everything.
+
+**The splitter picks the model of every step** (Dec 29 2026). Fable, while splitting, picks Fable or Opus for each
+step it makes and says why in one line (`model`, `modelWhy` in its answer, in `split`'s model pass and in `design`);
+that pick is what runs (the host reports it to Build Studio as the step's `splitModel`). A model set by hand always
+wins (`hand_model`: on the step, else on the whole plan): the splitter is told so and never picks over it, and in a
+design every build step that does the work of a planning step with a model set by hand keeps that model (Fable when
+two of them differ: up, never down). Build Studio's word lists (adviseModel) are only the fallback, for a step the
+splitter could not answer for; every step says who picked (`modelBy`: hand | splitter | words) and the split log says
+it too (`model_lines`). Never Sonnet or Haiku: such a pick is not taken.
 """
 from __future__ import annotations
 
@@ -353,6 +362,64 @@ def pick_index(files: list[str], words: str, cap: int = INDEX_MAX) -> list[str]:
     return [files[i] for i in sorted(ranked)]
 
 
+# ── who picks a step's model: a person's pick, else the splitter's, else Build Studio's word lists ─────────────────
+
+MODELS = ("Fable", "Opus")   # never Sonnet or Haiku (framework/schemas/model-policy.json)
+MODEL_GUIDE = {   # the old MODEL_GUIDE (web/orchestrator-core.mjs), word for word
+    "Fable": "Cross-port contracts, kernel/engine internals, schema + migration design, heavy refactors, anything that changes how GUIs work across apps.",
+    "Opus": "Everything else: plugin UI on the framework, servers, routes, tests, docs, wiring, security work.",
+}
+MODEL_RULE = ('Model: give every step "model", Fable or Opus, and "modelWhy", one line saying why that model. Opus by default. '
+              f"Fable ONLY for: {MODEL_GUIDE['Fable']} Opus for: {MODEL_GUIDE['Opus']} Never Sonnet or Haiku. "
+              "A model set by hand always wins: where one is marked [model set by hand], keep it and do not pick another.")
+MODEL_WHY_MAX = 200
+
+
+def model_id(v: Any) -> str:
+    """A model as it is named → `fable`, `opus` or `` (anything else, Sonnet and Haiku included)."""
+    m = str(v or "").strip().lower()
+    return m if m in ("fable", "opus") else ""
+
+
+def hand_model(step: dict[str, Any], item: dict[str, Any] | None = None) -> tuple[str, str]:
+    """The model a person set by hand for a step → (fable | opus | "", where: step | plan | ""). The step's own pick
+    first, else the whole plan's. A step as Build Studio hands it over carries its hand pick in `modelPick` (`model`
+    is then the model it runs on, whoever picked); a plain step carries it in `model`."""
+    own = model_id(step.get("modelPick") if "modelPick" in step else step.get("model"))
+    if own:
+        return own, "step"
+    whole = model_id((item or {}).get("model"))
+    return (whole, "plan") if whole else ("", "")
+
+
+def read_pick(r: dict[str, Any], n: int, said: list[str], what: str = "step") -> tuple[str, str]:
+    """The splitter's own pick in one entry of its answer → (fable | opus | "", why in one line). A pick that is not
+    Fable or Opus is not taken (`said` gets the line): the word lists decide for that step."""
+    raw = str(r.get("model") or "").strip()
+    m = model_id(raw)
+    if raw and not m:
+        said.append(f"{what} {n}: the splitter named {raw[:20]!r} as its model: only Fable or Opus, never Sonnet or Haiku; not taken")
+    why = " ".join(str(r.get("modelWhy") or "").split())[:MODEL_WHY_MAX]
+    return m, (why or "the splitter gave no reason") if m else ""
+
+
+def model_lines(steps: list[dict[str, Any]], asked: bool = True, error: str = "") -> list[str]:
+    """The split log's lines about who picked the models: one line of counts, and one per step the splitter did not
+    answer for (the word lists in Build Studio decide there). Build Studio adds the line of each step's model."""
+    by = [x.get("modelBy") or "words" for x in steps]
+    n = len(steps)
+    if not n:
+        return []
+    bits = [f"the splitter picked {by.count('splitter')} of {n}"]
+    if by.count("hand"):
+        bits.append(f"{by.count('hand')} set by hand (kept)")
+    left = [i + 1 for i, b in enumerate(by) if b == "words"]
+    if left:
+        reason = error[:160] if error else "it named no model of its own, Fable or Opus, for them" if asked else "it was not asked"
+        bits.append(f"{len(left)} left to Build Studio's word lists, the fallback (step {', '.join(map(str, left[:20]))}: the splitter could not answer: {reason})")
+    return ["models: " + "; ".join(bits)]
+
+
 # ── the model pass (old askSplitter: a one-shot Fable call, no tools) ────────────────────────────────────────────────
 
 ASK_ARGS = ["-p", "--output-format", "json", "--max-turns", "1", "--tools", "", "--strict-mcp-config",
@@ -421,8 +488,9 @@ def split_prompt(item: dict[str, Any], steps: list[dict[str, Any]], known: list[
         FILES_RULE.replace("(files or folders)", "(files only, never a folder)")
         + " Name real files from the list below; a file that does not exist yet is fine when the step creates it (its folder must exist). Name every file the step will change, and only those: never a whole folder."
         + " Count the files a step changes along the way, not only the one it is about: the test beside a file it changes, the file that starts or serves the screen it adds to, and a file an earlier step creates that this step adds to (name it in both steps, with the same path).",
+        MODEL_RULE,
         "You have no tools and cannot read the repository: answer from the plan and the file list below alone, in this one reply.",
-        'Answer with JSON only, no prose: {"steps":[{"step":"s1","files":["…"],"dependsOn":[],"why":"<one short line: what it changes; what it needs from another step, if anything>"}]} with one entry per step, in order.',
+        'Answer with JSON only, no prose: {"steps":[{"step":"s1","files":["…"],"dependsOn":[],"why":"<one short line: what it changes; what it needs from another step, if anything>","model":"Fable|Opus","modelWhy":"<one line: why that model>"}]} with one entry per step, in order.',
         "", f"Build: {str(item.get('title') or '')[:300]}",
     ]
     if item.get("notes"):
@@ -430,6 +498,9 @@ def split_prompt(item: dict[str, Any], steps: list[dict[str, Any]], known: list[
     lines.append("Steps:")
     for i, s in enumerate(steps):
         had = f" [files it names: {', '.join(known[i])}]" if known[i] else ""
+        hm, where = hand_model(s, item)
+        if hm:
+            had += f" [model set by hand{' for the whole plan' if where == 'plan' else ''}: {hm.title()}, keep it]"
         lines.append(f"s{i + 1}. {str(s.get('title') or '')[:400]}{had}" + (f"\n    {str(s.get('text') or '')[:1500]}" if s.get("text") else ""))
     if index:
         lines += ["", "Repo files in the places this plan works (paths are repo-relative):", *index]
@@ -437,9 +508,11 @@ def split_prompt(item: dict[str, Any], steps: list[dict[str, Any]], known: list[
 
 
 def read_answer(answer: Any, n: int, repo: Path, scopes: list[str]) -> dict[str, Any]:
-    """The model's answer → {files: [[…]…], deps: [[…]…], why: […], dropped: [[…]…], problems}. Files are checked like the
-    step's own words (resolve): folders and paths that are neither a repo file nor a new file in an existing folder are
-    dropped. Any problem = the answer is not used."""
+    """The model's answer → {files: [[…]…], deps: [[…]…], why: […], dropped: [[…]…], picks: [(model, why)…], said, problems}.
+    Files are checked like the step's own words (resolve): folders and paths that are neither a repo file nor a new file
+    in an existing folder are dropped. Any problem = the answer is not used. `picks` = the splitter's model for each
+    step (fable | opus) and its one line why; a step it names no model for, or one that is not Fable or Opus, has
+    ("", "") and the rest of the answer still stands (`said` = the lines about picks not taken)."""
     rows = answer if isinstance(answer, list) else (answer or {}).get("steps") if isinstance(answer, dict) else None
     problems: list[str] = []
     if not isinstance(rows, list):
@@ -450,8 +523,11 @@ def read_answer(answer: Any, n: int, repo: Path, scopes: list[str]) -> dict[str,
     dropped: list[list[str]] = []
     deps: list[list[int]] = []
     why: list[str] = []
+    picks: list[tuple[str, str]] = []
+    said: list[str] = []
     for i in range(n):
         r = rows[i] if i < len(rows) and isinstance(rows[i], dict) else {}
+        picks.append(read_pick(r, i + 1, said))
         fs, dr = [], []
         for f in (r.get("files") if isinstance(r.get("files"), list) else []):
             p, kind = resolve(str(f), repo, scopes)
@@ -460,7 +536,7 @@ def read_answer(answer: Any, n: int, repo: Path, scopes: list[str]) -> dict[str,
         dropped.append(dr)
         deps.append(split_deps(r.get("dependsOn", r.get("after")), i, n, problems) or [])
         why.append(str(r.get("why") or "")[:300])
-    return {"files": files, "deps": deps, "why": why, "dropped": dropped, "problems": problems}
+    return {"files": files, "deps": deps, "why": why, "dropped": dropped, "picks": picks, "said": said, "problems": problems}
 
 
 # ── the split ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -476,8 +552,13 @@ def fills(step: dict[str, Any], repo: Path | None = None) -> bool:
 def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[str, str]] | None = None,
           keep: bool = False) -> dict[str, Any]:
     """Every step's files and the steps it waits for, before the build starts.
-    → {steps: [{id, files, filesFrom, filled, after, from, why, scope, folders, notes}], by: rules | rules+model,
-       model: {asked, error, dropped, index: {shown, total}}, log: []}
+    → {steps: [{id, files, filesFrom, filled, after, from, why, scope, folders, notes, model, modelBy, modelWhy}],
+       by: rules | rules+model, model: {asked, error, dropped, index: {shown, total}, said}, models: [log lines], log: []}
+    Every step's model and who picked it: `modelBy` hand (`model` = the pick a person set on the step or on the whole
+    plan: it always wins), splitter (`model` = Fable's own pick in the model pass, `modelWhy` its one line; with keep, a
+    pick made before the build was taken, the step's `splitModel`, stands) or words (`model` "": the splitter could
+    not answer for it, so Build Studio's word lists decide). The model pass is asked whenever a step has no model yet,
+    not only when one needs files.
     `files` are repo files (or new files a step creates), never folders: a folder in the plan's list is a scope (where
     the splitter looks, `scope`), never a file. Files a person named are kept as they are (`from` plan). Every step left
     without a real file goes through the model pass with the file list of its scopes. `filled` = the step's files are
@@ -519,13 +600,16 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
         looked += sc
     looked = list(dict.fromkeys(looked))
     filled = [fills(s, repo) for s in steps]
-    model: dict[str, Any] = {"asked": False, "error": "", "dropped": {}}
+    hand = [hand_model(s, item) for s in steps]
+    # the splitter's pick of before (told to Build Studio when the queued build's files were worked out): kept at the take
+    picks: list[tuple[str, str]] = [(model_id(s.get("splitModel")), " ".join(str(s.get("splitModelWhy") or "").split())[:MODEL_WHY_MAX]) if keep else ("", "") for s in steps]
+    model: dict[str, Any] = {"asked": False, "error": "", "dropped": {}, "said": []}
     m_deps: list[list[int]] = [[] for _ in steps]
     why: list[str] = ["" for _ in steps]
     # the model pass whenever the splitter itself has to say a step's files (the old Fable split, kept quick: one
     # call). Files the step's words name are kept and the model's are added: the words alone are too thin a forecast
     # (a file named in passing is not the list of what a step changes; proved on the desktop build, Dec 27 2026)
-    if any(filled[i] and src[i] in ("", "text") for i in range(len(steps))):
+    if any((filled[i] and src[i] in ("", "text")) or not (hand[i][0] or picks[i][0]) for i in range(len(steps))):
         by_scope = {sc: list_files(repo, sc, SCOPE_MAX) for sc in looked}
         words = plan_text + "\n" + "\n".join(f"{s.get('title') or ''}\n{s.get('text') or ''}" for i, s in enumerate(steps) if filled[i] and src[i] in ("", "text"))
         index, total = index_of(by_scope, words)
@@ -537,6 +621,8 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
             model["error"] = "; ".join(ans["problems"][:3])[:300]
         else:
             m_deps, why = ans["deps"], ans["why"]
+            model["said"] = ans["said"][:20]
+            picks = [ans["picks"][i] if ans["picks"][i][0] else picks[i] for i in range(len(steps))]
             for i, s in enumerate(steps):
                 if ans["dropped"][i]:
                     model["dropped"][s["id"]] = ans["dropped"][i][:5]
@@ -551,11 +637,15 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
         # a dependency is still a dependency: the step's own `after` (a person's, or worked out before the take) is kept
         own = [pos[a] for a in (s.get("after") or []) if isinstance(a, str) and pos.get(a, i) < i]
         after = sorted(set(r_deps[i]) | set(m_deps[i]) | set(own))
+        hm, where = hand[i]
+        who = ({"model": hm, "modelBy": "hand", "modelWhy": "set by hand for the whole plan" if where == "plan" else "set by hand on the step"} if hm
+               else {"model": picks[i][0], "modelBy": "splitter", "modelWhy": picks[i][1]} if picks[i][0]
+               else {"model": "", "modelBy": "words", "modelWhy": ""})
         out_steps.append({"id": s["id"], "files": known[i], "filesFrom": "splitter" if filled[i] else "plan", "filled": filled[i],
                           "after": [steps[j]["id"] for j in after], "from": src[i], "why": why[i],
-                          "scope": scopes[i], "folders": folders_of[i], "notes": notes.strip(s.get("files"))[1]})
+                          "scope": scopes[i], "folders": folders_of[i], "notes": notes.strip(s.get("files"))[1], **who})
     return {"steps": out_steps, "by": "rules+model" if model["asked"] and not model["error"] else "rules", "model": model,
-            "log": []}
+            "models": [*model_lines(out_steps, model["asked"], model["error"]), *model["said"]], "log": []}
 
 
 # ── the design: Fable makes the build steps from the whole plan (the old rule, brought back Dec 29 2026) ─────────────
@@ -572,11 +662,6 @@ DESIGN_MAX_STEPS = 40    # the old DESIGN_MAX_STEPS
 PLANNING_MAX = 100       # the old PLANNING_MAX
 STEP_MAX_MINUTES = 30    # Build Studio's step time cap (`step-cap`, 30 by default); the old rule's cap was 15
 DESIGN_TEXT_MAX = 12000  # one build step's full text, with what was carried into it
-MODELS = ("Fable", "Opus")   # never Sonnet or Haiku (framework/schemas/model-policy.json)
-MODEL_GUIDE = {   # the old MODEL_GUIDE (web/orchestrator-core.mjs), word for word
-    "Fable": "Cross-port contracts, kernel/engine internals, schema + migration design, heavy refactors, anything that changes how GUIs work across apps.",
-    "Opus": "Everything else: plugin UI on the framework, servers, routes, tests, docs, wiring, security work.",
-}
 COVER_RULE = ('Nothing in the plan may be dropped. The planning steps are numbered p1, p2, … below. Give every build step "covers", '
               'the ids of the planning steps whose work it does (all of it or a part); every planning step must be in the "covers" '
               'of at least one build step, and all of its work must be in the build steps that cover it. An answer that leaves a '
@@ -619,12 +704,13 @@ def must_carry(text: str) -> list[str]:
 
 
 def planning_of(item: dict[str, Any]) -> list[dict[str, Any]]:
-    """The plan's steps as planning notes: [{id, n, title, text, files, model, minutes}] in the plan's order."""
+    """The plan's steps as planning notes: [{id, n, title, text, files, model, minutes}] in the plan's order. `model` =
+    the model a person set by hand on that step (fable | opus), else ""."""
     out = []
     for i, s in enumerate(list(item.get("steps") or [])[:PLANNING_MAX]):
         out.append({"id": str(s.get("id") or f"p{i + 1}"), "n": i + 1, "title": str(s.get("title") or "").strip(),
                     "text": str(s.get("text") or "").strip(), "files": notes.strip(s.get("files"))[0],
-                    "model": str(s.get("model") or ""), "minutes": s.get("minutes")})
+                    "model": hand_model(s)[0], "minutes": s.get("minutes")})
     return out
 
 
@@ -652,12 +738,13 @@ def design_prompt(item: dict[str, Any], slots: int = 1, index: list[str] | None 
         COVER_RULE,
         CARRY_RULE,
         f'Every build step has: "title" (one short line), "text" (the full text of the work: everything its session needs, since it sees only its own step), '
-        f'"files", "dependsOn", "why", "minutes" (whole minutes, {max_minutes} or less) and "model". 1 to {DESIGN_MAX_STEPS} steps; each is one concrete piece of '
+        f'"files", "dependsOn", "why", "minutes" (whole minutes, {max_minutes} or less), "model" and "modelWhy". 1 to {DESIGN_MAX_STEPS} steps; each is one concrete piece of '
         "work ending in something that can be committed.",
-        f"Model per step, Opus by default. Fable ONLY for: {MODEL_GUIDE['Fable']} Opus for: {MODEL_GUIDE['Opus']} Never Sonnet or Haiku.",
+        MODEL_RULE + " A build step that does the work of a planning step marked that way runs on that model (Fable when two of them differ)."
+        + (f" The whole plan's model was set by hand: {model_id(item.get('model')).title()}; every step runs on it." if model_id(item.get("model")) else ""),
         "You have no tools and cannot read the repository: design from the plan and the file list below alone, in this one reply.",
         'Answer with JSON only, no prose: {"steps":[{"title":"…","text":"…","files":["…"],"dependsOn":[],"why":"<what it changes; what it needs from each step it waits on>",'
-        '"minutes":<n>,"model":"Fable|Opus","covers":["p1"]}]}',
+        '"minutes":<n>,"model":"Fable|Opus","modelWhy":"<one line: why that model>","covers":["p1"]}]}',
     ]
     if refused:
         lines += ["", "Your last answer was refused and nothing of it was kept. Answer again, whole, and put this right:", *(f"- {p}" for p in refused[:12])]
@@ -666,8 +753,9 @@ def design_prompt(item: dict[str, Any], slots: int = 1, index: list[str] | None 
         lines.append(f"Notes:\n{str(item['notes'])[:20000]}")
     lines.append("Planning steps:")
     for p in plan:
-        noted = ", ".join(x for x in [p["model"], f"{p['minutes']} min" if p["minutes"] else ""] if x)
+        noted = f"{p['minutes']} min" if p["minutes"] else ""
         lines.append(f"p{p['n']}. {p['title'][:400]}" + (f" (noted: {noted})" if noted else "")
+                     + (f" [model set by hand: {p['model'].title()}, keep it]" if p["model"] else "")
                      + (f" [files it names: {', '.join(p['files'][:MAX_FILES])}]" if p["files"] else "")
                      + (f"\n{p['text'][:8000]}" if p["text"] else ""))
     if index:
@@ -691,7 +779,10 @@ def _covers(v: Any, plan: list[dict[str, Any]], i: int, problems: list[str]) -> 
 
 
 def read_design(answer: Any, item: dict[str, Any], repo: Path, scopes: list[str], max_minutes: int = STEP_MAX_MINUTES) -> dict[str, Any]:
-    """Fable's design → {steps: [{title, text, files, deps, why, minutes, model, covers, dropped, carried}], problems}.
+    """Fable's design → {steps: [{title, text, files, deps, why, minutes, model, modelBy, modelWhy, covers, dropped, carried}], problems}.
+    `model` is fable or opus: the model a person set by hand where there is one (`modelBy` hand: on the whole plan, or
+    on a planning step this build step covers; Fable when two of those differ), else Fable's own pick with its one
+    line why (`modelBy` splitter; a step with neither a model nor its why is a problem).
     Checked like the old normDesign (text, whole minutes under the cap, Fable or Opus) and like `read_answer` (files
     against the repo: folders and paths that are neither a repo file nor a new one are dropped; dependsOn only earlier
     steps), plus what this rule adds: a title, a reason for every wait, and every planning step covered. Any problem =
@@ -717,9 +808,20 @@ def read_design(answer: Any, item: dict[str, Any], repo: Path, scopes: list[str]
             problems.append(f"build step {n} has no title")
         if not text:
             problems.append(f"build step {n} has no text")
-        model = next((m for m in MODELS if m.lower() == str(r.get("model") or "").strip().lower()), "")
-        if not model:
-            problems.append(f"build step {n}: the model is Fable or Opus, not {str(r.get('model') or 'nothing')[:20]} (never Sonnet or Haiku)")
+        covers = _covers(r.get("covers"), plan, i, problems)
+        # a model set by hand always wins: the whole plan's, else the one on a planning step this step does the work of
+        by_hand = sorted({(plan[j]["model"], plan[j]["n"]) for j in covers if plan[j]["model"]})   # fable before opus: up, never down
+        if model_id(item.get("model")):
+            model, model_by, model_why = model_id(item.get("model")), "hand", "set by hand for the whole plan"
+        elif by_hand:
+            model, model_by = by_hand[0][0], "hand"
+            model_why = f"set by hand on the plan's step {', '.join(str(k) for m, k in by_hand if m == model)}"
+        else:
+            model, model_by, model_why = model_id(r.get("model")), "splitter", " ".join(str(r.get("modelWhy") or "").split())[:MODEL_WHY_MAX]
+            if not model:
+                problems.append(f"build step {n}: the model is Fable or Opus, not {str(r.get('model') or 'nothing')[:20]} (never Sonnet or Haiku)")
+            elif not model_why:
+                problems.append(f'build step {n} names its model but not why ("modelWhy", one line)')
         minutes = r.get("minutes")
         if isinstance(minutes, bool) or not isinstance(minutes, int) or minutes < 1:
             problems.append(f"build step {n} needs its minutes, in whole minutes")
@@ -737,7 +839,7 @@ def read_design(answer: Any, item: dict[str, Any], repo: Path, scopes: list[str]
         if deps and not why:
             problems.append(f"build step {n} waits on another step but does not say why")
         steps.append({"title": title, "text": text, "files": notes.strip(list(dict.fromkeys(fs)))[0][:MAX_FILES], "deps": deps, "why": why,
-                      "minutes": minutes, "model": model, "covers": _covers(r.get("covers"), plan, i, problems), "dropped": dr, "carried": []})
+                      "minutes": minutes, "model": model, "modelBy": model_by, "modelWhy": model_why, "covers": covers, "dropped": dr, "carried": []})
     for p in plan:   # nothing in the plan may be dropped
         if not any(p["n"] - 1 in s["covers"] for s in steps):
             problems.append(f"planning step p{p['n']} ({p['title'][:80] or p['text'][:80]}) is covered by no build step")
@@ -774,10 +876,12 @@ def fallback_note(item: dict[str, Any], why: str) -> dict[str, Any]:
 def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[str, Path], tuple[str, str]] | None = None,
            keep: bool = False, max_minutes: int = STEP_MAX_MINUTES) -> dict[str, Any]:
     """The build steps of a build, designed by Fable from the whole plan (the old designSteps, brought back).
-    → {by: fable | fallback, steps, covers, asks, refused, why, loud, model, log, split?}
+    → {by: fable | fallback, steps, covers, asks, refused, why, loud, model, models, log, split?}
 
     by `fable`: `steps` are Fable's own build steps, in its order, each {id: s<n>, title, text, files, filesFrom:
-      splitter, filled: True, after: [ids of earlier steps whose output it needs], why, minutes, model, covers:
+      splitter, filled: True, after: [ids of earlier steps whose output it needs], why, minutes, model (fable | opus:
+      what it runs on), modelBy (hand | splitter), modelWhy (one line), modelPick (the pick set by hand, or ""),
+      splitModel + splitModelWhy (Fable's own pick, when it picked), covers:
       [planning step ids], carried: [lines put in word for word], from: design}; `covers` = {planning step id: [build
       step ids]}, never an empty list. The steps are in the shape `split` reads: `split({**item, "steps": steps},
       repo, keep=True)` keeps the files of every step that has some (a step left with no real file is asked about
@@ -834,7 +938,7 @@ def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[st
         back = split(item, repo, asker if reached else (lambda _p, _r: ("", why)), keep)
         loud = fallback_note(item, why)
         print(f"[pipeline splitter] {loud['note']} (build {item.get('id') or '?'})", file=sys.stderr, flush=True)
-        out.update(steps=back["steps"], covers={p["id"]: [p["id"]] for p in plan}, why=why, loud=loud, split=back,
+        out.update(steps=back["steps"], covers={p["id"]: [p["id"]] for p in plan}, why=why, loud=loud, split=back, models=back["models"],
                    log=[loud["note"], *(f"design: answer {k} refused: {'; '.join(r[:3])}" for k, r in enumerate(out["refused"], 1))])
         return out
     ids = [f"s{i + 1}" for i in range(len(got))]
@@ -844,6 +948,8 @@ def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[st
             model["dropped"][ids[i]] = s["dropped"][:5]
         steps.append({"id": ids[i], "title": s["title"], "text": s["text"], "files": s["files"], "filesFrom": "splitter", "filled": True,
                       "after": [ids[j] for j in s["deps"]], "why": s["why"], "minutes": s["minutes"], "model": s["model"],
+                      "modelBy": s["modelBy"], "modelWhy": s["modelWhy"], "modelPick": s["model"] if s["modelBy"] == "hand" else "",
+                      **({"splitModel": s["model"], "splitModelWhy": s["modelWhy"]} if s["modelBy"] == "splitter" else {}),
                       "covers": [plan[j]["id"] for j in s["covers"]], "carried": s["carried"], "from": "design"})
     covers = {p["id"]: [ids[i] for i, s in enumerate(got) if p["n"] - 1 in s["covers"]] for p in plan}
     at_once = sum(1 for s in steps if not s["after"])
@@ -856,12 +962,13 @@ def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[st
         log.append(f"plan step {p['n']} ({p['title'][:60]}) → build step {', '.join(x[1:] for x in covers[p['id']])}")
     for i, s in enumerate(steps):
         shown = ", ".join(_short(f) for f in s["files"][:4]) + (f" +{len(s['files']) - 4}" if len(s["files"]) > 4 else "")
-        log.append(f"build step {i + 1}: {s['title'][:80]} [{s['model']}, {s['minutes']} min]: {shown or 'no file found: runs alone'}; "
+        who = "the splitter picked" if s["modelBy"] == "splitter" else "by hand"
+        log.append(f"build step {i + 1}: {s['title'][:80]} [{s['model'].title()} ({who}: {s['modelWhy']}), {s['minutes']} min]: {shown or 'no file found: runs alone'}; "
                    + (f"waits for step {', '.join(a[1:] for a in s['after'])}'s work ({s['why']})" if s["after"] else "starts at once")
                    + (f"; {len(s['carried'])} line{'' if len(s['carried']) == 1 else 's'} of the plan carried in word for word" if s["carried"] else ""))
         if model["dropped"].get(s["id"]):
             log.append(f"build step {i + 1}: dropped from the model's list (a folder or not a repo path): {', '.join(model['dropped'][s['id']])}")
-    out.update(by="fable", steps=steps, covers=covers, log=log)
+    out.update(by="fable", steps=steps, covers=covers, log=log, models=model_lines(steps))
     return out
 
 

@@ -316,6 +316,13 @@ function checksOf(v: unknown): string[] {
 const afterOf = (v: unknown): string[] => uniq((Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && x.trim()).map((x: string) => x.slice(0, 80))).slice(0, 20);
 const filesOfList = (v: unknown, keepEmpty = true): string[] => (Array.isArray(v) ? v : []).filter((f) => keepEmpty || String(f).trim()).map((f) => String(f).slice(0, 300)).slice(0, 200);
 
+const SPLIT_WHY_MAX = 200;
+/** The pipeline's splitter's own model pick for a step and its one line why: fable or opus, anything else is no pick. */
+const splitPick = (model: unknown, why: unknown): { splitModel: string; splitModelWhy: string } => {
+  const m = typeof model === 'string' && model && MODELS.includes(model.toLowerCase()) ? model.toLowerCase() : '';
+  return { splitModel: m, splitModelWhy: m ? words(text(why, SPLIT_WHY_MAX)).join(' ') : '' };
+};
+
 export function normStep(s: Rec): Step {
   const at = s.createdAt || now();
   const done = !!s.done;
@@ -323,7 +330,7 @@ export function normStep(s: Rec): Step {
   return {
     ...s, id: typeof s.id === 'string' && s.id ? s.id : newId('s'), title: text(s.title, TITLE_MAX) || 'Untitled step',
     text: text(s.text), done: done || status === 'done', status: done && status === 'todo' ? 'done' : status,
-    model: MODELS.includes(s.model) ? s.model : '', files: filesOfList(s.files),
+    model: MODELS.includes(s.model) ? s.model : '', ...splitPick(s.splitModel, s.splitModelWhy), files: filesOfList(s.files),
     filesFrom: s.filesFrom === 'splitter' ? 'splitter' : 'plan', after: afterOf(s.after),
     checks: checksOf(s.checks), result: text(s.result, 4000), createdAt: at, updatedAt: s.updatedAt || at,
   };
@@ -515,8 +522,10 @@ export function editStep(doc: Doc, ref: unknown, step: unknown, patch: unknown):
   const p: Rec = isObj(patch) ? patch : {};
   const bad = Object.keys(p).filter((k) => !STEP_FIELDS.includes(k));
   if (!Object.keys(p).length || bad.length) throw new Refused(`a step edit changes ${STEP_FIELDS.join(', ')}${bad.length ? ` (not ${bad.join(', ')})` : ''}`, 'invalid');
+  const was = `${st.title}\n${st.text}`;
   if ('title' in p) st.title = titleOf(p.title);
   if ('text' in p) st.text = text(p.text);
+  if (`${st.title}\n${st.text}` !== was) Object.assign(st, splitPick('', '')); // the splitter picked for the old words: it picks again at the next split
   if ('model' in p) {
     if (!MODELS.includes(p.model)) throw new Refused('model is fable, opus or empty', 'invalid');
     st.model = p.model;
@@ -1212,12 +1221,13 @@ const splitLogText = (split: Rec | null): string => (split?.lines?.length ? text
  * One report from the pipeline: a status change, step results, CI, PRs, merges.
  *
  *   { id, status?, note?, branch?, pr?: { number, url, base?, stackedOn?, state? }, ci?: { state, url? },
- *     steps?: [ { id, status, result?, files?, filesFrom?, after?, doing?, error?, progress? } ],
+ *     steps?: [ { id, status, result?, files?, filesFrom?, after?, splitModel?, splitModelWhy?, doing?, error?, progress? } ],
  *     split?: { how, lines }, fixPr?: { number, url, touches, state? }, merged?: { sha?, at? }, stopped?: {…},
  *     clash?: { step, state: again | in | failed, again, files?, with?, kind?, kept?, costS?, tookS?, text } }
  *
  * A step's `beyond` = the files it changed beyond the splitter's forecast (kept on the step; index.ts keeps them for
- * the next split of a similar step, forecast.ts). `clash` = two steps that ran side by side changed the same file and
+ * the next split of a similar step, forecast.ts). A step's `splitModel` (fable | opus) and `splitModelWhy` (one line)
+ * = the model the splitter picked for it while splitting: what it runs on unless a model was set by hand. `clash` = two steps that ran side by side changed the same file and
  * could not be put together: a line in the build's history, in plain words (PIPELINE.md §8).
  */
 export function pipelineReport(doc: Doc, report: unknown, by = 'pipeline'): Item {
@@ -1294,6 +1304,7 @@ export function pipelineReport(doc: Doc, report: unknown, by = 'pipeline'): Item
     if ('files' in sr) st.files = filesOfList(sr.files);
     if (Array.isArray(sr.beyond)) st.beyond = filesOfList(sr.beyond, false).slice(0, 40);
     if (sr.filesFrom === 'plan' || sr.filesFrom === 'splitter') st.filesFrom = sr.filesFrom;
+    if ('splitModel' in sr) Object.assign(st, splitPick(sr.splitModel, sr.splitModelWhy)); // the splitter's pick: it runs unless a person set one
     if ('after' in sr) st.after = afterOf(sr.after).filter((x) => x !== st.id);
     st.updatedAt = at;
     stepWatch(doc, it, st, sr, was, at);
@@ -1457,9 +1468,13 @@ export const retestSteps = (steps: Step[], touched: string[]): Step[] => steps.f
 
 /* ------------------------------------------------------------------ model assignment
  *
- * A step's `model` and a build's `model` are picks made by hand ("" = none). With no pick the step runs on the
- * splitter's own pick: the word lists read over the step's title and text. Order: the step's pick, else the build's
- * pick, else the splitter's pick. Never Sonnet or Haiku.
+ * A step's `model` and a build's `model` are picks made by hand ("" = none): a pick made by hand always wins. With
+ * none the step runs on the model the pipeline's splitter picked for it while splitting (`splitModel`, with its one
+ * line why in `splitModelWhy`: Fable's own pick, reported with the split). The word lists read over the step's title
+ * and text (adviseModel) are only the fallback, for a step the splitter could not answer for (and what is shown
+ * before a build is split). Order: the step's pick, else the build's pick, else the splitter's pick, else the word
+ * lists. Every answer says who picked (`source`: step | build = by hand, splitter, auto = the word lists). Never
+ * Sonnet or Haiku.
  */
 
 const MODEL_AUTO: readonly string[] = CONTRACT.modelAssignment.auto;
@@ -1472,7 +1487,7 @@ const OPUS_RE = wordRe(MODEL_POLICY.opusWords);
 /** A model as it is said ("Fable 5.2"). */
 export const modelLabel = (m: string): string => MODEL_POLICY.labels[m] ?? (m ? m[0]!.toUpperCase() + m.slice(1) : "the splitter's pick");
 
-/** The splitter's pick for one step, with the reason: {model, why, word}. */
+/** The word lists' pick for one step, with the reason: {model, why, word}. The fallback when the splitter gave none. */
 export function adviseModel(step: Rec): { model: string; why: string; word: string } {
   const body = `${step.title ?? ''}\n${step.text ?? ''}`;
   const f = body.match(FABLE_RE);
@@ -1482,19 +1497,33 @@ export function adviseModel(step: Rec): { model: string; why: string; word: stri
   return { model: MODEL_POLICY.unsure, why: `nothing in the step says it is simple work: unsure, so ${modelLabel(MODEL_POLICY.unsure)}`, word: '' };
 }
 
-/** The model one step runs on and why: {model, source: step | build | auto, why, suggested, suggestedWhy}. */
-export function stepModel(it: Rec, st: Rec): { model: string; source: string; why: string; suggested: string; suggestedWhy: string } {
+/** Who picked a step's model, in a few words (step rows, the split log): by `source`. */
+export const PICKED_BY: Readonly<Record<string, string>> = Object.freeze({
+  step: 'set by hand for the step', build: 'set by hand for the build', splitter: 'the splitter picked', auto: 'the word lists picked',
+});
+export const pickedBy = (source: string): string => PICKED_BY[source] ?? PICKED_BY.auto!;
+
+/**
+ * The model one step runs on, who picked it and why: {model, source, why, suggested, suggestedBy, suggestedWhy}.
+ * source: step | build (set by hand: always wins), splitter (the splitter's own pick), auto (the word lists: the
+ * fallback when the splitter could not answer). `suggested` = what would run with no pick by hand, and who says so
+ * (`suggestedBy`: splitter | words).
+ */
+export function stepModel(it: Rec, st: Rec): { model: string; source: string; why: string; suggested: string; suggestedBy: string; suggestedWhy: string } {
   const a = adviseModel(st);
-  const tail = { suggested: a.model, suggestedWhy: a.why };
-  if (st.model) return { model: st.model, source: 'step', why: 'picked by hand for this step', ...tail };
-  if (it.model) return { model: it.model, source: 'build', why: `the build is set to ${modelLabel(it.model)}`, ...tail };
+  const sp = splitPick(st.splitModel, st.splitModelWhy);
+  const tail = sp.splitModel ? { suggested: sp.splitModel, suggestedBy: 'splitter', suggestedWhy: sp.splitModelWhy || 'the splitter gave no reason' }
+    : { suggested: a.model, suggestedBy: 'words', suggestedWhy: a.why };
+  if (st.model) return { model: st.model, source: 'step', why: 'set by hand for this step', ...tail };
+  if (it.model) return { model: it.model, source: 'build', why: `the build is set to ${modelLabel(it.model)} by hand`, ...tail };
+  if (sp.splitModel) return { model: sp.splitModel, source: 'splitter', why: tail.suggestedWhy, ...tail };
   return { model: a.model, source: 'auto', why: a.why, ...tail };
 }
 
 /** The build's own line of the model view. */
 export function buildModel(it: Item): Rec {
   const steps: Step[] = it.steps ?? [];
-  const hi = steps.map((st, i) => (adviseModel(st).model === MODEL_POLICY.fable ? i + 1 : 0)).filter(Boolean);
+  const hi = steps.map((st, i) => (stepModel({}, st).suggested === MODEL_POLICY.fable ? i + 1 : 0)).filter(Boolean);
   const runs: Record<string, number> = {};
   for (const st of steps) { const m = stepModel(it, st).model; runs[m] = (runs[m] ?? 0) + 1; }
   const s = (n: number) => (n === 1 ? '' : 's');
@@ -1504,12 +1533,18 @@ export function buildModel(it: Item): Rec {
   return { model: it.model || '', source: it.model ? 'build' : 'auto', suggested: '', suggestedWhy: why, runs };
 }
 
-/** The split log's model lines: one per step, the model it runs on and why. */
+/**
+ * The split log's model lines: one per step, the model it runs on, who picked it and why. Who: the splitter (its own
+ * pick), the word lists (the fallback: the splitter could not answer for the step) or by hand (with what the
+ * splitter, or the word lists, would have picked).
+ */
 export function modelLines(it: Item): string[] {
   return (it.steps as Step[]).map((st, i) => {
     const m = stepModel(it, st);
-    const tail = m.source === 'auto' ? m.why : `${m.why}; the splitter's pick was ${modelLabel(m.suggested)}: ${m.suggestedWhy}`;
-    return text(`step ${i + 1} model: ${modelLabel(m.model)} (${m.source === 'auto' ? 'the splitter' : 'by hand'}: ${tail})`, SPLIT_LINE_MAX);
+    const who = m.source === 'splitter' ? 'the splitter picked' : m.source === 'auto' ? 'the word lists picked, the splitter could not answer' : 'by hand';
+    const other = m.suggestedBy === 'splitter' ? "the splitter's pick" : "the word lists' pick";
+    const tail = m.source === 'splitter' || m.source === 'auto' ? m.why : `${m.why}; ${other} was ${modelLabel(m.suggested)}: ${m.suggestedWhy}`;
+    return text(`step ${i + 1} model: ${modelLabel(m.model)} (${who}: ${tail})`, SPLIT_LINE_MAX);
   });
 }
 

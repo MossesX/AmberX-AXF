@@ -34,9 +34,12 @@ Typed shapes: `pipeline.ts`. Statuses and who may move them: `contract.ts`. The 
   `pipeline.hello` and `pipeline.report` are refused. A pipeline keeps the `epoch` it was last told.
 - **The build.** `{ id, title, notes, priority, model, scopes, rules, steps: [{ id, title, text, model, files, brief, … }], … }`.
 - **The model of every step.** Never a blank: `model` = the pick made by hand for the step, else the pick made by hand
-  for the whole build, else the splitter's own pick (the word lists in `contract.ts`: a Fable word → Fable, else an
-  Opus word → Opus, else unsure → Fable). `modelFrom` says who decided (`step` | `build` | `auto`), `modelWhy` the
-  reason, `modelPick` what was picked by hand. Never Sonnet or Haiku. A step that is running or has run keeps its
+  for the whole build (a pick made by hand always wins), else the model the pipeline's splitter picked for the step
+  while splitting (it reports `splitModel`, fable or opus, and `splitModelWhy`, its one line why, with the step; kept
+  on the step until its title or text is edited), else, only when the splitter could not answer for the step, the
+  word lists in `contract.ts` (a Fable word → Fable, else an Opus word → Opus, else unsure → Fable). `modelFrom` says
+  who picked (`step` | `build` = by hand, `splitter`, `auto` = the word lists), `modelWhy` the reason, `modelPick`
+  what was picked by hand. The split log has one line per step saying the same. Never Sonnet or Haiku. A step that is running or has run keeps its
   model; nothing is assigned once a build is landing or landed. Assigning on a build that was already split splits it
   again (`build.split.models`, `build.split.resplits`, `build.resplit` until the splitter reports a split again; the
   event `build-studio.build.resplit`).
