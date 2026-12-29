@@ -28,6 +28,9 @@
  *   - tweaks he sent live with the switch are asked a second time, or anything but that exact landing gets through
  *     unasked: another commit, another branch, a file the landing does not name, a landing that was not sent with the
  *     switch, was taken back, or names something a landing may not write
+ *   - his answer (approve, deny, take it back) waits for the timer instead of starting a pass at once, two passes
+ *     run at the same time, the watch does anything but start passes, starts one with no answer of his, or keeps
+ *     starting them for an answer that could not be sent; or the 5-minute timer is gone
  *   - the gate would be switched on while the sandbox does not answer with a valid certificate
  *   - the gate reaches into the old console
  */
@@ -519,6 +522,122 @@ function world() {
   check('no job is named like the required status (only the signed step writes it)', !new RegExp(`name: ${GATE_CONTEXT.replace(/[()]/g, '\\$&')}`).test(yaml));
   const required = ruleset().rules.find((r) => r.type === 'required_status_checks').parameters.required_status_checks;
   check('main\'s ruleset requires the gate\'s status, from GitHub Actions, with no bypass', GATE_CHECK === GATE_CONTEXT && required.some((c) => c.context === GATE_CONTEXT && c.integration_id === 15368) && ruleset().bypass_actors.length === 0, JSON.stringify(required));
+}
+
+/* ================================================================== his answer acts right away (the watch) */
+{
+  const G = await import('./sandbox-gate.mjs');
+  // the watch on the stand-in: it looks `looks` times; `at[n]` is what happens while it sleeps for the n-th time. The
+  // clock does not move: whatever happens here happens with no timer
+  const watch = async (w, { looks = 8, at = {}, waiting = null, pass = null } = {}) => {
+    const s = { sleeps: 0, running: 0, most: 0, order: [] };
+    const passes = await G.gateWatch({
+      every: 2000, log: (l) => w.logs.push(l),
+      alive: () => s.sleeps < looks,
+      waiting: waiting ?? (() => w.io.rows()),
+      async sleep() { s.sleeps += 1; s.order.push('sleep'); await at[s.sleeps]?.(); },
+      async pass() {
+        s.running += 1; s.most = Math.max(s.most, s.running); s.order.push('pass');
+        try { await (pass ? pass(s) : gateTick(w.io)); } finally { s.running -= 1; }
+      },
+    });
+    return { ...s, passes };
+  };
+
+  // approve: sent to GitHub at once, and CI started straight after, with no timer in between
+  const w = world();
+  w.pulls = [w.pr(1, sha('a')), w.pr(2, sha('b'))];
+  w.checksOf.set(sha('a'), []);
+  await w.tick();
+  const t0 = w.t;
+  let r = await watch(w, { looks: 4 });
+  check('a build that waits for him starts no pass: the watch never answers for him', r.passes === 0 && w.row(1, sha('a')).state === 'showing' && w.dispatched.length === 1 && w.merged.length === 0, JSON.stringify(r));
+  r = await watch(w, { looks: 6, at: { 2: () => w.answer(1, sha('a'), 'approved') } });
+  const sent = w.dispatched.filter((d) => d.state === 'approved');
+  check('his approval is signed and sent to GitHub the moment the watch sees it, for that exact commit', sent.length === 1 && sent[0].pr === 1 && sent[0].sha === sha('a') && checkAnswer(sent[0], { publicLine: key.publicLine, repo: REPO, now: w.t }).ok && w.t === t0, JSON.stringify(w.dispatched));
+  check('CI is started on that commit by the pass straight after, not at the timer', w.ciStarted.length === 1 && w.ciStarted[0] === 'claude/build-1' && w.row(1, sha('a')).stage === 'sent' && !!w.row(1, sha('a')).ciAskedAt && r.order.join(' ') === 'sleep sleep pass pass sleep sleep sleep sleep', r.order.join(' '));
+  check('the watch starts no more passes after that, and nothing merges before CI is green', r.passes === 2 && w.merged.length === 0 && w.mergeTried.length === 0 && w.sandboxed.length === 1);
+  check('the log says the pass was started by his answer, not the timer', w.logs.some((l) => /starts a pass now, not at the timer: v000001-a{12} \(#1\): he approved it/.test(l)), w.logs.join('\n'));
+  // the timer is still what merges it when CI is green
+  w.checksOf.set(sha('a'), GREEN); w.mergeable.add(sha('a'));
+  await w.tick();
+  check('the timer still does the rest: green CI merges that exact commit', w.merged.length === 1 && w.merged[0].sha === sha('a'));
+
+  // deny: told to GitHub and to the pull request at once, and the next build goes in the sandbox in the same pass
+  const d = world();
+  d.pulls = [d.pr(1, sha('a')), d.pr(2, sha('b'))];
+  await d.tick();
+  r = await watch(d, { looks: 5, at: { 1: () => d.answer(1, sha('a'), 'denied', 'the button is too small') } });
+  check('his denial is sent at once, with his note, and never reads as an approval', r.passes === 1 && d.dispatched.some((x) => x.state === 'denied' && x.sha === sha('a') && x.note === 'the button is too small') && !d.dispatched.some((x) => x.state === 'approved') && d.comments.length === 1 && d.row(1, sha('a')).told === true && d.merged.length === 0, JSON.stringify(d.dispatched));
+  check('the next build goes in the sandbox in that same pass', d.row(2, sha('b')).state === 'showing' && d.sandboxed.length === 2);
+
+  // a send he takes back before it is live
+  const b = world();
+  b.pulls = [b.pr(1, sha('a'))];
+  b.checksOf.set(sha('a'), [{ name: REQUIRED_CHECKS[0], conclusion: null }]);
+  await b.tick(); b.answer(1, sha('a'), 'approved'); await b.tick();
+  r = await watch(b, { looks: 5, at: { 2: () => Object.assign(b.row(1, sha('a')), { back: true }) } });
+  check('taking a send back acts at once too: that commit can no longer merge', b.row(1, sha('a')).state === 'denied' && b.dispatched.at(-1).state === 'denied' && b.merged.length === 0, JSON.stringify({ r, row: b.row(1, sha('a')) }));
+
+  // an answer GitHub did not take: one pass from the watch, then it is the timer's
+  const f = world();
+  f.pulls = [f.pr(1, sha('a'))];
+  await f.tick();
+  const real = f.io.github.dispatch;
+  f.io.github.dispatch = async () => { throw new Error('GitHub answered 502'); };
+  r = await watch(f, { looks: 12, at: { 1: () => f.answer(1, sha('a'), 'approved') } });
+  check('an answer that could not be sent is not hammered: one pass from the watch, the answer is kept', r.passes === 1 && f.row(1, sha('a')).state === 'approved' && f.dispatched.filter((x) => x.state === 'approved').length === 0, JSON.stringify(r));
+  f.io.github.dispatch = real;
+  await f.tick();
+  check('the timer is the backup: its next pass sends it', f.row(1, sha('a')).state === 'merging' && f.dispatched.filter((x) => x.state === 'approved').length === 1);
+
+  // one pass at a time: an answer that comes in while a pass runs gets its own pass as soon as that one ends
+  const o = world();
+  o.pulls = [o.pr(1, sha('a')), o.pr(2, sha('b'))];
+  await o.tick();
+  let first = true;
+  r = await watch(o, {
+    looks: 4, at: { 1: () => o.answer(1, sha('a'), 'denied', 'no') },
+    async pass() {
+      await gateTick(o.io);
+      // the pass put build 2 in the sandbox; he approves it while the pass is still finishing
+      if (first) { first = false; o.answer(2, sha('b'), 'approved'); await new Promise((done) => setTimeout(done, 5)); }
+    },
+  });
+  check('an answer that comes in while a pass runs is handled as soon as that pass ends, with no wait in between', r.order.slice(0, 4).join(' ') === 'sleep pass pass pass' && o.dispatched.some((x) => x.state === 'approved' && x.sha === sha('b')), r.order.join(' '));
+  check('two passes never run at the same time', r.most === 1);
+
+  // what starts a pass, and what does not
+  const row = (state, more = {}) => ({ id: reviewId(7, sha('a')), data: { $axf: REVIEW_FRAME, pr: 7, sha: sha('a'), state, ...more } });
+  const keys = (rows) => G.answersWaiting(rows).map((x) => x.key.split(':').slice(1).join(':'));
+  check('only his answers start a pass: approved, denied and not told, taken back, and an approval whose CI is not asked for', JSON.stringify([keys([row('approved')]), keys([row('denied')]), keys([row('merging', { back: true })]), keys([row('approved', { back: true })]), keys([row('merging')])]) === JSON.stringify([['approved'], ['denied'], ['merging:back'], ['approved:back'], ['merging:ci']]));
+  check('nothing else does: a build in the line, being built, waiting for him, in CI, failed, merged, closed, or a denial already told', ['asked', 'building', 'showing', 'merged', 'closed', 'failed'].every((st) => keys([row(st)]).length === 0) && keys([row('denied', { told: true })]).length === 0 && keys([row('merging', { ciAskedAt: '2026-12-23T07:00:00.000Z' })]).length === 0 && keys([row('merging', { stage: 'failed' })]).length === 0);
+  check('a row that is not a review starts nothing', G.answersWaiting([{ id: 'not-a-review', data: row('approved').data }, { id: row('approved').id, data: { ...row('approved').data, $axf: 'other@1' } }, { id: row('approved').id, data: { ...row('approved').data, sha: 'main' } }, null]).length === 0);
+  const step = G.watchStep(new Set(['a:approved', 'gone:denied']), [{ key: 'a:approved' }, { key: 'b:denied' }]);
+  check('an answer is started once, and forgotten when it is done', step.fresh.length === 1 && step.fresh[0].key === 'b:denied' && step.seen.size === 2 && !step.seen.has('gone:denied'));
+
+  // the rows cannot be read: said once, no pass, and the watch keeps looking
+  const q = world();
+  let reads = 0;
+  r = await watch(q, { looks: 6, waiting: async () => { reads += 1; if (reads < 5) throw new Error('the database did not answer'); return []; } });
+  check('when his answers cannot be read the watch says so once, starts nothing and keeps looking', r.passes === 0 && reads === 6 && q.logs.filter((l) => /could not read his answers/.test(l)).length === 1 && q.logs.filter((l) => /can read his answers again/.test(l)).length === 1, q.logs.join('\n'));
+
+  // the watch itself decides nothing, and the pass it starts is the timer's own, under the timer's lock
+  const src = readFileSync(join(HERE, 'sandbox-gate.mjs'), 'utf8');
+  const body = src.slice(src.indexOf('export async function gateWatch('), src.indexOf('/* ================================================================== GitHub (the VPS and the workflow) */'));
+  check('the watch only starts passes: it signs nothing, sends nothing, merges nothing and writes no row', body.length > 200 && !/io\.(sign|github|mark|put|drop|sandbox|rows)\b|dispatch|merge\(/.test(body), body);
+  check('the pass it starts is the same --tick under the same lock as the timer, and waits for a pass that is running', /async pass\(\) \{\n\s+execFileSync\('flock', \['-w', String\(GATE_WATCH_WAIT_S\), GATE_LOCK, process\.execPath, fileURLToPath\(import\.meta\.url\), '--tick'\]/.test(src) && G.GATE_LOCK === '/run/sandbox-gate.lock');
+  check('the watch looks every 2 seconds', G.GATE_WATCH_MS === 2000);
+  const o2 = { node: '/usr/bin/node', live: '/opt/axf', logFile: '/var/log/sandbox-gate.log' };
+  const wl = G.watchLine(o2);
+  check('cron keeps one watch running, only from a checkout whose gate has it', /^\* \* \* \* \* root grep -q GATE_WATCH_MS \/opt\/axf\/deploy\/sandbox-gate\.mjs && flock -n \/run\/sandbox-gate-watch\.lock \/usr\/bin\/node \/opt\/axf\/deploy\/sandbox-gate\.mjs --watch >> \/var\/log\/sandbox-gate\.log 2>&1\n$/.test(wl), wl);
+  const file = G.cronFile(o2);
+  const jobs = file.split('\n').filter((l) => l && !l.startsWith('#'));
+  check('the timer stays as the backup: the cron file has the watch and the 5-minute tick, on different locks', jobs.length === 2 && file.endsWith('\n') && file.includes(wl) && file.includes(cronLine(o2)) && G.GATE_WATCH_LOCK !== G.GATE_LOCK, file);
+  check('a gate switched on before the watch gets its line from the timer\'s own pass, once', G.cronLacksWatch(`# The sandbox gate\n${cronLine(o2)}`) && !G.cronLacksWatch(file) && !G.cronLacksWatch('') && !G.cronLacksWatch(null) && /keepCron\(process\.env, io\);\n/.test(src) && /if \(!existsSync\(file\)\) return;/.test(src));
+  const was = `# The sandbox gate\n* * * * * root flock -n /run/sandbox-gate.lock /usr/bin/node /opt/axf/deploy/sandbox-gate.mjs --tick >> /var/log/sandbox-gate.log 2>&1\n`;
+  const now2 = G.withWatch(was, o2);
+  check('adding the watch keeps the timer line this server has exactly as it was', now2.startsWith(was) && now2.endsWith(wl) && !G.cronLacksWatch(now2) && now2.split('\n').filter((l) => l && !l.startsWith('#')).length === 2 && G.withWatch(was.trimEnd(), o2).startsWith(was), now2);
 }
 
 console.log(`sandbox gate: ${passed} passed, ${failed} failed`);

@@ -4,12 +4,15 @@
  * Run as root from the live checkout of AmberX-AXF, by cron; the last mode runs on GitHub.
  *
  *   node deploy/sandbox-gate.mjs --tick      one pass (below)
+ *   node deploy/sandbox-gate.mjs --watch     look for a new answer of his every 2 seconds and start a pass for it at
+ *                                            once (below: "His answer acts right away"); it starts passes, nothing else
  *   node deploy/sandbox-gate.mjs --check     say what is waiting, whether the sandbox answers and whether main is
  *                                            protected; changes nothing
  *   node deploy/sandbox-gate.mjs --old       the old pull requests that are kept out of Brett's line, grouped
  *   node deploy/sandbox-gate.mjs --install   switch the gate on: check that the sandbox answers with a valid
- *                                            certificate, make the gate's key if there is none, write the 5-minute
- *                                            cron line, and protect main (the ruleset of branch-protection.mjs)
+ *                                            certificate, make the gate's key if there is none, write the cron
+ *                                            lines (the watch and the 5-minute timer), and protect main (the ruleset
+ *                                            of branch-protection.mjs)
  *   node deploy/sandbox-gate.mjs --record    on GitHub only (.github/workflows/merge-gate.yml): check a signed answer
  *                                            and write the commit status that the merge is blocked on
  *
@@ -49,6 +52,14 @@
  *      answer) is told to GitHub as denied, so that commit can no longer merge. After it merged, tweaks are taken
  *      back by a landing that puts the files back (the switch's "Take it back"); a whole build by a new build.
  *
+ * His answer acts right away: pressing or saying Approve or Deny (or taking a send back) only writes the row, and
+ * the watch (`--watch`, the second cron line) sees that row within 2 seconds and starts a pass for it at once, instead
+ * of leaving it to the timer. The pass it starts is the same `--tick` under the same lock (`GATE_LOCK`), so every rule
+ * above holds as it is and there is one pass at a time: when a pass is already running, the watch waits for it to end
+ * and runs the next one straight after. Right after his approval was sent it starts one more pass, which starts CI on
+ * that commit. The watch starts a pass once for each answer; an answer that could not be sent (GitHub did not take
+ * it) is tried again by the timer, which stays as the backup: every 5 minutes, whatever the watch does.
+ *
  * Why a build cannot skip it: main's ruleset requires the status `Sandbox approval (Brett)` from GitHub Actions
  * (`deploy/branch-protection.mjs`), with no bypass. Only merge-gate.yml writes it, it always runs from main (never
  * from the build's branch), and it writes success only for an answer signed with the gate's key, which is on the VPS
@@ -71,7 +82,7 @@
  * Environment (names only): AXF_DIR (the live checkout; this script's), SANDBOX_HOME (/srv/devconsole-sandbox),
  *   SANDBOX_STATE_DIR (/etc/devconsole-sandbox), GATE_DBS ("amberx_sandbox"), GATE_REPO (MossesX/AmberX-AXF),
  *   GATE_MERGE (on | off: off leaves the merge to the repo's merge queue), GATE_CRON_DIR (/etc/cron.d), GATE_LOG
- *   (/var/log/sandbox-gate.log), AXF_DATA_DB (axf-data-db), AXF_DATA_PG_ADMIN (axf), GATE_OLD_UPTO (a number: pull
+ *   (/var/log/sandbox-gate.log), GATE_WATCH_MS (2000: how often the watch looks), AXF_DATA_DB (axf-data-db), AXF_DATA_PG_ADMIN (axf), GATE_OLD_UPTO (a number: pull
  *   requests up to it are old; 0 lets them all in), GATE_LET_IN (numbers of old pull requests he let in), GATE_NOTE_DBS ("amberx_sandbox amberx":
  *   where the "main is not protected" line is written), GATE_PHONE (off: no phone notice; the console asked is
  *   AXF_DEVCONSOLE_CONTAINER / AXF_DEVCONSOLE_DOMAIN, as in deploy/devconsole-phone.mjs). On GitHub:
@@ -82,7 +93,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { REQUIRED_CHECKS, RULESET_NAME, notReporting, ruleset } from './branch-protection.mjs';
@@ -126,6 +137,16 @@ export const GATE_FRESH_MS = 60 * 60 * 1000;
 export const GATE_STUCK_MS = 60 * 60 * 1000;
 /** Finished rows kept. */
 export const GATE_KEEP = 200;
+/** The one lock every pass takes (the timer's and the watch's): one pass at a time. */
+export const GATE_LOCK = '/run/sandbox-gate.lock';
+/** The watch's own lock: one watch at a time (cron starts it every minute; a second one leaves at once). */
+export const GATE_WATCH_LOCK = '/run/sandbox-gate-watch.lock';
+/** How often the watch looks for a new answer of his. */
+export const GATE_WATCH_MS = 2000;
+/** How long the watch waits for a pass that is already running to end before it gives the answer to the timer. */
+export const GATE_WATCH_WAIT_S = 60 * 60;
+/** A watch leaves after this long, or when this file changed (cron starts the new one within the minute). */
+export const GATE_WATCH_LIFE_MS = 6 * 60 * 60 * 1000;
 
 /** The one row that says whether main is protected (the Sandbox page reads it): table, id and frame. */
 export const NOTE_TABLE = 'gate';
@@ -498,6 +519,71 @@ export async function gateTick(io) {
   return did;
 }
 
+/* ================================================================== his answer acts right away (the watch) */
+
+/**
+ * The rows a pass has work on right now because of something he said: an answer not sent to GitHub yet (approved,
+ * denied), a send he took back, and an approval that was sent and whose CI has not been asked for. Each has a `key`
+ * that changes when what he said changes, and `what` in plain words. Nothing else starts a pass early: a build
+ * waiting for him, CI that is running and the line itself are the timer's. Pure.
+ */
+export function answersWaiting(rows = []) {
+  const out = [];
+  for (const r of rows) {
+    const d = r?.data;
+    if (!ID_RE.test(r?.id ?? '') || !d || typeof d !== 'object' || d.$axf !== REVIEW_FRAME || !Number.isInteger(d.pr) || !SHA_RE.test(d.sha ?? '')) continue;
+    const add = (tag, what) => out.push({ id: r.id, pr: d.pr, key: `${r.id}:${tag}`, what });
+    if ((d.state === 'approved' || d.state === 'merging') && d.back) add(`${d.state}:back`, 'he took the send back');
+    else if (d.state === 'approved') add('approved', 'he approved it');
+    else if (d.state === 'denied' && !d.told) add('denied', 'he denied it');
+    else if (d.state === 'merging' && !d.ciAskedAt && d.stage !== 'failed') add('merging:ci', 'his approval was sent: CI is started on that commit');
+  }
+  return out;
+}
+
+/**
+ * Which of the waiting answers are new to the watch. `seen` is the set of keys it already started a pass for; the
+ * answer is `{ fresh, seen }` with the new set: the keys still waiting, so an answer that is done is forgotten and
+ * one that could not be sent is not tried again by the watch (the timer does that). Pure.
+ */
+export function watchStep(seen, waiting) {
+  const fresh = waiting.filter((w) => !seen.has(w.key));
+  return { fresh, seen: new Set(waiting.map((w) => w.key)) };
+}
+
+/**
+ * The watch: look for a new answer, and start a pass for it at once. `io` is `waiting()` (the review rows a pass may
+ * have work on), `pass()` (run one pass: it waits for a pass that is already running, so there is one at a time),
+ * `alive()` (false = leave), `sleep(ms)`, `every` and `log`. It starts passes and does nothing else: it signs
+ * nothing, sends nothing and writes no row. Answers how many passes it started, for the test.
+ */
+export async function gateWatch(io) {
+  let seen = new Set();
+  let passes = 0;
+  let trouble = '';
+  while (io.alive()) {
+    let waiting = null;
+    try { waiting = answersWaiting(await io.waiting()); if (trouble) io.log('the watch can read his answers again'); trouble = ''; } catch (e) {
+      // said once, not every 2 seconds; the timer goes on by itself
+      const why = plain(e?.message) || 'no answer';
+      if (why !== trouble) io.log(`the watch could not read his answers (${why}); it keeps trying, and the timer still runs every 5 minutes`);
+      trouble = why;
+    }
+    if (waiting) {
+      const step = watchStep(seen, waiting);
+      seen = step.seen;
+      if (step.fresh.length) {
+        io.log(`the watch starts a pass now, not at the timer: ${step.fresh.map((w) => `${w.id} (#${w.pr}): ${w.what}`).join('; ')}`);
+        try { await io.pass(); } catch (e) { io.log(`the pass the watch started did not finish (${plain(e?.message) || 'no reason given'}); the timer tries again within 5 minutes`); }
+        passes += 1;
+        continue; // look again at once: the pass may have left the next thing to do (CI to start after his approval)
+      }
+    }
+    await io.sleep(io.every);
+  }
+  return passes;
+}
+
 /* ================================================================== GitHub (the VPS and the workflow) */
 
 function githubApi(slug, token, agent) {
@@ -554,6 +640,33 @@ function realIo(env) {
       }
       return out;
     },
+    // the watch's look, every 2 seconds: only the rows a pass may have work on, and only what says so
+    async waiting() {
+      const out = [];
+      let read = 0;
+      let last = null;
+      for (const db of dbs) {
+        let text = '';
+        try {
+          text = psql(db, `SELECT id, jsonb_build_object('$axf', data->'$axf', 'pr', data->'pr', 'sha', data->'sha', 'state', data->'state', 'back', data->'back', 'told', data->'told', 'ciAskedAt', data->'ciAskedAt', 'stage', data->'stage')::text FROM amberx_rows WHERE owner = '${REVIEW_OWNER}' AND tbl = '${REVIEW_TABLE}' AND data->>'state' IN ('approved', 'merging', 'denied') AND NOT (data->>'state' = 'denied' AND coalesce(data->>'told', '') = 'true') ORDER BY id;\n`);
+          read += 1;
+        } catch (e) { last = e; continue; }
+        for (const line of text.split('\n')) {
+          const [id, ...rest] = line.split('\t');
+          if (!ID_RE.test(id ?? '')) continue;
+          try { out.push({ db, id, data: JSON.parse(rest.join('\t')) }); } catch { /* not JSON: not a review */ }
+        }
+      }
+      if (!read) throw new Error(plain(String(last?.stderr || last?.message || 'the database did not answer').split('\n')[0], 120));
+      return out;
+    },
+    // one pass, started by the watch: the same --tick under the same lock as the timer's. A pass that is already
+    // running is waited for, so the answer is handled as soon as it ends; a fresh process, so always the live code
+    async pass() {
+      execFileSync('flock', ['-w', String(GATE_WATCH_WAIT_S), GATE_LOCK, process.execPath, fileURLToPath(import.meta.url), '--tick'], { stdio: ['ignore', 'inherit', 'inherit'] });
+    },
+    every: /^[0-9]{3,6}$/.test(env.GATE_WATCH_MS ?? '') ? Number(env.GATE_WATCH_MS) : GATE_WATCH_MS,
+    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     async put(db, id, data) { rowOk(db, id); psql(db, `INSERT INTO amberx_rows (owner, tbl, id, data) VALUES ('${REVIEW_OWNER}', '${REVIEW_TABLE}', '${id}', ${quoted(data)}) ON CONFLICT DO NOTHING;\n`); },
     async mark(db, id, patch, from) {
       rowOk(db, id);
@@ -724,7 +837,19 @@ export const protectNotice = (row) => ({
 });
 
 /** The cron line: it runs only once the live checkout's gate knows about the old pull requests (this version or later). */
-export const cronLine = ({ node, live, logFile }) => `2-59/5 * * * * root grep -q GATE_OLD_UPTO ${join(live, 'deploy/sandbox-gate.mjs')} && flock -n /run/sandbox-gate.lock ${node} ${join(live, 'deploy/sandbox-gate.mjs')} --tick >> ${logFile} 2>&1\n`;
+export const cronLine = ({ node, live, logFile }) => `2-59/5 * * * * root grep -q GATE_OLD_UPTO ${join(live, 'deploy/sandbox-gate.mjs')} && flock -n ${GATE_LOCK} ${node} ${join(live, 'deploy/sandbox-gate.mjs')} --tick >> ${logFile} 2>&1\n`;
+/**
+ * The watch's cron line: every minute cron makes sure one watch is running (a second one leaves at once: its own
+ * lock), only from a live checkout whose gate has the watch. The watch is what makes his answer act right away; the
+ * line above stays as the backup.
+ */
+export const watchLine = ({ node, live, logFile }) => `* * * * * root grep -q GATE_WATCH_MS ${join(live, 'deploy/sandbox-gate.mjs')} && flock -n ${GATE_WATCH_LOCK} ${node} ${join(live, 'deploy/sandbox-gate.mjs')} --watch >> ${logFile} 2>&1\n`;
+/** The whole cron file: the watch (his answer acts right away) and the 5-minute timer (the backup). */
+export const cronFile = (o) => `# The sandbox gate (deploy/sandbox-gate.mjs): nothing merges into main without Brett's approval in the sandbox.\n# His answer acts right away (the watch); the 5-minute timer is the backup.\n${watchLine(o)}${cronLine(o)}`;
+/** A cron file written before the watch, with the watch's line added and every line it had kept as it was. Pure. */
+export const withWatch = (text, o) => `${text.endsWith('\n') ? text : `${text}\n`}# His answer acts right away (the watch); the timer above is the backup.\n${watchLine(o)}`;
+/** Does a cron file written before the watch still lack its line? Pure. */
+export const cronLacksWatch = (text) => typeof text === 'string' && /--tick\b/.test(text) && !/--watch\b/.test(text);
 
 /**
  * Main's protection, every pass: created when there is none and the token may; said once when it is not there (the
@@ -769,9 +894,26 @@ async function install(env) {
   else throw new Error(`the key on this server is not the one in deploy/sandbox-gate.mjs: GitHub would refuse every answer. Put this line in GATE_PUBLIC_LINE (a pull request, which the old key's owner has to approve), or bring the old key back to ${io.keyFile}:\n${value}`);
   const dir = env.GATE_CRON_DIR || '/etc/cron.d';
   const logFile = env.GATE_LOG || '/var/log/sandbox-gate.log';
-  writeFileSync(join(dir, 'sandbox-gate'), `# The sandbox gate (deploy/sandbox-gate.mjs): nothing merges into main without Brett's approval in the sandbox.\n${cronLine({ node: process.execPath, live: io.live, logFile })}`, { mode: 0o644 });
-  io.log(`the gate's tick runs every 5 minutes (${join(dir, 'sandbox-gate')}); its log is ${logFile}`);
+  writeFileSync(join(dir, 'sandbox-gate'), cronFile({ node: process.execPath, live: io.live, logFile }), { mode: 0o644 });
+  io.log(`his answer starts a pass at once (the watch) and the timer runs every 5 minutes as the backup (${join(dir, 'sandbox-gate')}); its log is ${logFile}`);
   await protect(io, { make: true });
+}
+
+/**
+ * A gate that was switched on before the watch has a cron file with the timer only: the timer's own pass adds the
+ * watch's line, once, so nobody has to run --install again. A gate that is not switched on (no file) stays off.
+ * Never throws.
+ */
+function keepCron(env, io) {
+  try {
+    const file = join(env.GATE_CRON_DIR || '/etc/cron.d', 'sandbox-gate');
+    if (!existsSync(file)) return;
+    const text = readFileSync(file, 'utf8');
+    if (!cronLacksWatch(text)) return;
+    // the timer's line is kept exactly as it is on this server (it is the backup); only the watch's line is added
+    writeFileSync(file, withWatch(text, { node: process.execPath, live: io.live, logFile: env.GATE_LOG || '/var/log/sandbox-gate.log' }), { mode: 0o644 });
+    io.log(`the watch was added to the gate's cron file (${file}): his answer now starts a pass at once; the timer stays as the backup`);
+  } catch (e) { io.log(`the watch could not be added to the gate's cron file: ${plain(e?.message)}`); }
 }
 
 async function record(env) {
@@ -797,7 +939,7 @@ async function main() {
   const mode = process.argv[2] ?? '';
   if (mode === '--record') return record(process.env);
   if (mode === '--install') return install(process.env);
-  if (!['--tick', '--check', '--old'].includes(mode)) { console.error('usage: sandbox-gate.mjs --tick | --check | --old | --install | --record'); process.exit(2); }
+  if (!['--tick', '--watch', '--check', '--old'].includes(mode)) { console.error('usage: sandbox-gate.mjs --tick | --watch | --check | --old | --install | --record'); process.exit(2); }
   const io = realIo(process.env);
   if (mode === '--old') {
     const groups = groupOld(await io.github.pulls(), { upTo: io.oldUpTo, letIn: io.letIn });
@@ -818,6 +960,16 @@ async function main() {
     return;
   }
   if (!keyOk) { io.log(`no key, or not the one in deploy/sandbox-gate.mjs (${io.keyFile}): run --install`); process.exit(1); }
+  if (mode === '--watch') {
+    // it leaves when this file changed (a new version went live) or after its time; cron starts the next one
+    const self = fileURLToPath(import.meta.url);
+    const stamp = () => { try { return statSync(self).mtimeMs; } catch { return -1; } };
+    const [was, since] = [stamp(), Date.now()];
+    const n = await gateWatch({ ...io, alive: () => stamp() === was && Date.now() - since < GATE_WATCH_LIFE_MS });
+    io.log(`the watch leaves (${stamp() === was ? 'its time is up' : 'a new version of the gate is live'}; it started ${n} ${n === 1 ? 'pass' : 'passes'}); cron starts the next one within the minute`);
+    return;
+  }
+  keepCron(process.env, io);
   // every pass: main stays protected (created when there is none and the token may; said loudly when it may not)
   await protect(io, { make: true, quiet: true });
   for (const line of await gateTick(io)) io.log(line);
