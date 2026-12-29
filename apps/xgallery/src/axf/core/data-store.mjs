@@ -6,7 +6,7 @@
  *
  * One API (get / put / update / delete / list / append / read / watch / snapshot / manifest) over three backends:
  *   httpBackend({ url, token })   axf-data over the internal network (spec: framework/spec/DATA-STORE.md)
- *   fileBackend({ dir })          the same contract on local files, so code moves onto this API before the cutover
+ *   fileBackend({ dir })          the same contract on local files: migration tooling and tests only, never an app's store
  *   memoryBackend()               tests and fixtures
  * The file and memory backends share one engine (`engineBackend`) so they answer byte-for-byte alike: the fixture
  * framework/spec/fixtures/data-store.json is replayed on both.
@@ -15,6 +15,9 @@
  * document ≤ 1 MiB; a blob is bytes; a journal is append-only with a per-key `seq`. Every write of a record or blob
  * carries a precondition (`ifMatch` etag / rev, or `create`): a mismatch is a `conflict` and `update(key, fn)` re-reads,
  * applies and retries. Every change moves the store-wide `cursor`; `watch` follows it.
+ *
+ * `ownerStore(store, owner)` is one plugin's or one namespace's part of that store, by relative path: the way the shell,
+ * an app or a plugin keeps data, settings and credentials without a file of its own.
  *
  * Pure parts (parseKey, etagOf, manifestOf, sameManifest, backoffMs, errorFrame) have no IO; `fileBackend` is the one
  * place that touches a disk, and `httpBackend` the one that touches a network.
@@ -33,7 +36,7 @@ export const MODES = ['local', 'shadow', 'cutover', 'rollback'];
 /** The namespace registry: what each holds today and which kinds a key in it may be. `plugins` is open (`plugins/<folder>`). */
 export const NAMESPACES = Object.freeze({
   notes: { label: 'Notes', kinds: ['blob', 'journal'], today: '/projects/_shared/_claude/notes' },
-  builds: { label: 'Builds store, journal and history', kinds: ['record', 'journal', 'blob'], today: '_claude/builds' },
+  builds: { label: 'Build reports', kinds: ['record', 'journal', 'blob'], today: '_claude/builds/reports' },
   settings: { label: 'Settings documents', kinds: ['record'], today: '/projects/_shared/_data/settings' },
   planner: { label: 'Planner items', kinds: ['record', 'journal'], today: '/projects/amberx-axf/_data/plan-studio' },
   'ui-review': { label: 'UI reviews', kinds: ['record', 'blob'], pluginFolder: 'ui-review', today: '.axf-console/plugins/ui-review' }, // a core namespace kept in that folder today: axf-not-plugin:ui-review
@@ -42,9 +45,7 @@ export const NAMESPACES = Object.freeze({
   sessions: { label: 'Session archives', kinds: ['record', 'blob', 'journal'], today: '/projects/amberx-axf/_data/sessions' },
   console: { label: 'Console hub data', kinds: ['record', 'journal', 'blob'], today: '/projects/amberx-axf/_data/<folder>' },
   phone: { label: 'Phone Connect devices, pairings, commands', kinds: ['record', 'journal'], pluginFolder: 'phone-connect', today: '.axf-console/plugins/phone-connect' }, // phone-connect@1: a core namespace kept in the plugin's folder: axf-not-plugin:phone-connect
-  'ci-skip': { label: 'CI skip decisions and the hold on main', kinds: ['record'], today: '/projects/amberx-axf/_data/ci-skip' }, // ci-skip@1 skips/<id>.json, main-hold@1 main-hold.json
   accounts: { label: 'Claude account switch log', kinds: ['record'], today: '/projects/amberx-axf/_data/accounts' }, // account-switch@1 switches/<id>.json
-  lander: { label: 'Lander stalls', kinds: ['record'], today: '/projects/amberx-axf/_data/lander' }, // lander-stall@1 stalls/<id>.json: rows only (lander_stalls), no file is the source
   features: { label: 'Features', kinds: ['record'], today: '/projects/amberx-axf/_data/features' }, // features@1 <id>.json: one row per feature (features)
   'settings-store': { label: 'The one settings store', kinds: ['record'], today: '/projects/amberx-axf/_data/settings-store' }, // settings-store@1 <plugin>/<id>.json: one row per setting or switch (settings_store)
   xgallery: { label: 'X Gallery media, albums, posts, comments, likes and share links', kinds: ['record', 'blob'], today: '' }, // no file anywhere: rows from the first write (xg_* tables), media bytes as blobs
@@ -547,6 +548,54 @@ export function createDataStore(o = {}) {
     async snapshot(namespaces, opts = {}) { return retrying(() => backend.snapshot(namespaces, withBy(opts))); },
     async manifest(ns) { return retrying(() => backend.manifest(ns)); },
     async health() { return retrying(() => backend.health()); },
+  };
+  return api;
+}
+
+/**
+ * One owner's part of the one store: a plugin (`plugins/<folder>`) or a registry namespace, addressed by paths relative
+ * to it. Everything goes to the store it is given (axf-data = axHub's Postgres); nothing here touches a disk, so an
+ * app, the shell or a plugin that keeps its data, settings and credentials through this view stores nothing itself.
+ *
+ *   const mine = ownerStore(store, 'plugins/my-plugin');
+ *   await mine.set('items/a1.json', item);            const item = await mine.value('items/a1.json', null);
+ *   await mine.update('counts.json', (c = {}) => ({ ...c, n: (c.n || 0) + 1 }), { create: true });
+ *   await mine.append('log.jsonl', [{ did: 'x' }]);   const { entries } = await mine.read('log.jsonl');
+ *   const { items } = await mine.list({ prefix: 'items/' });   // paths relative to the owner
+ *
+ * `store` is a createDataStore client, or a function that answers one (called per operation, so a store that is not
+ * there answers `unavailable` on the call and never at load). `guard(key, op)` runs before every write and may throw.
+ */
+export function ownerStore(store, owner, o = {}) {
+  const { ns, prefix } = parseNamespace(owner);
+  if (NAMESPACES[ns].internal) fail('invalid_key', `"${owner}" is the store's own namespace`, { ns });
+  if (NAMESPACES[ns].open && !prefix) fail('invalid_key', `${ns} is owned per folder: ${ns}/<folder>`, { ns });
+  const id = prefix ? `${ns}/${prefix.slice(0, -1)}` : ns;
+  const key = (rel) => { const k = `${id}/${String(rel ?? '').replace(/\\/g, '/').replace(/^\/+/, '')}`; parseKey(k); return k; };
+  const the = () => { const s = typeof store === 'function' ? store() : store; if (!s) fail('unavailable', `${id}: the store is not available here`, { ns }); return s; };
+  const guarded = (rel, op) => { const k = key(rel); if (o.guard) o.guard(k, op); return k; };
+  const api = {
+    owner: id, key,
+    async get(rel, opts) { return the().get(key(rel), opts); },
+    /** The data alone (parsed JSON, or bytes for a blob), or `fallback` when the key is missing. */
+    async value(rel, fallback = null) { const r = await the().get(key(rel)); return r ? r.data : fallback; },
+    async put(rel, data, opts) { return the().put(guarded(rel, 'put'), data, opts); },
+    /** Write whatever is there (last save wins): a record re-reads on a conflict, a blob (`contentType`) is forced. */
+    async set(rel, data, opts = {}) {
+      const k = guarded(rel, 'put');
+      if (isBytes(data) || (typeof data === 'string' && opts.contentType)) return the().put(k, data, { ...opts, force: true });
+      return the().update(k, () => data, { ...opts, create: true });
+    },
+    async update(rel, fn, opts) { return the().update(guarded(rel, 'put'), fn, opts); },
+    async delete(rel, opts = { force: true }) { return the().delete(guarded(rel, 'delete'), opts); },
+    async list(opts = {}) {
+      const cut = prefix.length;
+      const l = await the().list(id, opts);
+      return { ...l, prefix: opts.prefix || '', items: l.items.map((i) => ({ ...i, path: i.path.slice(cut) })), next: l.next ? l.next.slice(cut) : '' };
+    },
+    async append(rel, entries, opts) { return the().append(guarded(rel, 'append'), entries, opts); },
+    async read(rel, opts) { return the().read(key(rel), opts); },
+    async manifest() { return the().manifest(id); },
   };
   return api;
 }

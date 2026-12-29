@@ -1,6 +1,8 @@
 /**
  * Albums (/albums). Every album as a card: its cover, title and what it holds; a lock mark on a private one (the owner
- * alone ever sees those). The owner also gets New album, which creates the album and opens it, and Favorites.
+ * alone ever sees those), in the owner's order. The owner also gets New album, which creates the album and opens it,
+ * Favorites, Library (every photo and video, to select several) and Arrange (components/AlbumManager: reorder by drag
+ * or by arrows, rename, pick a cover, switch between public and private).
  *
  * Layout only below: every colour, size, gap and radius is a theme token; controls are the framework's.
  */
@@ -8,6 +10,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Button, Container, Note, TextField } from '../axf/react';
 import { createAlbum, listAlbums, useIsOwner, type Album } from '../api/albums';
 import { AlbumCard, ALBUM_CARD_CSS } from '../components/AlbumCard';
+import { AlbumManager } from '../components/AlbumManager';
 import { isHttpError } from '../lib/http';
 import { navigate } from '../lib/router';
 
@@ -80,11 +83,13 @@ export function Component() {
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [more, setMore] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [arranging, setArranging] = useState(false);
+  const [stale, setStale] = useState(false);
 
   const load = useCallback(async () => {
     setState('loading');
     try {
-      const page = await listAlbums({ limit: 60 });
+      const page = await listAlbums({ limit: 60, sort: 'manual' });
       setAlbums(page.items);
       setNext(page.next);
       setState('ready');
@@ -100,7 +105,7 @@ export function Component() {
     if (!next || more) return;
     setMore(true);
     try {
-      const page = await listAlbums({ limit: 60, after: next });
+      const page = await listAlbums({ limit: 60, sort: 'manual', after: next });
       setAlbums((list) => [...list, ...page.items.filter((a) => !list.some((b) => b.id === a.id))]);
       setNext(page.next);
     } catch {
@@ -126,7 +131,12 @@ export function Component() {
         </div>
         {owner && (
           <div className="xg-albums__bar" role="toolbar" aria-label="Albums">
+            <Button icon="grid" onClick={() => navigate('/library')}>Library</Button>
             <Button icon="star" onClick={() => navigate('/favorites')}>Favorites</Button>
+            <Button icon="list" aria-pressed={arranging} onClick={() => {
+              if (arranging && stale) { setStale(false); void load(); }
+              setArranging(!arranging);
+            }}>{arranging ? 'Done arranging' : 'Arrange'}</Button>
             {!creating && <Button tone="primary" icon="plus" onClick={() => setCreating(true)}>New album</Button>}
           </div>
         )}
@@ -134,21 +144,23 @@ export function Component() {
 
       {owner && creating && <NewAlbumForm onCancel={() => setCreating(false)} />}
 
-      {state === 'loading' && <p className="xg-albums__empty" role="status" aria-live="polite">Loading albums…</p>}
-      {state === 'error' && (
+      {owner && arranging && <AlbumManager onChanged={() => setStale(true)} />}
+
+      {!arranging && state === 'loading' && <p className="xg-albums__empty" role="status" aria-live="polite">Loading albums…</p>}
+      {!arranging && state === 'error' && (
         <Note tone="warning">
           Could not load the albums. <Button size="sm" tone="ghost" icon="refresh" onClick={() => void load()}>Try again</Button>
         </Note>
       )}
-      {state === 'ready' && !albums.length && (
+      {!arranging && state === 'ready' && !albums.length && (
         <p className="xg-albums__empty">{owner ? 'No albums yet. New album starts one.' : 'No albums yet.'}</p>
       )}
-      {albums.length > 0 && (
+      {!arranging && albums.length > 0 && (
         <div className="xg-albums__grid">
           {albums.map((a) => <AlbumCard key={a.id} album={a} favorite={owner && !!a.favorite} />)}
         </div>
       )}
-      {next && state === 'ready' && (
+      {!arranging && next && state === 'ready' && (
         <div className="xg-albums__more">
           <Button tone="ghost" icon="chevron-down" busy={more} onClick={() => void loadMore()}>More albums</Button>
         </div>

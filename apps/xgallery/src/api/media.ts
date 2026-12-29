@@ -6,6 +6,8 @@
  *   POST   /api/media                        → { items: Media[] }           owner; multipart `file` + optional `caption`
  *   PATCH  /api/media/{id}                   → Media                        owner; { caption }
  *   DELETE /api/media/{id}                   → 204                          owner
+ *   POST   /api/media/upload                 → xg-upload@1                  owner; ONE `file`, optional `albumId`, `caption`
+ *   POST   /api/media/bulk                   → xg-bulk@1                    owner; move | copy | remove | delete many at once
  *
  * Reads and JSON writes go through the app's HTTP client. Upload uses XMLHttpRequest, the one browser API that
  * reports how much of a request body has been sent, and sends one file per request so every file has its own
@@ -152,6 +154,101 @@ export function uploadMedia(file: File, { caption, onProgress, signal }: UploadO
   });
 }
 
+export interface UploadResult {
+  item: Media;
+  /** the same bytes were already in the gallery: no second copy was made */
+  duplicate: boolean;
+  albumId: string | null;
+  /** false when it was already in that album */
+  addedToAlbum: boolean;
+}
+
+export interface UploadFileOptions extends UploadOptions {
+  /** the album it goes into; none = the library only */
+  albumId?: string;
+}
+
+/**
+ * Owner: upload one photo or video into an album (POST /api/media/upload, one request per file). The server names the
+ * item from its bytes, so sending the same file again after a failure or a lost answer lands on the same item: a retry
+ * never makes a second copy and never sends the other files again.
+ */
+export function uploadFile(file: File, { albumId, caption, onProgress, signal }: UploadFileOptions = {}): Promise<UploadResult> {
+  return new Promise<UploadResult>((resolve, reject) => {
+    if (signal?.aborted) { reject(aborted()); return; }
+    const form = new FormData();
+    form.append('file', file, file.name);
+    if (albumId) form.append('albumId', albumId);
+    const text = caption?.trim().slice(0, CAPTION_MAX);
+    if (text) form.append('caption', text);
+
+    const xhr = new XMLHttpRequest();
+    const onAbort = () => xhr.abort();
+    const done = () => signal?.removeEventListener('abort', onAbort);
+    xhr.open('POST', apiUrl('/media/upload'));
+    xhr.withCredentials = true;
+    xhr.setRequestHeader('accept', 'application/json');
+    xhr.upload.onprogress = (e) => {
+      const total = e.lengthComputable && e.total > 0 ? e.total : file.size;
+      onProgress?.({ loaded: e.loaded, total, percent: total > 0 ? Math.min(100, (e.loaded / total) * 100) : 0 });
+    };
+    xhr.onload = () => {
+      done();
+      const body = parseJson(xhr.responseText);
+      if (xhr.status < 200 || xhr.status >= 300) { reject(uploadError(xhr.status, xhr.statusText, body)); return; }
+      const b = (body && typeof body === 'object' ? body : {}) as Partial<UploadResult>;
+      if (!b.item?.id) { reject(new HttpError(xhr.status, 'bad_answer', 'The server did not answer with the uploaded item.', body)); return; }
+      resolve({ item: b.item, duplicate: !!b.duplicate, albumId: b.albumId ?? null, addedToAlbum: !!b.addedToAlbum });
+    };
+    xhr.onerror = () => { done(); reject(new HttpError(0, 'network', 'Could not reach the server.', undefined)); };
+    xhr.onabort = () => { done(); reject(aborted()); };
+    signal?.addEventListener('abort', onAbort, { once: true });
+    xhr.send(form);
+  });
+}
+
+/* ---------------- many items at once ---------------- */
+
+export type BulkAction = 'move' | 'copy' | 'remove' | 'delete';
+
+export interface BulkRequest {
+  action: BulkAction;
+  mediaIds: string[];
+  /** move and remove: the album they are in */
+  fromAlbumId?: string;
+  /** move and copy: the album they go to */
+  toAlbumId?: string;
+}
+
+export interface BulkResult {
+  action: BulkAction;
+  done: string[];
+  skipped: { id: string; reason: 'missing' | 'not_in_album' | 'already_in_album' | string }[];
+}
+
+/** The server takes at most this many ids per request; more are sent in turns. */
+export const BULK_MAX = 500;
+
+/**
+ * Owner: move, copy, remove (from an album; it stays in the library) or delete (everywhere, bytes too) many items in
+ * one go. Delete is sent with `confirm: true`: the screen asks the person before it calls this.
+ */
+export async function bulkMedia(req: BulkRequest): Promise<BulkResult> {
+  const out: BulkResult = { action: req.action, done: [], skipped: [] };
+  for (let i = 0; i < req.mediaIds.length; i += BULK_MAX) {
+    const r = await api.post<Partial<BulkResult>>('/media/bulk', {
+      action: req.action,
+      mediaIds: req.mediaIds.slice(i, i + BULK_MAX),
+      fromAlbumId: req.fromAlbumId || undefined,
+      toAlbumId: req.toAlbumId || undefined,
+      confirm: req.action === 'delete' ? true : undefined,
+    });
+    out.done.push(...(Array.isArray(r?.done) ? r.done : []));
+    out.skipped.push(...(Array.isArray(r?.skipped) ? r.skipped : []));
+  }
+  return out;
+}
+
 /** A sentence for a person, from any failure of this client. */
 export function mediaErrorMessage(e: unknown): string {
   if (isAbort(e)) return 'Cancelled.';
@@ -165,6 +262,8 @@ export function mediaErrorMessage(e: unknown): string {
       case 'empty_file': return 'The file is empty.';
       case 'not_found': return 'That photo or video is not in the gallery.';
       case 'network': return 'Could not reach the server. Check the connection and try again.';
+      case 'same_album': return 'They are already in that album. Pick a different one.';
+      case 'one_file': return 'Send one file at a time.';
       default:
         if (e.status === 401 || e.status === 403) return 'Sign in as the owner to do this.';
         if (e.status === 413) return 'Too large for the gallery.';

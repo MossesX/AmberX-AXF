@@ -5,6 +5,7 @@
  *   <MediaGrid kind="video" />            videos only (All / Photos / Videos sits in the screen that owns the tabs)
  *   <MediaGrid load={(cursor) => …} />    another source with the same page shape (an album, a shared album)
  *   <MediaGrid reloadKey={n} />           start over when `n` changes (after an upload or a delete)
+ *   <MediaGrid selection={sel} />         select several (components/Selection: long press, tick box, Shift + click)
  *
  * Tiles are links to `/m/<id>`. A video carries a play badge with its length; the owner also sees a lock on items
  * that sit only in private albums. Layout only, every value a theme token: the tile size follows the grid's own
@@ -13,6 +14,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Button, Icon, Note } from '../axf/react';
 import { formatDuration, isAbort, listMedia, mediaErrorMessage, type Media, type MediaFilter, type MediaPage } from '../api/media';
+import { SELECTION_CSS, SelectTick, type Selection } from './Selection';
 
 export interface MediaGridProps {
   /** Which kind to list from the library (ignored when `load` is given). Default `all`. */
@@ -27,6 +29,8 @@ export interface MediaGridProps {
   reloadKey?: unknown;
   /** Called after every page with everything loaded so far. */
   onItems?: (items: Media[]) => void;
+  /** Select several: the screen owns the selection (useSelection over the ids `onItems` hands it). */
+  selection?: Selection;
   className?: string;
 }
 
@@ -72,7 +76,7 @@ const sentinel: CSSProperties = { blockSize: 'var(--fx-border-w)', inlineSize: '
 
 const defaultHref = (item: Media) => `/m/${encodeURIComponent(item.id)}`;
 
-function Tile({ item, href }: { item: Media; href: string }) {
+function Tile({ item, href, selection, index }: { item: Media; href: string; selection?: Selection; index: number }) {
   const [broken, setBroken] = useState(false);
   const video = item.kind === 'video';
   // A photo without a thumbnail shows the photo itself; a video without a poster shows a play mark.
@@ -80,7 +84,8 @@ function Tile({ item, href }: { item: Media; href: string }) {
   const what = video ? 'Video' : 'Photo';
   const label = item.caption ? `${what}: ${item.caption}` : what;
   return (
-    <li>
+    <li {...(selection ? selection.pressProps(index) : {})}>
+      {selection && <SelectTick sel={selection} index={index} id={item.id} label={label} />}
       <a href={href} style={tile} data-kind={item.kind} title={item.caption || undefined} aria-label={label}>
         {src && !broken
           ? <img src={src} alt="" loading="lazy" decoding="async" draggable={false} style={image} onError={() => setBroken(true)} />
@@ -99,7 +104,7 @@ function Tile({ item, href }: { item: Media; href: string }) {
   );
 }
 
-export function MediaGrid({ kind = 'all', load, hrefFor = defaultHref, emptyLabel = 'Nothing here yet.', reloadKey, onItems, className }: MediaGridProps) {
+export function MediaGrid({ kind = 'all', load, hrefFor = defaultHref, emptyLabel = 'Nothing here yet.', reloadKey, onItems, selection, className }: MediaGridProps) {
   const [items, setItems] = useState<Media[]>([]);
   const [next, setNext] = useState('');
   const [phase, setPhase] = useState<'first' | 'idle' | 'more' | 'done'>('first');
@@ -159,9 +164,10 @@ export function MediaGrid({ kind = 'all', load, hrefFor = defaultHref, emptyLabe
 
   return (
     <div className={className} style={wrap} data-kind={kind} aria-busy={phase === 'first' || phase === 'more'}>
+      {selection && <style>{SELECTION_CSS}</style>}
       {items.length > 0 && (
-        <ul style={grid}>
-          {items.map((it) => <Tile key={it.id} item={it} href={hrefFor(it)} />)}
+        <ul style={grid} aria-multiselectable={selection?.active || undefined}>
+          {items.map((it, i) => <Tile key={it.id} item={it} href={hrefFor(it)} selection={selection} index={i} />)}
         </ul>
       )}
       {empty && <div className="fx-empty">{emptyLabel}</div>}

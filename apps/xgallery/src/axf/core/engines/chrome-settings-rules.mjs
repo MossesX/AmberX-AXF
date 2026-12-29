@@ -409,15 +409,27 @@ export function customCopy(defaultAsset, app) {
   };
 }
 
-/** Every (type, default id, custom id) an app must have. */
-export function chromeSettingsPlan(appId) {
-  return CHROME_TYPES.map((type) => ({ type, defaultId: chromeSettingsDefaultId(type), customId: chromeSettingsCustomId(type, appId) }));
+/** The chrome types that are menus: an app has them only when it needs them (no forced menus, Brett, Dec 24 2026). */
+export const CHROME_MENU_TYPES = ['nav-menu', 'app-menu'];
+
+/**
+ * The chrome types an app needs a settings interface for: every type, minus the menus it does not have. `defaults` =
+ * the app manifest's defaults; a menu type they do not name is left out. Without defaults: every type.
+ */
+export function chromeTypesForApp(defaults) {
+  if (typeof defaults !== 'object' || defaults === null || Array.isArray(defaults)) return [...CHROME_TYPES];
+  return CHROME_TYPES.filter((t) => !CHROME_MENU_TYPES.includes(t) || (typeof defaults[t] === 'string' && defaults[t] !== ''));
 }
 
-/** What an app is missing: the ids of defaults and custom copies not in `ids`. */
-export function chromeSettingsMissing(appId, ids) {
+/** Every (type, default id, custom id) an app must have; `types` narrows it to the chrome the app has (chromeTypesForApp). */
+export function chromeSettingsPlan(appId, types = CHROME_TYPES) {
+  return CHROME_TYPES.filter((t) => types.includes(t)).map((type) => ({ type, defaultId: chromeSettingsDefaultId(type), customId: chromeSettingsCustomId(type, appId) }));
+}
+
+/** What an app is missing: the ids of defaults and custom copies not in `ids` (for `types`, default every type). */
+export function chromeSettingsMissing(appId, ids, types = CHROME_TYPES) {
   const have = new Set(Array.isArray(ids) ? ids : []);
   const missing = [];
-  for (const p of chromeSettingsPlan(appId)) { if (!have.has(p.defaultId)) missing.push(p.defaultId); if (!have.has(p.customId)) missing.push(p.customId); }
+  for (const p of chromeSettingsPlan(appId, types)) { if (!have.has(p.defaultId)) missing.push(p.defaultId); if (!have.has(p.customId)) missing.push(p.customId); }
   return missing;
 }
