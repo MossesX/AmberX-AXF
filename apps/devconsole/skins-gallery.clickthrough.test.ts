@@ -4,7 +4,7 @@
  * serves, every preset of the skins library (framework/libs/skins/library.json) worn in turn, light and dark, at a
  * phone's and a computer's width.
  *
- *   npx tsx apps/devconsole/skins-gallery.clickthrough.test.ts [--shots <dir>] [--skins a,b,c] [--sizes desktop,phone]
+ *   npx tsx apps/devconsole/skins-gallery.clickthrough.test.ts [--shots <dir>] [--skins a,b,c] [--sizes desktop,phone] [--parts pictures,words,place]
  *
  * For every skin and side it takes, on a computer: the desktop with its icons, two windows (Build Studio on top with
  * real rows, Sandbox behind) and a row's right-click menu open; and the Settings page with a dialog open over it. On a
@@ -16,6 +16,15 @@
  *   - the focus ring is there and seen: a key press puts it on a control with an outline of the focus colour
  *   - nothing moves by itself: no animation that runs for ever, in any skin (the funny ones included), and with the
  *     device asking for less motion none at all once the page has settled
+ *   - words fit their background (Brett, Dec 28 2026: "sometimes the letters on the desktop apps don't fit in the
+ *     background; they overflow. And it doesn't show all the labels."): at a phone's width, at every icon size, every
+ *     name under an icon shows whole, inside its own background, inside the screen and clear of the next name; every
+ *     button of Desktop settings holds its words; and a dock with more apps than fit says so (its cut edge fades) and
+ *     shows each of them whole once it is scrolled to. `--parts words` runs this part alone (no pictures).
+ *   - the Settings page reads on any wallpaper (Brett, Dec 28 2026, seen in the video: its dark words sat straight on
+ *     the green gradient): light and dark, on the look's own wallpaper, a colour, a gradient and a picture, the page
+ *     is a sheet of the look's surface that is not see-through, and every word on it reads at AA on that sheet (never
+ *     on the wallpaper under it). `--parts place` runs this part alone.
  *
  * The pictures (JPEG) and `gallery.json` (what each showed) go to --shots; `framework/cli/skins-contact-sheet.mjs` lays them out on one
  * sheet for the report and UI Review.
@@ -38,6 +47,8 @@ const list = (v: string | null) => (v ?? '').split(',').map((x) => x.trim()).fil
 const SKINS: string[] = list(arg('skins')).length ? list(arg('skins')) : [...skinsLibrary.skins.presets];
 const SIZES_ON: string[] = list(arg('sizes')).length ? list(arg('sizes')) : ['desktop', 'phone'];
 const SIDES = ['light', 'dark'] as const;
+const PARTS: string[] = list(arg('parts')).length ? list(arg('parts')) : ['pictures', 'words', 'place'];
+const ICON_SIZES = ['small', 'medium', 'large', 'xlarge'] as const;
 
 let STAGE: WallsStage;
 let S: Record<string, string> = {};
@@ -137,6 +148,8 @@ const focusRing = async (page: any) => {
 };
 
 const gallery: Array<{ skin: string; side: string; size: string; shots: string[]; seen: unknown }> = [];
+const words: unknown[] = [];
+const places: unknown[] = [];
 
 async function seed() {
   // real rows for Build Studio: plans with steps, as Brett makes them
@@ -232,6 +245,214 @@ async function lessMotion(b: any, skin: string) {
   return s;
 }
 
+/* ------------------------------------------------------------------ words fit their background */
+
+/**
+ * Measures words on the page against the background they sit on. For every element `words` matches (inside `inside`),
+ * the background is the nearest `holder` at or above it; every line of its text has to lie inside that background,
+ * inside everything above it that clips, and inside the screen. A name that is cut (an ellipsis, a line too many) still
+ * has its hidden letters laid out past the edge, so one rule finds both a cut name and one that runs out.
+ * With `apart`, two holders may not lie over each other either (a long name over the next icon's).
+ */
+const wordsFit = (page: any, ask: { inside: string; words: string; holder: string; apart?: boolean }) => page.evaluate((q: { inside: string; words: string; holder: string; apart?: boolean }) => {
+  const SLACK = 1;
+  const out: Array<{ words: string; why: string }> = [];
+  const boxes: Array<{ words: string; r: DOMRect }> = [];
+  let count = 0;
+  const within = (a: DOMRect, b: { left: number; top: number; right: number; bottom: number }) => a.left >= b.left - SLACK && a.right <= b.right + SLACK && a.top >= b.top - SLACK && a.bottom <= b.bottom + SLACK;
+  for (const root of document.querySelectorAll(q.inside)) {
+    for (const e of root.querySelectorAll<HTMLElement>(q.words)) {
+      const said = (e.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const own = e.getBoundingClientRect();
+      // (not drawn, or kept only for a screen reader: nothing to fit)
+      if (!said || own.width <= 2 || own.height <= 2 || getComputedStyle(e).visibility === 'hidden') continue;
+      const holder = e.closest<HTMLElement>(q.holder) ?? e;
+      const bg = holder.getBoundingClientRect();
+      count += 1;
+      boxes.push({ words: said, r: bg });
+      const lines: DOMRect[] = [];
+      const walk = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (!(n.textContent ?? '').trim()) continue;
+        const range = document.createRange(); range.selectNodeContents(n);
+        lines.push(...[...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0));
+      }
+      // a line is as tall as its line height says, about its middle (a face's own box of ascent and descent can be
+      // taller than the line it is set on without a letter leaving the line)
+      const lh = parseFloat(getComputedStyle(e).lineHeight) || 0;
+      const line = (r: DOMRect) => { const mid = (r.top + r.bottom) / 2, half = Math.min(r.height, lh || r.height) / 2; return new DOMRect(r.left, mid - half, r.width, half * 2); };
+      const why: string[] = [];
+      if (e.scrollWidth > e.clientWidth + SLACK && e.clientWidth > 0) why.push(`cut sideways (${e.scrollWidth} in ${e.clientWidth})`);
+      if (e.scrollHeight > e.clientHeight + SLACK && e.clientHeight > 0) why.push(`cut below (${e.scrollHeight} in ${e.clientHeight})`);
+      if (lines.some((r) => !within(line(r), bg))) why.push('runs out of its background');
+      // (a part that scrolls shows the rest when it is scrolled to: only a part that hides what runs out cuts for good)
+      let scrollsX = false, scrollsY = false;
+      for (let up: HTMLElement | null = holder.parentElement; up && up !== document.body; up = up.parentElement) {
+        const s = getComputedStyle(up);
+        const cutsX = !scrollsX && /hidden|clip/.test(s.overflowX), cutsY = !scrollsY && /hidden|clip/.test(s.overflowY);
+        const c = up.getBoundingClientRect();
+        if ((cutsX && (bg.left < c.left - SLACK || bg.right > c.right + SLACK)) || (cutsY && (bg.top < c.top - SLACK || bg.bottom > c.bottom + SLACK))) { why.push(`cut by .${String(up.className).split(' ')[0]}`); break; }
+        scrollsX ||= /auto|scroll/.test(s.overflowX); scrollsY ||= /auto|scroll/.test(s.overflowY);
+      }
+      if (bg.left < -SLACK || bg.right > innerWidth + SLACK) why.push('runs off the screen');
+      if (why.length) out.push({ words: said, why: why.join(', ') });
+    }
+  }
+  if (q.apart) {
+    for (let i = 0; i < boxes.length; i += 1) for (let j = i + 1; j < boxes.length; j += 1) {
+      const a = boxes[i]!.r, b = boxes[j]!.r;
+      if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > SLACK && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > SLACK) out.push({ words: boxes[i]!.words, why: `lies over "${boxes[j]!.words}"` });
+    }
+  }
+  return { count, out };
+}, ask);
+
+/** The dock's apps: whether they all fit, what says so when they do not, and whether each shows whole once scrolled to. */
+const dockFit = (page: any) => page.evaluate(async () => {
+  const apps = document.querySelector<HTMLElement>('.amberx-dock__apps');
+  const dock = document.querySelector<HTMLElement>('.amberx-dock');
+  if (!apps || !dock) return null;
+  const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const sign = () => {
+    const s = getComputedStyle(apps);
+    const counts = [...dock.querySelectorAll<HTMLElement>('[data-amberx-more-at]')].filter((c) => getComputedStyle(c).display !== 'none' && c.getBoundingClientRect().width > 0).map((c) => `${c.getAttribute('data-amberx-more-at')} ${c.textContent}`);
+    return { more: apps.parentElement?.getAttribute('data-amberx-more') ?? null, fades: ((s as any).maskImage ?? (s as any).webkitMaskImage ?? 'none') !== 'none', counts };
+  };
+  const d = dock.getBoundingClientRect();
+  const more = apps.scrollWidth > apps.clientWidth + 1;
+  const items = [...apps.querySelectorAll<HTMLElement>('.amberx-dock__item')];
+  const fixed = [...dock.querySelectorAll<HTMLElement>('.amberx-dock__group:not(.amberx-dock__apps) .amberx-dock__item')];
+  const onScreen = d.left >= -1 && d.right <= innerWidth + 1 && fixed.every((b) => { const r = b.getBoundingClientRect(); return r.left >= d.left - 1 && r.right <= d.right + 1; });
+  await frame();
+  const atStart = sign();
+  // each app comes whole into the part that shows when it is scrolled to
+  const hidden: string[] = [];
+  for (const it of items) {
+    it.scrollIntoView({ block: 'nearest', inline: 'start', behavior: 'instant' as ScrollBehavior }); await frame(); await frame();
+    const r = it.getBoundingClientRect(), a = apps.getBoundingClientRect();
+    if (r.left < a.left - 1 || r.right > a.right + 1) hidden.push(it.getAttribute('data-amberx-dock-app') ?? '?');
+  }
+  apps.scrollLeft = apps.scrollWidth; await frame(); await frame();
+  const atEnd = sign();
+  apps.scrollLeft = 0; await frame();
+  return { apps: items.length, more, onScreen, atStart, atEnd, hidden };
+});
+
+/** At a phone's width, in one skin: every name under an icon at every icon size, Desktop settings' buttons, and the dock. */
+async function wordsShots(b: any, skin: string) {
+  const ctx = await b.newContext({ ...SIZES.phone, colorScheme: 'light' });
+  await ctx.addInitScript(NAMED);
+  const p = await ctx.newPage(); quiet(p);
+  await tidy('brett');
+  const names: Record<string, { count: number; out: unknown[] }> = {};
+  for (const size of ICON_SIZES) {
+    await run('brett', 'amberx.desktop.icons', { size });
+    await p.goto(`${S.brett}/`, { waitUntil: 'networkidle' }); await settle(p, 500);
+    await p.evaluate(() => document.fonts.ready);
+    names[size] = await wordsFit(p, { inside: '.amberx-icons', words: '.amberx-tile__label', holder: '.amberx-tile__label', apart: true });
+    if (names[size]!.out.length) await shot(p, `words-${skin}-icons-${size}`);
+  }
+  await run('brett', 'amberx.desktop.icons', { size: 'medium' });
+  // the dock with more apps than a phone has room for: every app there is, open
+  const tiles: Array<{ id: string }> = (await shell('brett')).desktop.tiles;
+  for (const t of tiles) await run('brett', 'amberx.open', { app: t.id });
+  await run('brett', 'amberx.desktop', {});
+  await p.goto(`${S.brett}/`, { waitUntil: 'networkidle' }); await settle(p, 600);
+  const dock = await dockFit(p);
+  if (dock && (!dock.onScreen || dock.hidden.length || (dock.more && !(dock.atStart.fades && dock.atStart.more)))) await shot(p, `words-${skin}-dock`);
+  // Desktop settings: every button holds its words
+  await tidy('brett');
+  await run('brett', 'amberx.desktop.settings', {});
+  await p.goto(`${S.brett}/`, { waitUntil: 'networkidle' }); await settle(p, 700);
+  const dialog = await wordsFit(p, { inside: '.fx-dialog', words: 'button, .fx-btn, .fx-chip, .fx-seg__opt', holder: 'button, .fx-btn, .fx-chip, .fx-seg__opt' });
+  if (dialog.out.length) await shot(p, `words-${skin}-settings`);
+  await tidy('brett');
+  const errs = p.errors.splice(0);
+  await ctx.close();
+  return { names, dock, dialog, errs };
+}
+
+/** The wallpapers the Settings page is checked on: the look's own, a colour, a gradient (sea: the green one of the video), a picture. */
+const WALLS = [
+  { kind: 'look', args: { kind: 'look' } },
+  { kind: 'color', args: { kind: 'color', color: 'success' } },
+  { kind: 'gradient', args: { kind: 'gradient', gradient: 'sea' } },
+  { kind: 'picture', args: { kind: 'look' } },
+] as const;
+/**
+ * A picture wallpaper as the page shows one (an image behind the desktop, `desk/wallpaper.mjs` stampWall): a busy one
+ * of black and white stripes, so dark or light words straight on it fail either way. The picture is put in the page
+ * itself (a picture of one's own needs a file on axHub, which the stage has none of); the stylesheet paints it the same.
+ */
+const PICTURE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#fff"/><path d="M0 0h32v64H0z" fill="#000"/></svg>')}`;
+const placeReads = (page: any) => page.evaluate(() => {
+  const px = (c: string) => {
+    const m = c.match(/[\d.]+/g); if (!m) return null;
+    const v = m.slice(0, 4).map(Number);
+    return /^color\(srgb/.test(c) ? [v[0]! * 255, v[1]! * 255, v[2]! * 255, v[3] ?? 1] : [v[0]!, v[1]!, v[2]!, v[3] ?? 1];
+  };
+  const lum = (c: number[]) => { const [r, g, b] = c.slice(0, 3).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+  const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x! + 0.05) / (y! + 0.05); };
+  const place = document.querySelector('[data-axf-settings-place]');
+  if (!place) return null;
+  const own = px(getComputedStyle(place).backgroundColor);
+  // every element that holds words of its own, and the sheet under it: the nearest fill that is not see-through, inside the page
+  const out: unknown[] = [];
+  let count = 0;
+  for (const e of [place, ...place.querySelectorAll('*')]) {
+    const text = [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '').join('').trim();
+    if (!text && !(e instanceof HTMLInputElement && e.placeholder)) continue;
+    const r = e.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(e).visibility === 'hidden') continue;
+    count++;
+    let under: number[] | null = null; let inside = false; let painted = false;
+    for (let n: Element | null = e; n; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      // a control the skin paints with a picture of its own (a gradient button): its words are its control asset's, read
+      // on that picture and not on the wallpaper; the page under it is what this check is about
+      if (n !== place && cs.backgroundImage !== 'none') { painted = place.contains(n); break; }
+      const c = px(cs.backgroundColor); if (c && c[3]! > 0.9) { under = c; inside = place.contains(n); break; }
+      if (n === place) break;
+    }
+    if (painted) continue;
+    const fg = px(getComputedStyle(e).color);
+    const ar = under && fg ? Number(ratio(fg, under).toFixed(2)) : null;
+    if (!inside || ar === null || ar < 4.5) out.push({ text: (text || (e as HTMLInputElement).placeholder).slice(0, 40), inside, ratio: ar });
+  }
+  return { alpha: own?.[3] ?? 0, count, out };
+});
+
+/** In one skin and side, at a computer's and a phone's width: the Settings page on every kind of wallpaper. */
+async function placeShots(b: any, skin: string, side: string) {
+  const seen: Array<{ size: string; wall: string; reads: any; shot: string }> = [];
+  for (const size of SIZES_ON) {
+    const ctx = await b.newContext({ ...SIZES[size], colorScheme: side });
+    await ctx.addInitScript(NAMED);
+    const p = await ctx.newPage(); quiet(p);
+    for (const w of WALLS) {
+      await tidy('brett');
+      await run('brett', 'amberx.wallpaper', { ...w.args });
+      await run('brett', 'amberx.settings.all', {});
+      await p.goto(`${S.brett}/`, { waitUntil: 'networkidle' }); await settle(p, 700);
+      if (w.kind === 'picture') {
+        await p.evaluate((src: string) => {
+          const desk = document.querySelector('.amberx-desk'); if (!desk) return;
+          desk.setAttribute('data-amberx-wall', 'picture');
+          const img = document.createElement('img'); img.className = 'amberx-wallpic'; img.alt = ''; img.src = src; desk.prepend(img);
+        }, PICTURE);
+        await settle(p, 200);
+      }
+      const reads = await placeReads(p);
+      seen.push({ size, wall: w.kind, reads, shot: await shot(p, `place-${skin}-${side}-${size}-${w.kind}`) });
+    }
+    await run('brett', 'amberx.wallpaper', { kind: 'look' });
+    await tidy('brett');
+    const errs = p.errors.splice(0);
+    seen.push({ size, wall: 'errors', reads: errs, shot: '' });
+    await ctx.close();
+  }
+  return seen;
+}
+
 async function main() {
   for (const pkg of [process.env.PLAYWRIGHT_PKG, join(HERE, 'apps/devconsole/node_modules/playwright'), '/root/expense-tracker/node_modules/playwright'].filter(Boolean) as string[]) {
     try { chromium = createRequire(join(pkg, 'package.json'))('playwright').chromium; break; } catch { /* the next place */ }
@@ -248,7 +469,7 @@ async function main() {
       console.log(`\n## ${skin}`);
       for (const side of SIDES) {
         check(`${skin}, ${side}: picked`, await wear(skin, side));
-        for (const size of SIZES_ON) {
+        for (const size of PARTS.includes('pictures') ? SIZES_ON : []) {
           const r = size === 'desktop' ? await desktopShots(b, skin, side) : await phoneShots(b, skin, side);
           const v = r.seen as any;
           gallery.push({ skin, side, size, shots: r.shots, seen: v });
@@ -263,11 +484,40 @@ async function main() {
           if (size === 'desktop') check(`${at}: a key press shows the focus ring (an outline in the focus colour)`, v.ring.on && (v.ring.width > 0 && v.ring.style !== 'none'), v.ring);
         }
       }
-      const calm = await lessMotion(b, skin);
-      check(`${skin}: with less motion asked for, nothing is moving once the page has settled`, calm.running === 0, calm.running);
+      if (PARTS.includes('pictures')) {
+        const calm = await lessMotion(b, skin);
+        check(`${skin}: with less motion asked for, nothing is moving once the page has settled`, calm.running === 0, calm.running);
+      }
+      if (PARTS.includes('words')) {
+        const w = await wordsShots(b, skin);
+        words.push({ skin, ...w });
+        for (const size of ICON_SIZES) {
+          const n = w.names[size]!;
+          check(`${skin}, phone, ${size} icons: every name shows whole inside its background (${n.count} names)`, n.count > 0 && n.out.length === 0, n.out);
+        }
+        check(`${skin}, phone: every button of Desktop settings holds its words (${w.dialog.count} buttons)`, w.dialog.count > 0 && w.dialog.out.length === 0, w.dialog.out);
+        const d = w.dock;
+        check(`${skin}, phone: the dock is inside the screen, with the desktop's own buttons whole`, d?.onScreen, d);
+        check(`${skin}, phone: a dock with more apps than fit says so (its cut edge fades and a count says how many more), scrolled to the start and to the end`, d && d.more && d.atStart.fades && d.atStart.more === 'end' && /^end \+\d+$/.test(d.atStart.counts.join()) && d.atEnd.fades && d.atEnd.more === 'start' && /^start \+\d+$/.test(d.atEnd.counts.join()), d);
+        check(`${skin}, phone: every app in the dock shows whole once it is scrolled to`, d && d.hidden.length === 0, d?.hidden);
+        check(`${skin}, phone, words: no page error`, w.errs.length === 0, w.errs);
+      }
+      if (PARTS.includes('place')) {
+        for (const side of SIDES) {
+          check(`${skin}, ${side}: picked (Settings page)`, await wear(skin, side));
+          const seen = await placeShots(b, skin, side);
+          places.push({ skin, side, seen });
+          for (const v of seen) {
+            const at = `${skin}, ${side}, ${v.size}`;
+            if (v.wall === 'errors') { check(`${at}, Settings page: no page error`, v.reads.length === 0, v.reads); continue; }
+            check(`${at}, ${v.wall} wallpaper: the Settings page is a sheet of its own (not see-through)`, v.reads && v.reads.alpha > 0.9, v.reads?.alpha);
+            check(`${at}, ${v.wall} wallpaper: every word on the Settings page reads at AA on that sheet (${v.reads?.count} pieces)`, v.reads && v.reads.count > 0 && v.reads.out.length === 0, v.reads?.out);
+          }
+        }
+      }
     }
     mkdirSync(SHOTS, { recursive: true });
-    writeFileSync(join(SHOTS, 'gallery.json'), `${JSON.stringify({ at: new Date().toISOString(), skins: SKINS, groups: skinsLibrary.skins.groups, proposed: skinsLibrary.skins.proposed, gallery }, null, 2)}\n`);
+    writeFileSync(join(SHOTS, 'gallery.json'), `${JSON.stringify({ at: new Date().toISOString(), skins: SKINS, groups: skinsLibrary.skins.groups, proposed: skinsLibrary.skins.proposed, gallery, words, places }, null, 2)}\n`);
     failed = results.filter((c) => !c.ok).length;
     console.log(`\n${failed ? `FAILED ${failed} of ${results.length}` : `all ${results.length} checks passed`}; the pictures are in ${SHOTS}`);
   } finally {

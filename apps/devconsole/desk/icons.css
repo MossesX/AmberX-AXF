@@ -31,23 +31,31 @@
   border-radius: var(--fx-radius-lg);
   text-align: center;
 }
+/* an icon is never wider than its own place in the grid (a skin with big controls, five to a row): it gets smaller,
+   still square, rather than lie over the next one */
+.amberx-tile > .amberx-art { max-width: calc(100% + var(--fx-dens-gap-sm) * 2); height: auto; aspect-ratio: 1; }
 /* the lift is for a pointer that hovers: on a touch screen a hover sticks after the tap */
 @media (hover: hover) { .amberx-tile[data-fx-row]:hover .amberx-art { transform: translateY(calc(var(--fx-border-w) * -2)); box-shadow: var(--fx-shadow-lg); } }
 .amberx-tile[data-fx-row]:active .amberx-art { transform: scale(0.94); }
 /* a dock icon's focus ring follows its tile's corners */
 .amberx-dock__item[data-fx-row]:focus-visible { border-radius: calc(var(--amberx-tile) * var(--fx-desk-tile-round)); }
 .amberx-tile__label {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  max-width: 100%;
+  /* the whole name shows, inside its own background, in every skin and at every icon size: it wraps onto as many
+     lines as it needs (a word wider than its place breaks rather than run out), it is never cut, and its background
+     (a skin's plate or bubble, padding included) is never wider than the tile's own place in the grid */
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: calc(100% + var(--fx-dens-gap-sm) * 2);
+  margin-inline: calc(var(--fx-dens-gap-sm) * -1);
+  overflow-wrap: anywhere;
   font-size: var(--fx-type-scale-md);
   font-weight: var(--fx-type-weights-medium);
   line-height: var(--fx-type-line-tight);
   color: var(--fx-text);
   text-shadow: 0 0 var(--fx-blur) var(--fx-bg);
 }
+/* small icons sit five to a row on a phone: their names are a size smaller, so a name keeps to its own icon */
+.amberx-icons[data-amberx-icons='small'] .amberx-tile__label { font-size: var(--fx-type-scale-sm); }
 
 /* an app's coloured tile: its tone (picked from the app's id) over the look's own colours, the glyph in the text-on-accent colour */
 .amberx-art {
@@ -124,12 +132,13 @@
 /* a bare tile is the glyph alone, bigger, in the app's tone */
 :root[data-fx-desk-icons-tile='bare'] .amberx-art:not([data-tone='system'], [data-tone='offer']) { color: var(--amberx-tone); background: transparent; box-shadow: none; }
 :root[data-fx-desk-icons-tile='bare'] .amberx-art:not([data-tone='system'], [data-tone='offer']) > .fx-icon { width: 76%; height: 76%; }
-/* how the names are drawn: a shadow (the framework's), a glass plate, plain, or small capitals */
-:root[data-fx-desk-icons-label='plate'] .amberx-tile__label { padding: 0 var(--fx-dens-gap-sm); border-radius: var(--fx-radius-sm); background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent); text-shadow: none; }
+/* how the names are drawn: a shadow (the framework's), a glass plate, plain, or small capitals. A plate and a bubble
+   have room above and below the letters too, so a tall face's letters and tails stay inside */
+:root[data-fx-desk-icons-label='plate'] .amberx-tile__label { padding: var(--fx-dens-gap-2xs) var(--fx-dens-gap-sm); border-radius: var(--fx-radius-sm); background: color-mix(in srgb, var(--fx-surface) calc(var(--fx-opacity-glass) * 100%), transparent); text-shadow: none; }
 :root[data-fx-desk-icons-label='plain'] .amberx-tile__label { text-shadow: none; }
 :root[data-fx-desk-icons-label='caps'] .amberx-tile__label { font-variant-caps: all-small-caps; font-weight: var(--fx-type-weights-strong); text-shadow: none; }
 /* a speech bubble under the tile: the name on the surface in an inked outline */
-:root[data-fx-desk-icons-label='bubble'] .amberx-tile__label { padding: 0 var(--fx-dens-gap-md); border-radius: var(--fx-radius-md); background: var(--fx-surface); box-shadow: inset 0 0 0 calc(var(--fx-border-w) * 1.5) var(--fx-text); text-shadow: none; }
+:root[data-fx-desk-icons-label='bubble'] .amberx-tile__label { padding: var(--fx-dens-gap-2xs) var(--fx-dens-gap-md); border-radius: var(--fx-radius-md); background: var(--fx-surface); box-shadow: inset 0 0 0 calc(var(--fx-border-w) * 1.5) var(--fx-text); text-shadow: none; }
 .amberx-tile.is-offer .amberx-tile__label { color: var(--fx-muted); }
 
 .amberx-empty { display: flex; justify-content: center; padding-top: calc(var(--fx-size-button-height) * 3); }

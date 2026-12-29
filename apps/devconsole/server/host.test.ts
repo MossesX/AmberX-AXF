@@ -42,6 +42,7 @@ import { ENGINE_IDS } from '../../../framework/core/amberx-engines';
 import { validateAsset } from '../../../framework/core/validate';
 import { HUB_DEFAULT_THEME, LOOK_ASSET_TYPES, LOOK_DOC, LOOK_FRAME, STARTER_SKIN, lookCss, previewLook, shellLook } from '../../../framework/core/amberx-look';
 import { SKIN_COMMANDS, SKIN_PREVIEW_FRAME, createSkinPreview } from '../../../framework/core/amberx-skins';
+import { SKIN_LIBRARY_COMMANDS, createSkinLibrary } from '../../../framework/core/amberx-skin-library';
 import { APP_SETTINGS_DOC, APP_SETTINGS_FRAME, APP_SETTING_KEYS, PRESET_SKINS, appSettingsOwner, createAppSettings } from '../../../framework/core/amberx-settings';
 import { createSettingsPages, type SettingsOwner } from '../../../framework/core/settings-page';
 import { DOCK_DOC, WORKSPACE_FRAME } from '../../../framework/core/amberx-desktop';
@@ -653,6 +654,25 @@ async function main() {
   check('closing the preview puts the look in force back: now the skin that was picked, on the side it was picked on (what was on screen stays)', skinShut.ok === true && kv.skins.open === false && kv.look.skin.id === 'neon' && kv.look.source === 'axhub' && kv.look.mode === 'dark' && (await skinCss()).includes(`--fx-bg: ${neonDark};`) && !(await skinCss()).includes('@media') && (await skinCss()) === lookCss(shellLook(files.assets, skinRows.get(`${SHELL_STORE_OWNER}/${LOOK_DOC}`))));
   const skinBack = await skinPost('/api/shell/voice', { text: 'back to the default skin' });
   check('by voice: "back to the default skin" takes the pick away', skinBack.ok === true && (await skinView()).look.skin.id === STARTER_SKIN);
+  // a skin tried on in the Skin Manager is shown before the skin in use: every way of picking a skin ends the try-on,
+  // so the page wears what was picked at once (Brett: "when you click use, it doesn't use it")
+  const tryShell = createAmberxShell({ db: skinDb as never });
+  const tryLib = createSkinLibrary({ shell: tryShell, assets: files.assets, owner: true });
+  const tryPreview = createSkinPreview({ shell: tryShell, assets: files.assets, library: tryLib });
+  const tryHost = createHost({ shell: tryShell, skins: tryPreview, skinLibrary: tryLib, env: (n) => envNow[n], now: () => NOW, page: files.page, assets: files.assets });
+  const tryLook = async () => JSON.parse((await tryHost.handle({ method: 'GET', url: '/api/shell', headers: session(), body: '' } as HostRequest)).body).look;
+  const tryCss = async () => (await tryHost.handle({ method: 'GET', url: '/look.css?turn=3', headers: session(), body: '' } as HostRequest)).body;
+  const tryPost = async (url: string, body: unknown) => JSON.parse((await tryHost.handle({ method: 'POST', url, headers: { ...session(), origin: `https://${HOST_DOMAIN}` }, body: JSON.stringify(body) } as HostRequest)).body);
+  const tryOn = async (skin: string) => { const r = await tryPost('/api/shell/run', { command: `amberx.${SKIN_LIBRARY_COMMANDS.tryOn}`, args: { skin } }); const l = await tryLook(); return r.ok === true && l.skin.id === skin && l.source === 'preview'; };
+  const [tryA, tryB, tryC] = PRESET_SKINS.filter((x) => x !== STARTER_SKIN);
+  const worn = async (skin: string) => { const l = await tryLook(); return l.skin.id === skin && l.source !== 'preview' && tryLib.trying() === null && (await tryCss()) === lookCss(shellLook(files.assets, skinRows.get(`${SHELL_STORE_OWNER}/${LOOK_DOC}`) ?? null)); };
+  check('a skin tried on in the Skin Manager is what the page wears', await tryOn(tryA!));
+  check('Use on another skin while one is tried on: the page wears the skin used at once', (await tryPost('/api/shell/run', { command: `amberx.${SKIN_COMMANDS.use}`, args: { skin: tryB, scheme: 'system' } })).ok === true && (await worn(tryB!)));
+  check('by voice, while one is tried on: the page wears the skin said at once', (await tryOn(tryA!)) && (await tryPost('/api/shell/voice', { text: `use the ${asset('skin', tryC!).name} skin` })).ok === true && (await worn(tryC!)));
+  check('the Skin list in Settings (a skin named, no side), while one is tried on', (await tryOn(tryA!)) && (await tryPost('/api/shell/run', { command: `amberx.${SKIN_COMMANDS.use}`, args: { skin: tryB } })).ok === true && (await worn(tryB!)));
+  check('back to the default, while one is tried on: the page wears the default at once', (await tryOn(tryA!)) && (await tryPost('/api/shell/run', { command: `amberx.${SKIN_COMMANDS.reset}`, args: {} })).ok === true && (await worn(STARTER_SKIN)));
+  check('Keep still uses the skin tried on', (await tryOn(tryA!)) && (await tryPost('/api/shell/run', { command: `amberx.${SKIN_LIBRARY_COMMANDS.keep}`, args: {} })).ok === true && (await worn(tryA!)));
+  await tryPost('/api/shell/run', { command: `amberx.${SKIN_COMMANDS.reset}`, args: {} });
   check('signed out nobody is shown a skin being tried on', (await skinHost.handle({ method: 'GET', url: '/api/shell', headers: { host: HOST_DOMAIN }, body: '' } as HostRequest)).status === 401);
   check('the page draws Use beside Back to desktop, where it stays on screen on a phone', js.includes('screen.pick') && js.includes("'data-axf-toolbar': 'skin-preview-back'"));
   check('the page draws the preview with the framework\'s controls: buttons, fields, a table, collapsible cards, a menu, tabs, a dialog, a toolbar and cards', ['drawSkins', 'view.skins?.toggle', 'data-axf-skin-preview', 'fx-btn--primary', 'fx-btn--danger', 'fx-field__input', 'fx-table', 'data-fx-collapsible', 'fx-menu__item', 'fx-tabs', 'fx-dialog__head', 'fx-backdrop', "role: 'toolbar', 'aria-label': 'Sample toolbar'", 'fx-card__actions', 'fx-note', 'fx-switch__input', 'fx-check'].every((x) => js.includes(x)));
