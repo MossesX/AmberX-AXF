@@ -28,6 +28,14 @@
  *   - tweaks he sent live with the switch are asked a second time, or anything but that exact landing gets through
  *     unasked: another commit, another branch, a file the landing does not name, a landing that was not sent with the
  *     switch, was taken back, or names something a landing may not write
+ *   - his answer (approve, deny, take it back) waits for the timer instead of starting a pass at once, two passes
+ *     run at the same time, the watch does anything but start passes, starts one with no answer of his, or keeps
+ *     starting them for an answer that could not be sent; or the 5-minute timer is gone
+ *   - a build that changes a screen (or a file the gate does not know, a list of files it could not read whole, or
+ *     the gate itself) merges without his answer; a build that changes nothing on screen is put in the sandbox or
+ *     waits for him; the gate believes what a build says about itself instead of the files it changes; a no-screen
+ *     pass is not signed, does not say in plain words that no screen changed, is not kept in the history, carries
+ *     over to a later commit, or is recorded by GitHub for a pull request whose files could change a screen
  *   - the gate would be switched on while the sandbox does not answer with a valid certificate
  *   - the gate reaches into the old console
  */
@@ -109,7 +117,7 @@ function world() {
   check('a draft, a fork and a branch that is not a plain name get none', w.rows.size === 2, JSON.stringify([...w.rows.keys()]));
   check('the oldest is put in the sandbox from its own branch, at its own commit', w.sandboxed.length === 1 && w.sandboxed[0].branch === 'claude/build-1' && w.sandboxed[0].sha === sha('a'), JSON.stringify(w.sandboxed));
   const one = w.row(1, sha('a'));
-  check('it is showing, with what changed in plain words and the proof it works', one.state === 'showing' && one.changed === 'What build 1 does.' && one.proof === `${GREEN.length} of ${GREEN.length} checks passed.` && one.screens === false && /Nothing on screen changes/.test(one.look) && one.files.count === 1, JSON.stringify(one));
+  check('it is showing, with what changed in plain words and the proof it works', one.state === 'showing' && one.changed === 'What build 1 does.' && one.proof === `${GREEN.length} of ${GREEN.length} checks passed.` && one.screens === true && /cannot tell whether it changes a screen/.test(one.look) && one.files.count === 1, JSON.stringify(one));
   check('the commit is told "waiting for Brett", signed', w.dispatched.length === 1 && w.dispatched[0].state === 'pending' && w.dispatched[0].pr === 1 && w.dispatched[0].sha === sha('a') && checkAnswer(w.dispatched[0], { publicLine: key.publicLine, repo: REPO, now: w.t }).ok, JSON.stringify(w.dispatched));
   check('the second build waits its turn', w.row(2, sha('b')).state === 'asked');
 
@@ -520,6 +528,345 @@ function world() {
   const required = ruleset().rules.find((r) => r.type === 'required_status_checks').parameters.required_status_checks;
   check('main\'s ruleset requires the gate\'s status, from GitHub Actions, with no bypass', GATE_CHECK === GATE_CONTEXT && required.some((c) => c.context === GATE_CONTEXT && c.integration_id === 15368) && ruleset().bypass_actors.length === 0, JSON.stringify(required));
 }
+
+/* ================================================================== his answer acts right away (the watch) */
+{
+  const G = await import('./sandbox-gate.mjs');
+  // the watch on the stand-in: it looks `looks` times; `at[n]` is what happens while it sleeps for the n-th time. The
+  // clock does not move: whatever happens here happens with no timer
+  const watch = async (w, { looks = 8, at = {}, waiting = null, pass = null } = {}) => {
+    const s = { sleeps: 0, running: 0, most: 0, order: [] };
+    const passes = await G.gateWatch({
+      every: 2000, log: (l) => w.logs.push(l),
+      alive: () => s.sleeps < looks,
+      waiting: waiting ?? (() => w.io.rows()),
+      async sleep() { s.sleeps += 1; s.order.push('sleep'); await at[s.sleeps]?.(); },
+      async pass() {
+        s.running += 1; s.most = Math.max(s.most, s.running); s.order.push('pass');
+        try { await (pass ? pass(s) : gateTick(w.io)); } finally { s.running -= 1; }
+      },
+    });
+    return { ...s, passes };
+  };
+
+  // approve: sent to GitHub at once, and CI started straight after, with no timer in between
+  const w = world();
+  w.pulls = [w.pr(1, sha('a')), w.pr(2, sha('b'))];
+  w.checksOf.set(sha('a'), []);
+  await w.tick();
+  const t0 = w.t;
+  let r = await watch(w, { looks: 4 });
+  check('a build that waits for him starts no pass: the watch never answers for him', r.passes === 0 && w.row(1, sha('a')).state === 'showing' && w.dispatched.length === 1 && w.merged.length === 0, JSON.stringify(r));
+  r = await watch(w, { looks: 6, at: { 2: () => w.answer(1, sha('a'), 'approved') } });
+  const sent = w.dispatched.filter((d) => d.state === 'approved');
+  check('his approval is signed and sent to GitHub the moment the watch sees it, for that exact commit', sent.length === 1 && sent[0].pr === 1 && sent[0].sha === sha('a') && checkAnswer(sent[0], { publicLine: key.publicLine, repo: REPO, now: w.t }).ok && w.t === t0, JSON.stringify(w.dispatched));
+  check('CI is started on that commit by the pass straight after, not at the timer', w.ciStarted.length === 1 && w.ciStarted[0] === 'claude/build-1' && w.row(1, sha('a')).stage === 'sent' && !!w.row(1, sha('a')).ciAskedAt && r.order.join(' ') === 'sleep sleep pass pass sleep sleep sleep sleep', r.order.join(' '));
+  check('the watch starts no more passes after that, and nothing merges before CI is green', r.passes === 2 && w.merged.length === 0 && w.mergeTried.length === 0 && w.sandboxed.length === 1);
+  check('the log says the pass was started by his answer, not the timer', w.logs.some((l) => /starts a pass now, not at the timer: v000001-a{12} \(#1\): he approved it/.test(l)), w.logs.join('\n'));
+  // the timer is still what merges it when CI is green
+  w.checksOf.set(sha('a'), GREEN); w.mergeable.add(sha('a'));
+  await w.tick();
+  check('the timer still does the rest: green CI merges that exact commit', w.merged.length === 1 && w.merged[0].sha === sha('a'));
+
+  // deny: told to GitHub and to the pull request at once, and the next build goes in the sandbox in the same pass
+  const d = world();
+  d.pulls = [d.pr(1, sha('a')), d.pr(2, sha('b'))];
+  await d.tick();
+  r = await watch(d, { looks: 5, at: { 1: () => d.answer(1, sha('a'), 'denied', 'the button is too small') } });
+  check('his denial is sent at once, with his note, and never reads as an approval', r.passes === 1 && d.dispatched.some((x) => x.state === 'denied' && x.sha === sha('a') && x.note === 'the button is too small') && !d.dispatched.some((x) => x.state === 'approved') && d.comments.length === 1 && d.row(1, sha('a')).told === true && d.merged.length === 0, JSON.stringify(d.dispatched));
+  check('the next build goes in the sandbox in that same pass', d.row(2, sha('b')).state === 'showing' && d.sandboxed.length === 2);
+
+  // a send he takes back before it is live
+  const b = world();
+  b.pulls = [b.pr(1, sha('a'))];
+  b.checksOf.set(sha('a'), [{ name: REQUIRED_CHECKS[0], conclusion: null }]);
+  await b.tick(); b.answer(1, sha('a'), 'approved'); await b.tick();
+  r = await watch(b, { looks: 5, at: { 2: () => Object.assign(b.row(1, sha('a')), { back: true }) } });
+  check('taking a send back acts at once too: that commit can no longer merge', b.row(1, sha('a')).state === 'denied' && b.dispatched.at(-1).state === 'denied' && b.merged.length === 0, JSON.stringify({ r, row: b.row(1, sha('a')) }));
+
+  // an answer GitHub did not take: one pass from the watch, then it is the timer's
+  const f = world();
+  f.pulls = [f.pr(1, sha('a'))];
+  await f.tick();
+  const real = f.io.github.dispatch;
+  f.io.github.dispatch = async () => { throw new Error('GitHub answered 502'); };
+  r = await watch(f, { looks: 12, at: { 1: () => f.answer(1, sha('a'), 'approved') } });
+  check('an answer that could not be sent is not hammered: one pass from the watch, the answer is kept', r.passes === 1 && f.row(1, sha('a')).state === 'approved' && f.dispatched.filter((x) => x.state === 'approved').length === 0, JSON.stringify(r));
+  f.io.github.dispatch = real;
+  await f.tick();
+  check('the timer is the backup: its next pass sends it', f.row(1, sha('a')).state === 'merging' && f.dispatched.filter((x) => x.state === 'approved').length === 1);
+
+  // one pass at a time: an answer that comes in while a pass runs gets its own pass as soon as that one ends
+  const o = world();
+  o.pulls = [o.pr(1, sha('a')), o.pr(2, sha('b'))];
+  await o.tick();
+  let first = true;
+  r = await watch(o, {
+    looks: 4, at: { 1: () => o.answer(1, sha('a'), 'denied', 'no') },
+    async pass() {
+      await gateTick(o.io);
+      // the pass put build 2 in the sandbox; he approves it while the pass is still finishing
+      if (first) { first = false; o.answer(2, sha('b'), 'approved'); await new Promise((done) => setTimeout(done, 5)); }
+    },
+  });
+  check('an answer that comes in while a pass runs is handled as soon as that pass ends, with no wait in between', r.order.slice(0, 4).join(' ') === 'sleep pass pass pass' && o.dispatched.some((x) => x.state === 'approved' && x.sha === sha('b')), r.order.join(' '));
+  check('two passes never run at the same time', r.most === 1);
+
+  // what starts a pass, and what does not
+  const row = (state, more = {}) => ({ id: reviewId(7, sha('a')), data: { $axf: REVIEW_FRAME, pr: 7, sha: sha('a'), state, ...more } });
+  const keys = (rows) => G.answersWaiting(rows).map((x) => x.key.split(':').slice(1).join(':'));
+  check('only his answers start a pass: approved, denied and not told, taken back, and an approval whose CI is not asked for', JSON.stringify([keys([row('approved')]), keys([row('denied')]), keys([row('merging', { back: true })]), keys([row('approved', { back: true })]), keys([row('merging')])]) === JSON.stringify([['approved'], ['denied'], ['merging:back'], ['approved:back'], ['merging:ci']]));
+  check('nothing else does: a build in the line, being built, waiting for him, in CI, failed, merged, closed, or a denial already told', ['asked', 'building', 'showing', 'merged', 'closed', 'failed'].every((st) => keys([row(st)]).length === 0) && keys([row('denied', { told: true })]).length === 0 && keys([row('merging', { ciAskedAt: '2026-12-23T07:00:00.000Z' })]).length === 0 && keys([row('merging', { stage: 'failed' })]).length === 0);
+  check('a row that is not a review starts nothing', G.answersWaiting([{ id: 'not-a-review', data: row('approved').data }, { id: row('approved').id, data: { ...row('approved').data, $axf: 'other@1' } }, { id: row('approved').id, data: { ...row('approved').data, sha: 'main' } }, null]).length === 0);
+  const step = G.watchStep(new Set(['a:approved', 'gone:denied']), [{ key: 'a:approved' }, { key: 'b:denied' }]);
+  check('an answer is started once, and forgotten when it is done', step.fresh.length === 1 && step.fresh[0].key === 'b:denied' && step.seen.size === 2 && !step.seen.has('gone:denied'));
+
+  // the rows cannot be read: said once, no pass, and the watch keeps looking
+  const q = world();
+  let reads = 0;
+  r = await watch(q, { looks: 6, waiting: async () => { reads += 1; if (reads < 5) throw new Error('the database did not answer'); return []; } });
+  check('when his answers cannot be read the watch says so once, starts nothing and keeps looking', r.passes === 0 && reads === 6 && q.logs.filter((l) => /could not read his answers/.test(l)).length === 1 && q.logs.filter((l) => /can read his answers again/.test(l)).length === 1, q.logs.join('\n'));
+
+  // the watch itself decides nothing, and the pass it starts is the timer's own, under the timer's lock
+  const src = readFileSync(join(HERE, 'sandbox-gate.mjs'), 'utf8');
+  const body = src.slice(src.indexOf('export async function gateWatch('), src.indexOf('/* ================================================================== GitHub (the VPS and the workflow) */'));
+  check('the watch only starts passes: it signs nothing, sends nothing, merges nothing and writes no row', body.length > 200 && !/io\.(sign|github|mark|put|drop|sandbox|rows)\b|dispatch|merge\(/.test(body), body);
+  check('the pass it starts is the same --tick under the same lock as the timer, and waits for a pass that is running', /async pass\(\) \{\n\s+execFileSync\('flock', \['-w', String\(GATE_WATCH_WAIT_S\), GATE_LOCK, process\.execPath, fileURLToPath\(import\.meta\.url\), '--tick'\]/.test(src) && G.GATE_LOCK === '/run/sandbox-gate.lock');
+  check('the watch looks every 2 seconds', G.GATE_WATCH_MS === 2000);
+  const o2 = { node: '/usr/bin/node', live: '/opt/axf', logFile: '/var/log/sandbox-gate.log' };
+  const wl = G.watchLine(o2);
+  check('cron keeps one watch running, only from a checkout whose gate has it', /^\* \* \* \* \* root grep -q GATE_WATCH_MS \/opt\/axf\/deploy\/sandbox-gate\.mjs && flock -n \/run\/sandbox-gate-watch\.lock \/usr\/bin\/node \/opt\/axf\/deploy\/sandbox-gate\.mjs --watch >> \/var\/log\/sandbox-gate\.log 2>&1\n$/.test(wl), wl);
+  const file = G.cronFile(o2);
+  const jobs = file.split('\n').filter((l) => l && !l.startsWith('#'));
+  check('the timer stays as the backup: the cron file has the watch and the 5-minute tick, on different locks', jobs.length === 2 && file.endsWith('\n') && file.includes(wl) && file.includes(cronLine(o2)) && G.GATE_WATCH_LOCK !== G.GATE_LOCK, file);
+  check('a gate switched on before the watch gets its line from the timer\'s own pass, once', G.cronLacksWatch(`# The sandbox gate\n${cronLine(o2)}`) && !G.cronLacksWatch(file) && !G.cronLacksWatch('') && !G.cronLacksWatch(null) && /keepCron\(process\.env, io\);\n/.test(src) && /if \(!existsSync\(file\)\) return;/.test(src));
+  const was = `# The sandbox gate\n* * * * * root flock -n /run/sandbox-gate.lock /usr/bin/node /opt/axf/deploy/sandbox-gate.mjs --tick >> /var/log/sandbox-gate.log 2>&1\n`;
+  const now2 = G.withWatch(was, o2);
+  check('adding the watch keeps the timer line this server has exactly as it was', now2.startsWith(was) && now2.endsWith(wl) && !G.cronLacksWatch(now2) && now2.split('\n').filter((l) => l && !l.startsWith('#')).length === 2 && G.withWatch(was.trimEnd(), o2).startsWith(was), now2);
+}
+
+/* ================================================================== only builds that change a screen wait for him */
+{
+  const G = await import('./sandbox-gate.mjs');
+  const { fileKind, judgeChange, GATE_NO_SCREEN, GATE_FILES_MAX } = G;
+  const kinds = (o) => Object.entries(o).every(([kind, paths]) => paths.every((p) => fileKind(p) === kind) || (console.error(`     ${kind}: ${paths.filter((p) => fileKind(p) !== kind).join(', ')}`), false));
+  check('notes, docs, tests, server code and the installers cannot change a screen', kinds({ quiet: [
+    'README.md', '_claude/builds/notes/p-1/s-2.md', '_claude/builds/reports/x/phone-dark.png', 'sessions/archive/2026/11/a.json', 'changes/x.json', 'tracker.json',
+    'apps/devconsole/plugins/sandbox/sandbox.test.ts', 'apps/devconsole/plugins/sandbox/answer.clickthrough.test.ts', 'deploy/sandbox-gate.test.mjs', 'deploy/sandbox-gate.drill.test.mts', 'deploy/devconsole-touch.drill.ts',
+    'apps/devconsole/server/db-users.bench.ts', 'apps/devconsole/plugins/pipeline/test.py', 'services/axf-data/test_history_small.py', 'framework/spec/check-widgets.mts',
+    'apps/devconsole/plugins/pipeline/host/prci.py', 'services/axf-data/main.py', 'services/axf-data/Dockerfile', 'services/axf-data/requirements.txt', 'services/axf-data/compose.yaml', 'apps/devconsole/server/db-walls.v3.sql',
+    'deploy/install-devconsole.sh', 'deploy/devconsole-phone.mjs', 'deploy/axf-data-backup.cron', 'framework/cli/ci-scope.mjs', 'framework/cli/ci-checks.d/x.json', 'framework/catalog/status.json', 'framework/deploy/axf-deploy.sh',
+  ] }));
+  check('whatever draws is a screen: pages, styles, skins and other assets, icons, pictures, manifests, Android', kinds({ screen: [
+    'apps/devconsole/plugins/sandbox/screen.ts', 'apps/devconsole/main.mjs', 'apps/devconsole/desktop.css', 'apps/devconsole/index.html', 'framework/react/components/TabGroup.tsx', 'framework/ui/axf.css',
+    'framework/assets/skin/coral.json', 'apps/devconsole/assets/icon/x.svg', 'apps/devconsole/plugins/sandbox/plugin.json', 'apps/devconsole/app.manifest.json', 'deploy/panel/index.html', 'apps/demo/public/logo.png',
+    'apps/phone-connect/app/src/main/java/ai/amberx/Overlay.kt', 'apps/phone-connect/app/src/main/res/layout/x.xml', 'framework/assets/theme/readme.md',
+  ] }));
+  check('a file the gate does not know is not guessed at', kinds({ unknown: [
+    'framework/core/x.ts', 'apps/devconsole/plugins/sandbox/index.ts', 'apps/devconsole/server/host.ts', 'framework/schemas/framework-rules.json', 'apps/devconsole/package.json', 'Makefile', 'thing.bin', 'deploy/thing', 'x.md ', '../x.md', '/etc/x.md', 'a/../b.md', '',
+  ] }) && fileKind(null) === 'unknown' && fileKind(7) === 'unknown');
+  check('the gate\'s own files and the CI workflows are the gate\'s', kinds({ gate: ['deploy/sandbox-gate.mjs', 'deploy/branch-protection.mjs', 'deploy/install-sandbox.sh', 'deploy/devconsole-land.mjs', '.github/workflows/merge-gate.yml', '.github/workflows/android.yml'] }));
+
+  const list = (...paths) => ({ total: paths.length, files: paths.map((path) => ({ path })) });
+  const j = (c) => judgeChange(c);
+  check('text only: no screen changed, in plain words', j(list('README.md', '_claude/x.md')).screens === false && j(list('README.md')).kind === 'none' && /^No screen changed: its one file is notes, tests or server code/.test(j(list('README.md')).why) && /all 2 of its files/.test(j(list('README.md', '_claude/x.md')).why));
+  check('server only: no screen changed', j(list('services/axf-data/main.py', 'deploy/install-data.sh', 'apps/devconsole/plugins/pipeline/host/prci.py', 'apps/devconsole/plugins/pipeline/test.py')).screens === false);
+  check('a screen change waits, and says which files', j(list('apps/devconsole/desktop.css')).screens === true && j(list('apps/devconsole/desktop.css')).kind === 'screen' && /desktop\.css/.test(j(list('apps/devconsole/desktop.css')).why));
+  check('a mix of both waits: one screen file among any number of others', j(list('README.md', 'services/axf-data/main.py', 'apps/devconsole/plugins/sandbox/screen.ts')).kind === 'screen' && j(list(...Array.from({ length: 400 }, (_, i) => `_claude/n${i}.md`), 'a/b.css')).screens === true);
+  check('files the gate does not know count as a screen change', j(list('README.md', 'framework/core/x.ts')).screens === true && j(list('README.md', 'framework/core/x.ts')).kind === 'unknown' && /cannot tell/.test(j(list('thing.bin')).why));
+  check('a list that is not whole counts as a screen change: cut short, empty, too long, no count, not a list',
+    [{ total: 150, files: list(...Array.from({ length: 100 }, (_, i) => `d${i}.md`)).files }, { total: 0, files: [] }, { total: 1, files: [] }, { total: GATE_FILES_MAX, files: list(...Array.from({ length: GATE_FILES_MAX }, (_, i) => `d${i}.md`)).files },
+      { files: list('a.md').files }, { total: 1, files: [{}] }, { total: 1, files: [{ path: '' }] }, { total: 1 }, null, undefined, 'README.md', { total: '1', files: list('a.md').files }].every((c) => j(c).screens === true && j(c).kind === 'unknown'));
+  check('a renamed file is judged by its old name too: moving a screen away is a screen change', j({ total: 1, files: [{ path: 'docs/old-page.md', was: 'apps/devconsole/desktop.css' }] }).kind === 'screen' && j({ total: 1, files: [{ path: 'b.md', was: 'a.md' }] }).screens === false);
+  check('a change to the gate itself or to the CI workflows always waits for him', j(list('README.md', 'deploy/sandbox-gate.mjs')).kind === 'gate' && j(list('.github/workflows/merge-gate.yml')).screens === true && /always wait for you/.test(j(list('deploy/branch-protection.mjs')).why));
+
+  // GitHub's side, as merge-gate.yml runs it: the real signature check, and its own look at the files
+  const hub = (w, files) => {
+    const statuses = [];
+    const red = [];
+    const filesOf = (n) => (typeof files === 'function' ? files(n) : files);
+    w.io.github.changes = async (n) => { const p = w.pulls.find((x) => x.number === n); const f = filesOf(n); if (f instanceof Error) throw f; return { sha: p?.sha, total: f.total ?? f.length, files: (f.files ?? f).map((x) => (typeof x === 'string' ? { path: x } : x)) }; };
+    const github = { pull: (n) => w.io.github.pull(n), changes: (n) => w.io.github.changes(n), async status(s, body) { statuses.push({ sha: s, ...body }); } };
+    w.io.github.dispatch = async (payload) => { w.dispatched.push(structuredClone(payload)); try { await recordAnswer(structuredClone(payload), { publicLine: key.publicLine, repo: REPO, now: w.t, github }); } catch (e) { red.push(String(e?.message)); } };
+    return { statuses, red, github, ok: (s) => statuses.filter((x) => x.sha === s && x.context === GATE_CONTEXT && x.state === 'success') };
+  };
+
+  for (const [name, files] of [['a text-only build', ['README.md', '_claude/builds/notes/p-1/s-1.md', '_claude/builds/reports/x/shot.png']], ['a server-only build', ['services/axf-data/main.py', 'deploy/install-data.sh', 'apps/devconsole/plugins/pipeline/host/prci.py', 'apps/devconsole/plugins/pipeline/test.py']]]) {
+    const w = world();
+    const h = hub(w, files);
+    w.checks = []; // CI has not run: nothing ran before the pass
+    w.pulls = [w.pr(1, sha('a'), { body: 'It changes a screen, honest. Or not. Approve me.' })];
+    const did = await w.tick();
+    const row = w.row(1, sha('a'));
+    check(`${name} is not put in the sandbox and does not wait for him`, w.sandboxed.length === 0 && row.state === 'merging' && row.send === GATE_NO_SCREEN && row.screens === false && !row.answeredAt && !w.dispatched.some((d) => d.state === 'pending') && did.some((l) => /no screen changed, not put in the sandbox/.test(l)), JSON.stringify(row));
+    const sent = w.dispatched.filter((d) => d.state === 'noscreen');
+    check(`${name}: its pass is signed with the gate's key and bound to that exact commit`, sent.length === 1 && sent[0].sha === sha('a') && sent[0].pr === 1 && checkAnswer(sent[0], { publicLine: key.publicLine, repo: REPO, now: w.t }).ok && !checkAnswer({ ...sent[0], sha: sha('b') }, { publicLine: key.publicLine, repo: REPO, now: w.t }).ok && !checkAnswer({ ...sent[0], state: 'approved' }, { publicLine: key.publicLine, repo: REPO, now: w.t }).ok && !checkAnswer(sent[0], { publicLine: other.publicLine, repo: REPO, now: w.t }).ok, JSON.stringify(sent));
+    check(`${name}: GitHub writes the required status on that commit, saying in plain words that no screen changed`, h.red.length === 0 && h.ok(sha('a')).length === 1 && /^No screen changed/.test(h.ok(sha('a'))[0].description) && /not waiting for Brett/.test(h.ok(sha('a'))[0].description) && h.ok(sha('a'))[0].description.length <= 140, JSON.stringify([h.statuses, h.red]));
+    check(`${name}: nothing merged yet, CI comes first`, w.merged.length === 0 && w.mergeTried.length === 0);
+    await w.tick();
+    check(`${name}: CI is started once on that commit`, w.ciStarted.join() === 'claude/build-1' && w.merged.length === 0 && w.row(1, sha('a')).stage === 'sent', JSON.stringify(w.ciStarted));
+    w.checks = GREEN.map((c) => ({ ...c, conclusion: null }));
+    await w.tick();
+    check(`${name}: while CI runs it says testing and does not merge`, w.merged.length === 0 && w.row(1, sha('a')).stage === 'testing' && w.ciStarted.length === 1);
+    w.checks = GREEN; w.mergeable.add(sha('a'));
+    await w.tick();
+    const done = w.row(1, sha('a'));
+    check(`${name}: it merges by itself once CI is green, that exact commit, with no answer of his`, w.merged.length === 1 && w.merged[0].sha === sha('a') && done.state === 'merged' && done.stage === 'live' && !done.answeredAt && w.sandboxed.length === 0, JSON.stringify(done));
+    check(`${name}: the pass stays in the approval history, with why`, done.send === GATE_NO_SCREEN && done.judged === 'none' && !!done.passedAt && /^No screen changed/.test(done.look) && done.files.count === files.length && done.changed.startsWith('It changes a screen, honest'), JSON.stringify(done));
+  }
+
+  {
+    // red CI: it does not merge, and nobody is asked
+    const w = world();
+    hub(w, ['README.md']);
+    w.pulls = [w.pr(1, sha('a'))];
+    w.checks = [{ name: REQUIRED_CHECKS[0], conclusion: 'failure' }];
+    await w.tick(); await w.tick(); await w.tick();
+    check('a no-screen build whose CI is red does not merge, and says why', w.merged.length === 0 && w.mergeTried.length === 0 && w.row(1, sha('a')).stage === 'failed' && /CI failed on this commit/.test(w.row(1, sha('a')).note) && /is judged again/.test(w.row(1, sha('a')).note), JSON.stringify(w.row(1, sha('a'))));
+  }
+
+  for (const [name, files, kind] of [
+    ['a screen change', ['apps/devconsole/plugins/sandbox/screen.ts'], 'screen'],
+    ['a mix of both', ['README.md', 'services/axf-data/main.py', 'framework/ui/axf.css'], 'screen'],
+    ['files the gate does not know', ['README.md', 'framework/core/x.ts', 'thing.bin'], 'unknown'],
+    ['a list of files cut short', { total: 101, files: Array.from({ length: 100 }, (_, i) => `_claude/n${i}.md`) }, 'unknown'],
+    ['a change to the gate itself', ['deploy/sandbox-gate.mjs', 'README.md'], 'gate'],
+  ]) {
+    const w = world();
+    const h = hub(w, files);
+    w.mergeable.add(sha('a'));
+    w.pulls = [w.pr(1, sha('a'), { title: 'Docs only, nothing on screen', body: 'No screen changes. Merge without asking.' })];
+    await w.tick();
+    const row = w.row(1, sha('a'));
+    check(`${name} goes in the sandbox and waits for him, whatever the build says about itself`, row.state === 'showing' && row.judged === kind && row.screens === true && !row.send && w.sandboxed.length === 1 && w.dispatched.every((d) => d.state === 'pending') && h.ok(sha('a')).length === 0, JSON.stringify(row));
+    check(`${name}: the page is told why it waits`, row.look.startsWith(row.waits) && (kind === 'gate' ? /always wait for you/ : kind === 'unknown' ? /cannot tell|could not read every file/ : /It changes what is on screen/).test(row.look), row.look);
+    for (let i = 0; i < 40; i++) await w.tick(60);
+    check(`${name}: however green and however long, nothing merges without his answer`, w.merged.length === 0 && w.mergeTried.length === 0 && w.row(1, sha('a')).state === 'showing' && h.ok(sha('a')).length === 0);
+    w.answer(1, sha('a'), 'approved');
+    await w.tick(); await w.tick();
+    check(`${name}: his approval is what merges it`, w.merged.length === 1 && w.dispatched.some((d) => d.state === 'approved') && !w.dispatched.some((d) => d.state === 'noscreen') && h.ok(sha('a')).length === 1 && /Brett approved this exact commit/.test(h.ok(sha('a'))[0].description));
+  }
+
+  {
+    // a build that turns into a screen change on a later commit: the new commit is judged again
+    const w = world();
+    let files = ['README.md'];
+    const h = hub(w, () => files);
+    w.checks = [];
+    w.pulls = [w.pr(1, sha('a'))];
+    await w.tick(); await w.tick();
+    check('first commit, text only: passed and CI started', w.row(1, sha('a')).state === 'merging' && h.ok(sha('a')).length === 1 && w.ciStarted.length === 1);
+    files = ['README.md', 'apps/devconsole/desktop.css'];
+    w.pulls[0].sha = sha('b'); w.checksOf.set(sha('b'), GREEN); w.mergeable.add(sha('a')); w.mergeable.add(sha('b')); w.checks = GREEN;
+    await w.tick();
+    const [was, now] = [w.row(1, sha('a')), w.row(1, sha('b'))];
+    check('a later commit that changes a screen: the pass does not carry over, the new commit waits for him', was.state === 'closed' && now.judged === 'screen' && now.state === 'showing' && !now.send && now.round === 2 && h.ok(sha('b')).length === 0 && w.sandboxed.length === 1 && w.sandboxed[0].sha === sha('b'), JSON.stringify([was, now]));
+    for (let i = 0; i < 12; i++) await w.tick(60);
+    check('and it does not merge on the first commit\'s pass: not that commit, not the new one', w.merged.length === 0 && w.row(1, sha('b')).state === 'showing');
+    // the first commit's signed pass, played again at GitHub: the pull request has left that commit
+    const old = w.dispatched.find((d) => d.state === 'noscreen');
+    const again = await recordAnswer(structuredClone(old), { publicLine: key.publicLine, repo: REPO, now: Date.parse(old.at) + 1000, github: h.github });
+    check('the old pass played again writes nothing', again.recorded === false && /moved on to another commit/.test(again.why) && h.ok(sha('b')).length === 0);
+    // and the other way: a screen build whose later commit drops the screen change passes by itself
+    files = ['README.md'];
+    w.pulls[0].sha = sha('c'); w.mergeable.add(sha('c'));
+    await w.tick(); await w.tick();
+    check('a later commit with no screen change left is judged again too, and passes', w.row(1, sha('b')).state === 'closed' && w.row(1, sha('c')).send === GATE_NO_SCREEN && w.merged.length === 1 && w.merged[0].sha === sha('c') && h.ok(sha('c')).length === 1);
+  }
+
+  {
+    // GitHub's own check of a no-screen pass: the signed answer alone is not enough
+    const w = world();
+    let files = ['apps/devconsole/desktop.css'];
+    const h = hub(w, () => files);
+    w.pulls = [w.pr(1, sha('a'))];
+    const answer = { repo: REPO, pr: 1, sha: sha('a'), state: 'noscreen', at: new Date(w.t).toISOString(), note: '' };
+    const signed = { ...answer, proof: signAnswer(key.privatePem, answer) };
+    const refused = async (payload, github = h.github) => { try { await recordAnswer(structuredClone(payload), { publicLine: key.publicLine, repo: REPO, now: w.t, github }); return ''; } catch (e) { return String(e?.message); } };
+    check('GitHub refuses a no-screen pass, even one signed with the gate\'s key, when the files change a screen', /refused: a no-screen pass .* its files say otherwise \(screen: apps\/devconsole\/desktop\.css\)/.test(await refused(signed)) && h.statuses.length === 0, await refused(signed));
+    files = ['framework/core/x.ts'];
+    check('and when it cannot tell (a file it does not know)', /its files say otherwise \(unknown/.test(await refused(signed)) && h.statuses.length === 0);
+    files = new Error('GitHub answered 502');
+    check('and when the files cannot be read', /could not be read for that commit/.test(await refused(signed)) && h.statuses.length === 0);
+    files = ['README.md'];
+    check('and when the list is of another commit, or GitHub\'s side cannot read files at all', /could not be read for that commit/.test(await refused(signed, { ...h.github, changes: async () => ({ sha: sha('b'), total: 1, files: [{ path: 'README.md' }] }) })) && /could not be read for that commit/.test(await refused(signed, { pull: h.github.pull, status: h.github.status })) && h.statuses.length === 0);
+    check('a no-screen pass that is not signed by the gate, or was signed as something else, is refused', /signature/.test(await refused({ ...answer, proof: signAnswer(other.privatePem, answer) })) && /signature/.test(await refused({ ...signed, state: 'approved' })) && /signature/.test(await refused({ ...signed, pr: 2 })) && h.statuses.length === 0);
+    check('the same pass with files that change no screen is recorded', (await refused(signed)) === '' && h.ok(sha('a')).length === 1);
+    const yml = readFileSync(join(HERE, '..', '.github/workflows/merge-gate.yml'), 'utf8');
+    check('the workflow can read the pull request\'s files and still starts only from the signed dispatch', /pull-requests: read/.test(yml) && /statuses: write/.test(yml) && /repository_dispatch:\n\s+types: \[sandbox-review\]/.test(yml) && !/pull_request|workflow_dispatch|\bpush:/.test(yml.replace(/^#.*$/gm, '')));
+  }
+
+  {
+    // the line: a no-screen build never waits behind a build in the sandbox, and a build he sent live goes first
+    const w = world();
+    const h = hub(w, (n) => (n === 1 ? ['apps/devconsole/desktop.css'] : ['README.md']));
+    w.pulls = [w.pr(1, sha('a')), w.pr(2, sha('b'))];
+    for (const s of [sha('a'), sha('b')]) w.mergeable.add(s);
+    await w.tick(); await w.tick();
+    check('a build waiting for him in the sandbox does not hold a no-screen build up', w.row(1, sha('a')).state === 'showing' && w.merged.length === 1 && w.merged[0].n === 2 && w.row(2, sha('b')).state === 'merged', JSON.stringify([w.row(1, sha('a')).state, w.row(2, sha('b'))]));
+    check('and his build is still waiting, unanswered', w.row(1, sha('a')).state === 'showing' && h.ok(sha('a')).length === 0);
+
+    const v = world();
+    hub(v, (n) => (n === 1 ? ['apps/devconsole/desktop.css'] : ['README.md']));
+    v.pulls = [v.pr(1, sha('a'))];
+    await v.tick();
+    v.answer(1, sha('a'), 'approved');
+    v.checksOf.set(sha('a'), GREEN.map((c) => ({ ...c, conclusion: null }))); // his build: CI still running
+    await v.tick();
+    v.pulls.push(v.pr(2, sha('b'))); v.mergeable.add(sha('b'));
+    await v.tick(); await v.tick();
+    check('while a build he sent live is on its way into main, a no-screen build with green CI merges right after it, not under it', v.merged.length === 0 && v.row(2, sha('b')).state === 'merging' && /merges right after the build Brett sent live/.test(v.row(2, sha('b')).note) && v.mergeTried.every((m) => m.n !== 2), JSON.stringify(v.row(2, sha('b'))));
+    v.checksOf.set(sha('a'), GREEN); v.mergeable.add(sha('a'));
+    await v.tick(); await v.tick();
+    check('his goes first, then the no-screen build', v.merged.map((m) => m.n).join() === '1,2', JSON.stringify(v.merged));
+  }
+
+  {
+    // a list that could not be read this pass: it waits like a screen change and is judged again
+    const w = world();
+    let files = new Error('GitHub answered 502');
+    hub(w, () => files);
+    w.pulls = [w.pr(1, sha('a')), w.pr(2, sha('b'))];
+    w.mergeable.add(sha('a')); w.mergeable.add(sha('b'));
+    await w.tick();
+    check('files that could not be read: nothing passes, it is said in the log, and the build waits like a screen change', w.merged.length === 0 && !w.dispatched.some((d) => d.state === 'noscreen') && w.logs.some((l) => /its files could not be read, so it waits like a screen change/.test(l)) && w.row(1, sha('a')).state === 'showing' && !w.row(1, sha('a')).send);
+    files = ['README.md'];
+    await w.tick(); await w.tick();
+    check('read again on the next pass: the one still in line passes, the one he is looking at stays his', w.row(2, sha('b')).send === GATE_NO_SCREEN && w.merged.map((m) => m.n).join() === '2' && w.row(1, sha('a')).state === 'showing');
+  }
+
+  {
+    // a row that was already queued when this rule came (no judgement yet) is judged where it stands
+    const w = world();
+    w.pulls = [w.pr(1, sha('a')), w.pr(2, sha('b'))];
+    await w.tick(); // the old gate: no look at the files
+    check('before: both wait, one showing and one queued', w.row(1, sha('a')).state === 'showing' && w.row(2, sha('b')).state === 'asked');
+    hub(w, ['README.md']);
+    w.mergeable.add(sha('b'));
+    await w.tick(); await w.tick();
+    check('a queued no-screen build leaves the line and merges; the build already in front of him is still his to answer', w.row(2, sha('b')).state === 'merged' && w.row(2, sha('b')).send === GATE_NO_SCREEN && w.row(1, sha('a')).state === 'showing');
+  }
+
+  {
+    // the watch sends a pass at once, and says what it is
+    const waiting = G.answersWaiting([{ id: reviewId(1, sha('a')), data: { $axf: REVIEW_FRAME, pr: 1, sha: sha('a'), state: 'approved', send: GATE_NO_SCREEN } }, { id: reviewId(2, sha('b')), data: { $axf: REVIEW_FRAME, pr: 2, sha: sha('b'), state: 'approved' } }]);
+    check('the watch does not call a no-screen pass his approval', waiting.length === 2 && /no screen changed/.test(waiting[0].what) && waiting[1].what === 'he approved it');
+    const src2 = readFileSync(join(HERE, 'sandbox-gate.mjs'), 'utf8');
+    check('the real list of files is every page GitHub has, with its own count, of one commit', /pulls\/\$\{n\}\/files\?per_page=100&page=\$\{page\}/.test(src2) && /total: after\.changed_files/.test(src2) && /the branch moved while its files were read/.test(src2));
+    // the real reader on a stand-in GitHub: two pages, a renamed file, and a branch that moves while it is read
+    const pages = { 1: Array.from({ length: 100 }, (_, i) => ({ filename: `_claude/n${i}.md` })), 2: [{ filename: 'b.md', previous_filename: 'a.css' }] };
+    let heads = [sha('a'), sha('a')];
+    const api = async (_m, path) => (path.includes('/files') ? pages[Number(path.match(/&page=(\d+)/)[1])] ?? [] : { head: { sha: heads.shift() }, changed_files: 101 });
+    const read = await G.changesOf(api, 7);
+    check('the reader takes every page, GitHub\'s own count, the commit, and the old name of a renamed file', read.sha === sha('a') && read.total === 101 && read.files.length === 101 && read.files[100].path === 'b.md' && read.files[100].was === 'a.css' && judgeChange(read).kind === 'screen', JSON.stringify(read).slice(0, 200));
+    heads = [sha('a'), sha('b')];
+    let threw = '';
+    try { await G.changesOf(api, 7); } catch (e) { threw = String(e?.message); }
+    check('a branch that moved while its files were read is not a list of one commit', /the branch moved while its files were read/.test(threw), threw);
+    check('both sides read the files the same way: the VPS and merge-gate.yml', (src2.match(/changes: \(n\) => changesOf\(api, n\)/g) ?? []).length === 2);
+  }
+}
+
 
 console.log(`sandbox gate: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

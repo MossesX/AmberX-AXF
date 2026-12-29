@@ -1413,9 +1413,12 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
         note = (f"Brett denied PR #{n} in the sandbox" if gate["state"] == "denied" else f"PR #{n} could not be put in the sandbox") + (f": {gate['note']}" if gate.get("note") else "")
         return {"ok": False, "id": b["id"], "state": "failed", "gate": gate["state"], "sha": gate["sha"], "note": note[:400]}
     if gate["state"] == "approved":
+        # his approval, or the gate's own pass for a build that changes no screen (it did not wait for him)
+        yes = (f"PR #{n} changes no screen, so it did not wait for Brett in the sandbox (commit {gate['sha'][:8]})" if gate.get("noScreen")
+               else f"Brett approved commit {gate['sha'][:8]} of PR #{n} in the sandbox")
         if not prci.merges_itself():
             return {"ok": True, "id": b["id"], "state": "approval", "gate": "approved", "sha": gate["sha"],
-                    "note": f"Brett approved commit {gate['sha'][:8]} of PR #{n} in the sandbox; the sandbox gate merges it once CI is green"}
+                    "note": f"{yes}; the sandbox gate merges it once CI is green"}
         # the gate leaves the merge to others (GATE_MERGE=off): the commit he approved is the one merged, and only
         # once CI is green on that very commit (the gate may have pulled main into the branch since the build's CI ran)
         if gate["sha"] != head:
@@ -1425,7 +1428,7 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
                 ci = {"state": "unread", "note": str(e)[:200]}
             if ci.get("state") != "green":
                 return {"ok": True, "id": b["id"], "state": "approval", "gate": "approved", "sha": gate["sha"],
-                        "note": f"Brett approved commit {gate['sha'][:8]} of PR #{n} in the sandbox; it merges once CI is green on that commit ({ci.get('note') or ci.get('state')})"[:400]}
+                        "note": f"{yes}; it merges once CI is green on that commit ({ci.get('note') or ci.get('state')})"[:400]}
         head = gate["sha"]
     elif gate["state"] != "merged":   # a state this piece does not know is never a yes
         return {"ok": True, "id": b["id"], "state": "approval", "gate": "unread", "sha": gate.get("sha") or "",

@@ -302,6 +302,13 @@ st = run("pipeline.status")
 check(plan_of(p0)["status"] == "built" and "pr merge" not in (HD / "gh.log").read_text() and st["passes"]["live"]["parked"] and not st["passes"]["live"]["stuck"]
       and "waiting for Brett in the sandbox" in st["passes"]["live"]["note"],
       "shown in the sandbox: it waits for Brett's answer, parked, not stuck, and nothing is merged", st["passes"]["live"])
+# a build that changes no screen: the gate passes it without asking him (Brett, Dec 28 2026), and the pipeline says so
+gate_says("success", "No screen changed (notes, tests or server code only): not waiting for Brett, it merges once CI is green")
+a_pass()
+st = run("pipeline.status")
+check(plan_of(p0)["status"] == "built" and "pr merge" not in (HD / "gh.log").read_text() and st["passes"]["live"]["parked"][0]["gate"] == "approved"
+      and "changes no screen, so it did not wait for Brett" in json.dumps(st["passes"]["live"]) and "Brett approved" not in json.dumps(st["passes"]["live"]),
+      "no screen changed: it is not said to be approved by Brett; the gate merges it once CI is green, the pipeline merges nothing itself", st["passes"]["live"])
 gate_says("success", "Brett approved this exact commit in the sandbox")
 a_pass()
 check(plan_of(p0)["status"] == "built" and "pr merge" not in (HD / "gh.log").read_text() and run("pipeline.status")["passes"]["live"]["parked"][0]["gate"] == "approved",
