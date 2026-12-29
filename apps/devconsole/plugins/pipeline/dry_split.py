@@ -3,7 +3,7 @@
 
     python3 apps/devconsole/plugins/pipeline/dry_split.py <plan.json> [--repo <checkout>] [--answers <folder>]
             [--as-written] [--lists <lists.json>] [--model off] [--splitter <pipeline folder>] [--studio <model.ts>] [--json]
-            [--design | --compare] [--slots <n>] [--md]
+            [--design | --compare] [--slots <n>] [--md] [--ask-timeout <seconds>]
 
 It reads a file and prints; it asks Build Studio nothing, reports nothing, starts nothing. The plan in the file is a
 copy (what `build-studio.plan` answers, or its `item` / `plan`): the real one is never changed, started or split again.
@@ -36,6 +36,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -112,10 +113,13 @@ def keeper(sp: Any, plan: dict[str, Any], answers: Path | None, model: str = "",
             return json.loads(kept.read_text())["answer"], ""
         if model == "off":
             return "", "the model pass is off (--model off)"
-        text, err = sp.ask(prompt, r)
+        t0 = time.time()
+        text, err = sp.ask(prompt, r, getattr(sp, "DESIGN_TIMEOUT_S", 0)) if tag == "design" else sp.ask(prompt, r)
+        took = round(time.time() - t0)
+        print(f"[dry split] {name[:-12]}: the model {'did not answer' if err else 'answered'} in {took} s" + (f" ({err[:160]})" if err else ""), file=sys.stderr, flush=True)
         if kept and not err:
             kept.parent.mkdir(parents=True, exist_ok=True)
-            kept.write_text(json.dumps({"plan": plan["id"], "prompt": prompt, "answer": text}, indent=1))  # axf-data: not data (a dry run's own output, asked for on the command line)
+            kept.write_text(json.dumps({"plan": plan["id"], "prompt": prompt, "answer": text, "seconds": took}, indent=1))  # axf-data: not data (a dry run's own output, asked for on the command line)
         return text, err
 
     return asker
@@ -150,7 +154,7 @@ def dry_design(plan: dict[str, Any], repo: Path, sp: Any = None, slots: int = DE
     Studio's rounds, as the host does at a take (`split_next`).
     → {id, title, by: fable | fallback, slots, asks, refused, planning: [{n, id, title}], and when by is fable:
        rounds, steps: [{n, id, title, round, files, after, why, wait, minutes, model, modelBy, modelWhy, covers: [planning
-       numbers], carried}], covers: {planning number: [build step numbers]}, uncovered: [planning numbers], log;
+       numbers], carried}], covers: {"<planning number>": [build step numbers]}, uncovered: [planning numbers], log;
        when it fell back: why, loud (the note the build would carry)}."""
     sp = sp or load_splitter()
     if not hasattr(sp, "design"):
@@ -179,9 +183,10 @@ def dry_design(plan: dict[str, Any], repo: Path, sp: Any = None, slots: int = DE
               "minutes": s.get("minutes") or 0, "model": x.get("model") or s.get("model") or "", "modelBy": x.get("modelBy") or s.get("modelBy") or "",
               "modelWhy": x.get("modelWhy") or s.get("modelWhy") or "", "covers": [pnum[c] for c in s.get("covers") or [] if c in pnum],
               "carried": len(s.get("carried") or []), "chars": len(s.get("text") or "")} for s, x in zip(now, res["steps"])]
-    covers = {p["n"]: [s["n"] for s in steps if p["n"] in s["covers"]] for p in planning}   # counted here, not taken from the splitter's word
+    # counted here, not taken from the splitter's word. Keys are the planning numbers as words ("1"), as they are after a trip through JSON
+    covers = {str(p["n"]): [s["n"] for s in steps if p["n"] in s["covers"]] for p in planning}
     return {**out, "rounds": [[num[x] for x in grp] for grp in g["groups"]], "steps": steps, "covers": covers,
-            "uncovered": [n for n, by in covers.items() if not by],
+            "uncovered": [p["n"] for p in planning if not covers[str(p["n"])]],
             "log": [*(d.get("log") or []), *(sp.explain(g["groups"], now, res) if hasattr(sp, "explain") else [])]}
 
 
@@ -248,7 +253,7 @@ def design_words(new: dict[str, Any], slots: int) -> list[str]:
                    + (f"waits for step {', '.join(map(str, s['after']))}: {s['why']}" if s["after"] else "waits for no step's work"))
     out.append("    every planning step is covered" if not new["uncovered"] else f"    NOT COVERED: the plan's step {', '.join(map(str, new['uncovered']))}")
     for p in new["planning"]:
-        out.append(f"      plan step {p['n']} ({p['title'][:70]}) → build step {', '.join(map(str, new['covers'][p['n']])) or 'NONE'}")
+        out.append(f"      plan step {p['n']} ({p['title'][:70]}) → build step {', '.join(map(str, new['covers'][str(p['n'])])) or 'NONE'}")
     return out
 
 
@@ -278,7 +283,7 @@ def side_md(c: dict[str, Any]) -> str:
     out += ["", "Every planning step and the build steps that do its work" + (" (all covered):" if not new["uncovered"] else f" (**NOT COVERED: {new['uncovered']}**):"), "",
             "| The plan's step | Build steps |", "| --- | --- |"]
     for p in new["planning"]:
-        out.append(f"| {p['n']}. {_cell(p['title'][:90])} | {', '.join(map(str, new['covers'][p['n']])) or '**none**'} |")
+        out.append(f"| {p['n']}. {_cell(p['title'][:90])} | {', '.join(map(str, new['covers'][str(p['n'])])) or '**none**'} |")
     return "\n".join(out)
 
 
@@ -315,9 +320,12 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--compare", action="store_true", help="the old way and the new way, side by side")
     ap.add_argument("--slots", type=int, default=DEFAULT_SLOTS, help="the step slots a design is cut for (default 6)")
     ap.add_argument("--md", action="store_true", help="with --compare: tables for a report")
+    ap.add_argument("--ask-timeout", type=int, default=0, help="seconds one model call may take (default: the splitter's own)")
     a = ap.parse_args(argv)
     lists = json.loads(Path(a.lists).read_text()) if a.lists else None
     sp = load_splitter(Path(a.splitter).resolve())
+    if a.ask_timeout > 0:   # to measure how long a real answer takes: the pipeline itself keeps the splitter's own limit
+        sp.ASK_TIMEOUT_S = sp.DESIGN_TIMEOUT_S = a.ask_timeout
     how = compare if a.compare else dry_design if a.design else None
     rest = (Path(a.answers) if a.answers else None, a.model, Path(a.studio).resolve() if a.studio else None)
     got = []

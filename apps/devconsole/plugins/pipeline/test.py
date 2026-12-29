@@ -716,7 +716,7 @@ _sv.loader.exec_module(SV)
 _dsp = importlib.util.spec_from_file_location("pipeline_dry_split", HERE / "dry_split.py")
 DSP = importlib.util.module_from_spec(_dsp)
 _dsp.loader.exec_module(DSP)
-SV.run(PV.splitter, PV, DSP, check, TMP)
+SV.run(PV.splitter, PV, DSP, check, TMP, D)
 asked_at_take = (TMP / "design-prompts.log").read_text()
 check(asked_at_take.count("You are the AmberX AXF build pipeline's splitting stage.") == 1 and "Design the build steps for the plan below" in asked_at_take
       and "p1. Make the list and its sorting" in asked_at_take and not SV.KEEP_RE.search(asked_at_take),

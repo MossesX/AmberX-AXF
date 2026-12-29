@@ -1,7 +1,7 @@
 """The splitter is never again told to keep the plan's steps as they are (Dec 29 2026), and the dry run that shows
 the old way and the new way side by side (dry_split.py --compare).
 
-    run(SP, PV, DS, check, tmp)   SP = the splitter module, PV = the pipeline module (host/), DS = dry_split.py
+    run(SP, PV, DS, check, tmp, D)   SP = the splitter module, PV = the pipeline module (host/), DS = dry_split.py, D = drive.py
 
 What "told to keep the plan's steps as they are" means here: the prompt that keeps steps (`split_prompt`: "The plan
 below is already cut into build steps; keep them as they are") going out for a plan's own steps as the way a build's
@@ -17,6 +17,8 @@ Fails when:
   start with SPLITTER FELL BACK), or the fallback's steps are shown as a design
 - words carried into a build step from the plan ("From the plan's step 1 …", "Then …") make it wait for a build step:
   a build step waits only on what Fable said, and on a step before it that changes the same file
+- the design is not given the time real plans took (22 planning steps: 656 s, Dec 29 2026), a model call can outlive
+  the pass that asks it (the cron line's own cap), or a pass does not say when it ends
 - the host (`split_next`) asks anything before `design`, or a new place in the host's code calls `split` on a plan
   (the places are pinned: the file pass over Fable's own build steps, the loud fallback, and the files of a build
   still waiting in the queue, which never become the steps a build runs)
@@ -67,7 +69,7 @@ KEPT = [{"step": f"s{i}", "files": [f"{PL}{f}"], "dependsOn": [], "why": "its pa
         for i, f in enumerate(("model.ts", "screen.ts", "index.ts"), 1)]
 
 
-def run(SP: Any, PV: Any, DS: Any, check: Callable[..., None], tmp: Path) -> None:
+def run(SP: Any, PV: Any, DS: Any, check: Callable[..., None], tmp: Path, D: Any = None) -> None:
     def ck(ok: Any, name: str, detail: Any = "") -> None:
         if not ok and detail != "":
             print(f"      {str(detail)[:1500]}")
@@ -159,6 +161,48 @@ def run(SP: Any, PV: Any, DS: Any, check: Callable[..., None], tmp: Path) -> Non
     ck("buildSteps" not in wq and "design" not in wq and "\"status\": \"splitting\"" not in wq and "\"status\": \"building\"" not in wq,
        "never keep: the files worked out for a build still in the queue never make its build steps or move it (the take designs it anew)")
 
+    # 4b. found on the real plans (Dec 29 2026): Fable needed 318 s, 325 s and 656 s to design them, and the limit was
+    # 420 s for every call, so the biggest fell back. The design has its own limit, and no call outlives its pass
+    import os
+    import time
+    env = {k: os.environ.get(k) for k in (SP.PASS_ENDS, "AXF_PIPELINE_SPLITTER")}
+    real_ask = SP.ask
+    try:
+        os.environ.pop(SP.PASS_ENDS, None)
+        ck(SP.DESIGN_TIMEOUT_S >= 700 and SP.ASK_TIMEOUT_S == 420 and SP.budget(SP.DESIGN_TIMEOUT_S) == SP.DESIGN_TIMEOUT_S,
+           "time: the design may take longer than the biggest real plan took (656 s); outside a pass a call has its whole limit", [SP.DESIGN_TIMEOUT_S, SP.ASK_TIMEOUT_S])
+        os.environ[SP.PASS_ENDS] = "10900"
+        ck(SP.budget(780, now=10000.0) == 780 and SP.budget(780, now=10300.0) == 600 - SP.ASK_RESERVE_S and SP.budget(780, now=10890.0) == 0 and SP.budget(420, now=20000.0) == 0,
+           "time: inside a pass a call gets what is left of the pass, less the time to report its answer, and nothing once the pass is over",
+           [SP.budget(780, now=10000.0), SP.budget(780, now=10300.0), SP.budget(780, now=10890.0)])
+        os.environ.pop("AXF_PIPELINE_SPLITTER", None)
+        os.environ[SP.PASS_ENDS] = str(time.time() + SP.ASK_RESERVE_S + 20)
+        none = real_ask("x", R)
+        ck(none[0] == "" and none[1].startswith("no time left in this pass to ask the model"), "time: with under a minute to give, the model is not asked at all, and the reason says so", none)
+        os.environ.pop(SP.PASS_ENDS, None)
+        limits: list[int] = []
+        SP.ask = lambda _p, _r, limit=0: (limits.append(limit), ("", "not here"))[1]
+        with contextlib.redirect_stderr(io.StringIO()):
+            late = SP.design(PLAN, R, 6)
+        ck(limits[:1] == [SP.DESIGN_TIMEOUT_S] and late["by"] == "fallback" and late["asks"] == 1 and (late.get("loud") or {}).get("note", "").startswith(SP.FALLBACK_LOUD),
+           "time: the design is asked with its own limit; a model that cannot be reached is not waited on twice, and the fallback is loud", [limits, late.get("why")])
+    finally:
+        SP.ask = real_ask
+        for k, v in env.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+    if D is not None:
+        cron = re.search(r"timeout (\d+) python3 \$PIPE_DRIVE pass", (Path(PV.__file__).resolve().parents[5] / "deploy/install-devconsole.sh").read_text())
+        ck(cron and int(cron.group(1)) == D.PASS_CAP_S and SP.DESIGN_TIMEOUT_S + SP.ASK_RESERVE_S + 30 <= D.PASS_CAP_S,
+           "time: a pass says the cap its cron line really has, and the design's limit fits in it with time to report", [cron and cron.group(1), D.PASS_CAP_S])
+        inner, seen = D._one_pass, []
+        D._one_pass = lambda dry_run=False: (seen.append(float(os.environ.get(SP.PASS_ENDS) or 0) - time.time()), 0)[1]
+        try:
+            D.one_pass()
+        finally:
+            D._one_pass = inner
+        ck(len(seen) == 1 and D.PASS_CAP_S - 5 < seen[0] <= D.PASS_CAP_S and os.environ.get(SP.PASS_ENDS) == env[SP.PASS_ENDS],
+           "time: every pass says when it must be over while it runs, and takes that back when it ends", [seen, os.environ.get(SP.PASS_ENDS)])
+
     # 5. the dry run, side by side (dry_split.py --compare): stand-in answers kept in a folder, Build Studio's own rounds
     ans = tmp / "proven-answers"
     ans.mkdir(exist_ok=True)
@@ -183,7 +227,7 @@ def run(SP: Any, PV: Any, DS: Any, check: Callable[..., None], tmp: Path) -> Non
     ck(n["by"] == "fable" and b["steps"] == 4 and n["rounds"] == [[1, 2, 3], [4]] and b["atOnce"] == 3 and b["peak"] == 3 and b["models"] == {"Fable": 1, "Opus": 3}
        and b["minutes"] == {"work": 60, "wall": 30} and n["steps"][0]["modelWhy"] == "a data model other steps read" and n["steps"][3]["after"] == [1, 2, 3],
        "side by side: the new way is Fable's own 4 build steps: 3 start at once, 3 slots used at the same time, every step with its model, why and minutes", [b, n["rounds"]])
-    ck(n["covers"] == {1: [1], 2: [2, 3], 3: [4]} and n["uncovered"] == [] and [s["covers"] for s in n["steps"]] == [[1], [2], [2], [3]],
+    ck(n["covers"] == {"1": [1], "2": [2, 3], "3": [4]} and n["uncovered"] == [] and [s["covers"] for s in n["steps"]] == [[1], [2], [2], [3]],
        "side by side: every planning step names the build steps that do its work, and none is left uncovered", n.get("covers"))
     ck(DS.shape({"rounds": [[1, 2, 3, 4, 5, 6, 7, 8]], "steps": []}, 6)["peak"] == 6 and DS.shape({"rounds": [[1], [2]], "steps": []}, 6)["peak"] == 1
        and DS.shape({"rounds": [], "steps": []}, 6)["peak"] == 0,
@@ -199,8 +243,8 @@ def run(SP: Any, PV: Any, DS: Any, check: Callable[..., None], tmp: Path) -> Non
 
     # a planning step no build step covers is named (counted by the dry run itself), and the command exits 1
     lost = {**n, "steps": [{**s, "covers": [x for x in s["covers"] if x != 2]} for s in n["steps"]]}
-    lost["covers"] = {p["n"]: [s["n"] for s in lost["steps"] if p["n"] in s["covers"]] for p in lost["planning"]}
-    lost["uncovered"] = [k for k, v in lost["covers"].items() if not v]
+    lost["covers"] = {str(p["n"]): [s["n"] for s in lost["steps"] if p["n"] in s["covers"]] for p in lost["planning"]}
+    lost["uncovered"] = [int(k) for k, v in lost["covers"].items() if not v]
     ck("NOT COVERED: the plan's step 2" in "\n".join(DS.design_words(lost, 6)) and "NOT COVERED: [2]" in DS.side_md({**c, "new": lost}),
        "side by side: a planning step that no build step covers is named, loudly")
     plan_file = tmp / "proven-plan.json"
@@ -209,7 +253,8 @@ def run(SP: Any, PV: Any, DS: Any, check: Callable[..., None], tmp: Path) -> Non
     with contextlib.redirect_stdout(out):
         rc = DS.main([str(plan_file), "--compare", "--repo", str(R), "--answers", str(ans), "--model", "off", "--json"])
     got = json.loads(out.getvalue())[0]
-    ck(rc == 0 and got["newShape"]["atOnce"] == 3 and got["new"]["uncovered"] == [], "side by side: the command answers the same from the kept answers, with the model off, and exits 0",
+    ck(rc == 0 and got["newShape"]["atOnce"] == 3 and got["new"]["uncovered"] == [] and DS.side_words(got) == w and DS.side_md(got) == md,
+       "side by side: the command answers the same from the kept answers, with the model off, exits 0, and what it prints as JSON reads back the same",
        [rc, got.get("newShape")])
 
     # a design that fell back is never shown as a design

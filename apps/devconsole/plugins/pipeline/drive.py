@@ -77,6 +77,7 @@ OLD_CRON = "/etc/cron.d/axf-pipeline-v1"
 OLD_ENV = "/opt/axf/.axf-console/env"
 OLD_URL = "https://console.amberxai.com"
 
+PASS_CAP_S = 900   # a pass is cut off after this long: the `timeout 900` of the cron line deploy/install-devconsole.sh installs
 STUCK_ALERT_S = 15 * 60
 IDLE_SLOTS_S = 10 * 60   # step slots free this long while a step that could start waits: Brett is told once
 SEVERITIES = ["info", "success", "warning", "error", "critical"]
@@ -451,6 +452,22 @@ def apply_settings(pv: Any, sw: dict) -> dict:
 
 
 def one_pass(dry_run: bool = False) -> int:
+    """One pass. It says when it must be over (PASS_CAP_S from now, the cron line's own `timeout`), so a model call of
+    the splitter never outlives it (host/splitter.py `budget`): a pass cut off in the middle of one would ask it again
+    on the next pass, and the one after."""
+    name = "AXF_PIPELINE_PASS_ENDS"   # splitter.PASS_ENDS
+    was = os.environ.get(name)
+    os.environ[name] = str(time.time() + PASS_CAP_S)
+    try:
+        return _one_pass(dry_run)
+    finally:
+        if was is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = was
+
+
+def _one_pass(dry_run: bool = False) -> int:
     pv, driver, studio = load_pipeline()
     door = studio.Door({**os.environ, **{k: setting(k) for k in ("AXF_PIPELINE_DOOR", "AXF_DEVCONSOLE_CONTAINER", "AXF_DEVCONSOLE_DOMAIN") if setting(k)}})
     try:

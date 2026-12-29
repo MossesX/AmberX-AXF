@@ -84,6 +84,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Callable
 
@@ -95,6 +96,12 @@ MAX_FILES = 40
 INDEX_MAX = 1500         # repo files listed in the model pass's prompt (small places whole, then the likeliest by the steps' words)
 SCOPE_MAX = 50000        # files read from the places a split looks, before they are cut to INDEX_MAX
 ASK_TIMEOUT_S = 420      # the old SPLIT_TIMEOUT_MS: Fable thinking through a big plan took 172 s (Nov 20 2026)
+# The design writes every build step's full text, so it takes far longer than naming files: measured on real plans, Dec 29
+# 2026 (6 planning steps → 13 build steps: 318 s; 11 → 13: 325 s; 22 → 39: 656 s). Under 420 s the 22-step plan fell back.
+DESIGN_TIMEOUT_S = 780
+PASS_ENDS = "AXF_PIPELINE_PASS_ENDS"   # when the pass that is asking must be over (epoch seconds, set by drive.py): no call outlives it
+ASK_RESERVE_S = 60       # left of the pass after a model call, to report what it answered
+ASK_MIN_S = 60           # with less than this to give, the model is not asked at all
 SKIP_DIRS = {"node_modules", ".git", "dist", "__pycache__", ".axf-console", ".axf-claude"}
 # never in the model pass's file list: pictures, sound, archives and lock files (no step is forecast by them), and the
 # builds' reports and their pictures (every one has a name of its own). On the real skins plan they were most of the
@@ -438,10 +445,23 @@ def _model_id() -> str:
         return "fable"
 
 
-def ask(prompt: str, repo: Path) -> tuple[str, str]:
+def budget(limit: int, now: float | None = None) -> int:
+    """The seconds one model call may take: `limit`, or less when the pass that asks ends sooner (PASS_ENDS, less
+    ASK_RESERVE_S). A pass is cut off by its cron line's own time cap; a call still running then would be lost and
+    asked again by the next pass, for ever and without a word. Outside a pass (a dry run, a test) it is `limit`."""
+    try:
+        left = float(os.environ.get(PASS_ENDS) or "") - (time.time() if now is None else now) - ASK_RESERVE_S
+    except ValueError:
+        return int(limit)
+    return int(max(0, min(limit, left)))
+
+
+def ask(prompt: str, repo: Path, limit: int = 0) -> tuple[str, str]:
     """Run the split prompt through the model: (answer text, error). AXF_PIPELINE_SPLITTER = a shell command that reads
     the prompt on stdin and prints the answer (tests; `off` = no model pass). Else the Claude CLI on this host, on a
-    login copy (deploy/claude-login.mjs, the account deploy/claude-workers.mjs routes to), Fable, no tools."""
+    login copy (deploy/claude-login.mjs, the account deploy/claude-workers.mjs routes to), Fable, no tools.
+    `limit` = the seconds it may take (default ASK_TIMEOUT_S; the design asks with DESIGN_TIMEOUT_S), never past the
+    end of the pass (`budget`)."""
     cmd = os.environ.get("AXF_PIPELINE_SPLITTER", "")
     if cmd == "off":
         return "", "the model pass is off (AXF_PIPELINE_SPLITTER=off)"
@@ -451,6 +471,10 @@ def ask(prompt: str, repo: Path) -> tuple[str, str]:
         except subprocess.TimeoutExpired:
             return "", "the splitter command timed out"
         return (r.stdout, "") if r.returncode == 0 else ("", f"splitter exit {r.returncode}: {(r.stderr or r.stdout).strip()[:300]}")
+    want = int(limit or ASK_TIMEOUT_S)
+    secs = budget(want)
+    if secs < ASK_MIN_S:
+        return "", f"no time left in this pass to ask the model ({secs} s of the {want} s it may take)"
     claude = shutil.which("claude", path=f"{Path.home()}/.local/bin:{os.environ.get('PATH', '')}")
     login = repo / "deploy/claude-login.mjs"
     if not claude or not login.is_file() or not shutil.which("node"):
@@ -469,9 +493,9 @@ exit $rc
         env = {**os.environ, "REPO": str(repo), "DIR": d, "CLAUDE": claude}
         try:
             r = subprocess.run(["bash", "-c", script, "pv1-split", "--model", _model_id(), *ASK_ARGS], cwd=d, env=env,
-                               capture_output=True, text=True, timeout=ASK_TIMEOUT_S)
+                               capture_output=True, text=True, timeout=secs)
         except subprocess.TimeoutExpired:
-            return "", f"the model pass took over {ASK_TIMEOUT_S} s"
+            return "", f"the model pass took over {secs} s" + (f" (what was left of this pass; it may take {want} s)" if secs < want else "")
     out = r.stdout.strip()
     try:
         j = json.loads(out)
@@ -928,7 +952,7 @@ def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[st
     refused: list[str] = []
     while plan and out["asks"] < 2:
         out["asks"] += 1
-        text, err = (asker or ask)(design_prompt(item, slots, index, max_minutes, refused or None), repo)
+        text, err = (asker or (lambda p, r: ask(p, r, DESIGN_TIMEOUT_S)))(design_prompt(item, slots, index, max_minutes, refused or None), repo)
         if err:   # the model cannot be reached: asking again would only wait again
             why, reached = err, False
             break
