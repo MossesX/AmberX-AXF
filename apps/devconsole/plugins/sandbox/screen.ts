@@ -14,7 +14,8 @@
  *            line saying what is happening, or why it failed. While the answer is on its way the page reads itself
  *            again every two seconds
  *   section  the test copy: what it runs, the last reset, and a fresh copy from the branch typed
- *   section  builds approved and denied, newest first
+ *   section  builds approved and denied, newest first; a build that changed no screen, which the gate passed without
+ *            asking him, is listed there too, as "No screen changed" with where its merge is
  *   section  the resets, newest first, with Clear (asked first)
  *
  * Every press is one of the Sandbox's own registered commands, so what a tap does, voice, REST and MCP do too. A
@@ -82,6 +83,11 @@ const REVIEW_STATES: Record<string, [string, string, string?]> = {
 const ANSWER_STATES: Record<string, [string, string, string?]> = {
   approved: ['Approved', 'accent', 'waiting'], sent: ['Sent', 'accent', 'merging'], testing: ['Testing', 'accent', 'ci'], live: ['Live', 'success'],
   failed: ['Failed', 'danger'], denied: ['Denied', 'danger'],
+};
+/** A build that changed no screen and was passed without asking him: where its merge is, as words and a tone. */
+const PASSED_STATES: Record<string, [string, string, string?]> = {
+  sent: ['No screen changed: sent', 'accent', 'merging'], testing: ['No screen changed: testing', 'accent', 'ci'], live: ['No screen changed: live', 'success'],
+  failed: ['No screen changed: failed', 'danger'], closed: ['No screen changed: closed', 'muted'],
 };
 const ANSWER_TONE: Record<string, string> = { approved: 'accent', sent: 'accent', testing: 'accent', live: 'success', failed: 'danger', denied: 'warning' };
 const ANSWER_TITLE: Record<string, string> = {
@@ -165,7 +171,7 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
     kind: 'state', id: 'no-review', state: 'empty', title: st.queued ? 'Nothing is ready for an answer yet' : 'No build is waiting for your answer',
     text: st.queued
       ? `${st.queued} ${st.queued === 1 ? 'build is' : 'builds are'} on the way into the sandbox, one at a time. The first shows here as soon as it runs.`
-      : 'Every build runs in the sandbox before it merges. When one is ready it shows here with what changed and the proof it works, and your phone is told.',
+      : 'Only a build that changes a screen waits for you here. When one is ready it shows with what changed and the proof it works, and your phone is told. A build that changes nothing on screen merges by itself once its tests are green.',
   }];
 
   /* ---------------- the test copy ---------------- */
@@ -193,14 +199,14 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
       : [{ id: 'build', label: 'Build', size: 'main' }, { id: 'state', label: 'Answer', size: 'narrow' }, { id: 'when', label: 'When', size: 'narrow' }],
     ...(st.reviews.length > answered.length ? { count: `The newest ${answered.length} of ${st.reviews.length}` } : {}),
     rows: answered.map((v) => {
-      const when = ago(v.answeredAt || v.askedAt, now);
-      const sub = cut(`#${v.pr} · ${v.sha}${v.round > 1 ? ` · version ${v.round}` : ''}${v.answer === 'denied' && v.note ? ` · You said: ${v.note}` : v.status === 'failed' && v.progress ? ` · ${v.progress}` : !v.answer && v.note ? ` · ${v.note}` : ''}${narrow ? ` · ${when}` : ''}`, narrow ? 300 : 500);
+      const when = ago(v.answeredAt || v.passedAt || v.askedAt, now);
+      const sub = cut(`#${v.pr} · ${v.sha}${v.round > 1 ? ` · version ${v.round}` : ''}${v.noScreen ? ` · Not asked: it changed no screen${v.passed === 'failed' && v.note ? ` · ${v.note}` : ''}` : v.answer === 'denied' && v.note ? ` · You said: ${v.note}` : v.status === 'failed' && v.progress ? ` · ${v.progress}` : !v.answer && v.note ? ` · ${v.note}` : ''}${narrow ? ` · ${when}` : ''}`, narrow ? 300 : 500);
       // an answered build says where its answer is (Sent, Testing, Live, Failed), not the row's own state
-      const state = { chip: v.status && ANSWER_STATES[v.status] ? chipOf(ANSWER_STATES, v.status) : chipOf(REVIEW_STATES, v.state) };
+      const state = { chip: v.noScreen && PASSED_STATES[v.passed] ? chipOf(PASSED_STATES, v.passed) : v.status && ANSWER_STATES[v.status] ? chipOf(ANSWER_STATES, v.status) : chipOf(REVIEW_STATES, v.state) };
       const title = { text: cut(v.title || `Pull request ${v.pr}`, narrow ? 120 : 200), sub };
       return { id: `review-${v.id}`, cells: narrow ? [title, state] : [title, state, { text: when }] };
     }),
-    empty: { kind: 'state', state: 'empty', title: 'No build has been asked yet', text: 'Every build that reaches the sandbox is listed here with your answer.' },
+    empty: { kind: 'state', state: 'empty', title: 'No build has been asked yet', text: 'Every build that reaches the sandbox is listed here with your answer. A build that changed no screen is listed too: it did not wait for you.' },
   };
 
   const resets = st.resets.slice(0, SHOWN);

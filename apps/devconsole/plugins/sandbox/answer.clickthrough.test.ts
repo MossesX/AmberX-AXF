@@ -13,6 +13,9 @@
  *   phone     the same page at phone size, dark: Deny with a note, then "the build was told"; by voice "what is
  *             waiting" says where the answer is; the steps are read out for a screen reader
  *
+ *   no screen a build that changed no screen (the gate's own pass): in the history as "No screen changed" with where
+ *             its merge is, on the computer and the phone; never where a build waits for him; nothing to press
+ *
  * With no Playwright or no Postgres on the machine it says so and ends 0 (`SKIPPED`), unless `--must-run`.
  */
 // @ts-nocheck -- node built-ins are typed by tsx at run time
@@ -230,10 +233,52 @@ async function phone() {
   await page.context().close();
 }
 
+/**
+ * A build that changed no screen: the gate passed it without asking him. It is in the history as "No screen changed"
+ * with where its merge is, never in the place where a build waits for his answer, and it has nothing to press.
+ */
+async function noScreen() {
+  const HISTORY = '[data-axf-page="sandbox"] [data-axf-section="reviews"]';
+  const historyOf = (page: any) => page.evaluate((sel: string) => (document.querySelector(sel)?.textContent ?? '').replace(/\s+/g, ' ').trim(), HISTORY);
+  const waitFor = async (page: any, re: RegExp, ms = 40000) => { const start = Date.now(); let text = ''; while (Date.now() - start < ms) { text = await historyOf(page); if (re.test(text)) return { ok: true, text }; await new Promise((r) => setTimeout(r, 250)); } return { ok: false, text }; };
+  await put(3, review(3, {
+    title: 'Pipeline: a quieter log', state: 'merging', send: 'noscreen', judged: 'none', passedAt: new Date().toISOString(), stage: 'testing', screens: false,
+    changed: 'The pipeline writes one line per pass instead of five.', files: { count: 2, names: ['apps/devconsole/plugins/pipeline/host/driver.py', 'apps/devconsole/plugins/pipeline/test.py'] },
+    look: 'No screen changed: all 2 of its files are notes, tests or server code, so it did not wait for you. It merges by itself once CI is green.',
+    note: 'Testing: CI is running on this commit; it goes live when CI is green',
+  }));
+  for (const [size, scheme, name] of [['desktop', 'light', 'desktop-light-7-no-screen'], ['phone', 'dark', 'phone-dark-4-no-screen']]) {
+    const page = await open(size, scheme);
+    const first = await waitFor(page, /No screen changed: testing/, 15000);
+    const top = await seen(page);
+    check(`[${size}] a build that changed no screen is in the history as "No screen changed: testing", and says it was not asked`, first.ok && /Pipeline: a quieter log/.test(first.text) && /Not asked: it changed no screen/.test(first.text), first.text.slice(0, 400));
+    check(`[${size}] it is not shown as a build waiting for his answer or as his answer, and has nothing to press`, !/Pipeline: a quieter log/.test(top.text) && top.presses === 0 && !top.wide, top);
+    const fits = await page.evaluate((sel: string) => { const s = document.querySelector(sel); return !!s && s.scrollWidth <= s.clientWidth + 1 && document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1; }, HISTORY);
+    check(`[${size}] the history fits the window with the longer words`, fits);
+    await page.locator(HISTORY).scrollIntoViewIfNeeded();
+    await shot(page, name);
+    if (size === 'phone') {
+      await mark(3, { state: 'merged', stage: 'live', note: 'Live: merged into main; the live console picks it up within minutes', mergedSha: 'e6'.repeat(20), doneAt: new Date().toISOString() });
+      const live = await waitFor(page, /No screen changed: live/);
+      check('[phone] once it merged, the history says "No screen changed: live" by itself', live.ok && page.loads() === 1 && page.errors.length === 0, [live.text.slice(0, 300), page.loads(), page.errors]);
+      await page.locator(HISTORY).scrollIntoViewIfNeeded();
+      await shot(page, 'phone-dark-5-no-screen-live');
+    }
+    await page.context().close();
+  }
+  const listed = (await STAGE.say(BRETT, 'approval history')).data;
+  check('by voice: "approval history" lists it as a build that changed no screen', listed.ok && listed.command === 'sandbox.reviews' && listed.reviews.some((r: any) => r.pr === 3 && r.noScreen === true && r.passed === 'live' && !r.answer), JSON.stringify(listed).slice(0, 500));
+  const no = (await STAGE.say(BRETT, 'approve')).data;
+  check('by voice: it cannot be approved, it was never asked', no.ok === false && (await rowOf(3)).state === 'merged' && !(await rowOf(3)).answeredAt, no);
+  const help = (await STAGE.say(BRETT, 'sandbox help')).data;
+  check('by voice: help says only a build that changes a screen waits for him', help.ok && /Only a build that changes something you can see/.test(help.said) && /does not wait for you/.test(help.said), help);
+}
+
 try {
   if (AT) {
     await computer();
     await phone();
+    await noScreen();
   }
 } catch (e) {
   check('the click-through ran to its end', false, String((e as Error)?.stack ?? e).slice(0, 900));

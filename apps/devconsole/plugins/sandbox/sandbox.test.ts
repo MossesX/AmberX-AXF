@@ -13,6 +13,9 @@
  *   - cancel, history, the kept-history setting or clear do not do what they say
  *   - after Approve or Deny the page does not say where the answer is (approved, sent, testing, live, or failed with
  *     why), does not read itself again while it is on its way, still offers the buttons, or a second press writes
+ *   - a build that changed no screen (the gate's no-screen pass) is shown as waiting for him or as his answer, can
+ *     be approved or denied, or is not in the history as "No screen changed" with where its merge is; or the help
+ *     still says every build waits in the sandbox
  *   - uninstalling the app leaves a command, a nav entry or one row of it behind
  */
 import { createAmberxShell } from '../../../../framework/core/amberx-shell';
@@ -299,6 +302,40 @@ async function main() {
     check(`sandbox.${c} is a registered command with words to say`, shell.commands('sandbox').some((x: any) => x.id === `sandbox.${c}` && x.phrases.length > 0), c);
   }
   check('clearing the reset history leaves the reviews alone', (await run('sandbox.clear')).ok && (await run('sandbox.reviews')).reviews.length === 4);
+  env.AMBERX_SHA = '0123456789abcdef0123';
+
+  /* ---------------------------------------------------------------- a build that changed no screen did not wait for him */
+  {
+    const SHA_N = 'd4'.repeat(20);
+    const ID_N = 'v000009-d4d4d4d4d4d4';
+    const quiet = (state: string, more: Record<string, unknown> = {}) => review(9, SHA_N, state, { title: 'Notes only', send: 'noscreen', passedAt: new Date().toISOString(), screens: false, look: 'No screen changed: its one file is notes, tests or server code, so it did not wait for you. It merges by itself once CI is green.', askedAt: new Date().toISOString(), ...more });
+    const rowOfGrid = (pg: any) => pg.blocks.find((b: any) => b.id === 'reviews').blocks[0].rows.find((r: any) => r.id === `review-${ID_N}`);
+    const chipIn = (pg: any) => rowOfGrid(pg)?.cells[1].chip;
+    env.AMBERX_SHA = SHA_N; // even with the sandbox running that very commit, it is not his to answer
+    for (const [state, more, word, label, tone] of [
+      ['approved', { stage: 'sent' }, 'sent', 'No screen changed: sent', 'accent'], ['merging', { stage: 'sent' }, 'sent', 'No screen changed: sent', 'accent'],
+      ['merging', { stage: 'testing' }, 'testing', 'No screen changed: testing', 'accent'], ['merging', { stage: 'failed', note: 'Failed: CI failed on this commit (Light PR checks)' }, 'failed', 'No screen changed: failed', 'danger'],
+      ['merged', { stage: 'live' }, 'live', 'No screen changed: live', 'success'], ['closed', {}, 'closed', 'No screen changed: closed', 'muted'],
+    ] as Array<[string, Record<string, unknown>, string, string, string]>) {
+      await sbx.set(`tables/reviews/${ID_N}.json`, quiet(state, more));
+      const listed = (await run('sandbox.reviews')).reviews.find((r: any) => r.id === ID_N);
+      const pg = await pageAt();
+      const phone = await pageAt(390);
+      check(`no screen changed, ${state}${more.stage ? ` (${more.stage})` : ''}: the history lists it as "${label}", a word as well as a tone, wide and on a phone`,
+        listed?.noScreen === true && listed.passed === word && !listed.status && !listed.answer && chipIn(pg)?.label === label && chipIn(pg)?.tone === tone && chipIn(phone)?.label === label
+        && /Not asked: it changed no screen/.test(rowOfGrid(pg).cells[0].sub) && engines.pageProblems(pg).length === 0 && engines.pageProblems(phone).length === 0, JSON.stringify([listed, rowOfGrid(pg)]));
+      check(`no screen changed, ${state}${more.stage ? ` (${more.stage})` : ''}: it is never shown as his answer or as a build waiting for him`, !JSON.stringify(sect(pg)).includes('Notes only') && presses(pg).length === 0 && !/Notes only/.test(pg.said) && !/Notes only/.test((await run('sandbox.waiting')).said));
+      if (word === 'failed') check('a no-screen build that failed says why in the history', /CI failed on this commit/.test(rowOfGrid(pg).cells[0].sub), rowOfGrid(pg).cells[0].sub);
+    }
+    await sbx.set(`tables/reviews/${ID_N}.json`, quiet('merging', { stage: 'testing' }));
+    const [no1, no2] = [await run('sandbox.approve'), await run('sandbox.deny', { note: 'no' })];
+    check('a no-screen pass cannot be approved or denied: it was never asked', !no1.ok && !no2.ok && (await rowAt(ID_N)).state === 'merging' && !(await rowAt(ID_N)).answeredAt, JSON.stringify([no1, no2]));
+    const h = await run('sandbox.help');
+    check('help says that only a build that changes a screen waits for him, and what happens to the others', h.ok && /Only a build that changes something you can see/.test(h.said) && /does not wait for you/.test(h.said) && /No screen changed/.test(h.said) && /when it cannot tell, the build waits for you/.test(h.said) && !/Every build runs there before it merges/.test(h.said), h.said);
+    await sbx.delete(`tables/reviews/${ID_N}.json`);
+    const emptyPg = JSON.stringify(await pageAt());
+    check('nothing of the pass is left on the page once its row is gone', !emptyPg.includes('Notes only'));
+  }
   env.AMBERX_SHA = '0123456789abcdef0123';
 
   // main is not protected on GitHub: the gate tick's one row is shown as one plain line, on the page and by voice

@@ -20,7 +20,7 @@ here changes the old one.
 | Installer (container, routing, wall, database) | `deploy/install-devconsole.sh` |
 | Plugins it ships (amberx-plugin@1), loaded through the shell's plugin loader | `plugins/<folder>/`, `server/plugins.ts` |
 | The sandbox (sandbox.amberxai.com, off a test copy of the repo) | `plugins/sandbox/`, `deploy/install-sandbox.sh` |
-| The sandbox gate (nothing merges until Brett approved that commit in the sandbox) | `plugins/sandbox/`, `deploy/sandbox-gate.mjs`, `.github/workflows/merge-gate.yml`, `deploy/branch-protection.mjs` |
+| The sandbox gate (a build that changes a screen merges only after Brett approved that commit in the sandbox; one that changes none merges by itself on green CI) | `plugins/sandbox/`, `deploy/sandbox-gate.mjs`, `.github/workflows/merge-gate.yml`, `deploy/branch-protection.mjs` |
 | Edit mode (tap a piece of a screen and change it there; saved as asset changes) | `framework/core/amberx-edit.ts` |
 | The selection matrix (check the logged tweaks, land just those through CI) | `framework/core/amberx-edit-land.ts`, `deploy/devconsole-land.mjs`, landed assets in `assets/` |
 | Settings pages (every app and plugin lists its settings; the framework makes the page) | `framework/core/settings-list.ts`, `settings-page.ts`, `framework/schemas/settings-list.json`; the CI check: `framework/core/settings-check.mjs` |
@@ -494,19 +494,50 @@ amberxai.com zone). By hand: `--reset [branch]`, `--check`.
 
 ### Approve or deny before anything merges (the sandbox gate)
 
-Nothing merges into main until Brett approved that exact commit in the sandbox (sandbox-gate@1). Every build goes
-through it, screens or not, emergency or not, and no build has to ask.
+Only builds that change a screen wait in the sandbox (Brett, Dec 28 2026: "You don't need to do things in the sandbox
+unless it's a UI."; this replaces "everything is approved in the sandbox", Dec 22 2026). A build that changes
+something he can see (a page, dialog, menu, style, skin, icon, phone screen or overlay) merges into main only after
+he approved that exact commit in the sandbox (sandbox-gate@1). A build that changes nothing on screen is not put in
+the sandbox and does not wait for him: it merges by itself once its CI is green. Every build goes through the gate,
+emergency or not, and no build has to ask.
+
+**How the gate tells.** From the files the pull request really changes, as GitHub lists them (every page of the list,
+checked against GitHub's own count, and a renamed file by its old name too), never from what the build says about
+itself (`judgeChange` and `fileKind` in `deploy/sandbox-gate.mjs`):
+
+| The pull request changes | The gate says | What happens |
+| --- | --- | --- |
+| only files it knows cannot change a screen: notes and docs (`_claude/`, `*.md`), tests, drills and benches, server code (`*.py`, `*.sql`, container files), the installers and host scripts in `deploy/`, `services/`, the build tools in `framework/cli/` | no screen changed | not put in the sandbox, not asked: a signed no-screen pass, CI, then the merge |
+| a file that draws: `*.tsx`, `*.css`, `*.html`, pictures and icons, fonts, anything under an `assets/` folder (skins, themes, menus, dialogs), a page (`screen.ts`, `main.mjs`), a manifest (`plugin.json`, `app.manifest.json`), Android code and layouts | a screen change | waits for him in the sandbox |
+| any other file (the gate does not know it), or a list of files it could not read whole | cannot tell: counts as a screen change | waits for him in the sandbox |
+| the gate's own files or the CI workflows (`.github/`) | the gate itself | always waits for him |
+
+A mix waits: one screen file among any number of others is a screen change. A new commit is a new row and is judged
+again, so a build that turns into a screen change on a later commit waits from that commit on, and the pass of the
+earlier commit does not carry over. The list of files that cannot change a screen is short on purpose; adding to it
+is a change to the gate, which he approves.
+
+**A no-screen pass is still the gate's signed answer.** The tick signs it with the gate's key for that exact commit
+and `merge-gate.yml` writes the same required status, `Sandbox approval (Brett)`, with the words "No screen changed
+(notes, tests or server code only): not waiting for Brett, it merges once CI is green". Before it writes it, the
+workflow reads the pull request's files itself, from main's copy of the rule, and refuses the pass (a red run, no
+status) when any file could change a screen, whatever the signed answer says. The pass is a row like any other
+(`send: 'noscreen'`): the Sandbox page lists it in *Builds approved and denied* as **No screen changed** with where
+its merge is (sent, testing, live, failed), and "approval history" says it by voice. It cannot be approved or
+denied, and it is never shown as his answer. While a build he sent live is still on its way into main, a no-screen
+build that is green merges right after it, not under it. Main stays protected with no bypass.
 
 | Say | Command | What it does |
 | --- | --- | --- |
 | "what needs my approval" / "what is waiting" | `sandbox.waiting` | the build in the sandbox now: what changed in plain words, the proof it works (its CI checks), how many are queued |
 | "approve" / "approve it" | `sandbox.approve` | yes to that build: that exact commit merges and ships live |
 | "deny" / "deny it because <note>" | `sandbox.deny` | no, with an optional note: a different version comes back and asks again |
-| "approval history" / "what did i approve" | `sandbox.reviews` | every build asked, and what he said |
+| "approval history" / "what did i approve" | `sandbox.reviews` | every build asked and what he said, and every build that changed no screen and was passed without asking |
 
 1. **Every pull request is asked.** Every 5 minutes the gate's tick on the VPS (`deploy/sandbox-gate.mjs --tick`)
    gives every open pull request into main a row for its head commit in the plugin's `reviews` table (the sandbox's
-   own database). One at a time, oldest first, it gets the build ready (main pulled into its branch if main moved on;
+   own database), and judges it from its files (above). A build that changes no screen leaves the line there. The
+   others wait: one at a time, oldest first, it gets the build ready (main pulled into its branch if main moved on;
    a build whose CI already ran red, or that conflicts, does not hold the line up) and puts it in the sandbox. Work
    that stays in the sandbox runs no CI (Brett, Dec 25 2026): the gate starts none and waits for none before it shows
    a build: the test copy is made again from the build's own branch and the sandbox is rebuilt, so what
@@ -514,7 +545,7 @@ through it, screens or not, emergency or not, and no build has to ask.
    Pull requests that were open before the gate was switched on (`GATE_OLD_UPTO`, Dec 24 2026) get no row and never
    reach his line until he says what to do with them; `node deploy/sandbox-gate.mjs --old` lists them, grouped.
 2. **Parked.** The row is `showing` until Brett answers. Nothing runs while it waits: no time cap, no build slot, no
-   runner, no tokens. A build with nothing on screen says so and shows what changed and the proof it works instead.
+   runner, no tokens. The row says why it waits: the screen files it changes, or the files the gate cannot tell about.
 3. **Approve and deny count only in the sandbox**, and only while the sandbox runs the very commit of that build
    (the host's own commit is compared), so what he approves is what he is looking at. The plugin writes his answer
    into the row and does nothing else. **The page shows that the answer was taken, and where it is:** right after the
@@ -543,7 +574,7 @@ through it, screens or not, emergency or not, and no build has to ask.
 Why no build can skip it: main's ruleset requires that status from GitHub Actions, with no bypass
 (`deploy/branch-protection.mjs`). Only `merge-gate.yml` writes it; it starts on `repository_dispatch` only, so it
 always runs main's copy and never a build branch's; and it writes success only for an answer signed with the gate's
-key, which is on the VPS (root only, `/etc/devconsole-sandbox/gate.key`). GitHub holds only the public half
+key (his approval, or a no-screen pass that its own look at the files agrees with), which is on the VPS (root only, `/etc/devconsole-sandbox/gate.key`). GitHub holds only the public half
 (`GATE_PUBLIC_LINE` in main's copy of `deploy/sandbox-gate.mjs`), which can check an answer and never make one.
 
 Switched on Dec 24 2026 on the VPS: `sudo node deploy/sandbox-gate.mjs --install` checks that the sandbox answers

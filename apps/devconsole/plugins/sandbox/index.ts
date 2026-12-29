@@ -17,9 +17,12 @@
  *   history  every reset asked, and what came of it
  *   clear    forget the finished ones
  *
- * And it is where Brett approves or denies a build before it merges (sandbox-review@1). Every open pull request into
- * main gets a row in its `reviews` table, written by the VPS's gate tick (`deploy/sandbox-gate.mjs`), which puts one
- * build at a time in the sandbox from its own branch:
+ * And it is where Brett approves or denies a build that changes a screen before it merges (sandbox-review@1). Every
+ * open pull request into main gets a row in its `reviews` table, written by the VPS's gate tick
+ * (`deploy/sandbox-gate.mjs`). The tick judges each build from the files it really changes. One that changes a screen
+ * (or that it cannot tell about) is put in the sandbox from its own branch, one at a time, and waits for his answer.
+ * One that changes nothing on screen is not put in the sandbox and does not wait: the tick passes it (`send:
+ * 'noscreen'`), it merges by itself once CI is green, and it is listed in the history as "No screen changed".
  *
  *   waiting  the build in the sandbox now: what changed in plain words, the proof it works, and how many are queued
  *   approve  yes to the build that is showing. Only in the sandbox, and only while the sandbox runs that exact
@@ -70,6 +73,8 @@ interface ReviewRow {
   after?: string; note?: string; answeredAt?: string; shownAt?: string; doneAt?: string; mergedSha?: string;
   /** the gate's: where a send is (sent, testing, live, failed), a denial that was told, a send he took back */
   stage?: string; told?: boolean; back?: unknown;
+  /** the gate's: `noscreen` = it changed no screen, so the gate passed it without asking him, and when it did */
+  send?: string; passedAt?: string;
 }
 
 /** Where an answer of his is: one word, whether it is still on its way, and one plain line (why, when it failed). */
@@ -107,6 +112,17 @@ export function progressOf(row: ReviewRow): Progress | null {
     default:
       return null;
   }
+}
+
+/** The gate's mark on a row it passed without asking him, because the build changed no screen. */
+const NO_SCREEN = 'noscreen';
+/** Where a no-screen build is on its way into main: one word, read off the row as the gate left it. */
+export type PassedStatus = 'sent' | 'testing' | 'live' | 'failed' | 'closed';
+export function passedOf(row: Pick<ReviewRow, 'state' | 'stage'>): PassedStatus {
+  if (row.state === 'merged') return 'live';
+  if (row.state === 'closed') return 'closed';
+  if (row.stage === 'failed' || row.state === 'denied' || row.state === 'failed') return 'failed';
+  return row.stage === 'testing' ? 'testing' : 'sent';
 }
 
 export interface Protection { state: 'protected' | 'open' | 'off'; protected: boolean; line: string; since?: string }
@@ -184,6 +200,8 @@ const shown = ({ id, row }: { id: string; row: ReviewRow }) => ({
   ...(row.changed ? { changed: row.changed } : {}), ...(row.proof ? { proof: row.proof } : {}), ...(row.files ? { files: row.files } : {}),
   ...(row.note ? { note: row.note } : {}), ...(row.answeredAt ? { answeredAt: row.answeredAt } : {}), ...(row.mergedSha ? { mergedSha: row.mergedSha.slice(0, 12) } : {}),
   ...(row.doneAt ? { doneAt: row.doneAt } : {}),
+  // a build that changed no screen: the gate passed it without asking him; where its merge is, from the same row
+  ...(row.send === NO_SCREEN ? { noScreen: true, passed: passedOf(row), ...(row.passedAt ? { passedAt: row.passedAt } : {}) } : {}),
   ...((p) => (p ? { status: p.status, answer: p.answer, moving: p.moving, progress: p.line } : {}))(progressOf(row)),
 });
 
@@ -371,7 +389,8 @@ const visit: PluginRun = async (_args, ctx) => {
 const help: PluginRun = async () => ({
   said: [
     `The sandbox is a second console at ${SANDBOX_URL.replace(/^https:\/\//, '')}, running a test copy of the repo with its own database. Nothing done there touches anything live.`,
-    'Every build runs there before it merges. When one is ready it shows on this page with what changed and the proof it works: open the sandbox, look at it, then press Approve or Deny (with a note). Approve merges that exact commit; Deny brings a different version back. After the press the page says where your answer is and keeps it current by itself: approved, sent, testing, live, or failed with why. A build takes one answer.',
+    'Only a build that changes something you can see (a page, dialog, menu, style, skin, icon, phone screen or overlay) waits for you there. When one is ready it shows on this page with what changed and the proof it works: open the sandbox, look at it, then press Approve or Deny (with a note). Approve merges that exact commit; Deny brings a different version back. After the press the page says where your answer is and keeps it current by itself: approved, sent, testing, live, or failed with why. A build takes one answer.',
+    'A build that changes nothing on screen (notes, tests, server code) is not put in the sandbox and does not wait for you: it merges by itself once its tests are green, and the history lists it as "No screen changed". The gate decides from the files a build really changes, never from what the build says; when it cannot tell, the build waits for you like a screen change.',
     'Make a fresh test copy starts the sandbox over from a branch; it is made within five minutes and can be cancelled until it starts.',
     'Say "what is waiting", "approve", "deny it because …", "is main protected", "reset the sandbox", "sandbox history" or "go to the sandbox".',
   ].join(' '),
