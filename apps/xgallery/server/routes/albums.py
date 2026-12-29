@@ -12,6 +12,9 @@ Routes
   DELETE /api/albums/{id}/items/{media_id}    owner; removes it from this album only
   PUT    /api/albums/{id}/items/order         owner; { mediaIds: [...] } the full new order
 
+A new album gets its name as its public link name (`link`, see `..linknames` and `routes/links.py`) when that one
+is free; the owner sees and edits it through /api/albums/{id}/link.
+
 Visibility: a private album is answered as 404 (never 403, so its existence does not leak) unless the request
 carries the owner session or an unlocked share for it. The share check is `share_allows(request, album_id)` in
 `.share`, imported lazily: while that module is absent every share check is False.
@@ -37,6 +40,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
 
 from .. import store
 from ..deps import current_owner, require_owner
+from ..linknames import free_link
 
 log = logging.getLogger("xgallery.albums")
 
@@ -213,6 +217,7 @@ def _album_view(album: dict, items: list[dict], owner: Any, share: str = "") -> 
         out["hasPassword"] = bool(album.get("password_hash") or album.get("passwordHash"))
         out["favorite"] = bool(album.get("favorite_at"))
         out["sortOrder"] = album.get("sort_order") if isinstance(album.get("sort_order"), int) else None
+        out["link"] = album.get("link") or None  # the public link name (routes/links.py); live only while public
     return out
 
 
@@ -340,9 +345,11 @@ def create_album(body: Any = Body(None), owner: Any = Depends(require_owner)):
     if not isinstance(private, bool):
         raise _error(400, "invalid", "private must be true or false", field="private")
     now = _now()
+    # The album's name is its link (xgallery.amberxai.com/<link>) when that link is free; else the owner picks one.
+    taken = {str(a["link"]) for a in _list(ALBUMS_TABLE) if a.get("link")}
     album = {"id": "a_" + secrets.token_urlsafe(9).replace("-", "x").replace("_", "y"), "title": title,
              "description": description, "cover_media_id": None, "private": private,
-             "created_at": now, "updated_at": now}
+             "link": free_link(title, taken), "created_at": now, "updated_at": now}
     _put(ALBUMS_TABLE, album["id"], album)
     return _album_view(album, [], owner)
 
