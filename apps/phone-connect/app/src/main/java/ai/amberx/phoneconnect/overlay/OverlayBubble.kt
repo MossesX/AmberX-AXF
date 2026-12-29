@@ -411,15 +411,15 @@ object OverlayBubble {
         ).apply { gravity = Gravity.TOP or Gravity.START }
         val host = object : LinearLayout(ctx) {
             /** A finger on the bubble or its menu: the window is never added again under it ([raiseNow] waits for the lift). */
-            override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-                when (e.actionMasked) {
+            override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+                when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN -> touching = true
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         touching = false
                         if (raiseWaits) ui.post { raiseNow() } // after the tap itself has run
                     }
                 }
-                return super.dispatchTouchEvent(e)
+                return super.dispatchTouchEvent(ev)
             }
         }.apply {
             // a tap anywhere else folds the menu (when that setting is on)

@@ -86,7 +86,14 @@ Looked at and ruled out as the cause:
     manifest, only the console app let in), `manifestMaySeePhoneConnect`, `toldAfterTheWindowIsAdded`,
     `boxesGoOverTheRoadAsText`
 - `apps/phone-connect` `LinkRulesTest`: `boxesGoBetweenTheAppsAsText`, `theBubbleSettlesBesideTheToolbar`. Kotlin does
-  not compile on the build box; GitHub Actions (`android.yml`) compiles both apps and runs both test sets.
+  not compile on the build box, so GitHub Actions compiled both apps and ran both test sets on this step's branch:
+  `android.yml` run 52466865850, **green** (both APKs built and signed, console-droid and Phone Connect unit tests
+  pass, the web console, the build engine sweep and the cheap checks too).
+- `node framework/cli/framework-rules.mjs check`: 20 rule checks pass.
+- `node framework/cli/ci-scope.mjs tests --run` for the changed files, on the build box: 145 of 174 pass. The other
+  29 are old console plugin tests that cannot run on this box (no `python` command: 9; Node 20 has no
+  `--experimental-strip-types`: 14; `esbuild` not installed: 5; one needs the data service, switched off for the
+  run). CI ran the same list green.
 
 ## Not done, and why
 
