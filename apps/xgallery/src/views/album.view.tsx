@@ -6,16 +6,24 @@
  * The owner also gets: Add from library (pick media not yet in the album), per-item Move earlier / Move later
  * (album order, on the All tab), Set as cover and Remove from album, Edit (title, description), Delete album, and
  * Privacy, which lazily opens ../components/AlbumPrivacyDialog when that component is part of the app (and is not
- * offered when it is not).
+ * offered when it is not), and Favorite, which marks the whole album as one of the owner's favorites.
+ *
+ * A tap on a photo or video opens the full-screen viewer (../components/GalleryViewer) over the album, at that item,
+ * with every loaded item of the current tab in album order. Copy link in the viewer gives out the album's private
+ * link when the album is private (it is made when there is none), else the item's own page.
  *
  * Layout only below: every colour, size, gap and radius is a theme token; controls are the framework's.
  */
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent, type MouseEvent } from 'react';
 import { Button, Container, Icon, IconButton, Note, TabGroup, TextField, type TabDef } from '../axf/react';
 import {
   addAlbumItems, countLine, deleteAlbum, formatDuration, getAlbum, listAlbumItems, listAllAlbumItems, listLibraryMedia,
   patchAlbum, removeAlbumItem, reorderAlbumItems, stillOf, useIsOwner, type Album, type AlbumKind, type AlbumMedia,
 } from '../api/albums';
+import { favoriteErrorMessage, setFavorite } from '../api/favorites';
+import { makeShareLink } from '../api/share';
+import { currentShare } from '../api/social';
+import { useGalleryViewer, type CopyLink, type GalleryMedia } from '../components/GalleryViewer';
 import { isHttpError } from '../lib/http';
 import { navigate } from '../lib/router';
 import type { ViewProps } from '../lib/views';
@@ -158,11 +166,11 @@ interface ItemTools {
   onRemove: () => void;
 }
 
-function Tile({ m, isCover, tools }: { m: AlbumMedia; isCover: boolean; tools?: ItemTools }) {
+function Tile({ m, isCover, tools, onOpen }: { m: AlbumMedia; isCover: boolean; tools?: ItemTools; onOpen?: (e: MouseEvent) => void }) {
   const moveHint = tools && !tools.canMove ? ' (on the All tab)' : '';
   return (
     <li className="xg-album__cell">
-      <a className="xg-album__tile" href={`/m/${encodeURIComponent(m.id)}`} data-kind={m.kind} title={m.caption || undefined} aria-label={describe(m)}>
+      <a className="xg-album__tile" href={`/m/${encodeURIComponent(m.id)}`} data-kind={m.kind} title={m.caption || undefined} aria-label={describe(m)} onClick={onOpen}>
         <Still m={m} />
         <DurationChip m={m} />
         {isCover && <span className="xg-album__chip xg-album__chip--cover"><Icon name="star" size={10} />Cover</span>}
@@ -335,8 +343,43 @@ export function Component({ params }: ViewProps) {
   const [busyId, setBusyId] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
+  const [faving, setFaving] = useState(false);
   // the newest items request wins: a slow answer for an old tab never overwrites the current one
   const seq = useRef(0);
+
+  /** Copy link in the viewer: a private album's private link (made when there is none), else the item's page. */
+  const linkFor = useCallback(async (m: GalleryMedia): Promise<CopyLink | null> => {
+    if (album?.private) {
+      if (!owner) return null;
+      const p = await makeShareLink(id);
+      return p.link ? { url: p.link.url, note: 'Private link copied. It opens this whole album, nothing else.' } : null;
+    }
+    const share = currentShare();
+    const url = new URL(`/m/${encodeURIComponent(m.id)}`, window.location.href);
+    if (share) url.searchParams.set('share', share);
+    return { url: url.href };
+  }, [album?.private, owner, id]);
+  const viewer = useGalleryViewer({
+    label: album?.title,
+    linkFor,
+    onFavorite: (mid, on) => setItems((list) => list.map((x) => (x.id === mid ? { ...x, favorite: on } : x))),
+  });
+
+  const toggleAlbumFavorite = async () => {
+    if (!album || faving) return;
+    const on = !album.favorite;
+    setFaving(true);
+    setAlbum({ ...album, favorite: on });
+    try {
+      await setFavorite('album', id, on);
+      setMessage({ tone: 'success', text: on ? 'Album added to favorites.' : 'Album removed from favorites.' });
+    } catch (err) {
+      setAlbum((a) => (a ? { ...a, favorite: !on } : a));
+      setMessage({ tone: 'danger', text: favoriteErrorMessage(err) });
+    } finally {
+      setFaving(false);
+    }
+  };
 
   const loadAlbum = useCallback(async () => {
     try {
@@ -506,7 +549,10 @@ export function Component({ params }: ViewProps) {
           {owner && (
             <div className="xg-album__bar" role="toolbar" aria-label="Album tools" data-axf-toolbar="xgallery.album.tools">
               <Button tone="primary" size="sm" icon="plus" onClick={() => setPanel(panel === 'add' ? '' : 'add')} aria-expanded={panel === 'add'}>Add from library</Button>
-              {PrivacyDialog && <Button size="sm" icon="lock" onClick={() => setPrivacyOpen(true)}>Privacy</Button>}
+              <Button size="sm" icon="star" aria-pressed={!!album.favorite} busy={faving} onClick={() => void toggleAlbumFavorite()}>
+                {album.favorite ? 'Favorite' : 'Add to favorites'}
+              </Button>
+              {PrivacyDialog && <Button size="sm" icon="lock" onClick={() => setPrivacyOpen(true)}>Privacy and links</Button>}
               <Button size="sm" icon="edit" onClick={() => setPanel(panel === 'edit' ? '' : 'edit')} aria-expanded={panel === 'edit'}>Edit</Button>
               <Button tone="danger" size="sm" icon="trash" busy={deleting} confirm={`Delete the album “${album.title}”? The photos and videos stay in the library.`} onClick={() => void removeAlbum()}>Delete</Button>
             </div>
@@ -553,6 +599,7 @@ export function Component({ params }: ViewProps) {
               key={m.id}
               m={m}
               isCover={m.id === coverId}
+              onOpen={viewer.click(items, i)}
               tools={owner ? {
                 canMove: kind === 'all',
                 first: i === 0,
@@ -572,6 +619,8 @@ export function Component({ params }: ViewProps) {
           <Button tone="ghost" icon="chevron-down" busy={more} onClick={() => void loadMore()}>More</Button>
         </div>
       )}
+
+      {viewer.element}
 
       {owner && PrivacyDialog && privacyOpen && (
         <Suspense fallback={null}>

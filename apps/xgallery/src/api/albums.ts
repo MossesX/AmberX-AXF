@@ -44,6 +44,8 @@ export interface AlbumMedia {
   public?: boolean;
   /** owner only: the albums this item is in */
   albumIds?: string[];
+  /** owner only: one of the owner's favorites (api/favorites.ts) */
+  favorite?: boolean;
 }
 
 /** xg-album@1. `private`, `hasPassword` and `shareCount` come to the owner only. */
@@ -59,6 +61,8 @@ export interface Album {
   private?: boolean;
   hasPassword?: boolean;
   shareCount?: number;
+  /** owner only: one of the owner's favorites (api/favorites.ts) */
+  favorite?: boolean;
 }
 
 /** xg-list@1. `next` is the cursor for the following page, empty at the end. */

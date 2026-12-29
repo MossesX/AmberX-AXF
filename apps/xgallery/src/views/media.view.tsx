@@ -1,13 +1,17 @@
 /**
  * One photo or video, large (/m/:id). A photo is shown whole; a video plays in the browser's own player (the file
  * route answers range requests, so it seeks). Under it: the caption, when it was posted, and the likes and comments
- * slot. The owner can edit the caption and delete the item.
+ * slot. The owner can edit the caption and delete the item, and mark it as a favorite. Full screen (or a tap on the
+ * photo) opens it in the full-screen viewer, as large as the screen allows both ways up.
  *
  * A private item the visitor may not see answers 404, so it reads the same as one that does not exist.
  */
 import { Suspense, lazy, useEffect, useState, type CSSProperties, type ComponentType, type FormEvent } from 'react';
 import { Button, Chip, Icon, Note, TextField } from '../axf/react';
 import { CAPTION_MAX, deleteMedia, formatBytes, formatDuration, getMedia, isAbort, mediaErrorMessage, patchCaption, type Media } from '../api/media';
+import { favoriteErrorMessage, setFavorite } from '../api/favorites';
+import { currentShare } from '../api/social';
+import { useGalleryViewer } from '../components/GalleryViewer';
 import { isHttpError } from '../lib/http';
 import { navigate } from '../lib/router';
 import { useOwnerState } from '../lib/session';
@@ -151,6 +155,17 @@ export function Component({ params }: ViewProps) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [faving, setFaving] = useState(false);
+  const viewer = useGalleryViewer({
+    noDetails: true,
+    linkFor: (m) => {
+      const url = new URL(`/m/${encodeURIComponent(m.id)}`, window.location.href);
+      const share = currentShare();
+      if (share) url.searchParams.set('share', share);
+      return { url: url.href };
+    },
+    onFavorite: (_id, on) => setLoad((l) => (l.state === 'ready' ? { state: 'ready', item: { ...l.item, favorite: on } } : l)),
+  });
 
   useEffect(() => {
     const ctl = new AbortController();
@@ -222,6 +237,22 @@ export function Component({ params }: ViewProps) {
     }
   };
 
+  const toggleFavorite = async () => {
+    if (faving) return;
+    const on = !item.favorite;
+    setFaving(true);
+    setActionError('');
+    setLoad({ state: 'ready', item: { ...item, favorite: on } });
+    try {
+      await setFavorite('media', item.id, on);
+    } catch (e) {
+      setLoad({ state: 'ready', item: { ...item, favorite: !on } });
+      setActionError(favoriteErrorMessage(e));
+    } finally {
+      setFaving(false);
+    }
+  };
+
   const isVideo = item.kind === 'video';
   const when = longDate(item.createdAt);
   const what = isVideo ? 'video' : 'photo';
@@ -231,6 +262,12 @@ export function Component({ params }: ViewProps) {
       <div style={bar} role="toolbar" aria-label={isVideo ? 'Video' : 'Photo'}>
         <Button tone="ghost" size="sm" icon="arrow-left" onClick={back}>Back</Button>
         <span style={grow} />
+        <Button size="sm" icon="maximize" onClick={() => viewer.open([item], 0)}>Full screen</Button>
+        {isOwner && (
+          <Button size="sm" icon="star" aria-pressed={!!item.favorite} busy={faving} onClick={() => void toggleFavorite()}>
+            {item.favorite ? 'Favorite' : 'Add to favorites'}
+          </Button>
+        )}
         {isOwner && !editing && (
           <Button size="sm" icon="edit" disabled={deleting} onClick={() => setEditing(true)}>{item.caption ? 'Edit caption' : 'Add caption'}</Button>
         )}
@@ -254,7 +291,7 @@ export function Component({ params }: ViewProps) {
             aria-label={item.caption || 'Video'}
           />
         ) : (
-          <img style={media} src={item.url} alt={item.caption} decoding="async" draggable={false} width={item.width ?? undefined} height={item.height ?? undefined} />
+          <img style={{ ...media, cursor: 'zoom-in' }} onClick={() => viewer.open([item], 0)} src={item.url} alt={item.caption} decoding="async" draggable={false} width={item.width ?? undefined} height={item.height ?? undefined} />
         )}
       </figure>
 
@@ -271,6 +308,7 @@ export function Component({ params }: ViewProps) {
       </div>
 
       <MediaSocial id={item.id} />
+      {viewer.element}
     </article>
   );
 }
