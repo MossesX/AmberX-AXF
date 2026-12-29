@@ -68,9 +68,9 @@ async function main() {
   /* ---------------- which may be open twice ---------------- */
 
   const single = (id: string) => manifestOf(id)?.single === true;
-  check('Build Studio, Rules, Skins and Users say they run in one window only', ['build-studio', 'rules', 'skins', 'users'].every(single));
+  check('Build Studio, Rules, Skins, Users and X Gallery say they run in one window only', ['build-studio', 'rules', 'skins', 'users', 'xgallery'].every(single));
   check('Sandbox, Pipeline and Phone Connect may be open twice', ['sandbox', 'pipeline', 'phone-connect'].every((id) => !single(id)));
-  check('the shell knows each of them as it says', same(shell.apps().filter((a) => a.single).map((a) => a.id).sort(), ['build-studio', 'rules', 'skins', 'users']));
+  check('the shell knows each of them as it says', same(shell.apps().filter((a) => a.single).map((a) => a.id).sort(), ['build-studio', 'rules', 'skins', 'users', 'xgallery']));
 
   /* ---------------- two windows of Sandbox ---------------- */
 
