@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from 're
 import { Button, Icon, Note } from '../axf/react';
 import { formatDuration, isAbort, listMedia, mediaErrorMessage, type Media, type MediaFilter, type MediaPage } from '../api/media';
 import { SELECTION_CSS, SelectTick, type Selection } from './Selection';
+import { CTX, rememberMedia, useGalleryChanged } from '../gallery/live';
 
 export interface MediaGridProps {
   /** Which kind to list from the library (ignored when `load` is given). Default `all`. */
@@ -86,7 +87,7 @@ function Tile({ item, href, selection, index }: { item: Media; href: string; sel
   return (
     <li {...(selection ? selection.pressProps(index) : {})}>
       {selection && <SelectTick sel={selection} index={index} id={item.id} label={label} />}
-      <a href={href} style={tile} data-kind={item.kind} title={item.caption || undefined} aria-label={label}>
+      <a href={href} style={tile} data-kind={item.kind} data-fx-ctx-target={CTX.media} data-fx-ctx-payload={item.id} title={item.caption || undefined} aria-label={label}>
         {src && !broken
           ? <img src={src} alt="" loading="lazy" decoding="async" draggable={false} style={image} onError={() => setBroken(true)} />
           : <span style={placeholder} aria-hidden="true"><Icon name={video ? 'play' : 'file'} size={24} /></span>}
@@ -130,6 +131,7 @@ export function MediaGrid({ kind = 'all', load, hrefFor = defaultHref, emptyLabe
       const seen = new Set(have.map((i) => i.id));
       const all = [...have, ...page.items.filter((i) => !seen.has(i.id))];
       setItems(all);
+      rememberMedia(all);
       setNext(page.next);
       setPhase(page.next ? 'idle' : 'done');
       onItemsRef.current?.(all);
@@ -158,6 +160,9 @@ export function MediaGrid({ kind = 'all', load, hrefFor = defaultHref, emptyLabe
     io.observe(el);
     return () => io.disconnect();
   }, [phase, next, error, items, fetchPage]);
+
+  // a menu or voice changed something (moved, deleted, favorited): read the list again from the start
+  useGalleryChanged((what) => { if (what === 'media') void fetchPage('', []); });
 
   const empty = phase === 'done' && !items.length && !error;
   const retry = () => void fetchPage(items.length ? next : '', items);

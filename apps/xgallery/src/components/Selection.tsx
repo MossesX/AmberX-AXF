@@ -193,8 +193,15 @@ export function useSelection(order: readonly string[]): Selection {
       },
       onPointerUp: cancelHold,
       onPointerCancel: cancelHold,
-      // the phone's own long-press menu (save image, open link) would cover the tile
-      onContextMenu: (e) => { if (fired.current || hold.current || active) e.preventDefault(); },
+      // the phone's own long-press menu (save image, open link) would cover the tile; a right-click with a mouse opens
+      // the tile's own menu (data-fx-ctx-target inside the cell): the shell skips the cell, which a hold selects
+      onContextMenu: (e) => {
+        if (fired.current || hold.current || active) { e.preventDefault(); return; }
+        const el = (e.target as Element).closest('[data-fx-ctx-target]');
+        if (!el || !(e.currentTarget as Element).contains(el)) return;
+        e.preventDefault();
+        rt.openContext(e.clientX, e.clientY, el.getAttribute('data-fx-ctx-target') ?? 'default', el.getAttribute('data-fx-ctx-payload') ?? undefined);
+      },
       onClickCapture: (e) => {
         // the tick box handles its own clicks
         if ((e.target as HTMLElement).closest('.xg-sel__tick')) return;

@@ -3,8 +3,8 @@
   "type": "nav-menu",
   "id": "default-xgallery-nav",
   "name": "X Gallery navigation menu (default)",
-  "version": "1.0.0",
-  "description": "X Gallery's own default navigation menu, locked until another one built for xgallery is picked (app-menus@1). Started from \"sidebar-list\".",
+  "version": "1.1.0",
+  "description": "X Gallery's own navigation menu (app-menus@1). The app fills it with the gallery's places (Feed, Albums, Favorites, Library, Upload, Settings; the owner-only ones for the owner alone); Albums opens a submenu of the albums themselves (navStyle: sub menus that slide open).",
   "author": "AmberX AXF",
   "tags": [
     "default",
@@ -14,6 +14,7 @@
   "data": {
     "style": "list",
     "sections": [],
-    "builtFor": "app:xgallery"
+    "builtFor": "app:xgallery",
+    "navStyle": true
   }
 }

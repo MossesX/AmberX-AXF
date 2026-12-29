@@ -14,6 +14,7 @@ import { Suspense, lazy, useEffect, useState, type ComponentType, type MouseEven
 import { Button, Chip, Container, Icon, Note, TextField } from '../axf/react';
 import { POST_TEXT_MAX, countLabel, deletePost, feedErrorMessage, fullTime, getPost, timeAgo, updatePost, type Post } from '../api/feed';
 import { formatDuration, type Media } from '../api/media';
+import { CTX } from '../gallery/live';
 
 export interface PostCardProps {
   post: Post;
@@ -151,7 +152,7 @@ function Tile({ item, extra, onOpen }: { item: Media; extra: number; onOpen?: (e
   const what = video ? 'video' : 'photo';
   const label = `Open ${what}${item.caption ? `: ${item.caption}` : ''}${extra > 0 ? `, and ${extra} more` : ''}`;
   return (
-    <a className="xg-post__tile" href={`/m/${encodeURIComponent(item.id)}`} data-kind={item.kind} aria-label={label} title={item.caption || undefined} onClick={onOpen}>
+    <a className="xg-post__tile" href={`/m/${encodeURIComponent(item.id)}`} data-kind={item.kind} data-fx-ctx-target={CTX.media} data-fx-ctx-payload={item.id} aria-label={label} title={item.caption || undefined} onClick={onOpen}>
       {src && !broken
         ? <img className="xg-post__img" src={src} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(true)} />
         : <Icon name={video ? 'play' : 'file'} size={24} />}

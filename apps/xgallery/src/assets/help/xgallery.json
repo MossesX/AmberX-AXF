@@ -1,0 +1,277 @@
+{
+  "$axf": "asset@1",
+  "type": "help",
+  "id": "xgallery",
+  "name": "X Gallery help",
+  "version": "1.0.0",
+  "description": "Help mode entries for X Gallery: every command of its menus, toolbar, context menus, viewer and upload screen, with the words that run it by voice (generated from src/gallery/words.ts; tests/menus-voice.test.mjs checks they agree).",
+  "author": "AmberX AXF",
+  "tags": [
+    "help",
+    "xgallery",
+    "voice"
+  ],
+  "data": {
+    "scope": "app:xgallery",
+    "entries": [
+      {
+        "target": "xgallery.voice",
+        "title": "Voice commands",
+        "text": "Everything in X Gallery can be said. Say What can I say for the whole list. A command said where it cannot work says so and changes nothing.",
+        "kind": "screen"
+      },
+      {
+        "target": "action:go.feed",
+        "title": "Feed",
+        "text": "Say: “feed”, “go to the feed”, “open the feed”, “show the feed”. Works in anywhere.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:go.albums",
+        "title": "Albums",
+        "text": "Say: “albums”, “go to albums”, “open albums”, “show albums”. Works in anywhere.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:go.favorites",
+        "title": "Favorites",
+        "text": "Say: “favorites”, “go to favorites”, “open favorites”, “show favorites”. Works in anywhere (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:go.library",
+        "title": "Library",
+        "text": "Say: “library”, “media”, “go to the library”, “open the library”. Works in anywhere (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.album.open",
+        "title": "Open an album",
+        "text": "Say: “open album …”, “open the album …”, “open the … album”, “show album …”. Works in anywhere. The … is the album’s name.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:go.upload",
+        "title": "Upload photos and videos",
+        "text": "Say: “upload”, “upload photos”, “upload videos”, “upload photos and videos”. Works in anywhere (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.album.new",
+        "title": "New album",
+        "text": "Say: “new album”, “make an album”, “create an album”, “new album …”. Works in anywhere (owner only). The … is its name (optional).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.select",
+        "title": "Select",
+        "text": "Say: “select”, “select items”, “select some”, “start selecting”. Works in anywhere (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.select.all",
+        "title": "Select all",
+        "text": "Say: “select all”, “select everything”. Works in an album, the library (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.select.done",
+        "title": "Done selecting",
+        "text": "Say: “done selecting”, “stop selecting”, “cancel selection”, “clear selection”. Works in an album, the library (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.show.all",
+        "title": "Show everything",
+        "text": "Say: “show everything”, “show all”, “photos and videos”. Works in an album, the library.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.show.photo",
+        "title": "Show photos only",
+        "text": "Say: “show photos”, “show only photos”, “only photos”, “just photos”. Works in an album, the library.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.show.video",
+        "title": "Show videos only",
+        "text": "Say: “show videos”, “show only videos”, “only videos”, “just videos”. Works in an album, the library.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:app.settings",
+        "title": "Settings",
+        "text": "Say: “settings”, “open settings”, “gallery settings”. Works in anywhere (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.media.open",
+        "title": "Open",
+        "text": "Say: “full screen”, “open full screen”, “view it”. Works in a photo’s or video’s page.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.media.favorite",
+        "title": "Add to favorites",
+        "text": "Say: “favorite”, “favorite this”, “favorite it”, “add to favorites”. Works in the full-screen viewer, a photo’s or video’s page (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.media.unfavorite",
+        "title": "Remove from favorites",
+        "text": "Say: “unfavorite”, “unfavorite this”, “remove from favorites”, “not a favorite”. Works in the full-screen viewer, a photo’s or video’s page (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.media.move",
+        "title": "Move to",
+        "text": "Say: “move to …”, “move it to …”, “move this to …”, “move to the … album”. Works in the full-screen viewer (owner only). The … is the album’s name.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.media.copy",
+        "title": "Copy to",
+        "text": "Say: “copy to …”, “copy it to …”, “copy this to …”, “add to …”. Works in the full-screen viewer, a photo’s or video’s page (owner only). The … is the album’s name.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.media.remove",
+        "title": "Remove from album",
+        "text": "Say: “remove from album”, “remove from the album”, “take it out of the album”, “remove it”. Works in the full-screen viewer (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.media.delete",
+        "title": "Delete",
+        "text": "Say: “delete”, “delete this”, “delete it”, “delete the photo”. Works in the full-screen viewer, a photo’s or video’s page (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.media.share",
+        "title": "Share",
+        "text": "Say: “share”, “share this”, “share it”, “copy link”. Works in the full-screen viewer, a photo’s or video’s page.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.viewer.next",
+        "title": "Next",
+        "text": "Say: “next”, “next one”, “next photo”, “next video”. Works in the full-screen viewer.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.viewer.previous",
+        "title": "Previous",
+        "text": "Say: “previous”, “previous one”, “previous photo”, “previous video”. Works in the full-screen viewer.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.viewer.play",
+        "title": "Play",
+        "text": "Say: “play”, “play it”, “play the video”, “resume”. Works in the full-screen viewer.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.viewer.pause",
+        "title": "Pause",
+        "text": "Say: “pause”, “pause it”, “pause the video”, “stop the video”. Works in the full-screen viewer.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.viewer.close",
+        "title": "Close the viewer",
+        "text": "Say: “close”, “close it”, “close the viewer”, “close the photo”. Works in the full-screen viewer.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.viewer.start",
+        "title": "View the album full screen",
+        "text": "Say: “view the album”, “play the album”, “slideshow”, “start the viewer”. Works in an album.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.album.rename",
+        "title": "Rename",
+        "text": "Say: “rename”, “rename the album”, “rename this album”, “edit the album”. Works in an album (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.album.cover",
+        "title": "Pick a cover",
+        "text": "Say: “pick a cover”, “choose a cover”, “change the cover”, “set the cover”. Works in an album (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.album.public",
+        "title": "Make public",
+        "text": "Say: “make it public”, “make the album public”, “make this album public”, “make public”. Works in an album (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.album.private",
+        "title": "Make private",
+        "text": "Say: “make it private”, “make the album private”, “make this album private”, “make private”. Works in an album (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.album.link",
+        "title": "Copy link",
+        "text": "Say: “copy the album link”, “copy album link”, “album link”, “share the album”. Works in an album (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.album.delete",
+        "title": "Delete album",
+        "text": "Say: “delete the album”, “delete this album”, “delete album”. Works in an album (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.upload.choose",
+        "title": "Choose files",
+        "text": "Say: “choose files”, “choose photos”, “pick photos”, “pick files”. Works in the upload screen (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.upload.album",
+        "title": "Upload into an album",
+        "text": "Say: “upload to …”, “upload into …”, “put them in …”, “into album …”. Works in the upload screen (owner only). The … is the album’s name, or “no album”.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.upload.send",
+        "title": "Start the upload",
+        "text": "Say: “start the upload”, “start uploading”, “send”, “send them”. Works in the upload screen (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.upload.stop",
+        "title": "Stop the upload",
+        "text": "Say: “stop the upload”, “stop uploading”, “cancel the upload”. Works in the upload screen (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.upload.retry",
+        "title": "Try the failed ones again",
+        "text": "Say: “try again”, “retry”, “retry the failed ones”, “try the failed ones again”. Works in the upload screen (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.upload.clear",
+        "title": "Clear finished",
+        "text": "Say: “clear finished”, “clear the finished ones”, “clear done”. Works in the upload screen (owner only).",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:xgallery.voice.help",
+        "title": "What can I say",
+        "text": "Say: “what can i say”, “voice commands”, “gallery help”, “help”. Works in anywhere.",
+        "kind": "menu-item"
+      },
+      {
+        "target": "action:help.about",
+        "title": "About X Gallery",
+        "text": "Say: “about”, “about the gallery”, “about x gallery”. Works in anywhere.",
+        "kind": "menu-item"
+      }
+    ]
+  }
+}

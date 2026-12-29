@@ -80,7 +80,8 @@ export interface ViewerProps {
 /* ---------------- layout (tokens only) ---------------- */
 
 const root: CSSProperties = {
-  position: 'fixed', inset: 0, zIndex: 80, display: 'grid', overflow: 'hidden',
+  // one under the menus (.fx-ctx, 80), so its right-click / More menu draws over it
+  position: 'fixed', inset: 0, zIndex: 79, display: 'grid', overflow: 'hidden',
   background: 'var(--fx-bg)', color: 'var(--fx-text)', outline: 'none',
   overscrollBehavior: 'contain', userSelect: 'none', WebkitUserSelect: 'none',
 };

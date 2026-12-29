@@ -23,7 +23,7 @@
     "app-menu": "default-xgallery-appmenu",
     "toolbar": "standard-icons",
     "nav-menu": "default-xgallery-nav",
-    "context-menu": "compact-classic",
+    "context-menu": "xgallery",
     "tab-group": "underline",
     "dialog": "centered-modal",
     "popup": "corner-solid",
