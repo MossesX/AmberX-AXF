@@ -340,19 +340,33 @@ export function createScreen(deps: ScreenDeps) {
     return out;
   }
 
-  /** A plan's or build's steps as rows that open. */
-  function stepsGrid(d: Draw, it: M.Item): Rec {
-    const editable = M.EDITABLE.has(it.status);
-    const steps: Rec[] = it.steps;
+  /**
+   * A plan's or build's steps as rows that open. `kind`: `plan` = the plan's own steps (edited while the plan can be;
+   * on a build the splitter made build steps for they are shown as they were written, each with the build steps that
+   * do its work), `build` = the build steps the splitter made (what runs).
+   */
+  function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'): Rec {
+    const made = M.designView(it);
+    const asWritten = kind === 'plan' && !!made; // the plan beside its build steps: it does not run
+    const editable = kind === 'plan' && M.EDITABLE.has(it.status);
+    const steps: Rec[] = kind === 'build' ? (it.buildSteps as Rec[]) : it.steps;
     const total = steps.length;
-    const waits = M.waitLines(steps as M.Step[]);
+    const waits = asWritten ? new Map<string, string>() : M.waitLines(steps as M.Step[]);
+    const planNo = new Map((it.steps as Rec[]).map((p, i) => [p.id as string, i + 1]));
     const rows = steps.map((st, i) => {
       const run = M.stepModel(it, st);
       const open = d.live.steps.has(st.id);
-      const status = (st.status as string) || 'todo';
-      const running = status === 'running';
+      const cover: Rec | null = asWritten ? ((made!.covers as Rec[])[i] ?? null) : null;
+      const status = cover ? (cover.status as string) : (st.status as string) || 'todo';
+      const running = !asWritten && status === 'running';
       const wait = waits.get(st.id) ?? '';
-      const bits = [wait, `${M.modelLabel(run.model)} (${M.pickedBy(run.source)})`, (st.files ?? []).length ? `${st.files.length} file${s(st.files.length)}` : '', running ? `running ${span(M.ranFor(st, d.at))}` : '', firstLine(st.result, 90)].filter(Boolean).join(' · ');
+      const chip = cover ? stepChip({ status }) : stepChip(st);
+      const builtBy = cover ? ((cover.by as number[]).length ? `built by build step${s((cover.by as number[]).length)} ${(cover.by as number[]).join(', ')} (${cover.done} of ${(cover.by as number[]).length} done)` : 'no build step does this') : '';
+      const coversNos: number[] = kind === 'build' ? ((st.covers ?? []) as string[]).map((c) => planNo.get(c) ?? 0).filter(Boolean) : [];
+      const covers = coversNos.length ? `does the plan's step${s(coversNos.length)} ${coversNos.join(', ')}` : '';
+      const modelBit = asWritten ? (st.model ? `${M.modelLabel(st.model)} (set by hand)` : '') : `${M.modelLabel(run.model)} (${M.pickedBy(run.source)})`;
+      const cap = (t: string) => (t ? t[0]!.toUpperCase() + t.slice(1) : '');
+      const bits = [cap(builtBy), cap(covers), wait, modelBit, !asWritten && st.minutes ? `${st.minutes} min` : '', (st.files ?? []).length ? `${st.files.length} file${s(st.files.length)}` : '', running ? `running ${span(M.ranFor(st, d.at))}` : '', asWritten ? '' : firstLine(st.result, 90)].filter(Boolean).join(' · ');
       const menu: Rec[] = [act('open', open ? 'Close' : 'Open', 'step.show', { id: it.id, step: st.id })];
       if (editable) {
         menu.push(mut(d, act('done', st.done ? 'Mark not done' : 'Mark done', 'step.done', { id: it.id, step: st.id, done: !st.done })));
@@ -382,9 +396,12 @@ export function createScreen(deps: ScreenDeps) {
           ] });
         } else {
           detail.push({ kind: 'facts', items: [
-            { label: 'Status', value: '', chip: stepChip(st) },
-            { label: 'Model', value: `${M.modelLabel(run.model)}: ${run.why}` },
-            ...(wait ? [{ label: 'Waiting', value: wait }] : []),
+            { label: 'Status', value: '', chip },
+            ...(asWritten ? [{ label: 'Built by', value: cap(builtBy) }, ...(st.model ? [{ label: 'Model', value: `${M.modelLabel(st.model)}, set by hand: the build steps that do its work keep it` }] : [])]
+              : [{ label: 'Model', value: `${M.modelLabel(run.model)}: ${run.why}` }]),
+            ...(covers ? [{ label: 'From the plan', value: `It ${covers}: ${coversNos.map((n) => `${n}. ${str((it.steps as Rec[])[n - 1]?.title, 120)}`).join(' · ')}` }] : []),
+            ...(kind === 'build' && st.minutes ? [{ label: 'Planned time', value: `${st.minutes} minute${s(st.minutes)}` }] : []),
+            ...(wait ? [{ label: 'Waiting', value: st.waitWhy ? `${wait}: ${st.waitWhy}` : wait }] : []),
             ...(running ? [{ label: 'Running for', value: `${span(M.ranFor(st, d.at))}${st.overtime ? `, past the ${M.stepCap(d.doc).minutes} minute cap` : ''}` }] : []),
             ...(st.kill ? [{ label: 'Asked to stop', value: `${st.kill.reason === 'loop' ? 'Stuck in a loop' : `by ${st.kill.by || 'someone'}`}${st.kill.at ? `, ${shortStamp(st.kill.at)}` : ''}` }] : []),
             ...(st.stuck ? [{ label: 'Stuck', value: str(st.stuck.what, 300) }] : []),
@@ -392,7 +409,7 @@ export function createScreen(deps: ScreenDeps) {
             ...((st.checks ?? []).length ? [{ label: 'Done means', value: (st.checks as string[]).join(' · ') }] : []),
           ] });
           if (st.text) detail.push({ kind: 'text', text: str(st.text, 20_000) });
-          if (st.result) detail.push({ kind: 'section', id: `result-${safe(st.id)}`, title: 'Result', blocks: [{ kind: 'text', text: str(st.result, 4000), mono: true }] });
+          if (st.result && !asWritten) detail.push({ kind: 'section', id: `result-${safe(st.id)}`, title: 'Result', blocks: [{ kind: 'text', text: str(st.result, 4000), mono: true }] });
         }
         const acts = menu.filter((m) => !m.items && !m.separator && m.id !== 'open');
         if (acts.length && !locked) detail.push({ kind: 'actions', id: `step-acts-${safe(st.id)}`, items: acts });
@@ -400,12 +417,13 @@ export function createScreen(deps: ScreenDeps) {
       }
       return {
         id: st.id, open, ...(open ? { detail } : {}), ...(running ? { anim: 'running' } : {}),
-        cells: d.narrow ? [{ text: `${i + 1}. ${st.title}`, sub: bits }, { chip: stepChip(st) }] : [{ text: `${i + 1}. ${st.title}`, sub: bits }, { text: M.modelLabel(run.model), sub: M.pickedBy(run.source) }, { chip: stepChip(st) }],
+        cells: d.narrow ? [{ text: `${i + 1}. ${st.title}`, sub: bits }, { chip }]
+          : [{ text: `${i + 1}. ${st.title}`, sub: bits }, asWritten ? { text: st.model ? M.modelLabel(st.model) : '', sub: st.model ? 'set by hand' : '' } : { text: M.modelLabel(run.model), sub: M.pickedBy(run.source) }, { chip }],
         action: act('open', open ? 'Close the step' : 'Open the step', 'step.show', { id: it.id, step: st.id }), menu,
       };
     });
     return {
-      kind: 'grid', id: 'steps', label: `Steps of ${it.title}`,
+      kind: 'grid', id: kind === 'build' ? 'build-steps' : 'steps', label: kind === 'build' ? `Build steps of ${it.title}` : made ? `The plan's own steps of ${it.title}` : `Steps of ${it.title}`,
       columns: d.narrow ? [{ id: 'step', label: 'Step', size: 'main' }, { id: 'status', label: 'Status', size: 'narrow' }] : [{ id: 'step', label: 'Step', size: 'main' }, { id: 'model', label: 'Model', size: 'narrow' }, { id: 'status', label: 'Status', size: 'narrow' }],
       rows,
       empty: { kind: 'state', state: 'empty', title: 'No steps yet', text: editable ? 'Add the first step on the line below. A plan with no steps can still be queued: the pipeline builds it as one step.' : 'This build has no steps.' },
@@ -416,6 +434,8 @@ export function createScreen(deps: ScreenDeps) {
   function itemDetail(d: Draw, it: M.Item, where: Section): Rec[] {
     const editable = M.EDITABLE.has(it.status);
     const steps: Rec[] = it.steps;
+    const made = M.designView(it);
+    const shown: Rec[] = made ? [...(it.buildSteps as Rec[]), ...steps] : steps;
     const out: Rec[] = [];
     const b: Rec = it.build ?? {};
     if (editable) {
@@ -447,14 +467,29 @@ export function createScreen(deps: ScreenDeps) {
         ...(pr ? [{ label: 'Pull request', value: `#${pr}${b.pr?.state ? ` (${b.pr.state})` : ''}${b.pr?.url ? ` · ${b.pr.url}` : ''}` }] : []),
         ...(b.ci?.state ? [{ label: 'CI', value: '', chip: { label: String(b.ci.state), ...(b.ci.state === 'green' || b.ci.state === 'passed' || b.ci.state === 'success' ? { tone: 'success' } : b.ci.state === 'red' || b.ci.state === 'failed' ? { tone: 'danger' } : { anim: 'ci' }) } }] : []),
         ...((b.fixPrs ?? []).length ? [{ label: 'Fix pull requests', value: (b.fixPrs as Rec[]).map((x) => `#${x.number} (${x.state})`).join(', ') }] : []),
+        ...(made ? [{ label: 'Build steps', value: `The splitter made ${made.made} build step${s(made.made)} from the plan's ${made.from} step${s(made.from)}. ${made.atOnce} start${made.atOnce === 1 ? 's' : ''} at once${made.slots ? ` (cut for ${made.slots} step slot${s(made.slots)})` : ''}; they run in ${made.groups} group${s(made.groups)}.` }] : []),
         ...(b.pipeline?.note ? [{ label: 'The pipeline says', value: str(b.pipeline.note, 600) }] : []),
       ] });
       if (it.notes) out.push({ kind: 'text', text: str(it.notes, 20_000) });
     }
-    const allOpen = steps.length > 0 && steps.every((st) => d.live.steps.has(st.id));
-    out.push({ kind: 'section', id: 'steps', title: 'Steps', badge: steps.length || undefined,
-      actions: steps.length > 1 ? [act('expand', allOpen ? 'Collapse all' : 'Expand all', 'steps.expand', { id: it.id, all: !allOpen }, { tone: 'quiet' })] : [],
+    const allOpen = shown.length > 0 && shown.every((st) => d.live.steps.has(st.id));
+    const expand = shown.length > 1 ? [act('expand', allOpen ? 'Collapse all' : 'Expand all', 'steps.expand', { id: it.id, all: !allOpen }, { tone: 'quiet' })] : [];
+    // the build steps the splitter made are what runs: they come first; the plan's own steps stay below, as written
+    if (made) {
+      out.push({ kind: 'section', id: 'build-steps', title: editable ? 'Build steps of the last run' : 'Build steps', badge: made.made, actions: expand,
+        blocks: [{ kind: 'text', tone: 'muted', text: editable
+          ? `The splitter made these ${made.made} from the plan's ${made.from} step${s(made.from)} for the run that failed. They are dropped when the plan is recalled; the next send makes new ones.`
+          : `The splitter made these ${made.made} from the plan's ${made.from} step${s(made.from)}; ${made.atOnce} start${made.atOnce === 1 ? 's' : ''} at once. They are what runs. The plan below stays as it was written.` },
+        stepsGrid(d, it, 'build')] });
+    }
+    out.push({ kind: 'section', id: 'steps', title: made ? "The plan's own steps" : 'Steps', badge: steps.length || undefined,
+      actions: made ? [] : expand,
       blocks: [stepsGrid(d, it), ...(editable ? [{ kind: 'form', id: 'step-add', label: 'Add a step', inline: true, fields: [{ id: 'title', kind: 'text', label: 'New step', placeholder: 'What this step builds', required: true, wide: true, max: 600, ...(d.lock ? { disabled: d.lock } : {}) }], actions: [mut(d, act('add', 'Add step', 'step.add', { id: it.id }, { fields: ['title'] }))] }] : [])] });
+    const splitLines: string[] = Array.isArray(b.split?.lines) ? b.split.lines : [];
+    if (splitLines.length && where !== 'plans') {
+      out.push({ kind: 'section', id: 'split-log', title: 'Split log', badge: splitLines.length,
+        blocks: [{ kind: 'text', mono: true, text: str(splitLines.join('\n'), 20_000) }] });
+    }
     const send = sendItems(d, it);
     const back = recallItems(d, it);
     const more: Rec[] = [];
@@ -474,10 +509,10 @@ export function createScreen(deps: ScreenDeps) {
 
   /** One plan or build as a row of a list. */
   function itemRow(d: Draw, it: M.Item, where: Section): Rec {
-    const steps: Rec[] = it.steps;
+    const steps: Rec[] = M.runSteps(it); // what runs and is counted: the build steps the splitter made, when there are some
     const done = steps.filter((x) => x.status === 'done').length;
     const open = d.live.item === it.id;
-    const sub = [typeLabel(it.type), appName(d.doc, it.app), it.priority, M.laneOf(it) === 'test' ? 'test lane' : '', `${steps.length} step${s(steps.length)}`].filter(Boolean).join(' · ');
+    const sub = [typeLabel(it.type), appName(d.doc, it.app), it.priority, M.laneOf(it) === 'test' ? 'test lane' : '', M.designSaid(it) || `${steps.length} step${s(steps.length)}`].filter(Boolean).join(' · ');
     const chip = statusChip(it, d.at);
     const t = timer(it, d.at);
     const stepsCell = steps.length ? { text: `${done} of ${steps.length}`, meter: { value: done, max: steps.length } } : { text: 'None' };
@@ -574,7 +609,7 @@ export function createScreen(deps: ScreenDeps) {
             action: act('open', open ? 'Close' : 'Open', 'app.show', { id: g.id }), menu: [act('open', open ? 'Close' : 'Open', 'app.show', { id: g.id }), ...add],
             ...(open ? { detail: [
               { kind: 'grid', id: `app-${safe(g.id)}`, label: `Plans of ${g.name}`, columns: [{ id: 'plan', label: 'Plan', size: 'main' }, { id: 'status', label: 'Status', size: 'narrow' }],
-                rows: g.items.map((it) => ({ id: it.id, cells: [{ text: it.title, sub: [typeLabel(it.type), `${(it.steps as Rec[]).length} step${s((it.steps as Rec[]).length)}`].filter(Boolean).join(' · ') }, { chip: statusChip(it, d.at) }], action: act('open', 'Open the plan', 'plan', { id: it.id }) })),
+                rows: g.items.map((it) => ({ id: it.id, cells: [{ text: it.title, sub: [typeLabel(it.type), M.designSaid(it) || `${(it.steps as Rec[]).length} step${s((it.steps as Rec[]).length)}`].filter(Boolean).join(' · ') }, { chip: statusChip(it, d.at) }], action: act('open', 'Open the plan', 'plan', { id: it.id }) })),
                 empty: { kind: 'state', state: 'empty', title: 'No plans for this app', text: 'Add a feature starts one.', actions: add } },
               ...(add.length ? [{ kind: 'actions', id: `app-acts-${safe(g.id)}`, items: add }] : []),
             ] } : {}),
@@ -625,8 +660,8 @@ export function createScreen(deps: ScreenDeps) {
     return slots.map((r) => {
       if (r.empty) return { slot: r.slot, free: true, text: 'free' };
       const it = d.doc.items.find((x) => x.id === r.id);
-      const total = it ? (it.steps as Rec[]).length : 0;
-      const st = it ? (it.steps as Rec[]).find((x) => x.id === r.step) : null;
+      const total = it ? M.runSteps(it).length : 0;
+      const st = it ? M.runSteps(it).find((x) => x.id === r.step) : null;
       const chip = it ? statusChip(it, d.at) : { label: 'Running', anim: 'running' };
       const anim = st?.kill ? 'fixing' : chip.anim && chip.anim !== 'failed' ? chip.anim : 'running';
       const ran = span(d.at - ms(r.since));
@@ -923,7 +958,7 @@ export function createScreen(deps: ScreenDeps) {
                   { label: 'Lane', value: v.lane === 'test' ? 'Test lane' : 'Live' },
                   { label: 'Model', value: `${M.modelLabel(String(v.model))}${it && st ? ` (${M.pickedBy(M.stepModel(it, st).source)}): ${M.stepModel(it, st).why}` : ''}` },
                   { label: 'Running since', value: `${shortStamp(String(v.since))} (${v.ran})${st?.overtime ? `, past the ${M.stepCap(d.doc).minutes} minute cap` : ''}` },
-                  ...(it ? [{ label: 'Steps done', value: `${(it.steps as Rec[]).filter((x) => x.status === 'done').length} of ${v.total}` }] : []),
+                  ...(it ? [{ label: 'Steps done', value: `${M.runSteps(it).filter((x) => x.status === 'done').length} of ${v.total}` }] : []),
                   ...(st?.kill ? [{ label: 'Asked to stop', value: st.kill.reason === 'loop' ? 'Stuck in a loop' : `by ${st.kill.by || 'someone'}` }] : []),
                   ...((st?.files ?? []).length ? [{ label: 'Files', value: (st!.files as string[]).join(', ') }] : []),
                   ...(it?.build?.pipeline?.note ? [{ label: 'The pipeline says', value: str(it.build.pipeline.note, 600) }] : []),
@@ -1149,11 +1184,18 @@ export function createScreen(deps: ScreenDeps) {
       step = m[1]!; plan = m[2]!;
     }
     const it = M.find(doc, plan);
-    const [i, st] = M.findStep(it, step);
+    // a step is looked for among the steps that run first (the build steps the splitter made), then in the plan's own
+    let list: M.Step[] = M.runSteps(it);
+    let found: [number, M.Step];
+    try { found = M.findStep(it, step, list); } catch (e) { if (!M.designed(it)) throw e; list = it.steps as M.Step[]; found = M.findStep(it, step, list); }
+    const [i, st] = found;
+    const ofPlan = M.designed(it) && list === it.steps;
     const was = live.item === it.id && live.steps.has(st.id);
     if (live.item !== it.id) { live.item = it.id; live.steps.clear(); live.section = M.EDITABLE.has(it.status) ? 'plans' : M.laneOf(it) === 'test' ? 'test-lane' : 'builds'; }
     if (was && args.on !== true && args.words === undefined) live.steps.delete(st.id); else live.steps.add(st.id);
-    return { plan: it.id, step: st.id, open: live.steps.has(st.id), said: `Step ${i + 1} of ${it.title}: ${st.title}. It is ${(STEP_LABEL[st.status || 'todo'] ?? st.status).toLowerCase()}.${M.waitLines(it.steps as M.Step[]).get(st.id) ? ` ${M.waitLines(it.steps as M.Step[]).get(st.id)}.` : ''}${st.text ? ` ${cut(String(st.text), 300)}` : ''}` };
+    return { plan: it.id, step: st.id, open: live.steps.has(st.id), said: ofPlan
+      ? `Step ${i + 1} of the plan ${it.title}: ${st.title}. ${((M.designView(it)!.covers as Rec[])[i]!.by as number[]).length ? `Build step ${((M.designView(it)!.covers as Rec[])[i]!.by as number[]).join(', ')} of the splitter's do its work` : 'No build step does its work'}.${st.text ? ` ${cut(String(st.text), 300)}` : ''}`
+      : `${M.designed(it) ? 'Build step' : 'Step'} ${i + 1} of ${it.title}: ${st.title}. It is ${(STEP_LABEL[st.status || 'todo'] ?? st.status).toLowerCase()}.${M.waitLines(list).get(st.id) ? ` ${M.waitLines(list).get(st.id)}.` : ''}${st.text ? ` ${cut(String(st.text), 300)}` : ''}` };
   };
 
   const stepsExpand: PluginRun = async (args, ctx) => {
@@ -1161,7 +1203,7 @@ export function createScreen(deps: ScreenDeps) {
     const live = liveOf(ctx);
     const it = M.find(doc, str(args.id ?? args.plan ?? args.words));
     if (live.item !== it.id) { live.item = it.id; live.steps.clear(); live.section = M.EDITABLE.has(it.status) ? 'plans' : M.laneOf(it) === 'test' ? 'test-lane' : 'builds'; }
-    if (args.all === false) live.steps.clear(); else for (const st of it.steps as Rec[]) live.steps.add(st.id);
+    if (args.all === false) live.steps.clear(); else for (const st of [...(M.designed(it) ? (it.buildSteps as Rec[]) : []), ...(it.steps as Rec[])]) live.steps.add(st.id);
     return { plan: it.id, open: live.steps.size, said: args.all === false ? `The steps of ${it.title} are closed.` : `Every step of ${it.title} is open.` };
   };
   const stepsCollapse: PluginRun = (args, ctx) => stepsExpand({ ...args, all: false }, ctx);

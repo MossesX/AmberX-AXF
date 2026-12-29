@@ -336,6 +336,11 @@ def tell(t: Teller, out: dict, now: float | None = None, back=None, stuck_s: int
     for e in out.get("events") or []:
         if e["kind"] == "landed":
             t.alert("success", f"{SOURCE}:landed:{e['id']}", f"Landed on main: {e['title']}", e["note"])
+        elif e["kind"] == "splitter-fallback":   # Fable did not design the build's steps: said loudly, the build goes on the way of before
+            title = f"Splitter fell back: {e['title']}"
+            body = f"{e['note']}\nWhat the pipeline is doing: the build goes on with the plan's own steps. Recall it and send it again to have its steps designed."
+            how = t.other_way(title, body)
+            t.alert("error", f"{SOURCE}:splitter-fallback:{e['id']}", title, body, {"otherWay": how} if how else None)
         else:
             title = f"Pipeline gave up: {e['title']}"
             body = f"{e['note']}\nWhat the pipeline is doing: the build is reported failed, the line is free and the next queued build starts."
@@ -351,6 +356,9 @@ def tell_test(t: Teller, out: dict) -> None:
                     f"{e['note']}\nThe test lane's slot is free and its next queued build starts; the whole run is in Build Studio's test log.")
         elif e["kind"] == "landed":
             t.alert("success", f"{SOURCE}:test:landed:{e['id']}", f"Test lane: {e['title']} landed on main", e["note"])
+        elif e["kind"] == "splitter-fallback":
+            t.alert("warning", f"{SOURCE}:test:splitter-fallback:{e['id']}", f"Test lane: the splitter fell back on {e['title']}",
+                    f"{e['note']}\nThe test build goes on with the plan's own steps.")
 
 
 # ── a pass ──────────────────────────────────────────────────────────────────────────────────────────────────────────

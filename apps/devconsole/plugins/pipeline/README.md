@@ -112,6 +112,17 @@ On Dec 27 2026 it was run on copies of three real plans, and what that found was
   on. A model set by hand on the step or the plan always wins and the splitter is told to keep it. Build Studio's
   word lists decide only for a step the splitter could not answer for, and the split log says who picked. The pass
   is asked whenever a step has no model yet, not only when one needs files. Never Sonnet or Haiku.
+- **The splitter designs the build steps, and they are what runs** (Dec 29 2026): at the take `split_next` asks
+  `splitter.design` first (Fable, the whole plan as one brief, cut for Build Studio's step slots) and reports the
+  build steps with the move to `splitting` (`design` in Build Studio's PIPELINE.md, section 2). Build Studio keeps
+  them beside the plan's own steps, each linked to the planning steps it covers, and hands them out as the build's
+  steps from then on, so the groups, the runs, the retries, the stops, the fix runs, the PR and the notes files work
+  on them; the plan stays as it was written and a recall puts it back with no build step left over. A build step left
+  with no real file goes through the usual file pass once more. When Fable cannot answer (off, out of reach, two
+  answers refused) or Build Studio does not take the steps, the plan's own steps are built the way of before and that
+  is said loudly: "SPLITTER FELL BACK: …" on the build's note and in the split log, and an alert
+  (`pipeline:splitter-fallback:<build>`, an error; a warning in the test lane). A build already running when this
+  landed has no build steps and finishes on its plan's own steps.
 - **"Prove it …" waits for every step before it**, with or without the model pass.
 
 A forecast is still a guess. On the desktop build it named 40 of the 172 files the steps really changed; the real

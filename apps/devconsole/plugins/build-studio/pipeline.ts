@@ -15,7 +15,7 @@
  * Brought over from the old console's Build Studio (`server/pipeline.py`, `web/pipeline.ts`). Pure: no I/O.
  */
 import { CONTRACT } from './contract';
-import { now, stepModel, type Item, type Rec, type Step } from './model';
+import { designed, now, runSteps, stepModel, type Item, type Rec, type Step } from './model';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const CAPABILITY = 'build-pipeline@1';
@@ -74,14 +74,21 @@ export function stepBrief(rulesText: string, step: Step): string {
 
 /**
  * A build as the pipeline takes it: a copy with `rules` and, on every step, the model it runs on (`model`,
- * `modelFrom`, `modelWhy`, `modelPick` = what was picked by hand), `doneMeans` and `brief`. The item is never changed.
+ * `modelFrom`, `modelWhy`, `modelPick` = what was picked by hand), `doneMeans` and `brief`. `steps` are the steps that
+ * run: the build steps the splitter made when there are some (the plan's own then go along as `planSteps`), else the
+ * plan's own. The item is never changed.
  */
 export function forPipeline(item: Item, rules: readonly BuildRule[] = []): Item {
   const head = rulesBrief(rules);
   const out: Item = JSON.parse(JSON.stringify(item));
   out.rules = rules.map((r, i) => ({ id: r.id, n: r.n ?? i + 1, title: r.title, text: r.text, why: r.why ?? '', appliesTo: r.appliesTo ?? [] }));
-  out.steps = (out.steps as Step[]).map((st, i) => {
-    const m = stepModel(item, (item.steps as Step[])[i]!);
+  // what runs: the build steps the splitter made from the plan when there are some (then the plan's own steps go along
+  // as `planSteps`, as they were written: never run, never reported on), else the plan's own steps
+  const made = designed(item);
+  const run: Step[] = runSteps(item);
+  if (made) { out.planSteps = out.steps; delete out.buildSteps; }
+  out.steps = (JSON.parse(JSON.stringify(run)) as Step[]).map((st, i) => {
+    const m = stepModel(item, run[i]!);
     const next: Step = { ...st, modelPick: st.model || '', model: m.model, modelFrom: m.source, modelWhy: m.why };
     next.doneMeans = doneMeans(next);
     next.brief = stepBrief(head, next);

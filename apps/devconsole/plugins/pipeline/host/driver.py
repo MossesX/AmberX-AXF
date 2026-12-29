@@ -280,7 +280,7 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
 def drive(pv: Any, now: float | None = None, lane: str = "live") -> dict[str, Any]:
     """One pass over one lane. Returns {at, lane, did: [lines], stuck: [{id, title, why, reason, doing, since?}], fixing:
     [the same, for builds the jam fix is working on], signin: [{id, title, account, state, why, doing}: accounts that
-    need a sign-in], events: [{kind: landed | failed, id, title, note}], paused, note}."""
+    need a sign-in], events: [{kind: landed | failed | splitter-fallback, id, title, note}], paused, note}."""
     use = getattr(pv, "use_lane", None)
     if use is None:
         if lane != "live":
@@ -335,6 +335,8 @@ def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
             elif r.get("took") and r.get("ok"):
                 moved = True
                 did.append(f"{r.get('title') or r['took']}: taken from the queue, {r.get('note')}")
+            if r.get("took") and isinstance(r.get("loud"), dict):   # the splitter fell back to the plan's own steps: never silent
+                events.append({"kind": "splitter-fallback", "id": r["took"], "title": r.get("title") or r["took"], "note": str(r["loud"].get("note") or "")[:600]})
             elif r.get("refused"):
                 stuck[r.get("took") or "queue"] = {"id": r.get("took") or "", "title": r.get("title") or "the queue", "why": f"split: {r['refused']}",
                                                    "reason": "split", "doing": "it tries again every pass; " + WAITS}

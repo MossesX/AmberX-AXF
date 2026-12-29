@@ -140,13 +140,15 @@ const label = (status: string) => M.STATUS[status]?.label ?? status;
 
 /** One plan or build in a list: what a row shows, never its notes, step texts or history. */
 function row(it: M.Item): Rec {
-  const steps: Rec[] = it.steps ?? [];
+  const steps: Rec[] = M.runSteps(it); // what runs: the build steps the splitter made, when there are some
+  const made = M.designView(it);
   return {
     id: it.id, title: it.title, status: it.status, statusLabel: label(it.status), stage: M.STATUS[it.status]?.stage ?? '', type: it.type, app: it.app,
     priority: it.priority, model: it.model, lane: M.laneOf(it), emergency: !!it.emergency, steps: steps.length, done: steps.filter((x) => x.status === 'done').length,
     running: steps.filter((x) => x.status === 'running').length, failed: steps.filter((x) => x.status === 'failed').length,
     updatedAt: it.updatedAt, statusAt: it.statusAt, when: shortStamp(it.statusAt), ...(it.pr ? { pr: it.pr } : {}), ...(it.stop ? { stopping: it.stop.to } : {}),
     ...(it.build?.pipeline?.note ? { note: it.build.pipeline.note } : {}), ...(it.build?.ci?.state ? { ci: it.build.ci.state } : {}),
+    ...(made ? { planSteps: made.from, atOnce: made.atOnce, design: M.designSaid(it) } : {}),
   };
 }
 
@@ -159,7 +161,12 @@ function full(it: M.Item): Rec {
     moves: M.allowedStudio(it.status), canEdit: M.EDITABLE.has(it.status), canStop: inPipe && !over && !CONTRACT.pipelineControl.stop.never.includes(it.status) && !it.stop,
     canAssign: !CONTRACT.modelAssignment.closed.includes(it.status), queuedAt: queuedAt(it as Rec),
     steps: (it.steps as Rec[]).map((st, i) => ({ ...plain(st), n: i + 1, runsOn: M.stepModel(it, st) })),
-    groups: M.parallelGroups(it.steps),
+    groups: M.parallelGroups(M.runSteps(it)),
+    // the build steps the splitter made from the plan (beside the plan's own `steps`, which stay as written): what runs
+    ...(M.designed(it) ? {
+      buildSteps: (it.buildSteps as Rec[]).map((st, i) => ({ ...plain(st), n: i + 1, runsOn: M.stepModel(it, st) })),
+      design: { ...M.designView(it), said: M.designSaid(it), log: it.build?.split?.lines ?? [] },
+    } : {}),
   };
 }
 
@@ -221,8 +228,9 @@ const plans: PluginRun = async (args, ctx) => {
 const plan: PluginRun = async (args, ctx) => {
   const doc = await read(ctx);
   const it = M.find(doc, ref(args));
-  const steps: Rec[] = it.steps;
-  return { plan: full(it), said: `${it.title} is ${label(it.status).toLowerCase()} with ${steps.length} step${s(steps.length)}${steps.length ? `: ${steps.slice(0, 5).map((x, i) => `${i + 1}, ${x.title}`).join('; ')}` : ''}.` };
+  const steps: Rec[] = M.runSteps(it);
+  const made = M.designSaid(it);
+  return { plan: full(it), said: `${it.title} is ${label(it.status).toLowerCase()} with ${made || `${steps.length} step${s(steps.length)}`}${steps.length ? `: ${steps.slice(0, 5).map((x, i) => `${i + 1}, ${x.title}`).join('; ')}` : ''}.` };
 };
 
 /** A plan as words: its name, notes and steps. A tap copies them. */
@@ -547,7 +555,7 @@ const stepKeep: PluginRun = async (args, ctx) => {
 async function tick(ctx: PluginContext): Promise<Rec[]> {
   const doc = await read(ctx);
   if (!D.drives(doc)) return []; // the old Build Studio drives: its clock watches the steps, this one stops none
-  if (!doc.items.some((it) => M.IN_PIPELINE.has(it.status) && (it.steps as Rec[]).some((st) => st.status === 'running'))) return [];
+  if (!doc.items.some((it) => M.IN_PIPELINE.has(it.status) && M.runSteps(it).some((st) => st.status === 'running'))) return [];
   if (!M.timeCheck(plain(doc)).length) return [];
   return change(ctx, (d) => M.timeCheck(d), 'pipeline');
 }
@@ -771,14 +779,14 @@ const pipelineRunning: PluginRun = async (args, ctx) => {
   // nothing is handed to a pipeline while the old Build Studio drives: its builds are its own pipeline's to move
   if (!D.drives(doc)) return { lane, builds: [], control: brakeView(doc, lane), kills: [], driver: D.stamp(doc), said: `Nothing is handed to a pipeline here. ${D.OFF_SAID}` };
   // a test build that is over (built, unless it was sent to land) is no longer the pipeline's to move: listing it made the driver try to land it every pass and call the test lane stuck
-  const builds = M.activeIn(doc, lane).map((it): Rec => ({ ...P.forPipeline(it, rulesFor(rules, it)), groups: M.parallelGroups(it.steps) }));
+  const builds = M.activeIn(doc, lane).map((it): Rec => ({ ...P.forPipeline(it, rulesFor(rules, it)), groups: M.parallelGroups(M.runSteps(it)) }));
   return { lane, builds, control: brakeView(doc, lane), kills: M.kills(doc), driver: D.stamp(doc), said: builds.length ? `In the pipeline: ${builds.map((b) => `${b.title} (${label(b.status).toLowerCase()})`).join('; ')}.` : 'Nothing is in the pipeline.' };
 };
 
 const pipelineGroups: PluginRun = async (args, ctx) => {
   const doc = await read(ctx);
   const it = M.find(doc, ref(args));
-  const groups = M.parallelGroups(it.steps);
+  const groups = M.parallelGroups(M.runSteps(it));
   return { id: it.id, title: it.title, groups, said: `${it.title} runs in ${groups.length} group${s(groups.length)}: ${groups.map((g, i) => `${i + 1} has ${g.length} step${s(g.length)}`).join(', ')}.` };
 };
 
@@ -805,16 +813,16 @@ const pipelineKills: PluginRun = async (_args, ctx) => {
 
 const pipelineReport: PluginRun = async (args, ctx) => {
   const report: Rec = args.report && typeof args.report === 'object' ? (args.report as Rec) : args;
-  if (!str(report.id)) throw refuse('a report names its build: { id, status?, steps?, pr?, ci?, fixPr?, merged?, note? }');
+  if (!str(report.id)) throw refuse('a report names its build: { id, status?, steps?, design?, pr?, ci?, fixPr?, merged?, note? }');
   const out = await change(ctx, (doc) => {
     D.mustBeNow(doc, report.epoch ?? args.epoch);
     const before = M.find(doc, report.id);
     const was = before.status;
-    const listed: Record<string, string[]> = Object.fromEntries((before.steps as Rec[]).map((st) => [st.id, [...(st.files ?? [])]]));
+    const listed: Record<string, string[]> = Object.fromEntries(M.runSteps(before).map((st) => [st.id, [...(st.files ?? [])]]));
     const it = M.pipelineReport(doc, report, str(args.by, 120) || 'pipeline');
     // what a step changed beyond the splitter's forecast is kept, so the next split of a similar step knows better
     for (const sr of (Array.isArray(report.steps) ? report.steps : []) as Rec[]) {
-      const st = (it.steps as Rec[]).find((x) => x.id === sr?.id);
+      const st = M.runSteps(it).find((x) => x.id === sr?.id);
       if (st && sr.status === 'done' && Array.isArray(sr.beyond) && sr.beyond.length) {
         FC.addMiss(doc, { title: st.title, app: it.app, listed: (listed[st.id] ?? []).filter((f) => !sr.beyond.includes(f)), beyond: sr.beyond, build: it.id, step: st.id });
       }

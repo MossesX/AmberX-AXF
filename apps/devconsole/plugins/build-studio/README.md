@@ -161,6 +161,15 @@ node deploy/build-studio-copy.mjs check | backup | copy | compare | tick | insta
 - **Models.** Fable or Opus for every step, never Sonnet or Haiku: the step's pick by hand, else the build's, else the
   model the pipeline's splitter picked for the step while splitting; the word lists are only the fallback when the
   splitter could not answer. The step rows and the split log say who picked.
+- **The plan and the build steps (Dec 29 2026).** A plan's own steps stay as they were written. The pipeline's
+  splitter makes the build steps from the whole plan (`pipeline.report` → `design`); they are kept beside the plan's
+  steps (`buildSteps` on the row, each with `covers`: the planning steps it does the work of) and are what runs:
+  groups, slots, waits, kill, keep going, fix retests, counts (`runSteps` in `model.ts`). An open build shows
+  **Build steps** first, then **The plan's own steps** (each with the build steps that do its work, its state read
+  from them), the line "The splitter made 5 build steps from the plan's 3 steps. 3 start at once" and the
+  **Split log**; its row says "5 build steps from 3, 3 start at once". A recall or a stop drops the build steps: the
+  plan is back as it was. A failed build keeps them to show what failed until it is re-planned; what is edited is
+  the plan. A build with no build steps runs its plan's own steps, as before.
 - **The archive.** An archived plan or step is a row of its own table and never read with the live plans. It comes
   back only when asked (always as a planned plan). Deleting one for good asks first: the first ask says what would
   go, the second within 30 seconds deletes it.

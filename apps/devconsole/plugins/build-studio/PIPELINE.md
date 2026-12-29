@@ -33,6 +33,16 @@ Typed shapes: `pipeline.ts`. Statuses and who may move them: `contract.ts`. The 
   Studio drives) `pipeline.next` and `pipeline.running` hand out nothing, `pipeline.kills` is empty, and
   `pipeline.hello` and `pipeline.report` are refused. A pipeline keeps the `epoch` it was last told.
 - **The build.** `{ id, title, notes, priority, model, scopes, rules, steps: [{ id, title, text, model, files, brief, … }], … }`.
+- **The steps that run.** A plan's own steps are planning notes and stay as they were written (`steps` on the plan).
+  The pipeline's splitter makes the build steps from the whole plan and reports them once, while the build is
+  splitting (`design`, section 2). Build Studio keeps them beside the plan's steps (`buildSteps`), each linked to the
+  planning steps it covers (`covers`), and from then on everything works on them: `steps` in `pipeline.running` are
+  the build steps (the plan's own go along as `planSteps`, never run and never reported on), and so are the groups,
+  the slots, the waits, kill and keep going, the fix runs' retests, the PR and the notes files. A recall, a stop or a
+  re-plan of a failed build drops them: the plan is back as it was, with no build step left over, and the next send
+  is designed anew. A build with no build steps (not designed: the splitter fell back, or it was running before build
+  steps were kept) runs its plan's own steps, as before. The build's row says how many build steps the splitter made
+  from how many, how many start at once, and shows the split log.
 - **The model of every step.** Never a blank: `model` = the pick made by hand for the step, else the pick made by hand
   for the whole build (a pick made by hand always wins), else the model the pipeline's splitter picked for the step
   while splitting (it reports `splitModel`, fable or opus, and `splitModelWhy`, its one line why, with the step; kept
@@ -56,7 +66,8 @@ Typed shapes: `pipeline.ts`. Statuses and who may move them: `contract.ts`. The 
   `{ to, by, at, why, from }`, keeps its status and its slot, and the event `build-studio.build.stop.asked` is told.
   The pipeline stops its runs, closes its open PRs, deletes its branches and worktrees, and only then reports
   `status` = `stop.to` with `stopped` `{ stoppedRuns, closed, removed }`. Build Studio puts the build back there with
-  every step to do and its PR, CI and fix PRs cleared (kept once in `build.stopped`). While asked to stop, a report
+  every step to do, the build steps the splitter made dropped (the plan as it was written), and its PR, CI and fix
+  PRs cleared (kept once in `build.stopped`). While asked to stop, a report
   may only move it to `stop.to` or `failed`. Never while `landing`.
 
 ## 2. What the pipeline reports
@@ -69,9 +80,21 @@ Typed shapes: `pipeline.ts`. Statuses and who may move them: `contract.ts`. The 
   "ci": { "state": "red", "url": "…" },
   "steps": [ { "id": "s-…", "status": "done", "result": "…", "files": ["a.ts"], "doing": "…", "error": "…", "progress": { "commits": 3 } } ],
   "split": { "how": "words", "lines": ["…"] },
+  "design": { "slots": 6, "steps": [ { "id": "s1", "title": "…", "text": "…", "files": ["a.ts"], "after": [], "why": "", "minutes": 20,
+                                       "covers": ["s-…"], "modelPick": "", "splitModel": "opus", "splitModelWhy": "…" } ] },
   "fixPr": { "number": 813, "url": "…", "touches": ["a.ts"], "state": "open" },
   "merged": { "sha": "…", "at": "…" } }
 ```
+
+`design` = the build steps the splitter made from the whole plan. It is taken only while the build is splitting
+(with the move to `splitting`, or after it) and before any step has started; a second one before anything started
+replaces the first. Every build step names the planning steps it covers (`covers`, their ids) and every planning step
+must be covered: nothing in the plan may be dropped. `after` names build steps before it in the list (by the `id` it
+was reported under), `why` says why it waits, `modelPick` is a model set by hand on a planning step it does the work
+of, `splitModel` the splitter's own pick. Build Studio gives every build step an id of its own (the reported one is
+kept as `ref`) and answers the build with `buildSteps`: those ids are the ones every later report uses. A design that
+is refused changes nothing and the refusal says "were not taken"; the pipeline then builds the plan's own steps and
+says so loudly (the build's note, the split log, an alert).
 
 Every field but `id` is optional. `epoch` (the driver's, as the pipeline was last told it) may be sent with a report:
 one that differs from the driver's epoch now is refused, so a pipeline started before a hand-over never moves a build

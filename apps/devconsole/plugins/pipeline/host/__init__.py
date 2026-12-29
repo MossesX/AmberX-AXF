@@ -34,7 +34,13 @@ change and the steps whose work it needs first (host/splitter.py, the old orches
 its words name, then one quick model pass) and reports those as the steps' files (`filesFrom: "splitter"`) and `after`
 with `queued -> splitting`, then asks `build-studio@1.parallel_groups(id)` for the groups (steps that share a file
 never share a group, a step after the steps it needs, order kept, a step it still can't place runs alone) and reports
-`building` with the groups in the note and the split log (each step's files, why steps run together or apart). `next_steps()` is the runner's plan (host/runner.py):
+`building` with the groups in the note and the split log (each step's files, why steps run together or apart).
+Before that, since Dec 29 2026, the design pass: `splitter.design` has Fable make the build steps from the whole plan,
+cut for Build Studio's step slots, and `split_next` reports them with the move to `splitting` (`design`). Build Studio
+keeps them beside the plan's own steps and hands them out as the build's steps from then on, so the runner, the
+launcher, the jam fix, the PR and the notes files all work on them with no change. When Fable cannot answer, or Build
+Studio does not take the steps, the plan's own steps are built as before and that is said loudly: the build's note,
+the split log and the driver's event `splitter-fallback` (an alert, drive.py). `next_steps()` is the runner's plan (host/runner.py):
 for a building build (read through `build-studio@1.running()`), which steps run now; it answers and starts nothing.
 `launch_plan()` (host/launcher.py) says exactly what launching a step would run (worktree per build off main, the
 step's brief, deploy/claude-headless.sh on Opus or Fable only) and starts nothing; `finish_step()` reports a step
@@ -274,6 +280,23 @@ def learned(s: Any, item: dict[str, Any], res: dict[str, Any], repo: Path) -> li
     return lines
 
 
+DESIGN_REFUSED = "were not taken"   # how Build Studio's refusal of a design reads (model.ts applyDesign); any other refusal is about the move
+
+
+def step_slots(s: Any) -> int:
+    """How many step slots there are (Build Studio's brake): what the splitter cuts a build's steps for. 1 when it can't be asked."""
+    try:
+        return max(1, int((s.step_slots() or {}).get("total") or 1))
+    except Exception:  # noqa: BLE001 — a Build Studio that can't say: the design is cut for one slot
+        return 1
+
+
+def _designed(x: dict[str, Any]) -> dict[str, Any]:
+    """One of the splitter's build steps as it is reported to Build Studio (report `design`)."""
+    return {"id": x["id"], "title": x["title"], "text": x["text"], "files": x["files"], "after": x["after"], "why": x.get("why") or "",
+            "minutes": x.get("minutes") or 0, "covers": x["covers"], "modelPick": x.get("modelPick") or "", **_pick(x)}
+
+
 def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
     """Take the head of the queue (if the brake allows one) and split it: report splitting, then building with the
     groups. dry_run: work out the groups and report nothing. Returns {ok, took, groups, note, reports}."""
@@ -316,8 +339,43 @@ def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
         return {"ok": True, "took": item["id"], "title": item.get("title", ""), "files": {g["id"]: g["files"] for g in found},
                 "rules": [r["id"] for r in item.get("rules") or []], "dryRun": True, "reports": [], "groups": groups,
                 "note": groups_note(groups, steps)}
-    res = splitter.split(item, launcher.root(), keep=True)   # real files worked out before the take are kept
-    knew = learned(s, item, res, launcher.root())   # what steps like these changed beyond their forecast before
+    # the design pass first (splitter.design): Fable makes the build steps from the whole plan, cut to fill the step
+    # slots. Build Studio keeps them beside the plan's own steps (report `design`) and they are what runs from here on.
+    # When Fable cannot answer, or Build Studio does not take the steps, the plan's own steps are built the way of
+    # before, and that is said loudly: on the build's note, in the split log and in an alert (`loud`)
+    repo = launcher.root()
+    slots = step_slots(s)
+    plan_n = len(steps)
+    d = splitter.design(item, repo, slots, keep=True)
+    loud, made, dlog, took_design = d.get("loud"), None, list(d.get("log") or []), False
+    if d["by"] == "fable":
+        n_made = len(d["steps"])
+        at_once = sum(1 for x in d["steps"] if not x["after"])
+        try:
+            r = s.report({"id": item["id"], "status": "splitting",
+                          "design": {"slots": slots, "steps": [_designed(x) for x in d["steps"]]},
+                          "note": f"the splitter made {n_made} build step{'' if n_made == 1 else 's'} from the plan's {plan_n} step{'' if plan_n == 1 else 's'}"
+                                  f" for {slots} slot{'' if slots == 1 else 's'}; {at_once} can start at once"}, by)
+            made = [x for x in (r.get("item") or {}).get("buildSteps") or [] if isinstance(x, dict) and x.get("id")]
+            took_design = True
+        except Exception as e:  # noqa: BLE001
+            why = _refusal(e)
+            if DESIGN_REFUSED not in why:   # paused, full, a bad move: nothing was taken, the split stops here as before
+                return {"ok": False, "took": item["id"], "title": item.get("title", ""), "refused": why, "groups": [], "note": "", "dryRun": False, "reports": [],
+                        **({"workedOut": worked} if worked else {})}
+            loud = splitter.fallback_note(item, f"Build Studio did not take the build steps: {why}")
+            dlog = [loud["note"]]
+        if took_design and len(made or []) != n_made:   # an old Build Studio: it moved the build and kept no build steps
+            loud = splitter.fallback_note(item, "this Build Studio keeps no build steps (it took the move and left the design out)")
+            dlog, made = [loud["note"]], None
+    if made:   # the build steps are the steps from here on: their files and waits are told as any step's are
+        steps = made
+        item = {**item, "steps": steps}
+        res = splitter.split(item, repo, keep=True)   # a build step left with no real file is asked about once more
+        knew = []
+    else:
+        res = d["split"] if d.get("split") else splitter.split(item, repo, keep=True)   # real files worked out before the take are kept
+        knew = learned(s, item, res, repo)   # what steps like these changed beyond their forecast before
     status = {x["id"]: x.get("status") or "todo" for x in steps}
     filled = [x for x in res["steps"] if x["filled"]]
     # the model the splitter picked for each step goes with it (`splitModel`: it is what runs, unless a person set one
@@ -329,12 +387,17 @@ def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
                            "after": {x["id"]: x["after"] for x in res["steps"] if x["after"]}, "by": res["by"],
                            "models": {x["id"]: {"model": x.get("model") or "", "by": x.get("modelBy") or "words", "why": x.get("modelWhy") or ""} for x in res["steps"]},
                            "rules": [r["id"] for r in item.get("rules") or []], "dryRun": False, "reports": [],
-                           **({"workedOut": worked} if worked else {})}
+                           "design": {"by": "fable" if made else "fallback", "steps": len(steps), "from": plan_n, "slots": slots, "asks": d.get("asks", 0),
+                                      **({"why": (loud or {}).get("note", "")} if not made else {})},
+                           **({"loud": loud} if loud and not made else {}), **({"workedOut": worked} if worked else {})}
+    if took_design:
+        out["reports"].append({"status": "splitting", "now": "splitting", "design": len(made or [])})
     n = len(steps)
     told = sum(1 for x in filled if x["files"])
     waits = sum(1 for x in res["steps"] if x["after"])
-    first = {"id": item["id"], "status": "splitting", **({"steps": reported} if reported else {}),
-             "note": f"splitting {n} step{'' if n == 1 else 's'} by the files they change"
+    first = {"id": item["id"], **({} if took_design else {"status": "splitting"}), **({"steps": reported} if reported else {}),
+             "note": ((loud["note"] + " ") if loud and not made else "")
+                     + f"splitting {n} {'build ' if made else ''}step{'' if n == 1 else 's'} by the files they change"
                      + (f" (worked out the files of {told} of them)" if told else "")
                      + (f"; {waits} wait{'s' if waits == 1 else ''} for another step's work" if waits else "")
                      + ("; model pass not used: " + res["model"]["error"][:120] if res["model"].get("error") else "")}
@@ -343,14 +406,19 @@ def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
     except Exception as e:  # noqa: BLE001 — a refused report (409: paused, full, a bad move) stops the split here
         out.update(ok=False, refused=_refusal(e), groups=[], note="")
         return out
-    out["reports"].append({"status": "splitting", "now": (r.get("item") or {}).get("status")})
+    if not took_design:
+        out["reports"].append({"status": "splitting", "now": (r.get("item") or {}).get("status")})
     groups = s.parallel_groups(item["id"])
     note = groups_note(groups, steps)
+    if made:
+        note = f"{len(steps)} build step{'' if len(steps) == 1 else 's'} from the plan's {plan_n}, {len(groups[0]) if groups else 0} start at once; " + note
+    elif loud:
+        note = f"{splitter.FALLBACK_LOUD}: the plan's own steps are built as they are. " + note
     now_steps = [{**st, **{k: x[k] for k in ("files", "after") if k in x}} for st, x in zip(steps, reported)]
-    log = splitter.explain(groups, now_steps, res) + knew + list(res.get("models") or [])   # who picked the models: Build Studio adds each step's line
+    log = dlog + splitter.explain(groups, now_steps, res) + knew + list(res.get("models") or [])   # who picked the models: Build Studio adds each step's line
     out.update(groups=groups, note=note, log=log)
     try:
-        r = s.report({"id": item["id"], "status": "building", "note": note, "split": {"how": res["by"], "lines": log}}, by)
+        r = s.report({"id": item["id"], "status": "building", "note": note, "split": {"how": "design" if made else res["by"], "lines": log}}, by)
     except Exception as e:  # noqa: BLE001 — the driver finishes a split cut off here on its next pass
         out.update(ok=False, refused=_refusal(e))
         return out

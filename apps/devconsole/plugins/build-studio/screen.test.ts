@@ -532,6 +532,63 @@ async function main() {
   check('by voice: "show step 1 of …" opens the build on that step and reads it', shown.ok && shown.command === `${ID}.step.show` && /Step 1 of/.test(shown.said) && blocksOf(p).some((b) => b.kind === 'grid' && b.id === 'steps' && b.rows[0].open === true), shown.said);
   check('a page that is not one of its pages is refused with the pages it has', (await run('go', { to: 'nowhere' })).ok === false && /Fix Library/.test((await run('go', { to: 'nowhere' })).message));
 
+  /* ---------------------------------------------------------------- the build steps the splitter made, beside the plan */
+
+  {
+    const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+    const dp = await run('plan.add', { title: 'Designed build', steps: [{ title: 'Make the grid', text: 'the whole grid' }, { title: 'Make the help page', text: 'the help' }] });
+    const [q1, q2] = dp.plan.steps.map((x: any) => x.id);
+    const sent = await run('emergency', { id: dp.plan.id });
+    const took = await run('pipeline.report', { id: dp.plan.id, status: 'splitting', design: { slots: 6, steps: [
+      { id: 's1', title: 'Grid model', text: 'the model', files: ['apps/x/model.ts'], minutes: 20, covers: [q1], splitModel: 'fable', splitModelWhy: 'a data model' },
+      { id: 's2', title: 'Grid screen', text: 'the screen', files: ['apps/x/screen.ts'], after: ['s1'], why: 'it reads the model', minutes: 25, covers: [q1], splitModel: 'opus', splitModelWhy: 'screen work' },
+      { id: 's3', title: 'Help page', text: 'the help', files: ['apps/x/help.md'], minutes: 10, covers: [q2], splitModel: 'opus', splitModelWhy: 'words only' },
+    ] } });
+    const built = await run('pipeline.report', { id: dp.plan.id, status: 'building', split: { how: 'design', lines: ['design: Fable made 3 build steps from the plan\'s 2 planning steps for 6 slots; 2 can start at once', 'plan step 1 (Make the grid) → build step 1, 2'] } });
+    const bids: string[] = (built.build?.buildSteps ?? []).map((x: any) => x.id);
+    check('(a designed build: sent, its build steps taken, building)', sent.ok && took.ok && built.ok && bids.length === 3, [sent.message, took.message, built.message]);
+    await run('pipeline.report', { id: dp.plan.id, steps: [{ id: bids[0], status: 'running' }] });
+    await go('builds');
+    await run('plan', { id: dp.plan.id, in: 'builds' });
+    for (const size of [WIDE, PHONE]) {
+      const pg = await page(size);
+      const where = size === WIDE ? 'wide' : 'on a phone';
+      sound(pg, `a designed build, ${where}`);
+      const r = block(pg, 'grid', 'builds').rows.find((x: any) => x.id === dp.plan.id);
+      check(`${where}: the build's row says how many steps the splitter made from how many and how many start at once`, /3 build steps from 2, 2 start at once/.test(r.cells[0].sub), r.cells[0]);
+      if (size === WIDE) check('its Steps cell counts the build steps', r.cells.some((c: any) => c.text === '0 of 3'), r.cells);
+      const fact = r.detail.find((b: any) => b.kind === 'facts').items.find((f: any) => f.label === 'Build steps');
+      check(`${where}: opened, it says the same in words, with the slots it was cut for`, /made 3 build steps from the plan's 2 steps\. 2 start at once \(cut for 6 step slots\); they run in 2 groups/.test(fact?.value ?? ''), fact);
+      const bg = block(pg, 'grid', 'build-steps');
+      const pgrid = block(pg, 'grid', 'steps');
+      check(`${where}: the build steps are listed first, each with the plan's steps it does, its model and who picked it`, same(bg.rows.map((x: any) => x.id), bids) && /Does the plan's step 1/.test(bg.rows[0].cells[0].sub) && /the splitter picked/.test(bg.rows[0].cells[0].sub + JSON.stringify(bg.rows[0].cells[1])) && /Waits for step 1/.test(bg.rows[1].cells[0].sub)
+        && bg.rows[0].anim === 'running' && bg.rows[0].menu.some((m: any) => m.id === 'kill'), bg.rows.map((x: any) => x.cells[0]));
+      check(`${where}: the plan's own steps are below, as written, each with the build steps that do its work; nothing on them runs or is edited`, same(pgrid.rows.map((x: any) => x.id), [q1, q2]) && /Built by build steps 1, 2 \(0 of 2 done\)/.test(pgrid.rows[0].cells[0].sub) && /Built by build step 3/.test(pgrid.rows[1].cells[0].sub)
+        && pgrid.rows.every((x: any) => x.menu.length === 1 && x.menu[0].id === 'open') && !blocksOf(pg).some((b) => b.kind === 'form' && b.id === 'step-add'), pgrid.rows.map((x: any) => x.cells[0]));
+      const sl = blocksOf(pg).find((b) => b.kind === 'section' && b.id === 'split-log');
+      check(`${where}: and the split log is on the build`, sl?.badge >= 2 && /design: Fable made 3 build steps/.test(sl.blocks[0].text) && /step 1 model: Fable/.test(sl.blocks[0].text) && sl.blocks[0].mono === true, sl);
+    }
+    const said1 = await say('show step 2 of Designed build');
+    const pg = await page();
+    check('by voice: "show step 2 of …" opens the build step and reads it', said1.ok && /^Build step 2 of Designed build: Grid screen\. It is /.test(said1.said) && block(pg, 'grid', 'build-steps').rows[1].open === true, said1.said);
+    const facts2 = block(pg, 'grid', 'build-steps').rows[1].detail.find((b: any) => b.kind === 'facts').items;
+    check('an open build step says which of the plan\'s steps it does, its planned time and why it waits', /It does the plan's step 1: 1\. Make the grid/.test(facts2.find((f: any) => f.label === 'From the plan')?.value ?? '') && facts2.find((f: any) => f.label === 'Planned time')?.value === '25 minutes'
+      && /it reads the model/.test(facts2.find((f: any) => f.label === 'Waiting')?.value ?? ''), facts2);
+    const said2 = await run('step.show', { id: dp.plan.id, step: q2 });
+    check('a step of the plan opens too and says which build step does its work', said2.ok && /^Step 2 of the plan Designed build: Make the help page\. Build step 3 of the splitter's do its work/.test(said2.said) && block(await page(), 'grid', 'steps').rows[1].open === true, said2.said);
+    const slot = (await run('pipeline.slots')).slots.slots.find((x: any) => x.id === dp.plan.id);
+    check('the slot shows the build step that runs', slot?.step === bids[0] && slot.stepTitle === 'Grid model' && slot.n === 1, slot);
+    check('the list of builds counts the build steps', (await run('plans', { status: 'all' })).plans.find((x: any) => x.id === dp.plan.id)?.steps === 3 && (await run('plans', { status: 'all' })).plans.find((x: any) => x.id === dp.plan.id)?.design === '3 build steps from 2, 2 start at once');
+    await run('recall', { id: dp.plan.id, confirm: true });
+    const back = await run('pipeline.report', { id: dp.plan.id, status: 'planned', stopped: {} });
+    await go('plans');
+    await run('plan', { id: dp.plan.id, in: 'plans' });
+    const pl = await page();
+    check('recalled, the plan is back as it was: its own two steps to edit, no build steps anywhere', back.ok && back.build.status === 'planned' && !('buildSteps' in back.build) && !block(pl, 'grid', 'build-steps') && same(block(pl, 'grid', 'steps').rows.map((x: any) => x.id), [q1, q2])
+      && /2 steps/.test(block(pl, 'grid', 'plans').rows.find((x: any) => x.id === dp.plan.id).cells[0].sub), back.message);
+    await run('plan.remove', { id: dp.plan.id });
+  }
+
   /* ---------------------------------------------------------------- no feature of the old screen is missing */
 
   const cmds = registered();
