@@ -155,7 +155,8 @@ final class DeviceLink {
         boolean overlay = onUi(() -> {
             if (DeviceRules.PAGE.equals(verb)) WebHost.open(c, url);
             OverlayService.verb(c, "expand"); // no overlay: this brings the app itself to the front
-            return OverlayService.running != null;
+            // in the floating form only when that is what shows it: with the app's own screen in front the page is there
+            return OverlayService.running != null && OverlayRules.EXPANDED.equals(OverlayService.state);
         });
         return out.put("opened", true).put("browser", overlay ? "overlay" : "app").put("overlay", overlay).put("where", overlay ? "overlay" : "app");
     }

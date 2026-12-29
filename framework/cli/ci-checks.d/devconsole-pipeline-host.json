@@ -1,0 +1,7 @@
+{
+  "id": "devconsole-pipeline-host",
+  "job": "console",
+  "what": "the new console's pipeline on the host, end to end with the real Build Studio (its passes, the splitter, the step runs, the PR, the sandbox gate): a build goes from the queue to main by itself; the splitter designs the build steps from the whole plan and is never again told to keep the plan's steps as they are (the design brief's words, what a take asks first, the loud fallback, who may call split); a designed build step waits only on what the splitter said; no model call outlives its pass",
+  "run": "python3 apps/devconsole/plugins/pipeline/test.py",
+  "paths": ["apps/devconsole/plugins/pipeline/", "apps/devconsole/plugins/build-studio/", "deploy/install-devconsole.sh", "deploy/rules-brief.mjs"], "note": "axf-not-plugin:build-studio (the new console's own plugin folder, not the old console's plugin)"
+}

@@ -34,7 +34,17 @@ change and the steps whose work it needs first (host/splitter.py, the old orches
 its words name, then one quick model pass) and reports those as the steps' files (`filesFrom: "splitter"`) and `after`
 with `queued -> splitting`, then asks `build-studio@1.parallel_groups(id)` for the groups (steps that share a file
 never share a group, a step after the steps it needs, order kept, a step it still can't place runs alone) and reports
-`building` with the groups in the note and the split log (each step's files, why steps run together or apart). `next_steps()` is the runner's plan (host/runner.py):
+`building` with the groups in the note and the split log (each step's files, why steps run together or apart).
+Before that, since Dec 29 2026, the design pass: `splitter.design` has Fable make the build steps from the whole plan,
+cut for Build Studio's step slots, and `split_next` reports them with the move to `splitting` (`design`). Build Studio
+keeps them beside the plan's own steps and hands them out as the build's steps from then on, so the runner, the
+launcher, the jam fix, the PR and the notes files all work on them with no change. When Fable cannot answer, or Build
+Studio does not take the steps, the plan's own steps are built as before and that is said loudly: the build's note,
+the split log and the driver's event `splitter-fallback` (an alert, drive.py). A build of three or more steps that never
+runs two side by side though there is more than one step slot says so the same way, with what ties its steps together
+(`splitter.narrow`: the note, the split log, the event `more-slots`); and `idle_slots()` answers when step slots are
+free while a step that could start waits for its round (drive.py tells Brett once that has lasted ten minutes and
+`split_log_add()` writes it into the split log). `next_steps()` is the runner's plan (host/runner.py):
 for a building build (read through `build-studio@1.running()`), which steps run now; it answers and starts nothing.
 `launch_plan()` (host/launcher.py) says exactly what launching a step would run (worktree per build off main, the
 step's brief, deploy/claude-headless.sh on Opus or Fable only) and starts nothing; `finish_step()` reports a step
@@ -227,7 +237,8 @@ def work_out_queued(s: Any, by: str, but: str = "") -> list[dict[str, Any]]:
         learned(s, it, res, repo)   # what steps like these changed beyond their forecast before
         status = {x["id"]: x.get("status") or "todo" for x in it["steps"]}
         # a list a person named that held a status or notes file is told again without it (still the plan's list)
-        rep = [{"id": x["id"], "status": status[x["id"]], "files": x["files"], "filesFrom": "splitter" if x["filled"] else "plan", "after": x["after"]}
+        # with the splitter's model pick for the step, when it made one (kept at the take, so it is not asked twice)
+        rep = [{"id": x["id"], "status": status[x["id"]], "files": x["files"], "filesFrom": "splitter" if x["filled"] else "plan", "after": x["after"], **_pick(x)}
                for x in res["steps"] if x["files"] and (x["filled"] or x.get("notes"))]
         entry: dict[str, Any] = {"id": it["id"], "title": it.get("title", ""), "steps": len(rep), "by": res["by"],
                                  **({"error": res["model"]["error"]} if res["model"].get("error") else {})}
@@ -241,6 +252,12 @@ def work_out_queued(s: Any, by: str, but: str = "") -> list[dict[str, Any]]:
             _PRESPLIT[it["id"]] = splitter.signature({**it, "steps": [{**st, **({"files": told[st["id"]]["files"], "filesFrom": told[st["id"]]["filesFrom"]} if st["id"] in told else {})} for st in it["steps"]]})
         out.append(entry)
     return out
+
+
+def _pick(x: dict[str, Any]) -> dict[str, Any]:
+    """The splitter's own model pick for a step, as it is told to Build Studio ({splitModel, splitModelWhy}); nothing
+    when a person set the model by hand (it wins as it is) or the splitter could not answer (the word lists decide)."""
+    return {"splitModel": x["model"], "splitModelWhy": x.get("modelWhy") or ""} if x.get("modelBy") == "splitter" and x.get("model") else {}
 
 
 def learned(s: Any, item: dict[str, Any], res: dict[str, Any], repo: Path) -> list[str]:
@@ -265,6 +282,23 @@ def learned(s: Any, item: dict[str, Any], res: dict[str, Any], repo: Path) -> li
         lines.append(f"step {num.get(x['id'], x['id'])}: also {', '.join(add[:5])}{' …' if len(add) > 5 else ''}: a step like it "
                      f"({str(like.get('title') or 'an earlier step')[:80]!r}) changed {'it' if len(add) == 1 else 'them'} beyond its forecast before")
     return lines
+
+
+DESIGN_REFUSED = "were not taken"   # how Build Studio's refusal of a design reads (model.ts applyDesign); any other refusal is about the move
+
+
+def step_slots(s: Any) -> int:
+    """How many step slots there are (Build Studio's brake): what the splitter cuts a build's steps for. 1 when it can't be asked."""
+    try:
+        return max(1, int((s.step_slots() or {}).get("total") or 1))
+    except Exception:  # noqa: BLE001 — a Build Studio that can't say: the design is cut for one slot
+        return 1
+
+
+def _designed(x: dict[str, Any]) -> dict[str, Any]:
+    """One of the splitter's build steps as it is reported to Build Studio (report `design`)."""
+    return {"id": x["id"], "title": x["title"], "text": x["text"], "files": x["files"], "after": x["after"], "why": x.get("why") or "",
+            "minutes": x.get("minutes") or 0, "covers": x["covers"], "modelPick": x.get("modelPick") or "", **_pick(x)}
 
 
 def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
@@ -309,22 +343,65 @@ def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
         return {"ok": True, "took": item["id"], "title": item.get("title", ""), "files": {g["id"]: g["files"] for g in found},
                 "rules": [r["id"] for r in item.get("rules") or []], "dryRun": True, "reports": [], "groups": groups,
                 "note": groups_note(groups, steps)}
-    res = splitter.split(item, launcher.root(), keep=True)   # real files worked out before the take are kept
-    knew = learned(s, item, res, launcher.root())   # what steps like these changed beyond their forecast before
+    # the design pass first (splitter.design): Fable makes the build steps from the whole plan, cut to fill the step
+    # slots. Build Studio keeps them beside the plan's own steps (report `design`) and they are what runs from here on.
+    # When Fable cannot answer, or Build Studio does not take the steps, the plan's own steps are built the way of
+    # before, and that is said loudly: on the build's note, in the split log and in an alert (`loud`)
+    repo = launcher.root()
+    slots = step_slots(s)
+    plan_n = len(steps)
+    d = splitter.design(item, repo, slots, keep=True)
+    loud, made, dlog, took_design = d.get("loud"), None, list(d.get("log") or []), False
+    if d["by"] == "fable":
+        n_made = len(d["steps"])
+        at_once = sum(1 for x in d["steps"] if not x["after"])
+        try:
+            r = s.report({"id": item["id"], "status": "splitting",
+                          "design": {"slots": slots, "steps": [_designed(x) for x in d["steps"]]},
+                          "note": f"the splitter made {n_made} build step{'' if n_made == 1 else 's'} from the plan's {plan_n} step{'' if plan_n == 1 else 's'}"
+                                  f" for {slots} slot{'' if slots == 1 else 's'}; {at_once} can start at once"}, by)
+            made = [x for x in (r.get("item") or {}).get("buildSteps") or [] if isinstance(x, dict) and x.get("id")]
+            took_design = True
+        except Exception as e:  # noqa: BLE001
+            why = _refusal(e)
+            if DESIGN_REFUSED not in why:   # paused, full, a bad move: nothing was taken, the split stops here as before
+                return {"ok": False, "took": item["id"], "title": item.get("title", ""), "refused": why, "groups": [], "note": "", "dryRun": False, "reports": [],
+                        **({"workedOut": worked} if worked else {})}
+            loud = splitter.fallback_note(item, f"Build Studio did not take the build steps: {why}")
+            dlog = [loud["note"]]
+        if took_design and len(made or []) != n_made:   # an old Build Studio: it moved the build and kept no build steps
+            loud = splitter.fallback_note(item, "this Build Studio keeps no build steps (it took the move and left the design out)")
+            dlog, made = [loud["note"]], None
+    if made:   # the build steps are the steps from here on: their files and waits are told as any step's are
+        steps = made
+        item = {**item, "steps": steps}
+        res = splitter.split(item, repo, keep=True)   # a build step left with no real file is asked about once more
+        knew = []
+    else:
+        res = d["split"] if d.get("split") else splitter.split(item, repo, keep=True)   # real files worked out before the take are kept
+        knew = learned(s, item, res, repo)   # what steps like these changed beyond their forecast before
     status = {x["id"]: x.get("status") or "todo" for x in steps}
     filled = [x for x in res["steps"] if x["filled"]]
-    reported = [{"id": x["id"], "status": status[x["id"]], "after": x["after"],
+    # the model the splitter picked for each step goes with it (`splitModel`: it is what runs, unless a person set one
+    # by hand); a step it could not answer for is left to Build Studio's word lists
+    reported = [{"id": x["id"], "status": status[x["id"]], "after": x["after"], **_pick(x),
                  **({"files": x["files"], "filesFrom": "splitter"} if x["filled"] else
                     {"files": x["files"], "filesFrom": "plan"} if x.get("notes") else {})} for x in res["steps"]]
     out: dict[str, Any] = {"ok": True, "took": item["id"], "title": item.get("title", ""), "files": {x["id"]: x["files"] for x in filled},
                            "after": {x["id"]: x["after"] for x in res["steps"] if x["after"]}, "by": res["by"],
+                           "models": {x["id"]: {"model": x.get("model") or "", "by": x.get("modelBy") or "words", "why": x.get("modelWhy") or ""} for x in res["steps"]},
                            "rules": [r["id"] for r in item.get("rules") or []], "dryRun": False, "reports": [],
-                           **({"workedOut": worked} if worked else {})}
+                           "design": {"by": "fable" if made else "fallback", "steps": len(steps), "from": plan_n, "slots": slots, "asks": d.get("asks", 0),
+                                      **({"why": (loud or {}).get("note", "")} if not made else {})},
+                           **({"loud": loud} if loud and not made else {}), **({"workedOut": worked} if worked else {})}
+    if took_design:
+        out["reports"].append({"status": "splitting", "now": "splitting", "design": len(made or [])})
     n = len(steps)
     told = sum(1 for x in filled if x["files"])
     waits = sum(1 for x in res["steps"] if x["after"])
-    first = {"id": item["id"], "status": "splitting", **({"steps": reported} if reported else {}),
-             "note": f"splitting {n} step{'' if n == 1 else 's'} by the files they change"
+    first = {"id": item["id"], **({} if took_design else {"status": "splitting"}), **({"steps": reported} if reported else {}),
+             "note": ((loud["note"] + " ") if loud and not made else "")
+                     + f"splitting {n} {'build ' if made else ''}step{'' if n == 1 else 's'} by the files they change"
                      + (f" (worked out the files of {told} of them)" if told else "")
                      + (f"; {waits} wait{'s' if waits == 1 else ''} for another step's work" if waits else "")
                      + ("; model pass not used: " + res["model"]["error"][:120] if res["model"].get("error") else "")}
@@ -333,19 +410,110 @@ def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
     except Exception as e:  # noqa: BLE001 — a refused report (409: paused, full, a bad move) stops the split here
         out.update(ok=False, refused=_refusal(e), groups=[], note="")
         return out
-    out["reports"].append({"status": "splitting", "now": (r.get("item") or {}).get("status")})
+    if not took_design:
+        out["reports"].append({"status": "splitting", "now": (r.get("item") or {}).get("status")})
     groups = s.parallel_groups(item["id"])
     note = groups_note(groups, steps)
+    if made:
+        note = f"{len(steps)} build step{'' if len(steps) == 1 else 's'} from the plan's {plan_n}, {len(groups[0]) if groups else 0} start at once; " + note
+    elif loud:
+        note = f"{splitter.FALLBACK_LOUD}: the plan's own steps are built as they are. " + note
     now_steps = [{**st, **{k: x[k] for k in ("files", "after") if k in x}} for st, x in zip(steps, reported)]
-    log = splitter.explain(groups, now_steps, res) + knew
+    # three or more steps and never two side by side, with more than one step slot: the build says so with what ties
+    # its steps together (its note, the split log) and Brett is told once (the driver's event `more-slots`, drive.py)
+    nar = splitter.narrow(groups, [{**st, **({"why": x["why"]} if x.get("why") else {})} for st, x in zip(now_steps, res["steps"])], slots, res)
+    if nar:
+        note += ". " + nar["note"]
+        out["narrow"] = nar
+    log = dlog + (nar["lines"] if nar else []) + splitter.explain(groups, now_steps, res) + knew + list(res.get("models") or [])   # who picked the models: Build Studio adds each step's line
     out.update(groups=groups, note=note, log=log)
     try:
-        r = s.report({"id": item["id"], "status": "building", "note": note, "split": {"how": res["by"], "lines": log}}, by)
+        r = s.report({"id": item["id"], "status": "building", "note": note, "split": {"how": "design" if made else res["by"], "lines": log}}, by)
     except Exception as e:  # noqa: BLE001 — the driver finishes a split cut off here on its next pass
         out.update(ok=False, refused=_refusal(e))
         return out
     out["reports"].append({"status": "building", "now": (r.get("item") or {}).get("status")})
     return out
+
+
+def idle_slots(item_id: str = "") -> dict[str, Any] | None:
+    """Free step slots that stay empty while a step that could start is waiting: for one building build, the steps
+    still to do in a later round that nothing holds any more (every step whose work they need is finished, and they
+    share no file with a step before them that is not finished, in this build or a run of another), while a step slot
+    is free for this build beyond what its due round takes. Such a step waits only because rounds run one after
+    another. → None, or {id, title, free, total, steps: [{id, n, title, round}], round, running: [n], why}. Answers
+    only: nothing is started or reported (the driver lists it; drive.py tells Brett once it has lasted)."""
+    s = studio()
+    b = _building(s, item_id)
+    if b is None:
+        return None
+    c = s.control()
+    sl = c.get("stepSlots")
+    if c.get("paused") or not isinstance(sl, dict):
+        return None
+    steps = b.get("steps") or []
+    groups = s.parallel_groups(b["id"])
+    plan = plan_steps(groups, steps)
+    if plan["state"] not in ("run", "wait"):
+        return None
+    mine = s.step_slots(b["id"]) if hasattr(s, "step_slots") else {}
+    free = min(int(sl.get("free") or 0), int(mine.get("freeFor", sl.get("free") or 0)) if isinstance(mine, dict) else 0) - len(plan["run"])
+    if free <= 0:   # no slot is left over once the due round's own steps have theirs
+        return None
+    where = {sid: n for n, g in enumerate(groups) for sid in g}
+    num = {x["id"]: i for i, x in enumerate(steps, 1)}
+    unfinished = [x for x in steps if (x.get("status") or "todo") not in ("done", "skipped")]
+    open_ids = {x["id"] for x in unfinished}
+    cur = plan["group"] - 1
+    could = []
+    for x in steps:
+        g = where.get(x["id"], -1)
+        files = [f for f in x.get("files") or [] if not notes.is_notes(f)]
+        if (x.get("status") or "todo") != "todo" or g <= cur or not files or any(a in open_ids for a in x.get("after") or []):
+            continue
+        before = [o for o in unfinished if where.get(o["id"], -1) < g]
+        if any(not [f for f in o.get("files") or [] if not notes.is_notes(f)] or splitter.shared(files, o.get("files")) for o in before):
+            continue
+        could.append(x)
+    if could and hasattr(s, "step_waits"):   # a run on the same files in another build: it could not start either
+        try:
+            held = {w.get("step") for w in s.step_waits(b["id"], [x["id"] for x in could]) or []}
+        except Exception:  # noqa: BLE001 — a Build Studio that can't tell: nothing is claimed
+            return None
+        could = [x for x in could if x["id"] not in held]
+    if not could:
+        return None
+    running = [num[x] for x in plan["running"]] or [num[x] for x in plan["run"]]
+    names = ", ".join(f"step {num[x['id']]} ({str(x.get('title') or x['id'])[:60]!r})" for x in could[:3]) + (f" and {len(could) - 3} more" if len(could) > 3 else "")
+    why = (f"{free} of {sl.get('total')} step slot{'' if sl.get('total') == 1 else 's'} {'is' if free == 1 else 'are'} free and {names} could start: "
+           f"every step whose work {'it needs' if len(could) == 1 else 'they need'} is finished and no unfinished step before {'it' if len(could) == 1 else 'them'} changes the same files. "
+           f"{'It waits' if len(could) == 1 else 'They wait'} only because round {plan['group']} (step {', '.join(str(r) for r in running)}) is not over yet")
+    return {"id": b["id"], "title": b.get("title", ""), "free": free, "total": sl.get("total"), "round": plan["group"], "running": running,
+            "steps": [{"id": x["id"], "n": num[x["id"]], "title": x.get("title") or "", "round": where[x["id"]] + 1} for x in could], "why": why}
+
+
+MODEL_LINE = re.compile(r"^(?:step \d+ model: |re-split )")   # the lines Build Studio writes into a split log itself (it writes them again)
+SPLIT_LINES = 120                                                # what Build Studio keeps of a split log
+
+
+def split_log_add(item_id: str, lines: list[str], by: str = "pipeline") -> dict[str, Any]:
+    """Add lines to a build's split log after the split (what was found out later: slots that stayed empty). The log
+    is Build Studio's (`build.split`): the lines it holds are read from the build as it is handed out and reported
+    again with the new ones at the end; a line already there is not added twice. → {ok, id, added, refused?}"""
+    s = studio()
+    b = next((x for x in s.running() if x.get("id") == item_id), None)
+    if b is None:
+        return {"ok": False, "id": item_id, "added": 0, "note": f"{item_id} is not in the pipeline"}
+    sp = (b.get("build") or {}).get("split") or {}
+    old = [ln for ln in sp.get("lines") or [] if isinstance(ln, str) and not MODEL_LINE.match(ln)]
+    new = [str(ln)[:300] for ln in lines if str(ln)[:300] not in old]
+    if not new:
+        return {"ok": True, "id": item_id, "added": 0}
+    try:
+        s.report({"id": item_id, "split": {"how": sp.get("how") or "", "lines": [*old[:max(0, SPLIT_LINES - len(new) - len(b.get("steps") or []))], *new]}}, by)
+    except Exception as e:  # noqa: BLE001 — refused: answered, the alert still tells it
+        return {"ok": False, "id": item_id, "added": 0, "refused": _refusal(e)}
+    return {"ok": True, "id": item_id, "added": len(new)}
 
 
 def next_steps(item_id: str = "") -> dict[str, Any]:

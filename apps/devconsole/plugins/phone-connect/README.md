@@ -75,6 +75,12 @@ put away with the shell's own commands: "next tip", "previous tip" (`amberx.tips
 "close the tips", "show me the tips", "turn off the tips", and "move the tips widget to the bottom left". Nothing of
 Phone Connect's own code changed.
 
+Version 1.0.3 keeps up with the pipeline's advice (Dec 29 2026): a `pipeline.alert` marked for the phone (`phone:
+true`) is sent once as a note, with the pipeline's own words, though it is not loud. Two things use it: a build of
+three or more steps that never runs two side by side ("Could use more slots: …", with what ties its steps together),
+and step slots that stayed empty for 10 minutes while a step that could start waited ("Step slots stay empty: …").
+The Notes switch turns them off with the other notes. A loud alert is still told as stuck, a quiet one not at all.
+
 ## The carrier
 
 ```bash

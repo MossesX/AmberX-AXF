@@ -1,0 +1,2276 @@
+[
+ {
+  "id": "p-ddd3c721",
+  "title": "Phone Connect 2.0: flags, overlay icon, veto settings and the APK",
+  "slots": 6,
+  "old": {
+   "id": "p-ddd3c721",
+   "title": "Phone Connect 2.0: flags, overlay icon, veto settings and the APK",
+   "by": "rules+model",
+   "model": {
+    "asked": true,
+    "error": "",
+    "dropped": {},
+    "said": [],
+    "index": {
+     "shown": 198,
+     "total": 198
+    }
+   },
+   "rounds": [
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3,
+     5
+    ],
+    [
+     4,
+     6,
+     7
+    ],
+    [
+     8
+    ],
+    [
+     9
+    ],
+    [
+     10
+    ],
+    [
+     11
+    ],
+    [
+     12
+    ],
+    [
+     13
+    ],
+    [
+     14
+    ],
+    [
+     15,
+     20,
+     21
+    ],
+    [
+     16,
+     22
+    ],
+    [
+     17
+    ],
+    [
+     18
+    ],
+    [
+     19
+    ]
+   ],
+   "steps": [
+    {
+     "n": 1,
+     "id": "s-13576432",
+     "title": "Phone Connect: thin one-row flags that slide out of the side of the overlay bubble, in place of the full-width approval card",
+     "round": 1,
+     "files": [
+      "apps/console-web/plugins/phone-connect/server/popups.py",
+      "apps/console-web/plugins/phone-connect/test_server.py"
+     ],
+     "from": "model",
+     "after": [],
+     "wait": "",
+     "why": "Builds the one-row flag view on the bubble for every notification type, replacing the ApprovalOverlay card; the Kotlin files (Shows.kt, OverlayBubble.kt, ApprovalOverlay) are not in the file list, so their paths are not named here.",
+     "scope": [],
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "New flag engine inside the overlay that every notification type and later step builds on; it changes how the phone GUI works."
+    },
+    {
+     "n": 2,
+     "id": "s-a6c9c4bd",
+     "title": "Phone Connect: open full screen only when the screen is off or locked, or when the overlay is not showing",
+     "round": 2,
+     "files": [],
+     "from": "",
+     "after": [
+      1
+     ],
+     "wait": "Waits for step 1: it needs that step's work",
+     "why": "One plain function plus unit tests for when full screen opens, and Shows.kt stops setting a full-screen intent otherwise; uses s1's flag. Only Kotlin files change and their paths are not in the file list, so none are named.",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Small, well-defined rule with unit tests."
+    },
+    {
+     "n": 3,
+     "id": "s-b440323e",
+     "title": "Phone Connect: flag timing and stacking (slide back after the set time, add rows when more come in)",
+     "round": 3,
+     "files": [
+      "apps/console-web/plugins/phone-connect/server/popups.py",
+      "apps/console-web/plugins/phone-connect/server/engine.py",
+      "apps/console-web/plugins/phone-connect/test_server.py"
+     ],
+     "from": "model",
+     "after": [
+      1,
+      2
+     ],
+     "wait": "Waits for step 2: it needs that step's work",
+     "why": "Slide-back timer, row stacking, waiting count, hold on touch and removal when answered elsewhere, on s1's flag and in the Shows.kt that s2 changed (Kotlin paths not in the file list).",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Queue and timing logic on an existing component, with tests."
+    },
+    {
+     "n": 4,
+     "id": "s-47d8caa2",
+     "title": "Phone Connect: Approve, Deny and Shelve decide right on the flag",
+     "round": 4,
+     "files": [
+      "apps/console-web/plugins/phone-connect/server/approvals.py",
+      "apps/console-web/plugins/phone-connect/test_server.py"
+     ],
+     "from": "model",
+     "after": [
+      3
+     ],
+     "wait": "Waits for step 3: both change apps/console-web/plugins/phone-connect/test_server.py",
+     "why": "Approve, Deny, Shelve and other buttons answer on the flag over today's personOnly road, with sending, result and retry states; builds on s3's flag rows (Kotlin paths not in the file list).",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Wiring and security checks on an existing approval road."
+    },
+    {
+     "n": 5,
+     "id": "s-83402c23",
+     "title": "New console database: every app and every plugin walled off in its own Postgres schema, enforced by Postgres itself",
+     "round": 3,
+     "files": [
+      "framework/core/amberx-db.ts",
+      "framework/core/amberx-db.test.ts"
+     ],
+     "from": "text+model",
+     "after": [],
+     "wait": "Waits for step 2: that step lists no files, so it runs alone",
+     "why": "Gives each app, each plugin and the shell its own Postgres schema and role, with the role set per transaction by the one database layer, and moves data out of the three shared tables.",
+     "scope": [],
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Schema and migration design in the database layer's internals."
+    },
+    {
+     "n": 6,
+     "id": "s-9f622f92",
+     "title": "One file store on axHub for photos, videos and files, walled off per app and plugin",
+     "round": 4,
+     "files": [
+      "framework/core/amberx-files.ts",
+      "framework/core/amberx-files.test.ts"
+     ],
+     "from": "model",
+     "after": [
+      5
+     ],
+     "wait": "Waits for step 5: it needs that step's work",
+     "why": "Builds the amberx-files@1 API and the storage service; file records go into the per-owner schemas that s5 creates.",
+     "scope": [],
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "New framework contract used by every app and plugin, plus schema design."
+    },
+    {
+     "n": 7,
+     "id": "s-3a78e5ef",
+     "title": "One shared home in Postgres for the notification, banner, overlay and auto-mute settings, used by both consoles",
+     "round": 4,
+     "files": [
+      "framework/core/amberx-shared-settings.ts",
+      "framework/core/amberx-shared-settings.test.ts",
+      "apps/console-web/plugins/data-store/server/routes.py",
+      "apps/console-web/plugins/data-store/server/__init__.py",
+      "apps/console-web/plugins/data-store/test.py",
+      "apps/console-web/plugins/notify-control/server/core.py",
+      "apps/console-web/plugins/phone-connect/server/store.py",
+      "apps/devconsole/plugins/phone-connect/shared.ts"
+     ],
+     "from": "model",
+     "after": [
+      5
+     ],
+     "wait": "Waits for step 5: it needs that step's work",
+     "why": "One shared settings home in Postgres, with one library and API for both consoles and the phone; it gets its own schema and role from s5's database layer.",
+     "scope": [],
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Schema and migration design plus a contract shared by both consoles and the phone."
+    },
+    {
+     "n": 8,
+     "id": "s-f9b6c46c",
+     "title": "Flag settings: time, how many at once, flag type, style, animation, colors, all configurable, with defaults for every type",
+     "round": 5,
+     "files": [
+      "apps/console-web/plugins/phone-connect/web/settings.tsx",
+      "apps/console-web/plugins/phone-connect/web/client.ts",
+      "apps/console-web/plugins/phone-connect/web/actions.ts",
+      "apps/console-web/plugins/phone-connect/web/phone-connect.css",
+      "apps/console-web/plugins/phone-connect/server/store.py",
+      "apps/console-web/plugins/phone-connect/server/__init__.py",
+      "apps/console-web/plugins/phone-connect/phone-connect.mjs",
+      "apps/console-web/plugins/phone-connect/test.py",
+      "apps/console-web/plugins/phone-connect/overlay-settings.ui.test.mjs",
+      "apps/devconsole/plugins/phone-connect/screen.ts",
+      "apps/devconsole/plugins/phone-connect/shared.ts",
+      "apps/devconsole/plugins/phone-connect/phone-connect.test.ts"
+     ],
+     "from": "model",
+     "after": [
+      4,
+      7
+     ],
+     "wait": "Waits for step 7: both change apps/console-web/plugins/phone-connect/server/store.py and 1 more",
+     "why": "Default flag settings (time, count, type, style, animation, colors, sound) in Overlay settings, pushed live to the phone; saves in s7's settings store and drives the flags from s1 to s4 (Kotlin paths not in the file list).",
+     "scope": [],
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Extends the overlay-look@1 contract across console, phone, REST and MCP."
+    },
+    {
+     "n": 9,
+     "id": "s-ac12dc6c",
+     "title": "Each notification type gets its own full set of flag settings",
+     "round": 6,
+     "files": [
+      "apps/console-web/plugins/phone-connect/web/settings.tsx",
+      "apps/console-web/plugins/phone-connect/web/FlagTypeSettings.tsx",
+      "apps/console-web/plugins/phone-connect/web/actions.ts",
+      "apps/console-web/plugins/phone-connect/web/phone-connect.css",
+      "apps/console-web/plugins/phone-connect/server/store.py",
+      "apps/console-web/plugins/phone-connect/server/popups.py",
+      "apps/console-web/plugins/phone-connect/test.py",
+      "apps/devconsole/plugins/phone-connect/screen.ts"
+     ],
+     "from": "model",
+     "after": [
+      8
+     ],
+     "wait": "Waits for step 8: both change apps/console-web/plugins/phone-connect/server/store.py and 5 more",
+     "why": "Per-type flag settings that follow s8's defaults until changed, with reset, copy, live preview and a Test sample.",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Settings UI and overrides on top of the contract s8 defines."
+    },
+    {
+     "n": 10,
+     "id": "s-9ed9058f",
+     "title": "The overlay icon itself: fully configurable look, behavior and animations, with a wind-up before it spits out a flag",
+     "round": 7,
+     "files": [
+      "apps/console-web/plugins/phone-connect/web/settings.tsx",
+      "apps/console-web/plugins/phone-connect/web/IconMoves.tsx",
+      "apps/console-web/plugins/phone-connect/web/actions.ts",
+      "apps/console-web/plugins/phone-connect/web/phone-connect.css",
+      "apps/console-web/plugins/phone-connect/server/store.py",
+      "apps/console-web/plugins/phone-connect/test.py",
+      "apps/console-web/plugins/phone-connect/overlay-settings.ui.test.mjs",
+      "apps/devconsole/plugins/phone-connect/screen.ts",
+      "apps/devconsole/plugins/phone-connect/shared.ts"
+     ],
+     "from": "model",
+     "after": [
+      9
+     ],
+     "wait": "Waits for step 9: both change apps/console-web/plugins/phone-connect/server/store.py and 5 more",
+     "why": "Overlay icon look, own picture, a move per moment, wind-up timed to the flag launch and ready-made sets; uses s9's per-type settings and the flag launch from s1 and s3 (Kotlin paths not in the file list).",
+     "scope": [],
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Animation engine inside the overlay with exact launch timing, plus a wider overlay-look contract."
+    },
+    {
+     "n": 11,
+     "id": "s-12680f9b",
+     "title": "Veto section in the Overlay settings: how long a veto lasts",
+     "round": 8,
+     "files": [
+      "apps/console-web/plugins/phone-connect/web/settings.tsx",
+      "apps/console-web/plugins/phone-connect/web/VetoSettings.tsx",
+      "apps/console-web/plugins/phone-connect/web/actions.ts",
+      "apps/console-web/plugins/phone-connect/server/__init__.py",
+      "apps/console-web/plugins/phone-connect/server/axhub_auth.py",
+      "apps/console-web/plugins/phone-connect/test.py",
+      "apps/devconsole/plugins/phone-connect/screen.ts"
+     ],
+     "from": "model",
+     "after": [
+      10
+     ],
+     "wait": "Waits for step 10: both change apps/console-web/plugins/phone-connect/test.py and 3 more",
+     "why": "Veto section that writes axHub's vetoSeconds policy the way claude-settings does, only from Brett's signed-in session; it adds to the Overlay settings files that s8 to s10 change.",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI and routes on an existing policy road."
+    },
+    {
+     "n": 12,
+     "id": "s-ee4eb116",
+     "title": "What a veto does: the end of the timer, more time, and warnings",
+     "round": 9,
+     "files": [
+      "apps/console-web/plugins/phone-connect/web/VetoSettings.tsx",
+      "apps/console-web/plugins/phone-connect/web/actions.ts",
+      "apps/console-web/plugins/phone-connect/server/store.py",
+      "apps/console-web/plugins/phone-connect/server/approvals.py",
+      "apps/console-web/plugins/phone-connect/test.py"
+     ],
+     "from": "model",
+     "after": [
+      11
+     ],
+     "wait": "Waits for step 11: both change apps/console-web/plugins/phone-connect/test.py and 2 more",
+     "why": "Timer-end behaviour, button choice and order, last warning and keep-out, added to s11's Veto section and acted on by the flags (Kotlin paths not in the file list).",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Settings and behaviour on existing flag and policy code."
+    },
+    {
+     "n": 13,
+     "id": "s-f7c76f9e",
+     "title": "How the veto flag looks and moves while it counts down",
+     "round": 10,
+     "files": [
+      "apps/console-web/plugins/phone-connect/web/VetoSettings.tsx",
+      "apps/console-web/plugins/phone-connect/web/phone-connect.css",
+      "apps/console-web/plugins/phone-connect/server/store.py",
+      "apps/console-web/plugins/phone-connect/server/popups.py",
+      "apps/console-web/plugins/phone-connect/test.py"
+     ],
+     "from": "model",
+     "after": [
+      12
+     ],
+     "wait": "Waits for step 12: both change apps/console-web/plugins/phone-connect/server/store.py and 2 more",
+     "why": "Countdown display (numbers, bar, ring), colour stages and a move that speeds up, from axHub's seconds left; extends s12's Veto section and the icon moves from s10.",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "UI and settings on the existing flag and icon engine."
+    },
+    {
+     "n": 14,
+     "id": "s-7a6dd3ad",
+     "title": "AXF Console app (apps/console-droid): no double prompts while Phone Connect's overlay is showing",
+     "round": 11,
+     "files": [],
+     "from": "",
+     "after": [
+      2
+     ],
+     "wait": "Waits for step 2: it needs that step's work",
+     "why": "The console app's own approval bar and pages stay quiet while Phone Connect is linked and its overlay shows, read from the overlay-showing state in s2. Only apps/console-droid changes and its paths are not in the file list, so none are named.",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Small wiring change in one app."
+    },
+    {
+     "n": 15,
+     "id": "s-67623190",
+     "title": "AXF Console app: the console's own download banner does the whole job (thin progress bar, then Install)",
+     "round": 12,
+     "files": [
+      "apps/console-web/plugins/axhub-apps/web/Apps.tsx",
+      "apps/console-web/plugins/axhub-apps/web/catalog.ts",
+      "apps/console-web/plugins/axhub-apps/web/index.tsx",
+      "apps/console-web/plugins/axhub-apps/test.py"
+     ],
+     "from": "model",
+     "after": [],
+     "wait": "Waits for step 14: that step lists no files, so it runs alone",
+     "why": "Download handling in the console app with a thin progress bar, sha256 check, Install, Retry and Cancel in the existing banner and the Apps row; the console-droid and banner paths are not in the file list.",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI plus app wiring and security checks."
+    },
+    {
+     "n": 16,
+     "id": "s-e47ebf74",
+     "title": "A tiny settings gear on every console banner: colors, animation, style, size, icons, everything",
+     "round": 13,
+     "files": [
+      "apps/console-web/plugins/notify-control/web/BannerSettings.tsx",
+      "apps/console-web/plugins/notify-control/web/index.tsx",
+      "apps/console-web/plugins/notify-control/web/notify.css",
+      "apps/console-web/plugins/notify-control/server/core.py",
+      "apps/console-web/plugins/notify-control/test.py"
+     ],
+     "from": "model",
+     "after": [
+      7,
+      15
+     ],
+     "wait": "Waits for step 15: it needs that step's work",
+     "why": "Tiny gear on every banner and a per-kind settings dialog; saves in s7's store and builds on the banner with the progress bar from s15 (banner component path not in the file list).",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI on the framework."
+    },
+    {
+     "n": 17,
+     "id": "s-e30310fd",
+     "title": "Notifications plugin: one full settings interface where every notification is customized on its own",
+     "round": 14,
+     "files": [
+      "apps/console-web/plugins/notify-control/web/index.tsx",
+      "apps/console-web/plugins/notify-control/web/NotificationSettings.tsx",
+      "apps/console-web/plugins/notify-control/web/notify.css",
+      "apps/console-web/plugins/notify-control/web/menu.ts",
+      "apps/console-web/plugins/notify-control/server/core.py",
+      "apps/console-web/plugins/notify-control/server/__init__.py",
+      "apps/console-web/plugins/notify-control/plugin.json",
+      "apps/console-web/plugins/notify-control/help.json",
+      "apps/console-web/plugins/notify-control/test.py"
+     ],
+     "from": "model",
+     "after": [
+      7,
+      9,
+      10,
+      16
+     ],
+     "wait": "Waits for step 16: both change apps/console-web/plugins/notify-control/server/core.py and 3 more",
+     "why": "Makes notify-control the one home for each notification's settings, with before-and-after default tests; its pages are the flag settings from s8 and s9, icon moves from s10 and the banner dialog from s16, stored in s7's store.",
+     "scope": [],
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Heavy refactor that folds three settings surfaces into one plugin and must keep every existing default."
+    },
+    {
+     "n": 18,
+     "id": "s-5c421d1a",
+     "title": "Notifications plugin: the full catalog of things to be notified about, merge failures included",
+     "round": 15,
+     "files": [
+      "apps/console-web/plugins/notify-control/registry.json",
+      "apps/console-web/plugins/notify-control/server/core.py",
+      "apps/console-web/plugins/notify-control/test.py",
+      "apps/console-web/plugins/notify-control/README.md",
+      "apps/console-web/plugins/phone-connect/notify.json",
+      "apps/console-web/plugins/data-store/notify.json"
+     ],
+     "from": "model",
+     "after": [
+      17
+     ],
+     "wait": "Waits for step 17: both change apps/console-web/plugins/notify-control/server/core.py and 1 more",
+     "why": "Adds the missing notification types with real senders and keeps the 71 existing ids; new types use s17's per-notification settings and change the core.py that s17 reworks.",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Catalog entries, senders and tests on an existing plugin."
+    },
+    {
+     "n": 19,
+     "id": "s-600b358a",
+     "title": "Notifications plugin: Brett can add his own notifications, for anything the console can see",
+     "round": 16,
+     "files": [
+      "apps/console-web/plugins/notify-control/server/rules.py",
+      "apps/console-web/plugins/notify-control/server/__init__.py",
+      "apps/console-web/plugins/notify-control/web/rules.tsx",
+      "apps/console-web/plugins/notify-control/web/index.tsx",
+      "apps/console-web/plugins/notify-control/web/notify.css",
+      "apps/console-web/plugins/notify-control/test.py"
+     ],
+     "from": "text+model",
+     "after": [
+      7,
+      17,
+      18
+     ],
+     "wait": "Waits for step 18: both change apps/console-web/plugins/notify-control/test.py",
+     "why": "Add notification: triggers, schedules, webhooks, starters, Try it and voice, built on rules.py; uses s18's catalog events, s17's look settings and s7's store.",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI, server rules, routes and tests."
+    },
+    {
+     "n": 20,
+     "id": "s-5d947e8a",
+     "title": "Auto-mute, fully configurable: the mic mutes by itself while anything plays out of the speaker, and comes back when it stops",
+     "round": 12,
+     "files": [
+      "apps/console-web/plugins/phone-connect/web/settings.tsx",
+      "apps/console-web/plugins/phone-connect/web/AutoMuteSettings.tsx",
+      "apps/console-web/plugins/phone-connect/web/OverlayMenuSettings.tsx",
+      "apps/console-web/plugins/phone-connect/web/actions.ts",
+      "apps/console-web/plugins/phone-connect/overlay-menu.mjs",
+      "apps/console-web/plugins/phone-connect/overlay-menu.test.mjs",
+      "apps/console-web/plugins/phone-connect/assets/overlay-menu.choices.json",
+      "apps/console-web/plugins/phone-connect/server/overlay_menu.py",
+      "apps/console-web/plugins/phone-connect/server/store.py",
+      "apps/console-web/plugins/phone-connect/test_overlay_menu.py",
+      "apps/devconsole/plugins/phone-connect/screen.ts"
+     ],
+     "from": "model",
+     "after": [
+      7,
+      13
+     ],
+     "wait": "Waits for step 13: both change apps/console-web/plugins/phone-connect/server/store.py",
+     "why": "Auto-mute on playback with its own section and overlay menu switch; saves in s7's store and adds to the Overlay settings and phone files last changed by s13 (MicMuteController path not in the file list).",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Feature work on the existing mic mute and settings screens."
+    },
+    {
+     "n": 21,
+     "id": "s-9c6a1fdd",
+     "title": "The APK reaches Brett: new version, and the Apps page picks up the build that was merged",
+     "round": 12,
+     "files": [
+      "apps/console-web/server/app_catalog.py",
+      "apps/console-web/server/test_app_catalog.py"
+     ],
+     "from": "text+model",
+     "after": [],
+     "wait": "Waits for step 14: that step lists no files, so it runs alone",
+     "why": "The catalog takes app-apks from the green run of the merged branch head, with tests; bumps Phone Connect to 2.0.0 and sends one notification (Android build file paths not in the file list).",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Server fix, tests and a version bump."
+    },
+    {
+     "n": 22,
+     "id": "s-aeabf23b",
+     "title": "Tests and CI green, both Android apps included, with a list of what still needs a real phone",
+     "round": 13,
+     "files": [
+      "apps/console-web/plugins/phone-connect/test.py",
+      "apps/console-web/plugins/phone-connect/test.mts",
+      "apps/console-web/plugins/phone-connect/test_server.py",
+      "apps/console-web/plugins/phone-connect/PHONE-CHECKLIST.md"
+     ],
+     "from": "model",
+     "after": [
+      4,
+      9,
+      13,
+      14,
+      15,
+      20,
+      21
+     ],
+     "wait": "Waits for step 21: it needs that step's work",
+     "why": "Fills the remaining unit tests for flags, per-type settings and vetoes, gets CI green for both Android apps and writes the real-phone checklist; it tests the code those steps make.",
+     "scope": [],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Tests and docs."
+    }
+   ],
+   "log": [
+    "model pass: named files and dependencies",
+    "round 1: step 1",
+    "round 2: step 2",
+    "round 3: step 3, 5 side by side",
+    "round 4: step 4, 6, 7 side by side",
+    "round 5: step 8",
+    "round 6: step 9",
+    "round 7: step 10",
+    "round 8: step 11",
+    "round 9: step 12",
+    "round 10: step 13",
+    "round 11: step 14",
+    "round 12: step 15, 20, 21 side by side",
+    "round 13: step 16, 22 side by side",
+    "round 14: step 17",
+    "round 15: step 18",
+    "round 16: step 19",
+    "step 1 (round 1): phone-connect/server/popups.py, phone-connect/test_server.py [the model pass]; starts at once",
+    "step 2 (round 2): no files [none found]; waits for step 1's work (One plain function plus unit tests for when full screen opens, and Shows.kt stops setting a full-screen intent otherwise; uses s1's flag. Only Kotlin files change and their paths are not in the file list, so none are named.); no file found: runs alone (the model pass named none)",
+    "step 3 (round 3): phone-connect/server/popups.py, phone-connect/server/engine.py, phone-connect/test_server.py [the model pass]; waits for step 1, 2's work (Slide-back timer, row stacking, waiting count, hold on touch and removal when answered elsewhere, on s1's flag and in the Shows.kt that s2 changed (Kotlin paths not in the file list).); after step 1: both change apps/console-web/plugins/phone-connect/server/popups.py, apps/console-web/plugins/phone-connect/test_server.py",
+    "step 4 (round 4): phone-connect/server/approvals.py, phone-connect/test_server.py [the model pass]; waits for step 3's work (Approve, Deny, Shelve and other buttons answer on the flag over today's personOnly road, with sending, result and retry states; builds on s3's flag rows (Kotlin paths not in the file list).); after step 3: both change apps/console-web/plugins/phone-connect/test_server.py",
+    "step 5 (round 3): framework/core/amberx-db.ts, framework/core/amberx-db.test.ts [its text and the model pass]; after a step that runs alone",
+    "step 6 (round 4): framework/core/amberx-files.ts, framework/core/amberx-files.test.ts [the model pass]; waits for step 5's work (Builds the amberx-files@1 API and the storage service; file records go into the per-owner schemas that s5 creates.)",
+    "step 7 (round 4): framework/core/amberx-shared-settings.ts, framework/core/amberx-shared-settings.test.ts, data-store/server/routes.py, data-store/server/__init__.py +4 [the model pass]; waits for step 5's work (One shared settings home in Postgres, with one library and API for both consoles and the phone; it gets its own schema and role from s5's database layer.)",
+    "step 8 (round 5): phone-connect/web/settings.tsx, phone-connect/web/client.ts, phone-connect/web/actions.ts, phone-connect/web/phone-connect.css +8 [the model pass]; waits for step 4, 7's work (Default flag settings (time, count, type, style, animation, colors, sound) in Overlay settings, pushed live to the phone; saves in s7's settings store and drives the flags from s1 to s4 (Kotlin paths not in the file list).); after step 7: both change apps/console-web/plugins/phone-connect/server/store.py, apps/devconsole/plugins/phone-connect/shared.ts",
+    "step 9 (round 6): phone-connect/web/settings.tsx, phone-connect/web/FlagTypeSettings.tsx, phone-connect/web/actions.ts, phone-connect/web/phone-connect.css +4 [the model pass]; waits for step 8's work (Per-type flag settings that follow s8's defaults until changed, with reset, copy, live preview and a Test sample.); after step 8: both change apps/console-web/plugins/phone-connect/server/store.py, apps/console-web/plugins/phone-connect/test.py \u2026",
+    "step 10 (round 7): phone-connect/web/settings.tsx, phone-connect/web/IconMoves.tsx, phone-connect/web/actions.ts, phone-connect/web/phone-connect.css +5 [the model pass]; waits for step 9's work (Overlay icon look, own picture, a move per moment, wind-up timed to the flag launch and ready-made sets; uses s9's per-type settings and the flag launch from s1 and s3 (Kotlin paths not in the file list).); after step 9: both change apps/console-web/plugins/phone-connect/server/store.py, apps/console-web/plugins/phone-connect/test.py \u2026",
+    "step 11 (round 8): phone-connect/web/settings.tsx, phone-connect/web/VetoSettings.tsx, phone-connect/web/actions.ts, phone-connect/server/__init__.py +3 [the model pass]; waits for step 10's work (Veto section that writes axHub's vetoSeconds policy the way claude-settings does, only from Brett's signed-in session; it adds to the Overlay settings files that s8 to s10 change.); after step 10: both change apps/console-web/plugins/phone-connect/test.py, apps/console-web/plugins/phone-connect/web/actions.ts \u2026",
+    "step 12 (round 9): phone-connect/web/VetoSettings.tsx, phone-connect/web/actions.ts, phone-connect/server/store.py, phone-connect/server/approvals.py +1 [the model pass]; waits for step 11's work (Timer-end behaviour, button choice and order, last warning and keep-out, added to s11's Veto section and acted on by the flags (Kotlin paths not in the file list).); after step 11: both change apps/console-web/plugins/phone-connect/test.py, apps/console-web/plugins/phone-connect/web/VetoSettings.tsx \u2026",
+    "step 13 (round 10): phone-connect/web/VetoSettings.tsx, phone-connect/web/phone-connect.css, phone-connect/server/store.py, phone-connect/server/popups.py +1 [the model pass]; waits for step 12's work (Countdown display (numbers, bar, ring), colour stages and a move that speeds up, from axHub's seconds left; extends s12's Veto section and the icon moves from s10.); after step 12: both change apps/console-web/plugins/phone-connect/server/store.py, apps/console-web/plugins/phone-connect/test.py \u2026",
+    "step 14 (round 11): no files [none found]; waits for step 2's work (The console app's own approval bar and pages stay quiet while Phone Connect is linked and its overlay shows, read from the overlay-showing state in s2. Only apps/console-droid changes and its paths are not in the file list, so none are named.); no file found: runs alone (the model pass named none)",
+    "step 15 (round 12): axhub-apps/web/Apps.tsx, axhub-apps/web/catalog.ts, axhub-apps/web/index.tsx, axhub-apps/test.py [the model pass]; after a step that runs alone",
+    "step 16 (round 13): notify-control/web/BannerSettings.tsx, notify-control/web/index.tsx, notify-control/web/notify.css, notify-control/server/core.py +1 [the model pass]; waits for step 7, 15's work (Tiny gear on every banner and a per-kind settings dialog; saves in s7's store and builds on the banner with the progress bar from s15 (banner component path not in the file list).); after step 7: both change apps/console-web/plugins/notify-control/server/core.py",
+    "step 17 (round 14): notify-control/web/index.tsx, notify-control/web/NotificationSettings.tsx, notify-control/web/notify.css, notify-control/web/menu.ts +5 [the model pass]; waits for step 7, 9, 10, 16's work (Makes notify-control the one home for each notification's settings, with before-and-after default tests; its pages are the flag settings from s8 and s9, icon moves from s10 and the banner dialog from s16, stored in s7's store.); after step 16: both change apps/console-web/plugins/notify-control/server/core.py, apps/console-web/plugins/notify-control/test.py \u2026",
+    "step 18 (round 15): notify-control/registry.json, notify-control/server/core.py, notify-control/test.py, notify-control/README.md +2 [the model pass]; waits for step 17's work (Adds the missing notification types with real senders and keeps the 71 existing ids; new types use s17's per-notification settings and change the core.py that s17 reworks.); after step 17: both change apps/console-web/plugins/notify-control/server/core.py, apps/console-web/plugins/notify-control/test.py",
+    "step 19 (round 16): notify-control/server/rules.py, notify-control/server/__init__.py, notify-control/web/rules.tsx, notify-control/web/index.tsx +2 [its text and the model pass]; waits for step 7, 17, 18's work (Add notification: triggers, schedules, webhooks, starters, Try it and voice, built on rules.py; uses s18's catalog events, s17's look settings and s7's store.); after step 18: both change apps/console-web/plugins/notify-control/test.py",
+    "step 20 (round 12): phone-connect/web/settings.tsx, phone-connect/web/AutoMuteSettings.tsx, phone-connect/web/OverlayMenuSettings.tsx, phone-connect/web/actions.ts +7 [the model pass]; waits for step 7, 13's work (Auto-mute on playback with its own section and overlay menu switch; saves in s7's store and adds to the Overlay settings and phone files last changed by s13 (MicMuteController path not in the file list).); after step 13: both change apps/console-web/plugins/phone-connect/server/store.py",
+    "step 21 (round 12): apps/console-web/server/app_catalog.py, apps/console-web/server/test_app_catalog.py [its text and the model pass]; after a step that runs alone",
+    "step 22 (round 13): phone-connect/test.py, phone-connect/test.mts, phone-connect/test_server.py, phone-connect/PHONE-CHECKLIST.md [the model pass]; waits for step 4, 9, 13, 14, 15, 20, 21's work (Fills the remaining unit tests for flags, per-type settings and vetoes, gets CI green for both Android apps and writes the real-phone checklist; it tests the code those steps make.); after step 13: both change apps/console-web/plugins/phone-connect/test.py"
+   ]
+  },
+  "new": {
+   "id": "p-ddd3c721",
+   "title": "Phone Connect 2.0: flags, overlay icon, veto settings and the APK",
+   "by": "fable",
+   "slots": 6,
+   "asks": 1,
+   "refused": [],
+   "planning": [
+    {
+     "n": 1,
+     "id": "s-13576432",
+     "title": "Phone Connect: thin one-row flags that slide out of the side of the overlay bubble, in place of the full-width approval card"
+    },
+    {
+     "n": 2,
+     "id": "s-a6c9c4bd",
+     "title": "Phone Connect: open full screen only when the screen is off or locked, or when the overlay is not showing"
+    },
+    {
+     "n": 3,
+     "id": "s-b440323e",
+     "title": "Phone Connect: flag timing and stacking (slide back after the set time, add rows when more come in)"
+    },
+    {
+     "n": 4,
+     "id": "s-47d8caa2",
+     "title": "Phone Connect: Approve, Deny and Shelve decide right on the flag"
+    },
+    {
+     "n": 5,
+     "id": "s-83402c23",
+     "title": "New console database: every app and every plugin walled off in its own Postgres schema, enforced by Postgres itself"
+    },
+    {
+     "n": 6,
+     "id": "s-9f622f92",
+     "title": "One file store on axHub for photos, videos and files, walled off per app and plugin"
+    },
+    {
+     "n": 7,
+     "id": "s-3a78e5ef",
+     "title": "One shared home in Postgres for the notification, banner, overlay and auto-mute settings, used by both consoles"
+    },
+    {
+     "n": 8,
+     "id": "s-f9b6c46c",
+     "title": "Flag settings: time, how many at once, flag type, style, animation, colors, all configurable, with defaults for every type"
+    },
+    {
+     "n": 9,
+     "id": "s-ac12dc6c",
+     "title": "Each notification type gets its own full set of flag settings"
+    },
+    {
+     "n": 10,
+     "id": "s-9ed9058f",
+     "title": "The overlay icon itself: fully configurable look, behavior and animations, with a wind-up before it spits out a flag"
+    },
+    {
+     "n": 11,
+     "id": "s-12680f9b",
+     "title": "Veto section in the Overlay settings: how long a veto lasts"
+    },
+    {
+     "n": 12,
+     "id": "s-ee4eb116",
+     "title": "What a veto does: the end of the timer, more time, and warnings"
+    },
+    {
+     "n": 13,
+     "id": "s-f7c76f9e",
+     "title": "How the veto flag looks and moves while it counts down"
+    },
+    {
+     "n": 14,
+     "id": "s-7a6dd3ad",
+     "title": "AXF Console app (apps/console-droid): no double prompts while Phone Connect's overlay is showing"
+    },
+    {
+     "n": 15,
+     "id": "s-67623190",
+     "title": "AXF Console app: the console's own download banner does the whole job (thin progress bar, then Install)"
+    },
+    {
+     "n": 16,
+     "id": "s-e47ebf74",
+     "title": "A tiny settings gear on every console banner: colors, animation, style, size, icons, everything"
+    },
+    {
+     "n": 17,
+     "id": "s-e30310fd",
+     "title": "Notifications plugin: one full settings interface where every notification is customized on its own"
+    },
+    {
+     "n": 18,
+     "id": "s-5c421d1a",
+     "title": "Notifications plugin: the full catalog of things to be notified about, merge failures included"
+    },
+    {
+     "n": 19,
+     "id": "s-600b358a",
+     "title": "Notifications plugin: Brett can add his own notifications, for anything the console can see"
+    },
+    {
+     "n": 20,
+     "id": "s-5d947e8a",
+     "title": "Auto-mute, fully configurable: the mic mutes by itself while anything plays out of the speaker, and comes back when it stops"
+    },
+    {
+     "n": 21,
+     "id": "s-9c6a1fdd",
+     "title": "The APK reaches Brett: new version, and the Apps page picks up the build that was merged"
+    },
+    {
+     "n": 22,
+     "id": "s-aeabf23b",
+     "title": "Tests and CI green, both Android apps included, with a list of what still needs a real phone"
+    }
+   ],
+   "model": {
+    "asked": true,
+    "error": "",
+    "dropped": {
+     "s2": [
+      "apps/devconsole/files-service/Dockerfile"
+     ],
+     "s5": [
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FullScreenRule.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagQueue.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/Shows.kt",
+      "apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/flags/FullScreenRuleTest.kt",
+      "apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/flags/FlagQueueTest.kt"
+     ],
+     "s6": [
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/icon/IconMoves.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/VetoDisplay.kt",
+      "apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/icon/IconMovesTest.kt",
+      "apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/flags/VetoDisplayTest.kt"
+     ],
+     "s24": [
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagModel.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagLook.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagView.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagActions.kt",
+      "apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/flags/FlagLookTest.kt"
+     ],
+     "s25": [
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagHost.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/OverlayStateProvider.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayBubble.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayLook.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/Shows.kt"
+     ],
+     "s26": [
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/icon/IconArt.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/icon/IconMovePlayer.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayBubble.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayLook.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagHost.kt"
+     ],
+     "s27": [
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/AutoMute.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/AutoMuteSettings.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/AutoMuteWatcher.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/MicMuteController.kt",
+      "apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/micmute/AutoMuteTest.kt"
+     ],
+     "s28": [
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagView.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagHost.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayBubble.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayLook.kt",
+      "apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/AutoMuteSection.kt"
+     ]
+    },
+    "index": {
+     "shown": 502,
+     "total": 502
+    }
+   },
+   "rounds": [
+    [
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     5
+    ],
+    [
+     6
+    ],
+    [
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     17,
+     24
+    ],
+    [
+     16,
+     18,
+     19,
+     21
+    ],
+    [
+     20,
+     22
+    ],
+    [
+     23
+    ],
+    [
+     25
+    ],
+    [
+     26,
+     27,
+     29,
+     30,
+     31,
+     33
+    ],
+    [
+     28,
+     32,
+     34,
+     38
+    ],
+    [
+     35,
+     36
+    ],
+    [
+     37
+    ],
+    [
+     39
+    ]
+   ],
+   "steps": [
+    {
+     "n": 1,
+     "id": "s1",
+     "title": "Database walls: a Postgres schema and role per app and plugin, enforced by Postgres",
+     "round": 1,
+     "files": [
+      "framework/core/amberx-db.ts",
+      "framework/core/amberx-db-schema.sql",
+      "framework/core/amberx-db-standin.ts",
+      "framework/core/amberx-db-walls.test.ts"
+     ],
+     "after": [],
+     "why": "Changes the one database layer so every owner has its own schema and role; needs no other step.",
+     "wait": "",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Schema and role design inside the database engine layer.",
+     "covers": [
+      5
+     ],
+     "carried": 3,
+     "chars": 3972
+    },
+    {
+     "n": 2,
+     "id": "s2",
+     "title": "File store: the small service that keeps the bytes on its own volume",
+     "round": 1,
+     "files": [
+      "framework/core/amberx-files-service.ts",
+      "framework/core/amberx-files-service.test.ts",
+      "apps/devconsole/files-service/README.md"
+     ],
+     "after": [],
+     "why": "Builds the byte service with its own walls and its HTTP contract; needs no other step.",
+     "wait": "",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "A small server with security work, on a design the plan already fixes.",
+     "covers": [
+      6
+     ],
+     "carried": 2,
+     "chars": 3086
+    },
+    {
+     "n": 3,
+     "id": "s3",
+     "title": "Settings specs: flags, veto, overlay icon and auto-mute (keys, limits, defaults)",
+     "round": 1,
+     "files": [
+      "framework/core/notify-specs/flag.spec.json",
+      "framework/core/notify-specs/veto.spec.json",
+      "framework/core/notify-specs/icon.spec.json",
+      "framework/core/notify-specs/automute.spec.json",
+      "framework/core/notify-specs/specs.test.mjs"
+     ],
+     "after": [],
+     "why": "Creates the spec files every settings screen and the phone read; needs no other step.",
+     "wait": "",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Cross-port contract read by Python, web, the new console and the phone.",
+     "covers": [
+      8,
+      9,
+      10,
+      12,
+      13,
+      20
+     ],
+     "carried": 4,
+     "chars": 5931
+    },
+    {
+     "n": 4,
+     "id": "s4",
+     "title": "Phone Connect server: every notification type as a flag, and decisions taken on the flag",
+     "round": 1,
+     "files": [
+      "apps/console-web/plugins/phone-connect/server/popups.py",
+      "apps/console-web/plugins/phone-connect/server/approvals.py",
+      "apps/console-web/plugins/phone-connect/FLAGS.md",
+      "apps/console-web/plugins/phone-connect/test_flags.py"
+     ],
+     "after": [],
+     "why": "Defines and serves the flag wire contract and the on-flag decision road; needs no other step.",
+     "wait": "",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Designs the server-to-phone wire contract while keeping 0.4.1 working.",
+     "covers": [
+      1,
+      4,
+      9
+     ],
+     "carried": 1,
+     "chars": 2889
+    },
+    {
+     "n": 5,
+     "id": "s5",
+     "title": "Phone Connect app: the full-screen rule and the flag queue (pure logic with unit tests)",
+     "round": 2,
+     "files": [],
+     "after": [],
+     "why": "Adds the full-screen rule and the queue logic in new files and uses the rule in Shows.kt; needs no other step.",
+     "wait": "Waits for step 4: this step lists no files, so it runs alone",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Pure app logic with unit tests.",
+     "covers": [
+      2,
+      3
+     ],
+     "carried": 2,
+     "chars": 2408
+    },
+    {
+     "n": 6,
+     "id": "s6",
+     "title": "Phone Connect app: icon move timing (wind-up, launch) and veto time display (pure logic)",
+     "round": 3,
+     "files": [],
+     "after": [],
+     "why": "Adds the move timing and veto display maths in new files; needs no other step.",
+     "wait": "Waits for step 5: this step lists no files, so it runs alone",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Pure logic in new files with unit tests.",
+     "covers": [
+      10,
+      12,
+      13
+     ],
+     "carried": 1,
+     "chars": 3013
+    },
+    {
+     "n": 7,
+     "id": "s7",
+     "title": "Notifications catalog: merging and GitHub, and builds, each with a real sender",
+     "round": 4,
+     "files": [
+      "apps/console-web/plugins/notify-control/catalog/merging.json",
+      "apps/console-web/plugins/notify-control/catalog/builds.json",
+      "apps/console-web/plugins/notify-control/server/senders/merging.py",
+      "apps/console-web/plugins/notify-control/server/senders/builds.py",
+      "apps/console-web/plugins/notify-control/tests/test_senders_merging_builds.py"
+     ],
+     "after": [],
+     "why": "Adds two catalog groups and their senders in new files; needs no other step.",
+     "wait": "Waits for step 6: that step lists no files, so it runs alone",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Server-side plugin work with tests.",
+     "covers": [
+      18
+     ],
+     "carried": 5,
+     "chars": 2825
+    },
+    {
+     "n": 8,
+     "id": "s8",
+     "title": "Notifications catalog: deploys and APKs, approvals and vetoes, phone, each with a real sender",
+     "round": 4,
+     "files": [
+      "apps/console-web/plugins/notify-control/catalog/deploys.json",
+      "apps/console-web/plugins/notify-control/catalog/approvals.json",
+      "apps/console-web/plugins/notify-control/catalog/phone.json",
+      "apps/console-web/plugins/notify-control/server/senders/deploys.py",
+      "apps/console-web/plugins/notify-control/server/senders/approvals.py",
+      "apps/console-web/plugins/notify-control/server/senders/phone.py",
+      "apps/console-web/plugins/notify-control/tests/test_senders_deploys_approvals_phone.py"
+     ],
+     "after": [],
+     "why": "Adds three catalog groups and their senders in new files; needs no other step.",
+     "wait": "Waits for step 6: that step lists no files, so it runs alone",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Server-side plugin work with tests.",
+     "covers": [
+      18
+     ],
+     "carried": 5,
+     "chars": 2840
+    },
+    {
+     "n": 9,
+     "id": "s9",
+     "title": "Notifications catalog: server, accounts and money, console, each with a real sender",
+     "round": 4,
+     "files": [
+      "apps/console-web/plugins/notify-control/catalog/server.json",
+      "apps/console-web/plugins/notify-control/catalog/accounts.json",
+      "apps/console-web/plugins/notify-control/catalog/console.json",
+      "apps/console-web/plugins/notify-control/server/senders/server_health.py",
+      "apps/console-web/plugins/notify-control/server/senders/accounts.py",
+      "apps/console-web/plugins/notify-control/server/senders/console_events.py",
+      "apps/console-web/plugins/notify-control/tests/test_senders_server_accounts_console.py"
+     ],
+     "after": [],
+     "why": "Adds three catalog groups and their senders in new files; needs no other step.",
+     "wait": "Waits for step 6: that step lists no files, so it runs alone",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Server-side plugin work with tests.",
+     "covers": [
+      18
+     ],
+     "carried": 5,
+     "chars": 3054
+    },
+    {
+     "n": 10,
+     "id": "s10",
+     "title": "AXF Console app: download handling inside the app (progress, sha256, Install)",
+     "round": 4,
+     "files": [
+      "apps/console-droid/app/src/main/java/com/amberx/console/downloads/DownloadBridge.kt",
+      "apps/console-droid/app/src/main/java/com/amberx/console/downloads/DownloadStore.kt",
+      "apps/console-droid/app/src/test/java/com/amberx/console/downloads/DownloadRulesTest.kt",
+      "apps/console-droid/app/src/main/AndroidManifest.xml",
+      "apps/console-droid/app/src/main/res/xml/file_paths.xml",
+      "apps/console-droid/app/build.gradle.kts"
+     ],
+     "after": [],
+     "why": "Gives the console app real download handling and a bridge for the page; needs no other step.",
+     "wait": "Waits for step 6: that step lists no files, so it runs alone",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "App wiring on a contract the plan already gives word for word.",
+     "covers": [
+      15
+     ],
+     "carried": 1,
+     "chars": 2836
+    },
+    {
+     "n": 11,
+     "id": "s11",
+     "title": "Veto section for the Overlay settings: how long a veto lasts, and what happens when the timer ends",
+     "round": 4,
+     "files": [
+      "apps/console-web/plugins/phone-connect/web/VetoSettings.tsx",
+      "apps/console-web/plugins/phone-connect/web/veto-core.mjs",
+      "apps/console-web/plugins/phone-connect/web/veto-core.d.mts",
+      "apps/console-web/plugins/phone-connect/veto.test.mjs",
+      "apps/console-web/plugins/phone-connect/server/veto.py",
+      "apps/console-web/plugins/phone-connect/test_veto.py"
+     ],
+     "after": [],
+     "why": "Adds the Veto section and its read-only server side in new files; needs no other step.",
+     "wait": "Waits for step 6: that step lists no files, so it runs alone",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI and routes on an existing policy road.",
+     "covers": [
+      11,
+      12
+     ],
+     "carried": 1,
+     "chars": 2731
+    },
+    {
+     "n": 12,
+     "id": "s12",
+     "title": "The APK reaches Brett: the Apps page takes the merged build's APKs, and one phone notification",
+     "round": 4,
+     "files": [
+      "apps/console-web/server/app_catalog.py",
+      "apps/console-web/server/test_app_catalog.py"
+     ],
+     "after": [],
+     "why": "Fixes which CI run the Apps page takes APKs from and announces a new one once; needs no other step.",
+     "wait": "Waits for step 6: that step lists no files, so it runs alone",
+     "minutes": 25,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Server logic with tests.",
+     "covers": [
+      21
+     ],
+     "carried": 2,
+     "chars": 1786
+    },
+    {
+     "n": 13,
+     "id": "s13",
+     "title": "Database walls: move the existing data, and measure the speed",
+     "round": 4,
+     "files": [
+      "framework/core/amberx-db-move.ts",
+      "framework/core/amberx-db-move.test.ts",
+      "framework/core/amberx-db-bench.ts",
+      "framework/core/amberx-db.ts"
+     ],
+     "after": [
+      1
+     ],
+     "why": "Moves the old shared tables into the owners' schemas and measures speed; needs s1's schemas, roles and role-per-transaction layer.",
+     "wait": "Waits for step 1: both change framework/core/amberx-db.ts",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Data migration design that must keep Brett's saved data identical.",
+     "covers": [
+      5
+     ],
+     "carried": 3,
+     "chars": 2136
+    },
+    {
+     "n": 14,
+     "id": "s14",
+     "title": "Database walls: install, uninstall and restore, and real tables declared in a manifest",
+     "round": 4,
+     "files": [
+      "framework/core/amberx-apps.ts",
+      "framework/core/amberx-apps.test.ts",
+      "framework/core/amberx-db-backup.ts",
+      "framework/core/amberx-db-backup.test.ts",
+      "framework/core/amberx-db-tables.ts",
+      "framework/core/amberx-db-tables.test.ts",
+      "framework/core/amberx-plugin-contract.ts",
+      "framework/core/amberx-plugin-contract.test.ts",
+      "framework/core/AMBERX-PLUGIN-CONTRACT.md"
+     ],
+     "after": [
+      1
+     ],
+     "why": "Ties schemas and roles to install and uninstall and adds manifest tables; needs s1's functions that make and drop an owner's schema and role.",
+     "wait": "Waits for step 1: it needs that step's work",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Schema and migration design plus a change to the plugin contract.",
+     "covers": [
+      5
+     ],
+     "carried": 3,
+     "chars": 2452
+    },
+    {
+     "n": 15,
+     "id": "s15",
+     "title": "File store: the framework API amberx-files@1 with records in the owner's schema",
+     "round": 4,
+     "files": [
+      "framework/core/amberx-files.ts",
+      "framework/core/amberx-files.test.ts"
+     ],
+     "after": [
+      1,
+      2
+     ],
+     "why": "Builds the one framework API for files; needs s1's per-owner schema for the records and s2's byte service and its HTTP contract.",
+     "wait": "Waits for step 2: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Finishes an existing API on two contracts that are already defined.",
+     "covers": [
+      6
+     ],
+     "carried": 2,
+     "chars": 2619
+    },
+    {
+     "n": 16,
+     "id": "s16",
+     "title": "File store: space and limits, trash, backups, uninstall, and the Files section in settings",
+     "round": 5,
+     "files": [
+      "framework/core/amberx-files-commands.ts",
+      "framework/core/amberx-files-space.ts",
+      "framework/core/amberx-files-space.test.ts",
+      "framework/core/amberx-files-settings.ts",
+      "framework/core/amberx-files-settings.test.ts"
+     ],
+     "after": [
+      14,
+      15
+     ],
+     "why": "Adds limits, trash, backup, uninstall and the settings section; needs s15's file API and s14's uninstall hooks and backup.",
+     "wait": "Waits for step 15: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Feature work and wiring on existing APIs.",
+     "covers": [
+      6
+     ],
+     "carried": 2,
+     "chars": 2052
+    },
+    {
+     "n": 17,
+     "id": "s17",
+     "title": "Shared notification settings: the Postgres schema, its roles and the shared library",
+     "round": 4,
+     "files": [
+      "framework/core/notify-settings-schema.sql",
+      "framework/core/notify-settings.mjs",
+      "framework/core/notify-settings.d.mts",
+      "framework/core/notify-settings.test.mjs"
+     ],
+     "after": [
+      1
+     ],
+     "why": "Creates the shared settings schema and rule library; needs s1's way to make a shared schema with its own role and explicit rights.",
+     "wait": "Waits for step 1: it needs that step's work",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Schema and role design, and a rule library both consoles share.",
+     "covers": [
+      7
+     ],
+     "carried": 2,
+     "chars": 3472
+    },
+    {
+     "n": 18,
+     "id": "s18",
+     "title": "Shared notification settings: the old console's library and API (REST, MCP, live changes)",
+     "round": 5,
+     "files": [
+      "apps/console-web/server/notify_settings.py",
+      "apps/console-web/server/test_notify_settings.py",
+      "apps/console-web/server/main.py",
+      "apps/console-web/server/mcp_server.py",
+      "apps/console-web/server/tests/test_mcp_tool_list.py"
+     ],
+     "after": [
+      3,
+      17
+     ],
+     "why": "Gives the old console and Phone Connect the settings API; needs s17's schema, its role and the spec format.",
+     "wait": "Waits for step 17: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Server library, routes and tests on a schema that is already set.",
+     "covers": [
+      7
+     ],
+     "carried": 2,
+     "chars": 2579
+    },
+    {
+     "n": 19,
+     "id": "s19",
+     "title": "Shared notification settings: the new console's access with its own role",
+     "round": 5,
+     "files": [
+      "framework/core/amberx-notify-settings.ts",
+      "framework/core/amberx-notify-settings.test.ts"
+     ],
+     "after": [
+      1,
+      17
+     ],
+     "why": "Adds the new console's client for the shared settings; needs s17's schema, role and rule library.",
+     "wait": "Waits for step 17: it needs that step's work",
+     "minutes": 25,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Access layer and tests on an existing schema and library.",
+     "covers": [
+      7
+     ],
+     "carried": 2,
+     "chars": 2019
+    },
+    {
+     "n": 20,
+     "id": "s20",
+     "title": "Shared notification settings: copy the existing settings in once and switch both plugins over",
+     "round": 6,
+     "files": [
+      "apps/console-web/server/notify_settings_move.py",
+      "apps/console-web/server/test_notify_settings_move.py",
+      "apps/console-web/plugins/notify-control/server/core.py",
+      "apps/console-web/plugins/notify-control/test.py",
+      "apps/console-web/plugins/phone-connect/server/store.py"
+     ],
+     "after": [
+      18
+     ],
+     "why": "Copies the two existing settings files in and points both plugins at the shared place; needs s18's Python settings library.",
+     "wait": "Waits for step 18: it needs that step's work",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "One-time data migration that must leave his saved choices identical.",
+     "covers": [
+      7
+     ],
+     "carried": 2,
+     "chars": 2096
+    },
+    {
+     "n": 21,
+     "id": "s21",
+     "title": "Shared settings pieces for both consoles (built once in the framework)",
+     "round": 5,
+     "files": [
+      "framework/core/engines/settings-pieces.ts",
+      "framework/core/engines/settings-pieces.css",
+      "framework/core/engines/settings-pieces.test.ts"
+     ],
+     "after": [
+      17
+     ],
+     "why": "Builds the one settings form library; needs s17's rule library and spec format.",
+     "wait": "Waits for step 17: it needs that step's work",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Changes how settings screens are built across both consoles.",
+     "covers": [
+      7
+     ],
+     "carried": 2,
+     "chars": 2624
+    },
+    {
+     "n": 22,
+     "id": "s22",
+     "title": "Console banners: the shared banner with a tiny settings gear and its settings dialog",
+     "round": 6,
+     "files": [
+      "framework/core/engines/notice-banner.ts",
+      "framework/core/engines/notice-banner.css",
+      "framework/core/engines/notice-banner.test.ts",
+      "framework/core/notify-specs/banner.spec.json",
+      "framework/core/engines/alerts.ts",
+      "framework/core/engines/notify-engine.mjs"
+     ],
+     "after": [
+      17,
+      21
+     ],
+     "why": "Builds the banner with its gear and dialog; needs s17's rule library and settings place and s21's settings pieces for the dialog.",
+     "wait": "Waits for step 21: it needs that step's work",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Changes how every banner is drawn in both consoles.",
+     "covers": [
+      16,
+      7
+     ],
+     "carried": 3,
+     "chars": 3916
+    },
+    {
+     "n": 23,
+     "id": "s23",
+     "title": "Apps page: the console's own download banner does the whole job (thin bar, then Install)",
+     "round": 7,
+     "files": [
+      "framework/core/engines/downloads.ts",
+      "framework/core/engines/downloads.test.ts",
+      "apps/console-web/plugins/axhub-apps/web/Apps.tsx",
+      "apps/console-web/plugins/axhub-apps/web/catalog.ts",
+      "apps/console-web/plugins/axhub-apps/server/__init__.py",
+      "apps/console-web/plugins/axhub-apps/test.py",
+      "apps/console-web/plugins/axhub-apps/help.json"
+     ],
+     "after": [
+      10,
+      22
+     ],
+     "why": "Makes the Apps page's banner drive a real download; needs s10's AxfDownloads bridge and s22's banner with the thin progress bar.",
+     "wait": "Waits for step 22: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI and wiring on existing framework pieces.",
+     "covers": [
+      15
+     ],
+     "carried": 1,
+     "chars": 3187
+    },
+    {
+     "n": 24,
+     "id": "s24",
+     "title": "Phone Connect app: the flag row itself, its look, and Approve, Deny and Shelve on it",
+     "round": 4,
+     "files": [
+      "apps/console-web/plugins/phone-connect/FLAGS.md",
+      "framework/core/notify-specs/flag.spec.json"
+     ],
+     "after": [
+      3,
+      4
+     ],
+     "why": "Draws one flag and decides on it; needs s3's flag spec for the setting keys and s4's wire contract for flags and decisions.",
+     "wait": "Waits for step 4: both change apps/console-web/plugins/phone-connect/FLAGS.md",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "App UI built on contracts that are already written.",
+     "covers": [
+      1,
+      4,
+      8,
+      9
+     ],
+     "carried": 2,
+     "chars": 3679
+    },
+    {
+     "n": 25,
+     "id": "s25",
+     "title": "Phone Connect app: flags slide out of the bubble, stack and slide back, in place of the full-width card",
+     "round": 8,
+     "files": [],
+     "after": [
+      5,
+      24
+     ],
+     "why": "Attaches the flags to the bubble and retires the full-width card; needs s5's full-screen rule and queue (and its Shows.kt change) and s24's flag row, look and actions.",
+     "wait": "Waits for step 24: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Android UI wiring inside one app.",
+     "covers": [
+      1,
+      2,
+      3,
+      14
+     ],
+     "carried": 3,
+     "chars": 3733
+    },
+    {
+     "n": 26,
+     "id": "s26",
+     "title": "Phone Connect app: the overlay icon's look and its moves, with the wind-up before a flag",
+     "round": 9,
+     "files": [
+      "framework/core/notify-specs/icon.spec.json"
+     ],
+     "after": [
+      3,
+      6,
+      25
+     ],
+     "why": "Draws the icon and plays its moves; needs s3's icon spec for the keys, s6's move maths and scheduler, and s25's FlagHost and its changes to OverlayBubble.kt and OverlayLook.kt.",
+     "wait": "Waits for step 25: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Android UI inside one app, on logic already written.",
+     "covers": [
+      10
+     ],
+     "carried": 1,
+     "chars": 3032
+    },
+    {
+     "n": 27,
+     "id": "s27",
+     "title": "Phone Connect app: auto-mute (the mic mutes while anything plays, and comes back when it stops)",
+     "round": 9,
+     "files": [
+      "framework/core/notify-specs/automute.spec.json"
+     ],
+     "after": [
+      3
+     ],
+     "why": "Adds auto-mute on the mic mute that exists; needs s3's auto-mute spec for the setting keys and defaults.",
+     "wait": "Waits for step 3: both change framework/core/notify-specs/automute.spec.json",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "App feature with unit tests.",
+     "covers": [
+      20
+     ],
+     "carried": 2,
+     "chars": 4150
+    },
+    {
+     "n": 28,
+     "id": "s28",
+     "title": "Phone Connect app: veto countdown on the flag and icon, auto-mute on the icon, and version 2.0.0",
+     "round": 10,
+     "files": [
+      "framework/core/notify-specs/veto.spec.json"
+     ],
+     "after": [
+      3,
+      6,
+      24,
+      25,
+      26,
+      27
+     ],
+     "why": "Finishes the app: veto display, auto-mute on the overlay and the version; needs s3's veto and auto-mute specs, s6's veto display maths, s26's icon player and its changes to the bubble and flag host, and s27's auto-mute.",
+     "wait": "Waits for step 27: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "App UI wiring on pieces that already exist.",
+     "covers": [
+      12,
+      13,
+      20,
+      21
+     ],
+     "carried": 4,
+     "chars": 3852
+    },
+    {
+     "n": 29,
+     "id": "s29",
+     "title": "AXF Console app: no double prompts while Phone Connect's overlay is showing",
+     "round": 9,
+     "files": [
+      "apps/console-droid/app/src/main/java/com/amberx/console/PhoneConnectPresence.kt",
+      "apps/console-droid/app/src/test/java/com/amberx/console/PhoneConnectPresenceTest.kt",
+      "apps/console-droid/app/src/main/AndroidManifest.xml"
+     ],
+     "after": [
+      10,
+      25
+     ],
+     "why": "Quiets the console app's own approval bar; needs s25's overlay-state provider in Phone Connect, and s10's change to the console app's manifest that it adds to.",
+     "wait": "Waits for step 25: it needs that step's work",
+     "minutes": 25,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Small app wiring with a unit test.",
+     "covers": [
+      14
+     ],
+     "carried": 0,
+     "chars": 1531
+    },
+    {
+     "n": 30,
+     "id": "s30",
+     "title": "Phone Connect server: flag, per-type, icon, veto and auto-mute settings, pushed to the phone, by voice, REST and MCP",
+     "round": 9,
+     "files": [
+      "apps/console-web/plugins/phone-connect/server/overlay_menu.py",
+      "apps/console-web/plugins/phone-connect/server/service.py",
+      "apps/console-web/plugins/phone-connect/server/voice.py",
+      "apps/console-web/plugins/phone-connect/server/__init__.py",
+      "apps/console-web/plugins/phone-connect/server/test_overlay_menu.py",
+      "apps/console-web/plugins/phone-connect/test_voice.py",
+      "apps/console-web/plugins/phone-connect/assets/overlay-menu.choices.json",
+      "apps/console-web/plugins/phone-connect/help.json"
+     ],
+     "after": [
+      3,
+      4,
+      11,
+      18,
+      20
+     ],
+     "why": "Serves and pushes all the new overlay settings; needs s3's specs, s4's types list and sample sender, s11's veto router to mount, s18's settings library, and s20's switched store.",
+     "wait": "Waits for step 20: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin server routes and wiring.",
+     "covers": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      20
+     ],
+     "carried": 5,
+     "chars": 4505
+    },
+    {
+     "n": 31,
+     "id": "s31",
+     "title": "Live preview of a flag and the overlay icon, for the settings screens of both consoles",
+     "round": 9,
+     "files": [
+      "framework/core/engines/flag-preview.ts",
+      "framework/core/engines/flag-preview.css",
+      "framework/core/engines/flag-preview.test.ts"
+     ],
+     "after": [
+      3
+     ],
+     "why": "Builds the shared live preview; needs s3's specs for the setting keys it draws from.",
+     "wait": "Waits for step 3: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "A new UI piece that leaves existing GUIs unchanged.",
+     "covers": [
+      9,
+      10,
+      13
+     ],
+     "carried": 1,
+     "chars": 2620
+    },
+    {
+     "n": 32,
+     "id": "s32",
+     "title": "Console Overlay settings: Flags, per type, Icon, Veto and Auto-mute sections",
+     "round": 10,
+     "files": [
+      "apps/console-web/plugins/phone-connect/web/OverlayMenuSettings.tsx",
+      "apps/console-web/plugins/phone-connect/web/client.ts",
+      "apps/console-web/plugins/phone-connect/web/actions.ts",
+      "apps/console-web/plugins/phone-connect/web/voice.ts",
+      "apps/console-web/plugins/phone-connect/web/overlay-menu.css",
+      "apps/console-web/plugins/phone-connect/overlay-menu.mjs",
+      "apps/console-web/plugins/phone-connect/overlay-settings.ui.test.mjs"
+     ],
+     "after": [
+      3,
+      11,
+      21,
+      30,
+      31
+     ],
+     "why": "Puts the new sections into the Overlay settings; needs s3's specs, s11's Veto section to mount, s21's settings pieces, s30's REST for the settings and samples, and s31's live preview.",
+     "wait": "Waits for step 31: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI on the framework's shared pieces.",
+     "covers": [
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      20
+     ],
+     "carried": 5,
+     "chars": 5377
+    },
+    {
+     "n": 33,
+     "id": "s33",
+     "title": "Notifications plugin: load the full catalog, start the senders, and the CI check",
+     "round": 9,
+     "files": [
+      "apps/console-web/plugins/notify-control/registry.json",
+      "apps/console-web/plugins/notify-control/server/core.py",
+      "apps/console-web/plugins/notify-control/server/__init__.py",
+      "apps/console-web/plugins/notify-control/test_catalog.py"
+     ],
+     "after": [
+      7,
+      8,
+      9,
+      20
+     ],
+     "why": "Joins the new catalog groups into the plugin and guards them in CI; needs the catalog files and senders of s7, s8 and s9, and s20's change to core.py that it adds to.",
+     "wait": "Waits for step 20: both change apps/console-web/plugins/notify-control/server/core.py",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin server wiring and tests.",
+     "covers": [
+      18
+     ],
+     "carried": 5,
+     "chars": 2594
+    },
+    {
+     "n": 34,
+     "id": "s34",
+     "title": "Notifications plugin server: every notification customized on its own, with defaults as now",
+     "round": 10,
+     "files": [
+      "apps/console-web/plugins/notify-control/server/notification_settings.py",
+      "apps/console-web/plugins/notify-control/server/core.py",
+      "apps/console-web/plugins/notify-control/server/__init__.py",
+      "apps/console-web/plugins/notify-control/test.py",
+      "apps/console-web/plugins/notify-control/hooks.mjs",
+      "apps/console-web/plugins/notify-control/help.json",
+      "apps/console-web/plugins/notify-control/plugin.json",
+      "framework/core/notify-specs/notification.spec.json"
+     ],
+     "after": [
+      3,
+      18,
+      20,
+      22,
+      33
+     ],
+     "why": "Adds per-notification settings on the server; needs s3's spec format and flag specs to point at, s18's settings library, and s33's full catalog and its changes to core.py and __init__.py.",
+     "wait": "Waits for step 33: both change apps/console-web/plugins/notify-control/server/__init__.py and 1 more",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin server work on an existing library and spec format.",
+     "covers": [
+      17
+     ],
+     "carried": 2,
+     "chars": 3270
+    },
+    {
+     "n": 35,
+     "id": "s35",
+     "title": "Notifications plugin: the full settings interface, and the banner gear in the old console",
+     "round": 11,
+     "files": [
+      "apps/console-web/plugins/notify-control/web/index.tsx",
+      "apps/console-web/plugins/notify-control/web/NotificationDialog.tsx",
+      "apps/console-web/plugins/notify-control/web/notify.css",
+      "apps/console-web/plugins/notify-control/web/menu.ts",
+      "apps/console-web/plugins/notify-control/notify-ui.test.mjs"
+     ],
+     "after": [
+      21,
+      22,
+      31,
+      34
+     ],
+     "why": "Builds the Notifications interface; needs s21's settings pieces, s22's banner and gear to mount, s31's live preview, and s34's server for per-notification settings.",
+     "wait": "Waits for step 34: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI on the framework's shared pieces.",
+     "covers": [
+      17,
+      16
+     ],
+     "carried": 3,
+     "chars": 3483
+    },
+    {
+     "n": 36,
+     "id": "s36",
+     "title": "Notifications plugin server: Brett's own notifications (what sets them off, webhook, voice)",
+     "round": 11,
+     "files": [
+      "apps/console-web/plugins/notify-control/server/rules.py",
+      "apps/console-web/plugins/notify-control/server/triggers.py",
+      "apps/console-web/plugins/notify-control/server/webhooks.py",
+      "apps/console-web/plugins/notify-control/server/__init__.py",
+      "apps/console-web/plugins/notify-control/test_custom.py"
+     ],
+     "after": [
+      18,
+      33,
+      34
+     ],
+     "why": "Lets Brett add his own notifications on the server; needs s18's settings place for them, s33's full catalog of events, and s34's per-notification look and its changes to __init__.py.",
+     "wait": "Waits for step 34: both change apps/console-web/plugins/notify-control/server/__init__.py",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin server, routes and security work.",
+     "covers": [
+      19
+     ],
+     "carried": 1,
+     "chars": 2488
+    },
+    {
+     "n": 37,
+     "id": "s37",
+     "title": "Notifications plugin: the Add notification form",
+     "round": 12,
+     "files": [
+      "apps/console-web/plugins/notify-control/web/AddNotification.tsx",
+      "apps/console-web/plugins/notify-control/web/rules.tsx",
+      "apps/console-web/plugins/notify-control/web/index.tsx",
+      "apps/console-web/plugins/notify-control/add-notification.ui.test.mjs"
+     ],
+     "after": [
+      35,
+      36
+     ],
+     "why": "Adds the form for his own notifications; needs s36's server for them and s35's interface and dialog in web/index.tsx that it adds to.",
+     "wait": "Waits for step 35: both change apps/console-web/plugins/notify-control/web/index.tsx",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI on existing pieces.",
+     "covers": [
+      19
+     ],
+     "carried": 1,
+     "chars": 2258
+    },
+    {
+     "n": 38,
+     "id": "s38",
+     "title": "New console: the Notifications plugin as an amberx-plugin@1 folder on the shared pieces",
+     "round": 10,
+     "files": [
+      "apps/devconsole/plugins/notify-control/plugin.json",
+      "apps/devconsole/plugins/notify-control/index.ts",
+      "apps/devconsole/plugins/notify-control/screen.ts",
+      "apps/devconsole/plugins/notify-control/shared.ts",
+      "apps/devconsole/plugins/notify-control/notify-control.test.ts",
+      "apps/devconsole/plugins/notify-control/README.md"
+     ],
+     "after": [
+      3,
+      19,
+      21,
+      22,
+      31
+     ],
+     "why": "Gives the new console its Notifications plugin; needs s19's settings access, s21's settings pieces, s22's banner and gear, and s31's live preview.",
+     "wait": "Waits for step 31: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI on the framework, following an existing plugin folder.",
+     "covers": [
+      7,
+      16
+     ],
+     "carried": 3,
+     "chars": 3131
+    },
+    {
+     "n": 39,
+     "id": "s39",
+     "title": "Prove it: tests and CI green, both Android apps included, and the list of what needs a real phone",
+     "round": 13,
+     "files": [
+      "apps/console-web/plugins/phone-connect/test.py",
+      "apps/console-web/plugins/phone-connect/test_server.py",
+      "apps/console-web/plugins/phone-connect/test.mts",
+      "apps/console-web/plugins/phone-connect/README.md"
+     ],
+     "after": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38
+     ],
+     "why": "Proves the whole build and writes the phone checklist; needs every other step's code and tests to run them together, and their notes for the report.",
+     "wait": "Waits for step 37: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Tests, CI and docs.",
+     "covers": [
+      22
+     ],
+     "carried": 2,
+     "chars": 3098
+    }
+   ],
+   "covers": {
+    "1": [
+     4,
+     24,
+     25
+    ],
+    "2": [
+     5,
+     25
+    ],
+    "3": [
+     5,
+     25
+    ],
+    "4": [
+     4,
+     24
+    ],
+    "5": [
+     1,
+     13,
+     14
+    ],
+    "6": [
+     2,
+     15,
+     16
+    ],
+    "7": [
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     38
+    ],
+    "8": [
+     3,
+     24,
+     30,
+     32
+    ],
+    "9": [
+     3,
+     4,
+     24,
+     30,
+     31,
+     32
+    ],
+    "10": [
+     3,
+     6,
+     26,
+     30,
+     31,
+     32
+    ],
+    "11": [
+     11,
+     30,
+     32
+    ],
+    "12": [
+     3,
+     6,
+     11,
+     28,
+     30,
+     32
+    ],
+    "13": [
+     3,
+     6,
+     28,
+     30,
+     31,
+     32
+    ],
+    "14": [
+     25,
+     29
+    ],
+    "15": [
+     10,
+     23
+    ],
+    "16": [
+     22,
+     35,
+     38
+    ],
+    "17": [
+     34,
+     35
+    ],
+    "18": [
+     7,
+     8,
+     9,
+     33
+    ],
+    "19": [
+     36,
+     37
+    ],
+    "20": [
+     3,
+     27,
+     28,
+     30,
+     32
+    ],
+    "21": [
+     12,
+     28
+    ],
+    "22": [
+     39
+    ]
+   },
+   "uncovered": [],
+   "log": [
+    "design: Fable made 39 build steps from the plan's 22 planning steps for 6 slots; 12 can start at once",
+    "plan step 1 (Phone Connect: thin one-row flags that slide out of the side) \u2192 build step 4, 24, 25",
+    "plan step 2 (Phone Connect: open full screen only when the screen is off ) \u2192 build step 5, 25",
+    "plan step 3 (Phone Connect: flag timing and stacking (slide back after th) \u2192 build step 5, 25",
+    "plan step 4 (Phone Connect: Approve, Deny and Shelve decide right on the ) \u2192 build step 4, 24",
+    "plan step 5 (New console database: every app and every plugin walled off ) \u2192 build step 1, 13, 14",
+    "plan step 6 (One file store on axHub for photos, videos and files, walled) \u2192 build step 2, 15, 16",
+    "plan step 7 (One shared home in Postgres for the notification, banner, ov) \u2192 build step 17, 18, 19, 20, 21, 22, 38",
+    "plan step 8 (Flag settings: time, how many at once, flag type, style, ani) \u2192 build step 3, 24, 30, 32",
+    "plan step 9 (Each notification type gets its own full set of flag setting) \u2192 build step 3, 4, 24, 30, 31, 32",
+    "plan step 10 (The overlay icon itself: fully configurable look, behavior a) \u2192 build step 3, 6, 26, 30, 31, 32",
+    "plan step 11 (Veto section in the Overlay settings: how long a veto lasts) \u2192 build step 11, 30, 32",
+    "plan step 12 (What a veto does: the end of the timer, more time, and warni) \u2192 build step 3, 6, 11, 28, 30, 32",
+    "plan step 13 (How the veto flag looks and moves while it counts down) \u2192 build step 3, 6, 28, 30, 31, 32",
+    "plan step 14 (AXF Console app (apps/console-droid): no double prompts whil) \u2192 build step 25, 29",
+    "plan step 15 (AXF Console app: the console's own download banner does the ) \u2192 build step 10, 23",
+    "plan step 16 (A tiny settings gear on every console banner: colors, animat) \u2192 build step 22, 35, 38",
+    "plan step 17 (Notifications plugin: one full settings interface where ever) \u2192 build step 34, 35",
+    "plan step 18 (Notifications plugin: the full catalog of things to be notif) \u2192 build step 7, 8, 9, 33",
+    "plan step 19 (Notifications plugin: Brett can add his own notifications, f) \u2192 build step 36, 37",
+    "plan step 20 (Auto-mute, fully configurable: the mic mutes by itself while) \u2192 build step 3, 27, 28, 30, 32",
+    "plan step 21 (The APK reaches Brett: new version, and the Apps page picks ) \u2192 build step 12, 28",
+    "plan step 22 (Tests and CI green, both Android apps included, with a list ) \u2192 build step 39",
+    "build step 1: Database walls: a Postgres schema and role per app and plugin, enforced by Postg [Fable (the splitter picked: Schema and role design inside the database engine layer.), 30 min]: framework/core/amberx-db.ts, framework/core/amberx-db-schema.sql, framework/core/amberx-db-standin.ts, framework/core/amberx-db-walls.test.ts; starts at once; 3 lines of the plan carried in word for word",
+    "build step 2: File store: the small service that keeps the bytes on its own volume [Opus (the splitter picked: A server with routes, checks and tests.), 30 min]: framework/core/amberx-files-service.ts, framework/core/amberx-files-service.test.ts, apps/devconsole/files-service/README.md; starts at once; 2 lines of the plan carried in word for word",
+    "build step 2: dropped from the model's list (a folder or not a repo path): apps/devconsole/files-service/Dockerfile",
+    "build step 3: Settings specs: flags, veto, overlay icon and auto-mute (keys, limits, defaults) [Fable (the splitter picked: Cross-port contract: one set of keys for Python, web, the new console and Android.), 30 min]: framework/core/notify-specs/flag.spec.json, framework/core/notify-specs/veto.spec.json, framework/core/notify-specs/icon.spec.json, framework/core/notify-specs/automute.spec.json +1; starts at once; 4 lines of the plan carried in word for word",
+    "build step 4: Phone Connect server: every notification type as a flag, and decisions taken on  [Fable (the splitter picked: Cross-port contract between the console server and the Android app.), 30 min]: phone-connect/server/popups.py, phone-connect/server/approvals.py, phone-connect/FLAGS.md, phone-connect/test_flags.py; starts at once; 1 line of the plan carried in word for word",
+    "build step 5: Phone Connect app: the full-screen rule and the flag queue (pure logic with unit [Opus (the splitter picked: Plain app logic with unit tests.), 30 min]: no file found: runs alone; starts at once; 2 lines of the plan carried in word for word",
+    "build step 5: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FullScreenRule.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagQueue.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/Shows.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/flags/FullScreenRuleTest.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/flags/FlagQueueTest.kt",
+    "build step 6: Phone Connect app: icon move timing (wind-up, launch) and veto time display (pur [Opus (the splitter picked: Plain app logic with unit tests.), 30 min]: no file found: runs alone; starts at once; 1 line of the plan carried in word for word",
+    "build step 6: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/icon/IconMoves.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/VetoDisplay.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/icon/IconMovesTest.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/flags/VetoDisplayTest.kt",
+    "build step 7: Notifications catalog: merging and GitHub, and builds, each with a real sender [Opus (the splitter picked: Server senders and tests.), 30 min]: notify-control/catalog/merging.json, notify-control/catalog/builds.json, notify-control/server/senders/merging.py, notify-control/server/senders/builds.py +1; starts at once; 5 lines of the plan carried in word for word",
+    "build step 8: Notifications catalog: deploys and APKs, approvals and vetoes, phone, each with  [Opus (the splitter picked: Server senders and tests.), 30 min]: notify-control/catalog/deploys.json, notify-control/catalog/approvals.json, notify-control/catalog/phone.json, notify-control/server/senders/deploys.py +3; starts at once; 5 lines of the plan carried in word for word",
+    "build step 9: Notifications catalog: server, accounts and money, console, each with a real sen [Opus (the splitter picked: Server senders and tests.), 30 min]: notify-control/catalog/server.json, notify-control/catalog/accounts.json, notify-control/catalog/console.json, notify-control/server/senders/server_health.py +3; starts at once; 5 lines of the plan carried in word for word",
+    "build step 10: AXF Console app: download handling inside the app (progress, sha256, Install) [Opus (the splitter picked: App feature work with security checks and tests.), 30 min]: apps/console-droid/app/src/main/java/com/amberx/console/downloads/DownloadBridge.kt, apps/console-droid/app/src/main/java/com/amberx/console/downloads/DownloadStore.kt, apps/console-droid/app/src/test/java/com/amberx/console/downloads/DownloadRulesTest.kt, apps/console-droid/app/src/main/AndroidManifest.xml +2; starts at once; 1 line of the plan carried in word for word",
+    "build step 11: Veto section for the Overlay settings: how long a veto lasts, and what happens w [Opus (the splitter picked: Plugin UI and a small server module on roads that exist.), 30 min]: phone-connect/web/VetoSettings.tsx, phone-connect/web/veto-core.mjs, phone-connect/web/veto-core.d.mts, phone-connect/veto.test.mjs +2; starts at once; 1 line of the plan carried in word for word",
+    "build step 12: The APK reaches Brett: the Apps page takes the merged build's APKs, and one phon [Opus (the splitter picked: Server logic and tests.), 25 min]: apps/console-web/server/app_catalog.py, apps/console-web/server/test_app_catalog.py; starts at once; 2 lines of the plan carried in word for word",
+    "build step 13: Database walls: move the existing data, and measure the speed [Fable (the splitter picked: Migration design on the database layer.), 30 min]: framework/core/amberx-db-move.ts, framework/core/amberx-db-move.test.ts, framework/core/amberx-db-bench.ts, framework/core/amberx-db.ts; waits for step 1's work (Moves the old shared tables into the owners' schemas and measures speed; needs s1's schemas, roles and role-per-transaction layer.); 3 lines of the plan carried in word for word",
+    "build step 14: Database walls: install, uninstall and restore, and real tables declared in a ma [Fable (the splitter picked: Schema and migration design plus a change to the plugin contract.), 30 min]: framework/core/amberx-apps.ts, framework/core/amberx-apps.test.ts, framework/core/amberx-db-backup.ts, framework/core/amberx-db-backup.test.ts +5; waits for step 1's work (Ties schemas and roles to install and uninstall and adds manifest tables; needs s1's functions that make and drop an owner's schema and role.); 3 lines of the plan carried in word for word",
+    "build step 15: File store: the framework API amberx-files@1 with records in the owner's schema [Fable (the splitter picked: A framework contract (amberx-files@1) with schema design.), 30 min]: framework/core/amberx-files.ts, framework/core/amberx-files.test.ts; waits for step 1, 2's work (Builds the one framework API for files; needs s1's per-owner schema for the records and s2's byte service and its HTTP contract.); 2 lines of the plan carried in word for word",
+    "build step 16: File store: space and limits, trash, backups, uninstall, and the Files section i [Opus (the splitter picked: Settings UI, commands and tests on the framework.), 30 min]: framework/core/amberx-files-commands.ts, framework/core/amberx-files-space.ts, framework/core/amberx-files-space.test.ts, framework/core/amberx-files-settings.ts +1; waits for step 14, 15's work (Adds limits, trash, backup, uninstall and the settings section; needs s15's file API and s14's uninstall hooks and backup.); 2 lines of the plan carried in word for word",
+    "build step 17: Shared notification settings: the Postgres schema, its roles and the shared libr [Fable (the splitter picked: Schema design and a cross-console contract.), 30 min]: framework/core/notify-settings-schema.sql, framework/core/notify-settings.mjs, framework/core/notify-settings.d.mts, framework/core/notify-settings.test.mjs; waits for step 1's work (Creates the shared settings schema and rule library; needs s1's way to make a shared schema with its own role and explicit rights.); 2 lines of the plan carried in word for word",
+    "build step 18: Shared notification settings: the old console's library and API (REST, MCP, live [Opus (the splitter picked: Server routes, MCP tools and tests.), 30 min]: apps/console-web/server/notify_settings.py, apps/console-web/server/test_notify_settings.py, apps/console-web/server/main.py, apps/console-web/server/mcp_server.py +1; waits for step 17's work (Gives the old console and Phone Connect the settings API; needs s17's schema, its role and the spec format.); 2 lines of the plan carried in word for word",
+    "build step 19: Shared notification settings: the new console's access with its own role [Opus (the splitter picked: Wiring a client onto a contract that exists, with tests.), 25 min]: framework/core/amberx-notify-settings.ts, framework/core/amberx-notify-settings.test.ts; waits for step 17's work (Adds the new console's client for the shared settings; needs s17's schema, role and rule library.); 2 lines of the plan carried in word for word",
+    "build step 20: Shared notification settings: copy the existing settings in once and switch both [Opus (the splitter picked: A one-time copy with comparison tests and store wiring.), 30 min]: apps/console-web/server/notify_settings_move.py, apps/console-web/server/test_notify_settings_move.py, notify-control/server/core.py, notify-control/test.py +1; waits for step 18's work (Copies the two existing settings files in and points both plugins at the shared place; needs s18's Python settings library.); 2 lines of the plan carried in word for word",
+    "build step 21: Shared settings pieces for both consoles (built once in the framework) [Fable (the splitter picked: Changes how settings GUIs work across both consoles.), 30 min]: framework/core/engines/settings-pieces.ts, framework/core/engines/settings-pieces.css, framework/core/engines/settings-pieces.test.ts; waits for step 17's work (Builds the one settings form library; needs s17's rule library and spec format.); 2 lines of the plan carried in word for word",
+    "build step 22: Console banners: the shared banner with a tiny settings gear and its settings di [Fable (the splitter picked: Changes how banners work across both consoles.), 30 min]: framework/core/engines/notice-banner.ts, framework/core/engines/notice-banner.css, framework/core/engines/notice-banner.test.ts, framework/core/notify-specs/banner.spec.json +2; waits for step 17, 21's work (Builds the banner with its gear and dialog; needs s17's rule library and settings place and s21's settings pieces for the dialog.); 3 lines of the plan carried in word for word",
+    "build step 23: Apps page: the console's own download banner does the whole job (thin bar, then  [Opus (the splitter picked: Plugin UI on the framework with tests.), 30 min]: framework/core/engines/downloads.ts, framework/core/engines/downloads.test.ts, axhub-apps/web/Apps.tsx, axhub-apps/web/catalog.ts +3; waits for step 10, 22's work (Makes the Apps page's banner drive a real download; needs s10's AxfDownloads bridge and s22's banner with the thin progress bar.); 1 line of the plan carried in word for word",
+    "build step 24: Phone Connect app: the flag row itself, its look, and Approve, Deny and Shelve o [Opus (the splitter picked: App UI and action logic with tests.), 30 min]: no file found: runs alone; waits for step 3, 4's work (Draws one flag and decides on it; needs s3's flag spec for the setting keys and s4's wire contract for flags and decisions.); 2 lines of the plan carried in word for word",
+    "build step 24: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagModel.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagLook.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagView.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagActions.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/flags/FlagLookTest.kt",
+    "build step 25: Phone Connect app: flags slide out of the bubble, stack and slide back, in place [Opus (the splitter picked: App UI wiring.), 30 min]: no file found: runs alone; waits for step 5, 24's work (Attaches the flags to the bubble and retires the full-width card; needs s5's full-screen rule and queue (and its Shows.kt change) and s24's flag row, look and actions.); 3 lines of the plan carried in word for word",
+    "build step 25: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagHost.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/OverlayStateProvider.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayBubble.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayLook.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/Shows.kt",
+    "build step 26: Phone Connect app: the overlay icon's look and its moves, with the wind-up befor [Opus (the splitter picked: App UI and animation wiring.), 30 min]: no file found: runs alone; waits for step 3, 6, 25's work (Draws the icon and plays its moves; needs s3's icon spec for the keys, s6's move maths and scheduler, and s25's FlagHost and its changes to OverlayBubble.kt and OverlayLook.kt.); 1 line of the plan carried in word for word",
+    "build step 26: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/icon/IconArt.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/icon/IconMovePlayer.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayBubble.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayLook.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagHost.kt",
+    "build step 27: Phone Connect app: auto-mute (the mic mutes while anything plays, and comes back [Opus (the splitter picked: App feature work with unit tests.), 30 min]: no file found: runs alone; waits for step 3's work (Adds auto-mute on the mic mute that exists; needs s3's auto-mute spec for the setting keys and defaults.); 2 lines of the plan carried in word for word",
+    "build step 27: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/AutoMute.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/AutoMuteSettings.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/AutoMuteWatcher.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/MicMuteController.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/micmute/AutoMuteTest.kt",
+    "build step 28: Phone Connect app: veto countdown on the flag and icon, auto-mute on the icon, a [Opus (the splitter picked: App UI wiring and a version bump.), 30 min]: no file found: runs alone; waits for step 3, 6, 26, 27's work (Finishes the app: veto display, auto-mute on the overlay and the version; needs s3's veto and auto-mute specs, s6's veto display maths, s26's icon player and its changes to the bubble and flag host, and s27's auto-mute.); 4 lines of the plan carried in word for word",
+    "build step 28: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagView.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagHost.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayBubble.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayLook.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/AutoMuteSection.kt",
+    "build step 29: AXF Console app: no double prompts while Phone Connect's overlay is showing [Opus (the splitter picked: Small app wiring with a unit test.), 25 min]: apps/console-droid/app/src/main/java/com/amberx/console/PhoneConnectPresence.kt, apps/console-droid/app/src/test/java/com/amberx/console/PhoneConnectPresenceTest.kt, apps/console-droid/app/src/main/AndroidManifest.xml; waits for step 10, 25's work (Quiets the console app's own approval bar; needs s25's overlay-state provider in Phone Connect, and s10's change to the console app's manifest that it adds to.)",
+    "build step 30: Phone Connect server: flag, per-type, icon, veto and auto-mute settings, pushed  [Opus (the splitter picked: Server routes, voice and tests on the plugin.), 30 min]: phone-connect/server/overlay_menu.py, phone-connect/server/service.py, phone-connect/server/voice.py, phone-connect/server/__init__.py +4; waits for step 3, 4, 11, 18, 20's work (Serves and pushes all the new overlay settings; needs s3's specs, s4's types list and sample sender, s11's veto router to mount, s18's settings library, and s20's switched store.); 5 lines of the plan carried in word for word",
+    "build step 31: Live preview of a flag and the overlay icon, for the settings screens of both co [Opus (the splitter picked: A UI piece on the framework with tests.), 30 min]: framework/core/engines/flag-preview.ts, framework/core/engines/flag-preview.css, framework/core/engines/flag-preview.test.ts; waits for step 3's work (Builds the shared live preview; needs s3's specs for the setting keys it draws from.); 1 line of the plan carried in word for word",
+    "build step 32: Console Overlay settings: Flags, per type, Icon, Veto and Auto-mute sections [Opus (the splitter picked: Plugin UI on the framework with tests.), 30 min]: phone-connect/web/OverlayMenuSettings.tsx, phone-connect/web/client.ts, phone-connect/web/actions.ts, phone-connect/web/voice.ts +3; waits for step 3, 11, 21, 30, 31's work (Puts the new sections into the Overlay settings; needs s3's specs, s11's Veto section to mount, s21's settings pieces, s30's REST for the settings and samples, and s31's live preview.); 5 lines of the plan carried in word for word",
+    "build step 33: Notifications plugin: load the full catalog, start the senders, and the CI check [Opus (the splitter picked: Server wiring and tests.), 30 min]: notify-control/registry.json, notify-control/server/core.py, notify-control/server/__init__.py, notify-control/test_catalog.py; waits for step 7, 8, 9, 20's work (Joins the new catalog groups into the plugin and guards them in CI; needs the catalog files and senders of s7, s8 and s9, and s20's change to core.py that it adds to.); 5 lines of the plan carried in word for word",
+    "build step 34: Notifications plugin server: every notification customized on its own, with defa [Opus (the splitter picked: Server routes and tests on the plugin.), 30 min]: notify-control/server/notification_settings.py, notify-control/server/core.py, notify-control/server/__init__.py, notify-control/test.py +4; waits for step 3, 18, 33's work (Adds per-notification settings on the server; needs s3's spec format and flag specs to point at, s18's settings library, and s33's full catalog and its changes to core.py and __init__.py.); 2 lines of the plan carried in word for word",
+    "build step 35: Notifications plugin: the full settings interface, and the banner gear in the ol [Opus (the splitter picked: Plugin UI on the framework with tests.), 30 min]: notify-control/web/index.tsx, notify-control/web/NotificationDialog.tsx, notify-control/web/notify.css, notify-control/web/menu.ts +1; waits for step 21, 22, 31, 34's work (Builds the Notifications interface; needs s21's settings pieces, s22's banner and gear to mount, s31's live preview, and s34's server for per-notification settings.); 3 lines of the plan carried in word for word",
+    "build step 36: Notifications plugin server: Brett's own notifications (what sets them off, webh [Opus (the splitter picked: Server rules, a webhook with security checks, and tests.), 30 min]: notify-control/server/rules.py, notify-control/server/triggers.py, notify-control/server/webhooks.py, notify-control/server/__init__.py +1; waits for step 18, 33, 34's work (Lets Brett add his own notifications on the server; needs s18's settings place for them, s33's full catalog of events, and s34's per-notification look and its changes to __init__.py.); 1 line of the plan carried in word for word",
+    "build step 37: Notifications plugin: the Add notification form [Opus (the splitter picked: Plugin UI with tests.), 30 min]: notify-control/web/AddNotification.tsx, notify-control/web/rules.tsx, notify-control/web/index.tsx, notify-control/add-notification.ui.test.mjs; waits for step 35, 36's work (Adds the form for his own notifications; needs s36's server for them and s35's interface and dialog in web/index.tsx that it adds to.); 1 line of the plan carried in word for word",
+    "build step 38: New console: the Notifications plugin as an amberx-plugin@1 folder on the shared [Opus (the splitter picked: Plugin UI on the framework with tests.), 30 min]: notify-control/plugin.json, notify-control/index.ts, notify-control/screen.ts, notify-control/shared.ts +2; waits for step 19, 21, 22, 31's work (Gives the new console its Notifications plugin; needs s19's settings access, s21's settings pieces, s22's banner and gear, and s31's live preview.); 3 lines of the plan carried in word for word",
+    "build step 39: Prove it: tests and CI green, both Android apps included, and the list of what n [Opus (the splitter picked: Tests, CI and a short document.), 30 min]: phone-connect/test.py, phone-connect/test_server.py, phone-connect/test.mts, phone-connect/README.md; waits for step 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38's work (Proves the whole build and writes the phone checklist; needs every other step's code and tests to run them together, and their notes for the report.); 2 lines of the plan carried in word for word",
+    "model pass: named files and dependencies",
+    "round 1: step 1, 2, 3, 4 side by side",
+    "round 2: step 5",
+    "round 3: step 6",
+    "round 4: step 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 24 side by side",
+    "round 5: step 16, 18, 19, 21 side by side",
+    "round 6: step 20, 22 side by side",
+    "round 7: step 23",
+    "round 8: step 25",
+    "round 9: step 26, 27, 29, 30, 31, 33 side by side",
+    "round 10: step 28, 32, 34, 38 side by side",
+    "round 11: step 35, 36 side by side",
+    "round 12: step 37",
+    "round 13: step 39",
+    "step 1 (round 1): framework/core/amberx-db.ts, framework/core/amberx-db-schema.sql, framework/core/amberx-db-standin.ts, framework/core/amberx-db-walls.test.ts [worked out before it was taken]; starts at once",
+    "step 2 (round 1): framework/core/amberx-files-service.ts, framework/core/amberx-files-service.test.ts, apps/devconsole/files-service/README.md [worked out before it was taken]; starts at once",
+    "step 3 (round 1): framework/core/notify-specs/flag.spec.json, framework/core/notify-specs/veto.spec.json, framework/core/notify-specs/icon.spec.json, framework/core/notify-specs/automute.spec.json +1 [worked out before it was taken]; starts at once",
+    "step 4 (round 1): phone-connect/server/popups.py, phone-connect/server/approvals.py, phone-connect/FLAGS.md, phone-connect/test_flags.py [worked out before it was taken]; starts at once",
+    "step 5 (round 2): no files [none found]; no file found: runs alone (the model pass named none)",
+    "step 6 (round 3): no files [none found]; no file found: runs alone (the model pass named none)",
+    "step 7 (round 4): notify-control/catalog/merging.json, notify-control/catalog/builds.json, notify-control/server/senders/merging.py, notify-control/server/senders/builds.py +1 [worked out before it was taken]; after a step that runs alone",
+    "step 8 (round 4): notify-control/catalog/deploys.json, notify-control/catalog/approvals.json, notify-control/catalog/phone.json, notify-control/server/senders/deploys.py +3 [worked out before it was taken]; after a step that runs alone",
+    "step 9 (round 4): notify-control/catalog/server.json, notify-control/catalog/accounts.json, notify-control/catalog/console.json, notify-control/server/senders/server_health.py +3 [worked out before it was taken]; after a step that runs alone",
+    "step 10 (round 4): apps/console-droid/app/src/main/java/com/amberx/console/downloads/DownloadBridge.kt, apps/console-droid/app/src/main/java/com/amberx/console/downloads/DownloadStore.kt, apps/console-droid/app/src/test/java/com/amberx/console/downloads/DownloadRulesTest.kt, apps/console-droid/app/src/main/AndroidManifest.xml +2 [worked out before it was taken]; after a step that runs alone",
+    "step 11 (round 4): phone-connect/web/VetoSettings.tsx, phone-connect/web/veto-core.mjs, phone-connect/web/veto-core.d.mts, phone-connect/veto.test.mjs +2 [worked out before it was taken]; after a step that runs alone",
+    "step 12 (round 4): apps/console-web/server/app_catalog.py, apps/console-web/server/test_app_catalog.py [worked out before it was taken]; after a step that runs alone",
+    "step 13 (round 4): framework/core/amberx-db-move.ts, framework/core/amberx-db-move.test.ts, framework/core/amberx-db-bench.ts, framework/core/amberx-db.ts [worked out before it was taken]; waits for step 1's work (Moves the shared tables into the owners' schemas and measures speed; builds on the schemas and roles s1 added to amberx-db.ts, which it also edits.); after step 1: both change framework/core/amberx-db.ts",
+    "step 14 (round 4): framework/core/amberx-apps.ts, framework/core/amberx-apps.test.ts, framework/core/amberx-db-backup.ts, framework/core/amberx-db-backup.test.ts +5 [worked out before it was taken]; waits for step 1's work (Adds install, uninstall with backup and restore, uninstall hooks and manifest tables with migrations; uses the installer's schema and role function from s1.)",
+    "step 15 (round 4): framework/core/amberx-files.ts, framework/core/amberx-files.test.ts [worked out before it was taken]; waits for step 1, 2's work (Finishes the amberx-files@1 API with records in the owner's schema; uses the per-owner schemas from s1 and the byte service contract from s2.)",
+    "step 16 (round 5): framework/core/amberx-files-commands.ts, framework/core/amberx-files-space.ts, framework/core/amberx-files-space.test.ts, framework/core/amberx-files-settings.ts +1 [worked out before it was taken]; waits for step 14, 15's work (Adds space limits, trash, backups, the uninstall hook, the Files settings section and commands; uses the file API from s15 and the uninstall hooks and backup from s14.)",
+    "step 17 (round 4): framework/core/notify-settings-schema.sql, framework/core/notify-settings.mjs, framework/core/notify-settings.d.mts, framework/core/notify-settings.test.mjs [worked out before it was taken]; waits for step 1's work (Creates the shared settings schema with two roles and NOTIFY, plus the rule library; uses s1's way to make a schema that is shared on purpose.)",
+    "step 18 (round 5): apps/console-web/server/notify_settings.py, apps/console-web/server/test_notify_settings.py, apps/console-web/server/main.py, apps/console-web/server/mcp_server.py +1 [worked out before it was taken]; waits for step 3, 17's work (Builds the old console's Python library and API (REST, MCP, live changes); uses the schema and rules from s17 and reads the spec files from s3.)",
+    "step 19 (round 5): framework/core/amberx-notify-settings.ts, framework/core/amberx-notify-settings.test.ts [worked out before it was taken]; waits for step 1, 17's work (Builds the new console's access to the shared settings under its own role; uses the schema and library from s17 and the per-transaction role pattern from s1.)",
+    "step 20 (round 6): apps/console-web/server/notify_settings_move.py, apps/console-web/server/test_notify_settings_move.py, notify-control/server/core.py, notify-control/test.py +1 [worked out before it was taken]; waits for step 18's work (Copies the existing settings in once and switches both plugin stores to the shared place; uses notify_settings.py from s18.)",
+    "step 21 (round 5): framework/core/engines/settings-pieces.ts, framework/core/engines/settings-pieces.css, framework/core/engines/settings-pieces.test.ts [worked out before it was taken]; waits for step 17's work (Builds the shared plain-DOM settings form pieces drawn from a spec; uses the rule library notify-settings.mjs from s17.)",
+    "step 22 (round 6): framework/core/engines/notice-banner.ts, framework/core/engines/notice-banner.css, framework/core/engines/notice-banner.test.ts, framework/core/notify-specs/banner.spec.json +2 [worked out before it was taken]; waits for step 17, 21's work (Builds the shared banner with its gear and settings dialog and routes today's toast through it; uses the settings pieces from s21 and the rule library from s17.)",
+    "step 23 (round 7): framework/core/engines/downloads.ts, framework/core/engines/downloads.test.ts, axhub-apps/web/Apps.tsx, axhub-apps/web/catalog.ts +3 [worked out before it was taken]; waits for step 10, 22's work (Adds the download helper and makes the Apps page banner show progress and Install; uses the AxfDownloads bridge from s10 and the banner's progress bar from s22.)",
+    "step 24 (round 4): phone-connect/FLAGS.md, framework/core/notify-specs/flag.spec.json [named in its text]; waits for step 3, 4's work (Adds the flag row, its look and Approve/Deny/Shelve as new Kotlin files; reads the wire contract FLAGS.md from s4 and flag.spec.json from s3 (Android paths are a best guess).); after step 3: both change framework/core/notify-specs/flag.spec.json",
+    "step 25 (round 8): no files [none found]; waits for step 5, 24's work (Attaches flags to the bubble in place of the full-width card and adds the overlay state provider; uses the rule and queue from s5 (and its Shows.kt) and the flag row from s24.); no file found: runs alone (the model pass named none)",
+    "step 26 (round 9): framework/core/notify-specs/icon.spec.json [named in its text]; waits for step 3, 6, 25's work (Draws the icon's look and its moves with the wind-up before a flag; uses icon.spec.json from s3, IconMoves from s6, and FlagHost in OverlayBubble.kt from s25.); after step 3: both change framework/core/notify-specs/icon.spec.json",
+    "step 27 (round 9): framework/core/notify-specs/automute.spec.json [named in its text]; waits for step 3's work (Adds auto-mute on top of the existing mic mute; reads its keys and limits from automute.spec.json (s3).); after step 3: both change framework/core/notify-specs/automute.spec.json",
+    "step 28 (round 10): framework/core/notify-specs/veto.spec.json [named in its text]; waits for step 3, 6, 24, 25, 26, 27's work (Adds the veto countdown on the flag and icon, the auto-mute sign and version 2.0.0; uses the specs (s3), VetoDisplay (s6), FlagView/FlagHost (s24, s25), IconMovePlayer (s26) and auto-mute (s27). It also changes the version screen, whose name was not visible.); after step 3: both change framework/core/notify-specs/veto.spec.json",
+    "step 29 (round 9): apps/console-droid/app/src/main/java/com/amberx/console/PhoneConnectPresence.kt, apps/console-droid/app/src/test/java/com/amberx/console/PhoneConnectPresenceTest.kt, apps/console-droid/app/src/main/AndroidManifest.xml [worked out before it was taken]; waits for step 10, 25's work (Keeps the console app's approval bar quiet while Phone Connect's overlay shows; reads the provider from s25 and edits the manifest s10 already changed. It also changes the approval bar file, whose name was not visible.); after step 10: both change apps/console-droid/app/src/main/AndroidManifest.xml",
+    "step 30 (round 9): phone-connect/server/overlay_menu.py, phone-connect/server/service.py, phone-connect/server/voice.py, phone-connect/server/__init__.py +4 [worked out before it was taken]; waits for step 3, 4, 11, 18, 20's work (Serves and pushes every flag, per-type, icon, veto and auto-mute setting by voice, REST and MCP; uses the specs (s3), types list and sample sender (s4), veto router (s11), settings library (s18) and switched store (s20).)",
+    "step 31 (round 9): framework/core/engines/flag-preview.ts, framework/core/engines/flag-preview.css, framework/core/engines/flag-preview.test.ts [worked out before it was taken]; waits for step 3's work (Builds the live preview of a flag and the overlay icon as a plain-DOM piece; draws from the spec files of s3.)",
+    "step 32 (round 10): phone-connect/web/OverlayMenuSettings.tsx, phone-connect/web/client.ts, phone-connect/web/actions.ts, phone-connect/web/voice.ts +3 [worked out before it was taken]; waits for step 3, 11, 21, 30, 31's work (Adds the Flags, per-type, Icon, Veto and Auto-mute sections to Overlay settings; uses the specs (s3), VetoSettings (s11), settings pieces (s21), server REST (s30) and preview (s31).)",
+    "step 33 (round 9): notify-control/registry.json, notify-control/server/core.py, notify-control/server/__init__.py, notify-control/test_catalog.py [worked out before it was taken]; waits for step 7, 8, 9, 20's work (Loads registry.json plus catalog/*.json, starts the senders and adds the CI check; uses the catalogs and senders from s7, s8 and s9 and the core.py that s20 switched over.); after step 20: both change apps/console-web/plugins/notify-control/server/core.py",
+    "step 34 (round 10): notify-control/server/notification_settings.py, notify-control/server/core.py, notify-control/server/__init__.py, notify-control/test.py +4 [worked out before it was taken]; waits for step 3, 18, 20, 22, 33's work (Adds per-notification settings on the server with its spec; uses the settings library (s18), the specs (s3, and the banner spec from s22), the full catalog (s33), and core.py/test.py as left by s20 and s33.); after step 33: both change apps/console-web/plugins/notify-control/server/__init__.py, apps/console-web/plugins/notify-control/server/core.py",
+    "step 35 (round 11): notify-control/web/index.tsx, notify-control/web/NotificationDialog.tsx, notify-control/web/notify.css, notify-control/web/menu.ts +1 [worked out before it was taken]; waits for step 21, 22, 31, 34's work (Builds the plugin's full settings interface and the banner gear in the old console; uses the server from s34, settings pieces (s21), banner (s22) and preview (s31).)",
+    "step 36 (round 11): notify-control/server/rules.py, notify-control/server/triggers.py, notify-control/server/webhooks.py, notify-control/server/__init__.py +1 [worked out before it was taken]; waits for step 18, 33, 34's work (Adds Brett's own notifications with triggers, webhook and voice; uses the catalog (s33), the shared settings table (s18), and notification_settings.py and __init__.py from s34.); after step 34: both change apps/console-web/plugins/notify-control/server/__init__.py",
+    "step 37 (round 12): notify-control/web/AddNotification.tsx, notify-control/web/rules.tsx, notify-control/web/index.tsx, notify-control/add-notification.ui.test.mjs [worked out before it was taken]; waits for step 35, 36's work (Adds the Add notification form and button; uses the server from s36 and the interface, dialog and index.tsx from s35.); after step 35: both change apps/console-web/plugins/notify-control/web/index.tsx",
+    "step 38 (round 10): notify-control/plugin.json, notify-control/index.ts, notify-control/screen.ts, notify-control/shared.ts +2 [worked out before it was taken]; waits for step 3, 19, 21, 22, 31's work (Adds the Notifications plugin folder to the new console; uses the settings access (s19), settings pieces (s21), banner and banner spec (s22), preview (s31) and the specs (s3).)",
+    "step 39 (round 13): phone-connect/test.py, phone-connect/test_server.py, phone-connect/test.mts, phone-connect/README.md [worked out before it was taken]; waits for step 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38's work (Runs the whole test set and CI and adds the missing end-to-end tests; needs the finished output of every earlier step.)",
+    "step 5: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FullScreenRule.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagQueue.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/flags/FullScreenRuleTest.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/flags/FlagQueueTest.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/Shows.kt",
+    "step 6: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/icon/IconMoves.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/VetoDisplay.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/icon/IconMovesTest.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/flags/VetoDisplayTest.kt",
+    "step 24: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagModel.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagLook.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagView.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagActions.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/flags/FlagModelTest.kt",
+    "step 25: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagHost.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/OverlayStateProvider.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayBubble.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/Shows.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/ApprovalOverlay.kt",
+    "step 26: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/icon/IconArt.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/icon/IconMovePlayer.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayBubble.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayLook.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/icon/IconMovePlayerTest.kt",
+    "step 27: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/AutoMute.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/AutoMuteSettings.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/AutoMuteWatcher.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/micmute/MicMuteController.kt, apps/phone-connect-droid/app/src/test/java/com/amberx/phoneconnect/micmute/AutoMuteTest.kt",
+    "step 28: dropped from the model's list (a folder or not a repo path): apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagView.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/flags/FlagHost.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/icon/IconMovePlayer.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayBubble.kt, apps/phone-connect-droid/app/src/main/java/com/amberx/phoneconnect/OverlayLook.kt"
+   ]
+  },
+  "oldShape": {
+   "steps": 22,
+   "rounds": 16,
+   "atOnce": 1,
+   "peak": 3,
+   "models": {
+    "Fable": 7,
+    "Opus": 15
+   },
+   "minutes": {
+    "work": 0,
+    "wall": 0
+   }
+  },
+  "newShape": {
+   "steps": 39,
+   "rounds": 13,
+   "atOnce": 4,
+   "peak": 6,
+   "models": {
+    "Fable": 9,
+    "Opus": 30
+   },
+   "minutes": {
+    "work": 1155,
+    "wall": 390
+   }
+  }
+ }
+]

@@ -71,6 +71,15 @@ object ApprovalOverlay {
 
     fun dismiss(approvalId: String) { ui.post { remove(approvalId) } }
 
+    /**
+     * Main thread. The console app's floating full screen went up over the cards ([ConsoleOverlay.front]): their window
+     * is added again as it is, so Approve and Deny stay within reach.
+     */
+    internal fun raiseNow() {
+        val host = root ?: return
+        if (!ConsoleOverlay.again(host)) { cards.clear(); root = null } // the notification still carries every prompt
+    }
+
     private fun px(ctx: Context, dp: Float): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, ctx.resources.displayMetrics).toInt()
 
     private fun label(ctx: Context, text: String, sizeSp: Float, color: Int, bold: Boolean = false): TextView = TextView(ctx).apply {

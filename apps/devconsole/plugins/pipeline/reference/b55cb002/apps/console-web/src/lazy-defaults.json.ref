@@ -1,0 +1,17 @@
+{
+  "$axf": "plugin-lazy@1",
+  "preloadCount": 5,
+  "pins": [],
+  "bannersFirst": true,
+  "order": [],
+  "idle": {
+    "on": true,
+    "count": 5
+  },
+  "cache": {
+    "size": 15,
+    "offline": true,
+    "offlineMb": 25
+  },
+  "modes": {}
+}

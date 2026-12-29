@@ -107,6 +107,33 @@ On Dec 27 2026 it was run on copies of three real plans, and what that found was
   screenshots.)
 - **A file in a folder the build itself makes is kept** (a new plugin: `apps/devconsole/plugins/deals/model.ts`), so
   the steps of a new app have files to compare. A path outside the repo's own folders is still dropped.
+- **The splitter picks the model of every step** (Dec 29 2026): in the same model pass Fable names Fable or Opus for
+  each step and why, in one line; the host reports it (`splitModel`, `splitModelWhy`) and that is what the step runs
+  on. A model set by hand on the step or the plan always wins and the splitter is told to keep it. Build Studio's
+  word lists decide only for a step the splitter could not answer for, and the split log says who picked. The pass
+  is asked whenever a step has no model yet, not only when one needs files. Never Sonnet or Haiku.
+- **The splitter designs the build steps, and they are what runs** (Dec 29 2026): at the take `split_next` asks
+  `splitter.design` first (Fable, the whole plan as one brief, cut for Build Studio's step slots) and reports the
+  build steps with the move to `splitting` (`design` in Build Studio's PIPELINE.md, section 2). Build Studio keeps
+  them beside the plan's own steps, each linked to the planning steps it covers, and hands them out as the build's
+  steps from then on, so the groups, the runs, the retries, the stops, the fix runs, the PR and the notes files work
+  on them; the plan stays as it was written and a recall puts it back with no build step left over. A build step left
+  with no real file goes through the usual file pass once more. When Fable cannot answer (off, out of reach, two
+  answers refused) or Build Studio does not take the steps, the plan's own steps are built the way of before and that
+  is said loudly: "SPLITTER FELL BACK: …" on the build's note and in the split log, and an alert
+  (`pipeline:splitter-fallback:<build>`, an error; a warning in the test lane). A build already running when this
+  landed has no build steps and finishes on its plan's own steps.
+- **A build that could use more slots than it does is told about** (Dec 29 2026). After a split, a build of three or
+  more steps that never runs two side by side, while there is more than one step slot, says so with the reason: what
+  ties its steps together (the file every step changes, the step whose work a step needs with the splitter's why, the
+  file two steps share, a step that lists no file). It is in the build's note and at the top of the split log
+  ("COULD USE MORE SLOTS: …", `splitter.narrow`), and Brett gets one phone notice (alert
+  `pipeline:more-slots:<build>`, a warning marked for the phone; in the test lane only a line on the screen). The
+  same when step slots stay free for 10 minutes while a step that could start is waiting (`idle_slots`: every step
+  whose work it needs is finished and no unfinished step before it changes the same files, so it waits only for its
+  round): the pass keeps a quiet alert from the moment it is seen (`pipeline:idle-slots:<build>`), and once it has
+  lasted Brett is told once and the line is written into the build's split log with the time (`split_log_add`). The
+  alert closes when the step starts. Nothing is started early by this: the rounds stay as the split set them.
 - **"Prove it …" waits for every step before it**, with or without the model pass.
 
 A forecast is still a guess. On the desktop build it named 40 of the 172 files the steps really changed; the real
@@ -117,10 +144,43 @@ without changing or starting anything:
 python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json                 # a copy: what build-studio.plan answers
 python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json --model off     # the words alone, no model pass
 python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json --answers dir   # keep the model's answer and use it again
+python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json --design --slots 6    # the new way: Fable's own build steps
+python3 apps/devconsole/plugins/pipeline/dry_split.py plan.json --compare [--md]      # the old way and the new, side by side
 ```
 
 It prints the rounds, each step's files and, for every waiting step, Build Studio's own line on what it waits for.
 Report: `_claude/builds/reports/splitter-proved-on-real-plans.md`.
+
+`--compare` (Dec 29 2026) puts the two ways side by side for a copy of a plan: the plan's steps kept as they are
+(`split`) and Fable's own build steps (`design`, cut for `--slots` step slots, then the file pass and Build Studio's
+rounds as at a take). For each: the steps, how many start at once, the most slots used at the same time, every step's
+model and why, and for the design which build steps do the work of every planning step. It exits 1 when a planning
+step is covered by no build step, and a design that fell back is shown as no design, with the loud note. Report:
+`_claude/builds/reports/splitter-design-proved.md`.
+
+**How long the design may take** (Dec 29 2026, measured on real plans: 6 planning steps → 13 build steps in 318 s,
+11 → 13 in 325 s, 22 → 39 in 656 s). The design writes every build step's full text, so it has its own limit
+(`DESIGN_TIMEOUT_S`, 780 s; naming files keeps `ASK_TIMEOUT_S`, 420 s). A pass says when it must be over
+(`AXF_PIPELINE_PASS_ENDS`, `PASS_CAP_S` = the `timeout 900` of its cron line) and a model call gets what is left of
+it, less a minute to report (`splitter.budget`); with under a minute to give, the model is not asked and the reason
+says so. So a pass is never cut off in the middle of a call, which would ask the same thing again on every pass. A
+plan too big to design in that time falls back, loudly, as any other. While a design is asked the pass holds the
+line: nothing else is collected or started until it answers. `dry_split.py --ask-timeout <s>` measures a real answer.
+
+A build step of a design waits on what Fable said it waits on (`after`), and on a step before it that changes the same
+file. Its words are not read for "step 2" or "Then …": they are the plan's, carried in word for word, and name the
+plan's steps (found by the first real build of a design: "From the plan's step 1 …" made every build step wait for
+build step 1).
+
+**The host's test is in CI** (Dec 29 2026): the check `devconsole-pipeline-host`
+(`framework/cli/ci-checks.d/devconsole-pipeline-host.json`) runs `test.py` for any change to this plugin or Build
+Studio. Before, CI ran only `pipeline.test.ts`, and `test.py` was run by hand.
+
+**The splitter is never again told to keep the plan's steps as they are** (`split_proven.py`, run by `test.py`): the
+design brief may not carry that instruction in any wording; a take asks the design first; the prompt that keeps steps
+goes out for a plan's own steps only behind the loud fallback (SPLITTER FELL BACK: note, split log, alert); and the
+places in `host/__init__.py` that call `split` are pinned (the file pass over Fable's own build steps, the loud
+fallback, the files of a build still in the queue), so a new one fails the test until it is looked at.
 
 ## It stays off until the switch, and there are never two
 
@@ -306,6 +366,14 @@ node deploy/rules-brief.test.mjs                                 # the rules doo
 PLAYWRIGHT_PKG=<…/package.json> npx -y tsx apps/devconsole/plugins/pipeline/pipeline.test.ts shots /tmp/pipeline-shots
 ```
 
+## The original pipeline, kept for reference
+
+`reference/` holds the old console's first pipeline whole, as it stood at commit `b55cb0029` (Dec 4 2026): its 161
+files and the 290 it imports, each under its original path with `.ref` added, byte for byte, with the SHA-256 of
+every one in `reference/MANIFEST.sha256`. It is switched on by nothing and run by nothing; work on the splitter starts
+from a copy taken out of it. `node apps/devconsole/plugins/pipeline/reference/verify.mjs` checks it (CI check
+`pipeline-reference`); what is in it and what is not: `reference/README.md`.
+
 ## Not done here, and why
 
 - **The step editor does not say the file list is a hard fence.** It is `apps/devconsole/plugins/build-studio/screen.ts`
@@ -315,7 +383,8 @@ PLAYWRIGHT_PKG=<…/package.json> npx -y tsx apps/devconsole/plugins/pipeline/pi
   that touch the same files never run side by side."
 - **`framework/cli/ci-checks.mjs` does not list the two tests.** Outside this step's list too. CI reaches them through
   the installer's dry run (`deploy/dryrun/devconsole.sh`), which it already runs.
-- **The push to the phone is the Phone Connect plugin's** (`../phone-connect/`): it hears a loud `pipeline.alert` and
+- **The push to the phone is the Phone Connect plugin's** (`../phone-connect/`): it hears a loud `pipeline.alert`, one
+  marked for the phone (`phone: true`: advice such as a build that could use more slots, told once in its own words) and
   `pipeline.gave-up` and sends them to the phone. The axHub tool above is a second road, used only when one is set.
 - **A build Brett denies is not rebuilt by itself.** It holds the line with his note; he re-plans it or gives up.
 - **The old markers on the VPS** (329 `refs/pv1-jam/*` and `refs/pv1/*` in the checkout) are left: they can no longer

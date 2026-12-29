@@ -22,7 +22,8 @@
  *   stuck      `build-studio.step.stuck` (stopped: stuck in a loop), and a loud `pipeline.alert` (a build cannot move)
  *   failed     `build-studio.build.status` → failed, and `pipeline.gave-up`
  *   landed     `build-studio.build.status` → landed
- *   note       what Claude or another plugin asks to send (`tell`)
+ *   note       what Claude or another plugin asks to send (`tell`), and a `pipeline.alert` marked for the phone
+ *              (advice: a build that could use more slots than it does)
  *
  * A notice is sent once: the same thing (its key) never makes a second row. One that cannot be sent is tried again
  * by the carrier, then shown as not sent with why; nothing is dropped without a word, and old news (six hours) is
@@ -171,6 +172,8 @@ export function fromEvent(event: string, data: unknown, at = Date.now()): Tellin
     case `${PIPELINE}.gave-up`:
       return { kind: 'failed', from, key: `${str(d.id, 60)}:failed:${minute}`, title: `Given up on: ${title}`.slice(0, TITLE_MAX), body: `${title} was given up on${str(d.by, 60) ? ` by ${str(d.by, 60)}` : ''} and is reported failed. Re-plan it in Build Studio to try again.` };
     case `${PIPELINE}.alert`:
+      // advice the pipeline marks for the phone (a build that could use more slots than it does): told once, in its own words, as a note
+      if (d.phone === true) return { kind: 'note', from, key: `alert:${str(d.key, 160)}`, title: str(d.title, TITLE_MAX) || 'A note from the pipeline', body: str(d.body, BODY_MAX) || 'Open the Pipeline page to read it. Nothing is stuck.' };
       // the pipeline tells an alert once when it is new and once more when it turns loud: only the loud one buzzes
       if (d.severity !== 'error' && d.severity !== 'critical') return null;
       return { kind: 'stuck', from, key: `alert:${str(d.key, 160)}`, title: str(d.title, TITLE_MAX) || 'The pipeline needs you', body: 'The pipeline cannot move this by itself. Open the Pipeline page to see what it is doing about it and what it needs.' };

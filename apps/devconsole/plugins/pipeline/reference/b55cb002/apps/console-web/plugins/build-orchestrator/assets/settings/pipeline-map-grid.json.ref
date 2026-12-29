@@ -1,0 +1,22 @@
+{
+ "$axf": "asset@1",
+ "type": "settings",
+ "id": "pipeline-map-grid",
+ "name": "pipeline-map: Dense grid",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "A column per stage, Pending through Installed on VPS, the chips stacked in it. Gates as cards under it, then one row per agent slot. On a phone the stages scroll sideways and snap. The most builds on one screen.",
+ "tags": [
+  "ui-choice",
+  "choice-set:pipeline-map",
+  "choice-option:grid"
+ ],
+ "data": {
+  "view": "grid",
+  "settingKey": "pipeline.mapDesign",
+  "appliesTo": [
+   "pipeline.map"
+  ],
+  "builtFor": "plugin:build-orchestrator"
+ }
+}

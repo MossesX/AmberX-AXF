@@ -186,12 +186,41 @@ This app declines, and Phone Connect opens the page itself, when: `where` is `br
 over other apps" isn't granted (`no_overlay`; Phone Connect then starts this app's activity itself when it holds the
 permission), the url isn't on Brett's sites (`validation`), or the page did not come up (`unavailable`).
 Only Phone Connect's package (`ai.amberx.axf.phoneconnect`) and this app may call (`denied` otherwise); Android vouches
-for the calling package. `call("state")` answers `{overlay, canDraw, on, visible}` (`visible`: the app is on screen).
+for the calling package. `call("state")` answers `{overlay, canDraw, on, visible, toolbar}` (`visible`: the app is on
+screen; `toolbar`: where the floating toolbar is on screen, `x,y,width,height` in px, empty while it is not up).
 
 Code: `PhoneConnectRules.java` (pure, JUnit `PhoneConnectRulesTest`, which also checks the Kotlin twin
 `apps/phone-connect/.../watch/ConsoleOverlay.kt`, Phone Connect's `<queries>` entry and its application id),
 `PhoneConnectProvider.java` (the Android side). Phone Connect side: `ConsoleOverlay.kt`, `LinkRules.wantsOverlay`,
 the `browser.open` handler in `Commands.kt`.
+
+## Phone Connect's bubble stays on top (0.4.2)
+
+Brett, Dec 26 2026: "the Phone Connect bubble does not show over the console app", and he always opens the console
+from its own icon. What the code did:
+
+- **The floating full screen went up over the app's own screen.** Every `expand` / `toggle` / `approvals` verb raised
+  it without looking at what was in front: a page sent to the phone (`open_url`, `where: overlay` is the default),
+  Follow Amber's links, a tap on the floating toolbar, a tap in the bubble's own panel. With the app's ordinary screen
+  in front it looks exactly the same, because it is the same page in the same WebView, but it is now a window over
+  other apps. It stayed up, because the screen underneath never "comes back" to fold it (`onResume` does not run
+  again).
+- **That window covers the bubble.** The full-screen window and Phone Connect's bubble are both
+  `TYPE_APPLICATION_OVERLAY`, and Android puts the one added last on top.
+- A bubble hidden and shown again from the console lands on top again only because that adds its window last.
+
+What it does now:
+
+| | |
+| --- | --- |
+| The app's own screen in front | No verb raises the floating form (`OverlayRules.verb(now, verb, appInFront)`); the page the verb opens loads in the app. The bubble is above an ordinary screen by Android's own rule. `open` answers `where: app`, `how: console-app`. |
+| Over another app | The floating form goes up as before. Right after its window is added the app tells Phone Connect (`PhoneConnectRoad`: one `ContentResolver.call` on `content://ai.amberx.axf.phoneconnect.console`, method `front`, extra `expanded`), and Phone Connect adds its bubble and any approval card again, above it. |
+| The toolbar and the bubble | Phone Connect's answer says where the bubble is (`bubble`: `x,y,width,height`). Where the toolbar would sit on it, the toolbar stands aside: just below or above it while it floats, beside it while it is docked (`SafeArea.clear`). Asked again each time the form folds or expands and after a drag. |
+| Phone Connect missing or older | The call finds no provider and nothing else changes. A Phone Connect from this build with an older console app puts its bubble back on top itself after a page it handed over opened in the floating form. |
+
+Only this app's package may call Phone Connect's provider, and only Phone Connect's (and this app's) may call this
+one; Android vouches for the calling package on both. Not seen on a device: the rules are tested (`OverlayRulesTest`,
+`SafeAreaTest`, `PhoneConnectRulesTest`, which also checks Phone Connect's twin names and both manifests).
 
 ## What part 1 built and what part 2 adds
 

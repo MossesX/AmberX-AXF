@@ -1,0 +1,27 @@
+{
+ "$axf": "asset@1",
+ "type": "badge",
+ "id": "fix-merge-row-chip",
+ "name": "fix-merge-row: One chip: Fix merge failed with the failed checks and the revert",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "The row shows one danger chip: Fix merge failed · lander, console-health · reverted 3f9c2ab. Shortest row; the whole record (checks, merge, revert, the Fable fix build with its link) is on the card when the row is opened. The default.",
+ "tags": [
+  "ui-choice",
+  "choice-set:fix-merge-row",
+  "choice-option:chip"
+ ],
+ "data": {
+  "icon": "alert",
+  "label": "Fix merge failed",
+  "tone": "danger",
+  "shape": "pill",
+  "fixMerge": {
+   "layout": "chip",
+   "shows": "one danger chip: status, failed checks (or their count past two), revert sha",
+   "action": "build-orchestrator.fix-merge-layout:chip",
+   "status": "fix-merge-failed",
+   "record": "fixMergeFailure {at, mergeSha, revertSha, failed, fixBuild}"
+  }
+ }
+}

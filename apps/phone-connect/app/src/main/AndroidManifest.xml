@@ -83,6 +83,13 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps the owner's paired link to their own Dev Console open so approvals, notifications and pages they send arrive at once" />
         </service>
+        <!-- The AXF Console app says when its floating full screen goes up, so the bubble and the approval cards stay
+             on top of it (console-overlay@1, ConsoleOverlay.kt ConsoleRoad): exported for its call() only; the provider
+             checks the calling package and serves no data. -->
+        <provider
+            android:name=".watch.ConsoleRoad"
+            android:authorities="ai.amberx.axf.phoneconnect.console"
+            android:exported="true" />
         <!-- Audio output recorder (recorder@1): what the phone plays, in 30-minute parts to axHub. -->
         <!-- Also the overlay menu's background audio (bg-audio): with "Record my mic too" it adds the microphone track. -->
         <service

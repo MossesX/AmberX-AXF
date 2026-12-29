@@ -1,0 +1,1092 @@
+[
+ {
+  "id": "p-e85c5d05",
+  "title": "Move Phone Connect to the new console: move it whole, match the hashes, then patch it",
+  "slots": 6,
+  "old": {
+   "id": "p-e85c5d05",
+   "title": "Move Phone Connect to the new console: move it whole, match the hashes, then patch it",
+   "by": "rules+model",
+   "model": {
+    "asked": true,
+    "error": "",
+    "dropped": {},
+    "said": [],
+    "index": {
+     "shown": 1500,
+     "total": 4128
+    }
+   },
+   "rounds": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ],
+    [
+     4
+    ],
+    [
+     5,
+     10
+    ],
+    [
+     6
+    ],
+    [
+     7
+    ],
+    [
+     8
+    ],
+    [
+     9
+    ],
+    [
+     11
+    ]
+   ],
+   "steps": [
+    {
+     "n": 1,
+     "id": "s-2758aa5a",
+     "title": "Move the code whole and match the hashes",
+     "round": 1,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/reference/MANIFEST.sha256",
+      "apps/devconsole/plugins/phone-connect/reference/README.md",
+      "apps/devconsole/plugins/phone-connect/reference/verify.mjs",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/README.md.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/card/home.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/container/overlay-menu-cards.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/container/overlay-menu-remote.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/container/overlay-menu-rows.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/overlay-menu.choices.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/settings/default-phone-connect.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/settings/phone-connect-settings-s-mwl9dru5-split.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/settings/phone-connect-settings-s-mwl9dru5-stacked.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/settings/phone-connect-settings-s-mwl9dru5-tabs.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/toolbar/phone-connect-overlay-menu.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/help.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/hooks.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/install.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/notify.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/overlay-menu.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/overlay-menu.test.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/overlay-settings.ui.test.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/phone-connect.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/plugin.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/__init__.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/approvals.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/axhub_auth.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/call_recorder_helper.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/engine.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/overlay_menu.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/popups.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/recorders.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/service.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/store.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/test_overlay_menu.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/voice.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/shots.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/test.mts.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/test.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/test_overlay_menu.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/test_recorders.py.ref"
+     ],
+     "from": "model",
+     "after": [],
+     "wait": "",
+     "why": "Copies the old plugin and the outside files it needs, unchanged and switched off, to reference/<repo path>.ref with a SHA-256 manifest and a verify script; needs nothing.",
+     "scope": [
+      "apps/devconsole/",
+      "deploy/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "A mechanical copy and hash compare, with no design work."
+    },
+    {
+     "n": 2,
+     "id": "s-ed61b6d7",
+     "title": "Move the data whole and match the hashes",
+     "round": 1,
+     "files": [
+      "deploy/phone-connect-copy.mjs",
+      "deploy/phone-connect-copy.test.mjs",
+      "apps/devconsole/plugins/phone-connect/holding.sql"
+     ],
+     "from": "model",
+     "after": [],
+     "wait": "",
+     "why": "Adds a re-runnable copy of the old console's Phone Connect records into a Postgres holding section, with row counts and content hashes per kind; needs nothing.",
+     "scope": [
+      "apps/devconsole/",
+      "deploy/"
+     ],
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Schema and migration design: a holding section, a copy that can run again without doubling, and hash proof."
+    },
+    {
+     "n": 3,
+     "id": "s-cb39c468",
+     "title": "Patch: the door, so the new console takes the phone's calls",
+     "round": 2,
+     "files": [
+      "apps/devconsole/server/main.ts",
+      "apps/devconsole/server/plugins.ts",
+      "apps/devconsole/server/phone-door.test.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts",
+      "apps/devconsole/plugins/phone-connect/plugin.json",
+      "apps/devconsole/plugins/phone-connect/device.ts",
+      "apps/devconsole/plugins/phone-connect/device.test.ts",
+      "apps/devconsole/plugins/phone-connect/store.ts"
+     ],
+     "from": "model",
+     "after": [
+      1,
+      2
+     ],
+     "wait": "Waits for step 2: it needs that step's work",
+     "why": "Adds the device link (hello, next, ack, answer, rotate) and the token-only pass through the sign-in wall; builds on the s1 copy and the s2 device records.",
+     "scope": [
+      "apps/devconsole/",
+      "framework/",
+      "deploy/"
+     ],
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Host internals and a cross-port contract: plugins get addresses for the first time and the sign-in wall changes."
+    },
+    {
+     "n": 4,
+     "id": "s-585be9b1",
+     "title": "Patch: pairing on the new console",
+     "round": 3,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/pairing.ts",
+      "apps/devconsole/plugins/phone-connect/pairing.test.ts",
+      "apps/devconsole/plugins/phone-connect/screen.ts",
+      "apps/devconsole/plugins/phone-connect/shared.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts",
+      "apps/devconsole/plugins/phone-connect/store.ts",
+      "apps/devconsole/plugins/phone-connect/plugin.json",
+      "apps/devconsole/plugins/phone-connect/phone-connect.test.ts"
+     ],
+     "from": "model",
+     "after": [
+      3
+     ],
+     "wait": "Waits for step 3: both change apps/devconsole/plugins/phone-connect/index.ts and 2 more",
+     "why": "Adds pair, revoke, forget, the phone list and the pairing page, each as a command; uses the device link and token store from s3.",
+     "scope": [
+      "apps/devconsole/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI, commands and tests on top of the existing door."
+    },
+    {
+     "n": 5,
+     "id": "s-a4d8c1d5",
+     "title": "Patch: commands to the phone",
+     "round": 4,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/commands.ts",
+      "apps/devconsole/plugins/phone-connect/commands.test.ts",
+      "apps/devconsole/plugins/phone-connect/device.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts",
+      "apps/devconsole/plugins/phone-connect/store.ts",
+      "apps/devconsole/plugins/phone-connect/shared.ts",
+      "apps/devconsole/plugins/phone-connect/plugin.json"
+     ],
+     "from": "model",
+     "after": [
+      3,
+      4
+     ],
+     "wait": "Waits for step 4: both change apps/devconsole/plugins/phone-connect/index.ts and 3 more",
+     "why": "Adds the command queue (phone-command@1, phone-result@1) with url policy and expiry; uses the s3 device link, and follows s4 because both change index.ts, store.ts, shared.ts and plugin.json.",
+     "scope": [
+      "apps/devconsole/",
+      "framework/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Server logic and fixture tests against a contract that stays as it is."
+    },
+    {
+     "n": 6,
+     "id": "s-d06e7538",
+     "title": "Patch: the overlay's list, with a Clear all that works",
+     "round": 5,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/overlay.ts",
+      "apps/devconsole/plugins/phone-connect/overlay-page.ts",
+      "apps/devconsole/plugins/phone-connect/overlay.test.ts",
+      "apps/devconsole/plugins/phone-connect/device.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts",
+      "apps/devconsole/plugins/phone-connect/store.ts",
+      "apps/devconsole/server/main.ts",
+      "apps/devconsole/server/phone-door.test.ts"
+     ],
+     "from": "model",
+     "after": [
+      3,
+      5
+     ],
+     "wait": "Waits for step 5: both change apps/devconsole/plugins/phone-connect/device.ts and 2 more",
+     "why": "Adds the overlay panel page and its addresses (list, seen, clear, dismiss, act) with no browser confirm; uses the s3 door, and follows s5 because both change device.ts, index.ts and store.ts.",
+     "scope": [
+      "apps/devconsole/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "A plugin page, routes and tests."
+    },
+    {
+     "n": 7,
+     "id": "s-2e641e30",
+     "title": "Patch: approvals and vetoes with no console page open",
+     "round": 6,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/approvals.ts",
+      "apps/devconsole/plugins/phone-connect/approvals.test.ts",
+      "apps/devconsole/plugins/phone-connect/popups.ts",
+      "apps/devconsole/plugins/phone-connect/overlay.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts",
+      "apps/devconsole/plugins/phone-connect/store.ts",
+      "apps/devconsole/server/hub-service.ts",
+      "apps/devconsole/server/hub-service.test.ts"
+     ],
+     "from": "model",
+     "after": [
+      6
+     ],
+     "wait": "Waits for step 6: both change apps/devconsole/plugins/phone-connect/index.ts and 2 more",
+     "why": "Brings axHub approvals and vetoes to the overlay list and the pop-up card with no console page open, deciding only by a person's tap; adds to the s6 overlay list.",
+     "scope": [
+      "apps/devconsole/",
+      "framework/",
+      "deploy/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Server wiring to the hub, security checks and tests."
+    },
+    {
+     "n": 8,
+     "id": "s-052e5933",
+     "title": "Patch: overlay settings and the recorders' state",
+     "round": 7,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/settings.ts",
+      "apps/devconsole/plugins/phone-connect/settings-screen.ts",
+      "apps/devconsole/plugins/phone-connect/settings.test.ts",
+      "apps/devconsole/plugins/phone-connect/recorders.ts",
+      "apps/devconsole/plugins/phone-connect/screen.ts",
+      "apps/devconsole/plugins/phone-connect/shared.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts",
+      "apps/devconsole/plugins/phone-connect/store.ts",
+      "apps/devconsole/plugins/phone-connect/plugin.json"
+     ],
+     "from": "model",
+     "after": [
+      2,
+      5,
+      7
+     ],
+     "wait": "Waits for step 7: both change apps/devconsole/plugins/phone-connect/index.ts and 1 more",
+     "why": "Adds overlay settings, presets, row order, feature switches and recorder state, each setting a command; uses the s5 command queue and Brett's settings from s2, and follows s7 because both change index.ts and store.ts.",
+     "scope": [
+      "apps/devconsole/",
+      "framework/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "A plugin settings dialog, commands and tests."
+    },
+    {
+     "n": 9,
+     "id": "s-5dabacfd",
+     "title": "Wiring: everything that reaches the phone goes through the new console",
+     "round": 8,
+     "files": [
+      "deploy/devconsole-phone.mjs",
+      "deploy/devconsole-phone.test.mjs",
+      "apps/devconsole/plugins/phone-connect/notices.ts",
+      "apps/devconsole/plugins/phone-connect/notices.test.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts",
+      "apps/devconsole/plugins/phone-connect/shared.ts",
+      "apps/devconsole/plugins/phone-connect/phone-connect.test.ts",
+      "apps/devconsole/plugins/phone-connect/README.md"
+     ],
+     "from": "text+model",
+     "after": [
+      5,
+      8
+     ],
+     "wait": "Waits for step 8: both change apps/devconsole/plugins/phone-connect/index.ts and 1 more",
+     "why": "Sends the new console's notices straight to the phone through the s5 command queue, retires the devconsole-phone carrier and adds the relay setting; follows s8 because both change index.ts and shared.ts.",
+     "scope": [
+      "apps/devconsole/",
+      "deploy/",
+      "framework/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Wiring, a deploy script and tests."
+    },
+    {
+     "n": 10,
+     "id": "s-6be62a33",
+     "title": "The Phone Connect app moves to the new address and can go back",
+     "round": 4,
+     "files": [
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/PhoneStore.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/PhoneLink.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/LinkRules.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/LinkState.kt",
+      "apps/phone-connect/app/src/test/kotlin/ai/amberx/axf/phoneconnect/link/LinkRulesTest.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/views/PairView.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayWebPanel.kt",
+      "apps/phone-connect/app/src/main/res/values/strings.xml",
+      "apps/phone-connect/app/build.gradle.kts",
+      "apps/phone-connect/README.md"
+     ],
+     "from": "model",
+     "after": [
+      4
+     ],
+     "wait": "Waits for step 4: it needs that step's work",
+     "why": "The app pairs with the new console beside the old link, switches after the first hello and overlay page work, falls back by itself, and shows version and build number; uses the s4 pairing.",
+     "scope": [
+      "apps/phone-connect/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "App wiring and tests; the phone's contract does not change."
+    },
+    {
+     "n": 11,
+     "id": "s-da489a88",
+     "title": "Prove it: the phone works with the old console out of the way",
+     "round": 9,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/prove.test.ts",
+      "apps/devconsole/plugins/phone-connect/PATCHED.md",
+      "apps/devconsole/plugins/phone-connect/README.md"
+     ],
+     "from": "model",
+     "after": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+     ],
+     "wait": "Waits for step 9: both change apps/devconsole/plugins/phone-connect/README.md",
+     "why": "Proves the whole flow with the old console's address refused and lists what was patched or taken out against the s1 copy; uses what every earlier step built.",
+     "scope": [
+      "apps/devconsole/",
+      "apps/phone-connect/",
+      "deploy/"
+     ],
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Tests and a plain-words report."
+    }
+   ],
+   "log": [
+    "model pass: named files and dependencies",
+    "model pass: the file list was cut to 1500 of 4128 files in the places it looks (small places whole, then the likeliest by the steps' words)",
+    "round 1: step 1, 2 side by side",
+    "round 2: step 3",
+    "round 3: step 4",
+    "round 4: step 5, 10 side by side",
+    "round 5: step 6",
+    "round 6: step 7",
+    "round 7: step 8",
+    "round 8: step 9",
+    "round 9: step 11",
+    "step 1 (round 1): phone-connect/reference/MANIFEST.sha256, phone-connect/reference/README.md, phone-connect/reference/verify.mjs, phone-connect/reference/apps/console-web/plugins/phone-connect/README.md.ref +36 [the model pass]; starts at once",
+    "step 1: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, deploy/",
+    "step 2 (round 1): deploy/phone-connect-copy.mjs, deploy/phone-connect-copy.test.mjs, phone-connect/holding.sql [the model pass]; starts at once",
+    "step 2: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, deploy/",
+    "step 3 (round 2): apps/devconsole/server/main.ts, apps/devconsole/server/plugins.ts, apps/devconsole/server/phone-door.test.ts, phone-connect/index.ts +4 [the model pass]; waits for step 1, 2's work (Adds the device link (hello, next, ack, answer, rotate) and the token-only pass through the sign-in wall; builds on the s1 copy and the s2 device records.)",
+    "step 3: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, deploy/",
+    "step 4 (round 3): phone-connect/pairing.ts, phone-connect/pairing.test.ts, phone-connect/screen.ts, phone-connect/shared.ts +4 [the model pass]; waits for step 3's work (Adds pair, revoke, forget, the phone list and the pairing page, each as a command; uses the device link and token store from s3.); after step 3: both change apps/devconsole/plugins/phone-connect/index.ts, apps/devconsole/plugins/phone-connect/plugin.json \u2026",
+    "step 4: the plan's folders are where it looks and works, not files it shares: apps/devconsole/",
+    "step 5 (round 4): phone-connect/commands.ts, phone-connect/commands.test.ts, phone-connect/device.ts, phone-connect/index.ts +3 [the model pass]; waits for step 3, 4's work (Adds the command queue (phone-command@1, phone-result@1) with url policy and expiry; uses the s3 device link, and follows s4 because both change index.ts, store.ts, shared.ts and plugin.json.); after step 4: both change apps/devconsole/plugins/phone-connect/index.ts, apps/devconsole/plugins/phone-connect/plugin.json \u2026",
+    "step 5: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/",
+    "step 6 (round 5): phone-connect/overlay.ts, phone-connect/overlay-page.ts, phone-connect/overlay.test.ts, phone-connect/device.ts +4 [the model pass]; waits for step 3, 5's work (Adds the overlay panel page and its addresses (list, seen, clear, dismiss, act) with no browser confirm; uses the s3 door, and follows s5 because both change device.ts, index.ts and store.ts.); after step 5: both change apps/devconsole/plugins/phone-connect/device.ts, apps/devconsole/plugins/phone-connect/index.ts \u2026",
+    "step 6: the plan's folders are where it looks and works, not files it shares: apps/devconsole/",
+    "step 7 (round 6): phone-connect/approvals.ts, phone-connect/approvals.test.ts, phone-connect/popups.ts, phone-connect/overlay.ts +4 [the model pass]; waits for step 6's work (Brings axHub approvals and vetoes to the overlay list and the pop-up card with no console page open, deciding only by a person's tap; adds to the s6 overlay list.); after step 6: both change apps/devconsole/plugins/phone-connect/index.ts, apps/devconsole/plugins/phone-connect/overlay.ts \u2026",
+    "step 7: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/, deploy/",
+    "step 8 (round 7): phone-connect/settings.ts, phone-connect/settings-screen.ts, phone-connect/settings.test.ts, phone-connect/recorders.ts +5 [the model pass]; waits for step 2, 5, 7's work (Adds overlay settings, presets, row order, feature switches and recorder state, each setting a command; uses the s5 command queue and Brett's settings from s2, and follows s7 because both change index.ts and store.ts.); after step 7: both change apps/devconsole/plugins/phone-connect/index.ts, apps/devconsole/plugins/phone-connect/store.ts",
+    "step 8: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, framework/",
+    "step 9 (round 8): deploy/devconsole-phone.mjs, deploy/devconsole-phone.test.mjs, phone-connect/notices.ts, phone-connect/notices.test.ts +4 [its text and the model pass]; waits for step 5, 8's work (Sends the new console's notices straight to the phone through the s5 command queue, retires the devconsole-phone carrier and adds the relay setting; follows s8 because both change index.ts and shared.ts.); after step 8: both change apps/devconsole/plugins/phone-connect/index.ts, apps/devconsole/plugins/phone-connect/shared.ts",
+    "step 9: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, deploy/, framework/",
+    "step 10 (round 4): apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/PhoneStore.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/PhoneLink.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/LinkRules.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/LinkState.kt +6 [the model pass]; waits for step 4's work (The app pairs with the new console beside the old link, switches after the first hello and overlay page work, falls back by itself, and shows version and build number; uses the s4 pairing.)",
+    "step 10: the plan's folders are where it looks and works, not files it shares: apps/phone-connect/",
+    "step 11 (round 9): phone-connect/prove.test.ts, phone-connect/PATCHED.md, phone-connect/README.md [the model pass]; waits for step 1, 2, 3, 4, 5, 6, 7, 8, 9, 10's work (Proves the whole flow with the old console's address refused and lists what was patched or taken out against the s1 copy; uses what every earlier step built.); after step 9: both change apps/devconsole/plugins/phone-connect/README.md",
+    "step 11: the plan's folders are where it looks and works, not files it shares: apps/devconsole/, apps/phone-connect/, deploy/"
+   ]
+  },
+  "new": {
+   "id": "p-e85c5d05",
+   "title": "Move Phone Connect to the new console: move it whole, match the hashes, then patch it",
+   "by": "fable",
+   "slots": 6,
+   "asks": 1,
+   "refused": [],
+   "planning": [
+    {
+     "n": 1,
+     "id": "s-2758aa5a",
+     "title": "Move the code whole and match the hashes"
+    },
+    {
+     "n": 2,
+     "id": "s-ed61b6d7",
+     "title": "Move the data whole and match the hashes"
+    },
+    {
+     "n": 3,
+     "id": "s-cb39c468",
+     "title": "Patch: the door, so the new console takes the phone's calls"
+    },
+    {
+     "n": 4,
+     "id": "s-585be9b1",
+     "title": "Patch: pairing on the new console"
+    },
+    {
+     "n": 5,
+     "id": "s-a4d8c1d5",
+     "title": "Patch: commands to the phone"
+    },
+    {
+     "n": 6,
+     "id": "s-d06e7538",
+     "title": "Patch: the overlay's list, with a Clear all that works"
+    },
+    {
+     "n": 7,
+     "id": "s-2e641e30",
+     "title": "Patch: approvals and vetoes with no console page open"
+    },
+    {
+     "n": 8,
+     "id": "s-052e5933",
+     "title": "Patch: overlay settings and the recorders' state"
+    },
+    {
+     "n": 9,
+     "id": "s-5dabacfd",
+     "title": "Wiring: everything that reaches the phone goes through the new console"
+    },
+    {
+     "n": 10,
+     "id": "s-6be62a33",
+     "title": "The Phone Connect app moves to the new address and can go back"
+    },
+    {
+     "n": 11,
+     "id": "s-da489a88",
+     "title": "Prove it: the phone works with the old console out of the way"
+    }
+   ],
+   "model": {
+    "asked": true,
+    "error": "",
+    "dropped": {},
+    "index": {
+     "shown": 1500,
+     "total": 4128
+    }
+   },
+   "rounds": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     4
+    ],
+    [
+     5
+    ],
+    [
+     6,
+     7,
+     8
+    ],
+    [
+     9,
+     10,
+     11,
+     12
+    ],
+    [
+     13
+    ]
+   ],
+   "steps": [
+    {
+     "n": 1,
+     "id": "s1",
+     "title": "Move the Phone Connect code whole and match the hashes",
+     "round": 1,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/reference/MANIFEST.sha256",
+      "apps/devconsole/plugins/phone-connect/reference/README.md",
+      "apps/devconsole/plugins/phone-connect/reference/verify.mjs",
+      "apps/devconsole/plugins/phone-connect/reference/reference.test.mjs",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/README.md.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/card/home.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/container/overlay-menu-cards.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/container/overlay-menu-remote.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/container/overlay-menu-rows.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/overlay-menu.choices.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/settings/default-phone-connect.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/settings/phone-connect-settings-s-mwl9dru5-split.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/settings/phone-connect-settings-s-mwl9dru5-stacked.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/settings/phone-connect-settings-s-mwl9dru5-tabs.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/assets/toolbar/phone-connect-overlay-menu.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/help.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/hooks.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/install.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/notify.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/overlay-menu.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/overlay-menu.test.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/overlay-settings.ui.test.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/phone-connect.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/plugin.json.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/__init__.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/approvals.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/axhub_auth.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/call_recorder_helper.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/engine.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/overlay_menu.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/popups.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/recorders.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/service.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/store.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/test_overlay_menu.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/server/voice.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/shots.mjs.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/test.mts.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/test.py.ref",
+      "apps/devconsole/plugins/phone-connect/reference/apps/console-web/plugins/phone-connect/test_overlay_menu.py.ref"
+     ],
+     "after": [],
+     "why": "Creates the whole, hashed, switched-off copy of the old Phone Connect plugin and the files it needs inside the new console. Needs no other step.",
+     "wait": "",
+     "minutes": 25,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Copying files, a manifest and a hash check script: plain wiring and tests.",
+     "covers": [
+      1
+     ],
+     "carried": 0,
+     "chars": 3218
+    },
+    {
+     "n": 2,
+     "id": "s2",
+     "title": "Move the Phone Connect data whole into a holding section and match the hashes",
+     "round": 1,
+     "files": [
+      "deploy/phone-connect-data-move.mjs",
+      "deploy/phone-connect-data-move.test.mjs",
+      "apps/devconsole/plugins/phone-connect/data/holding.sql",
+      "apps/devconsole/plugins/phone-connect/data/README.md"
+     ],
+     "after": [],
+     "why": "Creates the holding section in the new console's Postgres and the repeatable, hash-checked copy of every Phone Connect record. Needs no other step.",
+     "wait": "",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Schema and migration design: a holding section and a repeatable, hash-checked data move.",
+     "covers": [
+      2
+     ],
+     "carried": 0,
+     "chars": 3658
+    },
+    {
+     "n": 3,
+     "id": "s3",
+     "title": "Phone Connect app: raise the version and show version and build number",
+     "round": 1,
+     "files": [
+      "apps/phone-connect/app/build.gradle.kts",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/views/PairView.kt",
+      "apps/phone-connect/app/src/main/res/values/strings.xml"
+     ],
+     "after": [],
+     "why": "Raises the app's version and shows version and build number in the app. Needs no other step.",
+     "wait": "",
+     "minutes": 15,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Small app UI and build file change.",
+     "covers": [
+      10
+     ],
+     "carried": 1,
+     "chars": 1662
+    },
+    {
+     "n": 4,
+     "id": "s4",
+     "title": "Patch: the door, so the new console takes the phone's calls",
+     "round": 2,
+     "files": [
+      "framework/core/amberx-plugin-contract.ts",
+      "framework/core/amberx-plugin-contract.test.ts",
+      "framework/core/AMBERX-PLUGIN-CONTRACT.md",
+      "apps/devconsole/server/device-door.ts",
+      "apps/devconsole/server/device-door.test.ts",
+      "apps/devconsole/server/main.ts",
+      "apps/devconsole/server/plugins.ts",
+      "apps/devconsole/plugins/phone-connect/device-store.ts",
+      "apps/devconsole/plugins/phone-connect/device-link.ts",
+      "apps/devconsole/plugins/phone-connect/device-link.test.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts",
+      "apps/devconsole/plugins/phone-connect/plugin.json",
+      "deploy/devconsole-walls.drill.ts"
+     ],
+     "after": [
+      1,
+      2
+     ],
+     "why": "Adds the token-guarded device addresses to the plugin contract, the server wall and the plugin (hello, next, ack, answer, rotate). Needs s1's hashed copy of the old device link to port from, and s2's holding section for the devices and their hashed tokens; starts only when both hashes match.",
+     "wait": "Waits for step 2: it needs that step's work",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Changes the plugin contract and the sign-in wall: cross-port contract and engine internals.",
+     "covers": [
+      3
+     ],
+     "carried": 0,
+     "chars": 4492
+    },
+    {
+     "n": 5,
+     "id": "s5",
+     "title": "Patch: one place per part, so the later patches each own their files",
+     "round": 3,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/parts/part.ts",
+      "apps/devconsole/plugins/phone-connect/parts/part.test.ts",
+      "apps/devconsole/plugins/phone-connect/parts/pairing.ts",
+      "apps/devconsole/plugins/phone-connect/parts/commands.ts",
+      "apps/devconsole/plugins/phone-connect/parts/overlay-list.ts",
+      "apps/devconsole/plugins/phone-connect/parts/approvals.ts",
+      "apps/devconsole/plugins/phone-connect/parts/overlay-settings.ts",
+      "apps/devconsole/plugins/phone-connect/parts/notices.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts",
+      "apps/devconsole/plugins/phone-connect/plugin.json",
+      "apps/devconsole/plugins/phone-connect/screen.ts",
+      "apps/devconsole/plugins/phone-connect/shared.ts",
+      "apps/devconsole/plugins/phone-connect/phone-connect.test.ts",
+      "apps/devconsole/plugins/phone-connect/device-link.ts",
+      "apps/devconsole/plugins/phone-connect/README.md",
+      "apps/devconsole/desk/app-settings.mjs"
+     ],
+     "after": [
+      1,
+      4
+     ],
+     "why": "Breaks the plugin into parts with one file each and wires them once into commands, the door, the page and the desktop. Needs s4's door, device-link.ts and device-store.ts to hang the parts' device addresses and queue on, and s1's copy for the old plugin's full list of commands.",
+     "wait": "Waits for step 4: both change apps/devconsole/plugins/phone-connect/device-link.ts and 2 more",
+     "minutes": 30,
+     "model": "fable",
+     "modelBy": "splitter",
+     "modelWhy": "Heavy refactor of how the plugin is put together, on top of the new device-address contract.",
+     "covers": [
+      3
+     ],
+     "carried": 0,
+     "chars": 3600
+    },
+    {
+     "n": 6,
+     "id": "s6",
+     "title": "Patch: pairing on the new console",
+     "round": 4,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/parts/pairing.ts",
+      "apps/devconsole/plugins/phone-connect/parts/pairing.test.ts",
+      "apps/devconsole/plugins/phone-connect/parts/pairing-page.ts"
+     ],
+     "after": [
+      1,
+      4,
+      5
+     ],
+     "why": "Builds pair, revoke, forget, the list of phones and the pairing page. Needs s5's part file and seam to hang commands, addresses and the page section on, s4's door and device store for tokens, and s1's copy of the old pairing to port from.",
+     "wait": "Waits for step 5: both change apps/devconsole/plugins/phone-connect/parts/pairing.ts",
+     "minutes": 25,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin routes, page and tests on the framework; security-minded but ordinary work.",
+     "covers": [
+      4
+     ],
+     "carried": 1,
+     "chars": 3540
+    },
+    {
+     "n": 7,
+     "id": "s7",
+     "title": "Patch: commands to the phone",
+     "round": 4,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/parts/commands.ts",
+      "apps/devconsole/plugins/phone-connect/parts/commands.test.ts",
+      "framework/spec/check-phone-connect.mjs"
+     ],
+     "after": [
+      1,
+      2,
+      4,
+      5
+     ],
+     "why": "Builds the command queue's kinds, url policy and expiry. Needs s4's device link and queue (next, ack, answer), s5's part file and seam, s1's copy of the old engine to port from, and s2's holding section for the commands still waiting.",
+     "wait": "Waits for step 5: both change apps/devconsole/plugins/phone-connect/parts/commands.ts",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Implements an existing contract against its fixtures: server work and tests.",
+     "covers": [
+      5
+     ],
+     "carried": 1,
+     "chars": 3546
+    },
+    {
+     "n": 8,
+     "id": "s8",
+     "title": "Patch: the overlay's list, with a Clear all that works",
+     "round": 4,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/parts/overlay-list.ts",
+      "apps/devconsole/plugins/phone-connect/parts/overlay-list.test.ts",
+      "apps/devconsole/plugins/phone-connect/parts/overlay-panel.ts"
+     ],
+     "after": [
+      1,
+      2,
+      4,
+      5
+     ],
+     "why": "Builds the overlay panel page and its addresses (list, seen, clear, dismiss, act). Needs s4's door for the token-guarded addresses, s5's part file and seam, s1's copy of the old overlay menu to port from, and s2's holding section for the notifications.",
+     "wait": "Waits for step 5: both change apps/devconsole/plugins/phone-connect/parts/overlay-list.ts",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin page, routes and tests on the framework.",
+     "covers": [
+      6
+     ],
+     "carried": 1,
+     "chars": 3746
+    },
+    {
+     "n": 9,
+     "id": "s9",
+     "title": "Patch: approvals and vetoes with no console page open",
+     "round": 5,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/parts/approvals.ts",
+      "apps/devconsole/plugins/phone-connect/parts/approvals.test.ts",
+      "apps/devconsole/server/hub-service.ts",
+      "apps/devconsole/server/hub-service.test.ts",
+      "deploy/axhub/devconsole.downstream.json",
+      "framework/spec/check-approvals-menu.mts"
+     ],
+     "after": [
+      1,
+      2,
+      5,
+      7,
+      8
+     ],
+     "why": "Makes axHub's waiting approvals reach the phone with no console page open and passes Brett's tap to the hub. Needs s8's overlay list for rows that wait for an answer and act, s7's command queue to show the pop-up card, s5's part file, s1's copy of the old approvals and popups code, and s2's holding ",
+     "wait": "Waits for step 8: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Server relay, security checks and tests against an existing contract.",
+     "covers": [
+      7
+     ],
+     "carried": 1,
+     "chars": 4054
+    },
+    {
+     "n": 10,
+     "id": "s10",
+     "title": "Patch: overlay settings and the recorders' state",
+     "round": 5,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/parts/overlay-settings.ts",
+      "apps/devconsole/plugins/phone-connect/parts/overlay-settings.test.ts",
+      "apps/devconsole/plugins/phone-connect/parts/overlay-settings-dialog.ts",
+      "framework/spec/check-overlay-menu.mjs"
+     ],
+     "after": [
+      1,
+      2,
+      5,
+      7
+     ],
+     "why": "Builds the overlay's settings, the dialog on the new desktop and the recorders' state. Needs s7's command queue for the overlay commands and recorder status, s5's part file and dialog seam, s1's copy of the old settings code and assets, and s2's holding section for Brett's settings.",
+     "wait": "Waits for step 7: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Plugin UI on the framework, settings commands and tests.",
+     "covers": [
+      8
+     ],
+     "carried": 1,
+     "chars": 4130
+    },
+    {
+     "n": 11,
+     "id": "s11",
+     "title": "Wiring: everything that reaches the phone goes through the new console",
+     "round": 5,
+     "files": [
+      "apps/devconsole/plugins/phone-connect/parts/notices.ts",
+      "apps/devconsole/plugins/phone-connect/parts/notices.test.ts",
+      "apps/devconsole/plugins/phone-connect/index.ts",
+      "apps/devconsole/plugins/phone-connect/shared.ts",
+      "apps/devconsole/plugins/phone-connect/phone-connect.test.ts",
+      "apps/devconsole/plugins/phone-connect/AXHUB-CHANGE.md",
+      "deploy/devconsole-phone.mjs",
+      "deploy/devconsole-phone.test.mjs",
+      "deploy/install-devconsole.sh",
+      "deploy/README.md"
+     ],
+     "after": [
+      1,
+      5,
+      7
+     ],
+     "why": "Sends the new console's notices straight to the phone, retires the old carrier behind a setting, and writes what must change in axHub. Needs s7's command queue (notify, url policy, expiry) to send through, s5's part file and the index.ts and shared.ts it left, and s1's copy for the old console's ale",
+     "wait": "Waits for step 7: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "Wiring, deploy scripts and tests.",
+     "covers": [
+      9
+     ],
+     "carried": 2,
+     "chars": 4984
+    },
+    {
+     "n": 12,
+     "id": "s12",
+     "title": "Phone Connect app: move to the new console's address and go back if it fails",
+     "round": 5,
+     "files": [
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/PhoneStore.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/LinkRules.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/LinkState.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/PhoneLink.kt",
+      "apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/views/PairView.kt",
+      "apps/phone-connect/app/src/main/java/ai/amberx/phoneconnect/overlaymenu/OverlayWebPanel.kt",
+      "apps/phone-connect/app/src/test/kotlin/ai/amberx/axf/phoneconnect/link/LinkRulesTest.kt",
+      "apps/phone-connect/app/src/main/res/values/strings.xml",
+      "apps/phone-connect/app/build.gradle.kts",
+      "apps/phone-connect/README.md"
+     ],
+     "after": [
+      3,
+      6
+     ],
+     "why": "Lets the app pair with the new console, switch after hello and the overlay page work, and go back by itself. Needs s6's pairing on the new console (its address, code rules and answers) to pair against, and s3's version line in PairView.kt, strings.xml and build.gradle.kts, which it builds on in the ",
+     "wait": "Waits for step 6: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "App link logic, screen and unit tests; the contract itself is kept.",
+     "covers": [
+      10
+     ],
+     "carried": 1,
+     "chars": 3877
+    },
+    {
+     "n": 13,
+     "id": "s13",
+     "title": "Prove it: the phone works with the old console out of the way",
+     "round": 6,
+     "files": [
+      "deploy/devconsole-phone-prove.drill.mjs",
+      "deploy/devconsole-phone-prove.test.mjs",
+      "apps/devconsole/plugins/phone-connect/PATCHED.md",
+      "apps/devconsole/plugins/phone-connect/TRY-ON-PHONE.md",
+      "apps/devconsole/plugins/phone-connect/README.md"
+     ],
+     "after": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+     ],
+     "why": "Proves the whole move end to end with the old console's address refused and lists what was patched and taken out. Needs every step it proves: s1's copy to compare against, s2's data, s4 and s5's door and parts, s6 pairing, s7 commands, s8 the overlay's list, s9 approvals, s10 settings and recorder s",
+     "wait": "Waits for step 12: it needs that step's work",
+     "minutes": 30,
+     "model": "opus",
+     "modelBy": "splitter",
+     "modelWhy": "A drill, tests and plain-word reports.",
+     "covers": [
+      11
+     ],
+     "carried": 0,
+     "chars": 4646
+    }
+   ],
+   "covers": {
+    "1": [
+     1
+    ],
+    "2": [
+     2
+    ],
+    "3": [
+     4,
+     5
+    ],
+    "4": [
+     6
+    ],
+    "5": [
+     7
+    ],
+    "6": [
+     8
+    ],
+    "7": [
+     9
+    ],
+    "8": [
+     10
+    ],
+    "9": [
+     11
+    ],
+    "10": [
+     3,
+     12
+    ],
+    "11": [
+     13
+    ]
+   },
+   "uncovered": [],
+   "log": [
+    "design: Fable made 13 build steps from the plan's 11 planning steps for 6 slots; 3 can start at once",
+    "design: the file list was cut to 1500 of 4128 files in the places it looks (small places whole, then the likeliest by the plan's words)",
+    "plan step 1 (Move the code whole and match the hashes) \u2192 build step 1",
+    "plan step 2 (Move the data whole and match the hashes) \u2192 build step 2",
+    "plan step 3 (Patch: the door, so the new console takes the phone's calls) \u2192 build step 4, 5",
+    "plan step 4 (Patch: pairing on the new console) \u2192 build step 6",
+    "plan step 5 (Patch: commands to the phone) \u2192 build step 7",
+    "plan step 6 (Patch: the overlay's list, with a Clear all that works) \u2192 build step 8",
+    "plan step 7 (Patch: approvals and vetoes with no console page open) \u2192 build step 9",
+    "plan step 8 (Patch: overlay settings and the recorders' state) \u2192 build step 10",
+    "plan step 9 (Wiring: everything that reaches the phone goes through the n) \u2192 build step 11",
+    "plan step 10 (The Phone Connect app moves to the new address and can go ba) \u2192 build step 3, 12",
+    "plan step 11 (Prove it: the phone works with the old console out of the wa) \u2192 build step 13",
+    "build step 1: Move the Phone Connect code whole and match the hashes [Opus (the splitter picked: Copying files, a manifest and a hash check script: plain wiring and tests.), 25 min]: phone-connect/reference/MANIFEST.sha256, phone-connect/reference/README.md, phone-connect/reference/verify.mjs, phone-connect/reference/reference.test.mjs +36; starts at once",
+    "build step 2: Move the Phone Connect data whole into a holding section and match the hashes [Fable (the splitter picked: Schema and migration design: a holding section and a repeatable, hash-checked data move.), 30 min]: deploy/phone-connect-data-move.mjs, deploy/phone-connect-data-move.test.mjs, phone-connect/data/holding.sql, phone-connect/data/README.md; starts at once",
+    "build step 3: Phone Connect app: raise the version and show version and build number [Opus (the splitter picked: Small app UI and build file change.), 15 min]: apps/phone-connect/app/build.gradle.kts, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/views/PairView.kt, apps/phone-connect/app/src/main/res/values/strings.xml; starts at once; 1 line of the plan carried in word for word",
+    "build step 4: Patch: the door, so the new console takes the phone's calls [Fable (the splitter picked: Changes the plugin contract and the sign-in wall: cross-port contract and engine internals.), 30 min]: framework/core/amberx-plugin-contract.ts, framework/core/amberx-plugin-contract.test.ts, framework/core/AMBERX-PLUGIN-CONTRACT.md, apps/devconsole/server/device-door.ts +9; waits for step 1, 2's work (Adds the token-guarded device addresses to the plugin contract, the server wall and the plugin (hello, next, ack, answer, rotate). Needs s1's hashed copy of the old device link to port from, and s2's holding section for the devices and their hashed tokens; starts only when both hashes match.)",
+    "build step 5: Patch: one place per part, so the later patches each own their files [Fable (the splitter picked: Heavy refactor of how the plugin is put together, on top of the new device-address contract.), 30 min]: phone-connect/parts/part.ts, phone-connect/parts/part.test.ts, phone-connect/parts/pairing.ts, phone-connect/parts/commands.ts +12; waits for step 1, 4's work (Breaks the plugin into parts with one file each and wires them once into commands, the door, the page and the desktop. Needs s4's door, device-link.ts and device-store.ts to hang the parts' device addresses and queue on, and s1's copy for the old plugin's full list of commands.)",
+    "build step 6: Patch: pairing on the new console [Opus (the splitter picked: Plugin routes, page and tests on the framework; security-minded but ordinary work.), 25 min]: phone-connect/parts/pairing.ts, phone-connect/parts/pairing.test.ts, phone-connect/parts/pairing-page.ts; waits for step 1, 4, 5's work (Builds pair, revoke, forget, the list of phones and the pairing page. Needs s5's part file and seam to hang commands, addresses and the page section on, s4's door and device store for tokens, and s1's copy of the old pairing to port from.); 1 line of the plan carried in word for word",
+    "build step 7: Patch: commands to the phone [Opus (the splitter picked: Implements an existing contract against its fixtures: server work and tests.), 30 min]: phone-connect/parts/commands.ts, phone-connect/parts/commands.test.ts, framework/spec/check-phone-connect.mjs; waits for step 1, 2, 4, 5's work (Builds the command queue's kinds, url policy and expiry. Needs s4's device link and queue (next, ack, answer), s5's part file and seam, s1's copy of the old engine to port from, and s2's holding section for the commands still waiting.); 1 line of the plan carried in word for word",
+    "build step 8: Patch: the overlay's list, with a Clear all that works [Opus (the splitter picked: Plugin page, routes and tests on the framework.), 30 min]: phone-connect/parts/overlay-list.ts, phone-connect/parts/overlay-list.test.ts, phone-connect/parts/overlay-panel.ts; waits for step 1, 2, 4, 5's work (Builds the overlay panel page and its addresses (list, seen, clear, dismiss, act). Needs s4's door for the token-guarded addresses, s5's part file and seam, s1's copy of the old overlay menu to port from, and s2's holding section for the notifications.); 1 line of the plan carried in word for word",
+    "build step 9: Patch: approvals and vetoes with no console page open [Opus (the splitter picked: Server relay, security checks and tests against an existing contract.), 30 min]: phone-connect/parts/approvals.ts, phone-connect/parts/approvals.test.ts, apps/devconsole/server/hub-service.ts, apps/devconsole/server/hub-service.test.ts +2; waits for step 1, 2, 5, 7, 8's work (Makes axHub's waiting approvals reach the phone with no console page open and passes Brett's tap to the hub. Needs s8's overlay list for rows that wait for an answer and act, s7's command queue to show the pop-up card, s5's part file, s1's copy of the old approvals and popups code, and s2's holding ); 1 line of the plan carried in word for word",
+    "build step 10: Patch: overlay settings and the recorders' state [Opus (the splitter picked: Plugin UI on the framework, settings commands and tests.), 30 min]: phone-connect/parts/overlay-settings.ts, phone-connect/parts/overlay-settings.test.ts, phone-connect/parts/overlay-settings-dialog.ts, framework/spec/check-overlay-menu.mjs; waits for step 1, 2, 5, 7's work (Builds the overlay's settings, the dialog on the new desktop and the recorders' state. Needs s7's command queue for the overlay commands and recorder status, s5's part file and dialog seam, s1's copy of the old settings code and assets, and s2's holding section for Brett's settings.); 1 line of the plan carried in word for word",
+    "build step 11: Wiring: everything that reaches the phone goes through the new console [Opus (the splitter picked: Wiring, deploy scripts and tests.), 30 min]: phone-connect/parts/notices.ts, phone-connect/parts/notices.test.ts, phone-connect/index.ts, phone-connect/shared.ts +6; waits for step 1, 5, 7's work (Sends the new console's notices straight to the phone, retires the old carrier behind a setting, and writes what must change in axHub. Needs s7's command queue (notify, url policy, expiry) to send through, s5's part file and the index.ts and shared.ts it left, and s1's copy for the old console's ale); 2 lines of the plan carried in word for word",
+    "build step 12: Phone Connect app: move to the new console's address and go back if it fails [Opus (the splitter picked: App link logic, screen and unit tests; the contract itself is kept.), 30 min]: apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/PhoneStore.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/LinkRules.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/LinkState.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/PhoneLink.kt +6; waits for step 3, 6's work (Lets the app pair with the new console, switch after hello and the overlay page work, and go back by itself. Needs s6's pairing on the new console (its address, code rules and answers) to pair against, and s3's version line in PairView.kt, strings.xml and build.gradle.kts, which it builds on in the ); 1 line of the plan carried in word for word",
+    "build step 13: Prove it: the phone works with the old console out of the way [Opus (the splitter picked: A drill, tests and plain-word reports.), 30 min]: deploy/devconsole-phone-prove.drill.mjs, deploy/devconsole-phone-prove.test.mjs, phone-connect/PATCHED.md, phone-connect/TRY-ON-PHONE.md +1; waits for step 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12's work (Proves the whole move end to end with the old console's address refused and lists what was patched and taken out. Needs every step it proves: s1's copy to compare against, s2's data, s4 and s5's door and parts, s6 pairing, s7 commands, s8 the overlay's list, s9 approvals, s10 settings and recorder s)",
+    "round 1: step 1, 2, 3 side by side",
+    "round 2: step 4",
+    "round 3: step 5",
+    "round 4: step 6, 7, 8 side by side",
+    "round 5: step 9, 10, 11, 12 side by side",
+    "round 6: step 13",
+    "step 1 (round 1): phone-connect/reference/MANIFEST.sha256, phone-connect/reference/README.md, phone-connect/reference/verify.mjs, phone-connect/reference/reference.test.mjs +36 [worked out before it was taken]; starts at once",
+    "step 2 (round 1): deploy/phone-connect-data-move.mjs, deploy/phone-connect-data-move.test.mjs, phone-connect/data/holding.sql, phone-connect/data/README.md [worked out before it was taken]; starts at once",
+    "step 3 (round 1): apps/phone-connect/app/build.gradle.kts, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/views/PairView.kt, apps/phone-connect/app/src/main/res/values/strings.xml [worked out before it was taken]; starts at once",
+    "step 4 (round 2): framework/core/amberx-plugin-contract.ts, framework/core/amberx-plugin-contract.test.ts, framework/core/AMBERX-PLUGIN-CONTRACT.md, apps/devconsole/server/device-door.ts +9 [worked out before it was taken]; waits for step 1, 2's work",
+    "step 5 (round 3): phone-connect/parts/part.ts, phone-connect/parts/part.test.ts, phone-connect/parts/pairing.ts, phone-connect/parts/commands.ts +12 [worked out before it was taken]; waits for step 1, 4's work; after step 4: both change apps/devconsole/plugins/phone-connect/device-link.ts, apps/devconsole/plugins/phone-connect/index.ts \u2026",
+    "step 6 (round 4): phone-connect/parts/pairing.ts, phone-connect/parts/pairing.test.ts, phone-connect/parts/pairing-page.ts [worked out before it was taken]; waits for step 1, 4, 5's work; after step 5: both change apps/devconsole/plugins/phone-connect/parts/pairing.ts",
+    "step 7 (round 4): phone-connect/parts/commands.ts, phone-connect/parts/commands.test.ts, framework/spec/check-phone-connect.mjs [worked out before it was taken]; waits for step 1, 2, 4, 5's work; after step 5: both change apps/devconsole/plugins/phone-connect/parts/commands.ts",
+    "step 8 (round 4): phone-connect/parts/overlay-list.ts, phone-connect/parts/overlay-list.test.ts, phone-connect/parts/overlay-panel.ts [worked out before it was taken]; waits for step 1, 2, 4, 5's work; after step 5: both change apps/devconsole/plugins/phone-connect/parts/overlay-list.ts",
+    "step 9 (round 5): phone-connect/parts/approvals.ts, phone-connect/parts/approvals.test.ts, apps/devconsole/server/hub-service.ts, apps/devconsole/server/hub-service.test.ts +2 [worked out before it was taken]; waits for step 1, 2, 5, 7, 8's work; after step 5: both change apps/devconsole/plugins/phone-connect/parts/approvals.ts",
+    "step 10 (round 5): phone-connect/parts/overlay-settings.ts, phone-connect/parts/overlay-settings.test.ts, phone-connect/parts/overlay-settings-dialog.ts, framework/spec/check-overlay-menu.mjs [worked out before it was taken]; waits for step 1, 2, 5, 7's work; after step 5: both change apps/devconsole/plugins/phone-connect/parts/overlay-settings.ts",
+    "step 11 (round 5): phone-connect/parts/notices.ts, phone-connect/parts/notices.test.ts, phone-connect/index.ts, phone-connect/shared.ts +6 [worked out before it was taken]; waits for step 1, 5, 7's work; after step 5: both change apps/devconsole/plugins/phone-connect/index.ts, apps/devconsole/plugins/phone-connect/parts/notices.ts \u2026",
+    "step 12 (round 5): apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/PhoneStore.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/LinkRules.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/LinkState.kt, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/link/PhoneLink.kt +6 [worked out before it was taken]; waits for step 3, 6's work; after step 3: both change apps/phone-connect/app/build.gradle.kts, apps/phone-connect/app/src/main/kotlin/ai/amberx/axf/phoneconnect/views/PairView.kt \u2026",
+    "step 13 (round 6): deploy/devconsole-phone-prove.drill.mjs, deploy/devconsole-phone-prove.test.mjs, phone-connect/PATCHED.md, phone-connect/TRY-ON-PHONE.md +1 [worked out before it was taken]; waits for step 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12's work; after step 5: both change apps/devconsole/plugins/phone-connect/README.md"
+   ]
+  },
+  "oldShape": {
+   "steps": 11,
+   "rounds": 9,
+   "atOnce": 2,
+   "peak": 2,
+   "models": {
+    "Opus": 9,
+    "Fable": 2
+   },
+   "minutes": {
+    "work": 0,
+    "wall": 0
+   }
+  },
+  "newShape": {
+   "steps": 13,
+   "rounds": 6,
+   "atOnce": 3,
+   "peak": 4,
+   "models": {
+    "Opus": 10,
+    "Fable": 3
+   },
+   "minutes": {
+    "work": 365,
+    "wall": 180
+   }
+  }
+ }
+]

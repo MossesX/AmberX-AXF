@@ -86,6 +86,41 @@ final class PhoneConnectRules {
      */
     static boolean front(boolean inOverlay, boolean appVisible) { return inOverlay || appVisible; }
 
+    // ---- the road back: this app tells Phone Connect (Brett, Dec 26 2026: the bubble did not show over the console) --
+
+    /**
+     * Phone Connect's provider this app calls ({@code content://ai.amberx.axf.phoneconnect.console}), the same kind of
+     * road in the other direction: one {@code ContentResolver.call}, and Phone Connect lets only this app's package in.
+     * An app without it (not installed, an older Phone Connect) raises an unknown authority, which is "nobody to tell".
+     */
+    static final String ROAD_AUTHORITY = PHONE_CONNECT + ".console";
+    /**
+     * {@code call(FRONT, null, {expanded})}: this app's floating windows just changed. With {@code expanded} the
+     * full-screen form went up, and Android puts the overlay window added last on top, so Phone Connect adds its
+     * bubble (and any approval card it shows) again, in the same place. The answer's json carries {@link #K_BUBBLE}:
+     * where the bubble is, so the toolbar keeps clear of it.
+     */
+    static final String FRONT = "front";
+    static final String EXTRA_EXPANDED = "expanded";
+    /** A box on screen as {@link #box}: the bubble in Phone Connect's answer, the toolbar in this app's {@code state}. */
+    static final String K_BUBBLE = "bubble", K_TOOLBAR = "toolbar";
+
+    /** A box on screen as text, {@code "x,y,width,height"} in px; "" for a box with no size. */
+    static String box(int x, int y, int w, int h) {
+        return w <= 0 || h <= 0 ? "" : x + "," + y + "," + w + "," + h;
+    }
+
+    /** {@link #box} read back as {x, y, width, height}; null for anything that is not four whole numbers with a size. */
+    static int[] box(String s) {
+        if (s == null) return null;
+        String[] parts = s.trim().split(",");
+        if (parts.length != 4) return null;
+        int[] o = new int[4];
+        try { for (int k = 0; k < 4; k++) o[k] = Integer.parseInt(parts[k].trim()); }
+        catch (NumberFormatException e) { return null; }
+        return o[2] <= 0 || o[3] <= 0 ? null : o;
+    }
+
     /** The text that goes with a code. */
     static String message(String code) {
         if (DENIED.equals(code)) return "Only Phone Connect may open pages in the console app's overlay.";

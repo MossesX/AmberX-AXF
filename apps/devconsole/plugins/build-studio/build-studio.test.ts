@@ -17,6 +17,8 @@
  *   - a step the pipeline takes has no model, a Sonnet or Haiku pick gets through, or its brief misses the rules, the
  *     files or "Done means"
  *   - recall of a running build moves it before the pipeline says it is stopped
+ *   - the build steps the splitter made replace or change the plan's own steps, something runs, stops or is counted on
+ *     the plan's steps while there are build steps, a planning step is dropped, or a recall leaves a build step behind
  *   - a loop is not caught, or a step is stopped just for running long
  *   - an archived plan is still a live row, comes back by itself, or is deleted on the first ask
  *   - anything is kept outside its own tables and settings on axHub, or one row is left after the app is uninstalled
@@ -30,7 +32,7 @@ import { pluginSource } from '../../server/plugins';
 import { CONTRACT, MODEL_POLICY } from './contract';
 import * as FC from './forecast';
 import * as M from './model';
-import { stepBrief } from './pipeline';
+import { forPipeline, stepBrief } from './pipeline';
 import { KNOBS } from './rows';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -128,6 +130,26 @@ async function main() {
     && M.appOfPath('framework/core/x.ts') === 'framework' && M.inferApp({ title: 'New app: Media Drop', steps: [] }) === 'media-drop' && M.inferApp({ title: 'Something', steps: [{ files: ['framework/a.ts', 'framework/b.ts', 'deploy/x.sh'] }] }) === 'framework');
   check('the splitter picks Fable when a step might need it, Opus when it clearly does not, Fable when unsure', M.adviseModel({ title: 'Change the schema' }).model === 'fable'
     && M.adviseModel({ title: 'Rename the label' }).model === 'opus' && M.adviseModel({ title: 'Do the thing' }).model === 'fable');
+  { // the splitter's own pick runs; a pick by hand wins; the word lists are only the fallback (Dec 29 2026)
+    const mk = (extra: any = {}) => M.normStep({ id: 's1', title: 'Change the schema', text: '', ...extra });
+    const picked = mk({ splitModel: 'Opus', splitModelWhy: 'one field\n renamed' });
+    const sm = (it: any, st: any) => { const m = M.stepModel(it, st); return [m.model, m.source, m.why].join(' | '); };
+    check('a step keeps the splitter\'s pick and its one line why; anything but Fable or Opus is no pick', picked.splitModel === 'opus' && picked.splitModelWhy === 'one field renamed'
+      && mk({ splitModel: 'sonnet', splitModelWhy: 'x' }).splitModel === '' && mk({ splitModel: 'haiku' }).splitModelWhy === '' && mk().splitModel === '', picked);
+    check('the splitter\'s pick is what runs, over the word lists', sm({}, picked) === 'opus | splitter | one field renamed' && M.stepModel({}, picked).suggestedBy === 'splitter', sm({}, picked));
+    check('the word lists decide only when the splitter gave no pick', M.stepModel({}, mk()).source === 'auto' && M.stepModel({}, mk()).model === 'fable' && M.stepModel({}, mk()).suggestedBy === 'words', sm({}, mk()));
+    check('a model set by hand always wins: on the step, else on the build', sm({ model: 'opus' }, { ...picked, splitModel: 'fable', model: 'fable' }).startsWith('fable | step |')
+      && sm({ model: 'fable' }, picked).startsWith('fable | build |') && M.stepModel({ model: 'fable' }, picked).suggested === 'opus', sm({ model: 'fable' }, picked));
+    const it: any = { id: 'p-x', title: 'X', model: '', steps: [picked, mk({ id: 's2' }), mk({ id: 's3', model: 'opus', splitModel: 'fable', splitModelWhy: 'a contract' }), mk({ id: 's4', model: 'opus' })] };
+    const ml = M.modelLines(it);
+    check('the split log says who picked each step\'s model: the splitter, the word lists (the fallback) or by hand', ml[0] === 'step 1 model: Opus 5.5 (the splitter picked: one field renamed)'
+      && ml[1]!.startsWith('step 2 model: Fable 5.2 (the word lists picked, the splitter could not answer: "schema" might need')
+      && ml[2] === 'step 3 model: Opus 5.5 (by hand: set by hand for this step; the splitter\'s pick was Fable 5.2: a contract)'
+      && ml[3]!.startsWith('step 4 model: Opus 5.5 (by hand: set by hand for this step; the word lists\' pick was Fable 5.2: '), ml);
+    const fp = forPipeline(it, []).steps as any[];
+    check('the pipeline is handed who picked', same(fp.map((x) => [x.model, x.modelFrom, x.modelPick]), [['opus', 'splitter', ''], ['fable', 'auto', ''], ['opus', 'step', 'opus'], ['opus', 'step', 'opus']]) && fp[0].modelWhy === 'one field renamed', fp.map((x) => [x.model, x.modelFrom]));
+    check('who picked, in words, for the step rows', M.pickedBy('splitter') === 'the splitter picked' && M.pickedBy('auto') === 'the word lists picked' && M.pickedBy('step') === 'set by hand for the step' && M.pickedBy('build') === 'set by hand for the build');
+  }
   check('only Fable and Opus can be picked', same(M.MODELS, ['', 'fable', 'opus']) && same(Object.keys(MODEL_POLICY.labels).sort(), ['fable', 'opus']));
   const brief = stepBrief('Rules every build follows:\n1. One', { title: 'T', text: 'Do it', files: ['a.ts'], checks: ['It is fast'] });
   check('a brief is the rules, the step, its files, then Done means with the step\'s own checks first', brief.startsWith('Rules every build follows:') && brief.includes('Step: T\n\nDo it') && brief.includes('Files this step may touch:\n- a.ts')
@@ -136,6 +158,99 @@ async function main() {
   const table: Record<string, string[]> = {};
   for (const m of doc.matchAll(/^\| ([a-z-]+) \| ([a-z-]+(?:, [a-z-]+)*) \|$/gm)) if (M.STATUSES.includes(m[1]!)) table[m[1]!] = m[2]!.split(', ');
   check('PIPELINE.md and the contract name the same pipeline moves', same(table, CONTRACT.pipeline), table);
+
+  // the build steps the splitter made are kept beside the plan's own steps, and they are what runs (Dec 29 2026)
+  {
+    const planSteps = [
+      { id: 'q1', title: 'Make the grid', text: 'Brett: "keep it fast"', files: ['apps/x/'], model: 'fable' },
+      { id: 'q2', title: 'Make the help page', text: 'the help' },
+    ];
+    const mk = () => M.openDoc(M.normalize({ items: [{ id: 'p-d', title: 'Designed', app: 'devconsole', status: 'queued', queueRank: 1, steps: planSteps }] }), { cap: 2, stepSlots: 6 } as any);
+    const design = (extra: M.Rec = {}) => ({ slots: 6, steps: [
+      { id: 's1', title: 'Grid model', text: 'the model', files: ['apps/x/model.ts'], after: [], minutes: 20, covers: ['q1'], modelPick: 'fable' },
+      { id: 's2', title: 'Grid screen', text: 'the screen', files: ['apps/x/screen.ts'], after: ['s1'], why: 'it reads the model', minutes: 25, covers: ['q1'], splitModel: 'opus', splitModelWhy: 'screen work' },
+      { id: 's3', title: 'Help page', text: 'the help', files: ['apps/x/help.md'], after: [], minutes: 10, covers: ['q2'], splitModel: 'opus', splitModelWhy: 'words only' },
+    ], ...extra });
+    const doc = mk();
+    const before = JSON.stringify(M.find(doc, 'p-d').steps);
+    const it = M.pipelineReport(doc, { id: 'p-d', status: 'splitting', design: design() });
+    const bs: M.Step[] = it.buildSteps;
+    check('a design is kept beside the plan: the plan\'s own steps stay as they were written, the build steps are stored with ids of their own',
+      JSON.stringify(it.steps) === before && bs.length === 3 && bs.every((x) => /^s-[0-9a-f]{8}$/.test(x.id) && !['q1', 'q2'].includes(x.id)) && same(bs.map((x) => x.ref), ['s1', 's2', 's3']) && M.designed(it), bs);
+    check('every build step is linked to the planning steps it covers, waits on the build step it was told to (by its new id), and keeps its minutes and why',
+      same(bs.map((x) => x.covers), [['q1'], ['q1'], ['q2']]) && same(bs[1]!.after, [bs[0]!.id]) && bs[1]!.waitWhy === 'it reads the model' && bs[1]!.minutes === 25 && bs.every((x) => x.filesFrom === 'splitter' && x.status === 'todo'), bs);
+    check('a model set by hand on a planning step stays by hand on the build step that does its work; the splitter\'s pick runs on the others',
+      same(bs.map((x) => { const m = M.stepModel(it, x); return [m.model, m.source]; }), [['fable', 'step'], ['opus', 'splitter'], ['opus', 'splitter']]));
+    const dv = M.designView(it)!;
+    check('the build\'s row says how many steps the splitter made from how many and how many start at once',
+      dv.made === 3 && dv.from === 2 && dv.atOnce === 2 && dv.slots === 6 && dv.groups === 2 && M.designSaid(it) === '3 build steps from 2, 2 start at once'
+      && same(dv.covers.map((c: any) => [c.n, c.by, c.status]), [[1, [1, 2], 'todo'], [2, [3], 'todo']]), dv);
+    check('the groups, the files a build holds and the steps due are the build steps\'', same(M.parallelGroups(M.runSteps(it)), [[bs[0]!.id, bs[2]!.id], [bs[1]!.id]])
+      && same([...M.filesOf(it)].sort(), ['apps/x/help.md', 'apps/x/model.ts', 'apps/x/screen.ts']) && same(M.dueSteps(it).map((x) => x.id), [bs[0]!.id, bs[2]!.id]));
+    const out = forPipeline(it, [{ id: 'r', title: 'R', text: 'T' }]);
+    check('the pipeline is handed the build steps as the steps (each with its model and brief), and the plan\'s own beside them',
+      same(out.steps.map((x: any) => x.id), bs.map((x) => x.id)) && out.steps.every((x: any) => x.brief.includes(`Step: ${x.title}`) && x.brief.includes('Where the splitter expects this step to work'))
+      && same(out.steps.map((x: any) => [x.model, x.modelFrom]), [['fable', 'step'], ['opus', 'splitter'], ['opus', 'splitter']]) && same(out.planSteps.map((x: any) => x.id), ['q1', 'q2']) && !('buildSteps' in out) && !('brief' in bs[0]!), out.steps[0]);
+    M.pipelineReport(doc, { id: 'p-d', status: 'building', split: { how: 'design', lines: ['design: Fable made 3 build steps'] } });
+    M.pipelineReport(doc, { id: 'p-d', steps: [{ id: bs[0]!.id, status: 'running' }, { id: bs[2]!.id, status: 'running' }] });
+    check('a step run is a build step\'s: it takes the slots, and the plan\'s steps are never run or reported on',
+      same(M.stepRuns(doc).map((r) => [r.step, r.n]), [[bs[0]!.id, 1], [bs[2]!.id, 3]]) && M.stepSlots(doc).used === 2 && JSON.stringify(it.steps) === before
+      && (() => { try { M.pipelineReport(doc, { id: 'p-d', steps: [{ id: 'q1', status: 'running' }] }); return false; } catch (e) { return e instanceof M.Refused; } })(), M.stepRuns(doc));
+    bs[0]!.runAt = '2026-01-01T00:00:00.000Z'; // long past the step time cap
+    M.stepKill(doc, 'p-d', '3', { by: 'Brett' });
+    check('kill and keep going work on the build steps', same(M.kills(doc).map((k) => [k.step, k.n]), [[bs[2]!.id, 3]]) && !!bs[2]!.kill && M.stepKeep(doc, 'p-d', bs[0]!.id, { by: 'Brett' }).id === 'p-d');
+    M.pipelineReport(doc, { id: 'p-d', steps: [{ id: bs[0]!.id, status: 'done', result: 'ok' }, { id: bs[2]!.id, status: 'failed' }] });
+    check('a planning step\'s state is read from the build steps that do its work', same(M.designView(it)!.covers.map((c: any) => [c.status, c.done]), [['running', 1], ['failed', 0]]) && it.steps.every((x: any) => x.status === 'todo'));
+    M.pipelineReport(doc, { id: 'p-d', status: 'fix-pr', fixPr: { number: 9, url: 'u', touches: ['apps/x/screen.ts'] } });
+    check('a fix retests the build steps it touches', same(it.build.fixPrs[0].retest, [bs[1]!.id]), it.build.fixPrs);
+    check('the split log\'s model lines are the build steps\'', it.build.split.lines.filter((ln: string) => /^step \d+ model: /.test(ln)).length === 3 && same(it.build.split.models.map((m: any) => m.step), bs.map((x) => x.id)), it.build.split);
+    const kept = M.normalize(JSON.parse(JSON.stringify(M.closeDoc(doc))));
+    check('read again from its rows, the build steps and the plan are both still there', same(M.find(kept, 'p-d').buildSteps.map((x: any) => [x.id, x.covers, x.status]), bs.map((x) => [x.id, x.covers, x.status])) && JSON.stringify(M.find(kept, 'p-d').steps) === before);
+    // a recall of the running build: the pipeline reports it stopped, and the plan is back as it was
+    M.recall(doc, 'p-d', 'planned', { by: 'Brett' });
+    check('while it is being stopped the build steps still hold their slots', M.designed(it) && it.status === 'fix-pr' && !!it.stop);
+    M.pipelineReport(doc, { id: 'p-d', status: 'planned', stopped: { stoppedRuns: [], closed: [], removed: [] } });
+    check('a recall puts the plan back as it was written, with no build steps left over', it.status === 'planned' && !('buildSteps' in it) && !it.build.design && JSON.stringify(it.steps) === before && M.designView(it) === null && M.designSaid(it) === ''
+      && !('buildSteps' in M.find(M.normalize(JSON.parse(JSON.stringify(M.closeDoc(doc)))), 'p-d')), it);
+
+    // what is not taken: nothing in the plan may be dropped, and nothing changes on a refusal
+    const no = (design_: unknown, prep: (d: M.Doc) => void = () => undefined, status = 'splitting'): string => {
+      const d = mk();
+      prep(d);
+      const was = JSON.stringify(M.find(d, 'p-d'));
+      try { M.pipelineReport(d, { id: 'p-d', ...(status ? { status } : {}), design: design_ }); return 'taken'; } catch (e) { return e instanceof M.Refused && !M.designed(M.find(d, 'p-d')) && JSON.stringify(M.find(d, 'p-d').steps) === JSON.parse(JSON.stringify(was)).steps ? String(e.message) : `not refused cleanly: ${e}`; }
+    };
+    const d0 = design();
+    check('a design that covers no build step for a planning step is refused: nothing in the plan may be dropped', /step 2 \(Make the help page\) of the plan is covered by no build step/.test(no({ steps: d0.steps.slice(0, 2) })), no({ steps: d0.steps.slice(0, 2) }));
+    check('a build step that covers a step of another plan, or none, is refused', /not a step of this plan/.test(no({ steps: [{ ...d0.steps[0], covers: ['q1', 'zz'] }, d0.steps[2]] })) && /does not say which/.test(no({ steps: [{ ...d0.steps[0], covers: [] }, d0.steps[2]] })));
+    check('a build step that waits on a later one, has no title, or shares an id is refused', /not a build step before it/.test(no({ steps: [{ ...d0.steps[0], after: ['s3'] }, d0.steps[1], d0.steps[2]] }))
+      && /has no title/.test(no({ steps: [{ ...d0.steps[0], title: ' ' }, d0.steps[2]] })) && /same id/.test(no({ steps: [d0.steps[0], { ...d0.steps[2], id: 's1' }] })) && /lists no steps/.test(no({ steps: [] })));
+    check('build steps are taken only while the build is splitting and before any step has started', /while the build is splitting/.test(no(d0, undefined, 'building'))
+      && /already started/.test(no(d0, (d) => { M.pipelineReport(d, { id: 'p-d', status: 'splitting' }); M.pipelineReport(d, { id: 'p-d', steps: [{ id: 'q2', status: 'running' }] }); }, '')), no(d0, undefined, 'building'));
+    check('every refusal says the build steps were not taken (the pipeline then builds the plan\'s own steps, and says so loudly)', [no({ steps: [] }), no(d0, undefined, 'building'), no('x')].every((m) => m.includes('were not taken')));
+    // a second design while nothing has started replaces the first (a split cut off half way and asked again)
+    const d2 = mk();
+    M.pipelineReport(d2, { id: 'p-d', status: 'splitting', design: design() });
+    const again = M.pipelineReport(d2, { id: 'p-d', design: { steps: [{ id: 'x1', title: 'All of it', text: 't', covers: ['q1', 'q2'] }] } });
+    check('a design reported again before anything started replaces the one before', again.buildSteps.length === 1 && again.build.design.steps === 1 && M.designSaid(again) === '1 build step from 2, 1 starts at once');
+    // a build that fails keeps its build steps to show what failed; its plan is what is edited, and a recall clears them
+    M.pipelineReport(d2, { id: 'p-d', status: 'failed', note: 'gave up' });
+    const [, edited] = M.editStep(d2, 'p-d', '1', { title: 'Make the grid again' });
+    check('a failed build still shows its build steps, and what is edited is the plan', M.designed(again) && edited.id === 'q1' && again.steps[0].title === 'Make the grid again' && again.buildSteps[0].title === 'All of it'
+      && same(M.modelsView(again).steps.map((x: any) => x.id), ['q1', 'q2']));
+    M.recall(d2, 'p-d', 'planned', { by: 'Brett' });
+    const copy = M.duplicatePlan(d2, 'p-d');
+    check('re-planning a failed build leaves no build steps, and a copy is the plan only', !('buildSteps' in again) && !again.build.design && !('buildSteps' in copy) && copy.steps.length === 2);
+    // a build that was running before build steps were kept (or one the splitter fell back on) finishes the old way
+    const old = M.openDoc(M.normalize({ items: [{ id: 'p-old', title: 'Old', status: 'building', steps: [{ id: 'oa', title: 'A', files: ['a.ts'], status: 'running' }, { id: 'ob', title: 'B', files: ['b.ts'] }] }] }), { cap: 2, stepSlots: 6 } as any);
+    const oi = M.pipelineReport(old, { id: 'p-old', steps: [{ id: 'oa', status: 'done', result: 'ok' }, { id: 'ob', status: 'running' }] });
+    check('a build with no build steps runs its plan\'s own steps, as before', !M.designed(oi) && M.designView(oi) === null && M.runSteps(oi) === oi.steps && same(oi.steps.map((x: any) => x.status), ['done', 'running']) && same(M.stepRuns(old).map((r) => r.step), ['ob'])
+      && same(forPipeline(oi).steps.map((x: any) => x.id), ['oa', 'ob']) && !('planSteps' in forPipeline(oi)));
+    M.recall(old, 'p-old', 'planned', { by: 'Brett' });
+    M.pipelineReport(old, { id: 'p-old', status: 'planned', stopped: {} });
+    check('and its recall puts its steps back to do, as before', oi.status === 'planned' && same(oi.steps.map((x: any) => [x.status, x.result]), [['todo', ''], ['todo', '']]));
+    check('a plan that has not started never holds build steps', !('buildSteps' in M.normItem({ id: 'p-x', title: 'X', status: 'planned', steps: [{ id: 'a', title: 'A' }], buildSteps: [{ id: 'b', title: 'B', covers: ['a'] }] })));
+  }
 
   /* ---------------------------------------------------------------- the Dev Console ships it */
 
@@ -285,6 +400,18 @@ async function main() {
   const split = await run('pipeline.report', { id: made.plan.id, status: 'splitting', split: { how: 'words', lines: ['step 1: a.ts'] }, steps: [{ id: s0[0], files: ['a.ts'], filesFrom: 'splitter', status: 'todo' }, { id: s0[1], files: ['b.ts'], filesFrom: 'splitter', status: 'todo' }] });
   check('a start report moves the build, stamps when it started and keeps the split log with each step\'s model', split.ok && split.build.status === 'splitting' && split.build.startedAt && split.build.build.split.lines.some((l: string) => /^step 1 model: /.test(l))
     && split.build.steps[0].filesFrom === 'splitter' && heard.some(([e, d]) => e === 'build.status' && d.to === 'splitting'), split.build?.build);
+  { // the splitter reports its model pick with the step; it is kept, shown and run, until the step's words change
+    const pk = await run('plan.add', { title: 'Pick plan', steps: ['Change the schema', 'Rename the label'] });
+    const ids = pk.plan.steps.map((x: any) => x.id);
+    const told = await run('pipeline.report', { id: pk.plan.id, steps: [{ id: ids[0], status: 'todo', splitModel: 'Opus', splitModelWhy: 'one field in one file' }, { id: ids[1], status: 'todo', splitModel: 'Haiku', splitModelWhy: 'tiny' }] });
+    const got = (await run('plan', { id: pk.plan.id })).plan.steps;
+    check('a report with the splitter\'s model pick: the step runs on it and says the splitter picked; Haiku is never kept', told.ok && got[0].runsOn.model === 'opus' && got[0].runsOn.source === 'splitter' && got[0].runsOn.why === 'one field in one file'
+      && got[1].splitModel === '' && got[1].runsOn.source === 'auto', [told, got.map((x: any) => x.runsOn)]);
+    const edited = await run('step.edit', { id: pk.plan.id, step: ids[0], text: 'And every table that reads it' });
+    const after = (await run('plan', { id: pk.plan.id })).plan.steps[0];
+    check('a step whose words were edited loses the splitter\'s pick (it was for the old words): the word lists stand in until the next split', edited.ok && after.splitModel === '' && after.runsOn.source === 'auto' && after.runsOn.model === 'fable', [edited, after.runsOn]);
+    await run('plan.remove', { id: pk.plan.id, confirm: true });
+  }
   await run('pipeline.report', { id: made.plan.id, status: 'building', branch: 'claude/fix', steps: [{ id: s0[0], status: 'running' }] });
   check('a person cannot recall, edit or archive a build by moving it: a started build is the pipeline\'s', (await run('pend', { id: made.plan.id })).code === 'invalid' && (await run('plan.remove', { id: made.plan.id })).code === 'invalid' && (await run('archive.add', { id: made.plan.id })).code === 'invalid');
   await run('pipeline.report', { id: third.plan.id, status: 'building' });

@@ -1,0 +1,8 @@
+{"title": "Pipeline: a short how-to page for each of four of its parts",
+ "notes": "A small build for the test lane, to see the splitter fill the step slots (build p-6b7a96df). Each page is a new file of its own, written from reading one part of the pipeline plugin; no code, screen, command or setting changes, and no file that exists today is edited.",
+ "steps": [
+  {"title": "A how-to page for each of four parts of the pipeline plugin",
+   "text": "For each of these four files in apps/devconsole/plugins/pipeline/: dry_split.py, drive.py, reference/verify.mjs and host/throttle.py, write one new page apps/devconsole/plugins/pipeline/howto/<name>.md (dry_split.md, drive.md, verify.md, throttle.md). Each page is at most 40 lines: what the part is for, how it is run or called (only flags and names that are really in the file), one example, and what it never does. Read only that one file. Only the new page is added: the file it is about is not changed, and nothing else in the repo is touched."},
+  {"title": "Prove it: the four pages are there and true",
+   "text": "Prove it: check that each of the four pages exists, is at most 40 lines and names only flags that are really in its file. Write one new file apps/devconsole/plugins/pipeline/howto/README.md that lists the four pages with one line each and says what was checked."}
+ ]}

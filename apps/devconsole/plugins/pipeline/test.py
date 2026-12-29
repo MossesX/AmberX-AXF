@@ -584,6 +584,18 @@ NF = importlib.util.module_from_spec(_nf)
 _nf.loader.exec_module(NF)
 NF.run(PV, check, TMP)
 
+# the splitter picks the model of every step; a model set by hand wins; the word lists are only the fallback (Dec 29 2026)
+_sm = importlib.util.spec_from_file_location("pipeline_split_models", HERE / "split_models.py")
+SM = importlib.util.module_from_spec(_sm)
+_sm.loader.exec_module(SM)
+SM.run(PV.splitter, PV, check, TMP)
+
+# a build that could use more slots than it does: said after the split, and when free slots stay empty (Dec 29 2026)
+_sl = importlib.util.spec_from_file_location("pipeline_split_slots", HERE / "split_slots.py")
+SL = importlib.util.module_from_spec(_sl)
+_sl.loader.exec_module(SL)
+SL.run(PV.splitter, PV, DRV, D, check)
+
 # two steps that change the same file anyway are caught and nothing is lost (Dec 27 2026): clash.py, kept word for word
 # the same in both copies of the pipeline
 _cl = importlib.util.spec_from_file_location("pipeline_clash", HERE / "clash.py")
@@ -602,6 +614,185 @@ sq_.report({"id": pq, "steps": [{"id": sq, "status": "todo", "files": ["qdir/q.p
 check(step_of(pq)["files"] == ["qdir/q.py"] and step_of(pq)["filesFrom"] == "splitter" and plan_of(pq)["status"] == "queued",
       "a queued build's real files, worked out before the take, are kept by Build Studio (it stays queued)", step_of(pq))
 bs("recall", {"id": pq, "by": "test", "why": "test over"})
+
+# the real Build Studio and the real split: the model the splitter picked is what the step runs on, a model set by hand
+# wins, the word lists decide only where the splitter could not answer, and the split log and the steps say who picked
+pmo, (mo1, mo2, mo3) = new_plan("Model plan", [{"title": "Change the schema of the list", "text": "edit a.py", "files": ["a.py"]},
+                                               {"title": "Fix a typo in the label", "text": "edit b.py", "files": ["b.py"]},
+                                               {"title": "Tidy the list", "text": "edit c.py", "files": ["c.py"]}])
+bs("model.set", {"id": pmo, "step": mo3, "model": "fable", "by": "test"})
+bs("queue", {"id": pmo})
+(TMP / "model-answer.json").write_text(json.dumps({"steps": [
+    {"files": [], "dependsOn": [], "model": "Opus", "modelWhy": "one field renamed in one file"},
+    {"files": [], "dependsOn": [], "model": "Haiku", "modelWhy": "tiny"},
+    {"files": [], "dependsOn": [], "model": "Opus", "modelWhy": "a tidy-up"}]}))
+os.environ["AXF_PIPELINE_SPLITTER"] = f"cat > '{TMP}/model-prompt.txt'; cat '{TMP}/model-answer.json'"
+try:
+    rmo = PV.split_next(by="test")
+finally:
+    os.environ["AXF_PIPELINE_SPLITTER"] = "off"
+p = plan_of(pmo)
+ron = [(x["runsOn"]["model"], x["runsOn"]["source"]) for x in p["steps"]]
+lines = ((p.get("build") or {}).get("split") or {}).get("lines") or []
+check(rmo.get("took") == pmo and ron[0] == ("opus", "splitter") and p["steps"][0]["runsOn"]["why"] == "one field renamed in one file" and ron[1][1] == "auto" and ron[2] == ("fable", "step"),
+      "the splitter's own pick is what a step runs on (over the word lists, which read 'schema' as Fable); a model set by hand wins; a pick of Haiku is not taken and the word lists decide", [rmo, ron])
+check(any(ln.startswith("step 1 model: Opus") and "(the splitter picked: one field renamed in one file)" in ln for ln in lines)
+      and any(ln.startswith("step 2 model: ") and "(the word lists picked, the splitter could not answer: " in ln for ln in lines)
+      and any(ln.startswith("step 3 model: Fable") and "(by hand: set by hand for this step; the word lists' pick was " in ln for ln in lines)
+      and any(ln.startswith("models: the splitter picked 1 of 3; 1 set by hand (kept); 1 left to Build Studio's word lists") for ln in lines)
+      and "[model set by hand: Fable, keep it]" in (TMP / "model-prompt.txt").read_text(),
+      "the split log says who picked each step's model: the splitter, the word lists (the fallback) or by hand; the splitter was told what was set by hand", lines)
+act = next((b for b in ST.ShellStudio(ST.Door()).running() if b["id"] == pmo), {})
+check([(x["model"], x["modelFrom"], x["modelPick"]) for x in act.get("steps") or []][::2] == [("opus", "splitter", ""), ("fable", "step", "fable")],
+      "the build as the pipeline takes it: each step's model is the one picked, with who picked it", act.get("steps"))
+run("pipeline.give-up", {"id": pmo, "confirm": True, "why": "test over"})
+
+# the design, end to end with the real Build Studio and real passes (Dec 29 2026): Fable's build steps are kept beside
+# the plan's own steps and are what runs (the launches, the slots, the PR); the plan stays as it was written; a recall
+# puts it back with no build step left over; and a fallback to the plan's own steps is said loudly, with an alert
+os.environ.update(STUB_TOUCH="", STUB_HOLD="", STUB_CMD='echo "by $name" > "made-${name##*-}.py"')
+pdz, (dz1, dz2) = new_plan("Design plan", [{"title": "Make the list and its sorting", "text": "edit a.py and b.py"}, {"title": "Write the notes of the list", "text": "edit c.py"}])
+plan_before = [(x["id"], x["title"], x["text"], x["status"]) for x in plan_of(pdz)["steps"]]
+bs("queue", {"id": pdz})
+(TMP / "design-answer.json").write_text(json.dumps({"steps": [
+    {"title": "The list", "text": "edit a.py", "files": ["a.py"], "dependsOn": [], "minutes": 10, "model": "Opus", "modelWhy": "one small file", "covers": ["p1"]},
+    {"title": "The sorting", "text": "edit b.py", "files": ["b.py"], "dependsOn": [], "minutes": 10, "model": "Opus", "modelWhy": "one small file", "covers": ["p1"]},
+    {"title": "The notes", "text": "edit c.py", "files": ["c.py"], "dependsOn": [1], "why": "it describes the list", "minutes": 5, "model": "Opus", "modelWhy": "words only", "covers": ["p2"]}]}))
+os.environ["AXF_PIPELINE_SPLITTER"] = f"tee -a '{TMP}/design-prompts.log' > '{TMP}/design-prompt.txt'; cat '{TMP}/design-answer.json'"   # the log: every ask of this take
+try:
+    rdz = PV.split_next(by="test")
+finally:
+    os.environ["AXF_PIPELINE_SPLITTER"] = "off"
+p = plan_of(pdz)
+made = p.get("buildSteps") or []
+mids = [x["id"] for x in made]
+lines = ((p.get("build") or {}).get("split") or {}).get("lines") or []
+check(rdz.get("took") == pdz and rdz.get("ok") and (rdz.get("design") or {}).get("by") == "fable" and not rdz.get("loud") and p["status"] == "building" and len(made) == 3
+      and [(x["id"], x["title"], x["text"], x["status"]) for x in p["steps"]] == plan_before and not set(mids) & {dz1, dz2},
+      "the splitter's build steps are kept by Build Studio beside the plan's own steps, which stay as they were written", [rdz, made])
+check([x["covers"] for x in made] == [[dz1], [dz1], [dz2]] and made[2]["after"] == [mids[0]] and [x["files"] for x in made] == [["a.py"], ["b.py"], ["c.py"]]
+      and rdz.get("groups") == [[mids[0], mids[1]], [mids[2]]] and p["groups"] == rdz["groups"],
+      "each build step is linked to the planning steps it covers; the groups are made of the build steps (two start at once, the third waits for the first)", [made, rdz.get("groups")])
+check((p.get("design") or {}).get("said") == "3 build steps from 2, 2 start at once" and (p["design"].get("slots") or 0) >= 1
+      and any(ln.startswith("design: Fable made 3 build steps from the plan's 2 planning steps") for ln in lines) and any(ln.startswith("plan step 1 ") and "build step 1, 2" in ln for ln in lines)
+      and sum(1 for ln in lines if ln.startswith("step ") and " model: Opus" in ln and "(the splitter picked: " in ln) == 3
+      and "3 build steps from the plan's 2, 2 start at once" in (rdz.get("note") or ""),
+      "the build's row says how many steps the splitter made from how many and how many start at once, and the split log tells the design", [p.get("design"), lines, rdz.get("note")])
+act = next((b for b in ST.ShellStudio(ST.Door()).running() if b["id"] == pdz), {})
+check([x["id"] for x in act.get("steps") or []] == mids and all("Step: " + x["title"] in x["brief"] for x in act.get("steps") or []) and [x["id"] for x in act.get("planSteps") or []] == [dz1, dz2],
+      "the pipeline is handed the build steps as the build's steps, each with its brief, and the plan's own beside them", act.get("steps"))
+n0 = len(launches())
+passes_until(lambda: all(x["status"] == "done" for x in plan_of(pdz).get("buildSteps") or [{"status": ""}]), 24)
+p = plan_of(pdz)
+ran = launches()[n0:]
+check(all(x["status"] == "done" for x in p["buildSteps"]) and all(any(m in r for r in ran) for m in mids) and not any(dz1 in r or dz2 in r for r in ran)
+      and [(x["id"], x["title"], x["text"], x["status"]) for x in p["steps"]] == plan_before,
+      "what runs is the build steps (one run each, under its own id); no run is started for a step of the plan, and the plan is not marked or changed", [ran, [x["status"] for x in p["buildSteps"]]])
+passes_until(lambda: plan_of(pdz)["status"] == "testing", 8)
+p = plan_of(pdz)
+check(p["status"] == "testing" and (p.get("build") or {}).get("pr", {}).get("number"), "the build steps are brought together and the PR is opened as for any build", [p["status"], p.get("build")])
+bs("recall", {"id": pdz, "by": "test", "why": "back to the plan"})
+passes_until(lambda: plan_of(pdz)["status"] == "planned", 8)
+p = plan_of(pdz)
+check(p["status"] == "planned" and "buildSteps" not in p and "design" not in p and [(x["id"], x["title"], x["text"], x["status"]) for x in p["steps"]] == plan_before,
+      "a recall puts the plan back as it was, with no build steps left over", p)
+# the fallback: an answer that does not pass, twice → the plan's own steps are built, and that is said loudly
+pfz, (fz1,) = new_plan("Fallback plan", [{"title": "Edit the footer", "text": "edit d.py", "files": ["d.py"]}])
+bs("queue", {"id": pfz})
+os.environ.update(STUB_HOLD="1")
+os.environ["AXF_PIPELINE_SPLITTER"] = "echo 'I cannot do that'"
+try:
+    a_pass()
+finally:
+    os.environ["AXF_PIPELINE_SPLITTER"] = "off"
+p = plan_of(pfz)
+loud = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == f"pipeline:splitter-fallback:{pfz}"]
+check(p["status"] == "building" and "buildSteps" not in p and "SPLITTER FELL BACK" in ((p.get("build") or {}).get("pipeline") or {}).get("note", "")
+      and any(ln.startswith("SPLITTER FELL BACK: Fable did not design this build's steps") for ln in ((p.get("build") or {}).get("split") or {}).get("lines") or []),
+      "when Fable cannot design the steps the plan's own steps are built the way of before, and the build's note and split log say so loudly", [(p.get("build") or {}).get("pipeline"), (p.get("build") or {}).get("split")])
+check(len(loud) == 1 and loud[0]["severity"] == "error" and "SPLITTER FELL BACK" in loud[0]["body"], "and an alert tells Brett the splitter fell back on that build", loud)
+(HD / f"go-pv1-{pfz}-{fz1}"[:51]).write_text("")
+os.environ.update(STUB_HOLD="", STUB_CMD="")
+run("pipeline.give-up", {"id": pfz, "confirm": True, "why": "test over"})
+
+# the splitter is never again told to keep the plan's steps as they are, and the dry run that shows the old way and the
+# new way side by side (Dec 29 2026): split_proven.py. Then the same on what the real host asked at the take above
+_sv = importlib.util.spec_from_file_location("pipeline_split_proven", HERE / "split_proven.py")
+SV = importlib.util.module_from_spec(_sv)
+_sv.loader.exec_module(SV)
+_dsp = importlib.util.spec_from_file_location("pipeline_dry_split", HERE / "dry_split.py")
+DSP = importlib.util.module_from_spec(_dsp)
+_dsp.loader.exec_module(DSP)
+SV.run(PV.splitter, PV, DSP, check, TMP, D)
+asked_at_take = (TMP / "design-prompts.log").read_text()
+check(asked_at_take.count("You are the AmberX AXF build pipeline's splitting stage.") == 1 and "Design the build steps for the plan below" in asked_at_take
+      and "p1. Make the list and its sorting" in asked_at_take and not SV.KEEP_RE.search(asked_at_take),
+      "never keep, end to end: the one thing the real host asked the splitter at the take was the design brief, with the plan's steps as planning notes and no word of keeping them",
+      [asked_at_take.count("splitting stage"), [m.group(0) for m in SV.KEEP_RE.finditer(asked_at_take)]])
+
+# a build that could use more slots than it does, with the real Build Studio and real passes: three steps that all
+# change one file never run two side by side, so the build says so with the reason and Brett is told once
+os.environ.update(STUB_TOUCH="a.py", STUB_HOLD="1", STUB_CMD="")
+slots_total = (bs("pipeline.slots").get("slots") or {}).get("total") or 0
+pns, (ns1, ns2, ns3) = new_plan("Serial plan", [{"title": "Add the list", "text": "edit a.py"}, {"title": "Sort the list", "text": "edit a.py"}, {"title": "Count the list", "text": "edit a.py"}])
+bs("queue", {"id": pns})
+a_pass()
+p = plan_of(pns)
+lines = ((p.get("build") or {}).get("split") or {}).get("lines") or []
+key = f"pipeline:more-slots:{pns}"
+told = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
+check(slots_total >= 2 and p["status"] == "building" and any(ln.startswith(f"COULD USE MORE SLOTS: 3 steps and never two side by side, with {slots_total} step slots") for ln in lines)
+      and "what ties the steps together: every step changes a.py" in lines and [ln for ln in lines if ln.startswith("round ")] == ["round 1: step 1", "round 2: step 2", "round 3: step 3"],
+      "three steps that never run two side by side: the build's split log says it could use more slots, and what ties the steps together", [slots_total, p["status"], lines])
+check(len(told) == 1 and told[0]["severity"] == "warning" and told[0].get("phone") is True and "every step changes a.py" in told[0]["body"] and told[0]["title"] == "Could use more slots: Serial plan",
+      "and Brett is told once: one warning, marked for the phone, with the reason", told)
+first_at = told[0]["firstAt"] if told else 0
+a_pass()
+told = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
+check(len(told) == 1 and told[0]["firstAt"] == first_at, "a later pass does not tell it again", told)
+(HD / f"go-pv1-{pns}-{ns1}"[:51]).write_text("")
+run("pipeline.give-up", {"id": pns, "confirm": True, "why": "test over"})
+a_pass()
+
+# free slots stay empty while a step that could start waits: step 3 shares its file with step 1 only; step 1 is done,
+# step 2 of the same round still runs. Quiet when first seen; after ten minutes Brett is told once and the split log says it
+pis, (is1, is2, is3) = new_plan("Idle plan", [{"title": "Add the table", "text": "edit a.py"}, {"title": "Add the chart", "text": "edit b.py"}, {"title": "Sort the table", "text": "edit a.py"}])
+ni = {k: f"pv1-{pis}-{k}"[:48] for k in (is1, is2, is3)}
+os.environ.update(STUB_TOUCH="", STUB_HOLD="1", I2=is2, STUB_CMD='case "$name" in *"$I2"*) echo "by $name" >> b.py;; *) echo "by $name" >> a.py;; esac')
+bs("queue", {"id": pis})
+passes_until(lambda: ni[is1] in launches() and ni[is2] in launches(), 6)
+check(not PV.idle_slots(pis) and not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == f"pipeline:idle-slots:{pis}"],
+      "idle slots: while the step it shares a file with still runs, nothing is claimed", PV.idle_slots(pis))
+(HD / f"go-{ni[is1]}").write_text("")
+ended(ni[is1])
+passes_until(lambda: plan_of(pis)["steps"][0]["status"] == "done", 6)
+p = plan_of(pis)
+key = f"pipeline:idle-slots:{pis}"
+quiet = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
+idle_now = PV.idle_slots(pis)
+check([x["status"] for x in p["steps"]] == ["done", "running", "todo"] and idle_now and [x["n"] for x in idle_now["steps"]] == [3] and "step 3 ('Sort the table') could start" in idle_now["why"]
+      and len(quiet) == 1 and quiet[0]["severity"] == "info" and not quiet[0].get("phone"),
+      "idle slots: step 1 is done, step 2 still runs, slots are free and step 3 waits for its round: the pass sees it and keeps one quiet alert", [[x["status"] for x in p["steps"]], idle_now, quiet])
+t = D.Teller(ST.Door(), ST.Refused)
+D.tell_slots(t, {"idle": [idle_now]}, t.open(), time.time() + 11 * 60, log=lambda bid, ls: PV.split_log_add(bid, ls, "test"))
+D.tell_slots(t, {"idle": [idle_now]}, t.open(), time.time() + 14 * 60, log=lambda bid, ls: PV.split_log_add(bid, ls, "test"))
+p = plan_of(pis)
+lines = ((p.get("build") or {}).get("split") or {}).get("lines") or []
+loud = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
+check(len(loud) == 1 and loud[0]["severity"] == "warning" and loud[0].get("phone") is True and "Free for 1" in loud[0]["body"] and loud[0]["firstAt"] == quiet[0]["firstAt"],
+      "idle slots: after ten minutes the same alert is told once: a warning, marked for the phone", loud)
+check(len([ln for ln in lines if "step slots stayed empty for 1" in ln and "step 3 ('Sort the table') could start" in ln]) == 1 and any(ln.startswith("round 1: step 1, 2 side by side") for ln in lines)
+      and any(ln.startswith("step 1 model: ") for ln in lines) and p["status"] == "building" and [x["status"] for x in p["steps"]] == ["done", "running", "todo"],
+      "idle slots: the build's split log has the line, once, after the lines of the split; nothing else of the build moved", lines)
+(HD / f"go-{ni[is2]}").write_text("")
+ended(ni[is2])
+passes_until(lambda: plan_of(pis)["steps"][2]["status"] == "running", 6)
+check(plan_of(pis)["steps"][2]["status"] == "running" and not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key],
+      "idle slots: once the round is over the step starts and the alert closes", [x["status"] for x in plan_of(pis)["steps"]])
+(HD / f"go-{ni[is3]}").write_text("")
+run("pipeline.give-up", {"id": pis, "confirm": True, "why": "test over"})
+a_pass()
+os.environ.update(STUB_TOUCH="", STUB_HOLD="", STUB_CMD="")
 
 # two steps side by side change a file neither named, with the real Build Studio and real passes: the first is kept,
 # the other runs again on top of it, the build's history says so, and the next split of a like step knows the file

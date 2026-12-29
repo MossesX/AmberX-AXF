@@ -1,0 +1,27 @@
+{
+ "$axf": "asset@1",
+ "type": "badge",
+ "id": "fix-merge-row-line",
+ "name": "fix-merge-row: The plain detail line under the title",
+ "version": "0.1.0",
+ "author": "UI Review choices",
+ "description": "The row keeps only the status badge and shows the plain detail line in the danger colour under the title: Smoke test on main failed after the merge: lander, console-health. Merge reverted (3f9c2ab). Fable fix build … is on it. Reads like a sentence, no extra chips.",
+ "tags": [
+  "ui-choice",
+  "choice-set:fix-merge-row",
+  "choice-option:line"
+ ],
+ "data": {
+  "icon": "alert",
+  "label": "Fix merge failed",
+  "tone": "danger",
+  "shape": "pill",
+  "fixMerge": {
+   "layout": "line",
+   "shows": "status badge plus the one plain detail line",
+   "action": "build-orchestrator.fix-merge-layout:line",
+   "status": "fix-merge-failed",
+   "record": "fixMergeFailure {at, mergeSha, revertSha, failed, fixBuild}"
+  }
+ }
+}

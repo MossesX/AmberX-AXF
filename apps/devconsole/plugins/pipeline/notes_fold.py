@@ -158,7 +158,7 @@ def run(PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
         def no_model(_p: str, _r: Path) -> tuple[str, str]:
             raise AssertionError("the model pass was asked")
 
-        r1 = SP.split(plan, seed, asker=no_model)
+        r1 = SP.split({**plan, "model": "opus"}, seed, asker=no_model)   # the model set by hand: no pass is needed for a model either
         ck([x["files"] for x in r1["steps"]] == [["src/a.py", "framework/catalog/status.json"], ["src/b.py"], ["src/c.py"]] and [x["after"] for x in r1["steps"]] == [[], [], []]
            and all(not x["filled"] and x["filesFrom"] == "plan" and x["notes"] for x in r1["steps"]),
            "three steps: the splitter takes the status and notes files out of every list; no step waits for another over them", r1)
