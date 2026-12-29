@@ -2,7 +2,7 @@
   "$axf": "amberx-plugin@1",
   "id": "sandbox",
   "label": "Sandbox",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "A second Dev Console at sandbox.amberxai.com, running off a test copy of the repo with its own database, so nothing done in it touches anything live. It is also where every build is approved or denied before it merges. It has its own icon and window on the desktop.",
   "icon": "package",
   "app": "devconsole",

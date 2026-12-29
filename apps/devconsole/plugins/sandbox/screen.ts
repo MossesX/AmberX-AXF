@@ -8,7 +8,11 @@
  *   note     while main is not protected on GitHub: one plain line with what Brett has to do (the gate tick's row)
  *   note     a fresh test copy that is asked for or being made, with Cancel while nobody has started it
  *   section  the build waiting for an answer: what changed, the proof, its files, how many are queued behind it;
- *            Approve (asked first) and Deny with a note. Outside the sandbox the two say where a build is answered
+ *            Approve (asked first) and Deny with a note. Outside the sandbox the two say where a build is answered.
+ *            Once he answered, the same place shows where that answer is instead of the two presses: its steps
+ *            (Approved, Sent, Testing, Live; or Denied, Build told), each with a word for done, now or next, and one
+ *            line saying what is happening, or why it failed. While the answer is on its way the page reads itself
+ *            again every two seconds
  *   section  the test copy: what it runs, the last reset, and a fresh copy from the branch typed
  *   section  builds approved and denied, newest first
  *   section  the resets, newest first, with Clear (asked first)
@@ -27,6 +31,8 @@ export const PAGE_ADDRESS = `view:amberx-desktop/panel:${PLUGIN}/tab:page=${PLUG
 export const PAGE_ASSET = 'page:sandbox.status';
 const REFRESH_BUSY = 5;
 const REFRESH_IDLE = 30;
+/** while an answer of his is on its way: as often as a page may (the gate's watch looks every two seconds too) */
+const REFRESH_ANSWER = 2;
 const SHOWN = 40;
 
 export interface SandboxStatus {
@@ -38,6 +44,8 @@ export interface SandboxStatus {
   /** every reset, newest first */
   resets: Rec[];
   review: Rec | null;
+  /** the build he answered last and where that answer is (status, moving, progress), while it matters; else null */
+  answer?: Rec | null;
   queued: number;
   /** every build asked, newest first */
   reviews: Rec[];
@@ -70,6 +78,36 @@ const REVIEW_STATES: Record<string, [string, string, string?]> = {
   asked: ['Queued', 'muted', 'waiting'], building: ['On its way in', 'accent', 'building'], showing: ['Waiting for your answer', 'warning', 'waiting'],
   approved: ['Approved', 'success'], merging: ['Merging', 'accent', 'merging'], merged: ['Merged', 'success'], denied: ['Denied', 'danger'], failed: ['Failed', 'danger'], closed: ['Closed', 'muted'],
 };
+/** Where an answer is, as a word and a tone. */
+const ANSWER_STATES: Record<string, [string, string, string?]> = {
+  approved: ['Approved', 'accent', 'waiting'], sent: ['Sent', 'accent', 'merging'], testing: ['Testing', 'accent', 'ci'], live: ['Live', 'success'],
+  failed: ['Failed', 'danger'], denied: ['Denied', 'danger'],
+};
+const ANSWER_TONE: Record<string, string> = { approved: 'accent', sent: 'accent', testing: 'accent', live: 'success', failed: 'danger', denied: 'warning' };
+const ANSWER_TITLE: Record<string, string> = {
+  approved: 'Approved', sent: 'Approved and sent', testing: 'Approved, and being tested', live: 'Live', failed: 'Failed: it did not go live', denied: 'Denied',
+};
+
+/**
+ * The steps of an answer, each a name and a word (Done, Now, Next), never a colour alone. An approval goes Approved,
+ * Sent, Testing, Live; one that failed ends in Failed where it stopped. A denial goes Denied, Build told.
+ */
+function stepsOf(a: Rec): Rec[] {
+  const step = (id: string, label: string, at: 'done' | 'now' | 'next' | 'failed', anim?: string): Rec => ({
+    id, label, text: at === 'done' ? 'Done' : at === 'now' ? 'Now' : at === 'failed' ? 'It stopped here' : 'Next',
+    tone: at === 'done' ? 'success' : at === 'now' ? 'accent' : at === 'failed' ? 'danger' : 'muted', ...(at === 'now' && anim ? { anim } : {}),
+  });
+  if (a.status === 'denied') return [step('denied', 'Denied', 'done'), step('told', 'Build told', a.moving ? 'now' : 'done', 'waiting')];
+  if (a.status === 'failed') return [step('approved', 'Approved', 'done'), step('failed', 'Failed', 'failed')];
+  // his approval is taken at once; what is happening now is the step after the last one finished
+  const now = a.status === 'approved' ? 1 : a.status === 'live' ? 4 : 2;
+  const steps: Array<[string, string, string]> = [['approved', 'Approved', ''], ['sent', 'Sent', 'waiting'], ['testing', 'Testing', 'ci'], ['live', 'Live', '']];
+  return steps.map(([id, label, anim], i) => {
+    const s = step(id, label, i < now ? 'done' : i === now ? 'now' : 'next', anim);
+    return a.status === 'sent' && i === now ? { ...s, text: 'Starting' } : s;
+  });
+}
+
 const chipOf = (table: Record<string, [string, string, string?]>, state: unknown): Rec => {
   const [label, tone, anim] = table[String(state)] ?? [cut(String(state || 'Not known').replace(/^./, (c) => c.toUpperCase()), 40), ''];
   return { label, ...(tone ? { tone } : {}), ...(anim ? { anim } : {}) };
@@ -87,7 +125,23 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
 
   const r = st.review;
   const more = st.queued ? `${st.queued} more ${st.queued === 1 ? 'build is' : 'builds are'} queued behind it.` : '';
-  const reviewBlocks: Rec[] = r ? [
+  const a = st.answer && ANSWER_STATES[String(st.answer.status)] ? st.answer : null;
+  const answerName = a ? cut(a.title || `Pull request ${a.pr}`, 200) : '';
+  // with a build waiting as well, his last answer is one line above it; alone, it is shown whole
+  const answerLine: Rec | null = a ? { kind: 'note', id: 'answer-line', tone: ANSWER_TONE[a.status], title: r ? `${answerName}: ${ANSWER_TITLE[a.status].replace(/^./, (c: string) => c.toLowerCase())}` : ANSWER_TITLE[a.status], text: cut(a.progress, 700) } : null;
+  const answerBlocks: Rec[] = a && !r ? [
+    { kind: 'badges', id: 'answer-steps', label: 'Where your answer is', items: stepsOf(a) },
+    answerLine as Rec,
+    { kind: 'facts', id: 'answer-facts', items: [
+      { label: 'Build', value: answerName, chip: chipOf(ANSWER_STATES, a.status) },
+      { label: 'Pull request', value: `#${a.pr}, from ${cut(a.branch, 100)}` },
+      { label: 'Commit', value: String(a.sha) },
+      { label: 'Your answer', value: `${a.answer === 'denied' ? 'Denied' : 'Approved'} ${ago(a.answeredAt, now)}${a.answer === 'denied' && a.note ? `. You said: ${cut(a.note, 300)}` : ''}` },
+      ...(st.queued ? [{ label: 'Queued', value: `${st.queued} ${st.queued === 1 ? 'build is' : 'builds are'} on the way into the sandbox behind it. Nothing is ready for an answer yet.` }] : []),
+    ] },
+  ] : [];
+  const reviewBlocks: Rec[] = answerBlocks.length ? answerBlocks : r ? [
+    ...(answerLine ? [answerLine] : []),
     { kind: 'facts', id: 'review-facts', items: [
       { label: 'Build', value: cut(r.title || `Pull request ${r.pr}`, 200), chip: chipOf(REVIEW_STATES, r.state) },
       { label: 'Pull request', value: `#${r.pr}, from ${cut(r.branch, 100)}` },
@@ -140,8 +194,9 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
     ...(st.reviews.length > answered.length ? { count: `The newest ${answered.length} of ${st.reviews.length}` } : {}),
     rows: answered.map((v) => {
       const when = ago(v.answeredAt || v.askedAt, now);
-      const sub = cut(`#${v.pr} · ${v.sha}${v.round > 1 ? ` · version ${v.round}` : ''}${v.note ? ` · You said: ${v.note}` : ''}${narrow ? ` · ${when}` : ''}`, narrow ? 300 : 500);
-      const state = { chip: chipOf(REVIEW_STATES, v.state) };
+      const sub = cut(`#${v.pr} · ${v.sha}${v.round > 1 ? ` · version ${v.round}` : ''}${v.answer === 'denied' && v.note ? ` · You said: ${v.note}` : v.status === 'failed' && v.progress ? ` · ${v.progress}` : !v.answer && v.note ? ` · ${v.note}` : ''}${narrow ? ` · ${when}` : ''}`, narrow ? 300 : 500);
+      // an answered build says where its answer is (Sent, Testing, Live, Failed), not the row's own state
+      const state = { chip: v.status && ANSWER_STATES[v.status] ? chipOf(ANSWER_STATES, v.status) : chipOf(REVIEW_STATES, v.state) };
       const title = { text: cut(v.title || `Pull request ${v.pr}`, narrow ? 120 : 200), sub };
       return { id: `review-${v.id}`, cells: narrow ? [title, state] : [title, state, { text: when }] };
     }),
@@ -173,11 +228,12 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
     ? 'A test copy of the repo with its own database. Nothing done here touches anything live.'
     : `The sandbox is at ${st.url.replace(/^https:\/\//, '')}: a test copy of the repo with its own database. Nothing done there touches anything live.`;
   const open = st.protection && !st.protection.protected ? st.protection : null;
-  const said = `${open ? `${open.line} ` : ''}${title}. ${r ? `${cut(r.title || `Pull request ${r.pr}`, 120)} is waiting for your answer.` : st.queued ? `${st.queued} ${st.queued === 1 ? 'build is' : 'builds are'} on the way into the sandbox.` : 'No build is waiting for your answer.'}${p ? ` A fresh copy from ${p.branch} is ${p.state === 'running' ? 'being made' : 'asked for'}.` : ''}`;
+  const said = `${open ? `${open.line} ` : ''}${title}. ${r ? `${cut(r.title || `Pull request ${r.pr}`, 120)} is waiting for your answer.` : a ? `${answerName}: ${ANSWER_TITLE[a.status].replace(/^./, (c: string) => c.toLowerCase())}. ${cut(a.progress, 300)}` : st.queued ? `${st.queued} ${st.queued === 1 ? 'build is' : 'builds are'} on the way into the sandbox.` : 'No build is waiting for your answer.'}${p ? ` A fresh copy from ${p.branch} is ${p.state === 'running' ? 'being made' : 'asked for'}.` : ''}`;
 
   return {
     $axf: engine.PAGE_CONTRACT, kind: engine.PAGE_KIND, screen: PLUGIN, title: 'Sandbox', address: PAGE_ADDRESS, asset: PAGE_ASSET, narrow,
-    refresh: p || r || st.queued ? REFRESH_BUSY : REFRESH_IDLE,
+    // an answer that stands failed can still move (CI started again), so it is looked at as often as a waiting build
+    refresh: a?.moving ? REFRESH_ANSWER : p || r || a || st.queued ? REFRESH_BUSY : REFRESH_IDLE,
     blocks: [
       { kind: 'head', id: 'head', title: 'Sandbox', eyebrow: title, text,
         actions: [
@@ -190,7 +246,7 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
       ...(p ? [{ kind: 'note', id: 'pending', tone: 'accent', title: p.state === 'running' ? `A fresh test copy from ${cut(p.branch, 100)} is being made` : `A fresh test copy from ${cut(p.branch, 100)} is asked for`,
         text: p.state === 'running' ? 'The sandbox is being made again and comes back by itself in a few minutes. It can no longer be cancelled.' : `Asked ${ago(p.askedAt, now)}. The VPS starts it within five minutes; until then it can be cancelled.`,
         ...(p.state === 'asked' ? { actions: [act('cancel', 'Cancel the reset', 'cancel', {}, { say: true })] } : {}) }] : []),
-      { kind: 'section', id: 'review', title: 'Build waiting for your answer', ...(r ? { badge: 1 + st.queued } : {}), blocks: reviewBlocks },
+      { kind: 'section', id: 'review', title: a && !r ? 'Your answer' : 'Build waiting for your answer', ...(r ? { badge: 1 + st.queued } : {}), blocks: reviewBlocks },
       { kind: 'section', id: 'copy', title: 'The test copy', blocks: [{ kind: 'facts', id: 'copy-facts', items: copyFacts }, resetForm] },
       { kind: 'section', id: 'reviews', title: 'Builds approved and denied', blocks: [reviewsGrid] },
       { kind: 'section', id: 'history', title: 'Fresh test copies',

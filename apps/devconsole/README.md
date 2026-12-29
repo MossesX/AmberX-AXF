@@ -517,7 +517,14 @@ through it, screens or not, emergency or not, and no build has to ask.
    runner, no tokens. A build with nothing on screen says so and shows what changed and the proof it works instead.
 3. **Approve and deny count only in the sandbox**, and only while the sandbox runs the very commit of that build
    (the host's own commit is compared), so what he approves is what he is looking at. The plugin writes his answer
-   into the row and does nothing else.
+   into the row and does nothing else. **The page shows that the answer was taken, and where it is:** right after the
+   press the Approve and Deny buttons are gone and the same place says *Approved* with its steps (Approved, Sent,
+   Testing, Live; each Done, Now or Next), then moves on by itself as the gate moves the row on, to *Live* or to
+   *Failed* with why; a denial says *Denied* and *Build told*. While an answer is on its way the page reads itself
+   again every 2 seconds, so nothing is reloaded; "what is waiting" says the same by voice. A build takes one
+   answer: the same answer pressed or said again on that commit writes nothing ("Already approved; nothing was sent
+   twice"), and the other answer is refused. Proof in a real browser:
+   `plugins/sandbox/answer.clickthrough.test.ts`.
 4. **Approved:** the tick signs the answer with the gate's key and sends it to GitHub. `merge-gate.yml` checks the
    signature and sets the commit status `Sandbox approval (Brett)` on that commit. Only now is CI started on that
    commit (once); nothing merges until it is green, then the tick merges that exact commit (GitHub refuses if the
