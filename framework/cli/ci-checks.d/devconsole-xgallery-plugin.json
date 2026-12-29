@@ -1,0 +1,6 @@
+{
+  "id": "devconsole-xgallery-plugin",
+  "job": "console",
+  "what": "X Gallery on the new desktop (the plugin xgallery): a plugin on its own with its own icon, for the owner, in one window; its icon and \"open the gallery\" open that window; its page is page@1 with every press a registered command with an address; photos and videos are its own files on axHub (amberx-files@1), another owner's never listed; search, Photos / Videos, sort and Open full size by a press and by voice; nothing yet, nothing found, many, the files away and a phone each drawn; its settings followed; uninstalled it leaves no command, icon, window or setting behind",
+  "run": "npx -y tsx apps/devconsole/plugins/xgallery/xgallery.test.ts", "paths": ["apps/devconsole/plugins/xgallery/", "apps/devconsole/server/", "framework/core/amberx-shell.ts", "framework/core/amberx-files.ts", "framework/core/amberx-plugin-contract.ts", "framework/core/amberx-plugin-loader.ts", "framework/core/engines/page.ts"], "note": "axf-not-plugin:xgallery (the new console's own plugin folder, not the old console's plugin)"
+}
