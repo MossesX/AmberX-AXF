@@ -5,6 +5,7 @@
  *
  * The owner also gets: Add from library (pick media not yet in the album), per-item Move earlier / Move later
  * (album order, on the All tab), Set as cover and Remove from album, Edit (title, description), Delete album, and
+ * the public link (../components/AlbumLinkCard: shown on a public album only, edit it, copy it with one tap), and
  * Privacy, which lazily opens ../components/AlbumPrivacyDialog when that component is part of the app (and is not
  * offered when it is not), and Favorite, which marks the whole album as one of the owner's favorites.
  *
@@ -27,6 +28,7 @@ import {
 import { favoriteErrorMessage, setFavorite } from '../api/favorites';
 import { makeShareLink } from '../api/share';
 import { currentShare } from '../api/social';
+import { AlbumLinkCard } from '../components/AlbumLinkCard';
 import { useGalleryViewer, type CopyLink, type GalleryMedia } from '../components/GalleryViewer';
 import { SELECTION_CSS, SelectTick, SelectionBar, useSelection, type Selection } from '../components/Selection';
 import { isHttpError } from '../lib/http';
@@ -592,6 +594,8 @@ export function Component({ params }: ViewProps) {
         </div>
         {album.description && <p className="xg-album__desc">{album.description}</p>}
       </header>
+
+      {owner && !album.private && <AlbumLinkCard albumId={id} album={album} />}
 
       {message && (
         <Note tone={message.tone}>

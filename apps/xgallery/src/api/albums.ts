@@ -63,6 +63,8 @@ export interface Album {
   private?: boolean;
   hasPassword?: boolean;
   shareCount?: number;
+  /** owner only: the public link name (xgallery.amberxai.com/<link>), live while the album is public (api/links.ts) */
+  link?: string | null;
   /** owner only: one of the owner's favorites (api/favorites.ts) */
   favorite?: boolean;
 }

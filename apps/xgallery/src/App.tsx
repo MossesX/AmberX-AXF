@@ -4,6 +4,7 @@ import { AppShell, Button, Container, Note, installLibraries, useAxfState, useRu
 import { library as settingsLibrary } from './axf/libs/settings';
 import { toolbarsLibrary } from './axf/libs/toolbars';
 import { dialogs } from './dialogs';
+import { linkFromPath } from './lib/linkname';
 import { matchPath, navigate, useLocation } from './lib/router';
 import { refreshOwner, useOwnerState, type OwnerState } from './lib/session';
 import { LANDING_VIEW, NAV_VIEWS, NOT_FOUND_VIEW, VIEWS, resolveView, viewById, type RegisteredView } from './lib/views';
@@ -84,6 +85,12 @@ export function App() {
 
   // who is looking: asked on start and after every screen change (sign-in and sign-out land on another screen)
   useEffect(() => { void refreshOwner(); }, [location.pathname]);
+
+  // An album link (`/<link name>`) reached inside the gallery (Back / Forward, a typed or followed link) is the public
+  // album page, a page of its own (main.tsx): load it fresh so none of the gallery stays on screen under it.
+  useEffect(() => {
+    if (linkFromPath(location.pathname) !== null) window.location.replace(`${location.pathname}${location.search}`);
+  }, [location.pathname, location.search]);
 
   // address bar → shell (a link, Back / Forward, a typed address)
   useEffect(() => {
