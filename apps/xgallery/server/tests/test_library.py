@@ -33,6 +33,13 @@ def code(r) -> str:
     return body.get("error") if isinstance(body.get("error"), str) else ""
 
 
+def own_blobs(gallery) -> tuple[list[str], list[str]]:
+    """The files under media/ and the files the items left point to (the original, and its thumbnail when one was made)."""
+    stored = sorted(b["path"] for b in gallery.store.blobs.list("media/"))
+    named = sorted(p for row in gallery.store.table("xg_media").list() for p in (row.get("blob"), row.get("thumb")) if p)
+    return stored, named
+
+
 def send(client, data: bytes, name: str = "a.png", album: str | None = None, mime: str = "image/png", caption: str = ""):
     form = {"caption": caption}
     if album:
@@ -132,7 +139,9 @@ def test_the_same_file_sent_again_makes_no_second_copy(gallery):
     # the same file into another album: the one item joins it, still one copy of the bytes
     into_b = send(owner, png(), album=b["id"])
     assert into_b.status_code == 200 and into_b.json()["addedToAlbum"] is True
-    assert gallery.store.count("xg_media") == 1 and len(gallery.store.blobs.list("media/")) == 1
+    assert gallery.store.count("xg_media") == 1
+    stored, named = own_blobs(gallery)
+    assert stored == named and sum(p.endswith("/original.png") for p in stored) == 1, stored
     assert item_ids(owner, b["id"]) == [first.json()["item"]["id"]]
 
 
@@ -223,7 +232,9 @@ def test_delete_several_items_needs_confirm_and_leaves_nothing(gallery):
     assert gallery.store.count("xg_media") == 3
     r = owner.post("/api/media/bulk", json={"action": "delete", "mediaIds": ids[:2], "confirm": True})
     assert r.status_code == 200 and r.json()["done"] == ids[:2]
-    assert gallery.store.count("xg_media") == 1 and len(gallery.store.blobs.list("media/")) == 1
+    assert gallery.store.count("xg_media") == 1
+    stored, named = own_blobs(gallery)
+    assert stored == named and sum(p.endswith("/original.png") for p in stored) == 1, stored
     assert item_ids(owner, a["id"]) == [ids[2]] and item_ids(owner, b["id"]) == []
     assert owner.get(f"/api/albums/{b['id']}").json()["coverMediaId"] is None
     assert owner.get("/api/favorites").json()["items"] == []
