@@ -1,0 +1,6 @@
+{
+  "id": "devconsole-server-role",
+  "job": "console",
+  "what": "the new console's server in two roles from one image (server-role@1): AXF_ROLE unset or all is exactly today's server (the page and the back end); AXF_ROLE=backend starts the same stores, their routes and /mcp with no page, and answers GET /healthz with its role; an unknown role stops the start; deploy/backend runs it as axf-backend on the axf-data network with no secret in the repo",
+  "run": "npx -y tsx apps/devconsole/server/role.test.ts", "paths": ["apps/devconsole/server/", "deploy/backend/", "framework/core/amberx-access.ts"]
+}
