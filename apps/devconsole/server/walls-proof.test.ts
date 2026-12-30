@@ -169,8 +169,9 @@ async function main() {
     check('the host looks a path up before it answers: one that is not listed is nothing, for the owner too', routeOf('/api/export') === null && (await ask(OWNER, 'GET', '/api/export')).status === 404 && (await ask(OWNER, 'POST', '/api/shell/export', {})).status === 404 && (await ask(ANN, 'GET', '/api/export')).status === 404);
     check('a user has the commands for the files of their own and none of the store\'s housekeeping', FILES_USER_COMMANDS.every((id) => userCommands.some((c) => c.id === `amberx.${id}`)) && !userCommands.some((c) => c.id.startsWith('amberx.files.') && shellCommandWho(c.id) !== 'everyone'));
 
-    // every listed route, asked by nobody: only the one that says "anyone" answers
-    for (const r of ROUTES.filter((x) => x.at !== 'files')) {
+    // every listed route, asked by nobody: only the one that says "anyone" answers (the back end's own health
+    // address is answered only by the server as AXF_ROLE=backend, before the host: role.test.ts asks it)
+    for (const r of ROUTES.filter((x) => x.at !== 'files' && x.at !== 'backend')) {
       const path = r.under ? `${r.path}/anything` : r.path;
       const method = r.methods.includes('GET') ? 'GET' : r.methods[0]!;
       const got = await ask(null, method, path, method === 'GET' ? undefined : {});

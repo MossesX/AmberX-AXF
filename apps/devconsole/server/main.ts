@@ -18,6 +18,9 @@
  *                         request (hub-users.ts); no hub password or token is kept here.
  *   AMBERX_DOMAIN, AMBERX_SANDBOX=1   the host name it serves, and whether it is the sandbox (sandbox.amberxai.com, run
  *                         off a test copy of the repo by deploy/install-sandbox.sh); `amberx.host` says both
+ *   AXF_ROLE              which parts start (server-role@1, role.ts): unset or "all" = the page and the back end
+ *                         together, as always; "backend" = the same stores, routes and /mcp with no page, plus
+ *                         GET /healthz (container axf-backend, deploy/backend/)
  *
  * All of it comes from the installer's env file (`deploy/install-devconsole.sh`), never from the image. The process
  * writes no file: the container's file system is read-only and it has no volume. The page and the assets its look is
@@ -56,6 +59,7 @@ import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, hostCommands, hostInfo
 import { pluginSource, standaloneFolders } from './plugins';
 import { HUB_SERVICE, createHubService, offeredOwners } from './hub-service';
 import { pageErrorCommands } from '../page-errors.mjs';
+import { HEALTHZ_PATH, healthzAnswer, pathOfUrl, serverParts } from './role';
 
 const env = (name: string): string | undefined => process.env[name];
 const log = (line: string) => console.log(`[devconsole] ${new Date().toISOString()} ${line}`);
@@ -96,6 +100,9 @@ const asking = new AsyncLocalStorage<Person>();
 const hubSession = new AsyncLocalStorage<string>();
 
 async function main() {
+  // which parts this process starts (role.ts): asked first, so an unknown AXF_ROLE stops it before anything opens
+  const parts = serverParts(env);
+  if (parts.role !== 'all') log(`role ${parts.role}: the stores, their routes and /mcp, no page`);
   const sql = await openDatabase();
   const db = sql ? createAmberxDb({ sql, user: () => userIdOf(asking.getStore()) }) : null;
   // The file store (amberx-files@1): records in each owner's schema in Postgres, bytes behind the file service on
@@ -319,9 +326,11 @@ async function main() {
   pausedOf = async (person) => (await hands.gate(person)).paused;
   const handed = shell.extend(hands.commands);
   if (!handed.ok) log(`the accounts' own commands could not be added: ${handed.message}`);
-  const host = createHost({ shell, apps, settings, edit, land, skins, ...(skinLibrary ? { skinLibrary } : {}), env, page: files.page, assets: files.assets, mcp, accounts, users: people.users, people: hands, as: (person, run) => asking.run(person, run) });
+  const host = createHost({ shell, apps, settings, edit, land, skins, ...(skinLibrary ? { skinLibrary } : {}), env, ...(parts.page ? { page: files.page } : {}), assets: files.assets, mcp, accounts, users: people.users, people: hands, as: (person, run) => asking.run(person, run) });
 
   const server = createServer((req, res) => {
+    // the back end's plain health address: open, says only that it is up and its role
+    if (parts.healthz && pathOfUrl(req.url) === HEALTHZ_PATH) { const h = healthzAnswer(parts.role, req.method ?? 'GET', info.sha); res.writeHead(h.status, h.headers); res.end(req.method === 'HEAD' ? undefined : h.body); req.resume(); return; }
     // a file's bytes never go through the shell: straight to the file service and back, as streams
     if (relay && (req.url ?? '').startsWith('/api/files/')) { void asking.exit(() => relay!.handle(req, res)).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); return; }
     const chunks: Buffer[] = [];
@@ -349,7 +358,7 @@ async function main() {
   });
   server.keepAliveTimeout = 120_000;
   const port = Number(env(HOST_ENV.port)) || HOST_PORT;
-  server.listen(port, '0.0.0.0', () => log(`amberx-shell@1 on :${port} (${shell.engines.ids.length} engines, database ${sql ? 'ready' : 'not available'})`));
+  server.listen(port, '0.0.0.0', () => log(`amberx-shell@1 on :${port}${parts.role !== 'all' ? ` as ${parts.role}` : ''} (${shell.engines.ids.length} engines, database ${sql ? 'ready' : 'not available'})`));
   for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { log(`${sig}: stopping`); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 10_000).unref(); });
 }
 
