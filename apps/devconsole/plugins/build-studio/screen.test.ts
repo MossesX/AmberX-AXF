@@ -224,14 +224,14 @@ async function main() {
   check('and Undo is on the plans bar', pageActions(await page()).some((a) => a.command === `${ID}.undo`));
   await run('undo');
 
-  // a waiting step says, in one plain line on its row, what it waits for: the step and the file
+  // no rounds (Dec 30 2026): only a step whose work it needs makes a step wait; a file two steps both list holds neither
   {
     const ids = (await run('plan', { id: made.plan.id, by: 'test' })).plan.steps.map((x: any) => x.id);
     for (const x of ids) await run('step.edit', { id: made.plan.id, step: x, files: ['framework/core/shared.ts', `framework/core/${x}.ts`], by: 'test' });
     const rows = block(await page(), 'grid', 'steps').rows;
-    check('a waiting step shows what it waits for on its row: the step and the file', !/Waits for/.test(rows[0].cells[0].sub) && rows[1].cells[0].sub.startsWith('Waits for step 1: both change framework/core/shared.ts · ') && rows.slice(1).every((r: any, i: number) => r.cells[0].sub.startsWith(`Waits for step ${i + 1}: `)), rows.map((r: any) => r.cells[0].sub));
+    check('steps that list the same file do not wait for each other: no wait line on any row', rows.length > 1 && rows.every((r: any) => !/Waits for/.test(r.cells[0].sub)), rows.map((r: any) => r.cells[0].sub));
     const heard = await run('step.show', { id: made.plan.id, step: ids[1] });
-    check('and says it by voice ("show step 2 of …")', /Waits for step 1: both change framework\/core\/shared\.ts\./.test(heard.said), heard.said);
+    check('and none is said by voice ("show step 2 of …")', /^Step 2 of /.test(heard.said) && !/Waits for/.test(heard.said), heard.said);
     if (!block(await page(), 'grid', 'steps').rows[1].open) await run('step.show', { id: made.plan.id, step: ids[1] });
   }
   for (const x of (await run('plan', { id: made.plan.id, by: 'test' })).plan.steps) await run('step.edit', { id: made.plan.id, step: x.id, files: [`framework/core/${x.id}.ts`], by: 'test' });
