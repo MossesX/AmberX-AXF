@@ -128,6 +128,25 @@ async function main() {
       { id: 'p-m', title: 'Ahead', app: 'devconsole', status: 'building', startedAt: '2026-12-30T09:00:00.000Z', noRounds: true, steps: [st('m', ['x.ts'], { status: 'running' })] },
       { id: 'p-n', title: 'No rounds', app: 'devconsole', status: 'building', startedAt: '2026-12-30T10:00:00.000Z', noRounds: true, steps: [st('a', ['x.ts']), st('b', ['y.ts'])] },
     ] }), { cap: 2, stepSlots: 6 } as any);
+    // the same sample plans host/test_fill_slots.py hands runner.plan_steps: dueSteps gives the same steps to start
+    const SAMPLES: [string, M.Rec[], string[]][] = [
+      ['six independent', ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => st(id, [`${id}.ts`])), ['a', 'b', 'c', 'd', 'e', 'f']],
+      ['a slow step', [st('a', ['a.ts'], { status: 'running' }), st('b', [], { status: 'done' }), st('c', [], { after: ['b'] }), st('d', [], { after: ['a'] }), st('e')], ['c', 'e']],
+      ['one file, no files', [st('a', ['x.ts']), st('b', ['x.ts']), st('c')], ['a', 'b', 'c']],
+      ['Prove it with no after', [st('a', [], { status: 'done' }), st('b', [], { status: 'running' }), st('c'), st('p', [], { title: 'Prove it on a phone' }), st('z')], ['c', 'z']],
+      ['Prove it, all before done', [st('a', [], { status: 'done' }), st('b', [], { status: 'skipped' }), st('p', [], { title: 'Prove it' })], ['p']],
+      ['a failed step', [st('a', [], { status: 'failed' }), st('b', [], { status: 'running' }), st('c')], []],
+      ['an after naming no step', [st('a', [], { after: ['nobody'] }), st('b', [], { after: ['a'] })], ['a']],
+    ];
+    for (const [name, steps, want] of SAMPLES) check(`agreement with runner.plan_steps: ${name}`, same(due(build(steps).it), want), due(build(steps).it));
+    { // the host reports noRounds: true with the move that starts a build; Build Studio keeps it, so the build runs by the new rule
+      const d = M.openDoc(M.normalize({ items: [{ id: 'p-q', title: 'Fresh', app: 'devconsole', status: 'queued', steps: [st('a', ['x.ts']), st('b', ['x.ts'])] }] }), { cap: 2, stepSlots: 6 } as any);
+      const it = M.pipelineReport(d, { id: 'p-q', status: 'splitting', noRounds: true });
+      const late = build([st('a', ['x.ts'], { status: 'running' }), st('b', ['x.ts'])], { noRounds: false });
+      M.pipelineReport(late.doc, { id: 'p-n', noRounds: true });
+      check('Build Studio keeps noRounds: true from the move to splitting; a build already building keeps its rounds',
+        it.build?.noRounds === true && !M.inRounds(it) && M.inRounds(late.it) && late.it.build?.noRounds !== true, [it.build, late.it.build]);
+    }
     check('two different builds still never run on the same files at the same time', same(M.stepWaits(two, 'p-n', ['a', 'b']).map((w) => [w.step, w.waitingOn.map((x: M.Rec) => [x.id, x.step, x.files])]), [['a', [['p-m', 'm', ['x.ts']]]]]), M.stepWaits(two, 'p-n', ['a', 'b']));
   }
   // two steps that change the same file anyway: the clash is a line of the build's history, and what a step changed

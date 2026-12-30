@@ -994,8 +994,18 @@ const over = (s: Step | undefined): boolean => !!s && (s.status === 'done' || s.
  */
 export const inRounds = (it: Rec): boolean => IN_PIPELINE.has(it.status) && it.noRounds !== true && it.build?.noRounds !== true;
 
-/** The steps of a build a step still waits for: the steps in its `after` list that are not done or skipped. */
-const needs = (st: Step, byId: Map<string, Step>): Step[] => ((st.after ?? []) as string[]).filter((a) => a !== st.id && byId.has(a) && !over(byId.get(a))).map((a) => byId.get(a)!);
+/** "Prove it …": the step that tries out what the others built; it waits for every step before it (host/runner.py PROVES_RE). */
+const PROVES_RE = /^prove\b/i;
+
+/** The steps of a build a step still waits for: the steps in its `after` list that are not done or skipped, and for a
+ * "Prove it" step every step before it too (as host/runner.py plan_steps; `byId` is in the plan's order). */
+const needs = (st: Step, byId: Map<string, Step>): Step[] => {
+  const ids: string[] = [...((st.after ?? []) as string[])];
+  if (PROVES_RE.test(String(st.title ?? '')) || PROVES_RE.test(String(st.text ?? ''))) {
+    for (const id of byId.keys()) { if (id === st.id) break; if (!ids.includes(id)) ids.push(id); }
+  }
+  return ids.filter((a) => a !== st.id && byId.has(a) && !over(byId.get(a))).map((a) => byId.get(a)!);
+};
 
 /**
  * The steps of a build that run now or are next: its running steps, and every todo step whose `after` steps are all
@@ -1344,6 +1354,7 @@ export function pipelineReport(doc: Doc, report: unknown, by = 'pipeline'): Item
   }
   if (report.design !== undefined && report.design !== null) applyDesign(it, b, report.design, at, by);
   if (report.branch) b.branch = text(report.branch, 200);
+  if (report.noRounds === true && it.status === 'splitting') b.noRounds = true; // the host starts it with no rounds; a build already building keeps its rounds
   if (isObj(report.pr)) {
     const pr = report.pr;
     b.pr = Object.fromEntries(['number', 'url', 'base', 'stackedOn', 'state'].filter((k) => !blank(pr[k])).map((k) => [k, pr[k]]));
