@@ -98,6 +98,13 @@ check_ci dispatches android.yml again, at most CI_DISPATCHES times, each recorde
 ci-none` and the driver holds the line saying Actions may be off or the workflow disabled. A run that starts later is
 read as usual.
 
+**No rounds** (Dec 30 2026): a build that starts now is reported with `noRounds: true` (`split_next`, with the move
+to `splitting`) and Build Studio hands it back on the build's record. For such a build `plan_steps` is given the
+record (`_rule`): a step starts as soon as every step in its `after` list is finished and a step slot is free, no
+group or round is waited for, and every step of a build with more than one step works in a worktree of its own
+(`together.apart`), brought in when it ends. `idle_slots()` has nothing to say about it. A build without the mark (one
+that was already running) finishes in rounds, with the worktree choice it had.
+
 **Two steps that change the same file anyway** (Dec 27 2026, host/together.py): the splitter's file list is a
 forecast, so a step sometimes changes a file it did not name. A step that runs side by side with others works in a
 worktree of its own (`run_step`), and `collect` brings each one into the build's branch in the order the runs ended,
@@ -118,7 +125,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from . import fixer, jam, launcher, notes, prci, splitter, throttle, together
-from .runner import plan_steps
+from .runner import no_rounds, plan_steps
 
 FOLDER = "pipeline"
 ADAPTER_ID = "pipeline"
@@ -200,6 +207,18 @@ def _no_hands(bid: str | None) -> dict[str, Any] | None:
     """A refusal when this process can't do git / gh / headless work (the console container), else None."""
     why = launcher.host_ready()
     return {"ok": False, "id": bid, "state": "refused", "note": why} if why else None
+
+
+NO_ROUNDS = {"noRounds": True}   # reported with the move that starts a build: it runs with no rounds (host/runner.py)
+
+
+def _rule(b: dict[str, Any]) -> dict[str, Any]:
+    """The build as runner.plan_steps reads its rule: `noRounds: true` on the record Build Studio hands out, or on its
+    `build` part (where Build Studio keeps what the pipeline reported), means no rounds. Any other build (one that was
+    already running when the rule landed) finishes in rounds, in the worktrees it chose then."""
+    if not no_rounds(b) and isinstance(b.get("build"), dict) and b["build"].get("noRounds") is True:
+        return {**b, "noRounds": True}
+    return b
 
 
 def groups_note(groups: list[list[str]], steps: list[dict]) -> str:
@@ -356,7 +375,7 @@ def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
         n_made = len(d["steps"])
         at_once = sum(1 for x in d["steps"] if not x["after"])
         try:
-            r = s.report({"id": item["id"], "status": "splitting",
+            r = s.report({"id": item["id"], "status": "splitting", **NO_ROUNDS,
                           "design": {"slots": slots, "steps": [_designed(x) for x in d["steps"]]},
                           "note": f"the splitter made {n_made} build step{'' if n_made == 1 else 's'} from the plan's {plan_n} step{'' if plan_n == 1 else 's'}"
                                   f" for {slots} slot{'' if slots == 1 else 's'}; {at_once} can start at once"}, by)
@@ -399,7 +418,7 @@ def split_next(dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
     n = len(steps)
     told = sum(1 for x in filled if x["files"])
     waits = sum(1 for x in res["steps"] if x["after"])
-    first = {"id": item["id"], **({} if took_design else {"status": "splitting"}), **({"steps": reported} if reported else {}),
+    first = {"id": item["id"], **({} if took_design else {"status": "splitting"}), **NO_ROUNDS, **({"steps": reported} if reported else {}),
              "note": ((loud["note"] + " ") if loud and not made else "")
                      + f"splitting {n} {'build ' if made else ''}step{'' if n == 1 else 's'} by the files they change"
                      + (f" (worked out the files of {told} of them)" if told else "")
@@ -450,6 +469,8 @@ def idle_slots(item_id: str = "") -> dict[str, Any] | None:
     c = s.control()
     sl = c.get("stepSlots")
     if c.get("paused") or not isinstance(sl, dict):
+        return None
+    if no_rounds(_rule(b)):   # no rounds: a step that could start is in the plan's `run` already, none waits for a round
         return None
     steps = b.get("steps") or []
     groups = s.parallel_groups(b["id"])
@@ -525,9 +546,9 @@ def next_steps(item_id: str = "") -> dict[str, Any]:
         return {"ok": True, "id": item_id or None, "state": "none",
                 "note": f"{item_id} is not building" if item_id else "no build is building"}
     steps = b.get("steps") or []
-    plan = plan_steps(s.parallel_groups(b["id"]), steps)
+    plan = plan_steps(s.parallel_groups(b["id"]), steps, _rule(b))
     briefs = {x["id"]: x.get("brief", "") for x in steps}
-    return {"ok": True, "id": b["id"], "title": b.get("title", ""), **plan,
+    return {"ok": True, "id": b["id"], "title": b.get("title", ""), **plan, "noRounds": no_rounds(_rule(b)),
             "briefs": {x: briefs[x] for x in plan["run"]}}
 
 
@@ -544,7 +565,7 @@ def launch_plan(item_id: str = "", step_id: str = "") -> dict[str, Any]:
     if b is None:
         return {"ok": True, "state": "none", "note": f"{item_id} is not building" if item_id else "no build is building"}
     if not step_id:
-        plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [])
+        plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [], _rule(b))
         if not plan["run"]:
             return {"ok": True, "id": b["id"], "state": plan["state"], "note": plan["note"]}
         step_id = plan["run"][0]
@@ -687,7 +708,7 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline") -> dict
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: no step starts"}
     if (nh := _no_hands(b["id"])):
         return nh
-    plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [])
+    plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [], _rule(b))
     if not plan["run"]:
         return {"ok": True, "id": b["id"], "state": plan["state"], "note": plan["note"]}
     step_id = step_id or plan["run"][0]
@@ -697,7 +718,9 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline") -> dict
         return full
     if (busy := _files_busy(s, b["id"], step_id)):
         return busy
-    side = len(next((g for g in s.parallel_groups(b["id"]) if step_id in g), [])) > 1
+    # a worktree of its own (host/together.py): every step of a no-rounds build with more than one step, since another
+    # may start beside it at any moment; in rounds, a step whose round holds another step
+    side = together.apart(b, next((g for g in s.parallel_groups(b["id"]) if step_id in g), []), no_rounds(_rule(b)))
     if together.clashes(step_id):   # a step that is to do starts from a first try: an earlier trip's clash re-runs are not this one's
         together.clear_step(b["id"], step_id)
     try:
@@ -958,7 +981,7 @@ def fail_blocked(item_id: str, by: str = "pipeline") -> dict[str, Any]:
     b = _building(s, item_id) if item_id else None
     if b is None:
         return {"ok": True, "state": "none", "note": f"{item_id or '(no id)'} is not building"}
-    plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [])
+    plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [], _rule(b))
     if plan["state"] != "blocked":
         return {"ok": True, "id": b["id"], "state": "none", "note": f"no step of {b['id']} is failed ({plan['note']})"}
     c = s.control()
@@ -1042,7 +1065,7 @@ def open_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> d
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: no PR is opened"}
     if (nh := _no_hands(b["id"])):
         return nh
-    plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [])
+    plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [], _rule(b))
     if plan["state"] != "all-done":
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"not every step is done ({plan['note']})"}
     wt = launcher.data_dir() / "worktrees" / b["id"]

@@ -730,6 +730,11 @@ _sw = importlib.util.spec_from_file_location("pipeline_splitter_waits", HERE / "
 SW = importlib.util.module_from_spec(_sw)
 _sw.loader.exec_module(SW)
 SW.run(PV.splitter, check, TMP)
+# no rounds (Dec 30 2026): the runner plan fills every step slot, and on the host every step of a build with more than
+# one step works in a worktree of its own, started as soon as the plan says it can (each file has its own scratch repo)
+for _side in ("test_runner_slots.py", "test_own_worktree.py"):
+    _r = subprocess.run([sys.executable, str(HERE / "host" / _side)], capture_output=True, text=True, timeout=600)
+    check(_r.returncode == 0, f"no rounds: host/{_side} passes", (_r.stdout + _r.stderr)[-900:])
 asked_at_take = (TMP / "design-prompts.log").read_text()
 check(asked_at_take.count("You are the AmberX AXF build pipeline's splitting stage.") == 1 and "Design the build steps for the plan below" in asked_at_take
       and "p1. Make the list and its sorting" in asked_at_take and not SV.KEEP_RE.search(asked_at_take),
