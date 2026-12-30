@@ -724,6 +724,12 @@ _dsp = importlib.util.spec_from_file_location("pipeline_dry_split", HERE / "dry_
 DSP = importlib.util.module_from_spec(_dsp)
 _dsp.loader.exec_module(DSP)
 SV.run(PV.splitter, PV, DSP, check, TMP, D)
+# the pass after the design adds no waits the design did not give, and a file a step's text only mentions is not a file
+# it changes (Dec 30 2026): host/test_splitter_waits.py
+_sw = importlib.util.spec_from_file_location("pipeline_splitter_waits", HERE / "host" / "test_splitter_waits.py")
+SW = importlib.util.module_from_spec(_sw)
+_sw.loader.exec_module(SW)
+SW.run(PV.splitter, check, TMP)
 asked_at_take = (TMP / "design-prompts.log").read_text()
 check(asked_at_take.count("You are the AmberX AXF build pipeline's splitting stage.") == 1 and "Design the build steps for the plan below" in asked_at_take
       and "p1. Make the list and its sorting" in asked_at_take and not SV.KEEP_RE.search(asked_at_take),
