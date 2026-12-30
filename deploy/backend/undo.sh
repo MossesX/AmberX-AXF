@@ -9,7 +9,7 @@
 #      node deploy/axhub/connect.mjs axf-backend.downstream.json [live --live] --remove, which points axHub's
 #      `devconsole` service back at the console (devconsole.downstream.json). The token it needs comes from the
 #      environment (AMBERX_MCP_TOKEN), or from the connection file's own env file when that is readable.
-#   2. the console: takes its back end address ($AXF_BACKEND_ADDRESS_KEY, AMBERX_BACKEND_URL) out of its env file
+#   2. the console: takes its back end address ($AXF_BACKEND_ADDRESS_KEY, AXF_BACKEND_URL) out of its env file
 #      (live /etc/devconsole/env, sandbox /etc/devconsole-sandbox/env). A running console keeps the address it
 #      started with until it is made again (its installer); the script says so when that is the case.
 #   3. the back end: stops its container (live axf-backend, sandbox axf-backend-sandbox). It is stopped, not
@@ -36,7 +36,7 @@ done
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
 CONNECTION="$REPO/deploy/axhub/axf-backend.downstream.json"
-KEY="${AXF_BACKEND_ADDRESS_KEY:-AMBERX_BACKEND_URL}"
+KEY="${AXF_BACKEND_ADDRESS_KEY:-AXF_BACKEND_URL}"
 if [ "$TARGET" = live ]; then
   CONTAINER="${AXF_BACKEND_CONTAINER:-axf-backend}"
   ENV_FILE="${DEVCONSOLE_ENV_FILE:-/etc/devconsole/env}"

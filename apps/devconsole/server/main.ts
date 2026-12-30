@@ -20,7 +20,13 @@
  *                         off a test copy of the repo by deploy/install-sandbox.sh); `amberx.host` says both
  *   AXF_ROLE              which parts start (server-role@1, role.ts): unset or "all" = the page and the back end
  *                         together, as always; "backend" = the same stores, routes and /mcp with no page, plus
- *                         GET /healthz (container axf-backend, deploy/backend/)
+ *                         GET /healthz (container axf-backend, deploy/backend/); "console" = the page only
+ *   AXF_BACKEND_URL       the back end's address (http://axf-backend:7310). Set, the process is the console role: it
+ *                         serves the page and passes every other call to that address (backend-proxy.ts), opens no
+ *                         store and does not use a database address. Unset = today, nothing changes.
+ *
+ * Every role with the stores (unset, "all", "backend") answers GET /framework/rules from the real rules store
+ * (rules-api@1, `handleFrameworkRules`): axHub serves it at https://axhub.amberxai.com/framework/rules.
  *
  * All of it comes from the installer's env file (`deploy/install-devconsole.sh`), never from the image. The process
  * writes no file: the container's file system is read-only and it has no volume. The page and the assets its look is
@@ -51,15 +57,18 @@ import { createSharedSkins, createSkinLibrary } from '../../../framework/core/am
 import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
 import { createRulesStore, rulesDefaults, type RulesDb } from '../../../framework/core/rules-store';
+import { RULES_API_PATH, handleFrameworkRules } from '../../../framework/core/rules-api';
 import { createRulesBook } from '../../../framework/core/rules-book';
 import { rulesCommands } from '../../../framework/core/rules-commands';
 import rulesDoc from '../../../framework/schemas/framework-rules.json';
 import { LANDED_DIR, loadHostFiles } from './files';
-import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, hostCommands, hostInfo, type HostRequest } from './host';
+import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, hostCommands, hostInfo, type HostRequest, type HostResponse } from './host';
+import { createBackendProxy } from './backend-proxy';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pluginSource, standaloneFolders } from './plugins';
 import { HUB_SERVICE, createHubService, offeredOwners } from './hub-service';
 import { pageErrorCommands } from '../page-errors.mjs';
-import { HEALTHZ_PATH, healthzAnswer, pathOfUrl, serverParts } from './role';
+import { HEALTHZ_PATH, healthzAnswer, pathOfUrl, serverParts, type ServerParts } from './role';
 
 const env = (name: string): string | undefined => process.env[name];
 const log = (line: string) => console.log(`[devconsole] ${new Date().toISOString()} ${line}`);
@@ -99,9 +108,51 @@ const asking = new AsyncLocalStorage<Person>();
  */
 const hubSession = new AsyncLocalStorage<string>();
 
+/**
+ * One answer out: a long one (the shell's view with a list of hundreds of rows, the stylesheet, the page's script) goes
+ * out packed where the browser takes it, so a phone gets a tenth of the bytes.
+ */
+function send(req: IncomingMessage, res: ServerResponse, r: HostResponse): void {
+  const packed = req.method !== 'HEAD' && typeof r.body === 'string' && r.body.length >= PACK_FROM_BYTES && /\bgzip\b/.test(String(req.headers['accept-encoding'] ?? '')) && !Object.keys(r.headers).some((k) => k.toLowerCase() === 'content-encoding');
+  if (!packed) { res.writeHead(r.status, r.headers); res.end(req.method === 'HEAD' ? undefined : r.body); return; }
+  gzip(r.body, (err, body) => {
+    if (err) { res.writeHead(r.status, r.headers); res.end(r.body); return; }
+    res.writeHead(r.status, { ...r.headers, 'content-encoding': 'gzip', vary: 'accept-encoding', 'content-length': String(body.length) });
+    res.end(body);
+  });
+}
+
+/** Stop on SIGTERM / SIGINT: let what is running finish, at most ten seconds. */
+function stopOnSignal(server: ReturnType<typeof createServer>): void {
+  for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { log(`${sig}: stopping`); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 10_000).unref(); });
+}
+
+/**
+ * The console role: only the screen. The page is served here; every other call goes to the back end unchanged
+ * (backend-proxy.ts). No store is opened and the database address, if one is still set, is not used.
+ */
+function startConsole(parts: ServerParts): void {
+  if ((env(HOST_ENV.database) ?? '').trim()) log('a database address is set: the console role does not use it (the back end has the database)');
+  const shipped = loadHostFiles();
+  const info = hostInfo(env);
+  log(`page and ${shipped.assetCount} look assets read; every other call goes to the back end at ${new URL(parts.backend).host}`);
+  const proxy = createBackendProxy({ backend: parts.backend, page: shipped.page, env, send, log });
+  const server = createServer((req, res) => {
+    if (parts.healthz && pathOfUrl(req.url) === HEALTHZ_PATH) { const h = healthzAnswer(parts.role, req.method ?? 'GET', info.sha); res.writeHead(h.status, h.headers); res.end(req.method === 'HEAD' ? undefined : h.body); req.resume(); return; }
+    proxy.handle(req, res);
+  });
+  // an event stream passed through stays open as long as the back end keeps it open
+  server.keepAliveTimeout = 120_000;
+  server.requestTimeout = 0;
+  const port = Number(env(HOST_ENV.port)) || HOST_PORT;
+  server.listen(port, '0.0.0.0', () => log(`amberx-shell@1 on :${port} as console (the page; every other call to the back end, database not used)`));
+  stopOnSignal(server);
+}
+
 async function main() {
   // which parts this process starts (role.ts): asked first, so an unknown AXF_ROLE stops it before anything opens
   const parts = serverParts(env);
+  if (parts.role === 'console') { log('role console: the page only, every other call passed to the back end'); startConsole(parts); return; }
   if (parts.role !== 'all') log(`role ${parts.role}: the stores, their routes and /mcp, no page`);
   const sql = await openDatabase();
   const db = sql ? createAmberxDb({ sql, user: () => userIdOf(asking.getStore()) }) : null;
@@ -331,6 +382,13 @@ async function main() {
   const server = createServer((req, res) => {
     // the back end's plain health address: open, says only that it is up and its role
     if (parts.healthz && pathOfUrl(req.url) === HEALTHZ_PATH) { const h = healthzAnswer(parts.role, req.method ?? 'GET', info.sha); res.writeHead(h.status, h.headers); res.end(req.method === 'HEAD' ? undefined : h.body); req.resume(); return; }
+    // the rules in force, from the real rules store (rules-api@1): what axHub serves at /framework/rules (read only, no
+    // session: a reader needs none, and the store answers 503 rather than the shipped rules when it is away)
+    if (parts.stores && pathOfUrl(req.url).replace(/\/+$/, '') === RULES_API_PATH) {
+      req.resume();
+      void handleFrameworkRules({ method: req.method ?? 'GET', url: req.url ?? '/' }, { store: rules }).then((r) => send(req, res, r), (e: Error) => send(req, res, { status: 500, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, body: JSON.stringify({ ok: false, code: 'not_available', error: `The rules could not be read: ${e.message}` }) }));
+      return;
+    }
     // a file's bytes never go through the shell: straight to the file service and back, as streams
     if (relay && (req.url ?? '').startsWith('/api/files/')) { void asking.exit(() => relay!.handle(req, res)).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); return; }
     const chunks: Buffer[] = [];
@@ -343,23 +401,13 @@ async function main() {
       for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(',') : v;
       const request: HostRequest = { method: req.method ?? 'GET', url: req.url ?? '/', headers, body: tooBig ? 'x'.repeat(MAX_BODY_BYTES + 1) : Buffer.concat(chunks).toString('utf8') };
       // nobody is asking yet: the host says who, from the hub's signed answer, before anything is read or saved
-      void hubSession.run(hubCookieOf(headers.cookie), () => asking.exit(() => host.handle(request))).then((r) => {
-        // a long answer (the shell's view with a list of hundreds of rows, the stylesheet, the page's script) goes
-        // out packed where the browser takes it: a phone gets a tenth of the bytes
-        const packed = req.method !== 'HEAD' && typeof r.body === 'string' && r.body.length >= PACK_FROM_BYTES && /\bgzip\b/.test(headers['accept-encoding'] ?? '') && !Object.keys(r.headers).some((k) => k.toLowerCase() === 'content-encoding');
-        if (!packed) { res.writeHead(r.status, r.headers); res.end(req.method === 'HEAD' ? undefined : r.body); return; }
-        gzip(r.body, (err, body) => {
-          if (err) { res.writeHead(r.status, r.headers); res.end(r.body); return; }
-          res.writeHead(r.status, { ...r.headers, 'content-encoding': 'gzip', vary: 'accept-encoding', 'content-length': String(body.length) });
-          res.end(body);
-        });
-      });
+      void hubSession.run(hubCookieOf(headers.cookie), () => asking.exit(() => host.handle(request))).then((r) => send(req, res, r));
     });
   });
   server.keepAliveTimeout = 120_000;
   const port = Number(env(HOST_ENV.port)) || HOST_PORT;
   server.listen(port, '0.0.0.0', () => log(`amberx-shell@1 on :${port}${parts.role !== 'all' ? ` as ${parts.role}` : ''} (${shell.engines.ids.length} engines, database ${sql ? 'ready' : 'not available'})`));
-  for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { log(`${sig}: stopping`); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 10_000).unref(); });
+  stopOnSignal(server);
 }
 
 asking.run(CONSOLE_PERSON, main).catch((e: Error) => { log(`could not start: ${e.message}`); process.exit(1); });

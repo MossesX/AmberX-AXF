@@ -76,3 +76,52 @@ docker compose -f deploy/backend/docker-compose.yml down
 and point whatever was moved back at the console (`http://devconsole:7310`; for axHub:
 `node deploy/axhub/connect.mjs axf-backend.downstream.json [live --live] --remove`). Every piece is undone that way,
 because no data moves: the console still has its database address and every store, so it serves on as before.
+
+## The console only the screen (piece 3)
+
+One line in the console's env file switches it: **`AXF_BACKEND_URL=http://axf-backend:7310`** (the sandbox:
+`http://axf-backend-sandbox:7310`). With it the console (`apps/devconsole/server/backend-proxy.ts`, backend-proxy@1)
+serves the page itself (the page, its script and what it imports, `axf.css`, `desktop.css`, the fonts) and passes
+every other call to the back end unchanged: the same method, path, headers (the Host and the hub's signed headers, so
+the back end checks the wall as before), body, status and answer, streamed both ways. That is every store and its
+routes (file store, accounts, rules store, app registry, settings, skins, screen edits and landing, page error log,
+`/look.css`, `/skins.css`), axHub's way in at `/mcp` and `GET /framework/rules`. It opens no store. `AXF_ROLE=console`
+is the same, and refuses to start without `AXF_BACKEND_URL`. Unset, nothing changes from today.
+
+The console reaches the back end by name on `axf-data` (the console is already on that network for Postgres).
+
+`deploy/install-devconsole.sh` writes the env file again on every deploy and does not carry `AXF_BACKEND_URL` over
+yet: a redeploy puts the console back to the whole console (the undo, which is safe). Carrying the line over is the
+installer's change, before the live switch is left on.
+
+The back end away: the owner still gets the page, every call answers `503 not_available` with a plain line, and
+`/api/health` answers 200 with `backend: "not_reachable"` (so the container stays healthy). Nothing is lost: the data
+is in Postgres.
+
+Both roles with the stores (unset or `all`, and `backend`) answer `GET /framework/rules` from the real rules store
+(rules-api@1, read only, no session, `?owner=&kind=&appliesTo=&state=&version=`); when the store does not answer it
+is `503`, never the shipped rules. axHub serves it at `https://axhub.amberxai.com/framework/rules`.
+
+### The order of the switch (sandbox first, then live)
+
+1. **Back up the database first:** `deploy/backend/backup-db.sh` then `verify-backup.sh` (made by the backup step,
+   `BACKUP.md`); go on only on `OK`. Sandbox: `AMBERX_BACKUP_DB=amberx_sandbox`.
+2. The back end is up and healthy (above: *Start it*, *Check it*), from an image that has `backend-proxy.ts`
+   (`docker run --rm <image> grep -c backend-proxy host.mjs` > 0).
+3. Add `AXF_BACKEND_URL=http://axf-backend-sandbox:7310` to `/etc/devconsole-sandbox/env` and restart the sandbox
+   console. Its log says `as console (the page; every other call to the back end, database not used)`.
+4. Check every call passes: open the sandbox desktop, open each app, change a setting, mark a skin favorite, log a
+   page error, upload a file; `apps/devconsole/server/backend-proxy.test.ts` is the same list, run in CI.
+5. Stop the sandbox console: axHub still reads and writes everything through the back end (piece 2 points axHub's
+   service at it). Start it again.
+6. **Last:** take `AMBERX_DATABASE_URL` out of the sandbox console's env file and restart it. Until then a database
+   address that is set is simply not used.
+7. Only after the sandbox passed every step: the same on live (`/etc/devconsole/env`, `http://axf-backend:7310`,
+   back up `amberx` first).
+
+### Undo
+
+Unset `AXF_BACKEND_URL` (take the line out of the env file) and restart the console: it is the whole console again
+(`AXF_ROLE` unset = `all`). If step 6 was done, put `AMBERX_DATABASE_URL` back first. `deploy/backend/undo.sh` does
+the whole undo (it takes `AXF_BACKEND_URL` out of the env file). Each step is undone by pointing back at the console,
+because no data moves.

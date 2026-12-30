@@ -53,6 +53,7 @@ const route = (path: string, methods: readonly string[], who: AccessWho, at: Acc
 export const ROUTES: readonly AccessRoute[] = Object.freeze([
   route('/api/health', READ, 'anyone', 'host', 'whether the host is up: nothing of anybody\'s'),
   route('/healthz', READ, 'anyone', 'backend', 'whether the back end (the console\'s server as AXF_ROLE=backend) is up, and its role: nothing of anybody\'s'),
+  route('/framework/rules', READ, 'anyone', 'backend', 'the rules in force, read only, from the rules store (rules-api@1; axHub serves it at axhub.amberxai.com/framework/rules): the framework\'s rules, nothing of anybody\'s'),
   route('/mcp', ['POST'], 'hub', 'host', 'axHub\'s own door, with axHub\'s own token; it acts for the owner under the hub\'s approvals'),
   route('/', READ, 'everyone', 'host', 'the page: your own desktop (a user while AmberX is closed to users, or paused: one plain page)'),
   route('/main.mjs', READ, 'everyone', 'host', 'the page\'s script'),

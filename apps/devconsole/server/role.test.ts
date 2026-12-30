@@ -13,7 +13,7 @@ import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HEALTHZ_PATH, ROLE_ENV, ROLE_FRAME, SERVER_ROLES, healthzAnswer, partsOf, pathOfUrl, serverParts, serverRole } from './role';
+import { BACKEND_URL_ENV, HEALTHZ_PATH, ROLE_ENV, ROLE_FRAME, SERVER_ROLES, backendUrl, healthzAnswer, partsOf, pathOfUrl, serverParts, serverRole } from './role';
 import { HOST_ENV, MCP_PATH, wallSign } from './host';
 import { ROUTES, routeOf } from '../../../framework/core/amberx-access';
 
@@ -25,18 +25,27 @@ const check = (name: string, ok: boolean, detail = '') => { if (ok) passed++; el
 const envOf = (o: Record<string, string>) => (n: string) => o[n];
 
 /* ------------------------------------------------------------------ the rules */
-check('the contract names stay as other steps rely on them', ROLE_ENV === 'AXF_ROLE' && HEALTHZ_PATH === '/healthz' && MCP_PATH === '/mcp' && SERVER_ROLES.join(',') === 'all,backend');
+check('the contract names stay as other steps rely on them', ROLE_ENV === 'AXF_ROLE' && HEALTHZ_PATH === '/healthz' && MCP_PATH === '/mcp' && SERVER_ROLES.join(',') === 'all,backend,console' && BACKEND_URL_ENV === 'AXF_BACKEND_URL');
 check('unset is "all"', serverRole(envOf({})) === 'all');
 check('blank is "all"', serverRole(envOf({ AXF_ROLE: '  ' })) === 'all');
 check('"all" is "all"', serverRole(envOf({ AXF_ROLE: 'all' })) === 'all');
 check('"backend" is the back end (case and spaces aside)', serverRole(envOf({ AXF_ROLE: 'backend' })) === 'backend' && serverRole(envOf({ AXF_ROLE: ' BackEnd ' })) === 'backend');
 let thrown = '';
 try { serverRole(envOf({ AXF_ROLE: 'frontend' })); } catch (e) { thrown = (e as Error).message; }
-check('an unknown role stops the start, naming what it takes', /frontend/.test(thrown) && /all or backend/.test(thrown), thrown);
+check('an unknown role stops the start, naming what it takes', /frontend/.test(thrown) && /all or backend or console/.test(thrown), thrown);
 const all = partsOf('all');
 check('"all" is today\'s server: page, stores and /mcp, and no extra address', all.page && all.stores && all.mcp && !all.healthz);
 const back = partsOf('backend');
 check('"backend" starts the stores and /mcp and /healthz, and no page', !back.page && back.stores && back.mcp && back.healthz);
+const con = serverParts(envOf({ AXF_ROLE: 'console', AXF_BACKEND_URL: 'http://axf-backend:7310/' }));
+check('"console" serves the page and passes everything else to the back end: no store, no /mcp of its own', con.role === 'console' && con.page && !con.stores && !con.mcp && con.healthz && con.backend === 'http://axf-backend:7310');
+check('AXF_BACKEND_URL alone makes the console role (its undo is unsetting it)', serverRole(envOf({ AXF_BACKEND_URL: 'http://axf-backend:7310' })) === 'console' && serverRole(envOf({ AXF_BACKEND_URL: ' ' })) === 'all');
+check('with AXF_ROLE=backend or all the address is not used', serverParts(envOf({ AXF_ROLE: 'backend', AXF_BACKEND_URL: 'http://x:1' })).backend === '' && serverParts(envOf({ AXF_ROLE: 'all', AXF_BACKEND_URL: 'http://x:1' })).stores);
+let noUrl = '';
+try { serverParts(envOf({ AXF_ROLE: 'console' })); } catch (e) { noUrl = (e as Error).message; }
+check('"console" without AXF_BACKEND_URL stops the start, naming it', /AXF_BACKEND_URL/.test(noUrl), noUrl);
+const badUrls = ['ftp://x:1', 'http://user:pw@x:1', 'http://x:1/api', 'x:1'].filter((u) => { try { backendUrl(envOf({ AXF_BACKEND_URL: u })); return true; } catch { return false; } });
+check('AXF_BACKEND_URL is an address alone (no path, no user or password, http or https)', badUrls.length === 0 && backendUrl(envOf({ AXF_BACKEND_URL: 'https://axf-backend' })) === 'https://axf-backend', badUrls.join(' '));
 check('serverParts asks the environment', serverParts(envOf({ AXF_ROLE: 'backend' })).role === 'backend' && serverParts(envOf({})).role === 'all');
 check('a URL\'s path drops its query', pathOfUrl('/healthz?x=1') === '/healthz' && pathOfUrl(undefined) === '/' && pathOfUrl('') === '/');
 const h = healthzAnswer('backend', 'GET', 'abc123');

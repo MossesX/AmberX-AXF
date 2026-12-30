@@ -27,7 +27,7 @@ check('the frame and the shell\'s id are the ones the rest of the framework uses
 /* ---------------- routes ---------------- */
 check('every route says who may use it, how it is asked, where it is answered and what it is', ROUTES.length >= 12 && ROUTES.every((r) => (ACCESS_WHO as readonly string[]).includes(r.who) && r.methods.length > 0 && r.methods.every((m) => /^[A-Z]+$/.test(m)) && ['host', 'relay', 'files', 'backend'].includes(r.at) && r.what.trim().length > 10 && r.path.startsWith('/')));
 check('no route is listed twice', new Set(ROUTES.map((r) => `${r.at} ${r.path}`)).size === ROUTES.length);
-check('only the health answers are open to anyone, and they are read only', ROUTES.filter((r) => r.who === 'anyone').map((r) => r.path).join() === '/api/health,/healthz' && !routeTakes(routeOf('/api/health')!, 'POST') && !routeTakes(routeOf('/healthz')!, 'POST'));
+check('only the health answers and the rules in force are open to anyone, and they are read only', ROUTES.filter((r) => r.who === 'anyone').map((r) => r.path).join() === '/api/health,/healthz,/framework/rules' && ['/api/health', '/healthz', '/framework/rules'].every((p) => !routeTakes(routeOf(p)!, 'POST')));
 check('the back end\'s health address is answered by the back end alone, never by the host', routeOf('/healthz')?.at === 'backend' && routeOf('/healthz', 'host') === null);
 check('axHub\'s door is axHub\'s alone', routeOf('/mcp')?.who === 'hub' && ROUTES.filter((r) => r.who === 'hub').length === 1);
 check('no route of the host is the owner\'s by its path: what is the owner\'s is a command, refused by name', !ROUTES.some((r) => r.who === 'owner'));

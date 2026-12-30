@@ -48,7 +48,7 @@ argument on the host.
 Other names: `AMBERX_BACKUP_DB` (amberx), `AXF_DATA_DB` (axf-data-db), `AXF_DATA_PG_ADMIN` (axf),
 `AXF_BACKEND_BACKUPS` (~/hub/data/axf-backend/backups). `undo.sh`: `AXF_BACKEND_CONTAINER` (live `axf-backend`,
 sandbox `axf-backend-sandbox`), `DEVCONSOLE_ENV_FILE` (live `/etc/devconsole/env`, sandbox
-`/etc/devconsole-sandbox/env`), `AXF_BACKEND_ADDRESS_KEY` (`AMBERX_BACKEND_URL`), `AMBERX_MCP_TOKEN` (read from
+`/etc/devconsole-sandbox/env`), `AXF_BACKEND_ADDRESS_KEY` (`AXF_BACKEND_URL`), `AMBERX_MCP_TOKEN` (read from
 the connection file's own env file when unset).
 
 ## What the check proves
