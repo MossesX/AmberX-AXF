@@ -1,0 +1,15 @@
+{
+  "$axf": "axhub-downstream@1",
+  "note": "The new console's back end (container axf-backend, the console's image started with AXF_ROLE=backend) as axHub's way into the new console: piece 2 of the split, the console container is only UI. It takes over the service prefix `devconsole`, so every tool keeps its name (devconsole.<tool>) and every session and voice command keeps working; only the address moves from the console to the back end. Undo: connect devconsole.downstream.json again (`replaces`), which points the same service back at the console. The back end serves the same door as the console (same image, same inside port 7310, same token), so its tools and approvals are the ones written in devconsole.downstream.json (`toolsFrom`). axHub's container must be on the internal axf-data network to reach it; deploy/axhub/connect.mjs joins it. The token is AMBERX_MCP_TOKEN from the hub's environment (written root only by deploy/install-devconsole.sh to the file below); never in the repo.",
+  "id": "axf-backend",
+  "name": "Dev Console (new)",
+  "url": "http://axf-backend:7310/mcp",
+  "transport": "streamable-http",
+  "auth": { "type": "bearer", "env": "AMBERX_MCP_TOKEN", "file": "/etc/devconsole/axhub.env" },
+  "network": "axf-data",
+  "prefix": "devconsole",
+  "health": "http://axf-backend:7310/healthz",
+  "replaces": "devconsole.downstream.json",
+  "toolsFrom": "devconsole.downstream.json",
+  "stores": "nothing: every call is forwarded; the back end answers from the console's own rows in Postgres"
+}
