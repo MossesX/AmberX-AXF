@@ -1,6 +1,6 @@
 {
   "$axf": "axhub-downstream@1",
-  "note": "axf-data as an axHub downstream (route only: axHub keeps the service token, never the data). axHub proxies POST /mcp to the url with the token as a bearer, the same way it proxies the console's /mcp, and lists the tools under the prefix. Its container joins the internal axf-data network (deploy/install-data.sh, AXF_DATA_CLIENTS). Data tokens: conf/env/axhub.env on the VPS (AXF_DATA_TOKEN); never in the repo.",
+  "note": "axf-data as an axHub downstream (route only: axHub keeps the service token, never the data). axHub proxies POST /mcp to the url with the token as a bearer, the same way it proxies the console's /mcp, and lists the tools under the prefix. axHub's container must be on the internal axf-data network to reach it; its Coolify container name changes on every deploy, so deploy/axhub/connect.mjs joins it to the network when it connects this file (and again after an axHub redeploy). Data tokens: conf/env/axhub.env on the VPS (AXF_DATA_TOKEN); never in the repo. `tools` and `confirm` are the door's own list (services/axf-data/mcp.py, checked against the live door Dec 30 2026).",
   "id": "axf-data",
   "name": "Console data (axf-data)",
   "url": "http://axf-data:7700/mcp",
@@ -9,7 +9,7 @@
   "network": "axf-data",
   "prefix": "data",
   "health": "http://axf-data:7700/v1/health",
-  "tools": ["data_status", "notes_list", "note_read", "note_write", "builds_list", "build_get", "build_note", "settings_get", "settings_set", "data_get", "data_list", "data_append"],
-  "confirm": { "note_write": "veto", "build_note": "veto", "settings_set": "veto", "data_append": "veto" },
-  "stores": "nothing: every call is forwarded; axf-data answers with the hub token's grants (notes, builds, settings, planner read/write; ui-review and changes read)"
+  "tools": ["data_status", "notes_list", "note_read", "note_write", "settings_get", "settings_set", "rows_query", "row_patch", "data_get", "data_list", "data_append"],
+  "confirm": { "note_write": "veto", "settings_set": "veto", "row_patch": "veto", "data_append": "veto" },
+  "stores": "nothing: every call is forwarded; axf-data answers with the hub token's grants (notes, settings, planner read/write; ui-review and changes read)"
 }
