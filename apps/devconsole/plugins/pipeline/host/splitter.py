@@ -30,7 +30,9 @@ What pipeline-v1 adds:
 - **"Prove it …" waits for every step before it** (`PROVES_RE`): the step that tries out what the others built needs
   their work, whatever the files and whether or not the model pass answers.
 - **Same folder is not a clash.** Steps wait on each other only when they list the same file (Build Studio's groups);
-  a new file a step creates is its own.
+  a new file a step creates is its own. A design's build steps (Dec 30 2026) do not even wait for that: their waits are
+  the design's "dependsOn" (and "Prove it"), their files the design's "files", never paths their text mentions; two
+  side by side on one file each get a worktree of their own and host/together.py brings the work together.
 - **Wait-for-a-step** (`after`): a step that needs another step's work (the fixer using the fix store) is held until
   that step is done, whatever their files (Build Studio's groups put it after the group holding that step).
 - **A split log** (`explain`): each step's files and where they came from, and why a step is in its round: it starts
@@ -603,13 +605,20 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
     folders_of: list[list[str]] = []
     src: list[str] = []
     looked: list[str] = list(plan_scopes)
-    for s in steps:
+    # a build step of a design (it says which planning steps it covers): its files are the ones the design gave, and it
+    # waits only on what the design said it waits on (Dec 30 2026, build p-3c090577). Paths its text merely mentions are
+    # not files it changes, and no wait is added for a shared file or a step with no file: host/together.py gives a step
+    # beside another its own worktree and brings a real clash together (on p-4e1ab339 the added waits cut 6 to 2)
+    designed = [bool(s.get("covers")) or s.get("from") == "design" for s in steps]
+    for k, s in enumerate(steps):
         text = f"{s.get('title') or ''}\n{s.get('text') or ''}"
         named, folders = plan_list(s, repo)
         sc = list(dict.fromkeys([*folders, *plugins_named(text, names), *plan_scopes]))
         found: list[str] = []
         mine = s.get("filesFrom") == "splitter"
-        if named and not mine:
+        if designed[k]:
+            found, how = named, "design" if named else ""   # the design's "files", never paths picked out of its text
+        elif named and not mine:
             found, how = named, "plan"          # named one by one by a person: kept as they are
         elif named and keep:
             found, how = named, "before"        # worked out before the build was taken
@@ -637,9 +646,10 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
     # the model pass whenever the splitter itself has to say a step's files (the old Fable split, kept quick: one
     # call). Files the step's words name are kept and the model's are added: the words alone are too thin a forecast
     # (a file named in passing is not the list of what a step changes; proved on the desktop build, Dec 27 2026)
-    if any((filled[i] and src[i] in ("", "text")) or not (hand[i][0] or picks[i][0]) for i in range(len(steps))):
+    asks_files = [filled[i] and src[i] in ("", "text") and not designed[i] for i in range(len(steps))]
+    if any(asks_files[i] or not (hand[i][0] or picks[i][0]) for i in range(len(steps))):
         by_scope = {sc: list_files(repo, sc, SCOPE_MAX) for sc in looked}
-        words = plan_text + "\n" + "\n".join(f"{s.get('title') or ''}\n{s.get('text') or ''}" for i, s in enumerate(steps) if filled[i] and src[i] in ("", "text"))
+        words = plan_text + "\n" + "\n".join(f"{s.get('title') or ''}\n{s.get('text') or ''}" for i, s in enumerate(steps) if asks_files[i])
         index, total = index_of(by_scope, words)
         model["index"] = {"shown": len(index), "total": total}
         model["asked"] = True
@@ -648,21 +658,27 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
         if ans.get("problems"):
             model["error"] = "; ".join(ans["problems"][:3])[:300]
         else:
-            m_deps, why = ans["deps"], ans["why"]
+            m_deps = [[] if designed[i] else d for i, d in enumerate(ans["deps"])]   # a design step's waits are the design's
+            why = ans["why"]
             model["said"] = ans["said"][:20]
             picks = [ans["picks"][i] if ans["picks"][i][0] else picks[i] for i in range(len(steps))]
             for i, s in enumerate(steps):
                 if ans["dropped"][i]:
                     model["dropped"][s["id"]] = ans["dropped"][i][:5]
-                if filled[i] and src[i] in ("text", "") and ans["files"][i]:
+                if asks_files[i] and ans["files"][i]:
                     known[i] = list(dict.fromkeys([*known[i], *ans["files"][i]]))[:MAX_FILES]
                     src[i] = "text+model" if src[i] == "text" else "model"
     known = [notes.strip(k)[0] for k in known]   # a model that names a status or notes file: never a step's file
     # a build step of a design (it says which planning steps it covers) waits on what Fable said it waits on, kept below as
     # its own `after`: its words are not read for "step 2" or "Then …". They are Fable's and the plan's, carried in word for
     # word, and name the PLAN's steps ("From the plan's step 1 …" made every build step wait for build step 1: found by the
-    # first real build of a design, Dec 29 2026). Two steps on one file are still put in order.
-    r_deps = rules_deps([{"text": "" if s.get("covers") else f"{s.get('title') or ''}\n{s.get('text') or ''}", "files": known[i]} for i, s in enumerate(steps)])
+    # first real build of a design, Dec 29 2026). Since Dec 30 2026 two build steps on one file are not put in order either
+    # (only the plan's own steps are): "Prove it …" still waits for every step before it
+    r_deps = rules_deps([{"text": "" if designed[i] else f"{s.get('title') or ''}\n{s.get('text') or ''}", "files": [] if designed[i] else known[i]}
+                         for i, s in enumerate(steps)])
+    for i, s in enumerate(steps):
+        if designed[i] and (PROVES_RE.match(str(s.get("title") or "")) or PROVES_RE.match(str(s.get("text") or "").strip())):
+            r_deps[i] = list(range(max(0, i - 20), i))
     pos = {s["id"]: i for i, s in enumerate(steps)}
     out_steps = []
     for i, s in enumerate(steps):
@@ -1038,7 +1054,7 @@ def explain(groups: list[list[str]], steps: list[dict[str, Any]], result: dict[s
     by_id = {s["id"]: s for s in steps}
     info = {x["id"]: x for x in (result or {}).get("steps") or []}
     where = {sid: n for n, g in enumerate(groups) for sid in g}
-    src_words = {"plan": "the plan's list", "before": "worked out before it was taken", "text": "named in its text", "model": "the model pass", "text+model": "its text and the model pass", "": "none found"}
+    src_words = {"plan": "the plan's list", "before": "worked out before it was taken", "text": "named in its text", "model": "the model pass", "text+model": "its text and the model pass", "design": "the design", "": "none found"}
     lines: list[str] = []
     m = (result or {}).get("model") or {}
     if m.get("asked"):
