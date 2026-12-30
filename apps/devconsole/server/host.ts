@@ -289,6 +289,27 @@ function fontFile(page: HostPage | undefined, path: string): HostResponse | null
   const woff = m[1]!.endsWith('.woff2');
   return { status: 200, headers: { 'content-type': woff ? 'font/woff2' : 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin' }, body: bytes };
 }
+/**
+ * The page's own files: the same for everybody signed in, no data in them (the page, its script and what it imports,
+ * the framework's stylesheet and the desktop's layout). The fonts are `fontFile`. Served by the host that has the
+ * page, and by the console role in front of the back end (backend-proxy.ts) from the same bytes.
+ */
+export const PAGE_FILES = Object.freeze(['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/dropdown.mjs', '/axf.css', '/desktop.css'] as const);
+/** One of the page's own files or a bundled font, by its path, or null: not one of them. */
+export function pageFile(page: HostPage, path: string): HostResponse | null {
+  switch (path) {
+    case '/': return file('html', page.html);
+    case '/main.mjs': return file('js', page.script);
+    case '/page-errors.mjs': return file('js', page.errorsScript ?? '');
+    // the desktop widgets' rules, the framework's own file: the page lays the widgets out with the engine itself
+    case '/desktop-widget-rules.mjs': return file('js', page.widgetRules ?? '');
+    // the framework's drop-down, its own file: every drop-down on the desktop is drawn with it
+    case '/dropdown.mjs': return file('js', page.dropdown ?? '');
+    case '/axf.css': return file('css', page.baseCss);
+    case '/desktop.css': return file('css', page.desktopCss ?? '');
+    default: return path.startsWith('/fonts/') ? fontFile(page, path) : null;
+  }
+}
 const answer = (status: number, data: unknown): HostResponse => ({ status, headers: { ...JSON_HEADERS }, body: `${JSON.stringify(data)}\n` });
 const refuse = (status: number, code: string, message: string): HostResponse => answer(status, { $axf: HOST_FRAME, ok: false, code, message });
 const statusOf = (r: ShellResult): number => (r.ok ? 200 : r.code === 'not_available' ? 404 : r.code === 'invalid' ? 400 : 500);
@@ -639,16 +660,10 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     if (route.who === 'owner' && guard && !guard.viewer) return notAllowed(undefined, 'That is Brett\'s own and is not open to your account.');
     if (!routeTakes(route, method)) return refuse(405, 'invalid', `${route.path} is asked with ${route.methods.join(' or ')}.`);
 
-    const files: Record<string, () => HostResponse | Promise<HostResponse>> = o.page ? {
-      '/': () => file('html', o.page!.html),
-      '/main.mjs': () => file('js', o.page!.script),
-      '/page-errors.mjs': () => file('js', o.page!.errorsScript ?? ''),
-      // the desktop widgets' rules, the framework's own file: the page lays the widgets out with the engine itself
-      '/desktop-widget-rules.mjs': () => file('js', o.page!.widgetRules ?? ''),
-      // the framework's drop-down, its own file: every drop-down on the desktop is drawn with it
-      '/dropdown.mjs': () => file('js', o.page!.dropdown ?? ''),
-      '/axf.css': () => file('css', o.page!.baseCss),
-      '/desktop.css': () => file('css', o.page!.desktopCss ?? ''),
+    const files: Record<string, () => HostResponse | Promise<HostResponse>> = o.page ? Object.fromEntries(PAGE_FILES.map((p) => [p, () => pageFile(o.page!, p)!])) : {};
+    // the look you wear and the Skin Manager's cards are read from the store (your own pick, your own list), so the
+    // back end answers them with or without the page (server-role@1: the console role passes them on to it)
+    Object.assign(files, {
       '/look.css': async () => {
         const l = await look(w);
         if (!l) return refuse(404, 'not_available', 'This host has no look.');
@@ -662,7 +677,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         await w.skinLibrary.load();
         return file('css', w.skinLibrary.cardCss());
       },
-    } : {};
+    });
     // the fonts the look names: bytes, the same for everybody (a name not shipped is nothing)
     if (o.page && path.startsWith('/fonts/')) {
       if (method !== 'GET' && method !== 'HEAD') return refuse(405, 'invalid', 'a font is read with GET');

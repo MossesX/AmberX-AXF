@@ -1,0 +1,55 @@
+# The console's back end in a container of its own (server-role@1, piece 1 of splitting the console in two).
+#
+# The same image and the same server code as the console (apps/devconsole/Dockerfile), started with AXF_ROLE=backend:
+# every store and its routes and axHub's way in at /mcp, plus GET /healthz, and no page. It sits on the data network
+# only (axf-data), beside the database; it has no Traefik labels and publishes no port (Traefik owns 80/443).
+#
+# Every value comes from the environment at run time; no address, token or secret is written here. See README.md.
+#
+#   sandbox:  AXF_BACKEND_IMAGE=devconsole-sandbox:latest docker compose --env-file /etc/devconsole-sandbox/env -f deploy/backend/docker-compose.yml up -d
+#   undo:     docker compose -f deploy/backend/docker-compose.yml down     (the console keeps serving; no data moves)
+
+name: axf-backend
+
+services:
+  axf-backend:
+    image: ${AXF_BACKEND_IMAGE:-devconsole:latest}
+    container_name: axf-backend
+    restart: unless-stopped
+    environment:
+      AXF_ROLE: backend
+      PORT: "7310"
+      # the database address (Postgres, database amberx): the variable's name only, its value from the environment
+      AMBERX_DATABASE_URL: ${AMBERX_DATABASE_URL:?set AMBERX_DATABASE_URL (the console's env file has it)}
+      # axHub's token for /mcp; empty = the door answers "not connected" (the sandbox)
+      AMBERX_MCP_TOKEN: ${AMBERX_MCP_TOKEN:-}
+      # the file service and its shared secret; empty = no file store
+      AMBERX_FILES_URL: ${AMBERX_FILES_URL:-}
+      AMBERX_FILES_SECRET: ${AMBERX_FILES_SECRET:-}
+      # axHub's sign-in wall (the console's own secret): without it every /api route but /mcp and the health ones refuses
+      AMBERX_WALL_SECRET: ${AMBERX_WALL_SECRET:-}
+      AMBERX_TRUST_WALL: ${AMBERX_TRUST_WALL:-}
+      AMBERX_HUB_URL: ${AMBERX_HUB_URL:-}
+      AMBERX_DOMAIN: ${AMBERX_DOMAIN:-}
+      AMBERX_SANDBOX: ${AMBERX_SANDBOX:-}
+      AMBERX_SHA: ${AMBERX_SHA:-}
+    networks: [axf-data]
+    expose: ["7310"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 256
+    labels:
+      axf.service: axf-backend
+      axf.role: backend
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7310/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 70s
+      retries: 3
+
+networks:
+  axf-data:
+    external: true

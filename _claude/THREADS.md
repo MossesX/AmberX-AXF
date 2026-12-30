@@ -1370,3 +1370,15 @@ One line per veto pass grant, change made under it, revoke, undo and end (Token 
 - X Gallery port (p-745c87bb): step s-e6890bc9 (migration script) done: apps/xgallery/server/migrate_live.py + tests/test_migrate_live.py (the brief named old-console paths, rule 24). Not run against the live app. Queued for the last step with Brett: stop the live container, `all --dry-run`, then `all` in the gallery's image with XGALLERY_SECRET and the data store set, then hand `<work>/owner-password.env` to the installer; check extra album fields survive in axf-data first; the sign-in on axHub (rule 21) is still open.
 
 - p-745c87bb s-63ca40e7 (X Gallery e2e shots + switch plan): done in `apps/xgallery/e2e/shots.mjs` and `apps/xgallery/README.md`. Waiting on Brett: sandbox approval, then the migration with him (README § Switching, step 1), then the switch. Open before the switch: 44 px tap targets on the app's phone screens (72 failing checks), the two Pillow-dependent library tests, the installer's Traefik names clashing with `xgallery-app`.
+
+- p-4e1ab339 / s-f4949f71 (axHub centre: store audit): done, report `docs/axhub-center/audit-stores.md`; the next step (a direct axHub link per store) works from its table.
+
+- p-4e1ab339 step s-424f56cc (check the rest of what Brett asked for): done, report `docs/axhub-center/check-rest.md`, nothing fixed (report only).
+
+- p-4e1ab339 s-c0e70078 (axHub ↔ back end + axf-data): files and script done on branch `claude/pv1-p-4e1ab339-step-s-c0e70078`; nothing connected. Next (proof step): bring up a sandbox axHub (or name one with `AXHUB_SANDBOX_CONTAINER`), then `connect.mjs axf-backend.downstream.json` once axf-backend runs, then `connect.mjs axf-data.downstream.json`; live only after both pass, with `--live`. Persisting the network join across axHub redeploys (Coolify network setting) is written down for Brett, not done.
+
+- Console split (p-4e1ab339), step s-c331456c: piece 3 code landed on `claude/pv1-p-4e1ab339` (backend-proxy.ts, /framework/rules mounted). Queued: run the switch on the sandbox (README order: backup, back end up, `AXF_BACKEND_URL` on the sandbox console, check, stop the console and check axHub, take the database address out last), then live; carry `AXF_BACKEND_URL` over in `deploy/install-devconsole.sh`.
+
+- axhub-center / p-4e1ab339 s-db748160: check-stores.mjs + stores-direct.md landed on the build branch. Next: start `axf-backend-sandbox` with a sandbox hub and token, then run `--store rules-store`, `skins`, `plans` one at a time; add `/mcp` tools for the 9 stores that cannot be checked (listed in the report).
+
+- Console split → "Prove it with the console switched off" (p-4e1ab339 / s-7c24a082): script and report landed, result **not run / did not pass**. To pass it needs (1) a test axHub with its own token on the VPS, and (2) /mcp tools that allow a marked test row and its removal for 7 stores, plus tools for the Rules and Skins plugins. Not done until then.

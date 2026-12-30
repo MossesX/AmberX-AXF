@@ -1,0 +1,6 @@
+{
+  "id": "devconsole-backend-proxy",
+  "job": "console",
+  "what": "the console only the screen (backend-proxy@1): with AXF_BACKEND_URL set the console serves the page and passes every other call to the back end unchanged (method, path, headers, body, status, answer, event streams line by line); on a real Postgres 16 and the real file service a read and a write for each store (file store, accounts, rules store, app registry, settings, skins, screen edits and landing, page error log) go through a console with no database address and land in the back end; /mcp and GET /framework/rules answer through both; with the back end stopped the console still serves the page and answers every call with a plain 503",
+  "run": "npm --prefix apps/devconsole ci --silent --no-audit --no-fund\nnpx -y tsx apps/devconsole/server/backend-proxy.test.ts", "paths": ["apps/devconsole/server/", "deploy/backend/", "framework/core/amberx-access.ts", "framework/core/rules-api.ts", "framework/core/rules-store.ts"]
+}
