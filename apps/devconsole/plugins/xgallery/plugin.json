@@ -1,0 +1,35 @@
+{
+  "$axf": "amberx-plugin@1",
+  "id": "xgallery",
+  "label": "X Gallery",
+  "version": "1.0.0",
+  "description": "Your own photos and videos, in a window of its own: every one listed with its name, whether it is a photo or a video, its size and when it was added. Search by name or tag, show only photos or only videos, sort them, open one to see what is known about it and look at it full size. The photos and videos are the plugin's own files on axHub's file service, never kept in the console.",
+  "icon": "grid",
+  "single": true,
+  "audience": "owner",
+  "commands": [
+    { "id": "screen", "label": "The X Gallery page", "phrases": ["gallery page", "draw the gallery page"], "group": "Screen" },
+    { "id": "open", "label": "Open X Gallery", "phrases": ["x gallery", "open x gallery", "open the gallery", "show the gallery", "show my photos", "show my videos"], "group": "Gallery" },
+    { "id": "list", "label": "What is in the gallery", "phrases": ["what is in the gallery", "how many photos do i have", "list the gallery"], "group": "Gallery" },
+    { "id": "show", "label": "Open a photo or video", "takes": "{ id } or the words said: its name", "phrases": ["open the photo *", "open the video *", "show the photo *", "show the video *"], "group": "Gallery" },
+    { "id": "back", "label": "Close the open photo or video", "phrases": ["close the photo", "close the video", "back to the gallery"], "group": "Gallery" },
+    { "id": "search", "label": "Search the gallery", "takes": "{ text }", "phrases": ["search the gallery for *", "find in the gallery *"], "group": "Find" },
+    { "id": "filter", "label": "Show photos, videos or everything", "takes": "{ by: all | image | video }", "phrases": ["show the gallery's *", "in the gallery show *"], "group": "Find" },
+    { "id": "photos", "label": "Show only the photos", "phrases": ["show only the photos", "only the photos", "show my photos only"], "group": "Find" },
+    { "id": "videos", "label": "Show only the videos", "phrases": ["show only the videos", "only the videos", "show my videos only"], "group": "Find" },
+    { "id": "sort", "label": "Sort the gallery", "takes": "{ by: newest | oldest | name }", "phrases": ["sort the gallery *", "sort the gallery by *"], "group": "Find" },
+    { "id": "clear", "label": "Show everything again", "phrases": ["clear the gallery search", "show everything in the gallery", "show all the photos and videos"], "group": "Find" },
+    { "id": "link", "label": "Open a photo or video full size", "takes": "{ id } or the words said: its name", "phrases": ["open full size *", "show full size *"], "group": "Gallery" },
+    { "id": "help", "label": "What X Gallery does", "phrases": ["gallery help", "how does the gallery work", "what can i do with the gallery"], "group": "Gallery" }
+  ],
+  "settings": [
+    { "key": "show", "label": "The window opens on", "type": "choice", "options": ["all", "image", "video"], "default": "all", "level": "simple", "section": "When it opens", "hint": "All shows photos and videos together; image only the photos; video only the videos." },
+    { "key": "sort", "label": "Sorted", "type": "choice", "options": ["newest", "oldest", "name"], "default": "newest", "level": "simple", "section": "When it opens", "hint": "Newest first, oldest first or by name." },
+    { "key": "showDetails", "label": "Show what is known about an opened item", "type": "boolean", "default": true, "level": "basic", "section": "The list", "hint": "Its type, size, date, album and tags under an opened row. Off: only Open full size." },
+    { "key": "pageSize", "label": "Rows shown at once", "type": "number", "default": 200, "min": 10, "max": 1000, "level": "developer", "section": "The list", "hint": "More than this are counted under the list; search to narrow them down." },
+    { "key": "linkSeconds", "label": "Seconds a full-size link works", "type": "number", "default": 300, "min": 60, "max": 3600, "level": "administrator", "section": "Links", "hint": "Open full size makes a link that runs out after this long." }
+  ],
+  "tables": [],
+  "events": [],
+  "builtWith": { "model": "claude-opus-5-5", "builtAt": "2026-12-29" }
+}

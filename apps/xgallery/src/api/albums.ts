@@ -1,7 +1,9 @@
 /**
  * Albums client (xgallery@1, apps/xgallery/spec/XGALLERY.md → REST surface → Albums).
  *
- *   listAlbums({ visibility })              GET    /api/albums
+ *   listAlbums({ visibility, sort })        GET    /api/albums               sort=manual: the owner's order
+ *   listEveryAlbum()                        GET    /api/albums, every page   (album pickers, reordering)
+ *   reorderAlbums(albumIds)                 PUT    /api/albums/order         owner, every album once, in the new order
  *   getAlbum(id)                            GET    /api/albums/{id}
  *   createAlbum({ title, description })     POST   /api/albums                      owner
  *   patchAlbum(id, { title, coverMediaId }) PATCH  /api/albums/{id}                 owner
@@ -44,6 +46,8 @@ export interface AlbumMedia {
   public?: boolean;
   /** owner only: the albums this item is in */
   albumIds?: string[];
+  /** owner only: one of the owner's favorites (api/favorites.ts) */
+  favorite?: boolean;
 }
 
 /** xg-album@1. `private`, `hasPassword` and `shareCount` come to the owner only. */
@@ -59,6 +63,10 @@ export interface Album {
   private?: boolean;
   hasPassword?: boolean;
   shareCount?: number;
+  /** owner only: the public link name (xgallery.amberxai.com/<link>), live while the album is public (api/links.ts) */
+  link?: string | null;
+  /** owner only: one of the owner's favorites (api/favorites.ts) */
+  favorite?: boolean;
 }
 
 /** xg-list@1. `next` is the cursor for the following page, empty at the end. */
@@ -125,8 +133,26 @@ function pageQuery(q: PageQuery = {}): Record<string, QueryValue> {
 }
 
 /** Albums, newest first. A visitor gets public albums only; the owner every album, or one visibility. */
-export async function listAlbums(q: PageQuery & { visibility?: 'public' | 'private' | 'all' } = {}): Promise<Page<Album>> {
-  return toPage<Album>(await api.get(`/albums`, { query: { ...pageQuery(q), visibility: q.visibility } }));
+export async function listAlbums(q: PageQuery & { visibility?: 'public' | 'private' | 'all'; sort?: 'manual' | 'newest' } = {}): Promise<Page<Album>> {
+  return toPage<Album>(await api.get(`/albums`, { query: { ...pageQuery(q), visibility: q.visibility, sort: q.sort } }));
+}
+
+/** Every album, page after page, in the owner's order (album pickers and reordering need them all). Stops at `max`. */
+export async function listEveryAlbum(q: { max?: number } = {}): Promise<Album[]> {
+  const max = q.max ?? 2000;
+  const out: Album[] = [];
+  let after = '';
+  do {
+    const page = await listAlbums({ sort: 'manual', limit: LIMIT_MAX, after });
+    out.push(...page.items.filter((a) => !out.some((b) => b.id === a.id)));
+    after = page.next;
+  } while (after && out.length < max);
+  return out;
+}
+
+/** The owner's album order. It must name every album once, else the server answers `409 conflict`. */
+export async function reorderAlbums(albumIds: string[]): Promise<void> {
+  await api.put(`/albums/order`, { albumIds });
 }
 
 export function getAlbum(id: string, q: { share?: string } = {}): Promise<Album> {

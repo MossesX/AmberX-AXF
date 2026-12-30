@@ -14,7 +14,7 @@
  * The React host (framework/react/windows/DockHost.tsx) renders it; the Kotlin twin (DockEngine.kt) is deferred
  * (spec/PORTING.md) and replays spec/fixtures/dock.json.
  */
-import { distribute, paneGroups, paneRemove, type Pane, type Rect, type TabGroup, type TabSpec } from './windows';
+import { distribute, isAssetRef, paneGroups, paneRemove, type Pane, type Rect, type TabGroup, type TabSpec } from './windows';
 
 export const DOCK_CONTRACT = 'dock@1';
 
@@ -370,7 +370,7 @@ export function serializeDock(state: DockState, tree: Pane | null = state.tree):
   for (const id of ids) { const g = state.groups[id]; if (g) groups[id] = { tabs: g.tabs.map(cleanTab), active: g.active }; }
   return { $axf: DOCK_CONTRACT, tree: tree ? stripTree(tree) : null, groups };
 }
-const cleanTab = (t: TabSpec): TabSpec => { const o: TabSpec = { id: t.id, title: t.title, kind: t.kind }; if (t.payload !== undefined) o.payload = t.payload; if (t.icon) o.icon = t.icon; if (t.closable === false) o.closable = false; return o; };
+const cleanTab = (t: TabSpec): TabSpec => { const o: TabSpec = { id: t.id, title: t.title, kind: t.kind }; if (t.payload !== undefined) o.payload = t.payload; if (t.icon) o.icon = t.icon; if (t.closable === false) o.closable = false; if (isAssetRef(t.asset)) o.asset = t.asset; return o; };
 const stripTree = (p: Pane): Pane => p.kind === 'leaf' ? { kind: 'leaf', groupId: p.groupId } : p.kind === 'split' ? { kind: 'split', vertical: p.vertical, children: p.children.map(stripTree), weights: [...p.weights] } : { kind: 'grid', rows: p.rows, cols: p.cols, cells: p.cells.map(stripTree) };
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/;
@@ -386,6 +386,8 @@ export function parseTab(raw: unknown): TabSpec | null {
   const payload = str(o.payload, 4000); if (payload !== undefined) t.payload = payload;
   const icon = str(o.icon, 40); if (icon && /^[a-z0-9][a-z0-9-]{0,39}$/.test(icon)) t.icon = icon;
   if (o.closable === false) t.closable = false;
+  // the mapped asset it shows is kept with it; anything that is not a ref is dropped
+  if (isAssetRef(o.asset)) t.asset = o.asset;
   return t;
 }
 

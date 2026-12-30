@@ -1,7 +1,8 @@
 /**
  * Feed (/): the home screen. The owner's posts, newest first, each a card with its text, its photos and videos, its
  * date and its like and comment counts; the next page loads as the end scrolls into view. The owner gets the composer
- * on top and sees every post, the ones visitors do not see marked as such.
+ * on top and sees every post, the ones visitors do not see marked as such. A tap on a photo or video opens the
+ * full-screen viewer over that post's photos and videos (../components/GalleryViewer).
  *
  * Layout only below: every colour, size, gap and radius is a theme token; controls are the framework's.
  */
@@ -10,7 +11,9 @@ import { Button, Icon, Note } from '../axf/react';
 import { feedErrorMessage, listFeed, listPosts, type Post } from '../api/feed';
 import { PostCard } from '../components/PostCard';
 import { PostComposer } from '../components/PostComposer';
+import { useGalleryViewer } from '../components/GalleryViewer';
 import { useOwnerState } from '../lib/session';
+import { useScreen } from '../gallery/live';
 
 export const path = '/';
 export const title = 'Feed';
@@ -59,6 +62,8 @@ type Phase = 'first' | 'idle' | 'more' | 'done';
 export function Component() {
   const who = useOwnerState();
   const owner = who === 'owner';
+  const viewer = useGalleryViewer({ label: 'Feed' });
+  useScreen({ screen: 'feed' });
   const [posts, setPosts] = useState<Post[]>([]);
   const [next, setNext] = useState('');
   const [phase, setPhase] = useState<Phase>('first');
@@ -126,7 +131,7 @@ export function Component() {
         <ul className="xg-feed__list" aria-label="Posts">
           {posts.map((p) => (
             <li key={p.id}>
-              <PostCard post={p} owner={owner} onChanged={onChanged} onDeleted={onDeleted} />
+              <PostCard post={p} owner={owner} onChanged={onChanged} onDeleted={onDeleted} onOpenMedia={(media, i, e) => viewer.click(media, i)(e)} />
             </li>
           ))}
         </ul>
@@ -156,6 +161,7 @@ export function Component() {
       )}
 
       {phase === 'done' && posts.length > PAGE && <div className="xg-feed__end">That is everything.</div>}
+      {viewer.element}
     </div>
   );
 }

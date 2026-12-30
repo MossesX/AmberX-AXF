@@ -1,0 +1,32 @@
+{
+  "$axf": "library@1",
+  "id": "ai.amberx.axf.dropdown",
+  "module": "lib-dropdown",
+  "name": "Drop-downs (one choice or many, search, groups; the yes-or-no question, the message box, time and date)",
+  "description": "The framework's drop-down (dropdown@1, framework/spec/DROPDOWN.md), one library with two halves that behave the same: the web half is the plain-JavaScript core framework/core/dropdown.mjs (the AmberX desktop draws with it as it is) with the React component on it (framework/react/components/Dropdown.tsx: Dropdown, Select; for new apps; the old console's SelectField and settings fields stay native, rule 24); the Android half is axf-kernel's DropdownRules drawn by axf-ui's AxfDropdown (Compose; AxfSelectField opens it) and AxfDropdownView (a plain View, for overlay windows). Single choice, many choices, search in long lists, groups, icons, disabled choices, a None choice, loading and empty states; the list is drawn inside the page or window it is in, never a window of its own, never cut off by a scrolling box, the screen's edge or the keyboard; on a phone a long list opens as a sheet sized for a thumb. Keyboard, Back, a tap outside, screen readers and voice. Shared cases: framework/spec/fixtures/dropdown.json. Asked for by Brett, Dec 26 2026. In the Android apps' overlay WebViews (no activity, so the phone's own list cannot open) a page's own select, date and time pickers and datalist open as this drop-down through webpick@1 (framework/spec/WEBPICK.md): framework/core/webpick.mjs, bundled as framework/android/webpick/assets/axf-webpick.js and injected by ai.amberx.axf.webpick.WebPick, one copy used by Phone Connect and the console app.",
+  "features": [],
+  "dependsOn": [],
+  "manifestKey": "libraries.dropdown",
+  "params": [],
+  "settings": [
+    { "key": "axf.dropdown.searchAt", "label": "Search box from this many choices", "kind": "number", "default": 8, "min": 2, "max": 100, "level": "basic" },
+    { "key": "axf.dropdown.phoneSheet", "label": "Long lists open as a sheet on a phone", "kind": "toggle", "default": true, "level": "simple" }
+  ],
+  "parts": [
+    { "id": "field", "label": "The field", "description": "The closed drop-down: the chosen words (or the placeholder), a chevron; a combobox for screen readers." },
+    { "id": "list", "label": "The list", "description": "Options, group headings, icons, hints, the None choice, loading and empty states; under or over the field, never cut off." },
+    { "id": "search", "label": "Search box", "description": "Shown in long lists; every word typed must be in the choice's words." },
+    { "id": "sheet", "label": "Phone sheet", "description": "A long list on a phone opens from the bottom, above the keyboard, sized for a thumb." },
+    { "id": "question", "label": "Yes-or-no question and message box", "description": "Instead of the browser's confirm and alert: askYesNo, tellMessage (web), AxfQuestion and AxfMessage (Compose), AxfQuestionView (a plain View, for overlay windows)." },
+    { "id": "time-date", "label": "Time and date pickers", "description": "kind: time (a list of times) and kind: date (a month to tap a day in)." },
+    { "id": "webview-pickers", "label": "A page's pickers in an overlay WebView", "description": "webpick@1: in an Android overlay window a page's own select, date, time and datalist open as this drop-down, in the page's theme; in an ordinary app screen the phone's own list stays." }
+  ],
+  "ports": {
+    "web": { "status": "compiled", "dir": "libs/dropdown", "core": "core/dropdown.mjs", "react": "react/components/Dropdown.tsx" },
+    "android": { "status": "written", "kernel": "ai.amberx.axf.kernel.dropdown.DropdownRules", "compose": "ai.amberx.axf.ui.components.AxfDropdown", "view": "ai.amberx.axf.ui.components.AxfDropdownView", "questionView": "ai.amberx.axf.ui.components.AxfQuestionView", "webview": "ai.amberx.axf.webpick.WebPick" }
+  },
+  "placeholders": [
+    { "capability": "axf.dropdown.virtual", "note": "Windowed drawing for lists of many thousands of choices: not built (lists draw every row today)." },
+    { "capability": "axf.dropdown.library-manager", "note": "The Library Manager is not built on AmberX yet; this library's settings (above) are what its panel shows when it is." }
+  ]
+}

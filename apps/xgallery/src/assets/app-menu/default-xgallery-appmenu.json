@@ -3,8 +3,8 @@
   "type": "app-menu",
   "id": "default-xgallery-appmenu",
   "name": "X Gallery application menu (default)",
-  "version": "1.0.0",
-  "description": "X Gallery's own default application menu, locked until another one built for xgallery is picked (app-menus@1). Started from \"standard-desktop\".",
+  "version": "1.2.0",
+  "description": "X Gallery's own application menu (app-menus@1): only what the gallery does. Gallery holds Upload, New album, Select, a Go to submenu with the gallery's places and Settings; Help holds What can I say (every voice command) and About. Nothing from the old app's developer tools.",
   "author": "AmberX AXF",
   "tags": [
     "default",
@@ -15,15 +15,61 @@
   "data": {
     "menus": [
       {
-        "id": "view",
-        "label": "View",
+        "id": "gallery",
+        "label": "Gallery",
         "items": [
           {
-            "id": "next-color",
-            "label": "Next color theme",
-            "icon": "palette",
-            "action": "swap:color-theme:next",
-            "shortcut": "Alt+C"
+            "id": "upload",
+            "label": "Upload photos and videos",
+            "icon": "upload",
+            "action": "go.upload"
+          },
+          {
+            "id": "new-album",
+            "label": "New album",
+            "icon": "plus",
+            "action": "xgallery.album.new"
+          },
+          {
+            "id": "select",
+            "label": "Select",
+            "icon": "check",
+            "action": "xgallery.select"
+          },
+          {
+            "id": "go",
+            "label": "Go to",
+            "icon": "folder",
+            "items": [
+              {
+                "id": "feed",
+                "label": "Feed",
+                "icon": "home",
+                "action": "go.feed"
+              },
+              {
+                "id": "albums",
+                "label": "Albums",
+                "icon": "folder",
+                "action": "go.albums"
+              },
+              {
+                "id": "favorites",
+                "label": "Favorites",
+                "icon": "star",
+                "action": "go.favorites"
+              },
+              {
+                "id": "library",
+                "label": "Library",
+                "icon": "grid",
+                "action": "go.library"
+              }
+            ]
+          },
+          {
+            "id": "sep-settings",
+            "separator": true
           },
           {
             "id": "settings",
@@ -38,8 +84,14 @@
         "label": "Help",
         "items": [
           {
+            "id": "voice",
+            "label": "What can I say",
+            "icon": "mic",
+            "action": "xgallery.voice.help"
+          },
+          {
             "id": "about",
-            "label": "About",
+            "label": "About X Gallery",
             "icon": "info",
             "action": "help.about"
           }

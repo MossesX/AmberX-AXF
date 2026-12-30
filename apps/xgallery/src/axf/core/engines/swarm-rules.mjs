@@ -369,7 +369,7 @@ export function normState(s, roster) {
     banterSpend: (Array.isArray(o.banterSpend) ? o.banterSpend : []).slice(-L.banterSpend).map((b) => ({ at: str(b?.at, 40), usd: Number(b?.usd) || 0 })),
     notices: (Array.isArray(o.notices) ? o.notices : []).slice(-L.notices).map((n) => ({ at: str(n?.at, 40), agent: str(n?.agent, 40), text: str(n?.text, 400) })),
     cards: normCards(o.cards),
-    // one-tap hires for job types (agent-jobs): agents and their skill pages, kept here (the roster file is hand-kept)
+    // one-tap hires: agents and their skill pages, kept here (the roster file is hand-kept)
     hired: (Array.isArray(o.hired) ? o.hired : []).slice(0, L.hired).map(normAgent).filter((a) => isAgentId(a.id)),
     hiredSkills: Object.fromEntries(Object.entries(isObj(o.hiredSkills) ? o.hiredSkills : {}).slice(0, L.hiredSkills).map(([k, v]) => [str(k, 40), { id: str(k, 40), title: str(v?.title, 80), body: str(v?.body, SWARM.skill.maxChars) }])),
   };

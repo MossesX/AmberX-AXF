@@ -130,10 +130,13 @@ const textOf = (c) => (typeof c === 'string' ? c : Array.isArray(c) ? c.map((b) 
 /**
  * The lines of a tail that are the CLI's own words. A stream-json line: the result, a system or error line and a
  * synthetic assistant message are read; a rejected rate_limit_event becomes one line; a tool result (`user`) and the
- * model's own text (`assistant`) are dropped. Anything that is not JSON is read as it is.
+ * model's own text (`assistant`) are dropped. A result that is no error and repeats the model's last message is the
+ * model's own closing words (a build's summary may say these words), so it is dropped too; a turn a limit ended has a
+ * synthetic last message or an error result, and is read. Anything that is not JSON is read as it is.
  */
 export function cliLines(text) {
   const out = [];
+  let own = null; // the model's last own message in this tail (null: none seen, or a synthetic one came after it)
   for (const line of String(text ?? '').split('\n')) {
     const t = line.trim();
     if (!t) continue;
@@ -141,13 +144,22 @@ export function cliLines(text) {
     let o; try { o = JSON.parse(t); } catch { out.push(line); continue; }
     if (!o || typeof o !== 'object') continue;
     if (o.type === 'user') continue;
-    if (o.type === 'assistant') { if (o.message?.model === '<synthetic>') out.push(textOf(o.message.content)); continue; }
+    if (o.type === 'assistant') {
+      const said = textOf(o.message?.content);
+      if (o.message?.model === '<synthetic>') { out.push(said); own = null; } else if (said.trim()) own = said.trim();
+      continue;
+    }
     if (o.type === 'rate_limit_event') {
       const i = rateLimitOf(t);
       if (i && i.status === 'rejected') out.push(`usage limit reached (${i.window || 'window'})${i.resetsAt ? ` "resetsAt":${i.resetsAt}` : ''}`);
       continue;
     }
-    if (o.type === 'result') { out.push(textOf(o.result)); if (typeof o.error === 'string') out.push(o.error); continue; }
+    if (o.type === 'result') {
+      const said = textOf(o.result);
+      if (!(o.is_error === false && own !== null && said.trim() === own)) out.push(said);
+      if (typeof o.error === 'string') out.push(o.error);
+      continue;
+    }
     if (o.type === 'system' || o.type === 'error') { out.push([o.message, o.error?.message, o.error?.type, typeof o.error === 'string' ? o.error : '', o.text].filter((x) => typeof x === 'string').join(' ')); continue; }
     if (o.type === undefined && (o.error || o.message)) out.push([o.error?.message, o.error?.type, typeof o.error === 'string' ? o.error : '', typeof o.message === 'string' ? o.message : ''].filter((x) => typeof x === 'string').join(' '));
   }

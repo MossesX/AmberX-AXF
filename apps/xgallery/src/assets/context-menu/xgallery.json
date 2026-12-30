@@ -1,0 +1,34 @@
+{
+  "$axf": "asset@1",
+  "type": "context-menu",
+  "id": "xgallery",
+  "name": "X Gallery context menu",
+  "version": "1.0.0",
+  "description": "X Gallery's own context menu. A photo or video, an album, a screen's empty space and the full-screen viewer each get a menu of only what works on them, filled in by the app (src/gallery/commands.ts: targets xg-media, xg-album, xg-space, xg-viewer). Anywhere else it holds only What can I say and About: no stock framework entries.",
+  "author": "AmberX AXF",
+  "tags": [
+    "xgallery",
+    "app:xgallery"
+  ],
+  "data": {
+    "variant": "compact",
+    "showIcons": true,
+    "showShortcuts": false,
+    "targets": {
+      "default": [
+        {
+          "id": "voice",
+          "label": "What can I say",
+          "icon": "mic",
+          "action": "xgallery.voice.help"
+        },
+        {
+          "id": "about",
+          "label": "About X Gallery",
+          "icon": "info",
+          "action": "help.about"
+        }
+      ]
+    }
+  }
+}

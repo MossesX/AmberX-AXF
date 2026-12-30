@@ -17,6 +17,7 @@ import {
   PASSWORD_MAX, PASSWORD_MIN, clearAlbumPassword, getAlbumPrivacy, makeShareLink, revokeShareLink, setAlbumPassword,
   setAlbumPrivate, shareErrorMessage, type AlbumPrivacy,
 } from '../api/share';
+import { copyText } from '../lib/clipboard';
 
 export interface AlbumPrivacyDialogProps {
   albumId: string;
@@ -47,25 +48,6 @@ const linkText: CSSProperties = {
 const status: CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: 'var(--fx-dens-gap-xs)', margin: 0 };
 
 type Busy = '' | 'private' | 'password' | 'clear' | 'revoke' | 'link';
-
-/** Clipboard write that also works where the async clipboard is not offered (an older browser, a plain-http dev host). */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return true; }
-  } catch { /* fall through to the selection copy */ }
-  try {
-    const area = document.createElement('textarea');
-    area.value = text;
-    area.setAttribute('readonly', '');
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.select();
-    const ok = document.execCommand('copy');
-    area.remove();
-    return ok;
-  } catch { return false; }
-}
 
 const postsLeft = (n: number) => `${n} ${n === 1 ? 'post' : 'posts'} left the feed because ${n === 1 ? 'it uses' : 'they use'} this album's photos or videos. ${n === 1 ? 'It comes' : 'They come'} back if the album is public again.`;
 

@@ -20,6 +20,11 @@
  *   settings.iface:<kind>:<name>:<settings id|default>   pick (default = untick, back to the locked default)
  *   settings.iface.choose:<kind>:<name>                   open the picker dialog
  *
+ * What every app must have (Brett, Dec 24 2026: "an app can be nothing but its settings interface"): the settings
+ * interface is the only thing asked of every app (APP_MUST_HAVE). A landing screen, a loading screen, an app menu and
+ * a navigation menu are the app's choice (APP_MAY_HAVE): each is checked only when the app has one, and then it has
+ * to be real (appDefaultsMissing here for the landing screen; app-menus-rules.mjs auditAppMenus for the menus).
+ *
  * Pure: no DOM, no runtime. The reference engine; the Kotlin twin is deferred (framework/spec/PORTING.md).
  * Golden outputs: framework/spec/fixtures/settings-iface.json (node framework/spec/check-settings-iface.mjs --write).
  */
@@ -206,4 +211,25 @@ export function ifacePickList(saved) {
     if (owner && typeof v === 'string' && v) out.push({ owner, interface: v });
   }
   return out.sort((a, b) => a.owner.localeCompare(b.owner));
+}
+
+/** The one thing every app must have: its settings interface (lib-settings, with the level toolbar). */
+export const APP_MUST_HAVE = Object.freeze(['settings']);
+/** What an app has only when it needs it; checked only when it is there. */
+export const APP_MAY_HAVE = Object.freeze(['landing', 'loading', 'appMenu', 'nav']);
+
+/** Whether an app has a landing screen: its manifest names a start view. */
+export function appHasLanding(manifest) {
+  return typeof manifest?.startView === 'string' && manifest.startView.trim() !== '';
+}
+
+/**
+ * The gaps of an app that count, from every gap found (`[{ need, message }]`, the build engine's appDefaultsReport):
+ * a missing settings interface always counts; a landing gap counts only when the app has a landing screen (its start
+ * view is then not a view the app registers: a dead start page); anything else an app may leave out never counts.
+ * So an app that is only a settings interface has no gaps, and an app with no settings interface always has one.
+ */
+export function appDefaultsMissing(missing, manifest) {
+  const list = (Array.isArray(missing) ? missing : []).filter((x) => isObj(x) && typeof x.need === 'string');
+  return list.filter((x) => APP_MUST_HAVE.includes(x.need) || (x.need === 'landing' && appHasLanding(manifest)));
 }

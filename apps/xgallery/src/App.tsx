@@ -1,11 +1,14 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { NavItem } from './axf/core/types';
 import { AppShell, Button, Container, Note, installLibraries, useAxfState, useRuntime, type ViewMap } from './axf/react';
 import { library as settingsLibrary } from './axf/libs/settings';
 import { toolbarsLibrary } from './axf/libs/toolbars';
 import { dialogs } from './dialogs';
+import { linkFromPath } from './lib/linkname';
 import { matchPath, navigate, useLocation } from './lib/router';
 import { refreshOwner, useOwnerState, type OwnerState } from './lib/session';
+import { loadAlbums, onAlbums } from './gallery/commands';
+import { CTX, type LiveAlbum } from './gallery/live';
 import { LANDING_VIEW, NAV_VIEWS, NOT_FOUND_VIEW, VIEWS, resolveView, viewById, type RegisteredView } from './lib/views';
 
 /**
@@ -15,6 +18,10 @@ import { LANDING_VIEW, NAV_VIEWS, NOT_FOUND_VIEW, VIEWS, resolveView, viewById, 
  */
 
 const NAV_SECTION = 'ai.amberx.xgallery.views';
+/** Nav ids of the albums listed under Albums: `album:<id>` opens /albums/<id>. */
+const ALBUM_NAV = 'album:';
+/** At most this many albums under Albums in the nav; All albums follows them. */
+const NAV_ALBUMS_MAX = 40;
 
 /**
  * Libraries this app ships. The settings interface (lib-settings: Appearance, Account & security, Connections,
@@ -71,7 +78,12 @@ function Screen({ view, owner }: { view: RegisteredView; owner: OwnerState }) {
   if (view.ownerOnly && owner === 'checking') return <Loading />;
   if (view.ownerOnly && owner !== 'owner') return <OwnerGate pathname={pathname} />;
   const { Component } = view;
-  return <Component params={params} pathname={pathname} />;
+  // the screen's empty space: its own context menu (Upload, New album…; src/gallery/commands.ts → spaceMenu)
+  return (
+    <div style={{ display: 'contents' }} data-fx-ctx-target={CTX.space} data-fx-ctx-payload={view.id}>
+      <Component params={params} pathname={pathname} />
+    </div>
+  );
 }
 
 export function App() {
@@ -81,9 +93,20 @@ export function App() {
   const owner = useOwnerState();
   const contributed = useMemo(() => installLibraries(rt, libraries), [rt]);
   const match = useMemo(() => resolveView(location.pathname), [location.pathname]);
+  const [albums, setAlbums] = useState<LiveAlbum[]>([]);
+
+  // the albums under Albums in the nav (and the Move to / Copy to submenus): read again when who is looking changes
+  useEffect(() => onAlbums(setAlbums), []);
+  useEffect(() => { if (owner !== 'checking') void loadAlbums(true); }, [owner]);
 
   // who is looking: asked on start and after every screen change (sign-in and sign-out land on another screen)
   useEffect(() => { void refreshOwner(); }, [location.pathname]);
+
+  // An album link (`/<link name>`) reached inside the gallery (Back / Forward, a typed or followed link) is the public
+  // album page, a page of its own (main.tsx): load it fresh so none of the gallery stays on screen under it.
+  useEffect(() => {
+    if (linkFromPath(location.pathname) !== null) window.location.replace(`${location.pathname}${location.search}`);
+  }, [location.pathname, location.search]);
 
   // address bar → shell (a link, Back / Forward, a typed address)
   useEffect(() => {
@@ -92,6 +115,7 @@ export function App() {
 
   // shell → address bar (a nav press, a `navigate:<view>` action); only screens with a fixed path have an address to go to
   useEffect(() => {
+    if (state.view.startsWith(ALBUM_NAV)) { navigate(`/albums/${encodeURIComponent(state.view.slice(ALBUM_NAV.length))}`); return; }
     const target = viewById(state.view);
     if (target && target.id !== match.id && !/[:*]/.test(target.path)) navigate(target.path);
     // only a view change made by the shell moves the address
@@ -102,10 +126,18 @@ export function App() {
   useEffect(() => {
     const isOwner = owner === 'owner';
     const items: NavItem[] = NAV_VIEWS.filter((v) => !v.ownerOnly || isOwner).map((v) => ({ id: v.id, label: v.nav!.label, icon: v.nav!.icon, view: v.id }));
+    // Albums opens a submenu of the albums themselves (nav-style@1: the nav-menu asset sets navStyle)
+    const group = items.find((i) => i.id === 'albums');
+    if (group && albums.length) {
+      group.items = [
+        ...albums.slice(0, NAV_ALBUMS_MAX).map((a) => ({ id: `${ALBUM_NAV}${a.id}`, label: a.title, icon: a.private ? 'lock' : 'folder', view: `${ALBUM_NAV}${a.id}` })),
+        { id: 'albums.all', label: 'All albums', icon: 'grid', view: 'albums' },
+      ];
+    }
     if (isOwner) items.push({ id: 'settings', label: 'Settings', icon: 'settings', view: 'settings' });
     if (items.length) rt.setNavSection({ id: NAV_SECTION, items });
     else rt.removeNavSection(NAV_SECTION);
-  }, [rt, owner]);
+  }, [rt, owner, albums]);
 
   // the tab title follows the screen
   useEffect(() => {
@@ -117,7 +149,9 @@ export function App() {
     [LANDING_VIEW]: { title: rt.manifest.app.name, icon: 'grid', render: () => <Landing /> },
     [NOT_FOUND_VIEW]: { title: 'Page not found', icon: 'search', render: () => <NotFound /> },
     ...Object.fromEntries(VIEWS.map((v) => [v.id, { title: v.title, icon: v.icon, render: () => <Screen view={v} owner={owner} /> }])),
-  }), [rt, owner]);
+    // an album picked in the nav: on its way to /albums/<id>
+    ...Object.fromEntries(albums.map((a) => [`${ALBUM_NAV}${a.id}`, { title: a.title, icon: 'folder', render: () => <Loading /> }])),
+  }), [rt, owner, albums]);
 
   return <AppShell views={{ ...contributed.views, ...views }} dialogs={{ ...contributed.dialogs, ...dialogs }} tabs={contributed.tabs} />;
 }

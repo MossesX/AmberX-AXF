@@ -40,3 +40,6 @@ const snapshot = (): OwnerState => state;
 export function useOwnerState(): OwnerState {
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
+
+/** Who is looking right now, outside React (the commands ask before an owner-only action). */
+export const ownerNow = (): OwnerState => state;

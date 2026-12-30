@@ -33,7 +33,7 @@
    "tab-group": "pills",
    "branding": "amberx",
    "app-menu": "default-xgallery-appmenu",
-   "context-menu": "compact-classic",
+   "context-menu": "xgallery",
    "dialog": "centered-modal",
    "popup": "corner-solid"
   },
