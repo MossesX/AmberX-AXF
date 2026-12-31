@@ -30,6 +30,9 @@ export class AssetRegistry {
     const result = validateAsset(raw);
     if (!result.ok) return result;
     const asset = Object.freeze({ ...(raw as AssetEnvelope), __source: source, ...(origin ? { __origin: origin } : {}) }) as RegisteredAsset;
+    // a type that is the AmberX shell's alone (schemas/asset-types.amberx.json: desktop-widget, title-bar) is valid but
+    // not one of the shared types: it gets its own shelf the first time one is registered
+    if (!this.store.has(asset.type)) this.store.set(asset.type, new Map());
     const prev = this.store.get(asset.type)!.get(asset.id);
     if (prev?.__origin && asset.__origin && prev.__origin !== asset.__origin && this.onReplace) {
       const strip = ({ __source: _s, __origin: _o, ...rest }: RegisteredAsset) => JSON.stringify(rest);

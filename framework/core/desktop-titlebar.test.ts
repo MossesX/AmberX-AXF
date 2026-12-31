@@ -20,6 +20,7 @@ import { shellLook, type LookAssets } from './amberx-look';
 import { createFrameworkMaps, mapForAssetType } from './engines/asset-maps.mjs';
 import { CONSOLE_OWN_MAPS, consoleAsset, registerConsoleAssets } from './engines/console-assets.mjs';
 import { DESK_SKIN_PARTS, deskSkinProblems } from './engines/desk-skin.mjs';
+import { AssetRegistry } from './registry';
 import { validateAsset } from './validate';
 import { ASSET_TYPES } from './types';
 
@@ -114,6 +115,7 @@ check('…held by the window', ((consoleAsset('page:amberx.window') as { holds?:
 
 const shipped = json('assets/title-bar/default.json');
 check('the default title bar asset ships: a valid asset of the type', shipped.$axf === 'asset@1' && shipped.type === TITLE_BAR_TYPE && shipped.id === TITLE_BAR_DEFAULT_ASSET && validateAsset(shipped).ok && titleBarAssetErrors(shipped.data).length === 0, validateAsset(shipped).errors);
+check('…an app\'s asset registry takes it, though it is not one of the shared types (a runtime handed every framework asset still starts)', (() => { const r = new AssetRegistry(); return r.register(shipped).ok && (r.get(TITLE_BAR_TYPE as never, 'default') as { id?: string } | undefined)?.id === 'default' && !r.register({ ...shipped, type: 'no-such-type' }).ok; })());
 check('…and it says what the framework\'s own default says (an app with no asset to read gets the same bar)', same(shipped.data, TITLE_BAR_DEFAULT));
 check('…every kind of piece has a priority', TITLE_BAR_KINDS.every((k) => Number.isInteger(shipped.data.priority[k]) && shipped.data.priority[k] >= 1 && shipped.data.priority[k] <= 9));
 check('a broken asset is said in plain words', ['data.slots.top is no slot', '"rocket" is no kind of piece', 'data.overflow is one of', 'data.windowButtons is one of', 'data.priority.rocket'].every((w) => titleBarAssetErrors({ slots: { top: [], left: ['rocket'] }, overflow: 'wrap', windowButtons: 'top', priority: { rocket: 3 } }).some((e) => e.includes(w))), titleBarAssetErrors({ slots: { top: [], left: ['rocket'] }, overflow: 'wrap', windowButtons: 'top', priority: { rocket: 3 } }));
