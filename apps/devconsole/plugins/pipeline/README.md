@@ -134,7 +134,14 @@ On Dec 27 2026 it was run on copies of three real plans, and what that found was
   round): the pass keeps a quiet alert from the moment it is seen (`pipeline:idle-slots:<build>`), and once it has
   lasted Brett is told once and the line is written into the build's split log with the time (`split_log_add`). The
   alert closes when the step starts. Nothing is started early by this: the rounds stay as the split set them.
-- **"Prove it …" waits for every step before it**, with or without the model pass.
+- **No step that only tries out what the others built** (Dec 31 2026, Brett: "Do we need to prove it in every single
+  build? … I don't ask for it"). The splitter never makes a separate build step whose only work is to prove, try out,
+  drill or check again what other steps built. Each step tests its own work in its own step, and CI checks the whole.
+  When a planning step asks for a check, the test for it goes into the step that builds the thing. A design that
+  still comes back with such a step is sent back once with the reason; if it comes back again, that step is left out
+  and its text goes to the step it was about.
+- **The one exception: a check step a person wrote in the plan himself** is kept as written, and still waits for
+  every step before it, with or without the model pass (`PROVES_RE`).
 
 A forecast is still a guess. On the desktop build it named 40 of the 172 files the steps really changed; the real
 cover is the merge when the steps come in (above). `dry_split.py` shows what a split would do, on a copy of a plan,
