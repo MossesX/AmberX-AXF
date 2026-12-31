@@ -5,6 +5,7 @@ import { CONTRACT } from '../contract';
 import * as M from '../model';
 import { VIEW_PART, SECTIONS, isSection, SECTION_WORDS, PLAN_FILTERS, BUILD_FILTERS, FILTER_LABEL, NONE, COLUMNS, ARCHIVE_PAGE, defaultView, savedView, liveOf, str, cut, ms, span, STEP_LABEL } from './shared';
 import type { Rec, Args, SavedView, ScreenDeps } from './shared';
+import { setEditing, stopEditing } from './steps';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -105,6 +106,8 @@ export function screenCommands(deps: ScreenDeps) {
     const was = live.item === it.id && live.steps.has(st.id);
     if (live.item !== it.id) { live.item = it.id; live.steps.clear(); live.section = M.EDITABLE.has(it.status) ? 'plans' : M.laneOf(it) === 'test' ? 'test-lane' : 'builds'; }
     if (was && args.on !== true && args.words === undefined) live.steps.delete(st.id); else live.steps.add(st.id);
+    // a step opened or closed by a tap or by voice is shown to read; Edit (step.editing) switches it to its fields
+    if (live.steps.has(st.id) !== was) stopEditing(live, it.id, st.id);
     return { plan: it.id, step: st.id, open: live.steps.has(st.id), said: ofPlan
       ? `Step ${i + 1} of the plan ${it.title}: ${st.title}. ${((M.designView(it)!.covers as Rec[])[i]!.by as number[]).length ? `Build step ${((M.designView(it)!.covers as Rec[])[i]!.by as number[]).join(', ')} of the splitter's do its work` : 'No build step does its work'}.${st.text ? ` ${cut(String(st.text), 300)}` : ''}`
       : `${M.designed(it) ? 'Build step' : 'Step'} ${i + 1} of ${it.title}: ${st.title}. It is ${(STEP_LABEL[st.status || 'todo'] ?? st.status).toLowerCase()}.${M.waitLines(list).get(st.id) ? ` ${M.waitLines(list).get(st.id)}.` : ''}${st.text ? ` ${cut(String(st.text), 300)}` : ''}` };
@@ -115,10 +118,49 @@ export function screenCommands(deps: ScreenDeps) {
     const live = liveOf(ctx);
     const it = M.find(doc, str(args.id ?? args.plan ?? args.words));
     if (live.item !== it.id) { live.item = it.id; live.steps.clear(); live.section = M.EDITABLE.has(it.status) ? 'plans' : M.laneOf(it) === 'test' ? 'test-lane' : 'builds'; }
+    stopEditing(live, it.id);
     if (args.all === false) live.steps.clear(); else for (const st of [...(M.designed(it) ? (it.buildSteps as Rec[]) : []), ...(it.steps as Rec[])]) live.steps.add(st.id);
     return { plan: it.id, open: live.steps.size, said: args.all === false ? `The steps of ${it.title} are closed.` : `Every step of ${it.title} is open.` };
   };
   const stepsCollapse: PluginRun = (args, ctx) => stepsExpand({ ...args, all: false }, ctx);
+
+  /**
+   * Switches an open step of a plan to its fields (`step.editing`) or back to reading (`step.reading`); `on` says which
+   * way when sent. "edit step 3 of the port", "done editing step 3 of the port". `subStep` (its id, or its number
+   * under the step) does the same for one sub-step. Opens the step (and its plan) when it is not open.
+   */
+  const stepEditing = (to: boolean): PluginRun => async (args, ctx) => {
+    const doc = await deps.read(ctx);
+    const live = liveOf(ctx);
+    let plan = str(args.id ?? args.plan);
+    let step = str(args.step);
+    if (!plan) { // "edit step 3 of the port"
+      const m = str(args.words).match(/^(?:step\s+)?(.+?)\s+(?:of|in)\s+(.+)$/i);
+      if (!m) throw new M.Refused(`say which step and its plan: "${to ? 'edit' : 'done editing'} step 3 of the port"`, 'invalid');
+      step = m[1]!; plan = m[2]!;
+    }
+    const it = M.find(doc, plan);
+    if (!M.EDITABLE.has(it.status)) throw new M.Refused(`${it.title} is being built or was built, so its steps are shown to read and are not edited`, 'invalid');
+    const [i, st] = M.findStep(it, step, it.steps as M.Step[]);
+    let sub: M.SubStep | null = null;
+    let subNo = '';
+    if (args.subStep !== undefined && str(args.subStep)) {
+      const subs = M.subStepsOf(st);
+      const ref = str(args.subStep);
+      const byNo = /^\d+(?:\.\d+)?$/.test(ref) ? Number(ref.split('.').pop()) - 1 : -1;
+      const j = byNo >= 0 && byNo < subs.length ? byNo : subs.findIndex((u) => u.id === ref || M.fold(u.title) === M.fold(ref));
+      if (j < 0) throw new M.Refused(`step ${i + 1} of ${it.title} has no sub-step "${ref}"`, 'not_found');
+      sub = subs[j]!; subNo = M.subStepNumber(i + 1, j);
+    }
+    const on = typeof args.on === 'boolean' ? args.on : to;
+    const what = sub ? `Sub-step ${subNo} of ${it.title}` : `Step ${i + 1} of ${it.title}`;
+    // a command that names who asked (a pipeline, an agent) never moves his screen (the rule at `Live`)
+    if (str(args.by)) return { plan: it.id, step: st.id, ...(sub ? { subStep: sub.id } : {}), editing: false, said: `${what} is left as it is: only his own press opens it to edit.` };
+    if (live.item !== it.id) { live.item = it.id; live.steps.clear(); live.section = 'plans'; }
+    live.steps.add(st.id);
+    const editing = setEditing(live, it.id, st.id, sub?.id, on);
+    return { plan: it.id, step: st.id, ...(sub ? { subStep: sub.id } : {}), editing, said: editing ? `${what} is open to edit: ${(sub ?? st).title}.` : `${what} is shown to read: ${(sub ?? st).title}.` };
+  };
 
   const appShow: PluginRun = async (args, ctx) => {
     const live = liveOf(ctx);
@@ -206,7 +248,7 @@ export function screenCommands(deps: ScreenDeps) {
     return { limit: live.archiveLimit, said: `Showing up to ${live.archiveLimit} archived rows.` };
   };
 
-  return { go, filter, 'filter.clear': filterClear, sort, search, 'step.show': stepShow, 'steps.expand': stepsExpand, 'steps.collapse': stepsCollapse, 'app.show': appShow, 'app.open': appOpen, slots, 'slot.show': slotShow, dialog, 'dialog.close': dialogClose, 'archive.more': archiveMore, 'column.show': columnSet(true), 'column.hide': columnSet(false) } as Record<string, PluginRun>;
+  return { go, filter, 'filter.clear': filterClear, sort, search, 'step.show': stepShow, 'steps.expand': stepsExpand, 'steps.collapse': stepsCollapse, 'step.editing': stepEditing(true), 'step.reading': stepEditing(false), 'app.show': appShow, 'app.open': appOpen, slots, 'slot.show': slotShow, dialog, 'dialog.close': dialogClose, 'archive.more': archiveMore, 'column.show': columnSet(true), 'column.hide': columnSet(false) } as Record<string, PluginRun>;
 }
 
 /**
@@ -252,7 +294,8 @@ export function after(ctx: PluginContext, id: string, args: Args, result: Rec): 
     case 'fix.add': if (person && result.fix?.id) { live.fix = String(result.fix.id); live.section = 'fixes'; } break;
     case 'fix.remove': if (live.fix === result.removed?.id) live.fix = null; break;
     case 'app.add': if (person && result.app?.id) live.app = String(result.app.id); break;
-    case 'step.add': closeIf('step-new'); if (person && result.step?.id) live.steps.add(String(result.step.id)); break;
+    // a step just added is open with its fields, to fill in
+    case 'step.add': closeIf('step-new'); if (person && result.step?.id) { live.steps.add(String(result.step.id)); if (result.plan?.id) setEditing(live, String(result.plan.id), String(result.step.id), undefined, true); } break;
     case 'step.move': closeIf('step-move'); break;
     case 'pause': closeIf('pause'); break;
     case 'queue': case 'emergency': if (result.plan) closeIf('queue-full'); break;

@@ -1,10 +1,68 @@
 /** Build Studio's screen: the steps of a plan or build as rows that open, and the line that adds a step. */
 import * as M from '../model';
 import { shortStamp } from '../orchorder';
-import { str, s, safe, firstLine, span, act, stepChip, modelWord, mut, modelOptions } from './shared';
-import type { Rec, Draw } from './shared';
+import { str, s, safe, firstLine, span, act, stepChip, modelWord, mut, modelOptions, isOpen, setOpen } from './shared';
+import type { Rec, Draw, Live } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+/* ------------------------------------------------------------------ the reading view and the edit switch */
+
+/**
+ * An open step (or, the same way, a sub-step) is shown to read: everything it holds as plain words that wrap, with no
+ * field, nothing cut off and nothing shown for what is empty. Its Edit press (also in its right-click menu, and
+ * "edit step 3 of the port" by voice: `step.editing` in commands.ts) switches that one to its fields; Done editing
+ * goes back. Which ones are being edited is kept by the rule at `Live` (`Live.open`, kind `editing`), so a live update
+ * never throws one out of edit mode, and the fields keep their ids, so what is typed keeps its words and caret.
+ *
+ * For a sub-step: `editKey(plan, step, sub)`, `isEditing(live, plan, step, sub)`, `editPress(d, plan, step, editing, sub)`
+ * and `reading(id, facts, text)` take the sub-step's id; `subStepReading` is one sub-step's reading view.
+ */
+export const EDIT_KIND = 'editing';
+/** What being edited is kept by: the plan, the step and, for a sub-step, its id (`p-12/s-3`, `p-12/s-3/u-1`). */
+export const editKey = (plan: string, step: string, sub?: string) => (sub ? `${plan}/${step}/${sub}` : `${plan}/${step}`);
+export const isEditing = (live: Live, plan: string, step: string, sub?: string): boolean => isOpen(live, EDIT_KIND, editKey(plan, step, sub));
+/** Switches one step (or sub-step) to its fields or back to reading (no `on`: the other way round). Only for a person's own command. */
+export const setEditing = (live: Live, plan: string, step: string, sub?: string, on?: boolean): boolean => setOpen(live, EDIT_KIND, editKey(plan, step, sub), on);
+/** Every step of a plan, and its sub-steps, back to reading (the steps were closed). */
+export function stopEditing(live: Live, plan: string, step?: string): void {
+  const at = `${EDIT_KIND}:${step ? editKey(plan, step) : plan}`;
+  for (const key of [...live.open]) if (key === at || key.startsWith(`${at}/`)) live.open.delete(key);
+}
+/** The Edit press of an open step or sub-step, or Done editing while it is being edited. */
+export function editPress(d: Draw, plan: string, step: string, editing: boolean, sub?: string): Rec {
+  return mut(d, act('edit', editing ? 'Done editing' : 'Edit', editing ? 'step.reading' : 'step.editing', { id: plan, step, ...(sub ? { subStep: sub } : {}) }, editing ? { tone: 'primary' } : {}));
+}
+
+/** The longest words one text block holds (page@1); a longer line is shown in more than one, nothing is cut. */
+const TEXT_BLOCK_MAX = 20_000;
+/** Words to read, as text blocks: a block for each line that has words, so line breaks stay and nothing is cut. */
+export function paragraphs(text: unknown): Rec[] {
+  const out: Rec[] = [];
+  for (const line of String(text ?? '').split('\n')) {
+    if (!line.trim()) continue;
+    const t = line.trimEnd();
+    for (let at = 0; at < t.length; at += TEXT_BLOCK_MAX) out.push({ kind: 'text', text: t.slice(at, at + TEXT_BLOCK_MAX) });
+  }
+  return out;
+}
+/** A fact to read: shown only when it has words (or a chip). */
+export type Fact = { label: string; value?: string; chip?: Rec };
+/** A reading view: the facts that have something in them, then the full text. */
+export function reading(facts: Fact[], text?: unknown): Rec[] {
+  const items = facts.filter((f) => (f.value ?? '').trim() || f.chip).map((f) => ({ label: f.label, value: f.value ?? '', ...(f.chip ? { chip: f.chip } : {}) }));
+  return [...(items.length ? [{ kind: 'facts', items }] : []), ...paragraphs(text)];
+}
+/** One sub-step to read: its number and title, then its text. */
+export function subStepReading(n: string, sub: M.SubStep): Rec[] {
+  return [{ kind: 'facts', id: `sub-${safe(sub.id)}`, items: [{ label: n, value: sub.title }] }, ...paragraphs(sub.text)];
+}
+/** A step's sub-steps to read, under it and numbered from it (3.1, 3.2); nothing when it has none. */
+export function subStepsReading(st: Rec, stepNo: number): Rec[] {
+  const subs = M.subStepsOf(st);
+  if (!subs.length) return [];
+  return [{ kind: 'section', id: `sub-steps-${safe(st.id)}`, title: 'Sub-steps', badge: subs.length, blocks: subs.flatMap((u, j) => subStepReading(M.subStepNumber(stepNo, j), u)) }];
+}
 
 /**
  * A plan's or build's steps as rows that open. `kind`: `plan` = the plan's own steps (edited while the plan can be;
@@ -33,8 +91,10 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
     const modelBit = asWritten ? (st.model ? `${M.modelLabel(st.model)} (set by hand)` : '') : `${M.modelLabel(run.model)} (${M.pickedBy(run.source)})`;
     const cap = (t: string) => (t ? t[0]!.toUpperCase() + t.slice(1) : '');
     const bits = [cap(builtBy), cap(covers), wait, modelBit, !asWritten && st.minutes ? `${st.minutes} min` : '', (st.files ?? []).length ? `${st.files.length} file${s(st.files.length)}` : '', running ? `running ${span(M.ranFor(st, d.at))}` : '', asWritten ? '' : firstLine(st.result, 90)].filter(Boolean).join(' · ');
+    const editing = editable && open && isEditing(d.live, it.id, st.id);
     const menu: Rec[] = [act('open', open ? 'Close' : 'Open', 'step.show', { id: it.id, step: st.id })];
     if (editable) {
+      menu.push(editPress(d, it.id, st.id, editing));
       menu.push(mut(d, act('done', st.done ? 'Mark not done' : 'Mark done', 'step.done', { id: it.id, step: st.id, done: !st.done })));
       menu.push({ id: 'add', label: 'Add a step', items: [act('above', 'Above this one', 'dialog', { dialog: 'step-new', id: it.id, step: st.id, where: 'before' }), act('below', 'Below this one', 'dialog', { dialog: 'step-new', id: it.id, step: st.id, where: 'after' })] });
       const moves: Rec[] = [];
@@ -52,7 +112,7 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
     let detail: Rec[] = [];
     if (open) {
       const locked = !editable || M.IN_PIPELINE.has(it.status);
-      if (editable) {
+      if (editing) {
         const save = (field: string, text: string) => mut(d, act(`save-${field}`, text, 'step.edit', { id: it.id, step: st.id }));
         detail.push({ kind: 'form', id: `step-${safe(st.id)}`, label: `Step ${i + 1}`, fields: [
           { id: 'title', kind: 'text', label: 'Step', value: st.title, required: true, wide: true, max: 600, save: save('title', 'Save the step name'), ...(d.lock ? { disabled: d.lock } : {}) },
@@ -60,6 +120,16 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
           { id: 'files', kind: 'area', label: 'Files it may touch', hint: 'One path on a line. Steps that touch the same files never run side by side.', value: (st.files ?? []).join('\n'), rows: 3, save: save('files', 'Save the files'), ...(d.lock ? { disabled: d.lock } : {}) },
           { id: 'model', kind: 'select', label: 'Model', hint: `${modelWord(run.model)}: ${run.why}.`, value: st.model ?? '', options: modelOptions(`Not picked (${M.modelLabel(run.suggested)})`), save: mut(d, act('save-model', 'Set the model', 'model.set', { id: it.id, step: st.id })), ...(d.lock ? { disabled: d.lock } : {}) },
         ] });
+      } else if (editable) {
+        // the reading view: everything the step holds, as words; Edit switches it to the fields above
+        detail.push(...reading([
+          { label: 'Status', chip },
+          { label: 'Model', value: `${M.modelLabel(run.model)}: ${run.why}` },
+          { label: 'Waiting', value: wait ? (st.waitWhy ? `${wait}: ${st.waitWhy}` : wait) : '' },
+          { label: 'Files', value: (st.files ?? []).join(', ') },
+          { label: 'Done means', value: (st.checks ?? []).join(' · ') },
+        ], st.text), ...subStepsReading(st, i + 1));
+        if (st.result) detail.push({ kind: 'section', id: `result-${safe(st.id)}`, title: 'Result', blocks: [{ kind: 'text', text: str(st.result, 4000), mono: true }] });
       } else {
         detail.push({ kind: 'facts', items: [
           { label: 'Status', value: '', chip },
@@ -74,11 +144,12 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
           ...((st.files ?? []).length ? [{ label: 'Files', value: (st.files as string[]).join(', ') }] : []),
           ...((st.checks ?? []).length ? [{ label: 'Done means', value: (st.checks as string[]).join(' · ') }] : []),
         ] });
-        if (st.text) detail.push({ kind: 'text', text: str(st.text, 20_000) });
+        detail.push(...paragraphs(st.text), ...subStepsReading(st, i + 1));
         if (st.result && !asWritten) detail.push({ kind: 'section', id: `result-${safe(st.id)}`, title: 'Result', blocks: [{ kind: 'text', text: str(st.result, 4000), mono: true }] });
       }
       const acts = menu.filter((m) => !m.items && !m.separator && m.id !== 'open');
-      if (acts.length && !locked) detail.push({ kind: 'actions', id: `step-acts-${safe(st.id)}`, items: acts });
+      if (editing && locked) detail.push({ kind: 'actions', id: `step-acts-${safe(st.id)}`, items: acts.filter((m) => m.id === 'edit' || m.id === 'keep' || m.id === 'kill') });
+      else if (acts.length && !locked) detail.push({ kind: 'actions', id: `step-acts-${safe(st.id)}`, items: acts });
       else if (running && !st.kill) detail.push({ kind: 'actions', id: `step-acts-${safe(st.id)}`, items: menu.filter((m) => m.id === 'keep' || m.id === 'kill') });
     }
     return {

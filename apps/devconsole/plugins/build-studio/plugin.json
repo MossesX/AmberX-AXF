@@ -92,6 +92,8 @@
     {"id": "step.show", "label": "Show a step", "effect": "read", "phrases": ["show step *", "open step *"], "group": "Steps"},
     {"id": "steps.expand", "label": "Open every step of a plan", "effect": "change", "phrases": ["expand the steps of *", "open every step of *"], "group": "Steps"},
     {"id": "steps.collapse", "label": "Close every step of a plan", "effect": "change", "phrases": ["collapse the steps of *", "close every step of *"], "group": "Steps"},
+    {"id": "step.editing", "label": "Edit a step", "effect": "read", "takes": "{ id, step, subStep? } (id: the plan; step: its number or id; subStep: its id or number under the step)", "phrases": ["edit step *", "change the fields of step *"], "group": "Steps"},
+    {"id": "step.reading", "label": "Done editing a step", "effect": "read", "takes": "{ id, step, subStep? }", "phrases": ["done editing step *", "stop editing step *", "read step *"], "group": "Steps"},
     {"id": "slots", "label": "Show the step slots, each with what runs in it", "effect": "read", "phrases": ["show the slots", "open the step slots", "show slot *"], "group": "Orchestrator"},
     {"id": "slot.show", "label": "Open or close a step slot", "effect": "read", "phrases": ["open slot *", "close slot *"], "group": "Orchestrator"},
     {"id": "fix-library", "label": "Show the Fix Library", "effect": "read", "phrases": ["show the fix library", "fix library", "find a fix for *"], "group": "Testing"},
