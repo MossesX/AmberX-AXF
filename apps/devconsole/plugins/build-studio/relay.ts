@@ -21,8 +21,9 @@
  * data service is not given, without the undo list (those answers give only its size).
  * It only reads there (GET): it never writes to the old console or to its rows.
  *
- * Where it writes. To this console it only runs Build Studio's commands (`POST api/shell/run`). The console's door
- * takes 64 KB a message, so a reading goes in messages that fit: the plans that are missing or changed a few at a
+ * Where it writes. To this console it only runs Build Studio's commands (`POST api/shell/run`). A reading goes in
+ * messages of at most `MESSAGE_MAX` (56 KB), which fit the console's door on either limit (1 MB a message on
+ * `/api/shell/run` since Dec 30 2026, 64 KB before): the plans that are missing or changed a few at a
  * time, the archive a page at a time, and anything bigger than one message (one build of the real store is 1.7 MB)
  * in pieces that this Build Studio puts together (`importer.ts`). The last message of the plans names every plan
  * with its mark, so the copy is whole or not at all, and a reading of a store that did not change is one message.
@@ -60,7 +61,10 @@ export interface RelayIo {
 export const OLD_PATH = 'api/plugins/build-studio';
 /** Where the old Build Studio's rows are in the data service, and where the old pipeline keeps a fix library. */
 export const DATA = Object.freeze({ ns: 'plugins', store: 'build-studio/store.json', archive: 'build-studio/archive/', archiveRows: 'build_studio_archive', testLog: 'build-studio/test-log/', fixLibrary: 'pipeline-v1/fix-library/' });
-/** The console's door takes 64 KB a message; a message is kept under this. */
+/**
+ * A message is kept under this. The console's door takes 1 MB a message on `/api/shell/run` (64 KB before Dec 30
+ * 2026); the relay stays under the old limit, so it fits a console on either.
+ */
 export const MESSAGE_MAX = 56 * 1024;
 const SYNC = 'build-studio.driver.sync';
 const LIST = 500;

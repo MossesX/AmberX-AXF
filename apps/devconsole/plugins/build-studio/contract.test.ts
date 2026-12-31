@@ -185,6 +185,34 @@ async function main() {
     w.loader.dispose();
   }
 
+  /* ---------------------------------------------------------------- the largest pipeline report, answered whole through the shell */
+
+  // The splitter's design of a big plan comes in as one report through the shell (`pipeline.report`): at the rules'
+  // most, 40 build steps of 12,000 characters each, about 500 KB of a report that may be 1 MB. It is taken whole, and
+  // the answer the pipeline gets back (as the console's door sends it: JSON) holds every step's whole text.
+  {
+    const run = (c: string, args: Record<string, unknown> = {}): Promise<any> => alone.shell.run(`${ID}.${c}`, args);
+    await run('driver.take', { snapshot: { state: { items: [], pipeline: { id: 'none', state: 'off' } } }, confirm: true, by: 'contract test' });
+    const STEPS = 40;
+    const CHARS = 12_000;
+    const texts = Array.from({ length: STEPS }, (_x, i) => { let t = `Build step ${i + 1}: `; for (let j = 0; t.length < CHARS; j++) t += `${(i + 1) * 1000 + j} `; return t.slice(0, CHARS); });
+    const added = await run('plan.add', { title: 'Largest design (contract)', steps: [{ title: 'Everything', text: 'the plan' }, { title: 'The rest', text: 'more' }] });
+    const [p1, p2] = (added.plan?.steps ?? []).map((x: any) => x.id);
+    const sentIt = await run('emergency', { id: added.plan?.id });
+    const report = { id: added.plan?.id, status: 'splitting', design: { slots: 6, steps: texts.map((text, i) => ({ id: `b${i + 1}`, title: `Part ${i + 1}`, text, covers: [i % 2 ? p2 : p1], files: [`apps/y/part-${i + 1}.ts`] })) } };
+    const reportBytes = new TextEncoder().encode(JSON.stringify({ command: `${ID}.pipeline.report`, args: { report } })).length;
+    const answer = await run('pipeline.report', { report });
+    const wire = JSON.parse(JSON.stringify(answer));
+    const back: any[] = wire.build?.buildSteps ?? [];
+    check('the largest design (40 steps of 12,000 characters, under 1 MB) is taken through the shell', added.ok && sentIt.ok !== false && answer.ok !== false && reportBytes < 1000 * 1024 && reportBytes > 450 * 1024,
+      JSON.stringify({ reportBytes, ok: answer.ok, message: answer.message }));
+    check('the answer that comes back is not cut short: every build step, every character, in order', back.length === STEPS && back.every((st, i) => st.text === texts[i] && st.title === `Part ${i + 1}` && st.files?.[0] === `apps/y/part-${i + 1}.ts`)
+      && typeof wire.said === 'string' && wire.said.length > 0, JSON.stringify(back.map((st) => String(st.text ?? '').length)));
+    const again = await run('plan', { id: added.plan?.id });
+    check('asked again, the build still holds the whole design', (again.plan?.buildSteps ?? []).length === STEPS && again.plan.buildSteps.every((st: any, i: number) => st.text === texts[i]));
+    await run('driver.release', { confirm: true, by: 'contract test' });
+  }
+
   /* ---------------------------------------------------------------- turned off, then uninstalled: nothing left behind */
 
   const firstPhrase = registered.flatMap((c) => c.phrases).map((p) => p.replace(/\*/g, 'something'))[0] ?? '';
