@@ -1382,3 +1382,7 @@ One line per veto pass grant, change made under it, revoke, undo and end (Token 
 - axhub-center / p-4e1ab339 s-db748160: check-stores.mjs + stores-direct.md landed on the build branch. Next: start `axf-backend-sandbox` with a sandbox hub and token, then run `--store rules-store`, `skins`, `plans` one at a time; add `/mcp` tools for the 9 stores that cannot be checked (listed in the report).
 
 - Console split → "Prove it with the console switched off" (p-4e1ab339 / s-7c24a082): script and report landed, result **not run / did not pass**. To pass it needs (1) a test axHub with its own token on the VPS, and (2) /mcp tools that allow a marked test row and its removal for 7 stores, plus tools for the Rules and Skins plugins. Not done until then.
+
+- p-bfe46a13 step 1 (CI map: `devconsole` part + tests) done on branch `claude/pv1-p-bfe46a13-step-s-4fab778a`. Step 2 wires android.yml to output `devconsole`.
+
+- p-bfe46a13 step 2 (android.yml wired to the `devconsole` part + condition tests) done on branch `claude/pv1-p-bfe46a13-step-s-908160ab`.
