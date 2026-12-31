@@ -142,7 +142,11 @@ export function setOpen(live: Live, kind: string, id: string, on?: boolean): boo
   if (next) live.open.add(key); else live.open.delete(key);
   return next;
 }
-/** Closes what was open about things that are gone: `has(id)` says whether what a name is about is still there. */
+/**
+ * Closes what was open about things that are gone: `has(id, kind)` says whether what a name is about is still there.
+ * For the piece that opened them to call when it draws, with what it knows to be there (a name left behind does no
+ * harm: nothing is drawn for a thing that is gone).
+ */
 export function closeGone(live: Live, has: (id: string, kind: string) => boolean): void {
   for (const key of [...live.open]) { const at = key.indexOf(':'); if (!has(key.slice(at + 1), key.slice(0, at))) live.open.delete(key); }
 }

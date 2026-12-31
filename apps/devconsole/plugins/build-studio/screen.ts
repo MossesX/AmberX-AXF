@@ -36,7 +36,7 @@ import { buildsSection, queueSection } from './screen/orchestrator';
 import { appsSection, byAppSection, plansSection } from './screen/plans';
 import { driverSection, pipelineSection } from './screen/settings';
 import { fixesSection, testRunsSection } from './screen/testing';
-import { PLUGIN, PAGE_ADDRESS, PAGE_ASSET, SECTIONS, REFRESH_BUSY, REFRESH_IDLE, savedView, liveOf, closeGone, s } from './screen/shared';
+import { PLUGIN, PAGE_ADDRESS, PAGE_ASSET, SECTIONS, REFRESH_BUSY, REFRESH_IDLE, savedView, liveOf, s } from './screen/shared';
 import type { Rec, ScreenDeps, Draw } from './screen/shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -63,8 +63,6 @@ export function createScreen(deps: ScreenDeps) {
     // what was open and is gone (removed, archived, by anyone) closes by itself; nothing else of what is open is
     // changed by a drawing, so a live update never closes or moves anything (the rule is at `Live` in screen/shared.ts)
     if (live.item && !doc.items.some((it) => it.id === live.item)) { live.item = null; live.steps.clear(); }
-    // (a thing opened by its name is about a plan, or a part of one: `<plan id>` or `<plan id>/<part>`)
-    closeGone(live, (id) => doc.items.some((it) => it.id === id.split('/')[0]));
     if (live.dialog?.id && !doc.items.some((it) => it.id === live.dialog!.id)) live.dialog = null;
     let body: Rec[];
     switch (live.section) {
