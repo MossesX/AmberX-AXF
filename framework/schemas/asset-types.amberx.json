@@ -55,6 +55,43 @@
         "by": "none",
         "why": "A desktop widget is data, not a design: the desktop draws it with the container, type and colour tokens the skin sets, and a skin restyles its parts through the desktop-widget map."
       }
+    },
+    "title-bar": {
+      "label": "Title bar",
+      "group": "Chrome",
+      "icon": "layers",
+      "shared": false,
+      "description": "The banner that is a window's title bar on the AmberX desktop (desktop-titlebar@1, core/desktop-titlebar.ts): one bar, not two. It says what an app that names nothing gets in each slot (left, middle, right), the priority of each kind of piece (logo-name, title, badge, count, progress, clock, search, button, menu, widget, account, gear), how the clock reads, what happens to what does not fit on a narrow window or a phone (the More menu, or left out) and the side of the window's own buttons (the person's pick, or always one side). An app or plugin uses the default or names another one in its manifest (`titleBar.asset`) and says there what goes in its slots; what it shows is live. The window's own buttons are never one of the pieces and are never pushed off or covered. It has no look of its own: height, fill, where the name sits and the window buttons come from the skin's title bar and window buttons parts (desk-skin@1) through the tokens, in every skin, light and dark. It is the AmberX shell's alone, so it is listed here and not in asset-types.json: no other app bakes it and no slot, roll or appearance document names it.",
+      "required": [
+        "slots"
+      ],
+      "enums": {
+        "overflow": [
+          "menu",
+          "hide"
+        ],
+        "windowButtons": [
+          "person",
+          "left",
+          "right"
+        ]
+      },
+      "optional": true,
+      "roll": {
+        "slot": false,
+        "asset": false
+      },
+      "optional_fields": {
+        "priority": "{ <kind>: 1 to 9 }: low numbers shrink and leave the bar first (the framework's own where left out)",
+        "clock": "{ format: 12h | 24h, seconds: boolean, date: none | short | weekday }",
+        "overflow": "menu (default) = what does not fit goes into the More menu; hide = it is left out",
+        "windowButtons": "person (default) = the side the person picked; left or right = always that side",
+        "moreLabel": "what the More menu is called (default More)"
+      },
+      "skin": {
+        "by": "none",
+        "why": "A title bar is what sits where, not a design: the desktop draws it with the skin's title bar and window buttons parts (desk-skin@1) and the control, type and colour tokens the skin sets, and a skin restyles its parts through the title-bar map."
+      }
     }
   }
 }

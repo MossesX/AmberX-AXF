@@ -35,7 +35,9 @@ import { DEFAULT_SETTINGS_KNOWN, DEFAULT_SETTINGS_LAYOUT, defaultSettingsLayoutO
 
 export const CONSOLE_ASSETS_CONTRACT = 'console-assets@1';
 /** The maps of the asset types only this shell draws (asset-types.amberx.json): one map each, in the map of maps. */
-export const CONSOLE_OWN_MAPS = Object.freeze([DESKTOP_WIDGET_MAP]);
+/** The title bar's map (desktop-titlebar@1, core/desktop-titlebar.ts names the same one): every window's banner is drawn from a title-bar asset. */
+export const TITLE_BAR_MAP = Object.freeze({ id: 'title-bar', label: 'Title bar', plural: 'Title bars', assetTypes: Object.freeze(['title-bar']) });
+export const CONSOLE_OWN_MAPS = Object.freeze([DESKTOP_WIDGET_MAP, TITLE_BAR_MAP]);
 /** The app these screens belong to (apps/devconsole/app.manifest.json). */
 export const CONSOLE_APP = 'devconsole';
 
@@ -62,6 +64,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   settings: assetRef('settings-page', 'amberx.app-settings'),
   skinSample: assetRef('dialog', 'amberx.skin-preview-sample'),
   widget: assetRef('desktop-widget', 'amberx.widget'),
+  titleBar: assetRef('title-bar', 'amberx.titlebar'),
   toast: assetRef('popup', 'amberx.toast'),
   dock: assetRef('toolbar', 'amberx.dock'),
   editBar: assetRef('toolbar', 'amberx.edit-bar'),
@@ -161,7 +164,7 @@ const ENTRIES = Object.freeze([
       // an app's screen that failed, or that he may not see: what happened, what the screen said, and the way on
       ['error', 'The screen could not be shown', null, 'empty-state'], ['not-allowed', 'He may not see this screen', null, 'empty-state'], ['error-detail', 'What the screen said', 'text'],
       ['try-again', 'Ask for the screen again', 'button'], ['back-to-desktop', 'Back to the desktop', 'button']),
-    holds: [R.tileArt, R.glyphs, R.editBar, R.comingSoon, R.settings, R.landing, R.rules, R.pluginPage],
+    holds: [R.tileArt, R.glyphs, R.titleBar, R.editBar, R.comingSoon, R.settings, R.landing, R.rules, R.pluginPage],
     meta: { selector: '[data-axf-window]', address: 'desktop/panel:{app}' },
   },
   {
@@ -320,6 +323,19 @@ const ENTRIES = Object.freeze([
     parts: parts(['heading', 'Title', 'heading'], ['body', 'Message', 'text'], ['close', 'Close', 'button'], ['primary', 'Primary action', 'button']),
     holds: [R.glyphs],
     meta: { selector: '.fx-dialog', address: 'desktop/view:skins/dialog:sample' },
+  },
+  {
+    // a window's title bar (desktop-titlebar@1): the banner every window is drawn with, from a title-bar asset; what
+    // sits in its slots is the app's own and live, its look is the skin's title bar and window buttons parts
+    map: 'title-bar', id: 'amberx.titlebar', label: 'A window\'s title bar', owner: SHELL, in: R.window,
+    parts: parts(['bar', 'The bar', null, 'window'], ['window-buttons', 'Close, Minimize and Maximize', 'container'],
+      ['left', 'Left slot', 'container'], ['middle', 'Middle slot', 'container'], ['right', 'Right slot', 'container'],
+      ['logo', 'The app\'s logo', null, 'icon'], ['name', 'The app\'s name', 'label'], ['title', 'The changing title', 'label'],
+      ['badge', 'A status badge', null, 'status'], ['count', 'A count', null, 'status'], ['progress', 'Progress', null, 'status'],
+      ['clock', 'The clock', 'text'], ['search', 'A search box', 'container'], ['button', 'A button', 'button'], ['menu', 'A menu', 'button'],
+      ['widget', 'A banner widget', 'container'], ['account', 'The account icon', 'icon-button'], ['gear', 'Settings', 'icon-button'],
+      ['more', 'What did not fit', 'icon-button']),
+    meta: { selector: '[data-axf-titlebar]', address: 'desktop' },
   },
   {
     // a widget on the desktop (desktop-widget@1): every widget is drawn from this one asset, over the wallpaper,

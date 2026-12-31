@@ -1,0 +1,49 @@
+{
+  "$axf": "asset@1",
+  "type": "title-bar",
+  "id": "default",
+  "name": "Title bar (default)",
+  "version": "1.0.0",
+  "description": "The banner every window on the desktop gets as its title bar (desktop-titlebar@1). An app that says nothing gets its logo and name on the left, and the clock, the account icon and the settings gear on the right; the window's own buttons sit on the side the person picked. Each kind of piece has a priority: on a narrow window or a phone the lowest shrink first, then go into the More menu. Its look is the skin's: height, fill, where the name sits and the window buttons come from the skin's title bar and window buttons parts.",
+  "author": "AmberX AXF",
+  "tags": [
+    "default",
+    "desktop",
+    "window"
+  ],
+  "data": {
+    "slots": {
+      "left": [
+        "logo-name"
+      ],
+      "middle": [],
+      "right": [
+        "clock",
+        "account",
+        "gear"
+      ]
+    },
+    "priority": {
+      "logo-name": 9,
+      "title": 8,
+      "gear": 7,
+      "account": 6,
+      "button": 5,
+      "menu": 5,
+      "widget": 5,
+      "search": 4,
+      "badge": 4,
+      "count": 4,
+      "progress": 3,
+      "clock": 2
+    },
+    "clock": {
+      "format": "24h",
+      "seconds": false,
+      "date": "none"
+    },
+    "overflow": "menu",
+    "windowButtons": "person",
+    "moreLabel": "More"
+  }
+}
