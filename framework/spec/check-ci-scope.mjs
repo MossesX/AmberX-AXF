@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  PARTS, CODE_PARTS, FLAG_KEY, FLAG_REL, FLAG_VAR, partsOf, partsFor, partsOutputs, readFlag, ciFlag, flagFile, writeFlag, flagText, setFlag, mirrorFlag, mirroredFlag, testedCandidates,
+  PARTS, CODE_PARTS, GENERATED, DEVCONSOLE_REL, FLAG_KEY, FLAG_REL, FLAG_VAR, partsOf, partsFor, partsOutputs, readFlag, ciFlag, flagFile, writeFlag, flagText, setFlag, mirrorFlag, mirroredFlag, testedCandidates,
   scopeFor, sameCode, lightCommands, touchedPlugins, diffFiles, diffEnds, changedFiles,
   TEST_JOBS, PLUGINS_REL, loadChecks, pluginGraph, pluginsToTest, testScope, testOutputs, testCommands, pluginTestCommands, workflowPluginSteps, pluginStepIf,
 } from '../cli/ci-scope.mjs';
@@ -366,9 +366,103 @@ await t('plugin tests are found in the folder: test.py, toolbar.test.mjs, test.m
   assert.deepEqual(pluginTestCommands('q', { exists: () => false }), []);
 });
 
+// ------------------------------------------------------------------ the new console's own part (build p-bfe46a13)
+
+// PR 1301's file list (its second plugin swapped for one the old console has no folder of: the lifecycle scan): new-console server and plugin files, the files every build rewrites, one new ci-checks.d file
+const PR1301 = ['apps/devconsole/server/host.ts', 'apps/devconsole/server/role.ts', 'apps/devconsole/plugins/pipeline/index.ts', 'apps/devconsole/plugins/sandbox/screen.ts',
+  'tracker.json', 'framework/plan/plan.json', 'framework/catalog/libraries.json', 'framework/cli/ci-checks.d/devconsole-new-check.json'];
+const OLD_CONSOLE = ['web', 'console', 'server', 'android', 'framework', 'molly', 'walkthrough'];   // the jobs and steps the new console never needs
+const DEV_CHECKS = CHECKS.filter((c) => c.paths.some((p) => p.startsWith(DEVCONSOLE_REL))).map((c) => c.id);
+
+await t('new console: apps/devconsole/ is part devconsole (output devconsole), apart from the old console', () => {
+  assert.ok(PARTS.includes('devconsole') && CODE_PARTS.includes('devconsole'));
+  for (const f of ['apps/devconsole/server/host.ts', 'apps/devconsole/plugins/pipeline/test.py', 'apps/devconsole/desktop.css']) assert.deepEqual(partsOf(f), ['devconsole'], f);
+  assert.deepEqual(on(partsFor(['apps/devconsole/main.mjs'])), ['devconsole']);
+  const o = partsOutputs({ event: 'workflow_dispatch', ref: 'claude/x', files: ['apps/devconsole/main.mjs'] });
+  assert.equal(o.devconsole, true); assert.equal(o.cheap, true);
+  for (const k of OLD_CONSOLE) assert.equal(o[k], false, k);
+  assert.equal(scopeFor(['apps/devconsole/x.ts']).devconsole, true); assert.equal(scopeFor(['apps/devconsole/x.ts']).console, false);
+  assert.ok(!lightCommands(['apps/devconsole/x.ts']).some((c) => c.includes('apps/console-web')), 'no old-console type-check');
+  assert.deepEqual(on(partsOutputs({ event: 'workflow_dispatch', ref: 'main', files: ['_claude/x.md'] })), [...CODE_PARTS, 'molly', 'walkthrough']);   // everything still holds it
+});
+await t('new console: PR 1301\'s files turn on only the new console\'s part and its checks (no theme swap, no Android, no X Gallery)', () => {
+  const p = partsFor(PR1301);
+  assert.deepEqual(on(p), ['devconsole']);
+  for (const k of OLD_CONSOLE) assert.equal(p[k], false, k);   // console/web/server off: no re-bake, theme swap, templates, Python smoke, X Gallery
+  const s = scope(PR1301);
+  assert.equal(s.all, false, s.why);
+  assert.deepEqual(s.plugins, [], 'no old-console plugin tests');
+  for (const id of ['devconsole-host', 'devconsole-server-role', 'devconsole-pipeline-plugin', 'devconsole-sandbox-plugin']) assert.ok(s.checks.console.includes(id), id);
+  for (const c of CHECKS.filter((x) => x.always)) assert.ok(s.checks[c.job].includes(c.id), `${c.id} (always) runs`);
+  for (const id of ['init-templates', 'check-plugin-catalog', 'check-axf-server', 'axf-data-postgres']) assert.ok(!s.checks.engine.includes(id), `${id} is not picked`);
+  const picked = s.checks.engine.length + s.checks.console.length;
+  assert.ok(picked < CHECKS.length / 2, `${picked} of ${CHECKS.length} checks`);
+  // the CI job steps pick the same ids
+  const o = testOutputs(s);
+  assert.deepEqual(testCommands({ job: 'engine', engine: o['engine-checks'], checks: CHECKS }).map((c) => c.id), s.checks.engine);
+  assert.deepEqual(testCommands({ job: 'console', console: o['console-checks'], checks: CHECKS }).map((c) => c.id), s.checks.console);
+  assert.equal(o.plugins, '');
+});
+await t('new console: PR 1301\'s files plus one shared framework file run everything', () => {
+  const files = [...PR1301, 'framework/core/engines/x.ts'];
+  assert.deepEqual(on(partsFor(files)), [...CODE_PARTS, 'molly', 'walkthrough']);
+  const s = scope(files);
+  assert.equal(s.all, true); assert.deepEqual(testOutputs(s), { 'engine-checks': '*', 'console-checks': '*', plugins: '*' });
+});
+await t('new console: a path no new-console check lists runs every new-console check, not everything', () => {
+  const fake = [
+    { id: 'always-a', job: 'engine', always: true, paths: ['apps/'] },
+    { id: 'dev-server', job: 'console', paths: ['apps/devconsole/server/'] },
+    { id: 'dev-pipeline', job: 'engine', paths: ['apps/devconsole/plugins/pipeline/'] },
+    { id: 'old-console', job: 'console', paths: ['apps/console-web/'] },
+  ];
+  const s = testScope(['apps/devconsole/brand-new/thing.ts'], { checks: fake, graph: GRAPH });
+  assert.equal(s.all, false, s.why); assert.deepEqual(s.unknown, []);
+  assert.deepEqual(s.checks, { engine: ['always-a', 'dev-pipeline'], console: ['dev-server'] });
+  assert.deepEqual(s.plugins, []);
+  const listed = testScope(['apps/devconsole/server/x.ts'], { checks: fake, graph: GRAPH });
+  assert.deepEqual(listed.checks, { engine: ['always-a'], console: ['dev-server'] });
+  // the real registry: every new-console path is listed by some new-console check, and never runs everything
+  const r = scope(['apps/devconsole/brand-new/thing.ts']);
+  assert.equal(r.all, false, r.why);
+  assert.ok(r.checks.console.includes('devconsole-host'));
+  assert.ok(DEV_CHECKS.length > 20, `${DEV_CHECKS.length} new-console checks`);
+});
+await t('generated files and a new ci-checks.d file alone: no heavy job (no theme swap, no old console build), the always-on checks still run', () => {
+  for (const f of ['tracker.json', 'framework/plan/plan.json', 'framework/catalog/libraries.json', 'framework/cli/ci-checks.d/brand-new.json']) {
+    assert.ok(GENERATED.test(f), f);
+    assert.deepEqual(partsOf(f), [], f);
+    const o = partsOutputs({ event: 'workflow_dispatch', ref: 'claude/x', files: [f] });
+    for (const k of [...OLD_CONSOLE, 'devconsole']) assert.equal(o[k], false, `${k} for ${f}`);
+    assert.equal(o.cheap, true, `the cheap job (validate, tracker --check, check-ci-scope) runs for ${f}`);
+    const s = scope([f]);
+    assert.equal(s.all, false, `${f}: ${s.why}`);
+    for (const id of ['axf-validate', 'tracker-check']) assert.ok(s.checks.engine.includes(id), `${id} for ${f}`);
+    assert.ok(!s.checks.engine.includes('init-templates'), `no library templates for ${f}`);
+    assert.deepEqual(s.plugins, [], f);
+  }
+  assert.deepEqual(on(partsFor(['tracker.json', 'framework/plan/plan.json', 'framework/catalog/libraries.json'])), ['docs-only']);
+  // a ci-checks.d file runs its own check
+  assert.ok(scope(['framework/cli/ci-checks.d/devconsole-server-role.json']).checks.console.includes('devconsole-server-role'));
+  // other framework data is not generated: still the sweep and the console job
+  assert.deepEqual(partsOf('framework/catalog/status.json'), ['framework', 'console']);
+  assert.deepEqual(partsOf('framework/cli/ci-checks.d/sub/x.json'), ['framework', 'console']);
+});
+await t('a new-console change with .github, shared framework code or a path in no rule runs everything', () => {
+  for (const f of ['.github/workflows/android.yml', 'framework/react/x.tsx', 'framework/schemas/asset-types.json', 'framework/libs/x/a.ts', 'framework/assets/theme/x.json', 'framework/ui/axf.css', 'somewhere/new.txt']) {
+    const files = ['apps/devconsole/server/host.ts', f];
+    assert.deepEqual(on(partsFor(files)), [...CODE_PARTS, 'molly', 'walkthrough'], f);
+    assert.equal(scope(files).all, true, f);
+  }
+  assert.equal(scope(['apps/devconsole/server/host.ts', 'somewhere/new.txt']).all, true);
+});
+
 // ------------------------------------------------------------------ the workflow
 
 const y = readFileSync(join(ROOT, '.github/workflows/android.yml'), 'utf8');
+// The new console's part (`devconsole`, output `devconsole`) is in the map; step 2 of build p-bfe46a13 wires the
+// workflow to it and sets this to null, so the two assertions marked STEP 2 below hold it like every other part.
+const PENDING_PART = y.includes('steps.s.outputs.devconsole') ? null : 'devconsole';
 const job = (id) => { const at = y.indexOf(`\n  ${id}:\n`); assert.ok(at >= 0, `job ${id}`); const next = y.slice(at + 1).search(/\n  [a-z][a-z0-9-]*:\n/); return y.slice(at, next < 0 ? y.length : at + 1 + next); };
 const head = (id) => { const b = job(id); return b.slice(0, b.indexOf('\n    steps:')); };
 await t('android.yml: no pull_request trigger; ci-scope checks out the repo (how deep is check-ci-shallow-clone.mjs\'s to say), runs `ci-scope.mjs parts` and has one output per part', () => {
@@ -378,7 +472,8 @@ await t('android.yml: no pull_request trigger; ci-scope checks out the repo (how
   assert.match(b, /uses: actions\/checkout@v\d+/);
   assert.match(b, /node framework\/cli\/ci-scope\.mjs parts --event "\$\{\{ github\.event_name \}\}" --ref "\$\{\{ github\.ref_name \}\}" --before "\$\{\{ github\.event\.before \}\}" >> "\$GITHUB_OUTPUT"/);
   assert.match(b, /\n          AXF_CI_RUN_ON_MAIN: \$\{\{ vars\.AXF_CI_RUN_ON_MAIN \}\}/, 'parts reads the VPS switch through its copy, the repo variable');
-  for (const k of [...PARTS, 'mode', 'cheap', 'light', 'molly', 'walkthrough']) assert.match(b, new RegExp(`\\n      ${k}: \\$\\{\\{ steps\\.s\\.outputs\\.${k} \\}\\}`), `output ${k}`);
+  // STEP 2 (build p-bfe46a13): drop the filter once android.yml has the output `devconsole: ${{ steps.s.outputs.devconsole }}`
+  for (const k of [...PARTS, 'mode', 'cheap', 'light', 'molly', 'walkthrough'].filter((x) => x !== PENDING_PART)) assert.match(b, new RegExp(`\\n      ${k}: \\$\\{\\{ steps\\.s\\.outputs\\.${k} \\}\\}`), `output ${k}`);
   assert.match(y, /\n  actions: read/, 'the token may read workflow runs (already tested?)');
 });
 await t('android.yml: every heavy job waits on ci-scope and runs only on its parts', () => {
@@ -386,7 +481,8 @@ await t('android.yml: every heavy job waits on ci-scope and runs only on its par
   for (const id of ['cheap', 'light', 'engine', 'console', 'android']) assert.match(head(id), /needs: ci-scope\n/, id);
   assert.deepEqual(uses('android'), ['android']);                          // Gradle: kernel tests, framework modules, every APK
   assert.deepEqual(uses('console'), ['console', 'server', 'web']);         // console build, TS checks, Python API
-  assert.deepEqual(uses('engine'), [...CODE_PARTS].sort());                // the sweep: any code part, never docs-only
+  // STEP 2 (build p-bfe46a13): the engine job's if gains `needs.ci-scope.outputs.devconsole == 'true'`; then drop the filter
+  assert.deepEqual(uses('engine'), [...CODE_PARTS].filter((x) => x !== PENDING_PART).sort());   // the sweep: any code part, never docs-only
   assert.deepEqual(uses('cheap'), ['cheap']);
   assert.deepEqual(uses('light'), ['light']);
   for (const k of ['molly', 'walkthrough']) assert.match(job('console'), new RegExp(`if: \\$\\{\\{ needs\\.ci-scope\\.outputs\\.${k} == 'true' \\}\\}`), k);
