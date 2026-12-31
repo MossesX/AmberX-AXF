@@ -2,8 +2,13 @@
  * The byte-for-byte proof for the split of screen.ts (build p-08dd0abc): every page Build Studio's screen draws, on one
  * fixed set of data, saved before the split and compared after it.
  *
- *   npx -y tsx apps/devconsole/plugins/build-studio/screen-pages.proof.ts write     saves screen-pages.golden.json
- *   npx -y tsx apps/devconsole/plugins/build-studio/screen-pages.proof.ts compare   draws them again, byte for byte
+ *   cd apps/devconsole/plugins/build-studio
+ *   npx -y tsx screen-pages.proof.ts write > screen-pages.golden.json      saves the pages
+ *   npx -y tsx screen-pages.proof.ts compare < screen-pages.golden.json    draws them again, byte for byte
+ *
+ * The script itself never touches a file: like every file in a plugin folder it may not reach the file system (rule
+ * 14, enforced by store.test.ts), so write prints the golden document on stdout and compare reads it from stdin; the
+ * shell's redirect does the saving. The summary goes to stderr.
  *
  * It uses only what screen.ts exports (createScreen and its commands, `after`, `queueFull`; SECTIONS; ScreenDeps), never
  * the inside of screen.ts, so it runs the same before and after the split. Everything that could differ between two
@@ -278,14 +283,11 @@ async function draw(c: Case): Promise<string> {
 /* ---------------------------------------------------------------- write and compare */
 
 async function main() {
-  const fs: any = await import('node:fs');
-  const path: any = await import('node:path');
-  const url: any = await import('node:url');
   const crypto: any = await import('node:crypto');
-  const here = path.dirname(url.fileURLToPath(import.meta.url));
-  const GOLDEN = path.join(here, 'screen-pages.golden.json');
   const mode = String(proc.argv[2] ?? '');
-  if (mode !== 'write' && mode !== 'compare') { console.error('usage: screen-pages.proof.ts write | compare'); proc.exit(2); }
+  const usage = 'usage: screen-pages.proof.ts write > screen-pages.golden.json | compare < screen-pages.golden.json';
+  if (mode !== 'write' && mode !== 'compare') { console.error(usage); proc.exit(2); }
+  if (mode === 'compare' && proc.stdin.isTTY) { console.error(`compare reads the golden file from stdin\n${usage}`); proc.exit(2); }
 
   const list = cases();
   const names = new Set<string>();
@@ -300,13 +302,16 @@ async function main() {
 
   if (mode === 'write') {
     const body = `${JSON.stringify({ about: 'Build Studio screen pages before the split of screen.ts (build p-08dd0abc); compared by screen-pages.proof.ts compare, then removed.', pages: pages.length, bytes: total, items: pages }, null, 1)}\n`;
-    // axf-data: not data (the golden pages of a one-off proof, written by hand from a dev command; never runtime state)
-    const fd = fs.openSync(GOLDEN, 'w'); fs.writeSync(fd, body); fs.closeSync(fd);
-    console.log(`wrote ${pages.length} pages, ${total} bytes, to ${path.relative(proc.cwd(), GOLDEN)}`);
+    await new Promise<void>((done, fail) => proc.stdout.write(body, (e: unknown) => (e ? fail(e) : done())));
+    console.error(`wrote ${pages.length} pages, ${total} bytes, on stdout`);
     return;
   }
 
-  const saved = JSON.parse(fs.readFileSync(GOLDEN, 'utf8'));
+  let input = '';
+  proc.stdin.setEncoding('utf8');
+  for await (const chunk of proc.stdin) input += chunk;
+  let saved: any;
+  try { saved = JSON.parse(input); } catch { console.error(`stdin is not the golden file (not JSON)\n${usage}`); proc.exit(1); }
   const before = new Map<string, any>((saved.items ?? []).map((p: any) => [p.name, p]));
   let same = 0;
   let bad = 0;
