@@ -16,7 +16,7 @@ Fails when:
 - the keep prompt goes out for a plan's own steps and the answer is not a LOUD fallback (the note and the alert that
   start with SPLITTER FELL BACK), or the fallback's steps are shown as a design
 - words carried into a build step from the plan ("From the plan's step 1 …", "Then …") make it wait for a build step:
-  a build step waits only on what Fable said, and on a step before it that changes the same file
+  a build step waits only on what Fable said (never on a step before it that changes the same file, since Dec 30 2026)
 - the design is not given the time real plans took (22 planning steps: 656 s, Dec 29 2026), a model call can outlive
   the pass that asks it (the cron line's own cap), or a pass does not say when it ends
 - the host (`split_next`) asks anything before `design`, or a new place in the host's code calls `split` on a plan
@@ -125,7 +125,7 @@ def run(SP: Any, PV: Any, DS: Any, check: Callable[..., None], tmp: Path, D: Any
        "a build step waits on what Fable said it waits on: words carried in from the plan (\"From the plan's step 1\", \"Then\", \"See step 1\") never make it wait for a build step",
        [[x["after"] for x in passed["steps"]], dp.get("why")])
     two = SP.split({**pages, "steps": [{**x, "status": "todo", **({"files": [f"{PL}howto-1.md"]} if i == 1 else {})} for i, x in enumerate(dp["steps"])]}, R, asker=asker(rows, KEPT, []), keep=True)
-    ck(two["steps"][1]["after"] == ["s1"], "and two build steps on the same file are still put in order", [x["after"] for x in two["steps"]])
+    ck([x["after"] for x in two["steps"]] == [[], [], [], ["s3"]], "and two build steps on the same file both start at once (host/together.py brings their work together; Dec 30 2026)", [x["after"] for x in two["steps"]])
     keep_plan = SP.split({**pages, "steps": [{**x, "files": [f"{PL}howto-{i}.md"]} for i, x in enumerate(pages["steps"])]}, R, asker=lambda _p, _r: ("", "off"))
     ck(keep_plan["steps"][1]["after"] == ["pp"], "while a plan's own step that says \"Then\" or names a step still waits for it (the way of before, unchanged)", keep_plan["steps"])
 

@@ -724,6 +724,17 @@ _dsp = importlib.util.spec_from_file_location("pipeline_dry_split", HERE / "dry_
 DSP = importlib.util.module_from_spec(_dsp)
 _dsp.loader.exec_module(DSP)
 SV.run(PV.splitter, PV, DSP, check, TMP, D)
+# the pass after the design adds no waits the design did not give, and a file a step's text only mentions is not a file
+# it changes (Dec 30 2026): host/test_splitter_waits.py
+_sw = importlib.util.spec_from_file_location("pipeline_splitter_waits", HERE / "host" / "test_splitter_waits.py")
+SW = importlib.util.module_from_spec(_sw)
+_sw.loader.exec_module(SW)
+SW.run(PV.splitter, check, TMP)
+# no rounds (Dec 30 2026): the runner plan fills every step slot, and on the host every step of a build with more than
+# one step works in a worktree of its own, started as soon as the plan says it can (each file has its own scratch repo)
+for _side in ("test_runner_slots.py", "test_own_worktree.py", "test_fill_slots.py"):
+    _r = subprocess.run([sys.executable, str(HERE / "host" / _side)], capture_output=True, text=True, timeout=600)
+    check(_r.returncode == 0, f"no rounds: host/{_side} passes", (_r.stdout + _r.stderr)[-900:])
 asked_at_take = (TMP / "design-prompts.log").read_text()
 check(asked_at_take.count("You are the AmberX AXF build pipeline's splitting stage.") == 1 and "Design the build steps for the plan below" in asked_at_take
       and "p1. Make the list and its sorting" in asked_at_take and not SV.KEEP_RE.search(asked_at_take),
@@ -754,26 +765,34 @@ check(len(told) == 1 and told[0]["firstAt"] == first_at, "a later pass does not 
 run("pipeline.give-up", {"id": pns, "confirm": True, "why": "test over"})
 a_pass()
 
-# free slots stay empty while a step that could start waits: step 3 shares its file with step 1 only; step 1 is done,
-# step 2 of the same round still runs. Quiet when first seen; after ten minutes Brett is told once and the split log says it
+# no rounds (Dec 30 2026), with the real Build Studio and real passes: step 3 needs step 1's work (both change a.py),
+# step 2 needs nothing. Once step 1 is done step 3 starts while step 2 still runs: no step waits for a round, so no
+# slot stays empty and the idle-slots alert never opens. (A build still in rounds is told as before: below.)
 pis, (is1, is2, is3) = new_plan("Idle plan", [{"title": "Add the table", "text": "edit a.py"}, {"title": "Add the chart", "text": "edit b.py"}, {"title": "Sort the table", "text": "edit a.py"}])
 ni = {k: f"pv1-{pis}-{k}"[:48] for k in (is1, is2, is3)}
 os.environ.update(STUB_TOUCH="", STUB_HOLD="1", I2=is2, STUB_CMD='case "$name" in *"$I2"*) echo "by $name" >> b.py;; *) echo "by $name" >> a.py;; esac')
 bs("queue", {"id": pis})
 passes_until(lambda: ni[is1] in launches() and ni[is2] in launches(), 6)
-check(not PV.idle_slots(pis) and not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == f"pipeline:idle-slots:{pis}"],
-      "idle slots: while the step it shares a file with still runs, nothing is claimed", PV.idle_slots(pis))
+key = f"pipeline:idle-slots:{pis}"
+check(ni[is3] not in launches() and (plan_of(pis).get("build") or {}).get("noRounds") is True and not PV.idle_slots(pis)
+      and not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key],
+      "no rounds: Build Studio keeps the build's noRounds mark; the step that needs step 1's work waits for it, nothing is claimed idle",
+      [launches(), (plan_of(pis).get("build") or {}).get("noRounds"), PV.idle_slots(pis)])
 (HD / f"go-{ni[is1]}").write_text("")
 ended(ni[is1])
-passes_until(lambda: plan_of(pis)["steps"][0]["status"] == "done", 6)
+passes_until(lambda: plan_of(pis)["steps"][2]["status"] == "running", 6)
 p = plan_of(pis)
-key = f"pipeline:idle-slots:{pis}"
-quiet = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
-idle_now = PV.idle_slots(pis)
-check([x["status"] for x in p["steps"]] == ["done", "running", "todo"] and idle_now and [x["n"] for x in idle_now["steps"]] == [3] and "step 3 ('Sort the table') could start" in idle_now["why"]
-      and len(quiet) == 1 and quiet[0]["severity"] == "info" and not quiet[0].get("phone"),
-      "idle slots: step 1 is done, step 2 still runs, slots are free and step 3 waits for its round: the pass sees it and keeps one quiet alert", [[x["status"] for x in p["steps"]], idle_now, quiet])
+check([x["status"] for x in p["steps"]] == ["done", "running", "running"] and PV.idle_slots(pis) is None
+      and not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key],
+      "no rounds: step 1 is done and step 3 starts while step 2 still runs; no slot stays empty, no idle-slots alert", [[x["status"] for x in p["steps"]], PV.idle_slots(pis)])
+# a build still in rounds (what idle_slots answers for one): quiet when first seen; after ten minutes Brett is told once
+# and the split log says it; it closes once the step started
+idle_now = {"id": pis, "title": "Idle plan", "free": 1, "total": 6, "steps": [{"id": is3, "n": 3, "title": "Sort the table", "round": 2}], "round": 1, "running": [2],
+            "why": "1 step slot is free and step 3 ('Sort the table') could start, but it waits for round 2 while step 2 still runs."}
 t = D.Teller(ST.Door(), ST.Refused)
+D.tell_slots(t, {"idle": [idle_now]}, t.open(), time.time(), log=lambda bid, ls: PV.split_log_add(bid, ls, "test"))
+quiet = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
+check(len(quiet) == 1 and quiet[0]["severity"] == "info" and not quiet[0].get("phone"), "idle slots (a build in rounds): first seen, one quiet alert", quiet)
 D.tell_slots(t, {"idle": [idle_now]}, t.open(), time.time() + 11 * 60, log=lambda bid, ls: PV.split_log_add(bid, ls, "test"))
 D.tell_slots(t, {"idle": [idle_now]}, t.open(), time.time() + 14 * 60, log=lambda bid, ls: PV.split_log_add(bid, ls, "test"))
 p = plan_of(pis)
@@ -781,15 +800,13 @@ lines = ((p.get("build") or {}).get("split") or {}).get("lines") or []
 loud = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key]
 check(len(loud) == 1 and loud[0]["severity"] == "warning" and loud[0].get("phone") is True and "Free for 1" in loud[0]["body"] and loud[0]["firstAt"] == quiet[0]["firstAt"],
       "idle slots: after ten minutes the same alert is told once: a warning, marked for the phone", loud)
-check(len([ln for ln in lines if "step slots stayed empty for 1" in ln and "step 3 ('Sort the table') could start" in ln]) == 1 and any(ln.startswith("round 1: step 1, 2 side by side") for ln in lines)
-      and any(ln.startswith("step 1 model: ") for ln in lines) and p["status"] == "building" and [x["status"] for x in p["steps"]] == ["done", "running", "todo"],
+check(len([ln for ln in lines if "step slots stayed empty for 1" in ln and "step 3 ('Sort the table') could start" in ln]) == 1
+      and any(ln.startswith("step 1 model: ") for ln in lines) and p["status"] == "building",
       "idle slots: the build's split log has the line, once, after the lines of the split; nothing else of the build moved", lines)
-(HD / f"go-{ni[is2]}").write_text("")
-ended(ni[is2])
-passes_until(lambda: plan_of(pis)["steps"][2]["status"] == "running", 6)
-check(plan_of(pis)["steps"][2]["status"] == "running" and not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key],
-      "idle slots: once the round is over the step starts and the alert closes", [x["status"] for x in plan_of(pis)["steps"]])
-(HD / f"go-{ni[is3]}").write_text("")
+D.tell_slots(t, {"idle": []}, t.open(), time.time() + 15 * 60)
+check(not [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == key], "idle slots: once the step started the alert closes")
+for k in (is2, is3):
+    (HD / f"go-{ni[k]}").write_text("")
 run("pipeline.give-up", {"id": pis, "confirm": True, "why": "test over"})
 a_pass()
 os.environ.update(STUB_TOUCH="", STUB_HOLD="", STUB_CMD="")

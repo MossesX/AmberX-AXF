@@ -60,25 +60,95 @@ async function main() {
   /* ---------------------------------------------------------------- the model by itself (pure) */
 
   const st = (id: string, files: string[] = [], extra: M.Rec = {}) => ({ id, title: id, files, ...extra });
-  check('two steps on one file never share a group, and keep their order', same(M.parallelGroups([st('a', ['x.ts']), st('b', ['y.ts']), st('c', ['x.ts'])]), [['a', 'b'], ['c']]));
-  check('a step that lists no files runs alone', same(M.parallelGroups([st('a', ['x.ts']), st('b'), st('c', ['y.ts'])]), [['a'], ['b'], ['c']]));
-  check('a listed folder meets every file in it', same(M.parallelGroups([st('a', ['plugins/p/']), st('b', ['plugins/p/index.ts']), st('c', ['plugins/q/index.ts'])]), [['a', 'c'], ['b']]));
+  // no rounds (Dec 30 2026): inside one build only `after` holds a step; files and "no files" hold nothing
+  check('two steps on one file share a group, and keep their order', same(M.parallelGroups([st('a', ['x.ts']), st('b', ['y.ts']), st('c', ['x.ts'])]), [['a', 'b', 'c']]));
+  check('a step that lists no files does not run alone', same(M.parallelGroups([st('a', ['x.ts']), st('b'), st('c', ['y.ts'])]), [['a', 'b', 'c']]));
+  check('a listed folder and a file in it share a group', same(M.parallelGroups([st('a', ['plugins/p/']), st('b', ['plugins/p/index.ts']), st('c', ['plugins/q/index.ts'])]), [['a', 'b', 'c']]));
+  check('a build still in rounds keeps the old groups: a shared file or no files splits them',
+    same(M.parallelGroups([st('a', ['x.ts']), st('b', ['y.ts']), st('c', ['x.ts'])], true), [['a', 'b'], ['c']]) && same(M.parallelGroups([st('a', ['x.ts']), st('b'), st('c', ['y.ts'])], true), [['a'], ['b'], ['c']])
+    && same(M.parallelGroups([st('a', ['plugins/p/']), st('b', ['plugins/p/index.ts']), st('c', ['plugins/q/index.ts'])], true), [['a', 'c'], ['b']]));
   check('status and notes files are never a clash: three steps that all list them run side by side',
     same(M.parallelGroups([st('a', ['x.ts', '_claude/memory/STATUS.md', 'tracker.json']), st('b', ['y.ts', '_claude/memory/STATUS.md', '_claude/THREADS.md', 'changes/']), st('c', ['z.ts', '_claude/memory/decisions.md', 'sessions/2026/12/s.json', 'tracker.json'])]), [['a', 'b', 'c']]));
   check('a folder that holds a notes file does not meet it; a real file in it still does',
     !M.common(['_claude/'], ['_claude/THREADS.md', '_claude/builds/notes/p-1/s1.md']).size && M.common(['_claude/'], ['_claude/rules/RULES.md']).size === 1);
-  check('a step goes after the group of a step it waits for', same(M.parallelGroups([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] })]), [['a'], ['b']]));
-  // a waiting step says in one plain line what it waits for: the step and the file
-  const wl = (steps: M.Rec[]) => Object.fromEntries(M.waitLines(steps));
-  check('a step that waits says the step and the file: both change it', same(wl([st('a', ['x.ts', 'k.ts']), st('b', ['y.ts']), st('c', ['x.ts', 'k.ts', 'z.ts'])]), { c: 'Waits for step 1: both change k.ts and 1 more' })
-    && same(wl([st('a', ['plugins/p/']), st('b', ['plugins/p/index.ts'])]), { b: 'Waits for step 1: both work in plugins/p/' }), wl([st('a', ['x.ts', 'k.ts']), st('b', ['y.ts']), st('c', ['x.ts', 'k.ts', 'z.ts'])]));
-  check('a step that needs another step\'s work says so; one that lists no files says it runs alone, and so does the step behind it',
-    same(wl([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] }), st('c'), st('d', ['z.ts'])]),
+  check('a step goes after the group of a step it waits for, and only then', same(M.parallelGroups([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] })]), [['a'], ['b']])
+    && same(M.parallelGroups([st('a'), st('b', [], { after: ['a'] }), st('c', [], { after: ['b'] }), st('d'), st('e', [], { after: ['a', 'd'] })]), [['a', 'd'], ['b', 'e'], ['c']])
+    && same(M.parallelGroups([st('a', [], { after: ['b'] }), st('b', [], { after: ['a'] }), st('c', [], { after: ['c', 'nobody'] })]).flat().sort(), ['a', 'b', 'c']));
+  // a waiting step says in one plain line what it waits for: the step whose work it needs, and nothing else
+  const wl = (steps: M.Rec[], rounds = false) => Object.fromEntries(M.waitLines(steps, rounds));
+  check('a shared file gives no wait line inside one build (a build still in rounds keeps its line)', same(wl([st('a', ['x.ts', 'k.ts']), st('b', ['y.ts']), st('c', ['x.ts', 'k.ts', 'z.ts'])]), {})
+    && same(wl([st('a', ['plugins/p/']), st('b', ['plugins/p/index.ts'])]), {})
+    && same(wl([st('a', ['x.ts', 'k.ts']), st('b', ['y.ts']), st('c', ['x.ts', 'k.ts', 'z.ts'])], true), { c: 'Waits for step 1: both change k.ts and 1 more' })
+    && same(wl([st('a', ['plugins/p/']), st('b', ['plugins/p/index.ts'])], true), { b: 'Waits for step 1: both work in plugins/p/' }), wl([st('a', ['x.ts', 'k.ts']), st('b', ['y.ts']), st('c', ['x.ts', 'k.ts', 'z.ts'])]));
+  check('a step that needs another step\'s work says so; a step that lists no files, and the step behind it, say nothing',
+    same(wl([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] }), st('c'), st('d', ['z.ts'])]), { b: "Waits for step 1: it needs that step's work" })
+    && same(wl([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] }), st('c'), st('d', ['z.ts'])], true),
       { b: "Waits for step 1: it needs that step's work", c: 'Waits for step 2: this step lists no files, so it runs alone', d: 'Waits for step 3: that step lists no files, so it runs alone' }), wl([st('a', ['x.ts']), st('b', ['y.ts'], { after: ['a'] }), st('c'), st('d', ['z.ts'])]));
-  check('it names the nearest step that holds it, never one that is done; steps due now, running or done say nothing',
-    same(wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'running' }), st('c', ['x.ts']), st('d', ['q.ts'])]), { c: 'Waits for step 2: both change x.ts' })
-    && same(wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'done' })]), {}) && same(wl([st('a', ['x.ts']), st('b', ['y.ts'])]), {}),
-    wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'running' }), st('c', ['x.ts']), st('d', ['q.ts'])]));
+  check('it names every step it still needs, never one that is done or skipped; steps due now, running or done say nothing',
+    same(wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'running' }), st('c', ['x.ts'], { after: ['a', 'b'] }), st('d', ['q.ts'], { after: ['a'] }), st('e', [], { status: 'skipped' }), st('f', [], { after: ['e'] })]), { c: "Waits for step 2: it needs that step's work" })
+    && same(wl([st('a'), st('b'), st('c'), st('d'), st('e', [], { after: ['a', 'b', 'c', 'd'] }), st('f', [], { after: ['a', 'b'] })]), { e: 'Waits for steps 1, 2, 3 and 1 more: it needs their work', f: 'Waits for steps 1 and 2: it needs their work' })
+    && same(wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'done' })]), {}) && same(wl([st('a', ['x.ts']), st('b', ['x.ts'])]), {})
+    && same(wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'running' }), st('c', ['x.ts']), st('d', ['q.ts'])], true), { c: 'Waits for step 2: both change x.ts' }),
+    wl([st('a', ['x.ts'], { status: 'done' }), st('b', ['x.ts'], { status: 'running' }), st('c', ['x.ts'], { after: ['a', 'b'] }), st('d', ['q.ts'], { after: ['a'] })]));
+  { // fill every free slot: a todo step starts when every step in its `after` list is done or skipped, in the plan's order
+    const build = (steps: M.Rec[], extra: M.Rec = {}) => {
+      const doc = M.openDoc(M.normalize({ items: [{ id: 'p-n', title: 'No rounds', app: 'devconsole', status: 'building', startedAt: '2026-12-30T10:00:00.000Z', noRounds: true, steps, ...extra }] }), { cap: 2, stepSlots: 6 } as any);
+      return { doc, it: M.find(doc, 'p-n') };
+    };
+    const due = (it: M.Item) => M.dueSteps(it).filter((x) => (x.status || 'todo') === 'todo').map((x) => x.id);
+    const waits = (doc: M.Doc, ids: string[]) => M.stepWaits(doc, 'p-n', ids);
+    const six = build(['a', 'b', 'c', 'd', 'e', 'f'].map((id) => st(id, [`${id}.ts`])));
+    check('6 independent steps all start at once: one group, all 6 due, none waits, and all 6 take a slot',
+      same(M.parallelGroups(M.runSteps(six.it)), [['a', 'b', 'c', 'd', 'e', 'f']]) && same(due(six.it), ['a', 'b', 'c', 'd', 'e', 'f']) && waits(six.doc, due(six.it)).length === 0
+      && (() => { M.pipelineReport(six.doc, { id: 'p-n', steps: due(six.it).map((id) => ({ id, status: 'running' })) }); return M.stepSlots(six.doc).used === 6; })(), due(six.it));
+    const slow = build([st('a', ['a.ts'], { status: 'running' }), st('b', ['b.ts'], { status: 'done' }), st('c', ['c.ts'], { after: ['b'] }), st('d', ['d.ts'], { after: ['a'] }), st('e', ['e.ts'])]);
+    check('a slow step does not hold a step that does not need it: only the step that lists it in `after` waits',
+      same(due(slow.it), ['c', 'e']) && waits(slow.doc, ['c', 'e']).length === 0 && same(Object.fromEntries(M.waitLines(M.runSteps(slow.it))), { d: "Waits for step 1: it needs that step's work" })
+      && same(waits(slow.doc, ['d']).map((w) => [w.step, w.waitingOn.map((x: M.Rec) => [x.step, x.status, x.needs])]), [['d', [['a', 'running', true]]]])
+      && M.waitsText(waits(slow.doc, ['d'])[0]!).includes("it needs that step's work"), [due(slow.it), waits(slow.doc, ['c', 'd', 'e'])]);
+    check('a step that needs unfinished work is refused a start; the one beside it starts',
+      (() => { try { M.pipelineReport(slow.doc, { id: 'p-n', steps: [{ id: 'd', status: 'running' }] }); return false; } catch (e) { return e instanceof M.Refused && e.message.startsWith(M.FILES_TAKEN); } })()
+      && (() => { M.pipelineReport(slow.doc, { id: 'p-n', steps: [{ id: 'c', status: 'running' }, { id: 'e', status: 'running' }] }); return M.stepSlots(slow.doc).used === 3; })());
+    const one = build([st('a', ['x.ts']), st('b', ['x.ts', 'plugins/p/']), st('c', ['plugins/p/index.ts'], { status: 'running' })]);
+    check('two steps on one file both start: both due, neither waits (on each other or on the one running), no wait line',
+      same(due(one.it), ['a', 'b']) && waits(one.doc, ['a', 'b']).length === 0 && M.waitLines(M.runSteps(one.it)).size === 0
+      && (() => { M.pipelineReport(one.doc, { id: 'p-n', steps: [{ id: 'a', status: 'running' }, { id: 'b', status: 'running' }] }); return M.stepSlots(one.doc).used === 3; })(), waits(one.doc, ['a', 'b']));
+    const bare = build([st('a', ['x.ts']), st('b'), st('c', ['y.ts'])]);
+    check('a step with no files does not run alone: it is due with the others, and held by nothing', same(due(bare.it), ['a', 'b', 'c']) && waits(bare.doc, ['a', 'b', 'c']).length === 0 && M.waitLines(M.runSteps(bare.it)).size === 0);
+    const prove = build([st('a', ['a.ts'], { status: 'done' }), st('b', ['b.ts'], { status: 'running' }), st('c', [], { status: 'skipped' }), st('p', ['a.ts'], { title: 'Prove it', after: ['a', 'b', 'c'] }), st('z', ['z.ts'])]);
+    check('a "Prove it" step waits for every step before it; a step after it does not wait for it',
+      same(due(prove.it), ['z']) && same(waits(prove.doc, ['p']).map((w) => w.waitingOn.map((x: M.Rec) => x.step)), [['b']]) && same(M.parallelGroups(M.runSteps(prove.it)), [['a', 'b', 'c', 'z'], ['p']])
+      && (() => { M.find(prove.doc, 'p-n').steps[1]!.status = 'done'; return same(due(prove.it), ['p', 'z']) && waits(prove.doc, ['p']).length === 0; })(), due(prove.it));
+    const bad = build([st('a', ['a.ts'], { status: 'failed' }), st('b', ['b.ts'], { status: 'running' }), st('c', ['c.ts'])]);
+    check('a failed step stops new ones from starting while the running ones finish', same(M.dueSteps(bad.it).map((x) => x.id), ['b']));
+    const old = build([st('a', ['x.ts'], { status: 'running' }), st('b', ['x.ts']), st('c'), st('d', ['y.ts'])], { noRounds: false });
+    check('a build already running without noRounds finishes the old way: rounds, and a shared file holds a step', M.inRounds(old.it) && !M.inRounds(six.it)
+      && same(due(old.it), []) && same(waits(old.doc, ['b']).map((w) => w.waitingOn.map((x: M.Rec) => [x.step, x.files])), [[['a', ['x.ts']]]]) && same(M.designView(old.it), null), [due(old.it), waits(old.doc, ['b'])]);
+    const two = M.openDoc(M.normalize({ items: [
+      { id: 'p-m', title: 'Ahead', app: 'devconsole', status: 'building', startedAt: '2026-12-30T09:00:00.000Z', noRounds: true, steps: [st('m', ['x.ts'], { status: 'running' })] },
+      { id: 'p-n', title: 'No rounds', app: 'devconsole', status: 'building', startedAt: '2026-12-30T10:00:00.000Z', noRounds: true, steps: [st('a', ['x.ts']), st('b', ['y.ts'])] },
+    ] }), { cap: 2, stepSlots: 6 } as any);
+    // the same sample plans host/test_fill_slots.py hands runner.plan_steps: dueSteps gives the same steps to start
+    const SAMPLES: [string, M.Rec[], string[]][] = [
+      ['six independent', ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => st(id, [`${id}.ts`])), ['a', 'b', 'c', 'd', 'e', 'f']],
+      ['a slow step', [st('a', ['a.ts'], { status: 'running' }), st('b', [], { status: 'done' }), st('c', [], { after: ['b'] }), st('d', [], { after: ['a'] }), st('e')], ['c', 'e']],
+      ['one file, no files', [st('a', ['x.ts']), st('b', ['x.ts']), st('c')], ['a', 'b', 'c']],
+      ['Prove it with no after', [st('a', [], { status: 'done' }), st('b', [], { status: 'running' }), st('c'), st('p', [], { title: 'Prove it on a phone' }), st('z')], ['c', 'z']],
+      ['Prove it, all before done', [st('a', [], { status: 'done' }), st('b', [], { status: 'skipped' }), st('p', [], { title: 'Prove it' })], ['p']],
+      ['a failed step', [st('a', [], { status: 'failed' }), st('b', [], { status: 'running' }), st('c')], []],
+      ['an after naming no step', [st('a', [], { after: ['nobody'] }), st('b', [], { after: ['a'] })], ['a']],
+    ];
+    for (const [name, steps, want] of SAMPLES) check(`agreement with runner.plan_steps: ${name}`, same(due(build(steps).it), want), due(build(steps).it));
+    { // the host reports noRounds: true with the move that starts a build; Build Studio keeps it, so the build runs by the new rule
+      const d = M.openDoc(M.normalize({ items: [{ id: 'p-q', title: 'Fresh', app: 'devconsole', status: 'queued', steps: [st('a', ['x.ts']), st('b', ['x.ts'])] }] }), { cap: 2, stepSlots: 6 } as any);
+      const it = M.pipelineReport(d, { id: 'p-q', status: 'splitting', noRounds: true });
+      const late = build([st('a', ['x.ts'], { status: 'running' }), st('b', ['x.ts'])], { noRounds: false });
+      M.pipelineReport(late.doc, { id: 'p-n', noRounds: true });
+      check('Build Studio keeps noRounds: true from the move to splitting; a build already building keeps its rounds',
+        it.build?.noRounds === true && !M.inRounds(it) && M.inRounds(late.it) && late.it.build?.noRounds !== true, [it.build, late.it.build]);
+    }
+    check('two different builds still never run on the same files at the same time', same(M.stepWaits(two, 'p-n', ['a', 'b']).map((w) => [w.step, w.waitingOn.map((x: M.Rec) => [x.id, x.step, x.files])]), [['a', [['p-m', 'm', ['x.ts']]]]]), M.stepWaits(two, 'p-n', ['a', 'b']));
+  }
   // two steps that change the same file anyway: the clash is a line of the build's history, and what a step changed
   // beyond its forecast is kept for the next split of a similar step (forecast.ts)
   {
@@ -116,14 +186,22 @@ async function main() {
   let seed = 7;
   const rnd = (n: number) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
   for (let n = 0; n < 500; n++) {
-    const steps = Array.from({ length: 1 + rnd(8) }, (_, i) => st(`s${i}`, Array.from({ length: rnd(4) }, () => `f${rnd(6)}.ts`)));
+    const steps = Array.from({ length: 1 + rnd(8) }, (_, i) => st(`s${i}`, Array.from({ length: rnd(4) }, () => `f${rnd(6)}.ts`), { after: Array.from({ length: rnd(3) }, () => `s${rnd(8)}`).filter((a) => Number(a.slice(1)) < i) }));
     const byId = new Map(steps.map((x) => [x.id, x]));
-    for (const g of M.parallelGroups(steps)) {
+    const groups = M.parallelGroups(steps);
+    const where = new Map(groups.flatMap((g, k) => g.map((id) => [id, k] as [string, number])));
+    if (groups.flat().length !== steps.length || new Set(groups.flat()).size !== steps.length) clashes++;
+    for (const x of steps) {
+      // a step sits right after the deepest step it waits for, and in the first group when it waits for none: files play no part
+      if (where.get(x.id) !== Math.max(-1, ...x.after.map((a: string) => where.get(a)!)) + 1) clashes++;
+    }
+    for (const g of groups) if (g.join() !== [...g].sort((a, b) => steps.indexOf(byId.get(a)!) - steps.indexOf(byId.get(b)!)).join()) clashes++;
+    // the old rounds, for a build still in rounds: no group holds two steps that share a file, or a step with no files beside another
+    for (const g of M.parallelGroups(steps.map((x) => ({ ...x, after: [] })), true)) {
       for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) if (M.common(byId.get(g[i]!)!.files, byId.get(g[j]!)!.files).size || !byId.get(g[i]!)!.files.length) clashes++;
     }
-    if (M.parallelGroups(steps).flat().join() !== [...steps].sort((a, b) => M.parallelGroups(steps).findIndex((g) => g.includes(a.id)) - M.parallelGroups(steps).findIndex((g) => g.includes(b.id))).map((x) => x.id).join()) clashes++;
   }
-  check('500 random plans: no group holds two steps that share a file, and order is kept', clashes === 0, String(clashes));
+  check('500 random plans: a step sits right after the steps it waits for and nowhere else, order is kept, and the old rounds still keep shared files apart', clashes === 0, String(clashes));
   check('a fix retests only the steps whose files it touches (and one that lists none)', same(M.retestSteps([st('a', ['x.ts']), st('b', ['y.ts']), st('c')], ['x.ts']).map((x) => x.id), ['a', 'c']));
   check('a type is read from the title', M.inferType('Fix the crash') === 'fix' && M.inferType('Add a queue limit') === 'feature' && M.inferType('New app: Media Drop') === 'new-app' && M.inferType('Tidy') === '');
   check('an app is read from the files, then the title', M.appOfPath('apps/devconsole/plugins/build-studio/index.ts') === 'build-studio' && M.appOfPath('apps/devconsole/server/host.ts') === 'devconsole'

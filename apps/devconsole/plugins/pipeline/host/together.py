@@ -9,6 +9,10 @@ without a word. So:
   id>`, on its own branch `claude/pv1-<build id>-step-<step id>`, made off the build's branch as it stands then (what
   earlier rounds left is committed there first, `checkpoint`). A step that runs alone works in the build's worktree, as
   before. Everything else is unchanged: the same brief, launcher, start ref, retry ladder and file check, in that folder.
+  Since Dec 30 2026 a build with no rounds (`noRounds: true` on its record, host/runner.py) starts a step as soon as
+  the steps it needs are finished, so another step may start beside it at any moment: **every step of such a build
+  with more than one step gets a worktree of its own** (`apart`), whatever round it was put in. A build with one step
+  works in the build's worktree; a build still in rounds chooses as before (its round holds another step).
 - **When its run has ended well, the step is brought in** (`bring`, called by `collect` in the order the runs ended):
   its work is committed on its branch and merged into the build's branch, so what each step really changed is compared.
   - Different files, or changes to one file that git merges cleanly and that still pass the **quick checks** (`check`:
@@ -60,6 +64,15 @@ def step_dir(bid: str, sid: str) -> Path:
 
 def step_branch(bid: str, sid: str) -> str:
     return f"claude/pv1-{bid}-step-{sid}"
+
+
+def apart(item: dict[str, Any], group: list[str], no_rounds: bool = False) -> bool:
+    """Whether a step that starts now works in a worktree of its own. `group` = the round the splitter put it in
+    (its own id included). No rounds: every step of a build with more than one step, since another step may start
+    beside it at any moment. In rounds (a build that was already running): only a step whose round holds another."""
+    if no_rounds:
+        return len(item.get("steps") or []) > 1
+    return len(group) > 1
 
 
 def place(bid: str, sid: str) -> Path:

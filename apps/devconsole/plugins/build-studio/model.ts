@@ -985,12 +985,43 @@ function pick(doc: Doc, lane: string, room: number, emRoom: number, limit: numbe
 export const FILES_TAKEN = 'a step on the same files is running or due first';
 export const SLOTS_AHEAD = 'the free step slots go to builds ahead in line first';
 
-/** The steps of a build that run now or are next: its running steps, and the todo steps of its current group. */
+/** A step that no longer holds another: done or skipped. */
+const over = (s: Step | undefined): boolean => !!s && (s.status === 'done' || s.status === 'skipped');
+
+/**
+ * Whether a build still runs in rounds, the way builds ran before the rule "no rounds": only a build that is already
+ * in the pipeline and does not carry `noRounds: true`. A build that has not started is read by the new rule.
+ */
+export const inRounds = (it: Rec): boolean => IN_PIPELINE.has(it.status) && it.noRounds !== true && it.build?.noRounds !== true;
+
+/** "Prove it …": the step that tries out what the others built; it waits for every step before it (host/runner.py PROVES_RE). */
+const PROVES_RE = /^prove\b/i;
+
+/** The steps of a build a step still waits for: the steps in its `after` list that are not done or skipped, and for a
+ * "Prove it" step every step before it too (as host/runner.py plan_steps; `byId` is in the plan's order). */
+const needs = (st: Step, byId: Map<string, Step>): Step[] => {
+  const ids: string[] = [...((st.after ?? []) as string[])];
+  if (PROVES_RE.test(String(st.title ?? '')) || PROVES_RE.test(String(st.text ?? ''))) {
+    for (const id of byId.keys()) { if (id === st.id) break; if (!ids.includes(id)) ids.push(id); }
+  }
+  return ids.filter((a) => a !== st.id && byId.has(a) && !over(byId.get(a))).map((a) => byId.get(a)!);
+};
+
+/**
+ * The steps of a build that run now or are next: its running steps, and every todo step whose `after` steps are all
+ * done or skipped, in the plan's order (no rounds; a slot is the only other thing a step needs). A failed step stops
+ * new ones from starting while the running ones finish. A build still in rounds (`inRounds`) gives the todo steps of
+ * its current group instead.
+ */
 export function dueSteps(it: Item): Step[] {
   const steps: Step[] = runSteps(it);
   const byId = new Map(steps.map((s) => [s.id, s]));
   const running = steps.filter((s) => s.status === 'running');
-  for (const g of parallelGroups(steps)) {
+  if (!inRounds(it)) {
+    if (steps.some((s) => s.status === 'failed')) return running;
+    return [...running, ...steps.filter((s) => (s.status || 'todo') === 'todo' && !needs(s, byId).length)];
+  }
+  for (const g of roundGroups(steps)) {
     const sts = g.map((x) => byId.get(x)).filter(Boolean) as Step[];
     if (sts.every((s) => s.status === 'done' || s.status === 'skipped')) continue;
     if (sts.some((s) => s.status === 'failed')) return running;
@@ -1000,14 +1031,17 @@ export function dueSteps(it: Item): Step[] {
 }
 
 /**
- * The steps of a build that may not start now because a run on the same files is going or due first. A step waits on
- * a running step that lists a file it lists (any build that lands, its own included), on a due step of a build ahead
- * of it, and on a step listed before it in the same start. A step that lists no files is never held.
+ * The steps of a build that may not start now. Inside its own build a step waits only for a step in its `after` list
+ * that is not done or skipped (`needs: true` on what it waits on): a file two of its steps both list holds neither, and
+ * a step that lists no files is held by nothing else. Between builds nothing changed: a step waits on a running step of
+ * another build that lands and lists a file it lists, and on a due step of a build ahead of it. A build still in rounds
+ * (`inRounds`) is held the old way: also by its own running steps and the steps before it in the same start, on files.
  */
 export function stepWaits(doc: Doc, itemId: string, stepIds: string[], files: Record<string, unknown> | null = null): Rec[] {
   const it = find(doc, itemId);
   if (!lands(it)) return [];
-  const mine = new Map(runSteps(it).map((s) => [s.id, s]));
+  const mine = new Map<string, Step>(runSteps(it).map((s) => [s.id, s]));
+  const old = inRounds(it);
   const rk = order(doc);
   const others = LANES.flatMap((lane) => activeIn(doc, lane)).filter((o) => o.id !== it.id && lands(o));
   const out: Rec[] = [];
@@ -1015,14 +1049,18 @@ export function stepWaits(doc: Doc, itemId: string, stepIds: string[], files: Re
   for (const sid of stepIds) {
     let st = mine.get(sid);
     if (st && files && Array.isArray(files[sid])) st = { ...st, files: (files[sid] as unknown[]).map(String).filter((f) => f.trim()) };
-    if (!st || !(st.files ?? []).length) continue;
+    if (!st) continue;
+    const need: Rec[] = old ? [] : needs(st, mine)
+      .map((s) => ({ id: it.id, title: it.title, step: s.id, stepTitle: s.title || '', status: s.status || 'todo', files: [], needs: true }));
+    if (need.length) { out.push({ step: sid, title: st.title || '', waitingOn: need }); continue; }
+    if (!(st.files ?? []).length) continue;
     const fs = new Set<string>(st.files);
-    const on: Array<[Item, Step]> = runSteps(it).filter((s) => s.id !== sid && s.status === 'running').map((s) => [it, s]);
+    const on: Array<[Item, Step]> = old ? runSteps(it).filter((s) => s.id !== sid && s.status === 'running').map((s) => [it, s]) : [];
     for (const o of others) {
       const theirs = cmpOrder(rk[o.id]!, rk[it.id]!) < 0 && !o.stop ? dueSteps(o) : runSteps(o).filter((s) => s.status === 'running');
       for (const s of theirs) on.push([o, s]);
     }
-    for (const s of starting) on.push([it, s]);
+    if (old) for (const s of starting) on.push([it, s]);
     const hits = on.filter(([, s]) => (s.files ?? []).length && common(fs, s.files).size)
       .map(([o, s]) => ({ id: o.id, title: o.title, step: s.id, stepTitle: s.title || '', status: s.status || 'todo', files: [...common(fs, s.files)].sort().slice(0, 20) }));
     if (hits.length) out.push({ step: sid, title: st.title || '', waitingOn: hits });
@@ -1033,7 +1071,7 @@ export function stepWaits(doc: Doc, itemId: string, stepIds: string[], files: Re
 
 /** One wait in plain words. */
 export const waitsText = (w: Rec): string => `step ${q(w.title || w.step)} waits for ${(w.waitingOn as Rec[]).slice(0, 3)
-  .map((x) => `${q(x.stepTitle || x.step)} of ${q(x.title)} (${x.status}; ${x.files.slice(0, 3).join(', ')})`).join(', ')}`;
+  .map((x) => `${q(x.stepTitle || x.step)} of ${q(x.title)} (${x.status}; ${x.needs ? "it needs that step's work" : x.files.slice(0, 3).join(', ')})`).join(', ')}`;
 
 /** The queued builds the pipeline may start now in one lane, in queue order. */
 export function take(doc: Doc, lane = 'live', limit = 1): Item[] {
@@ -1316,6 +1354,7 @@ export function pipelineReport(doc: Doc, report: unknown, by = 'pipeline'): Item
   }
   if (report.design !== undefined && report.design !== null) applyDesign(it, b, report.design, at, by);
   if (report.branch) b.branch = text(report.branch, 200);
+  if (report.noRounds === true && it.status === 'splitting') b.noRounds = true; // the host starts it with no rounds; a build already building keeps its rounds
   if (isObj(report.pr)) {
     const pr = report.pr;
     b.pr = Object.fromEntries(['number', 'url', 'base', 'stackedOn', 'state'].filter((k) => !blank(pr[k])).map((k) => [k, pr[k]]));
@@ -1429,7 +1468,7 @@ export function designView(it: Rec): Rec | null {
   if (!designed(it)) return null;
   const steps: Step[] = it.buildSteps;
   const d: Rec = isObj(it.build?.design) ? it.build.design : {};
-  const groups = parallelGroups(steps);
+  const groups = parallelGroups(steps, inRounds(it));
   const slots = Number(d.slots) || 0;
   const first = groups[0]?.length ?? 0;
   const plan: Step[] = it.steps ?? [];
@@ -1520,11 +1559,38 @@ export function common(a: Iterable<string>, b: Iterable<string>): Set<string> {
 }
 
 /**
- * Steps split into groups that can run side by side: two steps that touch the same file never share a group (and keep
+ * Steps put together by `after` alone: a step is in the first group unless it lists `after`, and then it is in the
+ * group after the last one holding a step it waits for. Files play no part inside one build: two steps that list the
+ * same file share a group, and a step that lists no files does not run alone (the pipeline gives each side-by-side step
+ * a worktree of its own and brings them together). The groups are how deep a step sits, not rounds: a step starts as
+ * soon as its own `after` steps are done or skipped (`dueSteps`), whatever else in an earlier group still runs.
+ * `rounds` = the old way, for a build still in rounds (`inRounds`).
+ */
+export function parallelGroups(steps: Step[], rounds = false): string[][] {
+  if (rounds) return roundGroups(steps);
+  const byId = new Map(steps.map((s) => [s.id, s]));
+  const depth = new Map<string, number>();
+  const going = new Set<string>();
+  const at = (st: Step): number => {
+    if (depth.has(st.id)) return depth.get(st.id)!;
+    if (going.has(st.id)) return -1; // a ring of `after`: the step that closes it is not counted
+    going.add(st.id);
+    const d = Math.max(-1, ...((st.after ?? []) as string[]).filter((a) => a !== st.id && byId.has(a)).map((a) => at(byId.get(a)!))) + 1;
+    going.delete(st.id);
+    depth.set(st.id, d);
+    return d;
+  };
+  const groups: string[][] = [];
+  for (const st of steps) (groups[at(st)] ??= []).push(st.id);
+  return groups.filter(Boolean);
+}
+
+/**
+ * The rounds a build ran in before the rule "no rounds" (kept for a build still in rounds, `inRounds`). Steps split into groups that can run side by side: two steps that touch the same file never share a group (and keep
  * their order across groups). A folder listed (ending in '/') meets every file in it. A step with no files listed runs
  * alone. A step that lists `after` goes in a group after every group holding one of them.
  */
-export function parallelGroups(steps: Step[]): string[][] {
+function roundGroups(steps: Step[]): string[][] {
   const groups: Array<{ files: Set<string>; ids: string[] }> = [];
   const placed = new Map<string, number>();
   for (const st of steps) {
@@ -1553,14 +1619,36 @@ export function parallelGroups(steps: Step[]): string[][] {
 }
 
 /**
- * Why a step that has not started waits, in one plain line: the step it waits for and the file both change ("Waits for
+ * Why a step that has not started waits, in one plain line: the step in its `after` list that is not done or skipped
+ * ("Waits for step 2: it needs that step's work"; several: "Waits for steps 1, 2 and 3: it needs their work"). Nothing
+ * else holds a step inside one build, so there is no line about a shared file or a step with no files. Steps are
+ * numbered in the plan's order, as the steps list shows them. `rounds` = the old lines, for a build still in rounds.
+ */
+export function waitLines(steps: Step[], rounds = false): Map<string, string> {
+  if (rounds) return roundLines(steps);
+  const out = new Map<string, string>();
+  const byId = new Map(steps.map((s) => [s.id, s]));
+  const num = new Map(steps.map((s, i) => [s.id, i + 1]));
+  for (const st of steps) {
+    if ((st.status || 'todo') !== 'todo') continue;
+    const ns = needs(st, byId).map((o) => num.get(o.id)!).sort((a, b) => a - b);
+    if (!ns.length) continue;
+    const shown = ns.slice(0, 3);
+    const list = ns.length > 3 ? `${shown.join(', ')} and ${ns.length - 3} more` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : `${shown[0]}`;
+    out.set(st.id, ns.length === 1 ? `Waits for step ${list}: it needs that step's work` : `Waits for steps ${list}: it needs their work`);
+  }
+  return out;
+}
+
+/**
+ * The wait lines of a build still in rounds. Why a step that has not started waits, in one plain line: the step it waits for and the file both change ("Waits for
  * step 2: both change apps/devconsole/desk/dock.mjs"), or that step's work, or that one of the two lists no files and
  * so runs alone. Only steps still to do in a round after the one that is due get a line; steps are numbered in the
  * plan's order, as the steps list shows them. A step waits for the nearest unfinished step that holds it.
  */
-export function waitLines(steps: Step[]): Map<string, string> {
+function roundLines(steps: Step[]): Map<string, string> {
   const out = new Map<string, string>();
-  const groups = parallelGroups(steps);
+  const groups = roundGroups(steps);
   const where = new Map<string, number>();
   groups.forEach((g, n) => g.forEach((id) => where.set(id, n)));
   const num = new Map(steps.map((s, i) => [s.id, i + 1]));

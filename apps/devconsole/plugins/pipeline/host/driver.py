@@ -7,9 +7,12 @@ host). It never writes Build Studio's store and never decides anything the piece
 Order, per build already in the pipeline (Build Studio's cap is 1, so normally one):
 
     splitting  -> report building with its groups (a split cut off half way)
-    building   -> collect ended step runs; then the runner plan: run the current group's todo steps (each only in a
-                  free step slot: Build Studio's stepSlots, across every build; with none free it waits its turn), or
-                  open the PR when every step is done
+    building   -> collect ended step runs; then the runner plan: start every step it says runs now (no rounds: each
+                  step whose `after` steps are finished, never waiting for a group to end; a build that was already
+                  running without `noRounds: true` still gets its current group's todo steps), each only in a
+                  free step slot (Build Studio's stepSlots, across every build; with none free it waits its turn), or
+                  open the PR when every step is done. A failed step of a no-rounds build starts nothing new and the
+                  build is reported failed once its running steps have ended
     testing    -> a green fix PR is merged in (merge_fix), else the CI is read (check_ci: green -> built, red -> fix-pr)
     fix-pr     -> an ended fix run becomes its own PR (collect_fix), else the next fix run starts (fix_pr; past the
                   fix cap the build is reported failed)
@@ -232,6 +235,8 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
             # a step is only failed after every try, the fix run and the re-run: the build fails, the line is free
             if paused:
                 hold("blocked", plan.get("note"), "nothing while the pipeline is paused; once resumed the build is reported failed and the next one starts")
+            elif plan.get("noRounds") and plan.get("running"):
+                pass   # no rounds: no new step starts, the running ones finish (collect, next pass) before the build is failed
             else:
                 call("fail", pv.fail_blocked, bid)
             return moved
