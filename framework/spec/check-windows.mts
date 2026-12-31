@@ -180,4 +180,21 @@ for (const r of f.resizes) eq(resizeRect(r.start, r.edge as ResizeEdge, r.dx, r.
   ws.snapRules = { ...DEFAULT_SNAP_RULES }; ws.placement = { stack: 'cascade', snap: true, snapGrid: 10, minimize: 'cursor' }; ws.setFloat('a', { x: 123, y: 456 }); ws.settleFloat('a'); eq([ws.float('a').x, ws.float('a').y], [120, 460], 'pane grid from the behaviour theme');
 }
 
+// ---- window-float@1: full screen sits beside maximize on the same windows, and the older API is as it was ----
+{
+  const wm = new WindowManager();
+  wm.viewport = { width: 1000, height: 700 };
+  const id = wm.openFloating([{ id: 'tf', title: 'F', kind: 'placeholder' }], 'F', 'floating', 500, 300, 100, 80);
+  const w = () => wm.state.windows.find((x) => x.id === id)!;
+  ok(w().fullScreen === undefined, 'openFloating: no full-screen flag on a window that never had it');
+  wm.maximize(id); wm.unmaximize(id); wm.resize(id, 500, 300); ok(!('fullScreen' in w()), 'maximize / restore / resize leave the spec as it was shaped');
+  wm.enterFullScreen(id); eq(pick(w()), { x: 0, y: 0, width: 1000, height: 700, maximized: false, restore: { x: 100, y: 80, width: 500, height: 300 } }, 'full screen covers the viewport and is not maximized');
+  wm.leaveFullScreen(id); eq(pick(w()), { x: 100, y: 80, width: 500, height: 300, maximized: false, restore: null }, 'and back');
+  wm.moveTo(id, -900, -600); eq([w().x, w().y], [-900, -600], 'a plain move may still leave the screen');
+  wm.refit(); eq([w().x, w().y], [0, 0], 'refit brings it back into view');
+}
+
 console.log(`check-windows: ${checks} checks passed`);
+
+// window-float@1's own test (opening size, cascade, full screen, places, turning the screen, smallest size, voice moves)
+await import('../core/engines/windows.test');
