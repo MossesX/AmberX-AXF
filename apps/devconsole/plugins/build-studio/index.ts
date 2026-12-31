@@ -313,8 +313,8 @@ const planMove: PluginRun = async (args, ctx) => {
 };
 
 const undo: PluginRun = async (args, ctx) => {
-  const out = await change(ctx, (doc) => { const u = M.undo(doc, who(args)); return { kind: u.kind, plan: row(u.item), ...(u.step ? { step: { id: u.step.id, title: u.step.title } } : {}) }; });
-  return { ...out, said: out.kind === 'plan' ? `${out.plan.title} is back.` : `The step ${out.step?.title} is back in ${out.plan.title}.` };
+  const out = await change(ctx, (doc) => undone(M.undo(doc, who(args))));
+  return { ...out, said: undoSaid(out) };
 };
 
 const byApp: PluginRun = async (_args, ctx) => {
@@ -396,6 +396,143 @@ const stepDone: PluginRun = async (args, ctx) => {
   const out = await change(ctx, (doc) => { const [it, st] = M.editStep(doc, r.plan, r.step, { done }); return { plan: full(it), step: { id: st.id, title: st.title, done: st.done } }; });
   return { ...out, said: `${out.step.title} is ${out.step.done ? 'done' : 'not done'}.` };
 };
+
+/* ------------------------------------------------------------------ sub-steps (one level under a step) */
+
+/** A sub-step's number said or sent: "3.1" → [step 3, its first]. */
+const SUB_NUMBER_RE = /^(\d+)\.(\d+)$/;
+/** "sub-step", "sub step", "substep" at the start of words. */
+const SUB_WORD_RE = /^sub[- ]?steps?\b\s*/i;
+/** One level only: what is said when a command would put a sub-step under a sub-step. */
+const ONE_LEVEL = 'a sub-step can\'t hold sub-steps of its own: one level only';
+const oneLevel = (where: string) => refuse(`${ONE_LEVEL}. ${where}`, 'invalid');
+/** A step named by a sub-step's number ("3.1") or as "sub-step …" is a sub-step, never a step to put one under. */
+const blankArg = (v: unknown): boolean => v === null || v === undefined || v === '';
+const namesSubStep = (v: string): boolean => SUB_NUMBER_RE.test(v.trim()) || SUB_WORD_RE.test(v.trim());
+
+/**
+ * The plan, step and sub-step a sub-step command is about: `id` + `step` + `subStep` (its id, its number under the
+ * step, or its title), or `id` + `subStep: "3.1"` (the step from its number), or said as "3.1 of <plan>" /
+ * "<title> of step 3 of <plan>". `rest` is what was said after " to ".
+ */
+function subRef(args: Args): { plan: string; step: string; sub: string; rest: string } {
+  const given = args.subStep ?? args.sub;
+  if (given !== undefined && given !== null) {
+    const sub = str(given);
+    let step = str(args.step);
+    const n = SUB_NUMBER_RE.exec(sub);
+    if (n) {
+      if (!step) step = n[1]!;
+      else if (/^\d+$/.test(step) && step !== n[1]) throw refuse(`sub-step ${sub} is under step ${n[1]}, not step ${step}`, 'invalid');
+    }
+    if (!step) throw refuse('say which step the sub-step is under: { id, step, subStep }, or its number, as subStep: "3.1"');
+    return { plan: str(args.id ?? args.plan), step, sub, rest: '' };
+  }
+  const [left, rest] = splitTo(str(args.words).replace(SUB_WORD_RE, ''), ' to ');
+  const byNumber = left.match(/^(\d+)\.(\d+)\s+(?:of|in|from)\s+(.+)$/i);
+  if (byNumber) return { plan: byNumber[3]!.trim(), step: byNumber[1]!, sub: `${byNumber[1]}.${byNumber[2]}`, rest };
+  const byTitle = left.match(/^(.+?)\s+(?:of|in|under|from)\s+step\s+(\S+)\s+(?:of|in|from)\s+(.+)$/i);
+  if (byTitle) return { plan: byTitle[3]!.trim(), step: byTitle[2]!, sub: byTitle[1]!.trim(), rest };
+  throw refuse('say which sub-step and its plan: "3.1 of the port", or "<its title> of step 3 of the port"');
+}
+
+/** What a sub-step command answers with: the plan in full, the step it is under now, the sub-step and its number. */
+function subAnswer(it: M.Item, st: M.Step, sub: M.SubStep): Rec {
+  const n = (it.steps as Rec[]).indexOf(st) + 1;
+  const i = M.subStepsOf(st).findIndex((u) => u.id === sub.id);
+  return { plan: full(it), step: { id: st.id, title: st.title, n }, subStep: { id: sub.id, title: sub.title, n: M.subStepNumber(n, Math.max(0, i)) } };
+}
+
+const subStepAdd: PluginRun = async (args, ctx) => {
+  let target = str(args.id ?? args.plan);
+  let step = str(args.step);
+  let title = str(args.title, 600);
+  if (args.subSteps !== undefined) throw oneLevel('Add each one under its step instead.');
+  if (!target) { // "add sub-step <title> to step 3 of <plan>"
+    const [said, under] = splitTo(str(args.words, 1000));
+    if (!under) throw refuse('say the sub-step, its step and its plan: "add sub-step write the tests to step 3 of the port"');
+    if (namesSubStep(under)) throw oneLevel('Add it to a step: "add sub-step <title> to step 3 of <plan>".');
+    [step, target] = stepOf(under);
+    title = titled(said);
+    if (!step) throw refuse('say which step it goes under: "add sub-step write the tests to step 3 of the port"');
+  }
+  if (!step) throw refuse('say which step it goes under: { id, step, title }');
+  if (namesSubStep(step)) throw oneLevel(`Add it under step ${step.replace(SUB_WORD_RE, '').split('.')[0]} instead.`);
+  const out = await change(ctx, (doc) => {
+    const [it, st, sub] = M.addSubStep(doc, target, step, title, { text: str(args.text, 100_000), at: args.at, before: args.before, after: args.after });
+    return subAnswer(it, st, sub);
+  });
+  ctx.emit('plan.changed', { id: out.plan.id, fields: ['steps'] });
+  return { ...out, said: `Sub-step ${out.subStep.n} of ${out.plan.title}: ${out.subStep.title}.` };
+};
+
+const subStepEdit: PluginRun = async (args, ctx) => {
+  const r = subRef(args);
+  let patch: Rec = args.patch && typeof args.patch === 'object' ? { ...(args.patch as Rec) } : {};
+  if (r.rest) patch = { title: titled(r.rest) }; // "rename sub-step 3.1 of <plan> to <title>"
+  for (const k of ['title', 'text']) if (k in args && !(k in patch) && !(k === 'title' && r.rest)) patch[k] = args[k];
+  if ('subSteps' in patch || 'subSteps' in args) throw oneLevel('Its title and text can be changed.');
+  const out = await change(ctx, (doc) => { const [it, st, sub] = M.editSubStep(doc, r.plan, r.step, r.sub, patch); return subAnswer(it, st, sub); });
+  ctx.emit('plan.changed', { id: out.plan.id, fields: ['steps'] });
+  return { ...out, said: `Changed the sub-step ${out.subStep.n} ${out.subStep.title} of ${out.plan.title}.` };
+};
+
+const subStepRemove: PluginRun = async (args, ctx) => {
+  const r = subRef(args);
+  const out = await change(ctx, (doc) => { const [it, st, sub] = M.removeSubStep(doc, r.plan, r.step, r.sub, who(args)); return { plan: full(it), step: { id: st.id, title: st.title, n: (it.steps as Rec[]).indexOf(st) + 1 }, subStep: { id: sub.id, title: sub.title } }; });
+  ctx.emit('plan.changed', { id: out.plan.id, fields: ['steps'] });
+  return { ...out, undo: { command: 'sub-step.undo', label: 'Undo' }, said: `Removed the sub-step ${out.subStep.title} from step ${out.step.n} of ${out.plan.title}. Say "undo the sub-step removal" to bring it back.` };
+};
+
+const subStepMove: PluginRun = async (args, ctx) => {
+  let r: ReturnType<typeof subRef>;
+  let delta: unknown = args.delta;
+  let index: unknown = args.index;
+  let to: unknown = args.to;
+  if (args.subStep === undefined && args.sub === undefined) { // "move sub-step 3.1 of <plan> up" / "… to step 4"
+    const said = str(args.words);
+    const m = said.match(/^(.+?)\s+(up|down|first|last)$/i);
+    if (m) {
+      r = subRef({ words: m[1] });
+      const where = m[2]!.toLowerCase();
+      if (where === 'up') delta = -1; else if (where === 'down') delta = 1; else index = where === 'first' ? 0 : 'end';
+    } else {
+      r = subRef({ words: said });
+      if (!r.rest) throw refuse('say which sub-step and where: "move sub-step 3.1 of the port up", "… down" or "… to step 4"');
+      to = r.rest.replace(/^step\s+/i, '');
+      if (namesSubStep(r.rest)) throw oneLevel('Move it to a step: "move sub-step 3.1 of <plan> to step 4".');
+    }
+  } else r = subRef(args);
+  if (!blankArg(to) && namesSubStep(str(to))) throw oneLevel('Move it to a step, not under another sub-step.');
+  const out = await change(ctx, (doc) => { const [it, st, sub] = M.moveSubStep(doc, r.plan, r.step, r.sub, { to, index, delta }); return subAnswer(it, st, sub); });
+  ctx.emit('plan.changed', { id: out.plan.id, fields: ['steps'] });
+  return { ...out, said: `${out.subStep.title} is now sub-step ${out.subStep.n} of ${out.plan.title}.` };
+};
+
+/** Undo a sub-step's removal: the newest removal comes back when it is a sub-step (else it says what is newest). */
+const subStepUndo: PluginRun = async (args, ctx) => {
+  const out = await change(ctx, (doc) => {
+    const last = doc.undo[doc.undo.length - 1];
+    if (!last) throw refuse('nothing to undo', 'not_found');
+    if (last.kind !== M.SUB_STEP_UNDO) throw refuse(`the last removal was a ${last.kind}, not a sub-step: say "undo the last removal" to bring it back`, 'invalid');
+    const u = M.undo(doc, who(args));
+    return undone(u);
+  });
+  ctx.emit('plan.changed', { id: out.plan.id, fields: ['steps'] });
+  return { ...out, said: undoSaid(out) };
+};
+
+/** What an undo gives back, as a command answers it. A sub-step whose step is gone comes back as a step of its own. */
+function undone(u: Rec): Rec {
+  if (u.kind === M.SUB_STEP_UNDO) return { kind: u.kind, ...subAnswer(u.item, u.step, u.subStep), plan: row(u.item) };
+  return { kind: u.kind, plan: row(u.item), ...(u.step ? { step: { id: u.step.id, title: u.step.title } } : {}), ...(u.from ? { from: u.from } : {}) };
+}
+function undoSaid(out: Rec): string {
+  if (out.kind === 'plan') return `${out.plan.title} is back.`;
+  if (out.kind === M.SUB_STEP_UNDO) return `The sub-step ${out.subStep.title} is back as ${out.subStep.n} in ${out.plan.title}.`;
+  if (out.from === M.SUB_STEP_UNDO) return `Its step is gone, so the sub-step ${out.step?.title} is back as a step of ${out.plan.title}.`;
+  return `The step ${out.step?.title} is back in ${out.plan.title}.`;
+}
 
 /* ------------------------------------------------------------------ sending and recalling */
 
@@ -1057,6 +1194,7 @@ const own: Record<string, PluginRun> = {
   open, plans, plan, 'plan.text': planTextOf, 'plan.add': planAdd, 'plan.edit': planEdit, 'plan.type': setField('type'), 'plan.app': setField('app'), 'plan.priority': setField('priority'),
   'plan.remove': planRemove, 'plan.duplicate': planDuplicate, 'plan.move': planMove, undo, 'by-app': byApp,
   'step.add': stepAdd, 'step.edit': stepEdit, 'step.remove': stepRemove, 'step.move': stepMove, 'step.done': stepDone,
+  'sub-step.add': subStepAdd, 'sub-step.edit': subStepEdit, 'sub-step.move': subStepMove, 'sub-step.remove': subStepRemove, 'sub-step.undo': subStepUndo,
   queue: sendTo('queued'), pend: sendTo('pending'), emergency: sendTo('queued', { emergency: true }), 'test-lane': sendTo('queued', { lane: 'test' }), recall,
   orchestrator, 'queue.show': queueShow, 'queue.move': queueMove,
   pause: setPaused(true, 'live'), resume: setPaused(false, 'live'), 'test-lane.pause': setPaused(true, 'test'), 'test-lane.resume': setPaused(false, 'test'), brake,
