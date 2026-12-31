@@ -39,6 +39,8 @@ os.environ.update({k: GIT_ENV[k] for k in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL"
 
 from host import runner  # noqa: E402
 
+NODE_MAJOR = "97"
+
 BAD: list[str] = []
 
 
@@ -59,7 +61,9 @@ def repo(name: str) -> Path:
     r = TMP / name
     r.mkdir()
     git(r, "init", "-q", "-b", "build")
-    (r / ".nvmrc").write_text("22\n")
+    # a Node major no server has (CI's runner and the VPS both have a Node 22 of their own, which would be used instead
+    # of the stand-in install): the session must get exactly the one installed for the repo
+    (r / ".nvmrc").write_text(f"{NODE_MAJOR}\n")
     (r / "a.py").write_text("X = 1\n")
     (r / "shared.txt").write_text("one\ntwo\nthree\n")
     git(r, "add", "-A")
@@ -203,7 +207,7 @@ def main() -> int:
     check(prep["ok"], "the copy is prepared from the shared things", prep["missing"])
     check(seen_env["python"][0] == 0 and str(TMP / "shared") in seen_env["python"][1] and "Python 3" in seen_env["python"][1],
           "the session's PATH has `python` (the shared environment's)", seen_env["python"])
-    check(seen_env["node"][0] == 0 and seen_env["node"][1].endswith("v22.0.0"), "the session's PATH has the Node the repo asks for", seen_env["node"])
+    check(seen_env["node"][0] == 0 and seen_env["node"][1].endswith(f"v{NODE_MAJOR}.0.0") and str(TMP / "shared") in seen_env["node"][1], "the session's PATH has the Node the repo asks for", seen_env["node"])
     se = seen_env["settings_env"]
     check(se["PATH"].split(os.pathsep)[0].startswith(str(TMP / "shared")) and se["PLAYWRIGHT_BROWSERS_PATH"] == str(TMP / "browsers")
           and se.get("AXF_STEP_FILE"), "the session's settings carry the same environment (the launcher's tmux drops most variables)", se)

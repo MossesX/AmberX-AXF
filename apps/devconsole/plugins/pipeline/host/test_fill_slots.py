@@ -11,8 +11,8 @@ started in and waits until the test lets it end. Build Studio is a small stand-i
    all 6 at once (each in its own worktree)
 2. a slow step holds a step that does not need it
 3. two steps of one build that list the same file do not both start, each in its own worktree, or the file does not
-   hold both changes once they are brought in; or, on a real conflict, the first step's work is not kept and the other
-   is not run again on top of it
+   hold both changes once they are brought in; or, on a real conflict, the first step's work is not kept, the other is
+   not joined on top of it by the short Fable run (a stand-in), or a step is built again
 4. a "Prove it" step starts before every step before it is finished; a failed step lets a new one start or drops the
    running ones; more steps start than there are step slots; a build without `noRounds: true` no longer runs in rounds
 5. runner.plan_steps and Build Studio's dueSteps (model.ts, run through tsx) start different steps for the same plans
@@ -57,9 +57,24 @@ printf '{"event":"session-end","name":"%s","exit":0,"at":"%s"}\\n' "$name" "$(da
 ghs = HD / "gh.sh"
 ghs.write_text("#!/usr/bin/env bash\nexit 0\n")
 stub.chmod(0o755); ghs.chmod(0o755)  # noqa: E702
+# the stand-in for the short Fable run that joins a file git could not (together.fable_run, AXF_PIPELINE_JOINER): it
+# keeps the prompt, and answers with the file as git left it, each marked part holding both sides' lines
+(HD / "joiner.py").write_text(
+    "import sys\np = sys.stdin.read()\nopen(sys.argv[1], 'w').write(p)\n"
+    "body = p[p.rfind('## The file as git left it'):].split('```\\n', 1)[1].rsplit('\\n```', 1)[0]\n"
+    "out, side = [], ''\n"
+    "for ln in body.split('\\n'):\n"
+    "    if ln.startswith('<<<<<<<'): side = 'o'\n"
+    "    elif side and ln.startswith('|||||||'): side = 'b'\n"
+    "    elif side and ln.startswith('======='): side = 't'\n"
+    "    elif side and ln.startswith('>>>>>>>'): side = ''\n"
+    "    elif side != 'b': out.append(ln)\n"
+    "print('\\n'.join(out))\n")
+JOIN_CMD = f"{sys.executable} {HD / 'joiner.py'} {TMP / 'join-prompt.txt'}"
 os.environ.update(
     AXF_PIPELINE_V1_DIR=str(PV1), AXF_PIPELINE_REPO=str(SCR), AXF_PIPELINE_HEADLESS=str(stub), AXF_HEADLESS_DIR=str(HD), AXF_PIPELINE_GH=str(ghs),
-    AXF_PIPELINE_SPLITTER="off", AXF_PIPELINE_WORKERS="off", AXF_RULES_URL="off",
+    AXF_PIPELINE_SPLITTER="off", AXF_PIPELINE_WORKERS="off", AXF_RULES_URL="off", AXF_PIPELINE_JOINER="off",
+    AXF_PIPELINE_CLASHES=str(TMP / "clashes.json"), AXF_PIPELINE_WAKE="",
     GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
 
 import host as pv  # noqa: E402
@@ -208,26 +223,38 @@ try:
     check(not together.clashes(s1) and not together.clashes(s2), "3: changes to different parts of one file are no clash")
     S.items[A]["status"] = "testing"
 
-    # ── 3b. a real conflict: the first step's work is kept, the other runs again on top of it ───────────────────────
+    # ── 3b. a real conflict: the first step's work is kept, the other is joined on top of it, never built again ──────
     C = "p-clash"
     S.add(C, [ready({"id": "k1", "files": ["shared.py"]}), ready({"id": "k2", "files": ["shared.py"]})], None, True)
     change(C, "k1", 'MID = "base"', 'MID = "k1"')
     change(C, "k2", 'MID = "base"', 'MID = "k2"')
-    change(C, "k2", 'MID = "k1"\n', 'MID = "k1"\nK2 = "k2"\n', n=1)   # the re-run on top keeps k1's line and adds its own
+    change(C, "k2", 'MID = "k1"\n', 'MID = "k1"\nK2 = "rebuilt"\n', n=1)   # what a re-run would do, were one made
     a_pass(C)
     check(status(C) == {"k1": "running", "k2": "running"} and own(C, "k1") and own(C, "k2"), "3b: two steps on the same line both start, each in its own worktree", status(C))
     let_end(C, "k1")
     a_pass(C)
     let_end(C, "k2")
-    a_pass(C)
-    kept = sh("show", f"{together.clash_ref('k2', 1)}:shared.py", cwd=SCR) if together.clashes("k2") else ""
-    check(status(C) == {"k1": "done", "k2": "running"} and together.clashes("k2") == 1, "3b: the step that ended second clashed and runs again", [status(C), together.clashes("k2")])
-    check('MID = "k1"' in (bwt(C) / "shared.py").read_text(), "3b: the first step's work is kept in the build as it was", (bwt(C) / "shared.py").read_text())
-    check('MID = "k2"' in kept, "3b: the other step's first work is kept under its clash ref, never dropped", kept)
-    let_end(C, "k2")
-    a_pass(C)
+    k1_in = sh("rev-parse", "refs/heads/" + together.build_branch(C), cwd=SCR)
+    os.environ["AXF_PIPELINE_JOINER"] = JOIN_CMD   # the short Fable run that joins the file is a stand-in
+    try:
+        for _ in range(15):   # the put-in runs in the background; a pass never waits for it long
+            a_pass(C)
+            if status(C)["k2"] != "running":
+                break
+            time.sleep(0.3)
+    finally:
+        os.environ["AXF_PIPELINE_JOINER"] = "off"
     sp = (bwt(C) / "shared.py").read_text()
-    check(status(C) == {"k1": "done", "k2": "done"} and 'MID = "k1"' in sp and 'K2 = "k2"' in sp, "3b: run again on top of it, both changes are in the build", [status(C), sp])
+    launched = (HD / "launches").read_text().split()
+    check(status(C) == {"k1": "done", "k2": "done"} and together.clashes("k2") == 0 and together.run_base(C, "k2", 1) not in launched
+          and launched.count(run_name(C, "k2")) == 1 and (together.results("k2") or [{}])[-1].get("how") == "fable",
+          "3b: the step that ended second clashed and was joined by the short Fable run, not built again", [status(C), together.results("k2")[-1:], launched])
+    check('MID = "k1"' in sp and sh("merge-base", "--is-ancestor", k1_in, "refs/heads/" + together.build_branch(C), cwd=SCR) == "",
+          "3b: the first step's work is kept in the build as it was", sp)
+    check('MID = "k2"' in sp and 'K2 = "rebuilt"' not in sp and compiles(bwt(C) / "shared.py") and not own(C, "k2"),
+          "3b: the other step's work is joined in too, never dropped, and the file still compiles", sp)
+    check(together.clash_counts(C) == {"shared.py": 1} and S._used() == 0 and "Two steps of one build changed the same part of `shared.py`" in (TMP / "join-prompt.txt").read_text(),
+          "3b: the clash is counted on its file, the Fable run was told what clashed, and both steps' slots are let go once they are in", [together.clash_counts(C), S._used()])
     S.items[C]["status"] = "testing"
 
     # ── 2 + 4. a slow step holds no one; "Prove it" waits for every step before it ──────────────────────────────────
