@@ -3,7 +3,7 @@ import * as A from '../apps';
 import { CONTRACT } from '../contract';
 import * as M from '../model';
 import { itemRow } from './plan-detail';
-import { PLAN_FILTERS, FILTER_LABEL, NONE, defaultView, str, s, safe, ms, act, statusChip, typeLabel, appName, mut, inFilter } from './shared';
+import { PLAN_FILTERS, FILTER_LABEL, NONE, defaultView, str, s, safe, ms, act, statusChip, typeLabel, appName, mut, inFilter, container } from './shared';
 import type { Rec, Draw } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -39,11 +39,14 @@ export function plansSection(d: Draw): Rec[] {
   ] };
   return [
     { kind: 'head', title: 'Plans', text: `${count('planned')} planned, ${count('pending')} pending. A new plan is planned; send it to pending, or straight to the queue.` },
-    { kind: 'form', id: 'new-plan', label: 'New plan', inline: true, fields: [
-      { id: 'title', kind: 'text', label: 'New plan', placeholder: 'What should be built', required: true, wide: true, max: 600, ...(d.lock ? { disabled: d.lock } : {}) },
-      { id: 'type', kind: 'select', label: 'Type', value: draft.type, options: [{ id: '', label: 'Work it out from the name' }, ...CONTRACT.types.list.map((t) => ({ id: t.id, label: t.label }))], ...(d.lock ? { disabled: d.lock } : {}) },
-      { id: 'app', kind: 'select', label: 'App', value: draft.app, options: [{ id: '', label: 'Work it out from the steps' }, ...d.apps.map((a) => ({ id: a.id as string, label: a.name as string }))], ...(d.lock ? { disabled: d.lock } : {}) },
-    ], actions: [mut(d, act('add', 'Add plan', 'plan.add', {}, { tone: 'primary', fields: ['title', 'type', 'app'] }))] },
+    // the whole new plan form folds into one container, closed until it is asked for
+    container(d, 'new-plan', 'plans', 'New plan', [
+      { kind: 'form', id: 'new-plan', label: 'New plan', inline: true, fields: [
+        { id: 'title', kind: 'text', label: 'New plan', placeholder: 'What should be built', required: true, wide: true, max: 600, ...(d.lock ? { disabled: d.lock } : {}) },
+        { id: 'type', kind: 'select', label: 'Type', value: draft.type, options: [{ id: '', label: 'Work it out from the name' }, ...CONTRACT.types.list.map((t) => ({ id: t.id, label: t.label }))], ...(d.lock ? { disabled: d.lock } : {}) },
+        { id: 'app', kind: 'select', label: 'App', value: draft.app, options: [{ id: '', label: 'Work it out from the steps' }, ...d.apps.map((a) => ({ id: a.id as string, label: a.name as string }))], ...(d.lock ? { disabled: d.lock } : {}) },
+      ], actions: [mut(d, act('add', 'Add plan', 'plan.add', {}, { tone: 'primary', fields: ['title', 'type', 'app'] }))] },
+    ], { hint: 'the new plan form' }),
     { kind: 'toolbar', id: 'plans', label: 'Filter the plans', groups: [
       ...(d.narrow ? [findGroup] : []),
       { label: 'Status', caption: 'Status', items: PLAN_FILTERS.map((st) => act(`status-${st}`, `${FILTER_LABEL[st]} ${count(st)}`, 'filter', { list: 'plans', key: 'status', value: st }, { on: f.status.includes(st), hint: `Show the plans that are ${FILTER_LABEL[st]!.toLowerCase()}` })) },
@@ -57,7 +60,7 @@ export function plansSection(d: Draw): Rec[] {
       count: `${rows.length} of ${doc.items.length} plan${s(doc.items.length)} and build${s(doc.items.length)}`,
       empty: doc.items.length
         ? { kind: 'state', state: 'empty', title: 'Nothing matches', text: 'No plan fits these filters. Clear them to see every plan that is not sent yet.', actions: [act('clear', 'Clear filters', 'filter.clear', { list: 'plans' }, { tone: 'primary' })] }
-        : { kind: 'state', state: 'empty', title: 'No plans yet', text: d.lock ? 'The old Build Studio has not been read yet, so its plans are not here.' : 'Type what should be built on the line above and press Add plan. Its steps come next, then you queue it.' },
+        : { kind: 'state', state: 'empty', title: 'No plans yet', text: d.lock ? 'The old Build Studio has not been read yet, so its plans are not here.' : 'Open New plan above, type what should be built and press Add plan. Its steps come next, then you queue it.' },
     },
   ];
 }
