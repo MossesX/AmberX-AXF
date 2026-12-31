@@ -58,6 +58,7 @@ two builds that change different things on the desktop change different files.
 | `dock-hide.mjs` | A dock that hides by itself and comes back at the bottom edge |
 | `menu-button.mjs` | The desktop menu's button for the keyboard and screen readers; the tap a hold lifts into |
 | `leave.mjs` | Leaving the desktop in the AXF Console app (desktop-leave@1): triple tap, Back, the hold menu, voice |
+| `tab-name.mjs` | The tab's name and picture (desktop-tabname@1): what is in front, the app's icon, Desktop, Sandbox first; `setFront` |
 | `tips.mjs` | Tips when the desktop opens (desktop-tips@1): saying the desktop opened; the tips are a card among the widgets |
 | `widgets.mjs` | Widgets on the desktop (desktop-widgets@1): the layer, the grid, drawing and moving a widget, `paintWidgets` |
 | `view.mjs` | `paintView` (what is on the desktop now), the note while looking at a user's desktop, the first load's grey shapes |

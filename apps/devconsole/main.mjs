@@ -280,6 +280,7 @@ function drawAppMenu(w, menu, commands, editing, edited = null) {
 //@part desk/leave.mjs
 //@part desk/tips.mjs
 //@part desk/widgets.mjs
+//@part desk/tab-name.mjs
 //@part desk/view.mjs
 stamp();
 paintLoading();
