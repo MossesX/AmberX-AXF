@@ -33,7 +33,7 @@ import * as M from './model';
 import { defaultOrder, queuedAt, shortStamp } from './orchorder';
 import * as P from './pipeline';
 import { ARCHIVE_LIGHT, KNOBS, knobOf, light, type Row } from './rows';
-import { createScreen, planText } from './screen';
+import { createScreen } from './screen';
 import { createStore, type BuildStudioStore } from './store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -237,7 +237,7 @@ const plan: PluginRun = async (args, ctx) => {
 const planTextOf: PluginRun = async (args, ctx) => {
   const doc = await read(ctx);
   const it = M.find(doc, ref(args));
-  const words = planText(it);
+  const words = M.planAsText(it); // the steps, each with its sub-steps under it (3.1, 3.2)
   return { id: it.id, text: words, copy: words, said: `Copied ${it.title} as text.` };
 };
 
@@ -735,7 +735,7 @@ const archive: PluginRun = async (args, ctx) => {
 
 const archiveShow: PluginRun = async (args, ctx) => {
   const found = await findArchived(ctx, str(args.id ?? args.words));
-  if (args.copy === true) { const words = planText(found.item && typeof found.item === 'object' ? { title: found.title, ...(found.item as Rec) } : { title: found.title }); return { row: light(found, ARCHIVE_LIGHT), text: words, copy: words, said: `Copied ${String(found.title)} as text.` }; }
+  if (args.copy === true) { const words = M.planAsText(found.item && typeof found.item === 'object' ? { title: found.title, ...(found.item as Rec) } : { title: found.title }); return { row: light(found, ARCHIVE_LIGHT), text: words, copy: words, said: `Copied ${String(found.title)} as text.` }; }
   return { row: found, said: `${String(found.title)}: archived ${shortStamp(String(found.archivedAt))} by ${String(found.archivedBy)}${found.reason ? `, because ${String(found.reason)}` : ''}.` };
 };
 

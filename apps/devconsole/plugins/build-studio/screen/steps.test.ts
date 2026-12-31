@@ -64,10 +64,9 @@ export const phases: Phases = {
       check('the reading view shows its status (a word and a chip), its model and its checks', factsOf(r).some((f: any) => f.label === 'Status' && f.chip?.label === 'To do') && factsOf(r).some((f: any) => f.label === 'Model' && /Fable|Opus/.test(f.value))
         && factsOf(r).find((f: any) => f.label === 'Done means')?.value === 'the crash is gone · a test covers it', factsOf(r));
       check('it shows the full text, a line to a paragraph, and a long text is not cut off (no ellipsis, nothing left out)', textOf(r)[0] === 'Open the app on a phone' && textOf(r).slice(1).join('') === long && !textOf(r).some((t: string) => t.endsWith('…')), textOf(r).map((t: string) => t.length));
-      const subs = r.detail.find((b: any) => b.kind === 'section' && b.id === `sub-steps-${sid}`);
-      check('its sub-steps are listed under it to read, numbered from it, each with its title and text', subs?.title === 'Sub-steps' && subs.badge === 2 && !subs.fold
-        && JSON.stringify(subs.blocks.filter((b: any) => b.kind === 'facts').map((b: any) => b.items[0])) === JSON.stringify([{ label: `${n}.1`, value: 'Read the log' }, { label: `${n}.2`, value: 'Find the line' }])
-        && subs.blocks.some((b: any) => b.kind === 'text' && b.text === 'The phone log of the crash'), subs);
+      const subs = r.detail.find((b: any) => b.kind === 'grid' && b.id === `sub-steps-${sid}`);
+      check('its sub-steps are listed under it as rows, numbered from it, each with its title and the first line of its text', subs?.label === `Sub-steps of step ${n}` && subs.rows.length === 2
+        && JSON.stringify(subs.rows.map((x: any) => x.cells[0].text)) === JSON.stringify([`${n}.1 Read the log`, `${n}.2 Find the line`]) && subs.rows[0].cells[0].sub === 'The phone log of the crash', subs);
       check('the step just added was open with its fields; Done editing shows it to read', hasFields(rowOf(p, other)) && (await tap(rowOf(p, other).menu.find((m: any) => m.id === 'edit'))).editing === false);
       const bare = rowOf(await page(), other);
       check('what a step has nothing in is not shown: no empty label, no sub-steps, no text, for a step that is just a title', !hasFields(bare) && factsOf(bare).every((f: any) => f.value || f.chip) && !factsOf(bare).some((f: any) => ['Files', 'Done means', 'Waiting'].includes(f.label))
@@ -115,6 +114,150 @@ export const phases: Phases = {
       await run('step.show', { id: made.plan.id, step: other });
       await run('step.edit', { id: made.plan.id, step: other, text: '', by: 'test' });
       await run('step.edit', { id: made.plan.id, step: sid, checks: [], by: 'test' });
+    }
+
+    /* ---------------- sub-steps on the screen: add, list, read, edit, move, remove with Undo (Dec 30 2026) ---------------- */
+    {
+      const plan = made.plan.id;
+      const title = (await run('plan', { id: plan, by: 'test' })).plan.title;
+      // sa: the step the walk gave two sub-steps, sb: the one with none; na and nb their numbers
+      const all = (await run('plan', { id: plan, by: 'test' })).plan.steps;
+      const ia = all.findIndex((x: any) => (x.subSteps ?? []).length === 2);
+      const sa = all[ia].id;
+      const sb = all[1 - ia].id;
+      const na = ia + 1;
+      const nb = 2 - ia;
+      for (const x of [sa, sb]) if (!block(await page(), 'grid', 'steps').rows.find((r: any) => r.id === x).open) await run('step.show', { id: plan, step: x });
+      const rowOf = (pg: any, id: string) => block(pg, 'grid', 'steps').rows.find((r: any) => r.id === id);
+      const gridOf = (pg: any, step: string) => rowOf(pg, step)?.detail?.find((b: any) => b.kind === 'grid' && b.id === `sub-steps-${step}`);
+      const subRow = (pg: any, step: string, id: string) => gridOf(pg, step)?.rows.find((r: any) => r.id === id);
+      const formOf = (r: any) => r?.detail?.find((b: any) => b.kind === 'form');
+      const buttons = (r: any) => (r?.detail?.find((b: any) => b.kind === 'actions')?.items ?? []) as any[];
+      const subsOf = async (step: string) => ((await run('plan', { id: plan, by: 'test' })).plan.steps.find((x: any) => x.id === step)?.subSteps ?? []) as any[];
+      p = await page();
+      sound(p, 'a step with sub-steps');
+      check('a step\'s row says how many sub-steps it has; a step with none says nothing about them', /· 2 sub-steps/.test(rowOf(p, sa).cells[0].sub) && !/sub-step/.test(rowOf(p, sb).cells[0].sub), [rowOf(p, sa).cells[0].sub, rowOf(p, sb).cells[0].sub]);
+      check('a step with none has no sub-step list (it looks as it did)', !gridOf(p, sb) && rowOf(p, sb).detail.every((b: any) => b.kind !== 'grid'));
+      const addBtn = buttons(rowOf(p, sb)).find((a: any) => a.id === 'sub-add');
+      const addMenu = rowOf(p, sa).menu.find((m: any) => m.id === 'sub-add');
+      check('an open step has an Add sub-step button, and its right-click (or hold) menu the same', addBtn?.label === 'Add sub-step' && addBtn.command === `${ID}.sub-step.add` && addMenu?.label === 'Add sub-step', [addBtn, addMenu]);
+      const added = await tap(addBtn);
+      p = await page();
+      let u = subRow(p, sb, added.subStep?.id);
+      check('the button adds a sub-step under its step, numbered from it, open with its fields to fill in', added.ok && added.subStep.n === `${nb}.1` && u?.open === true && formOf(u)?.id === `sub-step-${added.subStep.id}` && formOf(u).fields.map((f: any) => f.id).join() === 'title,text,step' && formOf(u).fields[0].value === 'New sub-step', u);
+      const typedT = await tap(formOf(u).fields.find((f: any) => f.id === 'title').save, { title: 'Check it on the phone' });
+      const typedX = await tap(formOf(u).fields.find((f: any) => f.id === 'text').save, { text: 'Rotate it twice\n\nThen lock the screen' });
+      check('what is typed in a sub-step\'s fields is saved', typedT.ok && typedX.ok && (await subsOf(sb))[0]?.title === 'Check it on the phone' && (await subsOf(sb))[0]?.text === 'Rotate it twice\n\nThen lock the screen', [typedT.message, typedX.message]);
+      // a live update while the sub-step is edited: an agent changes its step and another sub-step
+      await run('step.edit', { id: plan, step: sb, text: 'changed by an agent', by: 'test' });
+      await run('sub-step.edit', { id: plan, step: sa, subStep: `${na}.2`, text: 'by an agent', by: 'test' });
+      await run('step.editing', { id: plan, step: sa, subStep: `${na}.1`, by: 'test' });
+      p = await page();
+      u = subRow(p, sb, added.subStep.id);
+      check('a live update keeps the sub-step open with its fields (same ids), and someone else\'s command opens nothing to edit', u?.open === true && formOf(u)?.id === `sub-step-${added.subStep.id}` && formOf(u).fields[0].value === 'Check it on the phone' && !subRow(p, sa, (await subsOf(sa))[0].id).open);
+      check('a sub-step offers no Add sub-step (one level only): not as a button, not in its menu', !u.menu.some((m: any) => m.id === 'sub-add') && !buttons(u).some((a: any) => a.command === `${ID}.sub-step.add`) && !pageActions({ blocks: u.detail }).some((a: any) => a.command === `${ID}.sub-step.add`));
+      const doneBtn = buttons(u).find((a: any) => a.id === 'edit');
+      check('while it is edited its press says Done editing', doneBtn?.label === 'Done editing' && doneBtn.command === `${ID}.step.reading`, doneBtn);
+      await tap(doneBtn);
+      p = await page();
+      u = subRow(p, sb, added.subStep.id);
+      const facts = u.detail.find((b: any) => b.kind === 'facts');
+      check('Done editing shows it to read with the changes: its number and title, its full text a paragraph to a line, no field', u.open && !formOf(u) && facts?.items[0].label === `${nb}.1` && facts.items[0].value === 'Check it on the phone'
+        && JSON.stringify(u.detail.filter((b: any) => b.kind === 'text').map((b: any) => b.text)) === JSON.stringify(['Rotate it twice', 'Then lock the screen']), u.detail);
+      // the menu entry adds one too
+      const viaMenu = await tap(rowOf(await page(), sa).menu.find((m: any) => m.id === 'sub-add'));
+      await tap(buttons(subRow(await page(), sa, viaMenu.subStep.id)).find((a: any) => a.id === 'edit'));
+      p = await page();
+      const [a1, a2, a3] = (await subsOf(sa)).map((x: any) => x.id);
+      check('the menu entry adds a sub-step too, at the end of its step\'s', viaMenu.ok && viaMenu.subStep.n === `${na}.3` && JSON.stringify(gridOf(p, sa).rows.map((x: any) => x.cells[0].text)) === JSON.stringify([`${na}.1 Read the log`, `${na}.2 Find the line`, `${na}.3 New sub-step`]), gridOf(p, sa).rows.map((x: any) => x.cells[0].text));
+      await tap(subRow(p, sa, a1).action);
+      p = await page();
+      let r1 = subRow(p, sa, a1);
+      check('a click on a sub-step shows it to read: its title and full text as words, no field', r1.open === true && !formOf(r1) && r1.detail.some((b: any) => b.kind === 'text' && b.text === 'The phone log of the crash'));
+      await tap(subRow(p, sa, a2).action);
+      const r2 = subRow(await page(), sa, a2);
+      check('the other open sub-steps stay as they are', subRow(await page(), sa, a1).open === true && r2.open === true && !formOf(r2));
+      await run('sub-step.edit', { id: plan, step: sa, subStep: a2, text: '', by: 'test' });
+      check('a sub-step with no text shows only its number and title', subRow(await page(), sa, a2).detail.filter((b: any) => b.kind !== 'actions').length === 1);
+      const m1 = subRow(await page(), sa, a1).menu;
+      check('a sub-step\'s menu holds what works on it: Open, Edit, Move (Down, To another step, no Up on the first) and Remove', ['open', 'edit', 'move', 'remove'].every((id) => m1.some((m: any) => m.id === id)) && !!inMenu(m1, 'move', 'down') && !inMenu(m1, 'move', 'up') && !!inMenu(m1, 'move', `to-${sb}`), m1.map((m: any) => m.id));
+      const down = await tap(buttons(subRow(await page(), sa, a1)).find((a: any) => a.id === 'down'));
+      p = await page();
+      check('Down moves it one down: it is the second now and the list shows it there, still open', down.ok && down.subStep.n === `${na}.2` && gridOf(p, sa).rows.map((x: any) => x.id).join() === [a2, a1, a3].join() && subRow(p, sa, a1).open === true, gridOf(p, sa).rows.map((x: any) => x.cells[0].text));
+      const up = await tap(inMenu(subRow(p, sa, a1).menu, 'move', 'up'));
+      p = await page();
+      check('Up in its menu moves it back', up.ok && up.subStep.n === `${na}.1` && gridOf(p, sa).rows.map((x: any) => x.id).join() === [a1, a2, a3].join());
+      await tap(subRow(p, sa, a1).menu.find((m: any) => m.id === 'edit'));
+      const across = await tap(inMenu(subRow(await page(), sa, a1).menu, 'move', `to-${sb}`));
+      p = await page();
+      r1 = subRow(p, sb, a1);
+      check('To another step moves it under that step, at its end, numbered from it, and keeps it open as it was (here, in edit mode)', across.ok && across.step.id === sb && across.subStep.n === `${nb}.2` && !subRow(p, sa, a1) && r1?.open === true && !!formOf(r1) && r1.cells[0].text === `${nb}.2 Read the log`, r1);
+      const back = await tap(formOf(r1).fields.find((f: any) => f.id === 'step').save, { to: sa });
+      p = await page();
+      check('the Under step pick in its fields moves it too', back.ok && back.step.id === sa && !!subRow(p, sa, a1) && !subRow(p, sb, a1), back.message);
+      await tap(buttons(subRow(p, sa, a1)).find((a: any) => a.id === 'edit'));
+      const at3 = gridOf(await page(), sa).rows.findIndex((x: any) => x.id === a3);
+      const rm = await tap(buttons(subRow(await page(), sa, a3)).find((a: any) => a.id === 'remove'));
+      p = await page();
+      check('Remove takes it off the screen and hands back an Undo', rm.ok && rm.undo?.command === 'sub-step.undo' && !subRow(p, sa, a3) && gridOf(p, sa).rows.length === 2, rm);
+      const undoBar = pageActions(p).find((a: any) => a.command === `${ID}.undo`);
+      const undone = await tap(undoBar);
+      p = await page();
+      check('Undo on the plans bar brings the removed sub-step back where it was, shown open', undone.ok && undone.subStep?.id === a3 && subRow(p, sa, a3)?.cells[0].text === `${na}.${at3 + 1} New sub-step` && gridOf(p, sa).rows.findIndex((x: any) => x.id === a3) === at3 && subRow(p, sa, a3).open === true, undone.message ?? undone.said);
+      await run('sub-step.remove', { id: plan, step: sa, subStep: a3 });
+      const byVoiceUndo = await say('undo the sub-step removal');
+      check('and by voice ("undo the sub-step removal") the same', byVoiceUndo.ok && !!subRow(await page(), sa, a3), byVoiceUndo);
+      // by voice: each sub-step action shows its effect on the screen
+      const heardAdd = await say(`add sub-step tidy the log to step ${nb} of ${title}`);
+      p = await page();
+      const vAdd = heardAdd.subStep?.id;
+      check('by voice: "add sub-step … to step 2 of …" adds it and shows it open with its fields', heardAdd.ok && !!formOf(subRow(p, sb, vAdd)), heardAdd);
+      await say(`done editing step ${nb}.2 of ${title}`);
+      check('"done editing step 2.2 of …" shows it to read', !formOf(subRow(await page(), sb, vAdd)) && subRow(await page(), sb, vAdd).open === true);
+      const heardMove = await say(`move sub-step ${nb}.2 of ${title} up`);
+      check('"move sub-step 2.2 of … up" moves it on the screen', heardMove.ok && gridOf(await page(), sb).rows[0].id === vAdd, heardMove);
+      await tap(subRow(await page(), sb, vAdd).action);
+      const heardShow = await say(`show step ${nb}.1 of ${title}`);
+      check('"show step 2.1 of …" opens the sub-step to read and reads it out', heardShow.ok && new RegExp(`^Sub-step ${nb}\\.1 of `).test(heardShow.said) && subRow(await page(), sb, vAdd).open === true, heardShow);
+      const heardEdit = await say(`edit step ${nb}.1 of ${title}`);
+      check('"edit step 2.1 of …" opens its fields', heardEdit.ok && !!formOf(subRow(await page(), sb, vAdd)), heardEdit);
+      const heardRemove = await say(`remove sub-step ${nb}.1 of ${title}`);
+      check('"remove sub-step 2.1 of …" takes it off the screen', heardRemove.ok && !subRow(await page(), sb, vAdd), heardRemove);
+      const told = (await run('step.show', { id: plan, step: sa, on: true })).said;
+      check('a step\'s voice line says how many sub-steps it has', told.endsWith(` It has ${(await subsOf(sa)).length} sub-steps.`), told);
+
+      // a step's sub-steps go wherever the step goes
+      const kept = (await subsOf(sa)).map((x: any) => x.title);
+      const copy = await run('plan.duplicate', { id: plan });
+      const copySubs = copy.plan?.steps?.[ia]?.subSteps ?? [];
+      check('copying the plan copies each step\'s sub-steps (new ids, same words)', copy.ok && JSON.stringify(copySubs.map((x: any) => x.title)) === JSON.stringify(kept) && copySubs.every((x: any) => ![a1, a2, a3].includes(x.id)), copy.message);
+      const words = await tap(pageActions(await page()).find((a: any) => a.command === `${ID}.plan.text` && a.args?.id === copy.plan.id) ?? { command: `${ID}.plan.text`, args: { id: copy.plan.id } });
+      check('Copy as text has the sub-steps under their step, numbered', words.ok && new RegExp(`\\n   ${na}\\.1 ${kept[0]}`).test(words.text) && new RegExp(`\\n   ${na}\\.2 ${kept[1]}`).test(words.text), words.text);
+      const host = await run('plan.add', { title: 'Sub-step host' });
+      const mv = await run('step.move', { id: copy.plan.id, step: copy.plan.steps[ia].id, to: host.plan.id });
+      check('moving a step to another plan takes its sub-steps with it', mv.ok && JSON.stringify(((await run('plan', { id: host.plan.id, by: 'test' })).plan.steps[0]?.subSteps ?? []).map((x: any) => x.title)) === JSON.stringify(kept), mv.message);
+      await run('plan', { id: host.plan.id });
+      const hostStep = (await run('plan', { id: host.plan.id, by: 'test' })).plan.steps[0].id;
+      await run('step.show', { id: host.plan.id, step: hostStep, on: true });
+      check('and the moved step shows them under it on the screen', gridOf(await page(), hostStep)?.rows.length === kept.length);
+      const rmStep = await tap(rowOf(await page(), hostStep).menu.find((m: any) => m.id === 'remove'));
+      await run('undo');
+      check('removing a step and Undo bring it back with its sub-steps', rmStep.ok && ((await run('plan', { id: host.plan.id, by: 'test' })).plan.steps[0]?.subSteps ?? []).length === kept.length);
+      const arch = await tap(rowOf(await page(), hostStep).menu.find((m: any) => m.id === 'archive'));
+      const archived = await run('archive.show', { id: arch.archived?.id });
+      check('archiving a step keeps its sub-steps in the archive', arch.ok && (archived.row?.item?.subSteps ?? []).length === kept.length, [arch.message, archived.row?.item]);
+      const restored = await run('archive.restore', { id: arch.archived.id });
+      check('and brought back from the archive, they come with it', restored.ok && JSON.stringify(((restored.plan?.steps ?? []).flatMap((x: any) => x.subSteps ?? [])).map((x: any) => x.title)) === JSON.stringify(kept), restored.message);
+      for (const x of [restored.plan?.id, host.plan.id, copy.plan.id]) if (x) await run('plan.remove', { id: x });
+      await run('plan', { id: plan });
+      for (const x of [sa, sb]) if (!block(await page(), 'grid', 'steps').rows.find((r: any) => r.id === x).open) await run('step.show', { id: plan, step: x });
+      // leave the plan as the walk had it: one step with its two sub-steps, the other with none
+      await run('sub-step.remove', { id: plan, step: sa, subStep: a3, by: 'test' });
+      for (const x of await subsOf(sb)) await run('sub-step.remove', { id: plan, step: sb, subStep: x.id, by: 'test' });
+      await run('step.edit', { id: plan, step: sb, text: '', by: 'test' });
+      p = await page();
+      sound(p, 'sub-steps after the walk');
+      check('(the plan is back as the walk had it)', gridOf(p, sa)?.rows.length === 2 && !gridOf(p, sb));
     }
     await run('dialog', { dialog: 'step-new', id: made.plan.id, step: steps.rows[0].id, where: 'before' });
     p = await page();

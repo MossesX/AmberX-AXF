@@ -57,11 +57,88 @@ export function reading(facts: Fact[], text?: unknown): Rec[] {
 export function subStepReading(n: string, sub: M.SubStep): Rec[] {
   return [{ kind: 'facts', id: `sub-${safe(sub.id)}`, items: [{ label: n, value: sub.title }] }, ...paragraphs(sub.text)];
 }
-/** A step's sub-steps to read, under it and numbered from it (3.1, 3.2); nothing when it has none. */
-export function subStepsReading(st: Rec, stepNo: number): Rec[] {
+/* ------------------------------------------------------------------ sub-steps, as rows under their step */
+
+/**
+ * What an open sub-step is kept by (the rule at `Live`: `Live.open`, kind `sub-step`, `p-12/s-3/ss-1`), so a live
+ * update never closes it. Opened and closed by `step.show` with `subStep`; Edit is `step.editing` with `subStep`.
+ */
+export const SUB_KIND = 'sub-step';
+export const isSubOpen = (live: Live, plan: string, step: string, sub: string): boolean => isOpen(live, SUB_KIND, editKey(plan, step, sub));
+export const setSubOpen = (live: Live, plan: string, step: string, sub: string, on?: boolean): boolean => setOpen(live, SUB_KIND, editKey(plan, step, sub), on);
+/**
+ * A sub-step moved to another step (or brought back under one): what was open or being edited about it under any step
+ * of its plan is kept under the step it is under now. `forget` drops it instead (the sub-step was removed).
+ */
+export function rehomeSub(live: Live, plan: string, sub: string, to: string | null): void {
+  for (const kind of [SUB_KIND, EDIT_KIND]) {
+    const head = `${kind}:${plan}/`;
+    for (const key of [...live.open]) {
+      if (!key.startsWith(head) || !key.endsWith(`/${sub}`) || key.slice(head.length).split('/').length !== 2) continue;
+      live.open.delete(key);
+      if (to) live.open.add(`${kind}:${editKey(plan, to, sub)}`);
+    }
+  }
+}
+/** What "Add sub-step" names the new one: it opens with its fields, to type over. */
+export const NEW_SUB_TITLE = 'New sub-step';
+
+/** The "Add sub-step" press of a step (its button and its menu entry): adds one under it, open with its fields. */
+export function addSubPress(d: Draw, plan: string, st: Rec): Rec {
+  const full = M.subStepCount(st) >= M.SUB_STEPS_MAX;
+  return mut(d, act('sub-add', 'Add sub-step', 'sub-step.add', { id: plan, step: st.id, title: NEW_SUB_TITLE }, { hint: 'Add a sub-step under this step', ...(full ? { disabled: `A step holds at most ${M.SUB_STEPS_MAX} sub-steps` } : {}) }));
+}
+
+/**
+ * A step's sub-steps as rows under it, numbered from it (3.1, 3.2): click one to read it (its title and full text, as
+ * words), Edit for its fields. On a plan that can be edited each has Edit, Up, Down, Move to another step and Remove
+ * (Undo brings it back), as buttons when it is open and in its right-click (or hold) menu. One level only: a sub-step
+ * has no "Add sub-step". Nothing is drawn for a step that has none.
+ */
+export function subStepsGrid(d: Draw, it: M.Item, st: Rec, stepNo: number, editable: boolean): Rec[] {
   const subs = M.subStepsOf(st);
   if (!subs.length) return [];
-  return [{ kind: 'section', id: `sub-steps-${safe(st.id)}`, title: 'Sub-steps', badge: subs.length, blocks: subs.flatMap((u, j) => subStepReading(M.subStepNumber(stepNo, j), u)) }];
+  const steps = it.steps as Rec[];
+  const rows = subs.map((u, j) => {
+    const n = M.subStepNumber(stepNo, j);
+    const base = { id: it.id, step: st.id, subStep: u.id };
+    const open = isSubOpen(d.live, it.id, st.id, u.id);
+    const editing = editable && open && isEditing(d.live, it.id, st.id, u.id);
+    const menu: Rec[] = [act('open', open ? 'Close' : 'Open', 'step.show', base)];
+    const buttons: Rec[] = [];
+    if (editable) {
+      const edit = editPress(d, it.id, st.id, editing, u.id);
+      const up = j > 0 ? mut(d, act('up', 'Up', 'sub-step.move', { ...base, delta: -1 })) : null;
+      const down = j < subs.length - 1 ? mut(d, act('down', 'Down', 'sub-step.move', { ...base, delta: 1 })) : null;
+      const others = steps.map((x, k) => [x, k] as const).filter(([x]) => x.id !== st.id)
+        .map(([x, k]) => mut(d, act(`to-${safe(x.id)}`, `To step ${k + 1}: ${str(x.title, 80)}`, 'sub-step.move', { ...base, to: x.id })));
+      const remove = mut(d, act('remove', 'Remove', 'sub-step.remove', base, { tone: 'danger', say: true, hint: 'It can be brought back with Undo' }));
+      menu.push(edit);
+      const moves = [up, down, ...others].filter(Boolean) as Rec[];
+      if (moves.length) menu.push({ id: 'move', label: 'Move', items: moves });
+      menu.push({ separator: true }, remove);
+      buttons.push(edit, ...(up ? [up] : []), ...(down ? [down] : []), remove);
+    }
+    let detail: Rec[] = [];
+    if (open) {
+      if (editing) {
+        const save = (field: string, text: string) => mut(d, act(`save-${field}`, text, 'sub-step.edit', base));
+        const dis = d.lock ? { disabled: d.lock } : {};
+        detail.push({ kind: 'form', id: `sub-step-${safe(u.id)}`, label: `Sub-step ${n}`, fields: [
+          { id: 'title', kind: 'text', label: 'Sub-step', value: u.title, required: true, wide: true, max: 600, save: save('title', 'Save the sub-step name'), ...dis },
+          { id: 'text', kind: 'area', label: 'What to do', value: u.text ?? '', rows: 4, max: 100_000, wide: true, save: save('text', 'Save what to do'), ...dis },
+          ...(steps.length > 1 ? [{ id: 'step', kind: 'select', label: 'Under step', arg: 'to', value: st.id, options: steps.map((x, k) => ({ id: x.id as string, label: `${k + 1}. ${str(x.title, 120)}` })), save: mut(d, act('save-step', 'Move it to the step picked', 'sub-step.move', base)), ...dis }] : []),
+        ] });
+      } else detail.push(...subStepReading(n, u));
+      if (buttons.length) detail.push({ kind: 'actions', id: `sub-acts-${safe(u.id)}`, items: buttons });
+    }
+    return {
+      id: u.id, open, ...(open ? { detail } : {}),
+      cells: [{ text: `${n} ${u.title}`, ...(open ? {} : { sub: firstLine(u.text, 90) }) }],
+      action: act('open', open ? 'Close the sub-step' : 'Open the sub-step', 'step.show', base), menu,
+    };
+  });
+  return [{ kind: 'grid', id: `sub-steps-${safe(st.id)}`, label: `Sub-steps of step ${stepNo}`, columns: [{ id: 'sub-step', label: `Sub-steps (${subs.length})`, size: 'main' }], rows }];
 }
 
 /**
@@ -90,11 +167,12 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
     const covers = coversNos.length ? `does the plan's step${s(coversNos.length)} ${coversNos.join(', ')}` : '';
     const modelBit = asWritten ? (st.model ? `${M.modelLabel(st.model)} (set by hand)` : '') : `${M.modelLabel(run.model)} (${M.pickedBy(run.source)})`;
     const cap = (t: string) => (t ? t[0]!.toUpperCase() + t.slice(1) : '');
-    const bits = [cap(builtBy), cap(covers), wait, modelBit, !asWritten && st.minutes ? `${st.minutes} min` : '', (st.files ?? []).length ? `${st.files.length} file${s(st.files.length)}` : '', running ? `running ${span(M.ranFor(st, d.at))}` : '', asWritten ? '' : firstLine(st.result, 90)].filter(Boolean).join(' · ');
+    const bits = [cap(builtBy), cap(covers), wait, modelBit, !asWritten && st.minutes ? `${st.minutes} min` : '', (st.files ?? []).length ? `${st.files.length} file${s(st.files.length)}` : '', M.subStepCount(st) ? `${M.subStepCount(st)} sub-step${s(M.subStepCount(st))}` : '', running ? `running ${span(M.ranFor(st, d.at))}` : '', asWritten ? '' : firstLine(st.result, 90)].filter(Boolean).join(' · ');
     const editing = editable && open && isEditing(d.live, it.id, st.id);
     const menu: Rec[] = [act('open', open ? 'Close' : 'Open', 'step.show', { id: it.id, step: st.id })];
     if (editable) {
       menu.push(editPress(d, it.id, st.id, editing));
+      if (kind === 'plan') menu.push(addSubPress(d, it.id, st));
       menu.push(mut(d, act('done', st.done ? 'Mark not done' : 'Mark done', 'step.done', { id: it.id, step: st.id, done: !st.done })));
       menu.push({ id: 'add', label: 'Add a step', items: [act('above', 'Above this one', 'dialog', { dialog: 'step-new', id: it.id, step: st.id, where: 'before' }), act('below', 'Below this one', 'dialog', { dialog: 'step-new', id: it.id, step: st.id, where: 'after' })] });
       const moves: Rec[] = [];
@@ -119,7 +197,7 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
           { id: 'text', kind: 'area', label: 'What to do', value: st.text ?? '', rows: 5, max: 100_000, wide: true, save: save('text', 'Save what to do'), ...(d.lock ? { disabled: d.lock } : {}) },
           { id: 'files', kind: 'area', label: 'Files it may touch', hint: 'One path on a line. Steps that touch the same files never run side by side.', value: (st.files ?? []).join('\n'), rows: 3, save: save('files', 'Save the files'), ...(d.lock ? { disabled: d.lock } : {}) },
           { id: 'model', kind: 'select', label: 'Model', hint: `${modelWord(run.model)}: ${run.why}.`, value: st.model ?? '', options: modelOptions(`Not picked (${M.modelLabel(run.suggested)})`), save: mut(d, act('save-model', 'Set the model', 'model.set', { id: it.id, step: st.id })), ...(d.lock ? { disabled: d.lock } : {}) },
-        ] });
+        ] }, ...subStepsGrid(d, it, st, i + 1, true));
       } else if (editable) {
         // the reading view: everything the step holds, as words; Edit switches it to the fields above
         detail.push(...reading([
@@ -128,7 +206,7 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
           { label: 'Waiting', value: wait ? (st.waitWhy ? `${wait}: ${st.waitWhy}` : wait) : '' },
           { label: 'Files', value: (st.files ?? []).join(', ') },
           { label: 'Done means', value: (st.checks ?? []).join(' · ') },
-        ], st.text), ...subStepsReading(st, i + 1));
+        ], st.text), ...subStepsGrid(d, it, st, i + 1, true));
         if (st.result) detail.push({ kind: 'section', id: `result-${safe(st.id)}`, title: 'Result', blocks: [{ kind: 'text', text: str(st.result, 4000), mono: true }] });
       } else {
         detail.push({ kind: 'facts', items: [
@@ -144,7 +222,7 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
           ...((st.files ?? []).length ? [{ label: 'Files', value: (st.files as string[]).join(', ') }] : []),
           ...((st.checks ?? []).length ? [{ label: 'Done means', value: (st.checks as string[]).join(' · ') }] : []),
         ] });
-        detail.push(...paragraphs(st.text), ...subStepsReading(st, i + 1));
+        detail.push(...paragraphs(st.text), ...(kind === 'plan' ? subStepsGrid(d, it, st, i + 1, false) : []));
         if (st.result && !asWritten) detail.push({ kind: 'section', id: `result-${safe(st.id)}`, title: 'Result', blocks: [{ kind: 'text', text: str(st.result, 4000), mono: true }] });
       }
       const acts = menu.filter((m) => !m.items && !m.separator && m.id !== 'open');

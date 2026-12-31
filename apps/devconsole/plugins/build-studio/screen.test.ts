@@ -154,8 +154,15 @@ export const phases: Phases = {
     await run('orchestrator', { by: 'pipeline' });
     await run('plan', { id: second.plan.id, by: 'agent' });
     await run('models', { id: second.plan.id, by: 'agent' });
+    // (sub-steps too: an agent adds, moves and brings one back on a plan he does not have open)
+    const subHost = await run('plan.add', { title: 'Sub-steps an agent changes', steps: [{ title: 'One' }, { title: 'Two' }], by: 'agent' });
+    const agentSub = await run('sub-step.add', { id: subHost.plan.id, step: subHost.plan.steps[0].id, title: 'An agent\'s sub-step', by: 'agent' });
+    await run('sub-step.move', { id: subHost.plan.id, step: subHost.plan.steps[0].id, subStep: agentSub.subStep.id, to: subHost.plan.steps[1].id, by: 'agent' });
+    await run('sub-step.remove', { id: subHost.plan.id, step: subHost.plan.steps[1].id, subStep: agentSub.subStep.id, by: 'agent' });
+    await run('sub-step.undo', { by: 'agent' });
     p = await page();
-    check('a command that names who asked leaves his screen where it was', p.section === 'plans' && !p.dialog && !block(p, 'grid', 'plans').rows.some((r: any) => r.open));
+    check('a command that names who asked leaves his screen where it was', agentSub.ok && p.section === 'plans' && !p.dialog && !block(p, 'grid', 'plans').rows.some((r: any) => r.open));
+    await run('plan.remove', { id: subHost.plan.id, by: 'agent' });
     check('by voice a page is asked for by name', (await say('go to build studio the fix library')).ok && (await page()).section === 'fixes' && (await say('show the archive')).ok && (await page()).section === 'archive');
     const shown = await say(`show step 1 of ${second.plan.title}`);
     p = await page();
