@@ -5,19 +5,28 @@
  * runs. The code itself is the folder's `index.ts`, bundled into the image by esbuild (the import below names every
  * `plugins/<folder>/index.ts` at build time) and imported as it is from a checkout. This file names no plugin: a new
  * folder in `apps/devconsole/plugins` is all it takes.
+ *
+ * A plugin may keep its code in sub-folders (`build-studio/screen/plans.ts`): `index.ts` imports them as it imports any
+ * file of its own, esbuild follows those imports into the bundle, and `files.ts` hands the loader every file of the
+ * folder, sub-folders included, so the contract checks them all.
  */
 import type { PluginModule, PluginSource } from '../../../framework/core/amberx-plugin-contract';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { HostPluginFiles } from './files';
 
 const FOLDER_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const ENTRY = 'index.ts';
 
-/** Load one folder's code. Only `index.ts`: an `entry` naming another file is refused, never guessed at. */
-async function loadFolder(f: HostPluginFiles): Promise<PluginModule> {
+/**
+ * Load one folder's code. Only `index.ts`: an `entry` naming another file is refused, never guessed at. `root` is for
+ * tests only (a plugin made for a test, outside this app's plugins folder); the host never passes it.
+ */
+async function loadFolder(f: HostPluginFiles, root?: string): Promise<PluginModule> {
   if (!FOLDER_RE.test(f.folder)) throw new Error(`"${f.folder}" is not a plugin folder name`);
   const entry = f.manifest && typeof f.manifest === 'object' ? (f.manifest as { entry?: unknown }).entry : undefined;
   if (entry !== undefined && entry !== ENTRY) throw new Error(`${f.folder}: this host loads a plugin from ${ENTRY} only (its manifest names ${String(entry)})`);
-  const mod = (await import(`../plugins/${f.folder}/index.ts`)) as Record<string, unknown>;
+  const mod = (root ? await import(pathToFileURL(join(root, f.folder, ENTRY)).href) : await import(`../plugins/${f.folder}/index.ts`)) as Record<string, unknown>;
   const out: PluginModule = {};
   if (mod.commands && typeof mod.commands === 'object') out.commands = { ...(mod.commands as PluginModule['commands']) };
   if (typeof mod.start === 'function') out.start = mod.start as PluginModule['start'];
@@ -25,8 +34,8 @@ async function loadFolder(f: HostPluginFiles): Promise<PluginModule> {
   return out;
 }
 
-export function pluginSource(folders: readonly HostPluginFiles[]): PluginSource {
-  return () => folders.map((f) => ({ folder: f.folder, manifest: f.manifest, files: { ...f.files }, load: () => loadFolder(f) }));
+export function pluginSource(folders: readonly HostPluginFiles[], o: { root?: string } = {}): PluginSource {
+  return () => folders.map((f) => ({ folder: f.folder, manifest: f.manifest, files: { ...f.files }, load: () => loadFolder(f, o.root) }));
 }
 
 /** The folders of the plugins that stand on their own: a valid-looking manifest that names no app. Each is its own app on the desktop. */
