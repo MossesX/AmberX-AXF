@@ -579,10 +579,14 @@ def refresh(item: dict[str, Any], sid: str) -> list[dict[str, Any]]:
     if callable(theirs):
         try:
             got = theirs({**done, "build": bid})
-            out = [{"step": w["id"], "ok": _is_in(tip, _head(step_dir(bid, w["id"]))), "by": "runner", "note": str(got)[:300], "clashed": []} for w in who]
+            # only the copies the runner really answered for are its own (it knows the runs of its own process); the
+            # others are brought up to date here
+            rows = {str(g.get("id") or ""): g for g in got or [] if isinstance(g, dict)}
+            out = [{"step": w["id"], "ok": _is_in(tip, _head(step_dir(bid, w["id"]))), "by": "runner", "note": str(rows[w["id"]].get("note") or "")[:300],
+                    "clashed": list(rows[w["id"]].get("clashed") or [])} for w in who if w["id"] in rows]
         except Exception:  # noqa: BLE001 - the runner's refresh not taking this call is no reason to leave the copies behind
             out = []
-    for w in who if not out else []:
+    for w in [w for w in who if w["id"] not in {o["step"] for o in out}]:
         try:
             got = join.bring_in(step_dir(bid, w["id"]), build_branch(bid))
         except Exception as e:  # noqa: BLE001 - a copy that could not be refreshed gets the work at its end

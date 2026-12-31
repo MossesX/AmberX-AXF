@@ -923,10 +923,11 @@ def _by_end(b: dict[str, Any], wt: Path) -> list[dict[str, Any]]:
 def _bring_in(s: Any, b: dict[str, Any], st: dict[str, Any], since: str, end: dict[str, Any], here: dict[str, Any],
               rep: dict[str, Any], paused: bool, by: str) -> tuple[str, dict[str, Any]] | None:
     """Bring a finished side-by-side step into the build's branch (together.bring). None = it is in: `rep` (its done
-    report) says what merged and is reported by the caller. Else where its entry goes and the entry: `retried` (a real
-    conflict: the step that finished first is kept, this one runs again on top of it, counted apart from its tries),
-    `finished` (it clashed past the cap: failed, with the reason) or `waiting` (held: git trouble, paused, a launch
-    that failed; the next pass does it again)."""
+    report) says what merged, and how (git, or a short Fable run when git could not), and is reported by the caller.
+    Else where its entry goes and the entry: `finished` (its work could not be joined in together.JOIN_MAX put-ins:
+    failed, with the reason; the build's branch untouched, its work kept) or `waiting` (the put-in is going or is to be
+    tried again, git trouble, paused; the next pass reads it again). A step is never built again after a clash
+    (`retried` is only for a build that was mid re-run when that rule changed)."""
     sid, sr = st["id"], rep["steps"][0]
     try:
         c = together.bring(b, sid)
@@ -934,7 +935,10 @@ def _bring_in(s: Any, b: dict[str, Any], st: dict[str, Any], since: str, end: di
         return "waiting", {**here, "held": f"its work could not be brought into the build yet, trying again on the next pass: {str(e)[:200]}", "why": sr["result"]}
     n = together.clashes(sid)
     if c["state"] == "in":
-        if c.get("both"):
+        if c.get("both") and c.get("how") == "fable":
+            sr["result"] += (f" (clashed with another step's changes to {', '.join(c['both'][:3])}{' …' if len(c['both']) > 3 else ''}: "
+                             "joined by a short Fable run, not built again; the tests of the joined files pass)")
+        elif c.get("both"):
             sr["result"] += f" (merged cleanly with another step's changes to {', '.join(c['both'][:3])}{' …' if len(c['both']) > 3 else ''}; the quick checks pass)"
         if c.get("settled"):
             sr["result"] += f" (status and notes files settled: {', '.join(c['settled'][:3])})"
