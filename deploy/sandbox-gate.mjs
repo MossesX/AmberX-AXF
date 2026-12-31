@@ -101,6 +101,13 @@
  *   AXF_DEVCONSOLE_CONTAINER / AXF_DEVCONSOLE_DOMAIN, as in deploy/devconsole-phone.mjs). On GitHub:
  *   GITHUB_TOKEN, GITHUB_REPOSITORY, SANDBOX_GATE_PUBKEY (used only if this file names no key), GATE_PAYLOAD.
  *
+ * Switched off (the default since Dec 30 2026): the Pipeline setting `sandboxGate` ("Ask me in the sandbox before a
+ * build lands", owner only; `GATE_SWITCH`) is off, missing or cannot be read. Then --tick and --watch do nothing: no
+ * row is written or changed (denials and the history stay as they are), the sandbox is not rebuilt, no status is sent,
+ * nobody is told and nothing merges; --install refuses, so main's ruleset is never created with "Sandbox approval
+ * (Brett)" in it. The pipeline lands builds on green CI. If that status is still required on main, each pass says so
+ * plainly as STUCK in the log (`offLines`). Switched on, the gate is as below.
+ *
  * Roll back: rm -f /etc/cron.d/sandbox-gate   (rows and the key stay; with the status still required nothing merges,
  * so also take it out of the ruleset: node deploy/branch-protection.mjs off --yes --why "…")
  */
@@ -160,6 +167,17 @@ export const GATE_WATCH_MS = 2000;
 export const GATE_WATCH_WAIT_S = 60 * 60;
 /** A watch leaves after this long, or when this file changed (cron starts the new one within the minute). */
 export const GATE_WATCH_LIFE_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * The switch (Brett, Dec 30 2026: "I want the sandbox shut off. I don't want to use that as a gate."): the Pipeline
+ * plugin's setting `sandboxGate` ("Ask me in the sandbox before a build lands"), off by default, changed only by the
+ * owner. It is read where the pipeline host reads the plugin's settings: the console's `pipeline.switch` command,
+ * whose answer carries them (`settings`). Only a plain `true` is on; a missing value, a missing store or one that
+ * cannot be read is off.
+ */
+export const GATE_SWITCH = 'sandboxGate';
+export const GATE_SWITCH_COMMAND = 'pipeline.switch';
+export const GATE_OFF_LINE = 'The sandbox gate is switched off (Pipeline setting "Ask me in the sandbox before a build lands"): builds land on green CI and nothing waits for Brett in the sandbox.';
 
 /** The one row that says whether main is protected (the Sandbox page reads it): table, id and frame. */
 export const NOTE_TABLE = 'gate';
@@ -431,6 +449,40 @@ export function describeBuild({ pull, files = [], checks = [], judged = null }) 
 }
 
 /**
+ * Is the gate switched on? `io.settings()` answers the Pipeline plugin's settings (the store the pipeline host reads).
+ * Answers `{ on, why }`: on only for a plain `true` under `sandboxGate`; no reader, no answer, an answer that is not
+ * settings, or no value is off. Never throws.
+ */
+export async function gateSwitch(io) {
+  if (typeof io?.settings !== 'function') return { on: false, why: 'the Pipeline\'s settings cannot be read here' };
+  let s = null;
+  try { s = await io.settings(); } catch (e) { return { on: false, why: `the Pipeline's settings could not be read (${plain(e?.message, 120) || 'no answer'})` }; }
+  if (!s || typeof s !== 'object' || Array.isArray(s) || !(GATE_SWITCH in s)) return { on: false, why: `the Pipeline's setting "${GATE_SWITCH}" is not set` };
+  return s[GATE_SWITCH] === true ? { on: true, why: '' } : { on: false, why: `the Pipeline's setting "${GATE_SWITCH}" is off` };
+}
+
+/**
+ * What a pass says while the gate is off. `p` is what GitHub says of main's ruleset (read only: `protection({ make:
+ * false })`). The gate's ruleset requires "Sandbox approval (Brett)", which nobody writes while the gate is off, so
+ * while it is active no build can merge: that is said plainly as stuck, with the way out. Pure.
+ */
+export function offLines(p = {}) {
+  const lines = [GATE_OFF_LINE];
+  if (p?.on) lines.push(`STUCK: main's ruleset "${RULESET_NAME}" still requires the status "${GATE_CONTEXT}", which nothing writes while the gate is off, so no build can merge. Take the ruleset off (node deploy/branch-protection.mjs off --yes --why "sandbox gate switched off") or switch the gate back on.`);
+  return lines;
+}
+
+/**
+ * The pass of a gate that is switched off: it only looks (read only) whether main still requires the gate's status,
+ * and says so. No row, no sandbox, no status, no notice, no merge, and the ruleset is never created. Never throws.
+ */
+export async function gateOff(io) {
+  let p = {};
+  try { p = io.protection ? await io.protection({ make: false }) : {}; } catch { p = {}; }
+  return offLines(p);
+}
+
+/**
  * One pass. `io` is everything outside this process: `slug`, `merge` (false = leave merging to the queue), `rows()`
  * (every review row), `put(db, id, data)`, `mark(db, id, patch, from)` (only while the row is still in state `from`),
  * `drop(db, id)`, `db` (where new rows go), `github` (`pulls()`, `pull(n)`, `files(n)`, `checks(sha)`, `changes(n)` (the files it really changes: `{ sha, total, files: [{ path, was }] }`), `dispatch
@@ -441,6 +493,9 @@ export function describeBuild({ pull, files = [], checks = [], judged = null }) 
  * Answers what it did, for the log and the test.
  */
 export async function gateTick(io) {
+  // switched off: nothing at all. No row is written or changed (his denials and the gate's history stay as they are),
+  // the sandbox is not rebuilt, no status is sent, nobody is told and nothing merges
+  if (!(await gateSwitch(io)).on) return [];
   const did = [];
   const stamp = () => new Date(io.now()).toISOString();
   const rows = (await io.rows()).filter((r) => ID_RE.test(r.id) && r.data && typeof r.data === 'object' && r.data.$axf === REVIEW_FRAME && Number.isInteger(r.data.pr) && SHA_RE.test(r.data.sha ?? ''));
@@ -676,6 +731,8 @@ export function watchStep(seen, waiting) {
  * nothing, sends nothing and writes no row. Answers how many passes it started, for the test.
  */
 export async function gateWatch(io) {
+  // switched off: the watch has nothing to look for and leaves at once (cron starts the next one, which looks again)
+  if (!(await gateSwitch(io)).on) return 0;
   let seen = new Set();
   let passes = 0;
   let trouble = '';
@@ -758,7 +815,17 @@ function realIo(env) {
   const rowOk = (db, id) => { if (!DB_RE.test(db) || !ID_RE.test(id)) throw new Error('not a review row'); };
   const quoted = (o) => { const json = JSON.stringify(o); if (json.includes('$gate$')) throw new Error('not a row'); return `$gate$${json}$gate$::jsonb`; };
   const where = (id) => `owner = '${REVIEW_OWNER}' AND tbl = '${REVIEW_TABLE}' AND id = '${id}'`;
+  let settings = null;
   return {
+    // the Pipeline plugin's settings, where the pipeline host reads them (the console's pipeline.switch answer);
+    // asked once per process. An answer that is not ok throws, which gateSwitch reads as off
+    settings() {
+      settings ??= consoleDoor(env).run(GATE_SWITCH_COMMAND).then((r) => {
+        if (r?.ok !== true) throw new Error(plain(r?.message || r?.code || 'the console refused', 120));
+        return r.settings;
+      });
+      return settings;
+    },
     slug, live, state, keyFile, log, api, db: dbs[0], merge: env.GATE_MERGE !== 'off', now: () => Date.now(),
     required: REQUIRED_CHECKS, oldUpTo, letIn,
     sign(answer) { return signAnswer(readFileSync(keyFile, 'utf8'), answer); },
@@ -1020,6 +1087,9 @@ export async function protect(io, { make, quiet = false }) {
 
 async function install(env) {
   const io = realIo(env);
+  // switched off, the gate is never installed: installing would create main's ruleset, which requires its status
+  const sw = await gateSwitch(io);
+  if (!sw.on) throw new Error(`${GATE_OFF_LINE} Nothing was installed and main's rules were not touched (${sw.why}). Brett switches it on in the Pipeline's settings first.`);
   const reach = await reachSandbox();
   if (!reach.ok) throw new Error(`the sandbox (${SANDBOX_URL}) does not answer with a valid certificate: ${reach.why}. Nothing was switched on: a build would wait where Brett cannot look at it. Fix the sandbox (bash deploy/install-sandbox.sh), then run this again.`);
   io.log(`the sandbox answers with a valid certificate (${SANDBOX_URL}, ${reach.status})`);
@@ -1086,13 +1156,18 @@ async function main() {
     for (const g of groups) console.log(`\n${g.group}: ${g.count} (${g.from} to ${g.to})\n  ${g.numbers.map((x) => `#${x}`).join(' ')}`);
     return;
   }
+  const sw = await gateSwitch(io);
+  if (!sw.on && mode === '--watch') return; // nothing to watch; cron looks again within the minute
+  if (!sw.on && mode === '--tick') { for (const line of await gateOff(io)) io.log(line); return; }
   const keyOk = existsSync(io.keyFile) && publicLineOf(readFileSync(io.keyFile, 'utf8')) === GATE_PUBLIC_LINE;
   if (mode === '--check') {
     const rows = (await io.rows()).filter((r) => OPEN_STATES.includes(r.data?.state) || (r.data?.state === 'denied' && !r.data?.told));
     io.log(keyOk ? `the gate's key is there (${io.keyFile}) and is the one main checks answers against` : `no key, or not the one in deploy/sandbox-gate.mjs (${io.keyFile}): run --install`);
     const reach = await reachSandbox();
     io.log(reach.ok ? `the sandbox answers with a valid certificate (${SANDBOX_URL}, ${reach.status})` : `the sandbox does NOT answer (${SANDBOX_URL}): ${reach.why}`);
-    await protect(io, { make: false });
+    // switched off: main's protection is only looked at, never written down or told to his phone
+    if (sw.on) await protect(io, { make: false });
+    else { for (const line of await gateOff(io)) io.log(line); io.log(`(${sw.why})`); }
     if (!rows.length) io.log('no build is waiting');
     // a build that changes no screen is never in the sandbox: its row says so (send: noscreen) and where its merge is
     for (const r of rows) io.log(`${r.id} (${r.db}): #${r.data.pr} ${plain(r.data.branch, 100)}, ${r.data.state}${GATE_STAGES.includes(r.data.stage) ? ` (${r.data.stage})` : ''}${r.data.send === GATE_NO_SCREEN ? ', no screen changed (not waiting for Brett)' : ''}${r.data.note ? `, ${plain(r.data.note)}` : ''}`);
