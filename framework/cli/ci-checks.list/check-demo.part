@@ -1,0 +1,5 @@
+axf-list-item@1 key=11800
+  { id: "check-demo", job: "console",
+    what: "demonstration@1 / book@1 / clip@1 / docs@1: registry, fixture replay (generator, book plan, moves, clip tags, docs plan), validators agree, starters, schemas",
+    run: "npx -y tsx framework/spec/check-demo.mts",
+    paths: ["apps/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/build-defaults.mjs","framework/cli/build-engine.mjs","framework/cli/build-options.mjs","framework/cli/chrome-settings.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/plan/media/","framework/plan/plan.json","framework/spec/check-demo.mts"] },

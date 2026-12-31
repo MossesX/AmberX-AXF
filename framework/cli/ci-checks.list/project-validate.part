@@ -1,0 +1,5 @@
+axf-list-item@1 key=400
+  { id: "project-validate", job: "engine", always: true,
+    what: "every project manifest (the build rule)",
+    run: "node framework/cli/project.mjs validate --all",
+    paths: ["framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/persist.mjs","framework/cli/project.mjs","framework/plan/media/","framework/plan/plan.json"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=10900
+  { id: "check-control", job: "console",
+    what: "control@1: one command schema for tokens, AmberX entities and the planner: registry, gate (roles × ops), confirm flow, errors, projections, snapshot, fixture",
+    run: "npx -y tsx framework/spec/check-control.mts",
+    paths: ["apps/console-web/plugins/","framework/spec/CONTROL.md","framework/spec/check-control.mts","framework/spec/gen-fixtures.mts"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=1200
+  { id: "deploy-claude-workers-test", job: "engine",
+    what: "worker accounts: routing, limits, failover, cost per account",
+    run: "node deploy/claude-workers.test.mjs",
+    paths: ["apps/console-web/plugins/","deploy/account-switch.mjs","deploy/claude-login-notify.mjs","deploy/claude-login.mjs","deploy/claude-token-save.mjs","deploy/claude-workers.mjs","deploy/claude-workers.test.mjs","deploy/worker-routing.mjs"] },

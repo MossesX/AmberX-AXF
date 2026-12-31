@@ -1,0 +1,5 @@
+axf-list-item@1 key=2600
+  { id: "check-github-app", job: "engine",
+    what: "github-app@1 broker: manifest, callback exchange, file modes, JWT, token cache, git/gh helpers, user refresh, health",
+    run: "node framework/spec/check-github-app.mjs",
+    paths: ["deploy/","framework/cli/github-app.mjs","framework/cli/github.mjs","framework/spec/check-github-app.mjs"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=6300
+  { id: "console-native-rules", job: "engine",
+    what: "Android console app, console side (deep links, native.* actions, bridge calls, tokens shared with the Java shell and axf.css)",
+    run: "node apps/console-web/src/native/nativeRules.test.mjs",
+    paths: ["apps/console-droid/app/build.gradle","apps/console-droid/app/src/main/java/ai/amberx/consoleapp/","apps/console-web/plugins/","apps/console-web/src/native/nativeRules.mjs","apps/console-web/src/native/nativeRules.test.mjs"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=3900
+  { id: "deploy-host-services-test-hostd", job: "engine",
+    what: "axf-hostd: worker loop under the mode file, socket API, heartbeat, journald lines, host API (list, actions, confirm, settings, mode, rollback, logs), loopback token, CLI, host_service_down",
+    run: "node deploy/host-services/test-hostd.mjs",
+    paths: ["deploy/host-services/axf-hostd.mjs","deploy/host-services/services/","deploy/host-services/test-hostd.mjs","deploy/host-services/workers/","framework/cli/host-services.mjs"] },

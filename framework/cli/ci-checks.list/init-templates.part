@@ -1,0 +1,14 @@
+axf-list-item@1 key=6700
+  { id: "init-templates", job: "engine",
+    what: "init every template + boilerplate, install a library, import a UI library",
+    run: `set -e
+for t in react-ts next-ts android-compose web-fastapi-wall; do node framework/cli/axf.mjs init /tmp/sweep/t-$t --name "T $t" --template $t; done
+(cd /tmp/sweep/t-next-ts && npm install --silent && npm run build)
+# web + FastAPI behind the axHub wall: web build, server self-test, installer syntax + shellcheck (with the baked helpers)
+(cd /tmp/sweep/t-web-fastapi-wall && npm install --silent && npm run build && pip install --quiet -r server/requirements.txt httpx && python3 server/test_server.py && bash -n deploy/install.sh && shellcheck -x deploy/install.sh)
+for b in $(node -e "console.log(require('./framework/boilerplates/index.json').items.map(i=>i.id).join(' '))"); do node framework/cli/axf.mjs init /tmp/sweep/b-$b --name "B $b" --template android-compose --boilerplate $b > /dev/null; done
+node framework/cli/axf.mjs install browser /tmp/sweep/t-android-compose --yes
+mkdir -p /tmp/fakelib && printf 'package x\\nval c = Color(0xFF7C3AED)\\nval s = MaterialTheme.colorScheme.surface\\n' > /tmp/fakelib/A.kt
+node framework/cli/axf.mjs import-ui --name "Fake UI" --kit fake --source local --path /tmp/fakelib --apply /tmp/sweep/t-android-compose
+node framework/cli/axf.mjs validate /tmp/sweep/t-android-compose`,
+    paths: ["framework/cli/","framework/templates/","framework/boilerplates/","framework/library-templates/","framework/deploy/","framework/catalog/","framework/android/"] },

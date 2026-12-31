@@ -1,0 +1,5 @@
+axf-list-item@1 key=11200
+  { id: "check-ui-driver", job: "console",
+    what: "ui-driver@1: verbs, name folding, every match case (tiers, layers, modal reach, verb fit, plans), recorded results current, approve / deny + owner-only never drivable, destructive needs confirm",
+    run: "npx -y tsx framework/spec/check-ui-driver.mts",
+    paths: ["framework/spec/CONSOLE-CONTROL.md","framework/spec/PORTING.md","framework/spec/check-ui-driver.mts"] },

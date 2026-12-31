@@ -1,0 +1,9 @@
+axf-list-item@1 key=19600
+  { id: "amberx-db-walls", job: "console",
+    what: "the new console's database (amberx-db@1): every app, every plugin and the shell in a schema of its own with a role of its own, held by a real Postgres 16 (raw SQL across is refused, no role no data, the role never stays on a pooled connection, sharing only through what the owner offers, install / uninstall / backup / restore, the move of the shared tables and a move that fails, the way back); nothing is written to a disk; the shell end to end on the stand-in; the installer dry run",
+    run: `npm --prefix apps/devconsole ci --silent --no-audit --no-fund
+npx -y tsx apps/devconsole/server/db-walls.test.ts
+npx -y tsx framework/core/amberx-no-disk-writes.test.ts
+npx -y tsx framework/core/amberx-e2e.test.ts
+bash deploy/dryrun/devconsole.sh`,
+    paths: ["apps/devconsole/server/db-walls.test.ts","apps/devconsole/server/db-walls.v3.sql","apps/devconsole/server/main.ts","apps/devconsole/package.json","apps/devconsole/package-lock.json","deploy/dryrun/devconsole.sh","deploy/install-devconsole.sh","framework/core/amberx-db.ts","framework/core/amberx-db-standin.ts","framework/core/amberx-db-schema.sql","framework/core/amberx-no-disk-writes.test.ts","framework/core/amberx-e2e.test.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-loader.ts","framework/core/amberx-shell.ts","framework/core/amberx-test-plugin.ts","framework/core/amberx-files.ts","framework/core/amberx-files-service.ts","services/amberx-files/volume.ts","services/amberx-files/Dockerfile"] },

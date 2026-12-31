@@ -1,0 +1,5 @@
+axf-list-item@1 key=9000
+  { id: "check-control-registry", job: "console",
+    what: "control-registry@1: every UI element kind, down to a text span, is a framework control (exported, class defined, styled by the skin, Kotlin twin or deferred); every common raw tag has one",
+    run: "node framework/spec/check-control-registry.mjs",
+    paths: ["framework/spec/check-control-registry.mjs"] },

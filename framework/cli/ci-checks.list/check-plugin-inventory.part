@@ -1,0 +1,5 @@
+axf-list-item@1 key=15900
+  { id: "check-plugin-inventory", job: "console",
+    what: "",
+    run: "npx -y tsx framework/spec/check-plugin-inventory.mts",
+    paths: ["apps/console-web/plugins/","framework/spec/check-plugin-inventory.mts"] },

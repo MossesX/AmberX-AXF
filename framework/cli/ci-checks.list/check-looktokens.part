@@ -1,0 +1,5 @@
+axf-list-item@1 key=14700
+  { id: "check-looktokens", job: "console",
+    what: "look@1 tokens: only-changed storage, compact to no space, theme-token CSS",
+    run: "npx -y tsx framework/spec/check-looktokens.mts",
+    paths: ["framework/spec/check-looktokens.mts"] },

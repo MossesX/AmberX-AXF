@@ -1,0 +1,5 @@
+axf-list-item@1 key=19400
+  { id: "panes", job: "console",
+    what: "the shape of a list screen with filters and an opened item (panes@1): opening an item narrows the list and never covers it; widths stay inside their limits and widths and folds are kept, what is open is not; a short window gives up room in order (opened item, filters, filters folded for now); a phone is pages: the list full width, an item its own page with a way back, the filters in a sheet",
+    run: "npx -y tsx framework/core/engines/panes.test.ts",
+    paths: ["framework/core/engines/panes.ts","framework/core/engines/panes.test.ts"] },

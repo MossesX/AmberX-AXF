@@ -1,0 +1,5 @@
+axf-list-item@1 key=5800
+  { id: "check-settings-sources-cli", job: "engine", always: true,
+    what: "One true source (no setting stored or registered twice, no screen keeps its own copy)",
+    run: "node framework/cli/check-settings-sources.mjs",
+    paths: ["apps/console-web/","deploy/","framework/cli/"] },

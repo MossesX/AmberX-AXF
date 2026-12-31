@@ -1,0 +1,5 @@
+axf-list-item@1 key=16400
+  { id: "check-approvals", job: "console",
+    what: "lib-approvals: approvals + held calls in one list, badge words, deciding rules, watcher",
+    run: "npx -y tsx framework/spec/check-approvals.mts",
+    paths: ["framework/spec/check-approvals.mts"] },

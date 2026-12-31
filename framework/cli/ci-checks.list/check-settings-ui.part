@@ -1,0 +1,5 @@
+axf-list-item@1 key=10400
+  { id: "check-settings-ui", job: "console",
+    what: "settings interface asset: fixture replay, starters, enums",
+    run: "npx -y tsx framework/spec/check-settings-ui.mts",
+    paths: ["apps/console-web/plugins/","framework/spec/check-settings-ui.mts"] },

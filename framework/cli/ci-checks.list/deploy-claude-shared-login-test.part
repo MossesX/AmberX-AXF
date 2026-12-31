@@ -1,0 +1,5 @@
+axf-list-item@1 key=1000
+  { id: "deploy-claude-shared-login-test", job: "engine",
+    what: "two builds on one Claude account: a forced renewal in one, the other keeps working",
+    run: "node deploy/claude-shared-login.test.mjs",
+    paths: ["apps/console-web/plugins/","deploy/claude-login-notify.mjs","deploy/claude-login.mjs","deploy/claude-shared-login.test.mjs","deploy/claude-token-save.mjs"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=1900
+  { id: "check-projects", job: "engine",
+    what: "projects@1: a new project starts empty, AmberX AXF keeps everything, archive/delete need the id",
+    run: "node framework/spec/check-projects.mjs",
+    paths: ["framework/cli/projects.mjs","framework/plan/projects-core.mjs","framework/plan/projects.json","framework/spec/check-projects.mjs"] },

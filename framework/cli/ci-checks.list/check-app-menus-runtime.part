@@ -1,0 +1,5 @@
+axf-list-item@1 key=16500
+  { id: "check-app-menus-runtime", job: "console",
+    what: "app-menus@1 in the runtime: own default menus, shared / other apps' menus refused, old picks migrate",
+    run: "npx -y tsx framework/spec/check-app-menus-runtime.mts",
+    paths: ["framework/spec/check-app-menus-runtime.mts"] },

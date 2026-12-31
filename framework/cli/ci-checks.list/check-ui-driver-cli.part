@@ -1,0 +1,5 @@
+axf-list-item@1 key=11400
+  { id: "check-ui-driver-cli", job: "console",
+    what: "ui-driver@1 CLI: axf console find|click|type|toggle|pick|menu|elements map to REST /driver/{verb}, --confirm resends the token",
+    run: "npx -y tsx framework/spec/check-ui-driver-cli.mts",
+    paths: ["apps/console-web/plugins/","framework/cli/console-control.mjs","framework/spec/check-ui-driver-cli.mts"] },

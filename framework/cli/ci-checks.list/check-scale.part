@@ -1,0 +1,5 @@
+axf-list-item@1 key=10700
+  { id: "check-scale", job: "console",
+    what: "typography@1 + density@1 + sizing@1: registry, defaults, tokens, fixture, starters, validators agree, hub slots",
+    run: "npx -y tsx framework/spec/check-scale.mts",
+    paths: ["apps/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/build-defaults.mjs","framework/cli/build-engine.mjs","framework/cli/build-options.mjs","framework/cli/chrome-settings.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/defaults.json","framework/plan/media/","framework/plan/plan.json","framework/spec/check-scale.mts"] },

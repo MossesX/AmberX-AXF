@@ -1,0 +1,5 @@
+axf-list-item@1 key=12700
+  { id: "check-design-language", job: "console",
+    what: "DESIGN-LANGUAGE.md quality bar over every starter + the brand generators",
+    run: "npx -y tsx framework/spec/check-design-language.mts",
+    paths: ["framework/brand-library/","framework/cli/brand-gen.mjs","framework/spec/DESIGN-LANGUAGE.md","framework/spec/check-design-language.mts"] },

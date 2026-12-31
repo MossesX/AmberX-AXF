@@ -1,0 +1,5 @@
+axf-list-item@1 key=11500
+  { id: "check-nightly-deploy", job: "console",
+    what: "",
+    run: "node framework/spec/check-nightly-deploy.mjs",
+    paths: ["apps/console-web/plugins/","apps/console-web/src/App.tsx","deploy/console-nightly.mjs","deploy/install-console.sh","framework/spec/check-nightly-deploy.mjs"] },

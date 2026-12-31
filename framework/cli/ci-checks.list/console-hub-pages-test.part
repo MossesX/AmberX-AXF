@@ -1,0 +1,5 @@
+axf-list-item@1 key=14900
+  { id: "console-hub-pages-test", job: "console",
+    what: "the hub's pages in the console (hub-pages@1, was apps/axhub-web/test.mjs): replies, routes, sizes and times",
+    run: "npx -y tsx apps/console-web/src/hubPages/test.mjs",
+    paths: ["apps/"] },

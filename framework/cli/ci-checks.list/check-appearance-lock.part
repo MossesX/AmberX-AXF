@@ -1,0 +1,5 @@
+axf-list-item@1 key=14100
+  { id: "check-appearance-lock", job: "console",
+    what: "look lock greys look controls + no opt-out from the axHub look + Sliders clamp",
+    run: "npx -y tsx framework/spec/check-appearance-lock.mts",
+    paths: ["framework/spec/check-appearance-lock.mts"] },

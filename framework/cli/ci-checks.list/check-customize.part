@@ -1,0 +1,5 @@
+axf-list-item@1 key=8100
+  { id: "check-customize", job: "console",
+    what: "tab-group asset + per-asset appearance tokens, 100 icon sets, apply to all",
+    run: "npx -y tsx framework/spec/check-customize.mts",
+    paths: ["framework/spec/check-customize.mts"] },

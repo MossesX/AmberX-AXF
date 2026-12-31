@@ -1,0 +1,5 @@
+axf-list-item@1 key=24000
+  { id: "desktop-leave-test", job: "console",
+    what: "desktop-leave@1 and desk-leave@1: leaving the desktop in the AXF Console app; the triple tap (three quick taps close together on empty desktop; one or two, slow ones, far ones and taps on an icon, a window or the dock do nothing), Back's order (a menu, a dialog, the window on top, then leave), what the page makes of the bridge (a plain browser offers nothing, an older app gets a clear answer) and of the app's answer, Leave the desktop in the hold menu, the Triple tap leaves the desktop setting (one row on axHub only while off, inside the app only), \"leave the desktop\" by voice heard by the page in the app; a second person's setting is their own",
+    run: "npx -y tsx framework/core/desktop-leave.test.ts",
+    paths: ["framework/core/desktop-leave.ts","framework/core/desktop-leave.test.ts","framework/core/desktop-settings.ts","framework/core/settings-page.ts","framework/core/amberx-desktop.ts","framework/core/amberx-shell.ts","apps/devconsole/main.mjs","apps/devconsole/desk/","apps/devconsole/page-parts.mjs","apps/devconsole/server/host.ts"] },

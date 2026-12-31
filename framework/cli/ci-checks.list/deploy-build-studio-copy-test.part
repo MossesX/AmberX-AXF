@@ -1,0 +1,5 @@
+axf-list-item@1 key=20200
+  { id: "deploy-build-studio-copy-test", job: "engine",
+    what: "Build Studio's store copy on the VPS: which console, the timer's line, what is counted on both sides and what must be the same",
+    run: "node deploy/build-studio-copy.test.mjs",
+    paths: ["deploy/build-studio-copy.mjs","deploy/build-studio-copy.test.mjs"] },

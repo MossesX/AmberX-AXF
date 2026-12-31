@@ -1,0 +1,5 @@
+axf-list-item@1 key=12800
+  { id: "check-toolbars-lib", job: "console",
+    what: "toolbar library: live groups (providers), toggles, widgets, TOOLBARS.md + asset-library.mjs --check",
+    run: "npx -y tsx framework/spec/check-toolbars.mts",
+    paths: ["apps/","framework/spec/check-toolbars.mts"] },

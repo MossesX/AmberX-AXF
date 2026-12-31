@@ -1,0 +1,5 @@
+axf-list-item@1 key=6800
+  { id: "check-alerts", job: "console",
+    what: "",
+    run: "npx -y tsx framework/spec/check-alerts.mts",
+    paths: ["framework/spec/check-alerts.mts"] },

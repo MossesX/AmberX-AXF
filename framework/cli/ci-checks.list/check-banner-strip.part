@@ -1,0 +1,5 @@
+axf-list-item@1 key=7900
+  { id: "check-banner-strip", job: "console",
+    what: "banner strip: a host shows an app's live banners as its one banner region (Molly)",
+    run: "npx -y tsx framework/spec/check-banner-strip.mts",
+    paths: ["apps/console-web/plugins/","framework/spec/check-banner-strip.mts"] },

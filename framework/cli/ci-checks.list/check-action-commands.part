@@ -1,0 +1,5 @@
+axf-list-item@1 key=5500
+  { id: "check-action-commands", job: "engine", always: true,
+    what: "Every action is a command — every menu, right-click and row action names a registered action (console-control function:<id>), so voice, REST and MCP reach it",
+    run: "node framework/cli/check-action-commands.mjs",
+    paths: ["apps/console-web/","framework/cli/check-action-commands.mjs"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=21000
+  { id: "devconsole-build-studio", job: "console",
+    what: "Build Studio in the new console: plans and steps by a tap and by voice, the queue and its limit, the brake (pause, builds at once, step slots, same files), the pipeline's reports held to the contract, models never Sonnet or Haiku, the test lane and its log, the archive, the app list, nothing left after an uninstall",
+    run: "npx -y tsx apps/devconsole/plugins/build-studio/build-studio.test.ts", // axf-not-plugin:build-studio (the new console's own plugin folder)
+    paths: ["apps/devconsole/plugins/build-studio/","apps/devconsole/app.manifest.json","apps/devconsole/server/files.ts","apps/devconsole/server/plugins.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/amberx-shell.ts"] }, // axf-not-plugin:build-studio (the new console's own plugin folder)

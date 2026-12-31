@@ -1,0 +1,5 @@
+axf-list-item@1 key=5900
+  { id: "check-banner-widgets", job: "engine", always: true,
+    what: "Banner widgets — every banner chip comes through the one widget registry, none hard-coded",
+    run: "node framework/cli/check-banner-widgets.mjs",
+    paths: ["apps/","framework/cli/check-banner-widgets.mjs"] },

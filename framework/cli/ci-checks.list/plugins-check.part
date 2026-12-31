@@ -1,0 +1,5 @@
+axf-list-item@1 key=300
+  { id: "plugins-check", job: "engine", always: true,
+    what: "",
+    run: "node framework/cli/plugins.mjs --check",
+    paths: ["apps/console-web/plugins/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/build-defaults.mjs","framework/cli/persist.mjs","framework/cli/plugin-instances.mjs","framework/cli/plugins.mjs","framework/plan/media/","framework/plan/plan.json"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=24400
+  { id: "rules-checks-test", job: "engine",
+    what: "rules-checks@1 proven: each rule check with one example that passes and one that must fail; a failure names the rule, what broke it, where and how to fix it; Off does not run, Watch stops nothing, a crash counts as failed; the gaps list only gets shorter",
+    run: "node framework/core/rules-checks.test.mjs",
+    paths: ["framework/core/rules-checks.mjs","framework/core/rules-checks.test.mjs","framework/schemas/rules-check-gaps.json","framework/schemas/framework-rules.json","framework/cli/ci-checks"] },

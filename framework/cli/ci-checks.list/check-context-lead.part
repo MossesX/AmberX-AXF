@@ -1,0 +1,5 @@
+axf-list-item@1 key=13700
+  { id: "check-context-lead", job: "console",
+    what: "context-lead@1: lead entries start every context menu (right-click, toolbar, own-items asset, long-press) above one separator",
+    run: "npx -y tsx framework/spec/check-context-lead.mts",
+    paths: ["framework/spec/check-context-lead.mts"] },

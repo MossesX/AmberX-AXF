@@ -1,0 +1,5 @@
+axf-list-item@1 key=23100
+  { id: "rule-voice-commands", job: "engine", always: true,
+    what: "rule \"AmberX: everything works by voice from the phone\": every command of every plugin of the new console has words to say, and the plugin's test does one by voice",
+    run: "node framework/core/rules-checks.mjs run rule-voice-commands",
+    paths: ["apps/","deploy/","framework/","services/"] },

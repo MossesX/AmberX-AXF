@@ -1,0 +1,5 @@
+axf-list-item@1 key=16600
+  { id: "check-approvals-menu", job: "console",
+    what: "app menu Waiting for approval: Deny / Approve on every row, flips in place (jsdom)",
+    run: "npx -y tsx framework/spec/check-approvals-menu.mts",
+    paths: ["framework/spec/check-approvals-menu.mts"] },

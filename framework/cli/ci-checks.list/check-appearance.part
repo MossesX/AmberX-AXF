@@ -1,0 +1,5 @@
+axf-list-item@1 key=14000
+  { id: "check-appearance", job: "console",
+    what: "appearance@1 document + runtime source + HubAppearanceSource against a fake hub",
+    run: "npx -y tsx framework/spec/check-appearance.mts",
+    paths: ["framework/spec/check-appearance.mts"] },

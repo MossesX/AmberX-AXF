@@ -1,0 +1,5 @@
+axf-list-item@1 key=13100
+  { id: "check-interface", job: "console",
+    what: "interface@1 + scopes: rules, resolution, scoped sheets, runtime scoped view",
+    run: "npx -y tsx framework/spec/check-interface.mts",
+    paths: ["apps/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/build-defaults.mjs","framework/cli/build-engine.mjs","framework/cli/build-options.mjs","framework/cli/chrome-settings.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/defaults.json","framework/plan/media/","framework/plan/plan.json","framework/spec/check-interface.mts"] },

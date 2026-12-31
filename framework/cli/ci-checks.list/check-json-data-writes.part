@@ -1,0 +1,5 @@
+axf-list-item@1 key=2000
+  { id: "check-json-data-writes", job: "engine", always: true,
+    what: "no-json-data@1: no new direct JSON/JSONL data write in runtime code (data goes to Postgres through data-store@1); counts per file may only go down (json-data-writes.baseline.json)",
+    run: "node framework/spec/check-json-data-writes.mjs",
+    paths: ["apps/","deploy/","framework/","services/"] },

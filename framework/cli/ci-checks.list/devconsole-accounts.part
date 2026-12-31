@@ -1,0 +1,5 @@
+axf-list-item@1 key=21400
+  { id: "devconsole-accounts", job: "console",
+    what: "who is who on the new console (amberx-accounts@1): axHub's accounts and nobody else's, a hub admin is the owner and every other hub account a user who gets only the not-ready page (no shell, command, file or look of the owner's), who it is comes from the hub's signed headers alone, what a person owns is kept under an account id that a deleted and re-made username never inherits, the owner's commands run by voice, and the installer proves what a user gets",
+    run: "npx -y tsx apps/devconsole/server/accounts.test.ts",
+    paths: ["apps/devconsole/server/","deploy/install-devconsole.sh","deploy/install-sandbox.sh","deploy/dryrun/devconsole.sh","framework/core/amberx-accounts.ts","framework/core/amberx-look.ts","framework/core/amberx-shell.ts","framework/core/engines/page.ts","framework/ui/axf.css"] },

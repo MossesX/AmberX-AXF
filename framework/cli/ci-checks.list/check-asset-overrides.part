@@ -1,0 +1,5 @@
+axf-list-item@1 key=9700
+  { id: "check-asset-overrides", job: "console",
+    what: "asset overrides: the Assets with edits list (chrome-settings@1 instance overrides) and the controlled-item colour",
+    run: "node framework/spec/check-asset-overrides.mjs",
+    paths: ["framework/spec/check-asset-overrides.mjs"] },

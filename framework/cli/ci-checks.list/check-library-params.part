@@ -1,0 +1,5 @@
+axf-list-item@1 key=16000
+  { id: "check-library-params", job: "console",
+    what: "library@1 parameters: UI contract = CLI installer (Kotlin LibraryParamsTest replays the same fixture)",
+    run: "npx -y tsx framework/spec/check-library-params.mts",
+    paths: ["framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/plan/media/","framework/plan/plan.json","framework/spec/check-library-params.mts"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=9300
+  { id: "check-skin-animations", job: "console",
+    what: "skin animations: behaviour-theme swatch / skin-switch / picker fields, Animations picks, colour maths, runtime actions, CLI, tokens-only CSS, reduced motion",
+    run: "npx -y tsx framework/spec/check-skin-animations.mts",
+    paths: ["framework/cli/animations.mjs","framework/cli/skins.mjs","framework/defaults.json","framework/spec/check-skin-animations.mts"] },

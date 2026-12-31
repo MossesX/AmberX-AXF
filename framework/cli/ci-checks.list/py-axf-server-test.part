@@ -1,0 +1,5 @@
+axf-list-item@1 key=15800
+  { id: "py-axf-server-test", job: "console",
+    what: "axf_server: wall, storage, http, credentials, console client, plugin packages, github",
+    run: "python framework/python/axf_server/test.py",
+    paths: ["apps/console-web/plugins/","framework/python/"] },

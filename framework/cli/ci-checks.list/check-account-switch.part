@@ -1,0 +1,5 @@
+axf-list-item@1 key=3700
+  { id: "check-account-switch", job: "engine",
+    what: "account-switch@1: a job that hits a credit or usage limit moves to another Claude account. Fails when a pick ever lacks the job's model or an API account is picked with overflow off; picker + limit detector against fixtures/account-switch.json",
+    run: "node framework/spec/check-account-switch.mjs",
+    paths: ["framework/spec/check-account-switch.mjs"] },

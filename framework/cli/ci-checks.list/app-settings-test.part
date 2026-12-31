@@ -1,0 +1,6 @@
+axf-list-item@1 key=23600
+  { id: "app-settings-test", job: "console",
+    what: "amberx-app-settings@1 and default-settings@1: an app opened on its own has the default settings interface (Appearance, Notifications, About, Reset) and wears the look it picks; on the desktop the same app has no Appearance, wears no look of its own, keeps what it was given (the page, the voice and Reset never delete it), and \"dark mode\" and \"use the * skin\" by voice are the whole desktop's; the layout the desktop shows holds neither look setting wherever a skin moved them",
+    run: `npx -y tsx framework/core/amberx-settings.test.ts
+node framework/core/engines/default-settings.test.mjs`,
+    paths: ["framework/core/amberx-settings.ts","framework/core/amberx-settings.test.ts","framework/core/engines/default-settings.mjs","framework/core/engines/default-settings.d.mts","framework/core/engines/default-settings.test.mjs","framework/core/engines/notification-store.mjs","framework/core/engines/console-assets.mjs","framework/core/amberx-look.ts","framework/core/amberx-shell.ts","framework/core/amberx-db.ts"] },

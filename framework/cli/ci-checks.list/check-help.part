@@ -1,0 +1,5 @@
+axf-list-item@1 key=12300
+  { id: "check-help", job: "console",
+    what: "help@1 + Help mode: registry, fixture replay (auto ids, index, intros, coverage, ratchet), validators agree, every shipped pack, runtime switch",
+    run: "npx -y tsx framework/spec/check-help.mts",
+    paths: ["apps/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/build-defaults.mjs","framework/cli/build-engine.mjs","framework/cli/build-options.mjs","framework/cli/chrome-settings.mjs","framework/cli/help-coverage.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/defaults.json","framework/plan/media/","framework/plan/plan.json","framework/spec/check-help.mts","framework/spec/help-coverage.json"] },

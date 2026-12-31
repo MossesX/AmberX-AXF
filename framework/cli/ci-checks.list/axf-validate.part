@@ -1,0 +1,5 @@
+axf-list-item@1 key=100
+  { id: "axf-validate", job: "engine", always: true,
+    what: "",
+    run: "node framework/cli/axf.mjs validate --framework",
+    paths: ["apps/","deploy/","framework/","services/"] },

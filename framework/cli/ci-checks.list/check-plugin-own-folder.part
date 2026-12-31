@@ -1,0 +1,5 @@
+axf-list-item@1 key=5700
+  { id: "check-plugin-own-folder", job: "engine", always: true,
+    what: "Plugins live in their own folder — no shared console file (the rule's sharedFiles) names a plugin folder without the axf-plugin:<folder> marker its install.mjs writes",
+    run: "node framework/spec/check-plugin-own-folder.mjs",
+    paths: ["apps/console-web/","framework/schemas/framework-rules.json","framework/core/framework-rules.mjs","framework/spec/check-plugin-own-folder.mjs"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=17200
+  { id: "console-server-test-alerts", job: "console",
+    what: "",
+    run: "python apps/console-web/server/test_alerts.py",
+    paths: ["apps/console-web/"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=17100
+  { id: "check-watch-live", job: "console",
+    what: "watch-live@1: focus params, asset hot swap (no reload), registry, targets, focus file, Vite plugin",
+    run: "npx -y tsx framework/spec/check-watch-live.mts",
+    paths: ["apps/","deploy/","framework/","services/"] },

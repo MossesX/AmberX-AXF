@@ -1,0 +1,5 @@
+axf-list-item@1 key=4700
+  { id: "check-app-rules", job: "engine",
+    what: "framework rules on a new app: an app from the template keeps every rule that is on; each break fails with the rule's message; a rule switched off is not enforced",
+    run: "node framework/spec/check-app-rules.mjs",
+    paths: ["framework/assets/","framework/cli/axf.mjs","framework/cli/build-engine.mjs","framework/cli/check-controls.mjs","framework/cli/check-theme.mjs","framework/core/engines/app-menus-rules.mjs","framework/core/framework-rules.mjs","framework/defaults.json","framework/schemas/framework-rules.json","framework/spec/check-app-rules.mjs","framework/templates/react-ts/"] },

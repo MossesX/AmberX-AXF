@@ -1,0 +1,5 @@
+axf-list-item@1 key=2900
+  { id: "check-phone-connect", job: "engine",
+    what: "phone-connect@1: engine vs fixture (records, commands, wire, dispatch order, personOnly, pairing flow, migration), wire error codes frozen, schema snapshots + JSON Schemas current and agreeing with the engine",
+    run: "node framework/spec/check-phone-connect.mjs",
+    paths: ["framework/cli/axf.mjs","framework/spec/check-phone-connect.mjs"] },

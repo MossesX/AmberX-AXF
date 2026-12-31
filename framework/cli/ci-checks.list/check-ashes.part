@@ -1,0 +1,5 @@
+axf-list-item@1 key=16200
+  { id: "check-ashes", job: "console",
+    what: "AshesUI: components, owners (plugin + model), contrast, rows, element tree",
+    run: "npx -y tsx framework/spec/check-ashes.mts",
+    paths: ["apps/console-web/plugins/","framework/spec/check-ashes.mts"] },

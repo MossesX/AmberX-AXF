@@ -1,0 +1,10 @@
+axf-list-item@1 key=6400
+  { id: "deploy-helpers", job: "engine",
+    what: "Deploy helpers (framework/deploy) — bash -n, shellcheck, self-test; installers that source them",
+    run: `set -e
+for f in framework/deploy/*.sh deploy/install-console.sh framework/templates/web-fastapi-wall/deploy/install.sh; do bash -n "$f"; done
+pip install --quiet shellcheck-py==0.10.0.1
+shellcheck -x framework/deploy/*.sh
+bash framework/deploy/test.sh
+shellcheck deploy/tmux-keepalive/keepalive.sh`,
+    paths: ["apps/console-web/","deploy/claude-token-save.mjs","deploy/console-doctor.sh","deploy/console-nightly.mjs","deploy/host-services/","deploy/install-console.sh","deploy/install-data.sh","deploy/install-host-services.sh","deploy/install.sh","deploy/tmux-keepalive/keepalive.sh","deploy/tmux-keepalive/tmux-keepalive.timer","framework/deploy/","framework/templates/web-fastapi-wall/deploy/install.sh"] },

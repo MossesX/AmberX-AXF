@@ -1,0 +1,5 @@
+axf-list-item@1 key=17000
+  { id: "check-web-client", job: "console",
+    what: "SSE reader, API client library, typed catalog models (fixture + real files)",
+    run: "npx -y tsx framework/spec/check-web-client.mts",
+    paths: ["apps/console-web/plugins/","framework/spec/check-web-client.mts"] },

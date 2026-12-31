@@ -1,0 +1,5 @@
+axf-list-item@1 key=17900
+  { id: "console-server-test-readcache", job: "console",
+    what: "shared read cache (single-flight, stale-while-revalidate, file-change) + node spawn cap",
+    run: "python apps/console-web/server/test_readcache.py",
+    paths: ["apps/console-web/"] },
