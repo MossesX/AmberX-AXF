@@ -184,6 +184,8 @@ async function main() {
     const logs: string[] = [];
     const io = {
       slug: REPO, db: 'amberx_sandbox', merge: true, now: () => Date.now(), log: (l: string) => logs.push(l), required: REQUIRED_CHECKS,
+      // the Pipeline's settings: this drill runs the gate switched on (sandboxGate), the way it behaves when Brett turns it on
+      async settings() { return { sandboxGate: true }; },
       sign: (answer: any) => signAnswer(key.privatePem, answer),
       async rows() {
         const out: any[] = [];

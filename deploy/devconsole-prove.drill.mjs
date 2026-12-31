@@ -441,6 +441,10 @@ export async function drill(o) {
   const took = await s.run(`${BS}.driver.take`, { confirm: true, by: 'proof' });
   const on = await s.run(`${PL}.on`, { confirm: true, by: 'proof' });
   check('with the old pipeline off, the driver is handed to the new Build Studio and its pipeline is switched on', took.switched === true && on.switched === true, [took.said, on.said]);
+  // this practice proves the sandbox gate's path (parked until Brett approves the exact commit), so it switches the
+  // Pipeline setting sandboxGate on (off by default: then a build lands on green CI)
+  const gateOn = await s.run('amberx.settings.set', { owner: PL, key: 'sandboxGate', value: true });
+  check('the sandbox gate is switched on in the Pipeline\'s settings, and the host reads it', gateOn?.ok !== false && (await s.run(`${PL}.switch`, { by: 'proof' })).settings?.sandboxGate === true, gateOn);
   await s.pass();
   const hello = await s.run(`${BS}.pipeline.status`, { by: 'proof' });
   const first = await s.run(`${PL}.status`, { by: 'proof' });
