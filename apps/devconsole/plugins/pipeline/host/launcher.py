@@ -34,6 +34,12 @@ git through the repo's `info/exclude` (`exclude_own_files`), so a step's diff an
 A run name is at most 48 characters: the launcher's session-end line carries the name cut to 48.
 `host_ready()` says why this process can't run the pipeline's hands (no `gh`, no launcher script): the console
 container answers plans and reports, the driver on the VPS host (drive.py) does the git, gh and headless work.
+
+The queue part (build p-a22af5e9, Dec 31 2026; below `cleanup`): a build is split while it waits (`split_waiting`,
+`split_in_background`: queue_split.py keeps the split with main's commit and its files), on its turn the kept split is
+used unless main changed a file it uses (`turn`: queue_split.on_turn, the changed files in the log), and `take` hands a
+queued build on to the driver the moment sched.pick gives it a free slot (the front build first, at most Brett's own
+number of builds, otherwise as many as fill the slots). Test: host/test_launcher.py.
 """
 from __future__ import annotations
 
@@ -339,7 +345,285 @@ def cleanup(bid: str) -> list[str]:
             out.append(br)
         except RuntimeError:
             pass
+    out += forget(bid)   # its kept split and its "handed on" mark: the queue is done with it
     return out
+
+
+# --- The queue: a build is split while it waits and starts the moment a slot is its own (build p-a22af5e9) ----------
+#
+# The part that takes builds from the queue and starts them. It uses queue_split.py (the kept splits) and sched.py
+# (which steps fill the slots); the splitter and the driver are handed in as functions, so the driver calls this with
+# its own (splitter.design through `split`, its take through `hand`) and the tests with stand-ins.
+#
+# - `split_waiting(queue, …)`      the queued builds with no kept split (queue_split.to_split_now) are split one at a
+#                                  time and kept with main's commit and the files they use. Splitting takes no step
+#                                  slot. `split_in_background(…)` runs the same in a thread, one at a time.
+# - `turn(entry, …)`               when it is a build's turn: queue_split.on_turn decides to use the kept split, split
+#                                  again because main changed files it uses (named in the log), or split now.
+# - `take(queue, running, hand, …)` hands queued builds on to the driver while there are free slots: the running
+#                                  builds and the queued ones with a kept split go to sched.pick in queue order, so the
+#                                  build in front gets a slot first, the next ones take only free slots whose files do
+#                                  not meet a running build's, and at most `max_builds` (Brett's own number) run at once;
+#                                  without it, as many as fill the slots. A build no longer waits for the one in front
+#                                  to be done.
+# - After a restart nothing is split or started twice: the kept splits are read from disk again, a build being split
+#   is held by a lock file (another process waits for it, then finds the split kept), and a build handed on carries a
+#   mark (`<id>.started` beside its kept split) until `forget` (it left the queue) or `cleanup` (it landed).
+
+def splits_dir() -> Path:
+    from . import queue_split
+    return queue_split.splits_dir()
+
+
+def main_sha(repo: Path | None = None) -> str:
+    """The commit main is on now (origin/main, else main), '' when git cannot say."""
+    r = repo or root()
+    for ref in (BASE, "main"):
+        try:
+            return _git(Path(r), "rev-parse", "--verify", "-q", ref)[0]
+        except (RuntimeError, IndexError, OSError, subprocess.SubprocessError):
+            continue
+    return ""
+
+
+def default_split(item: dict[str, Any], repo: Path, slots: int) -> dict[str, Any]:
+    """The splitter's own entry point, called as it is: splitter.design (Fable's build steps, or the fallback)."""
+    from . import splitter
+    return splitter.design(item, repo, slots, keep=True)
+
+
+def _plain(x: Any) -> Any:
+    """A split as it can be kept (only plain values: a set or a path becomes a list or text)."""
+    return json.loads(json.dumps(x, default=lambda v: sorted(v) if isinstance(v, (set, frozenset)) else str(v)))
+
+
+def _plan_files(item: dict[str, Any]) -> list[str]:
+    return [f for s in item.get("steps") or [] if isinstance(s, dict) for f in (s.get("files") or []) if isinstance(f, str)]
+
+
+def _bid(entry: Any) -> str:
+    return str(entry.get("id") or "") if isinstance(entry, dict) else str(entry or "")
+
+
+class _Lock:
+    """One build split at a time, across threads and processes: an flock on `.<id>.lock` in the splits folder. A
+    process that dies lets go of it by itself, so a restart never finds a build locked for ever."""
+
+    def __init__(self, name: str):
+        self.path = splits_dir() / f".{name}.lock"
+        self.fd: int | None = None
+
+    def __enter__(self) -> "_Lock":
+        import fcntl
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o644)
+        fcntl.flock(self.fd, fcntl.LOCK_EX)
+        return self
+
+    def __exit__(self, *_: Any) -> None:
+        import fcntl
+        if self.fd is not None:
+            fcntl.flock(self.fd, fcntl.LOCK_UN)
+            os.close(self.fd)
+            self.fd = None
+
+
+def _split_keep(item: dict[str, Any], repo: Path, sha: str, split: Any, slots: int) -> dict[str, Any]:
+    from . import queue_split
+    got = _plain(split(item, repo, slots) or {})
+    if not isinstance(got, dict):
+        raise ValueError("the splitter answered no split")
+    queue_split.keep(item["id"], got, sha, _plan_files(item))
+    return got
+
+
+def split_waiting(queue: list[Any], repo: Path | None = None, sha: str = "", split: Any = None,
+                  slots: int | None = None, limit: int | None = None) -> list[dict[str, Any]]:
+    """Split the queued builds that have no kept split yet, one at a time, in queue order, and keep each with main's
+    commit and the files it uses. → [{id, state: split | kept | failed, why?}] (kept = another process split it while
+    this one waited for the lock). A build the splitter fails on is skipped (it is split again on its turn)."""
+    from . import queue_split, sched
+    repo, split = Path(repo or root()), split or default_split
+    slots = int(slots or sched.DEFAULT_SLOTS)
+    sha = sha or main_sha(repo)
+    out: list[dict[str, Any]] = []
+    if not sha:
+        return out
+    for entry in queue_split.to_split_now(queue):
+        if limit is not None and len(out) >= limit:
+            break
+        if not isinstance(entry, dict) or not entry.get("steps") or started_mark(_bid(entry)):
+            continue
+        bid = entry["id"]
+        with _Lock(bid):
+            if queue_split.kept(bid) is not None:
+                out.append({"id": bid, "state": "kept"})
+                continue
+            try:
+                _split_keep(entry, repo, sha, split, slots)
+                out.append({"id": bid, "state": "split"})
+            except Exception as e:  # noqa: BLE001 — never holds the queue: the build is split on its turn instead
+                out.append({"id": bid, "state": "failed", "why": str(e)[:200]})
+    return out
+
+
+_BG: dict[str, Any] = {"thread": None}
+
+
+def split_in_background(queue: list[Any], repo: Path | None = None, sha: str = "", split: Any = None,
+                        slots: int | None = None) -> bool:
+    """split_waiting in a thread of its own, one build at a time. False when one is still splitting (the next call
+    picks up what is left) or nothing is waiting. Never takes a step slot."""
+    import threading
+    from . import queue_split
+    t = _BG.get("thread")
+    if t is not None and t.is_alive():
+        return False
+    if not queue_split.to_split_now(queue):
+        return False
+    t = threading.Thread(target=split_waiting, args=(list(queue),), kwargs={"repo": repo, "sha": sha, "split": split, "slots": slots},
+                         name="pipeline-queue-split", daemon=True)
+    _BG["thread"] = t
+    t.start()
+    return True
+
+
+def turn(entry: dict[str, Any], repo: Path | None = None, sha: str = "", split: Any = None,
+         slots: int | None = None) -> dict[str, Any]:
+    """It is the build's turn: {id, how: use | split_again | split, split, changed, log: [lines]}. The kept split is
+    used unless main changed files it uses since it was made (those files go in the log); with none kept it is split
+    now. Under the build's lock, so a split running in the background for it is waited for, not done twice."""
+    from . import queue_split, sched
+    repo, split = Path(repo or root()), split or default_split
+    slots = int(slots or sched.DEFAULT_SLOTS)
+    bid = entry["id"]
+    sha = sha or main_sha(repo)
+    with _Lock(bid):
+        how, got = queue_split.on_turn(bid, repo, sha)
+        if how == "use":
+            return {"id": bid, "how": "use", "split": got, "changed": [],
+                    "log": [f"{bid}: its turn; the split made while it waited is used (main changed none of its files)"]}
+        changed = list(got or []) if how == "split_again" else []
+        new = _split_keep(entry, repo, sha, split, slots)
+        if how == "split_again":
+            line = (f"{bid}: its turn; split again because main changed {len(changed)} file{'' if len(changed) == 1 else 's'} it uses: "
+                    + ", ".join(changed[:10]) + (" …" if len(changed) > 10 else "")) if changed else \
+                   f"{bid}: its turn; split again because its kept split could not be checked against main"
+        else:
+            line = f"{bid}: its turn; split now (it had no kept split)"
+        return {"id": bid, "how": how, "split": new, "changed": changed, "log": [line]}
+
+
+def _mark(bid: str) -> Path:
+    if not ID_RE.match(bid or ""):
+        raise ValueError("a build id is required")
+    return splits_dir() / f"{bid}.started"
+
+
+def started_mark(bid: str) -> bool:
+    """Whether the build was handed on to the driver already (it survives a restart)."""
+    try:
+        return _mark(bid).is_file()
+    except ValueError:
+        return False
+
+
+def forget(bid: str) -> list[str]:
+    """The queue is done with a build (it left the queue, landed or was recalled): its kept split and its mark go."""
+    from . import queue_split
+    out: list[str] = []
+    try:
+        if queue_split.drop(bid):
+            out.append(f"split {bid}")
+        m = _mark(bid)
+    except ValueError:
+        return out
+    for f in (m, splits_dir() / f".{bid}.lock"):
+        try:
+            f.unlink()
+            out.append(str(f))
+        except FileNotFoundError:
+            pass
+    return out
+
+
+def sched_build(bid: str, split: dict[str, Any] | None, item: dict[str, Any] | None = None, state: str = "") -> dict[str, Any]:
+    """A build as sched.py reads it, from its split's steps (else the plan's): files, dependsOn (the split's `after`),
+    minutes, and a state (`state` for every step when given, else each step's own, else waiting)."""
+    steps = (split or {}).get("steps") or (item or {}).get("steps") or []
+    out = []
+    for s in steps:
+        if not isinstance(s, dict) or not s.get("id"):
+            continue
+        st = state or {"running": "running", "done": "done", "failed": "failed"}.get(str(s.get("state") or s.get("status") or ""), "waiting")
+        out.append({"id": s["id"], "files": list(s.get("files") or []), "dependsOn": list(s.get("dependsOn") or s.get("after") or []),
+                    "minutes": s.get("minutes") or 0, "state": st})
+    return {"id": bid, "steps": out}
+
+
+def take(queue: list[Any], running: list[dict[str, Any]], hand: Any, repo: Path | None = None, sha: str = "",
+         split: Any = None, slots: int | None = None, max_builds: int | None = None) -> dict[str, Any]:
+    """Hand queued builds on to the driver while there are free slots. `running` = the builds already in the pipeline
+    (sched shape, front first: {id, steps: [{id, files, dependsOn, state}]}); `queue` = Build Studio's queued builds in
+    order; `hand(entry, split)` = the driver's take, → {ok, …}. A queued build that has a kept split is handed on as soon
+    as sched.pick gives one of its steps a slot (the build in front first, files that do not meet a running build's,
+    at most `max_builds` builds at once). The front build of the line with nothing running gets its turn even without a
+    kept split (it is split now). → {handed: [{id, how, changed}], log: [lines], slotLine, waiting: [ids]}."""
+    from . import queue_split, sched
+    repo = Path(repo or root())
+    slots = int(slots or sched.DEFAULT_SLOTS)
+    sha = sha or main_sha(repo)
+    on = {b["id"] for b in running if isinstance(b, dict) and b.get("id")}
+    line = [b for b in running if isinstance(b, dict) and b.get("id")]
+    waiting: list[dict[str, Any]] = []
+    for entry in queue or []:
+        bid = _bid(entry)
+        if not isinstance(entry, dict) or not bid or bid in on or started_mark(bid):
+            continue   # running already, or handed on before a restart: never started twice
+        if entry.get("state") and entry["state"] not in queue_split.QUEUED:
+            continue
+        waiting.append(entry)
+    builds = list(line)
+    for i, entry in enumerate(waiting):
+        got = queue_split.kept(entry["id"])
+        if got is None and not (i == 0 and not line):
+            continue   # still being split while it waits: it is not its turn before that
+        builds.append(sched_build(entry["id"], got, entry, state="waiting"))
+    def mine(bid: str) -> list[str]:
+        return [st for b, st in sched.pick(builds, slots=slots, max_builds=max_builds) if b == bid]
+
+    handed: list[dict[str, Any]] = []
+    log: list[str] = []
+    for entry in waiting:
+        bid = entry["id"]
+        if not mine(bid):
+            continue   # no slot is its own yet: the front build has first call, or its files meet a running build's
+        try:
+            t = turn(entry, repo, sha, split, slots)
+        except Exception as e:  # noqa: BLE001 — the splitter failed on its turn: it stays queued, the next pass tries again
+            log.append(f"{bid}: its turn, but it could not be split: {str(e)[:200]}")
+            continue
+        log += t["log"]
+        if t["how"] != "use":   # a new split: are its steps still clear of the running builds' files?
+            new = sched_build(bid, t["split"], entry, state="waiting")
+            builds = [new if b["id"] == bid else b for b in builds] if any(b["id"] == bid for b in builds) else [*builds, new]
+        first = mine(bid)
+        if not first:
+            log.append(f"{bid}: after the new split its steps meet a running build's files; it waits for a slot")
+            continue
+        r = hand(entry, t["split"]) or {}
+        if r.get("ok") is False:
+            log.append(f"{bid}: the driver did not take it: {str(r.get('refused') or r.get('note') or '')[:200]}")
+            continue
+        m = _mark(bid)
+        m.parent.mkdir(parents=True, exist_ok=True)
+        m.touch()
+        handed.append({"id": bid, "how": t["how"], "changed": t["changed"], "steps": first})
+        # its first steps take their slots: the builds behind it see them as running (files and slots)
+        builds = [b if b["id"] != bid else {**b, "steps": [{**st, "state": "running"} if st["id"] in first else st for st in b["steps"]]}
+                  for b in builds]
+    return {"handed": handed, "log": log, "slotLine": sched.why_empty(builds, slots=slots, max_builds=max_builds),
+            "waiting": [e["id"] for e in waiting if e["id"] not in {h["id"] for h in handed}]}
 
 
 def leftovers(bid: str) -> list[str]:
