@@ -9,6 +9,8 @@
  * holding as the plugin grows.
  *
  * Fails when:
+ *   - its own contract (build-studio-contract@1) does not name sub-steps (the step field, one level, the fields, the
+ *     actions, how a pipeline gets them), or the model and the pipeline hook do not keep what it says
  *   - its own folder: the folder breaks a rule of the contract (manifest, code that imports from outside the folder,
  *     anything stored by itself, another plugin named as needed), or a file of it reaches into the old console
  *   - through the shell only: a command of another plugin it runs is not asked through the shell, it asks the store
@@ -82,6 +84,32 @@ async function main() {
   };
   walk();
   check('no file of it reads or loads from the old console', reaches.length === 0, reaches.join('\n     '));
+
+  /* ---------------------------------------------------------------- its own contract: sub-steps under a step */
+
+  {
+    const { CONTRACT } = await import('./contract');
+    const M = await import('./model');
+    const P = await import('./pipeline');
+    const sub = CONTRACT.subSteps;
+    check('the contract names sub-steps: the step field they are in, one level, their fields, what an edit may change and the most a step holds',
+      sub.field === 'subSteps' && sub.levels === 1 && JSON.stringify(sub.fields) === JSON.stringify(['id', 'title', 'text', 'createdAt', 'updatedAt']) && JSON.stringify(sub.edit) === JSON.stringify(['title', 'text'])
+      && Number.isInteger(sub.max) && sub.max >= 1 && !(sub.fields as readonly string[]).includes(sub.field), JSON.stringify(sub));
+    check('it names every action on one, and the undo entry a removed one is kept in',
+      JSON.stringify(sub.actions) === JSON.stringify(['add', 'edit', 'move-up', 'move-down', 'move-to-step', 'remove', 'undo-remove']) && sub.undoKind === 'sub-step' && sub.numbering === '<step>.<n>', JSON.stringify(sub.actions));
+    check('it says how a pipeline gets them: in the step\'s text and its brief, under one heading line', JSON.stringify(sub.brief.in) === JSON.stringify(['text', 'brief']) && sub.brief.head.length > 10 && !sub.brief.head.includes('\n'), JSON.stringify(sub.brief));
+    check('the contract is not to be written: it is frozen', Object.isFrozen(CONTRACT));
+    // the model and the pipeline hook keep what the contract says
+    const kept = M.normSubStep({ id: 'ss-a', title: 'A', text: 'B', done: true, model: 'opus', files: ['x'], subSteps: [{ title: 'deeper' }] });
+    check('a sub-step as it is kept is exactly the contract\'s fields: nothing else, never sub-steps of its own', JSON.stringify(Object.keys(kept)) === JSON.stringify(sub.fields), JSON.stringify(kept));
+    const step = M.normStep({ id: 's-a', title: 'S', text: 'T', [sub.field]: [{ id: 'ss-a', title: 'A', text: 'B' }, { id: 'ss-b', title: 'C', text: '' }] });
+    check('they are kept in the step field the contract names, and a step with none has no such field', M.subStepCount(step) === 2 && Array.isArray(step[sub.field]) && !(sub.field in M.normStep({ id: 's-b', title: 'S' })) && !(sub.field in M.normStep({ id: 's-c', title: 'S', [sub.field]: [] })));
+    check('they are numbered the way the contract says', JSON.stringify(M.numberedSubSteps(step, 3).map((x) => x.n)) === JSON.stringify(['3.1', '3.2']) && sub.numbering.replace('<step>', '3').replace('<n>', '2') === M.subStepNumber(3, 1));
+    const sentStep = P.withSubSteps(step, 3);
+    check('what a pipeline is sent holds them where the contract says, under its heading line', sentStep.text === `T\n\n${sub.brief.head}\n\n3.1 A\nB\n\n3.2 C` && P.stepBrief('', sentStep).includes(`${sub.brief.head}\n\n3.1 A\nB\n\n3.2 C`) && M.SUB_STEPS_HEAD === sub.brief.head, sentStep.text);
+    check('the model keeps the contract\'s cap and undo kind', M.SUB_STEPS_MAX === sub.max && M.SUB_STEP_UNDO === sub.undoKind
+      && M.subStepCount(M.normStep({ id: 's-d', title: 'S', [sub.field]: Array.from({ length: sub.max + 5 }, (_x, i) => ({ title: `u${i}` })) })) === sub.max);
+  }
 
   /* ---------------------------------------------------------------- through the shell only */
 
