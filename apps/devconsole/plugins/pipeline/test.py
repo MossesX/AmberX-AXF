@@ -154,6 +154,7 @@ os.environ.update(
     AXF_PIPELINE_DOOR=URL, AXF_PIPELINE_OLD=URL, AXF_PIPELINE_ENV=str(TMP / "no.env"), AXF_PIPELINE_LOCK=str(TMP / "pass.lock"),
     AXF_PIPELINE_V1_DIR=str(PV1), AXF_PIPELINE_REPO=str(SCR), AXF_PIPELINE_HEADLESS=str(stub), AXF_HEADLESS_DIR=str(HD), AXF_PIPELINE_GH=str(ghs),
     AXF_PIPELINE_SPLITTER="off", AXF_PIPELINE_WORKERS="off", AXF_RULES_URL="off", AXF_PIPELINE_ALERT_TOOL="", AXHUB_TOKEN="",
+    AXF_PIPELINE_CLASHES=str(TMP / "clashes.json"),
     STUB_TOUCH="m.py", STUB_EXIT="0", STUB_HOLD="", STUB_CMD="",
     GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
 
@@ -792,6 +793,11 @@ SW.run(PV.splitter, check, TMP)
 for _side in ("test_runner_slots.py", "test_own_worktree.py", "test_fill_slots.py"):
     _r = subprocess.run([sys.executable, str(HERE / "host" / _side)], capture_output=True, text=True, timeout=600)
     check(_r.returncode == 0, f"no rounds: host/{_side} passes", (_r.stdout + _r.stderr)[-900:])
+# putting steps together (Dec 31 2026): the join (git first, a short Fable run when git cannot), the put-in in the
+# background, clashes counted per file, the runner, the step checks and the launcher, each with its own scratch repo
+for _side in ("test_join.py", "test_together.py", "test_clashes.py", "test_runner.py", "test_step_checks.py", "test_launcher.py"):
+    _r = subprocess.run([sys.executable, str(HERE / "host" / _side)], capture_output=True, text=True, timeout=600)
+    check(_r.returncode == 0, f"putting steps together: host/{_side} passes", (_r.stdout + _r.stderr)[-900:])
 asked_at_take = (TMP / "design-prompts.log").read_text()
 check(asked_at_take.count("You are the AmberX AXF build pipeline's splitting stage.") == 1 and "Design the build steps for the plan below" in asked_at_take
       and "p1. Make the list and its sorting" in asked_at_take and not SV.KEEP_RE.search(asked_at_take),
@@ -869,20 +875,27 @@ a_pass()
 os.environ.update(STUB_TOUCH="", STUB_HOLD="", STUB_CMD="")
 
 # two steps side by side change a file neither named, with the real Build Studio and real passes: the first is kept,
-# the other runs again on top of it, the build's history says so, and the next split of a like step knows the file
+# the other is joined to it by the short Fable run (a stand-in here) and not built again, and the next split of a like
+# step knows the file
 os.environ.update(STUB_TOUCH="", STUB_HOLD="", STUB_CMD='f=e.py; case "$name" in *"$CLASH_B"*) f=f.py;; esac; echo "by $name" > "$f"; echo "by $name" > a.py')
 pc, (ca, cb) = new_plan("Clash plan", [{"title": "Add the export button", "text": "edit e.py"}, {"title": "Tidy the footer links", "text": "edit f.py"}])
 os.environ["CLASH_B"] = cb
+cn = {k: f"pv1-{pc}-{k}"[:48] for k in (ca, cb)}
+(HD / "join-answer").write_text(f"by {cn[ca]}\nby {cn[cb]}\n")
+os.environ["AXF_PIPELINE_JOINER"] = 'cat > "$AXF_HEADLESS_DIR/join-ask.txt"; cat "$AXF_HEADLESS_DIR/join-answer"'
 bs("queue", {"id": pc})
-passes_until(lambda: all(x["status"] == "done" for x in plan_of(pc)["steps"]), 24)
+passes_until(lambda: all(x["status"] in ("done", "failed") for x in plan_of(pc)["steps"]), 24)
 p = plan_of(pc)
-whys = [h.get("why") or "" for h in p.get("history") or []]
-check(all(x["status"] == "done" for x in p["steps"]) and any(w.startswith("Clash in a.py: step 2 runs again on top of step 1, which finished first and is kept. Cost:") for w in whys)
-      and any(w.startswith("Clash settled: step 2 ran again and is in.") for w in whys),
-      "a real clash, end to end: both steps end done and the build's history says what clashed, which step ran again and what it cost", [[x["status"] for x in p["steps"]], whys[-6:]])
-check([c.get("state") for c in (p.get("build") or {}).get("clashes") or []] == ["again", "in"] and "re-run after a clash" in p["steps"][1]["result"]
-      and f"pv1-{pc}-{cb}-c1" in launches() and not refs(f"refs/pv1-jam/{cb}"),
-      "the build keeps the clash with the pipeline's own words; the re-run is a run of its own name and no normal try was used", [(p.get("build") or {}).get("clashes"), p["steps"][1]["result"]])
+res = [x.get("result") or "" for x in p["steps"]]
+check(all(x["status"] == "done" for x in p["steps"]) and any("joined by a short Fable run" in r and "a.py" in r for r in res),
+      "a real clash, end to end: both steps end done; the one that clashed was joined by the short Fable run, and its result says so and in which file", [[x["status"] for x in p["steps"]], res])
+check(not any(n.endswith("-c1") for n in launches() if n.startswith(f"pv1-{pc}-")) and [n for n in launches() if n.startswith(f"pv1-{pc}-")].count(cn[ca]) == 1
+      and [n for n in launches() if n.startswith(f"pv1-{pc}-")].count(cn[cb]) == 1 and not refs(f"refs/pv1-jam/{ca}") and not refs(f"refs/pv1-jam/{cb}"),
+      "the step that clashed is not built again: one run each, no run after a clash, and no normal try was used", [n for n in launches() if n.startswith(f"pv1-{pc}-")])
+a_in = sh("show", f"claude/pv1-{pc}:a.py", cwd=SCR) if sh("branch", "--list", f"claude/pv1-{pc}", cwd=SCR) else ""
+ask_ = (HD / "join-ask.txt").read_text() if (HD / "join-ask.txt").exists() else ""
+check(a_in.splitlines() == [f"by {cn[ca]}", f"by {cn[cb]}"] and "a.py" in ask_ and "Add the export button" in ask_ and "Tidy the footer links" in ask_,
+      "the build's branch holds both steps' lines in the clashing file; the Fable run was told both changes and what each step was for", [a_in, ask_[:300]])
 check(p["steps"][0].get("beyond") == ["a.py"] and p["steps"][1].get("beyond") == ["a.py"], "what each step changed beyond its forecast is kept by Build Studio", p["steps"])
 run("pipeline.give-up", {"id": pc, "confirm": True, "why": "test over"})
 os.environ.update(STUB_TOUCH="m.py", STUB_CMD="", STUB_HOLD="1")
@@ -1027,7 +1040,8 @@ check(g.get("gaveUp") == pd and plan_of(pd)["status"] == "failed" and not [a for
 
 # 9b. a made-up build in the test lane (Dec 27 2026): three steps on different files and one that changes another
 # step's file anyway. The four run at once, each in a worktree of its own; the clash is caught, the step that finished
-# first is kept and the other runs again on top of it; all the work is in ONE pull request; nothing lands on main
+# first is kept and the other is joined to it by the short Fable run (since Dec 31 2026 never run again); all the work
+# is in ONE pull request; nothing lands on main
 main_before = sh("ls-remote", str(ORIGIN), "refs/heads/main").split()[0]
 gh_before = (HD / "gh.log").read_text()
 pm, (m1, m2, m3, m4) = new_plan("Made-up build", [{"title": "Alpha", "text": "edit a.py"}, {"title": "Bravo", "text": "edit b.py"},
@@ -1035,7 +1049,7 @@ pm, (m1, m2, m3, m4) = new_plan("Made-up build", [{"title": "Alpha", "text": "ed
 nm = {k: f"pv1-{pm}-{k}"[:48] for k in (m1, m2, m3, m4)}
 os.environ.update(STUB_TOUCH="", STUB_HOLD="1", M1=m1, M2=m2, M3=m3, M4=m4, STUB_CMD='pwd > "$AXF_HEADLESS_DIR/$name.cwd"; case "$name" in '
                   '*"$M1"*) echo "alpha was here" >> a.py;; *"$M2"*) echo "bravo was here" >> b.py;; *"$M3"*) echo "charlie was here" >> c.py;; '
-                  '*"$M4"*-c1) echo "delta was here" >> d.py; echo "delta too" >> a.py;; *"$M4"*) echo "delta was here" >> d.py; echo "delta first" >> a.py;; esac')
+                  '*"$M4"*) echo "delta was here" >> d.py; echo "delta first" >> a.py;; esac')
 check(bs("test-lane", {"id": pm}).get("ok") is True, "made-up build: sent to the test lane")
 passes_until(lambda: all(n in launches() for n in nm.values()), 6)
 p = plan_of(pm)
@@ -1045,7 +1059,7 @@ check(p.get("lane", "test") == "test" and [x["status"] for x in p["steps"]] == [
       "made-up build: the three steps on different files and the fourth all run at once, each in a worktree of its own", [[x["status"] for x in p["steps"]], cwds])
 check([x["files"] for x in p["steps"]] == [["a.py"], ["b.py"], ["c.py"], ["d.py"]] and not any(M_.get("after") for M_ in p["steps"]),
       "made-up build: the forecast put no two of them on the same file (the fourth changes a.py without saying so)", [x["files"] for x in p["steps"]])
-(HD / f"go-{nm[m4]}-c1").write_text("")   # the re-run, when it comes, ends at once
+(HD / "join-answer").write_text("a.py\nalpha was here\ndelta first\n")   # the short Fable run's join of a.py (a stand-in)
 for k in (m1, m2, m3, m4):                # Alpha ends first, Delta last
     (HD / f"go-{nm[k]}").write_text("")
     ended(nm[k])
@@ -1054,10 +1068,9 @@ os.environ["STUB_HOLD"] = ""
 passes_until(lambda: plan_of(pm)["status"] in ("testing", "built", "failed"), 24)
 p = plan_of(pm)
 whys = [h.get("why") or "" for h in p.get("history") or []]
-check(all(x["status"] == "done" for x in p["steps"]) and any(w.startswith("Clash in a.py: step 4 runs again on top of step 1, which finished first and is kept.") for w in whys)
-      and any(w.startswith("Clash settled: step 4 ran again and is in.") for w in whys) and f"{nm[m4]}-c1" in launches()
-      and [n for n in launches() if n.startswith(f"pv1-{pm}-")].count(nm[m1]) == 1,
-      "made-up build: the clash in a.py is caught; the step that finished first is kept and not run again, the other runs again on top of it", [[x["status"] for x in p["steps"]], whys[-6:]])
+check(all(x["status"] == "done" for x in p["steps"]) and "joined by a short Fable run" in (p["steps"][3].get("result") or "") and "a.py" in (p["steps"][3].get("result") or "")
+      and f"{nm[m4]}-c1" not in launches() and all([n for n in launches() if n.startswith(f"pv1-{pm}-")].count(nm[k]) == 1 for k in (m1, m2, m3, m4)),
+      "made-up build: the clash in a.py is caught and joined by the short Fable run; the step that finished first is kept, and no step is run again", [[x["status"] for x in p["steps"]], whys[-6:], [x.get("result") for x in p["steps"]]])
 check(p["steps"][3].get("beyond") == ["a.py"], "made-up build: the file the fourth step changed beyond its forecast is kept for the next split", p["steps"][3])
 made = [ln for ln in (HD / "gh.log").read_text()[len(gh_before):].splitlines() if ln.startswith("pr create") and f"claude/pv1-{pm}" in ln]
 branch = f"refs/heads/claude/pv1-{pm}"
@@ -1066,7 +1079,7 @@ sh("fetch", "-q", "origin", branch, cwd=SCR)
 changed = sorted(sh("diff", "--name-only", f"{main_before}..{tip}", cwd=SCR).split())
 a_now = sh("show", f"{tip}:a.py", cwd=SCR).splitlines()
 check(p["status"] == "testing" and len(made) == 1 and (p.get("build") or {}).get("pr", {}).get("number") and changed == ["a.py", "b.py", "c.py", "d.py"]
-      and a_now == ["a.py", "alpha was here", "delta too"] and sh("show", f"{tip}:d.py", cwd=SCR).splitlines()[-1] == "delta was here",
+      and a_now == ["a.py", "alpha was here", "delta first"] and sh("show", f"{tip}:d.py", cwd=SCR).splitlines()[-1] == "delta was here",
       "made-up build: all four steps' work is in ONE pull request (one branch, one `pr create`), the clashing file with both steps' lines", [p["status"], made, changed, a_now])
 n_pr = p["build"]["pr"]["number"]
 green(pm); pr_view(n_pr, pm)

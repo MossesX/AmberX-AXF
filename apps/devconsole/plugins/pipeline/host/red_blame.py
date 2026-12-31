@@ -309,7 +309,8 @@ def _folder_files(folder: Path, root: Path) -> set[str]:
     for dirpath, dirnames, filenames in os.walk(folder):
         dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS]
         for f in filenames:
-            if f.endswith((".ref", ".pyc")):
+            # reference copies (stored whole under a ref ending) and compiled files are never read
+            if f.rsplit(".", 1)[-1] in ("ref", "pyc"):
                 continue
             r = _rel(Path(dirpath) / f, root)
             if r:

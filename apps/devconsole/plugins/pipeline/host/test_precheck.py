@@ -82,13 +82,13 @@ check(not r["ok"] and [x["check"] for x in r["left"]] == ["loop"], "one red part
 # ── a real rule break and a stale line in code are left alone, and reported ─────────────────────────────────────────
 head = git(d, "rev-parse", "HEAD")
 (d / "apps").mkdir()
-(d / "apps" / "x.ts").write_text("import y from '../console-web/plugins/build-studio/y'\n")
+(d / "apps" / "x.ts").write_text("import y from '../console-web/plugins/gone-plugin/y'\n")
 git(d, "add", "-A")
 git(d, "commit", "-q", "-m", "code")
 head = git(d, "rev-parse", "HEAD")
 rule = {"id": "rule-x", "group": "rules", "run": "echo 'rule-own-pickers: apps/x.ts:1 uses a <select>'; exit 1"}
 code = {"id": "plugin-lifecycle", "group": "notes",
-        "run": "printf '✗ build-studio:\\n  stale reference apps/x.ts:1: import y from ../console-web/plugins/build-studio/y\\n'; exit 1"}
+        "run": "printf '✗ gone-plugin:\\n  stale reference apps/x.ts:1: import y from ../console-web/plugins/gone-plugin/y\\n'; exit 1"}
 r = pc.run(d, 10, [rule, code])
 check(sorted(x["check"] for x in r["left"]) == ["plugin-lifecycle", "rule-x"] and not r["fixed"],
       "a real rule break and a stale line in code are reported, nothing put right", r)

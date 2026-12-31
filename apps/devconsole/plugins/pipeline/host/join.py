@@ -401,6 +401,11 @@ def _move(repo: Path, build_branch: str, old: str, new: str) -> str:
     if holder is not None:
         out = _run(holder, "merge", "--ff-only", "--quiet", new)
         if out.returncode != 0:
+            # git may have moved the folder's index and files before it found it could not move the branch (a ref
+            # another git holds): put the folder back on its own commit, keeping any change of its own, so a join that
+            # failed leaves the build's folder exactly as it was
+            if _run(holder, "rev-parse", "HEAD").stdout.strip() == old:
+                _run(holder, "read-tree", "-m", "-u", new, old)
             return f"the build's folder could not take it ({(out.stderr or out.stdout).strip().splitlines()[-1][:200] if (out.stderr or out.stdout).strip() else 'git merge --ff-only failed'})"
         return ""
     out = _run(repo, "update-ref", f"refs/heads/{short}", new, old)

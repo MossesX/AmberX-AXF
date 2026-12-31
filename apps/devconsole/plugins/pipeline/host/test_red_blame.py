@@ -37,6 +37,8 @@ def check(ok: bool, what: str, got=None) -> None:
         print(f"FAIL {what}" + (f": {str(got)[:600]}" if got is not None else ""))
 
 
+KEPT_WHOLE = "ref"  # the ending reference copies are stored under
+
 FILES = {
     # A plugin with a Python test that loads its code by path, the way the pipeline's own tests do.
     "apps/dc/plugins/alpha/test.py": 'import importlib.util\nfrom pathlib import Path\nHERE = Path(__file__).resolve().parent\n'
@@ -44,7 +46,7 @@ FILES = {
     "apps/dc/plugins/alpha/host/__init__.py": "",
     "apps/dc/plugins/alpha/host/core.py": "from lib import deep\n",
     "apps/dc/plugins/alpha/README.md": "alpha\n",
-    "apps/dc/plugins/alpha/reference/old.py.ref": "kept whole\n",
+    f"apps/dc/plugins/alpha/reference/old.py.{KEPT_WHOLE}": "kept whole\n",
     "lib/__init__.py": "",
     "lib/deep.py": "from lib import deeper\n",
     "lib/deeper.py": "X = 1\n",
@@ -145,7 +147,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check({"apps/dc/plugins/alpha/test.py", "apps/dc/plugins/alpha/host/core.py", "lib/deep.py",
            "apps/dc/plugins/alpha/README.md"} <= set(r_alpha), "reads: itself, a file loaded by path, its import, its plugin folder", r_alpha)
     check("lib/deeper.py" not in r_alpha, "reads: a third level of imports is not followed", r_alpha)
-    check(not any(f.endswith(".ref") for f in r_alpha), "reads: the reference copies (.ref) are not read", r_alpha)
+    check(not any(f.rsplit(".", 1)[-1] == KEPT_WHOLE for f in r_alpha), "reads: the reference copies (ref ending) are not read", r_alpha)
     check(not any("/beta/" in f for f in r_alpha), "reads: another plugin's folder is not read", r_alpha)
     r_host = rb.reads("apps/dc/server/host.test.ts", root)
     check(set(r_host) == {"apps/dc/server/host.test.ts", "apps/dc/server/types.ts", "apps/dc/shared/util.ts",

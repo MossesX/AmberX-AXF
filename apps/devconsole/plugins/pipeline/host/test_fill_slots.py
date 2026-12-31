@@ -60,6 +60,10 @@ stub.chmod(0o755); ghs.chmod(0o755)  # noqa: E702
 os.environ.update(
     AXF_PIPELINE_V1_DIR=str(PV1), AXF_PIPELINE_REPO=str(SCR), AXF_PIPELINE_HEADLESS=str(stub), AXF_HEADLESS_DIR=str(HD), AXF_PIPELINE_GH=str(ghs),
     AXF_PIPELINE_SPLITTER="off", AXF_PIPELINE_WORKERS="off", AXF_RULES_URL="off",
+    # stand-in for the short Fable run that joins a file git cannot: waits while the test holds it, then answers with
+    # the joined file the test wrote; the clash counts go to a scratch file
+    AXF_PIPELINE_JOINER='cat > /dev/null; while [ -f "$AXF_HEADLESS_DIR/join-hold" ]; do sleep 0.05; done; cat "$AXF_HEADLESS_DIR/join-answer"',
+    AXF_PIPELINE_CLASHES=str(HD / "clashes.json"),
     GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
 
 import host as pv  # noqa: E402
@@ -208,26 +212,37 @@ try:
     check(not together.clashes(s1) and not together.clashes(s2), "3: changes to different parts of one file are no clash")
     S.items[A]["status"] = "testing"
 
-    # ── 3b. a real conflict: the first step's work is kept, the other runs again on top of it ───────────────────────
+    # ── 3b. a real conflict: the first step's work is kept, the other is joined to it and not built again ─────────
     C = "p-clash"
     S.add(C, [ready({"id": "k1", "files": ["shared.py"]}), ready({"id": "k2", "files": ["shared.py"]})], None, True)
     change(C, "k1", 'MID = "base"', 'MID = "k1"')
     change(C, "k2", 'MID = "base"', 'MID = "k2"')
-    change(C, "k2", 'MID = "k1"\n', 'MID = "k1"\nK2 = "k2"\n', n=1)   # the re-run on top keeps k1's line and adds its own
+    (HD / "join-answer").write_text(SHARED.replace('MID = "base"\n', 'MID = "k1"\nK2 = "k2"\n'))   # the Fable run's join keeps both
     a_pass(C)
     check(status(C) == {"k1": "running", "k2": "running"} and own(C, "k1") and own(C, "k2"), "3b: two steps on the same line both start, each in its own worktree", status(C))
     let_end(C, "k1")
     a_pass(C)
+    (HD / "join-hold").write_text("")   # the join takes its time
     let_end(C, "k2")
     a_pass(C)
-    kept = sh("show", f"{together.clash_ref('k2', 1)}:shared.py", cwd=SCR) if together.clashes("k2") else ""
-    check(status(C) == {"k1": "done", "k2": "running"} and together.clashes("k2") == 1, "3b: the step that ended second clashed and runs again", [status(C), together.clashes("k2")])
+    launches = (HD / "launches").read_text().split() if (HD / "launches").exists() else []
+    check(status(C) == {"k1": "done", "k2": "running"} and together.putting(C, "k2") and together.clashes("k2") == 0
+          and [x for x in launches if x.startswith(run_name(C, "k2"))] == [run_name(C, "k2")],
+          "3b: the step that ended second clashed and waits for its join; it is not built again", [status(C), together.clashes("k2"), launches])
     check('MID = "k1"' in (bwt(C) / "shared.py").read_text(), "3b: the first step's work is kept in the build as it was", (bwt(C) / "shared.py").read_text())
-    check('MID = "k2"' in kept, "3b: the other step's first work is kept under its clash ref, never dropped", kept)
-    let_end(C, "k2")
-    a_pass(C)
+    kept = sh("show", f"{together.step_branch(C, 'k2')}:shared.py", cwd=SCR)
+    check('MID = "k2"' in kept, "3b: the other step's work is kept on its own branch while it is joined, never dropped", kept)
+    (HD / "join-hold").unlink()
+    for _ in range(40):
+        if status(C)["k2"] == "done":
+            break
+        a_pass(C)
+        time.sleep(0.2)
     sp = (bwt(C) / "shared.py").read_text()
-    check(status(C) == {"k1": "done", "k2": "done"} and 'MID = "k1"' in sp and 'K2 = "k2"' in sp, "3b: run again on top of it, both changes are in the build", [status(C), sp])
+    check(status(C) == {"k1": "done", "k2": "done"} and 'MID = "k1"' in sp and 'K2 = "k2"' in sp and compiles(bwt(C) / "shared.py"),
+          "3b: joined, not run again: both changes are in the build, and it still compiles", [status(C), sp])
+    check(not own(C, "k1") and not own(C, "k2") and not together.putting(C, "k2") and together.clash_counts(C).get("shared.py", 0) >= 1,
+          "3b: the join is over and its slot let go: no step worktree is left, and the clash is counted on its file", together.clash_counts(C))
     S.items[C]["status"] = "testing"
 
     # ── 2 + 4. a slow step holds no one; "Prove it" waits for every step before it ──────────────────────────────────

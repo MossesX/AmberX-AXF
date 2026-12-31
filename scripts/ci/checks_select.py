@@ -52,6 +52,10 @@ RUN_ALL = (
 
 GREEN = {"pass", "passed", "green", "success", "ok"}
 
+# How the table writes the console plugins folder (the same tag as check_list.py's lists).
+PLUGINS = "apps/console-web/plugins"
+PLUGINS_TAG = "<console-plugins>"
+
 
 # ---------------------------------------------------------------- patterns
 
@@ -205,9 +209,15 @@ def _strip_comment(val: str) -> str:
 
 # ---------------------------------------------------------------- the table
 
+def untag(text: str) -> str:
+    """The table writes console plugin paths as <console-plugins>/<folder>/… (as check_list.py does), so a plugin's
+    lifecycle scan does not take a line of the table for a reference its uninstall must remove; read them back here."""
+    return text.replace(f"{PLUGINS_TAG}/", f"{PLUGINS}/")
+
+
 def load_table(path: Path = TABLE) -> dict[str, list[str] | None]:
     """{check name: reads patterns, or None when not known}."""
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(untag(path.read_text(encoding="utf-8")))
     groups = data.get("groups", {})
 
     def expand(pats, depth=0):

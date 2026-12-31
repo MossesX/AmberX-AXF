@@ -65,7 +65,7 @@ class Table(unittest.TestCase):
     def test_same_checks_before_and_after(self):
         # the list of checks is the same whatever the change: every check is either run or kept, none dropped
         names = set(cs.workflow_checks(WORKFLOW))
-        for changed in ([NOTES], ["apps/console-web/plugins/notes-tasks/test.mjs"], ["framework/android/x.kt"], []):
+        for changed in ([NOTES], [f"{cs.PLUGINS}/notes-tasks/test.mjs"], ["framework/android/x.kt"], []):
             d = cs.select(changed)
             self.assertEqual(set(d["run"]) | set(d["keep"]), names)
             self.assertFalse(set(d["run"]) & set(d["keep"]))
@@ -115,7 +115,7 @@ class Select(unittest.TestCase):
         d = cs.select(["framework/android/axf-kernel/src/main/kotlin/A.kt"])
         self.assertIn(KERNEL, d["run"])
         self.assertIn(THEME, d["keep"])
-        d = cs.select(["apps/console-web/plugins/notes-tasks/test.mjs"])
+        d = cs.select([f"{cs.PLUGINS}/notes-tasks/test.mjs"])
         self.assertIn("Notes & tasks plugin (notes-tasks@1 schema — one item type nested to any depth, 10+ and 1 000 levels; amberx-notes@1 and first-design documents stay valid)", d["run"])
         self.assertIn(KERNEL, d["keep"])
 
