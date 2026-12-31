@@ -32,6 +32,9 @@
  *     published container, a secret passed as a docker argument, or anything of the old console's touched
  */
 import { createHmac } from 'node:crypto';
+import { createServer, request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { Readable } from 'node:stream';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -54,7 +57,7 @@ import { pluginSource } from './plugins';
 import { PAGE_ERRORS_COMMAND, PAGE_ERRORS_TABLE, PAGE_ERROR_COMMAND, PAGE_ERROR_FRAME, pageErrorCommands } from '../page-errors.mjs';
 import { pageErrorChecks } from '../page-errors.test.mjs';
 import { PARTS_DIR, joinParts, partProblems, partsOf } from '../page-parts.mjs';
-import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, PAGE_CSP, SANDBOX_DOMAIN, createHost, hostCommands, hostInfo, wallSign, wallVerify, type HostRequest } from './host';
+import { HOST_DOMAIN, HOST_ENV, HOST_FRAME, HOST_PORT, MAX_BODY_BYTES, MAX_RUN_BODY_BYTES, PAGE_CSP, RUN_PATH, SANDBOX_DOMAIN, bodyLimitOf, createHost, hostCommands, hostInfo, readBody, wallSign, wallVerify, type HostRequest } from './host';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(here, '../../..');
@@ -71,6 +74,111 @@ function check(name: string, ok: unknown, detail = '') {
   if (ok) { passed++; return; }
   failed++;
   console.error(`FAIL ${name}${detail ? `\n     ${detail}` : ''}`);
+}
+
+/**
+ * How big a body may be (Dec 30 2026): /api/shell/run takes up to 1 MB (the pipeline reports a split's whole design
+ * there), every other address 64 KB; a body over its limit is refused with the limit named, never run, never cut
+ * short, and the server stops reading it at the limit.
+ */
+async function bodyLimits() {
+  check('the limits: 1 MB on /api/shell/run, 64 KB everywhere else', MAX_RUN_BODY_BYTES === 1024 * 1024 && MAX_BODY_BYTES === 64 * 1024 && bodyLimitOf(RUN_PATH) === MAX_RUN_BODY_BYTES && bodyLimitOf(`${RUN_PATH}/?x=1`) === MAX_RUN_BODY_BYTES && bodyLimitOf('/api/shell/voice') === MAX_BODY_BYTES && bodyLimitOf('/mcp') === MAX_BODY_BYTES && bodyLimitOf('/api/shell') === MAX_BODY_BYTES);
+  const SECRET = 'test-wall-secret-0123456789abcdef0123456789';
+  const env: Record<string, string> = { [HOST_ENV.secret]: SECRET, [HOST_ENV.trust]: '1', [HOST_ENV.sha]: 'abc1234' };
+  const shell = createAmberxShell();
+  let got: Record<string, unknown> | null = null;
+  let runs = 0;
+  shell.install({
+    id: 'reports', label: 'Reports', kind: 'app',
+    commands: [{ id: 'take', label: 'Take a report', phrases: ['take a report'], run: (args: Record<string, unknown>) => { runs++; got = args; return { design: args.design }; } }],
+  } as never);
+  const NOW = 1_800_000_000;
+  const host = createHost({ shell, env: (n) => env[n], now: () => NOW });
+  const signed = () => ({ host: HOST_DOMAIN, 'x-auth-via': 'session', 'x-auth-user': 'brett', 'x-auth-role': 'admin', 'x-auth-perms': '*', 'x-auth-sig': wallSign(SECRET, 'brett', 'admin', '*', HOST_DOMAIN, NOW) });
+
+  // the largest design a split reports: 40 steps of 12,000 characters each (a few of them not plain ASCII)
+  const steps = Array.from({ length: 40 }, (_, i) => ({ id: `s${i + 1}`, title: `Step ${i + 1}`, text: `${i}: Ünïcode — ✓ ${'abcdefghij'.repeat(1200)}`.slice(0, 12_000) }));
+  const report = JSON.stringify({ command: 'reports.take', args: { design: { steps } } });
+  const bytes = Buffer.byteLength(report);
+  check('the largest design is over 64 KB and under 1 MB', bytes > MAX_BODY_BYTES && bytes < MAX_RUN_BODY_BYTES && steps.every((s) => s.text.length === 12_000), String(bytes));
+  const whole = (design: unknown) => { const back = (design as { steps?: typeof steps } | undefined)?.steps ?? []; return back.length === 40 && back.every((s, i) => s.text === steps[i].text && s.id === steps[i].id && s.title === steps[i].title); };
+  const r1 = await host.handle({ method: 'POST', url: RUN_PATH, headers: signed(), body: report });
+  const a1 = JSON.parse(String(r1.body));
+  check('a design of 40 steps of 12,000 characters goes through /api/shell/run whole', r1.status === 200 && a1.ok === true && runs === 1 && whole((got as Record<string, unknown> | null)?.design), `${r1.status} ${String(r1.body).slice(0, 200)}`);
+  check('and the answer carries it back whole, every step\'s text unchanged', whole(a1.result?.design ?? a1.design), Object.keys(a1).join());
+  const big = JSON.stringify({ command: 'reports.take', args: { pad: 'y'.repeat(MAX_RUN_BODY_BYTES) } });
+  const r2 = await host.handle({ method: 'POST', url: RUN_PATH, headers: signed(), body: big });
+  const a2 = JSON.parse(String(r2.body));
+  check('/api/shell/run over 1 MB is refused (413), the message names 1 MB, and nothing runs', r2.status === 413 && a2.ok === false && a2.code === 'invalid' && /over 1 MB/.test(a2.message) && /\/api\/shell\/run/.test(a2.message) && runs === 1, String(r2.body));
+  const r2b = await host.handle({ method: 'POST', url: RUN_PATH, headers: signed(), body: '', bodyTooBig: true });
+  check('a body the server stopped reading is refused the same way, and nothing runs', r2b.status === 413 && /over 1 MB/.test(JSON.parse(String(r2b.body)).message) && runs === 1);
+  const voiceBig = JSON.stringify({ text: `take a report ${'z'.repeat(MAX_BODY_BYTES)}` });
+  const r3 = await host.handle({ method: 'POST', url: '/api/shell/voice', headers: signed(), body: voiceBig });
+  const a3 = JSON.parse(String(r3.body));
+  check('another address (/api/shell/voice) still refuses over 64 KB, and names 64 KB', r3.status === 413 && /over 64 KB/.test(a3.message) && !/1 MB/.test(a3.message) && runs === 1, String(r3.body));
+  const r3b = await host.handle({ method: 'POST', url: '/api/shell/voice', headers: signed(), body: JSON.stringify({ text: 'take a report', pad: 'é'.repeat(MAX_BODY_BYTES / 2 + 1) }) });
+  check('the limit counts bytes, not characters', r3b.status === 413 && runs === 1);
+  const r3c = await host.handle({ method: 'POST', url: '/api/shell', headers: signed(), body: 'q'.repeat(MAX_BODY_BYTES + 1) });
+  check('any other address refuses a body over 64 KB', r3c.status === 413 && /over 64 KB/.test(JSON.parse(String(r3c.body)).message));
+
+  /* ---------------------------------------------------------------- the read stops at the limit */
+  const CHUNK = 16 * 1024;
+  const endless = () => { let made = 0; const s = new Readable({ read() { made++; this.push(Buffer.alloc(CHUNK, 120)); } }); return { s, made: () => made * CHUNK }; };
+  const e1 = endless();
+  const b1 = await readBody(e1.s, MAX_RUN_BODY_BYTES);
+  await new Promise((r) => setTimeout(r, 50));
+  check('a body with no end: the read stops just past 1 MB and keeps nothing', b1.tooBig && b1.body === '' && b1.bytes <= MAX_RUN_BODY_BYTES + CHUNK && e1.made() <= MAX_RUN_BODY_BYTES + 8 * CHUNK, `${b1.bytes} read, ${e1.made()} made`);
+  const e2 = endless();
+  const b2 = await readBody(e2.s, MAX_BODY_BYTES);
+  await new Promise((r) => setTimeout(r, 50));
+  check('the same at 64 KB', b2.tooBig && b2.bytes <= MAX_BODY_BYTES + CHUNK && e2.made() <= MAX_BODY_BYTES + 8 * CHUNK, `${b2.bytes} read, ${e2.made()} made`);
+  const e3 = endless();
+  const b3 = await readBody(e3.s, MAX_BODY_BYTES, String(10 * MAX_BODY_BYTES));
+  check('a Content-Length over the limit is refused before a byte is read', b3.tooBig && b3.bytes === 0);
+  const e4 = endless();
+  const b4 = await readBody(e4.s, MAX_BODY_BYTES, '10');
+  check('a Content-Length that lies is not trusted: the bytes are counted', b4.tooBig && b4.bytes > MAX_BODY_BYTES && b4.bytes <= MAX_BODY_BYTES + CHUNK);
+  const b5 = await readBody(Readable.from([Buffer.from(report.slice(0, 1000)), Buffer.from(report.slice(1000))]), MAX_RUN_BODY_BYTES);
+  check('a body under the limit is read whole', !b5.tooBig && b5.body === report);
+
+  /* ---------------------------------------------------------------- over real HTTP, as main.ts serves it */
+  let readOnServer = 0;
+  const server = createServer((req, res) => {
+    req.on('error', () => { res.destroy(); });
+    void readBody(req, bodyLimitOf(req.url), req.headers['content-length']).then((read) => {
+      readOnServer = read.bytes;
+      const headers: Record<string, string | undefined> = {};
+      for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(',') : v;
+      if (read.tooBig) { res.shouldKeepAlive = false; res.on('finish', () => { setTimeout(() => req.destroy(), 2_000).unref(); }); }
+      void host.handle({ method: req.method ?? 'GET', url: req.url ?? '/', headers, body: read.body, ...(read.tooBig ? { bodyTooBig: true } : {}) }).then((r) => { res.writeHead(r.status, r.headers); res.end(r.body); });
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  const port = (server.address() as AddressInfo).port;
+  // streams `total` bytes (chunked, no Content-Length) and answers what came back, or why nothing did
+  const post = (path: string, body: string | { total: number }) => new Promise<{ status: number; text: string }>((done) => {
+    const req = httpRequest({ host: '127.0.0.1', port, path, method: 'POST', headers: { ...signed(), 'content-type': 'application/json' } }, (res) => {
+      let text = ''; res.setEncoding('utf8'); res.on('data', (d) => { text += d; }); res.on('end', () => done({ status: res.statusCode ?? 0, text }));
+      res.on('error', () => done({ status: res.statusCode ?? 0, text }));
+    });
+    req.on('error', (e) => done({ status: 0, text: String(e) }));
+    if (typeof body === 'string') { req.end(body); return; }
+    let sent = 0;
+    const more = () => { while (sent < body.total) { sent += CHUNK; if (!req.write(Buffer.alloc(CHUNK, 120))) { req.once('drain', more); return; } } req.end(); };
+    more();
+  });
+  try {
+    const h1 = await post(RUN_PATH, report);
+    const k1 = (() => { try { return JSON.parse(h1.text); } catch { return {}; } })();
+    check('over HTTP: the largest design goes through /api/shell/run and comes back whole', h1.status === 200 && whole((got as Record<string, unknown> | null)?.design) && whole(k1.result?.design ?? k1.design), `${h1.status} ${h1.text.slice(0, 200)}`);
+    const h2 = await post(RUN_PATH, { total: 8 * MAX_RUN_BODY_BYTES });
+    check('over HTTP: 8 MB with no Content-Length on /api/shell/run is refused naming 1 MB, and the server read no more than the limit', h2.status === 413 && /over 1 MB/.test(h2.text) && readOnServer <= MAX_RUN_BODY_BYTES + CHUNK, `${h2.status} ${h2.text.slice(0, 200)} read ${readOnServer}`);
+    const h3 = await post('/api/shell/voice', { total: 4 * MAX_BODY_BYTES });
+    check('over HTTP: another address refuses over 64 KB, naming 64 KB, and stops reading', h3.status === 413 && /over 64 KB/.test(h3.text) && readOnServer <= MAX_BODY_BYTES + CHUNK, `${h3.status} ${h3.text.slice(0, 200)} read ${readOnServer}`);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(() => r(null)));
+  }
 }
 
 async function main() {
@@ -175,7 +283,9 @@ async function main() {
   check('a GET never runs a command', (await call('GET', '/api/shell/run', session())).status === 405 && ran === before);
   check('a POST never reads the shell', (await call('POST', '/api/shell', session(), {})).status === 405);
   check('a body that is not an object is refused', (await call('POST', '/api/shell/run', session(), '[1]')).status === 400 && (await call('POST', '/api/shell/run', session(), '{nope')).status === 400);
-  check('a body over the limit is refused', (await call('POST', '/api/shell/run', session(), JSON.stringify({ command: 'notes.add', pad: 'x'.repeat(MAX_BODY_BYTES) }))).status === 400 && ran === before);
+  const overRun = await call('POST', '/api/shell/run', session(), JSON.stringify({ command: 'notes.add', pad: 'x'.repeat(MAX_RUN_BODY_BYTES) }));
+  check('a body over the limit is refused, the limit named, and not run', overRun.status === 413 && overRun.data.code === 'invalid' && /over 1 MB/.test(overRun.data.message) && ran === before, JSON.stringify(overRun.data));
+  await bodyLimits();
   check('no command named is refused', (await call('POST', '/api/shell/run', session(), {})).status === 400 && (await call('POST', '/api/shell/voice', session(), { text: ' ' })).status === 400);
   check('an unknown path is not there', (await call('GET', '/api/other', session())).status === 404);
 

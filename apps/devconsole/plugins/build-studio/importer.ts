@@ -14,7 +14,8 @@
  *   testLog    test-lane runs in full
  *   piece      one piece of a reading too big for one message (below)
  *
- * The real store does not fit in one message: the console's door takes 64 KB, one landed build is 1.7 MB and the
+ * The real store does not fit in one message: the relay keeps a message under 56 KB (`MESSAGE_MAX`, which fits the
+ * console on either limit: 1 MB on `/api/shell/run` since Dec 30 2026, 64 KB before), one landed build is 1.7 MB and the
  * archive is 34 MB. So the live plans can be read in three ways, and any reading can come in pieces:
  *   - `state.items` alone: every plan there is (the old way; small stores)
  *   - `state.more: true`: only the plans it carries are put (added or replaced); nothing is removed, nothing else
@@ -63,7 +64,7 @@ export const MIRROR_SUM = MIRROR_SUM_FIELD;
 export const MIRROR_AS = MIRROR_AS_FIELD;
 /** The most archived rows or test runs one reading may carry (the relay sends pages). */
 export const PAGE_MAX = 200;
-/** A reading in pieces: the most pieces, and the longest text of one (the console's door takes 64 KB a message). */
+/** A reading in pieces: the most pieces, and the longest text of one (the relay's messages stay under 56 KB; the console takes 1 MB on `/api/shell/run`). */
 export const PIECES_MAX = 5000;
 export const PIECE_TEXT_MAX = 64 * 1024;
 /** The document part that holds the pieces of a reading until its last one comes. */

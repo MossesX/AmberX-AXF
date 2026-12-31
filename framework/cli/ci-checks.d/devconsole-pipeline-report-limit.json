@@ -1,0 +1,6 @@
+{
+  "id": "devconsole-pipeline-report-limit",
+  "job": "console",
+  "what": "the pipeline's largest report goes through the real door and the real host whole: a design of 40 build steps of 12,000 characters, sent by the pipeline's door (host/door.py, its signed call) to the new console's host over HTTP, reaches Build Studio's pipeline.report and comes back with every step's text unchanged, character for character; a call over the door's limit is never sent and its refusal names the limit; over 1 MB on /api/shell/run and over 64 KB on any other road is refused with the limit named",
+  "run": "npx -y tsx apps/devconsole/server/pipeline-report-limit.test.ts", "paths": ["apps/devconsole/server/pipeline-report-limit.test.ts", "apps/devconsole/server/host.ts", "apps/devconsole/server/main.ts", "apps/devconsole/plugins/pipeline/host/door.py", "framework/core/amberx-shell.ts"]
+}

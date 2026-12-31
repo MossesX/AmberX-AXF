@@ -96,6 +96,19 @@ kept as `ref`) and answers the build with `buildSteps`: those ids are the ones e
 is refused changes nothing and the refusal says "were not taken"; the pipeline then builds the plan's own steps and
 says so loudly (the build's note, the split log, an alert).
 
+**How big a report may be (Dec 30 2026).** A report with `design` goes in one call, whole: never cut, never in
+pieces. The largest design the splitter makes is 40 build steps (`DESIGN_MAX_STEPS`) of up to 12,000 characters each
+(`DESIGN_TEXT_MAX`, pipeline `host/splitter.py`), about 500 KB. The limits on the road:
+
+| Where | Limit | Over it |
+| --- | --- | --- |
+| the pipeline's door (pipeline `host/door.py`, `BODY_MAX`) | 1000 * 1024 bytes (1,024,000), a little under the console's | refused before anything is sent, with its size and this limit in the words |
+| the console on `/api/shell/run` (`server/host.ts`, `MAX_RUN_BODY_BYTES`) | 1 MB (1024 * 1024 bytes) | 413, "over 1 MB"; the server stops reading at the limit and nothing runs |
+| the console on every other road (`MAX_BODY_BYTES`) | 64 KB (64 * 1024 bytes) | 413, "over 64 KB" |
+
+Build Studio's store and its answer keep the design whole. Proved end to end, the real door through the real host:
+`apps/devconsole/server/pipeline-report-limit.test.ts`.
+
 Every field but `id` is optional. `epoch` (the driver's, as the pipeline was last told it) may be sent with a report:
 one that differs from the driver's epoch now is refused, so a pipeline started before a hand-over never moves a build
 after it. A status the contract does not allow is refused: the pipeline can never move a build
