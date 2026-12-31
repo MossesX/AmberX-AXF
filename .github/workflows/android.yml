@@ -235,6 +235,9 @@ jobs:
     needs: [ci-scope, checks-select]
     if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.devconsole == 'true' }}
     runs-on: ubuntu-24.04
+    # 'true' when this run built the console and uploaded console-web-dist (the web-python parts serve it to the tests)
+    outputs:
+      dist: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') }}
     steps:
       - uses: actions/checkout@v4
       - id: pick
@@ -404,7 +407,7 @@ jobs:
   # checks ci-scope picked; a picked check the divider does not list goes to part 0, so none is left out.
   web-python:
     name: Web + Python checks — part ${{ matrix.index }} of 2 (web-python)
-    needs: [ci-scope, checks-select]
+    needs: [ci-scope, checks-select, console-build]
     if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.devconsole == 'true' }}
     runs-on: ubuntu-24.04
     strategy:
@@ -452,6 +455,19 @@ jobs:
         with:
           path: apps/console-web/src/axf
           key: console-baked-${{ hashFiles('framework/core/**', 'framework/react/**', 'framework/ui/**', 'framework/schemas/**', 'framework/libs/**', 'framework/assets/**', 'framework/cli/shared-assets.mjs', 'apps/console-web/src/assets/**', 'apps/console-web/src/assets-overrides/**', 'apps/console-web/project.manifest.json') }}
+      # The built console (apps/console-web/dist): the console server's tests read its page (GET / is the built page).
+      # From the console build when it ran; when it kept its last result, built here.
+      - uses: actions/download-artifact@v4
+        if: ${{ steps.pick.outputs.run == 'true' && needs.console-build.outputs.dist == 'true' }}
+        with:
+          name: console-web-dist
+          path: apps/console-web/dist
+      - name: Build the console here (the console build kept its last result)
+        if: ${{ steps.pick.outputs.run == 'true' && needs.console-build.outputs.dist != 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') }}
+        working-directory: apps/console-web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
       - name: Web + Python checks in scope (framework/cli/ci-checks.mjs, job console) — engines vs fixtures (TS, Python), console server, MCP
         if: ${{ steps.pick.outputs.run == 'true' }}
         env: { PART: '${{ matrix.index }}', PICKED: '${{ needs.ci-scope.outputs.console-checks }}' }

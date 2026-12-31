@@ -104,7 +104,7 @@
         "framework/plan/",
         "framework/cli/",
         "tracker.json",
-        "apps/console-web/plugins/",
+        "<console-plugins>/",
         "scripts/"
       ],
       "why": "catalog + status + plan -> tracker.json"
@@ -159,18 +159,18 @@
       "why": "ci-scope.mjs RULES: every code path and _claude/ (builds store, notes, tracker) need the engine job; root *.md and .gitignore need nothing"
     },
     {
-      "name": "engine: python3 apps/console-web/plugins/passes-dialog/test.py",
+      "name": "engine: python3 <console-plugins>/passes-dialog/test.py",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/passes-dialog/"
+        "<console-plugins>/passes-dialog/"
       ],
       "why": "plugin passes-dialog: its folder, or any code outside the plugins (plugins = '*')"
     },
     {
-      "name": "engine: python3 apps/console-web/plugins/build-studio/test.py",
+      "name": "engine: python3 <console-plugins>/build-studio/test.py",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/build-studio/"
+        "<console-plugins>/build-studio/"
       ],
       "why": "plugin build-studio: its folder, or any code outside the plugins (plugins = '*')"
     },
@@ -178,7 +178,7 @@
       "name": "Token control plugin (control@1 runner — tokens in the look, AmberX, planner, gate, confirm, CLI, client forms)",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/token-control/"
+        "<console-plugins>/token-control/"
       ],
       "why": "plugin token-control: its folder, or any code outside the plugins (plugins = '*')"
     },
@@ -186,7 +186,7 @@
       "name": "Console commands plugin (control@1 console domain — CLI words, runner gate + resolve + deliver, confirm, send to a console)",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/console-commands/"
+        "<console-plugins>/console-commands/"
       ],
       "why": "plugin console-commands: its folder, or any code outside the plugins (plugins = '*')"
     },
@@ -201,7 +201,7 @@
       "name": "Badges plugin banner guard (the console banner draws every connection badge by default; fails on zero)",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/claude-badge/"
+        "<console-plugins>/claude-badge/"
       ],
       "why": "plugin claude-badge: its folder, or any code outside the plugins (plugins = '*')"
     },
@@ -209,7 +209,7 @@
       "name": "Plugin commands plugin (control@1 plugins domain — runner gate, reads, dispatch, confirm, CLI)",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/plugin-commands/"
+        "<console-plugins>/plugin-commands/"
       ],
       "why": "plugin plugin-commands: its folder, or any code outside the plugins (plugins = '*')"
     },
@@ -217,7 +217,7 @@
       "name": "Claude plugin (claude-settings@1 — open registry, owner-only rules, No wait ↔ pass decisions)",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/claude-settings/"
+        "<console-plugins>/claude-settings/"
       ],
       "why": "plugin claude-settings: its folder, or any code outside the plugins (plugins = '*')"
     },
@@ -225,7 +225,7 @@
       "name": "AmberX listeners plugin (listener@1 on the console — devices from the hub table, policies as hub-settings@1, restart requests, CLI)",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/amberx-listeners/"
+        "<console-plugins>/amberx-listeners/"
       ],
       "why": "plugin amberx-listeners: its folder, or any code outside the plugins (plugins = '*')"
     },
@@ -233,12 +233,20 @@
       "name": "Notes & tasks plugin (notes-tasks@1 schema — one item type nested to any depth, 10+ and 1 000 levels; amberx-notes@1 and first-design documents stay valid)",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/notes-tasks/"
+        "<console-plugins>/notes-tasks/"
       ],
       "why": "plugin notes-tasks: its folder, or any code outside the plugins (plugins = '*')"
     },
     {
       "name": "Re-bake the framework into the console and build it",
+      "reads": [
+        "@console-part",
+        "@web-part"
+      ],
+      "why": "console | web | server parts"
+    },
+    {
+      "name": "Build the console here (the console build kept its last result)",
       "reads": [
         "@console-part",
         "@web-part"
@@ -280,50 +288,50 @@
       "why": "console | web | server | devconsole parts; ci-scope picks the ids inside"
     },
     {
-      "name": "console: python apps/console-web/plugins/console-commands/server/test_console_commands.py",
+      "name": "console: python <console-plugins>/console-commands/server/test_console_commands.py",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/console-commands/"
+        "<console-plugins>/console-commands/"
       ],
       "why": "plugin console-commands: its folder, or any code outside the plugins (plugins = '*')"
     },
     {
-      "name": "console: python apps/console-web/plugins/output-recorder/test_transcripts.py",
+      "name": "console: python <console-plugins>/output-recorder/test_transcripts.py",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/output-recorder/"
+        "<console-plugins>/output-recorder/"
       ],
       "why": "plugin output-recorder: its folder, or any code outside the plugins (plugins = '*')"
     },
     {
-      "name": "console: python apps/console-web/plugins/claude-session/test.py",
+      "name": "console: python <console-plugins>/claude-session/test.py",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/claude-session/"
+        "<console-plugins>/claude-session/"
       ],
       "why": "plugin claude-session: its folder, or any code outside the plugins (plugins = '*')"
     },
     {
-      "name": "console: python apps/console-web/plugins/follow-amber/test.py",
+      "name": "console: python <console-plugins>/follow-amber/test.py",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/follow-amber/"
+        "<console-plugins>/follow-amber/"
       ],
       "why": "plugin follow-amber: its folder, or any code outside the plugins (plugins = '*')"
     },
     {
-      "name": "console: python apps/console-web/plugins/host-services/test.py",
+      "name": "console: python <console-plugins>/host-services/test.py",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/host-services/"
+        "<console-plugins>/host-services/"
       ],
       "why": "plugin host-services: its folder, or any code outside the plugins (plugins = '*')"
     },
     {
-      "name": "console: python apps/console-web/plugins/plugin-commands/server/test_plugin_commands.py",
+      "name": "console: python <console-plugins>/plugin-commands/server/test_plugin_commands.py",
       "reads": [
         "@code-not-devconsole",
-        "apps/console-web/plugins/plugin-commands/"
+        "<console-plugins>/plugin-commands/"
       ],
       "why": "plugin plugin-commands: its folder, or any code outside the plugins (plugins = '*')"
     },

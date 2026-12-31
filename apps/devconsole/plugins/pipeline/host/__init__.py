@@ -934,7 +934,9 @@ def _bring_in(s: Any, b: dict[str, Any], st: dict[str, Any], since: str, end: di
         return "waiting", {**here, "held": f"its work could not be brought into the build yet, trying again on the next pass: {str(e)[:200]}", "why": sr["result"]}
     n = together.clashes(sid)
     if c["state"] == "in":
-        if c.get("both"):
+        if c.get("both") and c.get("how") == "fable":   # git could not join them: the short Fable run did, and the step was not built again
+            sr["result"] += f" (joined by a short Fable run with another step's changes to {', '.join(c['both'][:3])}{' …' if len(c['both']) > 3 else ''}; the quick checks pass)"
+        elif c.get("both"):
             sr["result"] += f" (merged cleanly with another step's changes to {', '.join(c['both'][:3])}{' …' if len(c['both']) > 3 else ''}; the quick checks pass)"
         if c.get("settled"):
             sr["result"] += f" (status and notes files settled: {', '.join(c['settled'][:3])})"
