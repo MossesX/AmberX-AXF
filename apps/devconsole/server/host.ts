@@ -548,11 +548,14 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
    * How many commands each shell has run, whoever ran them (a tap on another device, voice through Phone Connect,
    * REST, MCP): a page that sees the count move draws again, so a skin said to the phone reaches the desktop open on
    * the computer at once, with every window and what is typed in it kept. Counted from the first time it is asked.
+   * A window's own page being read (`<app>.screen`, which every read of the shell runs for each open window) is no
+   * change and is not counted: counted, every read moved the count, so every page drew itself again every two
+   * seconds for good, and each draw closed whatever drop-down was open.
    */
   const turns = new WeakMap<AmberxShell, { n: number }>();
   const turnOf = (shell: AmberxShell): number => {
     let t = turns.get(shell);
-    if (!t) { const c = { n: 0 }; t = c; turns.set(shell, c); shell.ran(() => { c.n += 1; }); }
+    if (!t) { const c = { n: 0 }; t = c; turns.set(shell, c); shell.ran((command) => { if (!command.endsWith(`.${APP_SCREEN_COMMAND}`)) c.n += 1; }); }
     return t.n;
   };
 

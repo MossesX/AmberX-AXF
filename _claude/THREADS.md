@@ -1386,3 +1386,5 @@ One line per veto pass grant, change made under it, revoke, undo and end (Token 
 - p-bfe46a13 step 1 (CI map: `devconsole` part + tests) done on branch `claude/pv1-p-bfe46a13-step-s-4fab778a`. Step 2 wires android.yml to output `devconsole`.
 
 - p-bfe46a13 step 2 (android.yml wired to the `devconsole` part + condition tests) done on branch `claude/pv1-p-bfe46a13-step-s-908160ab`.
+
+- p-6b1ca5c2 step s-92aa6a0d (Sub-steps: voice commands and axHub commands): done on branch claude/pv1-p-6b1ca5c2-step-s-92aa6a0d; commands `sub-step.add|edit|move|remove|undo` in Build Studio (new console). Also changed plugin.json (outside the step's file list): the shell registers a plugin command, its voice phrases and its axHub tool only from the manifest's command list, so the commands could not exist without it; and `deploy/axhub/devconsole.downstream.json` (regenerated with `npx -y tsx apps/devconsole/server/hub-service.test.ts write`: +5 tools, each `veto`), which axHub registers the service's tools from and hub-service.test.ts pins to the door.

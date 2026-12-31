@@ -36,8 +36,8 @@ import { buildsSection, queueSection } from './screen/orchestrator';
 import { appsSection, byAppSection, plansSection } from './screen/plans';
 import { driverSection, pipelineSection } from './screen/settings';
 import { fixesSection, testRunsSection } from './screen/testing';
-import { PLUGIN, PAGE_ADDRESS, PAGE_ASSET, SECTIONS, REFRESH_BUSY, REFRESH_IDLE, savedView, liveOf, s } from './screen/shared';
-import type { Rec, ScreenDeps, Draw } from './screen/shared';
+import { PLUGIN, PAGE_ADDRESS, PAGE_ASSET, SECTIONS, REFRESH_BUSY, REFRESH_IDLE, CONTAINERS, savedView, liveOf, s, str, isContainerPart, setContainer, containerOpen, containerPlanOf, closeGone } from './screen/shared';
+import type { Rec, ScreenDeps, Draw, ContainerPart } from './screen/shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -60,9 +60,12 @@ export function createScreen(deps: ScreenDeps) {
       lock: D.drives(doc) ? undefined : 'The old Build Studio drives the builds, so this is changed there. To change it here, switch the driver over (Settings, Who drives the builds).',
       apps: Array.isArray(doc.apps) ? (doc.apps as Rec[]) : [],
     };
-    // what was open and is gone (removed, archived, by anyone) closes by itself
+    // what was open and is gone (removed, archived, by anyone) closes by itself; nothing else of what is open is
+    // changed by a drawing, so a live update never closes or moves anything (the rule is at `Live` in screen/shared.ts)
     if (live.item && !doc.items.some((it) => it.id === live.item)) { live.item = null; live.steps.clear(); }
     if (live.dialog?.id && !doc.items.some((it) => it.id === live.dialog!.id)) live.dialog = null;
+    // (and how a person left the containers of a plan that is gone)
+    closeGone(live, (rest, kind) => { const plan = containerPlanOf(kind, rest); return plan === null || doc.items.some((it) => it.id === plan); });
     let body: Rec[];
     switch (live.section) {
       case 'by-app': body = byAppSection(d); break;
@@ -90,8 +93,47 @@ export function createScreen(deps: ScreenDeps) {
     };
   };
 
+  /* ---------------- the containers that fold (screen/shared.ts `container`) ---------------- */
+
+  /** "close the new plan form", "open the details of the port": which container, and of which plan. */
+  const FOLD_WORDS: Array<[RegExp, ContainerPart]> = [[/^(?:the )?new plan(?: form| line)?$/, 'new-plan'], [/^(?:the )?new step(?: line| form)?(?: of (.+))?$/, 'new-step'], [/^(?:the )?(?:plan(?: s)? )?details(?: of (.+))?$/, 'details'], [/^(?:the )?steps(?: of (.+))?$/, 'steps']];
+  /** Opens (`opens`) or closes one container; the press says which way in `open`, voice says it by the command. */
+  const foldTo = (opens: boolean): PluginRun => async (args, ctx) => {
+    const live = liveOf(ctx);
+    let part: unknown = args.part;
+    let plan = str(args.id ?? args.plan);
+    const on = typeof args.open === 'boolean' ? args.open : opens;
+    if (!isContainerPart(part)) {
+      const said = M.fold(args.words ?? args.part);
+      const hit = FOLD_WORDS.map(([re, p]) => [said.match(re), p] as const).find(([m]) => m);
+      if (!hit) throw new M.Refused(`Say which part to ${opens ? 'open' : 'close'}: ${Object.values(CONTAINERS).map((c) => c.label.toLowerCase()).join(', ')}.`, 'invalid');
+      part = hit[1];
+      if (!plan && hit[0]![1]) plan = hit[0]![1];
+    }
+    const which = part as ContainerPart;
+    let id = 'plans';
+    let title = '';
+    if (which !== 'new-plan') {
+      if (!plan && !live.item) throw new M.Refused('Open a plan first, or say which plan.', 'invalid');
+      const it = M.find(await deps.read(ctx), plan || live.item!);
+      id = it.id; title = it.title;
+    }
+    const where = title ? ` of ${title}` : '';
+    // a command that names who asked (a pipeline, an agent) never moves his screen (the rule at `Live`)
+    if (str(args.by)) return { part: which, id, open: containerOpen(live, which, id), said: `${CONTAINERS[which].label}${where} is left as it is: only his own press opens or closes it.` };
+    const open = setContainer(live, which, id, on);
+    return { part: which, id, open, said: `${CONTAINERS[which].label}${where} is ${open ? 'open' : 'closed'}.` };
+  };
+  const own = screenCommands(deps);
+  /** Go to a page; Add a feature (`new`) opens the new plan form with the type and the app filled in. */
+  const go: PluginRun = async (args, ctx) => {
+    const out = await own.go!(args, ctx);
+    if (args.new === true) setContainer(liveOf(ctx), 'new-plan', 'plans', true);
+    return out;
+  };
+
   return {
-    commands: { screen, ...screenCommands(deps) } as Record<string, PluginRun>,
+    commands: { screen, ...own, go, fold: foldTo(false), unfold: foldTo(true) } as Record<string, PluginRun>,
     after,
     /** The queue was full when a tap asked to queue: the little pop-up comes up instead of a refusal. */
     queueFull: (ctx: PluginContext, id: string, emergency: boolean) => { liveOf(ctx).dialog = { kind: 'queue-full', id, emergency }; },

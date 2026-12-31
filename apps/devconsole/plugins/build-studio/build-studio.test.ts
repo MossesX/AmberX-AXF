@@ -16,6 +16,8 @@
  *   - two steps that share a file land in one group, or a fix retests steps it does not touch
  *   - a step the pipeline takes has no model, a Sonnet or Haiku pick gets through, or its brief misses the rules, the
  *     files or "Done means"
+ *   - a sub-step is not sent to the pipeline along with its step (its number, title and full text, none dropped), a
+ *     plan copied as text leaves one out, or a step or plan with none is sent or copied any differently than before
  *   - recall of a running build moves it before the pipeline says it is stopped
  *   - the build steps the splitter made replace or change the plan's own steps, something runs, stops or is counted on
  *     the plan's steps while there are build steps, a planning step is dropped, or a recall leaves a build step behind
@@ -32,7 +34,8 @@ import { pluginSource } from '../../server/plugins';
 import { CONTRACT, MODEL_POLICY } from './contract';
 import * as FC from './forecast';
 import * as M from './model';
-import { forPipeline, stepBrief } from './pipeline';
+import { forPipeline, stepBrief, withSubSteps } from './pipeline';
+import { planText } from './screen';
 import { KNOBS } from './rows';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -232,6 +235,50 @@ async function main() {
   const brief = stepBrief('Rules every build follows:\n1. One', { title: 'T', text: 'Do it', files: ['a.ts'], checks: ['It is fast'] });
   check('a brief is the rules, the step, its files, then Done means with the step\'s own checks first', brief.startsWith('Rules every build follows:') && brief.includes('Step: T\n\nDo it') && brief.includes('Files this step may touch:\n- a.ts')
     && brief.includes('Done means:\n1. It is fast\n2. Only the files this step lists changed'), brief);
+
+  // sub-steps under a step (Dec 30 2026): part of the brief, and of the plan as text; a step with none is as it was
+  {
+    const subs = [{ id: 'ss-1', title: 'Sub one', text: 'First line.\nIt must never be dropped.' }, { id: 'ss-2', title: 'Sub two', text: '' }, { id: 'ss-3', title: 'Sub three', text: 'Brett: "keep every one"' }];
+    const plain = { id: 'q1', title: 'Plain step', text: 'Just this.', files: ['apps/x/a.ts'] };
+    const withSubs = { id: 'q2', title: 'Step with sub-steps', text: 'The step\'s own text.', subSteps: subs };
+    const bare = { id: 'q3', title: 'No text of its own', subSteps: [{ id: 'ss-4', title: 'Only child', text: 'Its text.' }] };
+    const doc0 = M.openDoc(M.normalize({ items: [{ id: 'p-sub', title: 'Sub plan', notes: 'The notes.', status: 'queued', queueRank: 1, steps: [plain, withSubs, bare] }, { id: 'p-none', title: 'No subs', notes: ' Notes. ', status: 'queued', queueRank: 2, steps: [plain, { id: 'q9', title: 'Second', text: 'Line one\nLine two' }] }] }), { cap: 2, stepSlots: 6 } as any);
+    const it = M.find(doc0, 'p-sub');
+    const kept = JSON.stringify(it);
+    const rules = [{ id: 'r', title: 'R', text: 'T' }];
+    const out = forPipeline(it, rules);
+    const [o1, o2, o3] = out.steps as any[];
+    const head = CONTRACT.subSteps.brief.head;
+    check('a step is numbered from its place, its sub-steps from it (2.1, 2.2), and its row can count them',
+      same(M.numberedSubSteps(it.steps[1], 2).map((x) => [x.n, x.subStep.id]), [['2.1', 'ss-1'], ['2.2', 'ss-2'], ['2.3', 'ss-3']]) && M.subStepNumber(3, 0) === '3.1' && M.subStepNumber(3, 1) === '3.2'
+      && M.subStepCount(it.steps[1]) === 3 && M.subStepCount(it.steps[0]) === 0 && M.subStepCount(null) === 0 && same(M.subStepsOf(it.steps[0]), []));
+    const wanted = `The step's own text.\n\n${head}\n\n2.1 Sub one\nFirst line.\nIt must never be dropped.\n\n2.2 Sub two\n\n2.3 Sub three\nBrett: "keep every one"`;
+    check('what the pipeline is sent has every sub-step along with its step: its number, title and full text, in the step\'s text, none dropped', o2.text === wanted && o3.text === `${head}\n\n3.1 Only child\nIts text.`, o2.text);
+    check('and in the step\'s brief, between the step and Done means', o2.brief.includes(`Step: Step with sub-steps\n\n${wanted}\n\nDone means:`) && subs.every((u, i) => o2.brief.includes(`2.${i + 1} ${u.title}`) && o2.brief.includes(u.text)), o2.brief);
+    check('the sub-steps go along in parts too, as they are kept', same(o2.subSteps.map((u: any) => [u.id, u.title, u.text]), subs.map((u) => [u.id, u.title, u.text])) && o3.subSteps.length === 1);
+    check('handing a build over changes nothing of it: the step keeps its own text', JSON.stringify(it) === kept && it.steps[1].text === 'The step\'s own text.');
+    const none = M.find(doc0, 'p-none');
+    const sent = forPipeline(none, rules);
+    const briefWas = (st: any) => `Rules every build follows (only rules that are on):\n1. R: T\n\nStep: ${st.title}\n\n${st.text}\n\n${(st.files ?? []).length ? `Files this step may touch:\n${st.files.map((f: string) => `- ${f}`).join('\n')}\n\n` : ''}Done means:\n${CONTRACT.stepBrief.doneMeans.map((c, i) => `${i + 1}. ${c}`).join('\n')}`;
+    check('a step with no sub-steps is sent exactly as before: the same text, the same brief, no sub-step field',
+      sent.steps.every((x: any, i: number) => x.text === none.steps[i].text && !('subSteps' in x) && x.brief === briefWas(none.steps[i]) && !x.brief.includes('Sub-steps')) && o1.text === 'Just this.' && !('subSteps' in o1) && o1.brief === briefWas(plain), sent.steps[0].brief);
+    check('a brief made by itself reads the text it is given: with none, nothing about sub-steps', !stepBrief('', { title: 'T', text: 'Do it' }).includes('Sub-steps') && M.stepTextWithSubSteps({ text: 'Do it' }, 4) === 'Do it' && M.stepTextWithSubSteps({}, 4) === '' && withSubSteps(plain, 1) === plain);
+    // once the splitter has made build steps, the plan's own steps go along as planSteps: they still hold every sub-step
+    M.pipelineReport(doc0, { id: 'p-sub', status: 'splitting', design: { slots: 6, steps: [{ id: 's1', title: 'All of it', text: 'everything', files: ['apps/x/a.ts'], after: [], minutes: 10, covers: ['q1', 'q2', 'q3'] }] } });
+    const made = forPipeline(it, rules);
+    check('with build steps made, the plan\'s own steps still go along with every sub-step in their text',
+      same(made.planSteps.map((x: any) => x.id), ['q1', 'q2', 'q3']) && made.planSteps[1].text === wanted && made.planSteps[2].text.includes('3.1 Only child\nIts text.') && made.planSteps[0].text === 'Just this.' && made.steps.length === 1 && !('subSteps' in made.steps[0]), made.planSteps[1]);
+    check('the word lists read a step\'s sub-steps too: a sub-step that needs Fable makes its step need it',
+      M.adviseModel({ title: 'Rename the label', text: '' }).model === 'opus' && M.adviseModel({ title: 'Rename the label', text: '', subSteps: [{ id: 'x', title: 'Change the schema', text: '' }] }).model === 'fable');
+
+    const words = M.planAsText(it);
+    check('copying a plan as text includes the sub-steps under their step, numbered from it',
+      words === ['# Sub plan', 'The notes.', '1. Plain step\n   Just this.\n   Files: apps/x/a.ts',
+        '2. Step with sub-steps\n   The step\'s own text.\n   2.1 Sub one\n       First line.\n       It must never be dropped.\n   2.2 Sub two\n   2.3 Sub three\n       Brett: "keep every one"',
+        '3. No text of its own\n   3.1 Only child\n       Its text.'].join('\n\n'), words);
+    check('a plan with no sub-steps copies as the same text as before (the screen\'s own words, to the letter)', M.planAsText(none) === planText(none) && M.planAsText(none) === '# No subs\n\nNotes.\n\n1. Plain step\n   Just this.\n   Files: apps/x/a.ts\n\n2. Second\n   Line one\n   Line two'
+      && M.planAsText({ title: 'Empty' }) === planText({ title: 'Empty' }), M.planAsText(none));
+  }
   const doc = fs.readFileSync(path.join(here, 'PIPELINE.md'), 'utf8');
   const table: Record<string, string[]> = {};
   for (const m of doc.matchAll(/^\| ([a-z-]+) \| ([a-z-]+(?:, [a-z-]+)*) \|$/gm)) if (M.STATUSES.includes(m[1]!)) table[m[1]!] = m[2]!.split(', ');
@@ -618,6 +665,108 @@ async function main() {
   const overview = await say('open build studio');
   check('the overview counts what is where', overview.ok && overview.screen === ID && overview.counts.landed === 1 && overview.counts.planned >= 3 && overview.pipeline.id === 'pv1', overview.counts);
   check('the statuses and who moves them are there to read', (await say('build studio statuses')).statuses.length === 11);
+
+  // sub-steps, end to end: saved with their step on axHub, and handed to the pipeline with it
+  {
+    const sp = await run('plan.add', { title: 'Sub-step plan', steps: [{ title: 'Outer step', text: 'Outer text.', files: ['apps/sub-step-plan/only.ts'], subSteps: [{ title: 'Inner one', text: 'Inner text one.' }, { title: 'Inner two', text: 'Inner text two.', subSteps: [{ title: 'Too deep' }] }] }] });
+    const saved = (await run('plan', { id: sp.plan?.id })).plan?.steps?.[0];
+    check('a plan made with sub-steps keeps them under their step, each with an id, and never a second level',
+      sp.ok && saved?.subSteps?.length === 2 && saved.subSteps.every((u: any) => /^ss-[0-9a-f]{8}$/.test(u.id) && !('subSteps' in u)) && !JSON.stringify(saved).includes('Too deep'), saved);
+    check('they are in the plan\'s own row on axHub: no row or table of their own', (await keysOf(OWNER)).filter((k) => k.includes(sp.plan?.id)).length === 1 && (await keysOf(OWNER)).every((k) => !k.includes('/ss-')), (await keysOf(OWNER)).filter((k) => k.includes(sp.plan?.id)));
+    const queued = await run('queue', { id: sp.plan.id });
+    const handed = await run('pipeline.next', { limit: 20, queued: true });
+    const mine = [...(handed.builds ?? []), ...(handed.queued ?? [])].find((b: any) => b.id === sp.plan.id);
+    check('the pipeline is handed every sub-step along with its step', queued.ok && !!mine && mine.steps[0].text === `Outer text.\n\n${CONTRACT.subSteps.brief.head}\n\n1.1 Inner one\nInner text one.\n\n1.2 Inner two\nInner text two.`
+      && mine.steps[0].brief.includes('1.2 Inner two\nInner text two.') && mine.steps[0].subSteps.length === 2, mine?.steps?.[0] ?? [queued, handed.said]);
+  }
+
+  // sub-steps by voice and by axHub (Dec 30 2026): every action is a command, said or called as a tool, through the store
+  {
+    const SUB_CMDS = ['sub-step.add', 'sub-step.edit', 'sub-step.move', 'sub-step.remove', 'sub-step.undo'];
+    const cmds = shell.commands(ID);
+    check('every sub-step action is a registered command with an address, words to say and a group of its own (Steps)',
+      SUB_CMDS.every((id) => { const c = cmds.find((x) => x.id === `${ID}.${id}`); return !!c && !!c.address && c.phrases.length > 0 && c.group === 'Steps'; }), cmds.filter((c) => c.id.includes('sub-step')));
+    const { createShellMcp, toolName } = await import('../../../../framework/core/amberx-mcp');
+    const { offeredOwners } = await import('../../server/hub-service');
+    // the door the Dev Console's axHub service is (server/hub-service.ts), offering what the host offers
+    const mcp = createShellMcp({ shell, service: { name: 'devconsole', version: 'test' }, owners: () => offeredOwners(shell) });
+    const toolNames = new Set(mcp.tools().map((t) => t.name));
+    const wanted = SUB_CMDS.map((id) => toolName(cmds.find((c) => c.id === `${ID}.${id}`)!));
+    check('and each is an axHub tool, named like the step ones (build-studio_sub-step_add …), held for the veto like them',
+      wanted.every((n) => toolNames.has(n)) && wanted[0] === 'build-studio_sub-step_add' && toolNames.has('build-studio_step_add')
+      && wanted.every((n) => mcp.policy().confirm[n] === mcp.policy().confirm['build-studio_step_add']), [wanted, [...toolNames].filter((n) => n.includes('step'))]);
+    const callTool = (name: string, args: Record<string, unknown>) => mcp.call(name, args) as Promise<any>;
+
+    const sp = await run('plan.add', { title: 'Voice sub-steps', steps: ['First step', 'Second step', 'Third step'] });
+    const pid = sp.plan.id;
+    const subsOf = async (n: number) => ((await run('plan', { id: pid })).plan.steps[n - 1].subSteps ?? []).map((u: any) => u.title);
+    const a1 = await say('add sub-step write the schema to step 2 of voice sub-steps');
+    const a2 = await say('add sub step check the rows to step 2 of voice sub-steps');
+    const a3 = await run('sub-step.add', { id: pid, step: '2', title: 'Ship it', text: 'All of it.', before: '1' });
+    check('by voice and by REST: a sub-step is added under its step, numbered from it (2.1, 2.2), before another when asked',
+      a1.ok && a1.subStep.n === '2.1' && a1.subStep.title === 'Write the schema' && a1.step.n === 2 && a2.ok && a2.subStep.n === '2.2' && a3.ok && a3.subStep.n === '2.1'
+      && same(await subsOf(2), ['Ship it', 'Write the schema', 'Check the rows']) && a3.plan.steps[1].subSteps[0].text === 'All of it.' && /Sub-step 2\.1 of Voice sub-steps: Ship it/.test(a3.said), [a1, a2, a3]);
+    const e1 = await say('rename sub-step 2.3 of voice sub-steps to check every row');
+    const e2 = await run('sub-step.edit', { id: pid, subStep: '2.2', text: 'Every column too.' });
+    const saved = (await run('plan', { id: pid })).plan.steps[1].subSteps;
+    check('edited by its number: the title by voice, the text by a field ("2.2" names its step too)', e1.ok && e1.subStep.title === 'Check every row' && e1.subStep.n === '2.3' && e2.ok && saved[1].text === 'Every column too.' && saved[1].title === 'Write the schema', [e1, e2]);
+    const m1 = await say('move sub-step 2.1 of voice sub-steps down');
+    const m2 = await run('sub-step.move', { id: pid, step: '2', subStep: '3', delta: -1 });
+    check('moved up and down under its step', m1.ok && m1.subStep.n === '2.2' && m2.ok && m2.subStep.n === '2.2' && same(await subsOf(2), ['Write the schema', 'Check every row', 'Ship it']), [m1, m2, await subsOf(2)]);
+    const m3 = await say('move sub-step 2.3 of voice sub-steps to step 3');
+    check('moved to another step by voice: it is numbered from its new step', m3.ok && m3.step.n === 3 && m3.subStep.n === '3.1' && same(await subsOf(3), ['Ship it']) && same(await subsOf(2), ['Write the schema', 'Check every row']), m3);
+    const r1 = await say('remove sub-step 2.1 of voice sub-steps');
+    check('removed: it is gone, and the answer offers its undo', r1.ok && r1.subStep.title === 'Write the schema' && r1.undo?.command === 'sub-step.undo' && same(await subsOf(2), ['Check every row']), r1);
+    const u1 = await say('undo the sub-step removal');
+    check('and comes back where it was with undo', u1.ok && u1.kind === 'sub-step' && u1.subStep.n === '2.1' && same(await subsOf(2), ['Write the schema', 'Check every row']) && /is back as 2\.1/.test(u1.said), u1);
+    await run('sub-step.remove', { id: pid, step: '3', subStep: 'ship it' });
+    const u2 = await say('undo the last removal');
+    check('the one undo for every removal brings a sub-step back too', u2.ok && u2.kind === 'sub-step' && same(await subsOf(3), ['Ship it']), u2);
+    await run('step.remove', { id: pid, step: '1' });
+    const u3 = await say('undo the sub-step removal');
+    check('the sub-step undo never brings back something else: the newest removal is a step, so it says so and changes nothing',
+      !u3.ok && u3.code === 'invalid' && /undo the last removal/.test(u3.message) && (await run('plan', { id: pid })).plan.steps.length === 2, u3);
+    await say('undo the last removal');
+
+    // one level only: no command puts a sub-step under a sub-step
+    const deep = [
+      await say('add sub-step too deep to step 2.1 of voice sub-steps'),
+      await say('add sub-step too deep to sub-step 2.1 of voice sub-steps'),
+      await run('sub-step.add', { id: pid, step: '2.1', title: 'Too deep' }),
+      await run('sub-step.add', { id: pid, step: '2', title: 'Has its own', subSteps: [{ title: 'Too deep' }] }),
+      await say('move sub-step 2.1 of voice sub-steps to 2.2'),
+      await run('sub-step.move', { id: pid, step: '2', subStep: '1', to: '3.1' }),
+      await run('sub-step.edit', { id: pid, subStep: '2.1', subSteps: [{ title: 'Too deep' }] }),
+    ];
+    const after = (await run('plan', { id: pid })).plan;
+    check('one level only: adding under a sub-step, moving under one or giving one sub-steps is refused with a clear message, and nothing changed',
+      deep.every((x) => !x.ok && x.code === 'invalid' && /one level only/.test(x.message)) && !JSON.stringify(after).includes('Too deep') && same(await subsOf(2), ['Write the schema', 'Check every row']) && same(await subsOf(3), ['Ship it']), deep.map((x) => [x.ok, x.code, x.message]));
+    const wrong = await run('sub-step.edit', { id: pid, step: '3', subStep: '2.1', title: 'X' });
+    const nobody = await say('remove sub-step 2.9 of voice sub-steps');
+    check('a sub-step number that names another step is refused; one nobody has answers "not available"', !wrong.ok && wrong.code === 'invalid' && /under step 2, not step 3/.test(wrong.message) && !nobody.ok && nobody.code === 'not_available', [wrong, nobody]);
+
+    // the same actions as axHub tools: what Claude reaches through the hub
+    const t1 = await callTool(wanted[0]!, { id: pid, step: '1', title: 'By the hub', text: 'Called as a tool.' });
+    const t2 = await callTool(wanted[1]!, { id: pid, subStep: '1.1', title: 'By the hub, renamed' });
+    const t3 = await callTool(wanted[2]!, { id: pid, subStep: '1.1', to: '2' });
+    const t4 = await callTool(wanted[3]!, { id: pid, subStep: '2.3' });
+    const t5 = await callTool(wanted[4]!, {});
+    const t6 = await callTool(wanted[0]!, { id: pid, step: '1.1', title: 'Too deep' });
+    check('as axHub tools: added, edited, moved to another step, removed and brought back, all through the store; one level only there too',
+      t1?.ok && t1.subStep.n === '1.1' && t2?.ok && t2.subStep.title === 'By the hub, renamed' && t3?.ok && t3.subStep.n === '2.3' && t4?.ok && t5?.ok && t5.subStep.n === '2.3'
+      && same(await subsOf(2), ['Write the schema', 'Check every row', 'By the hub, renamed']) && (await run('plan', { id: pid })).plan.steps[1].subSteps[2].text === 'Called as a tool.'
+      && t6?.ok === false && /one level only/.test(JSON.stringify(t6)), [t1, t2, t3, t4, t5, t6]);
+
+    // the step commands of today still work as they did
+    const s1 = await say('add step fourth step to voice sub-steps');
+    const s2 = await say('move step 4 of voice sub-steps up');
+    const s3 = await say('rename step 3 of voice sub-steps to the fourth step');
+    const s4 = await say('remove step 3 of voice sub-steps');
+    const s5 = await say('undo the last removal');
+    check('the step commands still answer as before', s1.ok && s1.step.n === 4 && s2.ok && s2.step.n === 3 && s3.ok && s3.step.title === 'The fourth step' && s4.ok && s5.ok && s5.kind === 'step' && s5.step.title === 'The fourth step'
+      && s5.said === 'The step The fourth step is back in Voice sub-steps.' && !('subStep' in s5) && same(await subsOf(2), ['Write the schema', 'Check every row', 'By the hub, renamed']), [s1, s2, s3, s4, s5]);
+    await run('plan.remove', { id: pid });
+  }
 
   const uninstalled = await apps.uninstall('devconsole');
   await apps.idle();

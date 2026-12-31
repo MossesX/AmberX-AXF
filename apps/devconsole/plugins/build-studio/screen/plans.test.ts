@@ -6,7 +6,7 @@
  * Its checks are phases of the one walk through the screen (screen/test-setup.ts, SEQUENCE); screen.test.ts runs them
  * with all the others. Run by itself, the walk runs up to its last phase and only its own checks are counted.
  *
- * Fails when a plan cannot be made, sorted, filtered or searched by a tap, or the filters are not kept on axHub; By app or the app list misses an app, its plans or Add a feature.
+ * Fails when the new plan form is not one container, folded when Plans opens and opened and closed by its header; a plan cannot be made, sorted, filtered or searched by a tap, or the filters are not kept on axHub; By app or the app list misses an app, its plans or Add a feature.
  */
 import { pageActions } from '../../../../../framework/core/engines/page';
 import { ID, OWNER, isMain, type Phases } from './test-setup';
@@ -14,14 +14,28 @@ import { ID, OWNER, isMain, type Phases } from './test-setup';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const phases: Phases = {
   'plan-add': async (h) => {
-    const { check, block, tap } = h;
-    const p: any = h.lastPage; // the page the navigation's checks read last
+    const { check, block, tap, page } = h;
+    let p: any = h.lastPage; // the page the navigation's checks read last
     /* ---------------------------------------------------------------- plans: made, edited, sorted, filtered, sent, recalled, archived by a tap */
 
+    // the whole new plan form is one container, closed when Plans opens: only its New plan header shows
+    const box = () => block(h.lastPage, 'section', 'plan-new');
+    check('Plans opens with the new plan form folded in its container: only the "New plan" header shows', box()?.title === 'New plan' && box().folded === true && box().fold?.command === `${ID}.fold` && box().fold.args.open === true && box().blocks.length === 1 && box().blocks[0].id === 'new-plan', box());
+    check('the header names what it opens (the port draws it as a button that says whether it is open)', /new plan form/.test(box().fold.hint) && box().fold.label.startsWith('Open'));
+    await tap(box().fold);
+    await page();
+    check('a press on the header opens it, and the press now closes it', box().folded === false && box().fold.args.open === false && box().fold.label.startsWith('Close'), box());
+    await tap(box().fold);
+    await page();
+    check('a second press closes it again', box().folded === true);
+    await tap(box().fold);
+    p = await page();
+    check('the new plan form folded or open stays the same form: its fields are there, nothing typed is dropped from it', box().folded === false && block(p, 'form', 'new-plan').fields.length === 3);
     const addForm = block(p, 'form', 'new-plan');
     check('the new plan line asks for the name and offers type and app', addForm.fields.map((f: any) => f.id).join() === 'title,type,app' && addForm.fields[0].required === true && addForm.actions[0].fields.join() === 'title,type,app');
     const made = await tap(addForm.actions[0], { title: 'Fix the crash in the queue', type: '', app: '' });
     check('a tap on Add plan makes a planned plan', made.ok && made.plan.status === 'planned' && made.plan.type === 'fix', made);
+    check('and the form\'s container is left open, as he left it', block(await page(), 'section', 'plan-new').folded === false);
     Object.assign(h.s, { made });
   },
   'list': async (h) => {
@@ -69,7 +83,7 @@ export const phases: Phases = {
     Object.assign(h.s, { second, third });
   },
   'apps': async (h) => {
-    const { check, page, block, tap, inMenu, go, sound } = h;
+    const { check, run, page, block, tap, inMenu, go, sound } = h;
     const { second } = h.s;
     let p: any;
     /* ---------------------------------------------------------------- apps, by app, the driver, the pipeline */
@@ -91,9 +105,10 @@ export const phases: Phases = {
     p = await page();
     const mdOpen = block(p, 'grid', 'by-app').rows.find((r: any) => r.id === 'media-drop');
     check('an app opens to its plans, and Add a feature starts one for it', mdOpen.open === true && mdOpen.detail[0].rows.some((r: any) => r.id === second.plan.id) && inMenu(mdOpen.menu, 'feature').args.app === 'media-drop');
+    await run('fold', { part: 'new-plan' });
     await tap(inMenu(mdOpen.menu, 'feature'));
     p = await page();
-    check('Add a feature goes to the new plan line with the type and the app filled in', p.section === 'plans' && block(p, 'form', 'new-plan').fields.find((f: any) => f.id === 'type').value === 'feature' && block(p, 'form', 'new-plan').fields.find((f: any) => f.id === 'app').value === 'media-drop');
+    check('Add a feature goes to the new plan line with the type and the app filled in, its container open', p.section === 'plans' && block(p, 'section', 'plan-new').folded === false && block(p, 'form', 'new-plan').fields.find((f: any) => f.id === 'type').value === 'feature' && block(p, 'form', 'new-plan').fields.find((f: any) => f.id === 'app').value === 'media-drop');
   },
 };
 

@@ -311,15 +311,25 @@ let painting = false;
 function paint() {
   if (dragging) { paintLater = true; return; }
   const putBack = keepPlace();
+  const pickBack = keepOpenPick();
   const wasOpen = openNow();
+  // a menu that hangs from a button (a page's navigation, a row's More) goes when a draw has that button no more
+  const menuFor = (owner) => [...document.querySelectorAll('[data-axf-menu-for]')].some((n) => n.getAttribute('data-axf-menu-for') === owner);
+  const hung = ctxMenu?.owner && menuFor(ctxMenu.owner) ? ctxMenu : null;
   painting = true;
-  try { paintView(); markShown(wasOpen); painted = true; fitRoom(); fitRows(); } catch (e) {
+  try {
+    paintView();
+    if (hung && ctxMenu === hung && !menuFor(hung.owner)) { ctxMenu = null; paintView(); }
+    markShown(wasOpen); painted = true; fitRoom(); fitRows();
+  } catch (e) {
     pageErrors.report('draw', e);
     // (the grey shapes of the first load are no page: they go too)
     if (!painted || !$('amberx-view').childElementCount) $('amberx-view').replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, el('p', 'fx-empty', {}, 'The desktop could not be drawn. What went wrong is logged on axHub.')))));
   }
   painting = false;
   putBack();
+  // (after the scroll is back where it was: the open drop-down's list is placed from where its field is now)
+  pickBack();
   syncMenuHistory();
   if (focusNext) {
     // where the keyboard goes next is kept until that control is really there and has it: a draw that lands in

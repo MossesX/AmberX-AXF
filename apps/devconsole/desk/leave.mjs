@@ -59,8 +59,9 @@ const leaveWatch = typeof document === 'undefined' ? null : setInterval(async ()
   if (inApp && r.deskLeave) heardLeave(r.deskLeave);
   // the tips asked for, paged or put away somewhere else ("show me the tips" said to the phone): the desktop is drawn again
   const tips = inApp && shown.deskLeave && typeof r.tipsOpen === 'boolean' && (r.tipsOpen !== Boolean(shown.deskTips?.card) || (typeof r.tipsShowing === 'string' && r.tipsShowing !== (shown.deskTips?.card?.tip?.id ?? '')));
-  // (never in the middle of a press, a drag or an open menu: the next look, a moment later, catches it)
-  const elsewhere = typeof r.turn === 'number' && typeof shown.turn === 'number' && r.turn !== shown.turn && !dragging && !ctxMenu && !rowMenu;
+  // (never in the middle of a press or a drag: the next look, a moment later, catches it. An open menu or drop-down
+  // does not hold it back: a draw keeps them open where they are)
+  const elsewhere = typeof r.turn === 'number' && typeof shown.turn === 'number' && r.turn !== shown.turn && !dragging && !rowMenu;
   if ((tips || elsewhere) && !busy) void draw(true);
 }, LEAVE_POLL_MS);
 leaveWatch?.unref?.();

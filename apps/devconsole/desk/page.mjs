@@ -422,15 +422,17 @@ function drawPage(w, screen, commands) {
     el('div', 'fx-page__body', {}, el('div', 'fx-stack fx-page__blocks', {}, ...pageBlocks(rest, P))));
 }
 
-/** A page that shows something moving asks to be read again by itself (`refresh`, in seconds), while it is in sight and nobody is typing. */
+/**
+ * A page that shows something moving asks to be read again by itself (`refresh`, in seconds), while it is in sight.
+ * What is open or half done does not hold it back and is not lost to it: a draw keeps an open drop-down (`keepOpenPick`),
+ * an open menu, what is typed in a field with its caret, and where the page is scrolled (`keepPlace`).
+ */
 function schedulePageRefresh(view) {
   clearTimeout(pageRefreshTimer);
   const secs = Object.values(view?.appScreens ?? {}).map((x) => (x?.ok && x.kind === 'page' ? Number(x.refresh) : 0)).filter((n) => n >= 2);
   if (!secs.length) return;
   pageRefreshTimer = setTimeout(() => {
-    const at = document.activeElement;
-    const typingNow = at && ['INPUT', 'TEXTAREA', 'SELECT'].includes(at.tagName);
-    if (busy || dragging || ctxMenu || rowMenu || typingNow || armed || document.visibilityState === 'hidden') { schedulePageRefresh(shown); return; }
+    if (busy || dragging || rowMenu || armed || document.visibilityState === 'hidden') { schedulePageRefresh(shown); return; }
     void draw(true);
   }, Math.min(...secs) * 1000);
 }

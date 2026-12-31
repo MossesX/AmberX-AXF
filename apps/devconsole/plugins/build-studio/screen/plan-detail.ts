@@ -4,7 +4,7 @@ import * as M from '../model';
 import { shortStamp, timesLine } from '../orchorder';
 import { itemMenu, recallItems, sendItems } from './plan-menu';
 import { newStepForm, stepsGrid } from './steps';
-import { SCOPES, str, s, label, act, statusChip, timer, typeLabel, appName, modelWord, mut, typeOptions, appOptions, modelOptions } from './shared';
+import { SCOPES, str, s, label, act, statusChip, timer, typeLabel, appName, modelWord, mut, typeOptions, appOptions, modelOptions, container } from './shared';
 import type { Rec, Section, Draw } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -16,11 +16,13 @@ export function itemDetail(d: Draw, it: M.Item, where: Section): Rec[] {
   const made = M.designView(it);
   const shown: Rec[] = made ? [...(it.buildSteps as Rec[]), ...steps] : steps;
   const out: Rec[] = [];
+  // everything above the steps: in its own container on the Plans screen (`details`, below), as it is elsewhere
+  const above: Rec[] = [];
   const b: Rec = it.build ?? {};
   if (editable) {
     const save = (field: string, text: string) => mut(d, act(`save-${field}`, text, 'plan.edit', { id: it.id }));
     const dis = d.lock ? { disabled: d.lock } : {};
-    out.push({ kind: 'form', id: 'plan', label: `Plan: ${it.title}`, fields: [
+    above.push({ kind: 'form', id: 'plan', label: `Plan: ${it.title}`, fields: [
       { id: 'title', kind: 'text', label: 'Plan', value: it.title, required: true, wide: true, max: 600, save: save('title', 'Save the name'), ...dis },
       { id: 'notes', kind: 'area', label: 'Notes', value: it.notes ?? '', rows: 5, max: 100_000, wide: true, placeholder: 'What it is for, and anything a build has to know', save: save('notes', 'Save the notes'), ...dis },
       { id: 'type', kind: 'select', label: 'Type', value: it.type ?? '', options: typeOptions(), save: save('type', 'Set the type'), ...dis },
@@ -29,14 +31,14 @@ export function itemDetail(d: Draw, it: M.Item, where: Section): Rec[] {
       { id: 'model', kind: 'select', label: 'Build model', value: it.model ?? '', options: modelOptions(), hint: M.buildModel(it).suggestedWhy, save: save('model', 'Set the model'), ...dis },
     ] });
     const scopes: string[] = it.scopes ?? [];
-    out.push({ kind: 'toolbar', id: 'plan-kind', label: 'Kind of build', groups: [{ label: 'Kind of build', items: [
+    above.push({ kind: 'toolbar', id: 'plan-kind', label: 'Kind of build', groups: [{ label: 'Kind of build', items: [
       { kind: 'text', id: 'kind-label', text: scopes.length ? 'Kind of build (it reads the rules for these):' : 'Kind of build (none picked: it reads every rule):' },
       ...SCOPES.map(([id, text]) => mut(d, act(`scope-${id}`, text, 'plan.edit', { id: it.id, scopes: scopes.includes(id) ? scopes.filter((x) => x !== id) : [...scopes, id] }, { on: scopes.includes(id) }))),
     ] }] });
   } else {
     const t = timer(it, d.at);
     const pr = b.pr?.number ?? it.pr;
-    out.push({ kind: 'facts', items: [
+    above.push({ kind: 'facts', items: [
       { label: 'Status', value: it.stop ? `Being stopped: it goes back to ${it.stop.to} once the pipeline has cleared what it left` : '', chip: statusChip(it, d.at) },
       ...(t.head ? [{ label: t.sub === 'it took' ? 'It took' : t.sub === 'running' ? 'Running for' : 'Waiting for', value: t.head }] : []),
       ...timesLine(it as Rec).map((x) => ({ label: x.label, value: x.text })),
@@ -49,8 +51,12 @@ export function itemDetail(d: Draw, it: M.Item, where: Section): Rec[] {
       ...(made ? [{ label: 'Build steps', value: `The splitter made ${made.made} build step${s(made.made)} from the plan's ${made.from} step${s(made.from)}. ${made.atOnce} start${made.atOnce === 1 ? 's' : ''} at once${made.slots ? ` (cut for ${made.slots} step slot${s(made.slots)})` : ''}; they run in ${made.groups} group${s(made.groups)}.` }] : []),
       ...(b.pipeline?.note ? [{ label: 'The pipeline says', value: str(b.pipeline.note, 600) }] : []),
     ] });
-    if (it.notes) out.push({ kind: 'text', text: str(it.notes, 20_000) });
+    if (it.notes) above.push({ kind: 'text', text: str(it.notes, 20_000) });
   }
+  // an open plan is three containers, one under the other: its details (named by its title, closed until asked for),
+  // its steps (open) and the new step line (closed); each opens and closes by itself (screen/shared.ts `container`)
+  if (where === 'plans') out.push(container(d, 'details', it.id, it.title, above, { hint: `the details of ${it.title}` }));
+  else out.push(...above);
   const allOpen = shown.length > 0 && shown.every((st) => d.live.steps.has(st.id));
   const expand = shown.length > 1 ? [act('expand', allOpen ? 'Collapse all' : 'Expand all', 'steps.expand', { id: it.id, all: !allOpen }, { tone: 'quiet' })] : [];
   // the build steps the splitter made are what runs: they come first; the plan's own steps stay below, as written
@@ -61,9 +67,9 @@ export function itemDetail(d: Draw, it: M.Item, where: Section): Rec[] {
         : `The splitter made these ${made.made} from the plan's ${made.from} step${s(made.from)}; ${made.atOnce} start${made.atOnce === 1 ? 's' : ''} at once. They are what runs. The plan below stays as it was written.` },
       stepsGrid(d, it, 'build')] });
   }
-  out.push({ kind: 'section', id: 'steps', title: made ? "The plan's own steps" : 'Steps', badge: steps.length || undefined,
-    actions: made ? [] : expand,
-    blocks: [stepsGrid(d, it), ...(editable ? [newStepForm(d, it)] : [])] });
+  out.push(container(d, 'steps', it.id, made ? "The plan's own steps" : steps.length ? 'Steps' : 'Steps: none yet', [stepsGrid(d, it)],
+    { badge: steps.length, actions: made ? [] : expand, hint: `the steps of ${it.title}` }));
+  if (editable) out.push(container(d, 'new-step', it.id, 'New step', [newStepForm(d, it)], { hint: 'the new step line' }));
   const splitLines: string[] = Array.isArray(b.split?.lines) ? b.split.lines : [];
   if (splitLines.length && where !== 'plans') {
     out.push({ kind: 'section', id: 'split-log', title: 'Split log', badge: splitLines.length,

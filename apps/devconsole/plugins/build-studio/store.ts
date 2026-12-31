@@ -6,7 +6,9 @@
  * no file, keeps nothing in a browser and holds no credential; what it remembers between two reads (the last document,
  * the two indexes) is a copy of rows, thrown away whenever a write fails.
  *
- *   live       table `items`     one row per plan or build (its steps inside it)
+ *   live       table `items`     one row per plan or build (its steps inside it, and each step's sub-steps inside
+ *                                the step: no row, table or revision of their own, so a plan saved before there were
+ *                                sub-steps is read and written back as it was)
  *              table `state`     `head` (the revision and the order of the items) and one row per other part of the
  *                                document (`k-control`, `k-undo`, …)
  *   archive    table `archive`   one row per archived plan, step or old build record. Reading the live data never

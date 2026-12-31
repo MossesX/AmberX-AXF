@@ -17,6 +17,9 @@
  *   - what was saved does not come back the same, in order, on a store that remembers nothing
  *   - a save writes rows that did not change, or writes over a newer revision
  *   - a write cut off half way leaves a plan in the live list and the archive at once, or loses one
+ *   - a sub-step cannot be added, edited, moved up or down, moved to another step, removed and brought back by undo
+ *     where it was; a sub-step can hold sub-steps; moving, copying, archiving or removing a step (and undoing it)
+ *     leaves its sub-steps behind; or a plan saved without sub-steps is rewritten, or reads differently, when opened
  *   - a number Brett sets is saved outside its range, or a change of one is not recorded
  *   - uninstalling the plugin leaves a row or a setting behind
  *   - a row of any table is not an object, uses the field kept for its owner's user id, or a store made for an owner
@@ -34,6 +37,7 @@ import type { PluginContext, PluginTable } from '../../../../framework/core/ambe
 import { MAX_BODY_BYTES, wallVerify } from '../../server/host';
 import { CONTRACT } from './contract';
 import * as plugin from './index';
+import * as M from './model';
 import { ARCHIVE_SCHEMA } from './model';
 import { fixId } from './importer';
 import * as Relay from './relay';
@@ -369,6 +373,174 @@ async function main() {
     mark = puts.length;
     await mine().change((doc) => { doc.items[0]!.title = 'Owned plan, renamed'; });
     check('an owned store still writes only what changed', same(puts.slice(mark).map((x) => x.split(':')[0]), ['state/journal', 'items/p-mine', 'state/head']), puts.slice(mark).join(' | '));
+  }
+
+  /* ---------------------------------------------------------------- sub-steps: inside their step, in the plan's own row */
+
+  {
+    const mem = new Map<string, Map<string, unknown>>();
+    const puts: string[] = [];
+    const ctxSub: StoreContext = {
+      settings: real.settings,
+      table: (id: string): PluginTable => {
+        const rows = mem.get(id) ?? mem.set(id, new Map()).get(id)!;
+        return {
+          get: async (r) => (rows.has(r) ? JSON.parse(JSON.stringify(rows.get(r))) : null), rows: async () => [...rows.keys()],
+          put: async (r, d) => { puts.push(`${id}/${r}`); rows.set(r, JSON.parse(JSON.stringify(d))); },
+          delete: async (r) => { rows.delete(r); },
+        };
+      },
+    };
+    // the store as the plugin uses it: the model fills a document in as it is read
+    const st = () => createStore(ctxSub, { now });
+    const rowText = (id: string) => JSON.stringify(mem.get('items')?.get(rowKey(id)) ?? null);
+    const subsOf = (step: Row) => ((step.subSteps as Row[] | undefined) ?? []).map((u) => `${String(u.title)}|${String(u.text)}`);
+    const codeOfSync = (fn: () => unknown): string => { try { fn(); return 'ok'; } catch (e) { return String((e as any)?.code ?? 'threw'); } };
+
+    // a plan saved before there were sub-steps
+    await st().change((doc) => {
+      doc.undo ??= [];
+      M.addPlan(doc, 'Old plan', { steps: [{ title: 'Old one', text: 'as it was' }, { title: 'Old two' }], by: 'brett' });
+    });
+    const oldId = (await st().load()).items[0]!.id;
+    const oldRow = rowText(oldId);
+    check('a plan saved with no sub-steps has no sub-step field in its row', oldRow.includes('"Old one"') && !oldRow.includes('subSteps'), oldRow.slice(0, 300));
+    let markP = puts.length;
+    const opened = await st().load();
+    await st().save(opened);
+    check('it opens unchanged and saves unchanged: no forced rewrite of its row (the head only), the row the same to the letter',
+      same(puts.slice(markP), ['state/head']) && rowText(oldId) === oldRow && opened.items[0]!.steps.every((x: Row) => !('subSteps' in x)), puts.slice(markP).join(' | '));
+    markP = puts.length;
+    await st().change((doc) => { M.editStep(doc, oldId, 1, { text: 'as it is now' }); });
+    check('its steps work as they did, and still no sub-step field is written', rowText(oldId).includes('as it is now') && !rowText(oldId).includes('subSteps') && puts.slice(markP).includes(`items/${rowKey(oldId)}`));
+    check('the store has no version to raise for them: the same schema, the same tables', (mem.get('state')?.get('head') as Row).$axf === 'build-studio-store@1' && same([...mem.keys()].sort(), ['items', 'state']));
+
+    // every action, each one saved and read back by a store that remembers nothing
+    const add = await st().change((doc) => {
+      const [, , a] = M.addSubStep(doc, oldId, 1, 'Sub A', { text: 'Text A' });
+      const [, , c] = M.addSubStep(doc, oldId, 1, '  Sub   C ', { text: 'Text C' });
+      const [, , b] = M.addSubStep(doc, oldId, 1, 'Sub B', { before: c.id });
+      M.addSubStep(doc, oldId, 1, 'Sub Z', { at: 0 });
+      return { a, b, c };
+    });
+    let got = (await st().load()).items[0]!;
+    check('add: a sub-step has a title, its own text and a stable id, and goes at the end, before or after another, or at a place',
+      same(subsOf(got.steps[0]), ['Sub Z|', 'Sub A|Text A', 'Sub B|', 'Sub C|Text C']) && /^ss-[0-9a-f]{8}$/.test(add.a.id) && new Set(got.steps[0].subSteps.map((u: Row) => u.id)).size === 4
+      && got.steps[0].subSteps[1].id === add.a.id && same(Object.keys(got.steps[0].subSteps[0]), CONTRACT.subSteps.fields) && !('subSteps' in got.steps[1]), JSON.stringify(got.steps[0].subSteps));
+    check('they are numbered from their step, and the step can say how many it has', same(M.numberedSubSteps(got.steps[0], 1).map((x) => x.n), ['1.1', '1.2', '1.3', '1.4']) && M.subStepCount(got.steps[0]) === 4 && M.subStepCount(got.steps[1]) === 0);
+    check('they are in the plan\'s own row: no row of their own', same([...mem.get('items')!.keys()], [rowKey(oldId)]) && rowText(oldId).includes('Text C'));
+
+    await st().change((doc) => { M.editSubStep(doc, oldId, 1, add.a.id, { title: 'Sub A, renamed' }); M.editSubStep(doc, oldId, 1, '1.4', { text: 'Text C, changed' }); M.editSubStep(doc, oldId, 'old one', 'sub b', { title: 'Sub B2', text: 'Text B' }); });
+    got = (await st().load()).items[0]!;
+    check('edit: the title, the text, or both; found by id, by number or by its words; its id stays', same(subsOf(got.steps[0]), ['Sub Z|', 'Sub A, renamed|Text A', 'Sub B2|Text B', 'Sub C|Text C, changed']) && got.steps[0].subSteps[1].id === add.a.id);
+    const doc0 = await st().load();
+    check('an edit of anything else is refused, and so is one nobody knows', codeOfSync(() => M.editSubStep(doc0, oldId, 1, add.a.id, { done: true })) === 'invalid' && codeOfSync(() => M.editSubStep(doc0, oldId, 1, add.a.id, {})) === 'invalid'
+      && codeOfSync(() => M.editSubStep(doc0, oldId, 1, add.a.id, { title: ' ' })) === 'invalid' && codeOfSync(() => M.editSubStep(doc0, oldId, 1, 'nobody', { title: 'x' })) === 'not_available'
+      && codeOfSync(() => M.addSubStep(doc0, oldId, 1, '')) === 'invalid' && codeOfSync(() => M.addSubStep(doc0, 'no such plan at all', 1, 'x')) === 'not_available');
+
+    await st().change((doc) => { M.moveSubStep(doc, oldId, 1, add.a.id, { delta: -1 }); M.moveSubStep(doc, oldId, 1, add.b.id, { delta: 1 }); });
+    got = (await st().load()).items[0]!;
+    check('move up and move down, one place', same(subsOf(got.steps[0]).map((x) => x.split('|')[0]), ['Sub A, renamed', 'Sub Z', 'Sub C', 'Sub B2']));
+    await st().change((doc) => { M.moveSubStep(doc, oldId, 1, add.a.id, { delta: -1 }); M.moveSubStep(doc, oldId, 1, add.b.id, { delta: 1 }); });
+    check('the first cannot go higher, the last cannot go lower', same(subsOf((await st().load()).items[0]!.steps[0]).map((x) => x.split('|')[0]), ['Sub A, renamed', 'Sub Z', 'Sub C', 'Sub B2']));
+    const movedTo = await st().change((doc) => { const [, step, u] = M.moveSubStep(doc, oldId, 1, add.c.id, { to: 2 }); M.moveSubStep(doc, oldId, 1, 'sub z', { to: 'old two', index: 0 }); return { step: step.id, id: u.id }; });
+    got = (await st().load()).items[0]!;
+    check('move to another step: it leaves its step and is under the other, with its id, title and text', same(subsOf(got.steps[0]).map((x) => x.split('|')[0]), ['Sub A, renamed', 'Sub B2'])
+      && same(subsOf(got.steps[1]), ['Sub Z|', 'Sub C|Text C, changed']) && movedTo.step === got.steps[1].id && movedTo.id === add.c.id && got.steps[1].subSteps[1].id === add.c.id
+      && same(M.numberedSubSteps(got.steps[1], 2).map((x) => x.n), ['2.1', '2.2']), JSON.stringify(got.steps.map(subsOf)));
+
+    // remove, and undo: it comes back at the place it was
+    const undoBefore = (await st().load()).undo.length;
+    await st().change((doc) => { M.removeSubStep(doc, oldId, 2, 1, 'brett'); });
+    got = (await st().load()).items[0]!;
+    const afterRemove = await st().load();
+    check('remove: it is gone from its step, and kept in the undo list', same(subsOf(got.steps[1]), ['Sub C|Text C, changed']) && afterRemove.undo.length === undoBefore + 1 && afterRemove.undo.at(-1).kind === CONTRACT.subSteps.undoKind && afterRemove.undo.at(-1).item.title === 'Sub Z');
+    const undone = await st().change((doc) => { const u = M.undo(doc, 'brett'); return { kind: u.kind, title: u.subStep?.title }; });
+    got = (await st().load()).items[0]!;
+    check('undo of a remove: it comes back where it was, the same', undone.kind === 'sub-step' && undone.title === 'Sub Z' && same(subsOf(got.steps[1]), ['Sub Z|', 'Sub C|Text C, changed']) && (await st().load()).undo.length === undoBefore);
+    await st().change((doc) => { M.removeSubStep(doc, oldId, 1, 1); M.removeSubStep(doc, oldId, 1, 1); });
+    got = (await st().load()).items[0]!;
+    check('a step whose last sub-step is removed has no sub-step field again', !('subSteps' in got.steps[0]) && M.subStepCount(got.steps[0]) === 0);
+    await st().change((doc) => { M.undo(doc); M.undo(doc); });
+    got = (await st().load()).items[0]!;
+    check('and both come back, in their places', same(subsOf(got.steps[0]).map((x) => x.split('|')[0]), ['Sub A, renamed', 'Sub B2']));
+    // its step was removed after it: undo brings the step back first, then the sub-step into it
+    await st().change((doc) => { M.removeSubStep(doc, oldId, 2, 'sub c'); M.removeStep(doc, oldId, 2); });
+    await st().change((doc) => { M.undo(doc); M.undo(doc); });
+    got = (await st().load()).items[0]!;
+    check('a sub-step removed before its step was removed comes back into it once the step is back', same(subsOf(got.steps[1]), ['Sub Z|', 'Sub C|Text C, changed']));
+    // its step is gone for good: it comes back as a step, so nothing is lost
+    const lost = await st().change((doc) => { M.removeSubStep(doc, oldId, 2, 'sub c'); const it = M.find(doc, oldId); it.steps.splice(1, 1); const u = M.undo(doc); return { kind: u.kind, title: u.step?.title, text: u.step?.text, n: it.steps.length }; });
+    check('a sub-step whose step is gone comes back as a step of its plan: never lost', lost.kind === 'step' && lost.title === 'Sub C' && lost.text === 'Text C, changed' && lost.n === 2, JSON.stringify(lost));
+
+    // one level only
+    const deep = await st().change((doc) => {
+      const it = M.find(doc, oldId);
+      const sub = it.steps[0].subSteps[0];
+      sub.subSteps = [{ id: 'ss-deep', title: 'Second level', text: 'never' }]; // written by hand, past the model
+      return { addUnder: codeOfSync(() => M.addSubStep(doc, oldId, sub.id, 'Under a sub-step')), editIn: codeOfSync(() => M.editSubStep(doc, oldId, 1, sub.id, { subSteps: [{ title: 'x' }] })), moveUnder: codeOfSync(() => M.moveSubStep(doc, oldId, 1, 2, { to: sub.id })) };
+    });
+    got = (await st().load()).items[0]!;
+    check('one level only: a sub-step cannot be added, moved or edited under a sub-step', deep.addUnder === 'not_available' && deep.editIn === 'invalid' && deep.moveUnder === 'not_available', JSON.stringify(deep));
+    check('and a second level written by hand is never read back: a sub-step is its own five fields', !JSON.stringify(got).includes('Second level') && got.steps[0].subSteps.every((u: Row) => same(Object.keys(u), CONTRACT.subSteps.fields)), JSON.stringify(got.steps[0].subSteps));
+    await st().save(await st().load());
+    check('nor kept in the row after the next save', !rowText(oldId).includes('Second level') && !rowText(oldId).includes('ss-deep'));
+    const full = await st().change((doc) => { const it = M.find(doc, oldId); for (let i = M.subStepCount(it.steps[0]); i < CONTRACT.subSteps.max; i++) M.addSubStep(doc, oldId, 1, `Fill ${i}`); return codeOfSync(() => M.addSubStep(doc, oldId, 1, 'One too many')); });
+    check('a step holds the contract\'s most and not one more', full === 'invalid' && M.subStepCount((await st().load()).items[0]!.steps[0]) === CONTRACT.subSteps.max);
+    await st().change((doc) => { const it = M.find(doc, oldId); it.steps[0].subSteps = it.steps[0].subSteps.slice(0, 2); });
+
+    // what happens to a step happens to its sub-steps
+    await st().change((doc) => { M.addSubStep(doc, oldId, 2, 'Kid of the restored step', { text: 'Kid text' }); M.addPlan(doc, 'Other plan', { steps: [{ title: 'Other step' }], index: 'end' }); });
+    const startSubs = subsOf((await st().load()).items[0]!.steps[0]);
+    const firstStepId = (await st().load()).items[0]!.steps[0].id;
+    await st().change((doc) => { M.moveStep(doc, oldId, firstStepId, { delta: 1 }); });
+    got = (await st().load()).items[0]!;
+    check('moving a step takes its sub-steps with it, numbered from its new place', got.steps[1].id === firstStepId && same(subsOf(got.steps[1]), startSubs) && same(M.numberedSubSteps(got.steps[1], 2).map((x) => x.n), ['2.1', '2.2']) && same(subsOf(got.steps[0]), ['Kid of the restored step|Kid text']));
+    await st().change((doc) => { M.moveStep(doc, oldId, firstStepId, { to: 'Other plan' }); });
+    let all = await st().load();
+    const other = all.items.find((i) => i.title === 'Other plan')!;
+    check('moving a step to another plan takes them too', same(subsOf(other.steps[1]), startSubs) && !all.items[0]!.steps.some((x: Row) => x.id === firstStepId) && rowText(other.id).includes('Sub B2'));
+    const copy = await st().change((doc) => M.duplicatePlan(doc, other.id, 'brett').id);
+    all = await st().load();
+    const copied = all.items.find((i) => i.id === copy)!;
+    const idsOf = (it: Row) => (it.steps as Row[]).flatMap((x) => ((x.subSteps as Row[] | undefined) ?? []).map((u) => String(u.id)));
+    check('copying a plan copies its steps\' sub-steps, each under an id of its own', same(subsOf(copied.steps[1]), startSubs) && idsOf(copied).length === 2 && idsOf(copied).every((id) => !idsOf(other).includes(id)) && same(subsOf(all.items.find((i) => i.id === other.id)!.steps[1]), startSubs));
+    await st().change((doc) => { M.removeStep(doc, other.id, firstStepId, 'brett'); });
+    check('removing a step removes its sub-steps with it', !rowText(other.id).includes('Sub B2') && (await st().load()).undo.at(-1).item.subSteps.length === 2);
+    await st().change((doc) => { M.undo(doc); });
+    check('and undo brings the step back with every one of them', same(subsOf((await st().load()).items.find((i) => i.id === other.id)!.steps[1]), startSubs));
+    await st().change((doc) => { M.removePlan(doc, copy, 'brett'); });
+    await st().change((doc) => { M.undo(doc); });
+    check('a removed plan comes back with its steps\' sub-steps', same(subsOf((await st().load()).items.find((i) => i.id === copy)!.steps[1]), startSubs));
+
+    // archive: a step, then its plan (one write with the move, as the plugin does it)
+    const d1 = await st().load();
+    const p1 = M.find(d1, other.id);
+    const [si, sArch] = M.findStep(p1, firstStepId);
+    p1.steps.splice(si, 1);
+    const stepRow = M.archiveRow(sArch, { kind: 'step', by: 'brett', reason: 'later', plan: p1, rowId: M.archiveId('bs', p1.id, sArch.id) });
+    await st().move(d1, [stepRow]);
+    const archivedStep = (await st().archiveGet(String(stepRow.id))) as Row;
+    check('archiving a step takes its sub-steps into the archive with it, and out of the live plan', same(subsOf(archivedStep.item as Row), startSubs) && !rowText(other.id).includes('Sub B2'), JSON.stringify(archivedStep).slice(0, 300));
+    const d2 = await st().load();
+    const backPlan = M.fromArchive(archivedStep, 'brett');
+    d2.items.unshift(backPlan);
+    await st().move(d2, [], [String(stepRow.id)]);
+    check('and it comes back from the archive with them', same(subsOf((await st().load()).items.find((i) => i.id === backPlan.id)!.steps[0]), startSubs) && (await st().archiveGet(String(stepRow.id))) === null);
+    const d3 = await st().load();
+    const p3 = M.find(d3, copy);
+    d3.items.splice(M.indexOf(d3, p3.id), 1);
+    const planRow = M.archiveRow(p3, { kind: 'plan', by: 'brett', reason: 'done' });
+    await st().move(d3, [planRow]);
+    const d4 = await st().load();
+    d4.items.push(M.fromArchive((await st().archiveGet(String(planRow.id))) as Row, 'brett'));
+    await st().move(d4, [], [String(planRow.id)]);
+    check('archiving a plan and bringing it back keeps every sub-step of every step', same(subsOf((await st().load()).items.find((i) => i.id === copy)!.steps[1]), startSubs));
+
+    // through all of that the plan saved before sub-steps and the untouched plan stayed their own rows
+    markP = puts.length;
+    await st().save(await st().load());
+    check('a save of plans with sub-steps that did not change writes the head only', same(puts.slice(markP), ['state/head']), puts.slice(markP).join(' | '));
   }
 
   /* ---------------------------------------------------------------- the lists carry each row's mark */

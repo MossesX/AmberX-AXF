@@ -26,6 +26,10 @@
  *   - Testing has no Fix Library, or it cannot be added to, changed, searched, removed and brought back
  *   - a feature of the old screen is missing (the list at the end)
  *   - a command that names who asked (`by`: a pipeline, an agent) moves his screen
+ *   - a live update (a change by a pipeline or an agent, or the page being read again) closes, moves or changes what
+ *     is open or half done on his screen: the section, an opened plan, an expanded step, a container opened or closed
+ *     (the new plan form, a plan's details, its steps, its new step line), a dialog, what is searched for, a field's
+ *     words, or the id anything on the page is found by again
  *   - anything is kept outside the plugin's own rows on axHub, or anything is left after the app is uninstalled
  */
 import { createAmberxShell } from '../../../../framework/core/amberx-shell';
@@ -34,7 +38,7 @@ import { createAppRegistry } from '../../../../framework/core/amberx-apps';
 import { pageActions, pageProblems } from '../../../../framework/core/engines/page';
 import { parseAddress } from '../../../../framework/core/engines/console-control';
 import { readPluginFolders } from '../../server/files';
-import { appScreens } from '../../server/host';
+import { HOST_DOMAIN, HOST_ENV, appScreens, createHost, wallSign } from '../../server/host';
 import { pluginSource } from '../../server/plugins';
 import { PAGE_ADDRESS, SECTIONS } from './screen';
 import { ID, APP, OWNER, isMain, runSequence, type HostParts, type Phases, type TestFile } from './screen/test-setup';
@@ -85,6 +89,26 @@ export const phases: Phases = {
     const badScreen = (await appScreens(shell, [{ app: 'bad-page', width: 900, height: 600 }], apps) as any)['bad-page'];
     check('a page that is not a page@1 document is refused in plain words, not handed to the port', badScreen?.ok === false && badScreen.code === 'invalid' && /not a page@1 document/.test(badScreen.message) && /title/.test(badScreen.message), badScreen);
     await shell.uninstall('bad-page');
+
+    // the page on the desktop hears a change made somewhere else by a count the host keeps of the commands that ran
+    // (`turn`), and draws again when it moved. Reading the desktop runs each open window's `screen`: that is no change
+    {
+      const SECRET = 'screen-test-secret-0123456789abcdef0123456789ab';
+      const env: Record<string, string> = { [HOST_ENV.secret]: SECRET, [HOST_ENV.trust]: '1', [HOST_ENV.sha]: 'screen-test' };
+      const host = createHost({ shell, apps, env: (n: string) => env[n] });
+      const get = async (path: string): Promise<any> => {
+        const now = Math.floor(Date.now() / 1000);
+        const r = await host.handle({ method: 'GET', url: path, headers: { host: HOST_DOMAIN, 'x-auth-via': 'session', 'x-auth-user': 'brett', 'x-auth-role': 'admin', 'x-auth-perms': '*', 'x-auth-sig': wallSign(SECRET, 'brett', 'admin', '*', HOST_DOMAIN, now) }, body: '' });
+        return JSON.parse(String(r.body));
+      };
+      const one = await get('/api/shell');
+      const two = await get('/api/shell');
+      const heard = await get('/api/shell/leave');
+      check('reading the desktop with Build Studio open is no change: the page is not told to draw again (it was, every two seconds, and each draw closed the open drop-down)',
+        one.appScreens?.[ID]?.ok === true && typeof one.turn === 'number' && two.turn === one.turn && heard.turn === one.turn, { one: one.turn, two: two.turn, heard: heard.turn, screen: one.appScreens?.[ID]?.ok });
+      await run('plans', { by: 'agent' });
+      check('a command run by somebody else is a change: the page hears it', (await get('/api/shell/leave')).turn === one.turn + 1);
+    }
   },
   'nav': async (h) => {
     const { check, page, sound, manifest } = h;
@@ -130,13 +154,85 @@ export const phases: Phases = {
     await run('orchestrator', { by: 'pipeline' });
     await run('plan', { id: second.plan.id, by: 'agent' });
     await run('models', { id: second.plan.id, by: 'agent' });
+    // (sub-steps too: an agent adds, moves and brings one back on a plan he does not have open)
+    const subHost = await run('plan.add', { title: 'Sub-steps an agent changes', steps: [{ title: 'One' }, { title: 'Two' }], by: 'agent' });
+    const agentSub = await run('sub-step.add', { id: subHost.plan.id, step: subHost.plan.steps[0].id, title: 'An agent\'s sub-step', by: 'agent' });
+    await run('sub-step.move', { id: subHost.plan.id, step: subHost.plan.steps[0].id, subStep: agentSub.subStep.id, to: subHost.plan.steps[1].id, by: 'agent' });
+    await run('sub-step.remove', { id: subHost.plan.id, step: subHost.plan.steps[1].id, subStep: agentSub.subStep.id, by: 'agent' });
+    await run('sub-step.undo', { by: 'agent' });
     p = await page();
-    check('a command that names who asked leaves his screen where it was', p.section === 'plans' && !p.dialog && !block(p, 'grid', 'plans').rows.some((r: any) => r.open));
+    check('a command that names who asked leaves his screen where it was', agentSub.ok && p.section === 'plans' && !p.dialog && !block(p, 'grid', 'plans').rows.some((r: any) => r.open));
+    await run('plan.remove', { id: subHost.plan.id, by: 'agent' });
     check('by voice a page is asked for by name', (await say('go to build studio the fix library')).ok && (await page()).section === 'fixes' && (await say('show the archive')).ok && (await page()).section === 'archive');
     const shown = await say(`show step 1 of ${second.plan.title}`);
     p = await page();
     check('by voice: "show step 1 of …" opens the build on that step and reads it', shown.ok && shown.command === `${ID}.step.show` && /Step 1 of/.test(shown.said) && blocksOf(p).some((b) => b.kind === 'grid' && b.id === 'steps' && b.rows[0].open === true), shown.said);
     check('a page that is not one of its pages is refused with the pages it has', (await run('go', { to: 'nowhere' })).ok === false && /Fix Library/.test((await run('go', { to: 'nowhere' })).message));
+
+    /* ---------------------------------------------------------------- live updates: what is open or half done on his screen outlives them */
+
+    // his screen: a plan open in the plans, a step of it expanded, the list searched, and a dialog (the columns) over it
+    const mine = await run('plan.add', { title: 'Open while updates come in', notes: 'Half written notes', steps: [{ title: 'Step that stays open', text: 'its words' }, { title: 'Another step' }] });
+    const other = await run('plan.add', { title: 'Open while updates come in, the other', by: 'agent' });
+    await run('plan', { id: mine.plan.id, step: mine.plan.steps[0].id });
+    await run('search', { list: 'plans', q: 'open while updates' });
+    // and its containers left the other way from how they start: the new plan form and the details open, the steps closed
+    await run('unfold', { part: 'new-plan' });
+    await run('unfold', { part: 'details', id: mine.plan.id });
+    await run('fold', { part: 'steps', id: mine.plan.id });
+    await run('dialog', { dialog: 'columns' });
+    /** What is open or half done on a page, and every id the port finds a thing by again after a draw. */
+    const openOn = (pg: any) => {
+      const grids = blocksOf(pg).filter((b: any) => b.kind === 'grid');
+      const forms = blocksOf(pg).filter((b: any) => b.kind === 'form');
+      const editor = forms.flatMap((f: any) => f.fields.map((x: any) => [`${f.id}-${x.id}`, x.value] as const)).filter(([id]: readonly [string, unknown]) => /title|notes/.test(id));
+      return {
+        open: JSON.stringify({
+          section: pg.section, dialog: pg.dialog?.id ?? null,
+          rows: grids.flatMap((g: any) => g.rows.filter((r: any) => r.open).map((r: any) => `${g.id}/${r.id}`)),
+          folds: blocksOf(pg).filter((b: any) => b.kind === 'section' && b.fold).map((b: any) => `${b.id}:${b.folded ? 'closed' : 'open'}`),
+          searched: blocksOf(pg).filter((b: any) => b.kind === 'toolbar').flatMap((t: any) => t.groups.flatMap((g: any) => g.items.filter((i: any) => i.kind === 'search').map((i: any) => i.value))),
+          typed: editor.filter(([, v]: readonly [string, unknown]) => /Open while updates come in$|Half written notes|its words/.test(String(v))),
+        }),
+        ids: new Set<string>([...blocksOf(pg).map((b: any) => `${b.kind}:${b.id ?? ''}`), ...forms.flatMap((f: any) => f.fields.map((x: any) => `field:${f.id}-${x.id}`)), ...grids.flatMap((g: any) => g.rows.map((r: any) => `row:${g.id}/${r.id}`))]),
+      };
+    };
+    p = await page();
+    const was = openOn(p);
+    check('his screen has a plan open, a step of it expanded, its containers as he left them, a search and a dialog before the updates', p.section === 'plans' && p.dialog?.id === 'columns' && JSON.parse(was.open).rows.length >= 2 && JSON.parse(was.open).searched[0] === 'open while updates' && JSON.parse(was.open).typed.length >= 2 && ['plan-new:open', 'plan-details:open', 'steps:closed', 'step-new:closed'].every((f) => JSON.parse(was.open).folds.includes(f)), was.open);
+    const updates: Array<[string, () => Promise<any>, string]> = [
+      ['a plan renamed by an agent', () => run('plan.edit', { id: other.plan.id, patch: { title: 'Open while updates come in, renamed' }, by: 'agent' }), 'Open while updates come in, renamed'],
+      ['a plan added by a pipeline', () => run('plan.add', { title: 'Open while updates come in, a third', by: 'pipeline' }), 'Open while updates come in, a third'],
+      ['a step added to the open plan by a pipeline', () => run('step.add', { id: mine.plan.id, title: 'Step from the pipeline', by: 'pipeline' }), 'Step from the pipeline'],
+      ['the page read again, twice, at a phone\'s width too', async () => { await page(h.PHONE); return page(); }, 'Step from the pipeline'],
+      ['the orchestrator and the archive asked for by an agent', async () => { await run('orchestrator', { by: 'agent' }); return run('archive', { by: 'agent' }); }, 'Step from the pipeline'],
+    ];
+    for (const [what, change, shows] of updates) {
+      const r = await change();
+      p = await page();
+      const now = openOn(p);
+      check(`live update (${what}): it came in`, r.ok !== false && JSON.stringify(p).includes(shows), r);
+      check(`live update (${what}): the section, the open plan, the expanded step, every container open or closed, the search, the dialog and the fields' words are as they were`, now.open === was.open, { was: was.open, now: now.open });
+      check(`live update (${what}): everything on the page keeps the id it is found by again (an open drop-down or menu, a field typed in, the scroll)`, [...was.ids].every((id) => now.ids.has(id)), [...was.ids].filter((id) => !now.ids.has(id)));
+    }
+    // a new piece of the screen keeps what it opens by a name (`setOpen`): only what is about a thing that is gone closes
+    {
+      const shared = await import('./screen/shared');
+      const l = shared.liveOf({} as any);
+      const part = `${mine.plan.id}/${mine.plan.steps[0].id}`;
+      shared.setOpen(l, 'container', mine.plan.id); shared.setOpen(l, 'reading', part); shared.setOpen(l, 'container', 'p-not-there');
+      const there = (id: string) => id.split('/')[0] === mine.plan.id;
+      for (let i = 0; i < 3; i++) shared.closeGone(l, there);
+      check('a thing a piece opened by its name stays open, drawing after drawing, and one about a plan that is gone closes', shared.isOpen(l, 'container', mine.plan.id) && shared.isOpen(l, 'reading', part) && !shared.isOpen(l, 'container', 'p-not-there') && l.open.size === 2, [...l.open]);
+      check('opening by name toggles, and says what it is now', shared.setOpen(l, 'container', mine.plan.id) === false && shared.setOpen(l, 'container', mine.plan.id) === true && shared.setOpen(l, 'reading', part, false) === false && !shared.isOpen(l, 'reading', part));
+    }
+    // what is gone closes by itself, and nothing else does
+    await run('dialog.close');
+    await run('archive.add', { id: mine.plan.id, reason: 'done elsewhere', by: 'pipeline' });
+    p = await page();
+    check('an open plan archived by somebody else closes by itself, and the section and the search stay', p.section === 'plans' && !block(p, 'grid', 'plans').rows.some((r: any) => r.open) && JSON.parse(openOn(p).open).searched[0] === 'open while updates');
+    await run('search', { list: 'plans', q: '' });
+    for (const id of [other.plan.id, mine.plan.id]) await run('archive.add', { id, reason: 'test', by: 'test' }).catch(() => undefined);
   },
   'old-screen': async (h) => {
     const { check, registered, manifest } = h;
@@ -185,7 +281,7 @@ export const phases: Phases = {
     const code = ['screen.ts', 'fixes.ts', 'index.ts', ...screenParts].map((f) => fs.readFileSync(path.join(here, f), 'utf8')).join('\n');
     check('the screen keeps nothing by itself: no file, no browser storage, no cookie', !/localStorage|sessionStorage|indexedDB|document\.cookie|node:fs|writeFile|require\(/.test(code));
     check('what it saves is in its own rows on axHub', (await keysOf(OWNER)).length > 0 && [...asked].every((o) => o === OWNER || o === 'plugins/amberx-shell' || o.startsWith('plugins/') || o.startsWith('apps/')), [...asked]);
-    check('the manifest names every command the code has, and the screen\'s among them', ['screen', 'go', 'filter', 'sort', 'search', 'slots', 'slot.show', 'dialog', 'dialog.close', 'fix-library', 'fix.add', 'fix.edit', 'fix.remove', 'fix.undo', 'pipeline.fixes'].every((id) => manifest.commands.some((c: any) => c.id === id)));
+    check('the manifest names every command the code has, and the screen\'s among them', ['screen', 'go', 'step.editing', 'step.reading', 'filter', 'sort', 'search', 'slots', 'slot.show', 'dialog', 'dialog.close', 'fix-library', 'fix.add', 'fix.edit', 'fix.remove', 'fix.undo', 'pipeline.fixes'].every((id) => manifest.commands.some((c: any) => c.id === id)));
     const un = await apps.uninstall(APP);
     await apps.idle();
     const left = await apps.leftovers(APP);

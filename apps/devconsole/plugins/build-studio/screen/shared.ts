@@ -87,7 +87,27 @@ export function savedView(doc: M.Doc): SavedView {
   };
 }
 
-/** What is open on the running screen. Never saved. */
+/**
+ * What is open on the running screen. Never saved.
+ *
+ * How anything on this screen stays open, or half done, through a live update (the page being read again by itself,
+ * a change by the pipeline, an agent or another device). It is one rule, in two halves, and a new piece of the
+ * screen (a container that folds, a reading view, a sub-step) gets it by following it, with no code of its own:
+ *
+ *   1. What is open is kept here, never in the page that is answered. A drawing (`../screen.ts`) is made from the
+ *      document on axHub and this, and changes nothing of this except to close what is gone (its plan was removed).
+ *      Only a person's own command (one with no `by`: a tap, voice) opens, closes or moves anything here; a command
+ *      that names who asked never does (`after` in `commands.ts`). So a piece that opens and closes keeps that in
+ *      `open` below (`isOpen`, `setOpen`), or in a field of its own here, and reads it when it draws.
+ *   2. Everything the page draws keeps the same id from one drawing to the next (a block's `id`, a field's, a row's:
+ *      made from what it is about, a plan's or a step's id, never from its place in a list or the time). The desktop's
+ *      page finds things again by the address made from those ids, and so keeps through a draw what only it knows:
+ *      the open drop-down and its list, an open menu, the words typed in a field with the caret, the keyboard's
+ *      place, and where the page is scrolled (`apps/devconsole/desk/pick.mjs` `keepOpenPick`, `desk/draw.mjs`
+ *      `keepPlace`). A drop-down is a `select` field or toolbar item of the page: it has this by being one.
+ *
+ * `../screen.test.ts` (live updates) and `../dropdown.clickthrough.test.ts` fail when either half is broken.
+ */
 export interface Live {
   section: Section;
   /** the plan or build that is open in its list, and which of its steps are open */
@@ -103,13 +123,88 @@ export interface Live {
   archiveLimit: number;
   /** what the new-plan form starts with (Add a feature on an app) */
   draft: { type: string; app: string } | null;
+  /** anything else that is open, by a name of its own (`openKey`): what a new piece of the screen opens and closes */
+  open: Set<string>;
 }
 export const lives = new WeakMap<PluginContext, Live>();
 export const liveOf = (ctx: PluginContext): Live => {
   let l = lives.get(ctx);
-  if (!l) lives.set(ctx, (l = { section: 'plans', item: null, steps: new Set(), apps: new Set(), archived: null, run: null, fix: null, app: null, dialog: null, q: {}, archiveLimit: ARCHIVE_PAGE, draft: null }));
+  if (!l) lives.set(ctx, (l = { section: 'plans', item: null, steps: new Set(), apps: new Set(), archived: null, run: null, fix: null, app: null, dialog: null, q: {}, archiveLimit: ARCHIVE_PAGE, draft: null, open: new Set() }));
   return l;
 };
+/** The name a thing that opens is kept by: what kind of thing it is, and the id of what it is about (`container:p-12`, `reading:p-12/s-3`). */
+export const openKey = (kind: string, id: string) => `${kind}:${id}`;
+export const isOpen = (live: Live, kind: string, id: string): boolean => live.open.has(openKey(kind, id));
+/** Opens or closes a thing (no `on`: the other way round); answers whether it is open now. Only for a person's own command. */
+export function setOpen(live: Live, kind: string, id: string, on?: boolean): boolean {
+  const key = openKey(kind, id);
+  const next = on ?? !live.open.has(key);
+  if (next) live.open.add(key); else live.open.delete(key);
+  return next;
+}
+/**
+ * Closes what was open about things that are gone: `has(id, kind)` says whether what a name is about is still there.
+ * For the piece that opened them to call when it draws, with what it knows to be there (a name left behind does no
+ * harm: nothing is drawn for a thing that is gone).
+ */
+export function closeGone(live: Live, has: (id: string, kind: string) => boolean): void {
+  for (const key of [...live.open]) { const at = key.indexOf(':'); if (!has(key.slice(at + 1), key.slice(0, at))) live.open.delete(key); }
+}
+
+/* ------------------------------------------------------------------ containers that fold */
+
+/**
+ * The parts of the screen that fold, each a container (a page@1 `section` with its `fold` press): what it is called
+ * when it is said, and whether it starts open. `new-plan` is on the Plans screen (one, `id` = `plans`); the others are
+ * an open plan's, one per plan (`id` = the plan's id). Kept by the rule at `Live`: in `open`, by `openKey`, as the way
+ * a person left it (`container-open` or `container-shut`); nothing kept = how it starts.
+ */
+export const CONTAINERS = Object.freeze({
+  'new-plan': { label: 'New plan', open: false, section: 'plan-new' },
+  details: { label: "The plan's details", open: false, section: 'plan-details' },
+  steps: { label: 'Steps', open: true, section: 'steps' },
+  'new-step': { label: 'New step', open: false, section: 'step-new' },
+} as const);
+export type ContainerPart = keyof typeof CONTAINERS;
+export const isContainerPart = (v: unknown): v is ContainerPart => typeof v === 'string' && Object.prototype.hasOwnProperty.call(CONTAINERS, v);
+/** What a container's state is kept by in `Live.open`: its part and what it is about (`container-open:steps/p-12`). */
+const containerKey = (part: ContainerPart, id: string) => `${part}/${id}`;
+/** Whether a container is open now: as a person left it, else how it starts. */
+export function containerOpen(live: Live, part: ContainerPart, id: string): boolean {
+  if (isOpen(live, 'container-shut', containerKey(part, id))) return false;
+  if (isOpen(live, 'container-open', containerKey(part, id))) return true;
+  return CONTAINERS[part].open;
+}
+/** Opens or closes one container (no `on`: the other way round); answers whether it is open now. Only for a person's own command. */
+export function setContainer(live: Live, part: ContainerPart, id: string, on?: boolean): boolean {
+  const next = on ?? !containerOpen(live, part, id);
+  setOpen(live, 'container-open', containerKey(part, id), next);
+  setOpen(live, 'container-shut', containerKey(part, id), !next);
+  return next;
+}
+/** The id of the plan a kept container state is about (null for the Plans screen's own, or a name of another kind). */
+export function containerPlanOf(kind: string, rest: string): string | null {
+  if (kind !== 'container-open' && kind !== 'container-shut') return null;
+  const at = rest.indexOf('/');
+  return at > 0 && rest.slice(0, at) !== 'new-plan' ? rest.slice(at + 1) : null;
+}
+
+/**
+ * A container that folds: a card with its header (the title, a count, its own presses) and the press that opens and
+ * closes it (a real button with `aria-expanded`, drawn by the port; the same `fold` command by voice, REST and MCP).
+ * Folded, the port draws only the header; the blocks stay in the document, so what a field holds, and what was typed
+ * in it (kept by the field's address, which does not change), is there again when it opens.
+ */
+export function container(d: Draw, part: ContainerPart, id: string, title: string, blocks: Rec[], more: { badge?: number; actions?: Rec[]; hint?: string } = {}): Rec {
+  const open = containerOpen(d.live, part, id);
+  const args: Args = part === 'new-plan' ? { part } : { part, id };
+  const what = more.hint ?? title;
+  return {
+    kind: 'section', id: CONTAINERS[part].section, title, ...(more.badge ? { badge: more.badge } : {}), ...(more.actions?.length ? { actions: more.actions } : {}),
+    fold: act(`${CONTAINERS[part].section}-fold`, open ? `Close ${what}` : `Open ${what}`, 'fold', { ...args, open: !open }, { hint: open ? `Close ${what}` : `Open ${what}` }),
+    folded: !open, blocks,
+  };
+}
 
 /** What the screen takes from the plugin's commands file: how the document is read and changed, and the store. */
 export interface ScreenDeps {
