@@ -1,0 +1,5 @@
+axf-list-item@1 key=14800
+  { id: "check-work", job: "console",
+    what: "work@1: work.json replay (same file as the kernel's WorkConformanceTest) + a host over the reducer",
+    run: "npx -y tsx framework/spec/check-work.mts",
+    paths: ["framework/spec/check-work.mts"] },

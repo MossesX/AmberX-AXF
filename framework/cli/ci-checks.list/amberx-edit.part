@@ -1,0 +1,5 @@
+axf-list-item@1 key=18900
+  { id: "amberx-edit", job: "console",
+    what: "edit mode on the AmberX shell (amberx-edit@1): tap a piece, change it, saved as asset changes, every tweak logged",
+    run: "npx -y tsx framework/core/amberx-edit.test.ts",
+    paths: ["framework/core/amberx-edit.ts","framework/core/amberx-edit.test.ts"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=1100
+  { id: "deploy-claude-login-notify-test", job: "engine",
+    what: "every Claude sign-in verified and every token refresh confirmed saved: one phone alert each, never a token",
+    run: "node deploy/claude-login-notify.test.mjs",
+    paths: ["apps/console-web/plugins/","deploy/claude-login-notify.mjs","deploy/claude-login-notify.test.mjs","deploy/claude-login.mjs","deploy/claude-token-save.mjs"] },

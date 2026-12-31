@@ -1,0 +1,5 @@
+axf-list-item@1 key=7700
+  { id: "check-xlayout", job: "console",
+    what: "xlayout@1 (Molly as one app): apps, merge modes, IDE block, toolbar slots, guest URLs (xlayout.json)",
+    run: "npx -y tsx framework/spec/check-xlayout.mts",
+    paths: ["apps/","framework/spec/check-xlayout.mts"] },

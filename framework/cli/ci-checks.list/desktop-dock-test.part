@@ -1,0 +1,5 @@
+axf-list-item@1 key=23800
+  { id: "desktop-dock-test", job: "console",
+    what: "desktop-dock@1 and dock-prefs@1: what is kept (one row on axHub, none at the defaults; Desktop and Settings never both gone), the dock's menu and each app's menu on it (only what works now), the Dock section of Desktop settings; every dock command by its args and by voice; New window only where the dock allows it and never for an app that runs in one window; the dock groups an app's windows with their count; each window keeps its own page; a second person's dock is their own",
+    run: "npx -y tsx framework/core/desktop-dock.test.ts",
+    paths: ["framework/core/desktop-dock.ts","framework/core/desktop-dock.test.ts","framework/core/desktop-settings.ts","framework/core/settings-page.ts","framework/core/amberx-desktop.ts","framework/core/amberx-shell.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-loader.ts"] },

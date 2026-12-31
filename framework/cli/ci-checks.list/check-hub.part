@@ -1,0 +1,5 @@
+axf-list-item@1 key=14400
+  { id: "check-hub", job: "console",
+    what: "lib-hub: hub-approvals.json replay (same file as Kotlin) + feed client + watcher",
+    run: "npx -y tsx framework/spec/check-hub.mts",
+    paths: ["framework/spec/check-hub.mts"] },

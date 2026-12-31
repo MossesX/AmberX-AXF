@@ -1,0 +1,5 @@
+axf-list-item@1 key=900
+  { id: "deploy-claude-token-save-test", job: "engine",
+    what: "rotated Claude tokens: saved back at once to every store of that login, never to another account",
+    run: "node deploy/claude-token-save.test.mjs",
+    paths: ["apps/console-web/plugins/","deploy/claude-login-notify.mjs","deploy/claude-login.mjs","deploy/claude-token-save.mjs","deploy/claude-token-save.test.mjs"] },

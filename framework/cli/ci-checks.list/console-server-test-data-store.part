@@ -1,0 +1,5 @@
+axf-list-item@1 key=3600
+  { id: "console-server-test-data-store", job: "engine",
+    what: "console server data layer (data_store.py): storage-shaped calls in local, shadow, cutover and rollback against an in-process axf-data",
+    run: "python3 apps/console-web/server/test_data_store.py",
+    paths: ["apps/console-web/","services/axf-data/"] },

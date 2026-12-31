@@ -1,0 +1,5 @@
+axf-list-item@1 key=7100
+  { id: "check-toolbar-actions", job: "console",
+    what: "page-toolbar@1: migration with no visible change, scope + slot pick, state gating, overflow plans, invocations, API state; fixtures/toolbar-actions.json",
+    run: "npx -y tsx framework/spec/check-toolbar-actions.mts",
+    paths: ["apps/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/build-defaults.mjs","framework/cli/build-engine.mjs","framework/cli/build-options.mjs","framework/cli/chrome-settings.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/plan/media/","framework/plan/plan.json","framework/spec/check-toolbar-actions.mts","framework/spec/gen-fixtures.mts","framework/spec/toolbar-actions-cases.ts"] },

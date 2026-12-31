@@ -1,0 +1,5 @@
+axf-list-item@1 key=8500
+  { id: "check-chrome-apply", job: "console",
+    what: "chrome-settings@1 applies: every dialog value on every toolbar, nav, menu bar, banner and context menu changes the render, per instance, survives reload",
+    run: "npx -y tsx framework/spec/check-chrome-apply.mts",
+    paths: ["framework/spec/check-chrome-apply.mts"] },

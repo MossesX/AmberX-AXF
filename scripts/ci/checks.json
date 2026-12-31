@@ -1,0 +1,476 @@
+{
+  "$axf": "ci-checks-table@1",
+  "about": "What every check of .github/workflows/android.yml reads, for scripts/ci/checks_select.py. A check is a step that runs a command (its name, or '<job>: <command>'); failure reports and close-ci-errors are not checks. reads: glob patterns, in order, last match wins, '!' takes a path out, '@group' pulls in a group, a pattern ending in '/' is a folder. reads null = not known = always runs. test_checks_select.py fails when a workflow check has no line here.",
+  "groups": {
+    "docs": [
+      "!_claude/**",
+      "!docs/**",
+      "!*.md",
+      "!.gitignore",
+      "!.gitattributes"
+    ],
+    "shared": [
+      "framework/core/",
+      "framework/react/",
+      "framework/ui/",
+      "framework/schemas/",
+      "framework/libs/",
+      "framework/assets/",
+      "framework/spec/fixtures/",
+      ".github/"
+    ],
+    "code": [
+      "**",
+      "@docs"
+    ],
+    "code-not-devconsole": [
+      "@code",
+      "!apps/devconsole/**",
+      "@shared"
+    ],
+    "console-part": [
+      "@shared",
+      "framework/",
+      "!framework/android/**",
+      "apps/console-web/",
+      "deploy/",
+      "services/",
+      "apps/xgallery/",
+      "scripts/"
+    ],
+    "web-part": [
+      "@shared",
+      "apps/console-web/",
+      "!apps/console-web/server/**",
+      "!apps/console-web/**/*.py",
+      "!apps/console-web/**/requirements*.txt",
+      "apps/molly/",
+      "apps/walkthrough-studio/",
+      "framework/",
+      "!framework/android/**",
+      "deploy/",
+      "services/",
+      "apps/xgallery/",
+      "scripts/"
+    ],
+    "android-part": [
+      "@shared",
+      "framework/android/",
+      "framework/library-templates/",
+      "framework/cli/app-bundle.mjs",
+      "framework/cli/axf.mjs",
+      "apps/console/",
+      "apps/console-droid/",
+      "apps/voicevault/",
+      "apps/axhub-android/",
+      "apps/phone-connect/",
+      "**/*.kt",
+      "**/*.kts",
+      "**/*.gradle",
+      "**/gradle.properties",
+      "**/gradle/**",
+      "apps/xgallery/",
+      "scripts/"
+    ]
+  },
+  "checks": [
+    {
+      "name": "Fetch the base of the change (bounded, never the whole history)",
+      "reads": [
+        "**"
+      ],
+      "why": "works out what changed; reads the change itself"
+    },
+    {
+      "name": "ci-scope: node framework/cli/ci-scope.mjs parts --event \"${{ github.event_name }}\" --ref \"${{ github.ref_name }}\" --before \"${{ github.event.before }}\" >> \"$GITHUB_OUTPUT\"",
+      "reads": [
+        "**"
+      ],
+      "why": "works out what changed; reads the change itself"
+    },
+    {
+      "name": "cheap: node framework/cli/axf.mjs validate --framework",
+      "reads": [
+        "framework/",
+        "apps/*/src/assets/",
+        "scripts/"
+      ],
+      "why": "the framework's assets and schemas"
+    },
+    {
+      "name": "cheap: node framework/cli/tracker.mjs --check",
+      "reads": [
+        "framework/catalog/",
+        "framework/plan/",
+        "framework/cli/",
+        "tracker.json",
+        "apps/console-web/plugins/",
+        "scripts/"
+      ],
+      "why": "catalog + status + plan -> tracker.json"
+    },
+    {
+      "name": "cheap: node framework/spec/check-ci-scope.mjs",
+      "reads": [
+        "framework/cli/",
+        "framework/spec/check-ci-scope.mjs",
+        ".github/",
+        "apps/",
+        "deploy/",
+        "services/",
+        "scripts/"
+      ],
+      "why": "ci-scope rules, the ci-checks registry (its paths must exist) and the workflow wiring"
+    },
+    {
+      "name": "light: pip install --quiet -r apps/console-web/server/requirements.txt httpx",
+      "reads": [
+        "@code"
+      ],
+      "why": "light PR checks (never runs since the pull_request trigger went)"
+    },
+    {
+      "name": "light: node framework/cli/ci-scope.mjs light --run",
+      "reads": [
+        "@code"
+      ],
+      "why": "light PR checks (never runs since the pull_request trigger went)"
+    },
+    {
+      "name": "Python requirements the sweep's Python checks share",
+      "reads": [
+        "@code",
+        "_claude/",
+        "tracker.json",
+        "project.manifest.json",
+        ".mcp.json"
+      ],
+      "why": "installs what the engine sweep needs; runs with it"
+    },
+    {
+      "name": "Build engine sweep — the checks in scope (framework/cli/ci-checks.mjs, job engine)",
+      "reads": [
+        "@code",
+        "_claude/",
+        "tracker.json",
+        "project.manifest.json",
+        ".mcp.json"
+      ],
+      "why": "ci-scope.mjs RULES: every code path and _claude/ (builds store, notes, tracker) need the engine job; root *.md and .gitignore need nothing"
+    },
+    {
+      "name": "engine: python3 apps/console-web/plugins/passes-dialog/test.py",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/passes-dialog/"
+      ],
+      "why": "plugin passes-dialog: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "engine: python3 apps/console-web/plugins/build-studio/test.py",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/build-studio/"
+      ],
+      "why": "plugin build-studio: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "Token control plugin (control@1 runner — tokens in the look, AmberX, planner, gate, confirm, CLI, client forms)",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/token-control/"
+      ],
+      "why": "plugin token-control: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "Console commands plugin (control@1 console domain — CLI words, runner gate + resolve + deliver, confirm, send to a console)",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/console-commands/"
+      ],
+      "why": "plugin console-commands: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "Glossary & Index plugin (glossary-catalog@1 — every plugin, feature, screen, control, setting, command, asset and tool has an entry; undescribed items never grow)",
+      "reads": [
+        "@code"
+      ],
+      "why": "runs on every engine run: reads every plugin, feature, screen, control and asset"
+    },
+    {
+      "name": "Badges plugin banner guard (the console banner draws every connection badge by default; fails on zero)",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/claude-badge/"
+      ],
+      "why": "plugin claude-badge: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "Plugin commands plugin (control@1 plugins domain — runner gate, reads, dispatch, confirm, CLI)",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/plugin-commands/"
+      ],
+      "why": "plugin plugin-commands: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "Claude plugin (claude-settings@1 — open registry, owner-only rules, No wait ↔ pass decisions)",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/claude-settings/"
+      ],
+      "why": "plugin claude-settings: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "AmberX listeners plugin (listener@1 on the console — devices from the hub table, policies as hub-settings@1, restart requests, CLI)",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/amberx-listeners/"
+      ],
+      "why": "plugin amberx-listeners: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "Notes & tasks plugin (notes-tasks@1 schema — one item type nested to any depth, 10+ and 1 000 levels; amberx-notes@1 and first-design documents stay valid)",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/notes-tasks/"
+      ],
+      "why": "plugin notes-tasks: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "Re-bake the framework into the console and build it",
+      "reads": [
+        "@console-part",
+        "@web-part"
+      ],
+      "why": "console | web | server parts"
+    },
+    {
+      "name": "molly — re-bake the framework into it and build it",
+      "reads": [
+        "@shared",
+        "apps/molly/",
+        "scripts/"
+      ],
+      "why": "ci-scope WEB_APPS molly: its folder or shared framework code"
+    },
+    {
+      "name": "walkthrough-studio — re-bake the framework into it and build it",
+      "reads": [
+        "@shared",
+        "apps/walkthrough-studio/",
+        "scripts/"
+      ],
+      "why": "ci-scope WEB_APPS walkthrough: its folder or shared framework code"
+    },
+    {
+      "name": "Theme swap — every colour and transparency follows the active colour and style themes",
+      "reads": [
+        "@web-part"
+      ],
+      "why": "web | framework parts; a Python-only change draws nothing new"
+    },
+    {
+      "name": "Web + Python checks in scope (framework/cli/ci-checks.mjs, job console) — engines vs fixtures (TS, Python), console server, MCP",
+      "reads": [
+        "@console-part",
+        "@web-part",
+        "apps/devconsole/"
+      ],
+      "why": "console | web | server | devconsole parts; ci-scope picks the ids inside"
+    },
+    {
+      "name": "console: python apps/console-web/plugins/console-commands/server/test_console_commands.py",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/console-commands/"
+      ],
+      "why": "plugin console-commands: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "console: python apps/console-web/plugins/output-recorder/test_transcripts.py",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/output-recorder/"
+      ],
+      "why": "plugin output-recorder: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "console: python apps/console-web/plugins/claude-session/test.py",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/claude-session/"
+      ],
+      "why": "plugin claude-session: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "console: python apps/console-web/plugins/follow-amber/test.py",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/follow-amber/"
+      ],
+      "why": "plugin follow-amber: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "console: python apps/console-web/plugins/host-services/test.py",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/host-services/"
+      ],
+      "why": "plugin host-services: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "console: python apps/console-web/plugins/plugin-commands/server/test_plugin_commands.py",
+      "reads": [
+        "@code-not-devconsole",
+        "apps/console-web/plugins/plugin-commands/"
+      ],
+      "why": "plugin plugin-commands: its folder, or any code outside the plugins (plugins = '*')"
+    },
+    {
+      "name": "Console plugins' own tests in scope (each plugin's test.py, toolbar.test.mjs, test.mts; the changed plugins and every plugin that needs them, or all)",
+      "reads": [
+        "@console-part",
+        "@web-part"
+      ],
+      "why": "console | web | server parts; ci-scope picks the plugins inside"
+    },
+    {
+      "name": "Library templates — generate every template for web + Python and compile them",
+      "reads": [
+        "@console-part",
+        "@web-part"
+      ],
+      "why": "console | web | server parts"
+    },
+    {
+      "name": "Python API + MCP smoke (health, libraries, init + install, MCP tools)",
+      "reads": [
+        "@console-part",
+        "@web-part"
+      ],
+      "why": "console | web | server parts"
+    },
+    {
+      "name": "Re-bake the framework into X Gallery, typecheck and build it",
+      "reads": [
+        "@console-part",
+        "@web-part"
+      ],
+      "why": "web | console | server parts"
+    },
+    {
+      "name": "X Gallery server tests (pytest)",
+      "reads": [
+        "@console-part",
+        "@web-part"
+      ],
+      "why": "web | console | server parts"
+    },
+    {
+      "name": "Android SDK (preinstalled on ubuntu-latest; make sure API 35 + build-tools are there)",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "Stable debug signing key (the committed apps/console-droid/app/debug.keystore), so updates install without uninstalling",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "Kernel unit + conformance tests",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "Generate one library per library template (compiled with the framework modules below)",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "Build every framework module",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "Build the Dev Console",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "AXF Console for Android (WebView shell that replaces AmberX) — native unit tests + APK",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "Library unit tests (lib-voice, lib-lock, lib-mcp, lib-hub, lib-notifications, lib-work)",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "Build Voice Vault (apps/voicevault) + its unit tests (voice notes rules)",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "Build Phone Connect (apps/phone-connect) + its unit tests (link rules)",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "Build AXHub (apps/axhub-android) + its unit tests",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "Build every other framework Android app (apps/* found by app-bundle.mjs; new apps need no CI change)",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "App catalog bundle (every app's APK + apps.json, read by the Dev Console into the hub's app catalog)",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "Console and Phone Connect APKs are signed with the stable key (a different key means \"App not installed\" on update)",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    },
+    {
+      "name": "Publish framework modules to GitHub Packages (main only)",
+      "reads": [
+        "@android-part"
+      ],
+      "why": "android part (Gradle job)"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+axf-list-item@1 key=2700
+  { id: "check-ui-review", job: "engine",
+    what: "ui-review-item@1: fixtures, schema snapshots, migration, every UI Review submitter names + times its items",
+    run: "node framework/spec/check-ui-review.mjs",
+    paths: ["apps/","deploy/","framework/spec/check-ui-review.mjs"] },

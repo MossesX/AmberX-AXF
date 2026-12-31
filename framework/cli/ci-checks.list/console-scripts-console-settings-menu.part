@@ -1,0 +1,5 @@
+axf-list-item@1 key=13800
+  { id: "console-scripts-console-settings-menu", job: "console",
+    what: "",
+    run: "npx -y tsx apps/console-web/scripts/console-settings-menu.mts # Console settings leads every console context menu, Settings folded in, reachable as console.settings.open",
+    paths: ["apps/","deploy/","framework/catalog/","framework/cli/help-coverage.mjs","framework/cli/project.mjs","framework/cli/shared-assets.mjs","framework/plan/"] },

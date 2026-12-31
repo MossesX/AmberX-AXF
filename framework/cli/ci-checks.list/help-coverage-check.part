@@ -1,0 +1,5 @@
+axf-list-item@1 key=4900
+  { id: "help-coverage-check", job: "engine", always: true,
+    what: "Help mode: every control in the framework chrome, the console + plugins and axHub web has help; fails if coverage drops below framework/spec/help-coverage.json",
+    run: "node framework/cli/help-coverage.mjs --check",
+    paths: ["apps/","framework/cli/help-coverage.mjs","framework/spec/help-coverage.json"] },

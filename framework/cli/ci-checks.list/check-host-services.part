@@ -1,0 +1,5 @@
+axf-list-item@1 key=3800
+  { id: "check-host-services", job: "engine",
+    what: "host-services@1: every deploy/host-services/services/*.json manifest, defaults and errors, sudoers lines, control targets, endpoints from env, up / degraded / down / unknown with since, call results → host_service_down, schema snapshots",
+    run: "node framework/spec/check-host-services.mjs",
+    paths: ["apps/console-web/","deploy/","framework/spec/check-host-services.mjs"] },

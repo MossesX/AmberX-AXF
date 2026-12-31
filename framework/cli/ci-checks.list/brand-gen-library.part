@@ -1,0 +1,5 @@
+axf-list-item@1 key=13000
+  { id: "brand-gen-library", job: "console",
+    what: "brand library: 250 logos + 250 animated + 100 icon packs, valid, in sync, within the size budget",
+    run: "node framework/cli/brand-gen.mjs library --check",
+    paths: ["framework/brand-library/","framework/cli/brand-gen.mjs"] },

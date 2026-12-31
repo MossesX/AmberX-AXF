@@ -1,0 +1,5 @@
+axf-list-item@1 key=12200
+  { id: "check-terminal-nav", job: "console",
+    what: "terminal sessions nav: search / filter / sort, mirror vs jump in, chat link guard",
+    run: "npx -y tsx framework/spec/check-terminal-nav.mts",
+    paths: ["apps/console-web/plugins/","framework/spec/check-terminal-nav.mts"] },

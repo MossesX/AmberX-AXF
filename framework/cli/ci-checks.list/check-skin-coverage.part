@@ -1,0 +1,5 @@
+axf-list-item@1 key=8900
+  { id: "check-skin-coverage", job: "console",
+    what: "skin-coverage@1: every registered asset type has skin coverage (slot / parts / reference / bundle / none); fails on a type a skin cannot reach",
+    run: "node framework/spec/check-skin-coverage.mjs",
+    paths: ["framework/spec/check-skin-coverage.mjs"] },

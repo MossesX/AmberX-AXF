@@ -1,0 +1,6 @@
+axf-list-item@1 key=3200
+  { id: "axf-data-service", job: "engine",
+    what: "axf-data service tests (CRUD, rev conflicts, append-only journals, history + restore, watch, auth refusal) and the wire contract replayed from Node",
+    run: `python3 -m pip install --quiet -r services/axf-data/requirements.txt httpx
+python3 services/axf-data/test_store.py`,
+    paths: ["services/axf-data/","framework/spec/check-data-store.mjs","framework/cli/data-","apps/console-web/server/data_store.py"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=20600
+  { id: "devconsole-sandbox-plugin", job: "console",
+    what: "the Dev Console's Sandbox plugin: resets, and approve or deny a build in the sandbox by tap or voice (only there, only the commit it runs), nothing left after an uninstall",
+    run: "npx -y tsx apps/devconsole/plugins/sandbox/sandbox.test.ts",
+    paths: ["apps/devconsole/plugins/sandbox/","apps/devconsole/server/","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts"] },

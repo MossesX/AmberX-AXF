@@ -1,0 +1,5 @@
+axf-list-item@1 key=600
+  { id: "check-plugin-catalog", job: "engine",
+    what: "plugin-catalog@1: pack, publish, verify, install guards",
+    run: "node framework/spec/check-plugin-catalog.mjs",
+    paths: ["apps/console-web/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/build-defaults.mjs","framework/cli/persist.mjs","framework/cli/plugin-catalog.mjs","framework/cli/plugin-instances.mjs","framework/cli/plugins.mjs","framework/plan/media/","framework/plan/plan.json","framework/spec/check-plugin-catalog.mjs"] },

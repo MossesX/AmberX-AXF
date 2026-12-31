@@ -1,0 +1,5 @@
+axf-list-item@1 key=9900
+  { id: "check-app-menus", job: "console",
+    what: "app-menus@1: every app ships its locked default-<app>-nav / -appmenu, its manifest names them, no app points at a shared or another app's menu",
+    run: "node framework/spec/check-app-menus.mjs",
+    paths: ["apps/","framework/cli/app-menus.mjs","framework/spec/check-app-menus.mjs"] },

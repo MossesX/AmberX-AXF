@@ -1,0 +1,5 @@
+axf-list-item@1 key=5200
+  { id: "check-controls", job: "engine", always: true,
+    what: "Asset conformance — every web button is a framework control (apps, plugins, libraries, templates)",
+    run: "node framework/cli/check-controls.mjs",
+    paths: ["apps/","deploy/","framework/","services/"] },

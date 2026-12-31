@@ -1,0 +1,5 @@
+axf-list-item@1 key=22700
+  { id: "rule-stored-on-axhub", job: "engine", always: true,
+    what: "rule \"Everything is stored on axHub, nothing in the app\": the new console's shell, server and plugins keep nothing in the browser and write no file; what was there when the check was written is in rules-check-gaps.json and only comes down",
+    run: "node framework/core/rules-checks.mjs run rule-stored-on-axhub",
+    paths: ["apps/","deploy/","framework/","services/"] },

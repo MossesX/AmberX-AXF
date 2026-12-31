@@ -1,0 +1,5 @@
+axf-list-item@1 key=14300
+  { id: "shared-assets-check", job: "console", always: true,
+    what: "every app ships every shareable asset (baked), no own copies of shared ids",
+    run: "node framework/cli/shared-assets.mjs check",
+    paths: ["framework/brand-library/","framework/cli/app-assets.mjs","framework/cli/shared-assets.mjs"] },

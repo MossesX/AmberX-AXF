@@ -1,0 +1,5 @@
+axf-list-item@1 key=22000
+  { id: "deploy-devconsole-phone-test", job: "console",
+    what: "the carrier of the new console's phone notices: a waiting notice reaches the hub's phone tool and is marked sent, one that cannot be delivered is tried again and then shown with why, the hub's token goes nowhere else",
+    run: "node deploy/devconsole-phone.test.mjs",
+    paths: ["deploy/devconsole-phone.mjs","deploy/devconsole-phone.test.mjs","apps/devconsole/plugins/phone-connect/"] }, // axf-not-plugin:phone-connect (the new console's own plugin folder)

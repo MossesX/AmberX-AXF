@@ -10,9 +10,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# A run that a newer commit on the same branch has overtaken is stopped (its parts report "cancelled", the gathering job
+# does not run, and the newer run reports every check). Never on main: every push to main finishes.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -182,76 +184,11 @@ jobs:
       - name: Notes & tasks plugin (notes-tasks@1 schema — one item type nested to any depth, 10+ and 1 000 levels; amberx-notes@1 and first-design documents stay valid)  # axf-plugin:notes-tasks
         if: ${{ needs.ci-scope.outputs.plugins == '*' || contains(needs.ci-scope.outputs.plugins, ' notes-tasks ') }}
         run: node apps/console-web/plugins/notes-tasks/test.mjs  # axf-plugin:notes-tasks
-
-  console:
-    name: Web Dev Console (React/TS) + Python API
-    needs: ci-scope
-    # The new console (devconsole) runs only its console checks here: every old console step below (re-bake and build,
-    # theme swap, plugin tests, library templates, Python API + MCP smoke, the dist upload) needs console, web or server.
-    if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.devconsole == 'true' }}
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - name: Re-bake the framework into the console and build it
-        if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
-        working-directory: apps/console-web
-        run: |
-          rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done && node ../../framework/cli/shared-assets.mjs bake .
-          # Build with the plugin template installed, so the template and the plugin loader stay valid.
-          cp -r plugins/_template plugins/ci-example && sed -i "s/const FOLDER = 'example'/const FOLDER = 'ci-example'/" plugins/ci-example/web/index.tsx
-          # a plugin made from the template records the model that built it (build-defaults@1 plugin.builtWith.*)
-          sed -i 's/"builtWith": { "model": "", "builtAt": "" }/"builtWith": { "model": "opus", "builtAt": "2026-10-23" }/' plugins/ci-example/plugin.json
-          # and ships its locked settings default like every plugin (settings-iface@1: default-<folder>.json)
-          (cd ../.. && node framework/cli/settings-iface.mjs defaults --write)
-          npm ci && npm run build
-      - name: molly — re-bake the framework into it and build it
-        if: ${{ needs.ci-scope.outputs.molly == 'true' }}
-        working-directory: apps/molly
-        run: |
-          rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done && node ../../framework/cli/shared-assets.mjs bake .
-          npm install --no-audit --no-fund --silent && npm run build
-      - name: walkthrough-studio — re-bake the framework into it and build it
-        if: ${{ needs.ci-scope.outputs.walkthrough == 'true' }}
-        working-directory: apps/walkthrough-studio
-        run: |
-          rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done
-          npm install --no-audit --no-fund --silent && npm run build
-      - name: Theme swap — every colour and transparency follows the active colour and style themes
-        if: ${{ needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.framework == 'true' }}   # a Python-only change draws nothing new
-        working-directory: apps/console-web
-        run: |
-          npm i --no-save --no-audit --no-fund playwright@1.56.0
-          npx playwright install --with-deps chromium
-          node scripts/theme-swap.mjs
-          node ../../framework/cli/check-console-reach.mjs --require   # reach walker ratchet: unreachable / unlabeled / ambiguous names and screens that do not open only go down (framework/spec/console-reach-baseline.json)
-          npx tsx scripts/interface-scope-check.mts     # two <InterfaceScope>s read their own interfaces, the app keeps its own
-          npx tsx scripts/window-handles-check.mts      # every floating window has its 8 resize handles, windows stay under dialogs, settings 'Opens in' dialog
-          npx tsx scripts/fetch-share-check.mts         # one shared /api GET per source, hidden tab quiet, 5xx exponential backoff
-      - name: Web + Python checks in scope (framework/cli/ci-checks.mjs, job console) — engines vs fixtures (TS, Python), console server, MCP
-        run: |
-          set -o pipefail
-          {
-            pip install -r apps/console-web/server/requirements.txt httpx
-            (cd framework && npm install --no-audit --no-fund --silent)
-            # the console's control inventory (generated, never committed; check-settings-open reads it): the console build
-            # above writes it, a new-console change skips that build, so write it here when missing (a text scan, no install)
-            node apps/console-web/scripts/control-inventory.mjs --check
-            # every console check of framework/cli/ci-checks.mjs this change needs (job console)
-            node framework/cli/ci-scope.mjs run --job console --ids "${{ needs.ci-scope.outputs.console-checks }}"
-          } 2>&1 | tee /tmp/web-tests.log
-      - name: Report web/Python test failures (on the build branch PR, else the "CI build errors" issue)
-        if: failure()
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          { echo "### Web/Python tests failed on \`${{ github.ref_name }}\` — ${{ github.sha }}"; echo; echo '```'; tail -n 80 /tmp/web-tests.log 2>/dev/null | sed 's|/home/runner/work/AmberX-AXF/AmberX-AXF/||'; echo '```'; } > /tmp/web-report.md
-          # a branch (a dispatched run): the report goes on its open PR; main runs: on the "CI build errors" issue
-          PR=$(gh pr list --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number' 2>/dev/null || true)
-          if [ -n "$PR" ] && [ "${{ github.ref_name }}" != "main" ]; then gh pr comment "$PR" --body-file /tmp/web-report.md || true
-          else N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number'); if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/web-report.md; else gh issue comment "$N" --body-file /tmp/web-report.md; fi; fi
+      # The old console's plugin server tests (Python): moved here from the console job when it was cut into parts, so
+      # they run beside the parts instead of after them. Same lines, same conditions (the build's test step reads them).
+      - name: Console server requirements (the console plugins' server tests below)
+        if: ${{ needs.ci-scope.outputs.plugins != '' }}
+        run: pip install --quiet -r apps/console-web/server/requirements.txt httpx
       - if: ${{ needs.ci-scope.outputs.plugins == '*' || contains(needs.ci-scope.outputs.plugins, ' console-commands ') }}
         run: python apps/console-web/plugins/console-commands/server/test_console_commands.py  # console commands: consoles announce + stream, resolve, deliver + ack, per-user mailbox, confirm, liveness, failover to the next live console, wake, late acks, build focus  # axf-plugin:console-commands
       - if: ${{ needs.ci-scope.outputs.plugins == '*' || contains(needs.ci-scope.outputs.plugins, ' output-recorder ') }}
@@ -264,17 +201,419 @@ jobs:
         run: python apps/console-web/plugins/host-services/test.py  # host-services plugin routes (MCP commands): down state, confirm on destructive presses  # axf-plugin:host-services
       - if: ${{ needs.ci-scope.outputs.plugins == '*' || contains(needs.ci-scope.outputs.plugins, ' plugin-commands ') }}
         run: python apps/console-web/plugins/plugin-commands/server/test_plugin_commands.py  # plugin commands: /api/control/<plugin>/<command>, deletes confirm, actions to the console, MCP tools follow the plugins  # axf-plugin:plugin-commands
+
+  # The old console's checks, cut into jobs that run side by side (build p-a22af5e9; Dec 31 2026 PR #1308 took 23 min in
+  # one job: Theme swap 11.5, the web and Python checks 4.9, the plugins' own tests 4.1). Each suite is a matrix; each part
+  # asks scripts/ci/shards.py for its items (divided by how long each took the last times). Packages, the baked framework
+  # and the browser come from caches. The job named "Web Dev Console (React/TS) + Python API" (key console, a required
+  # check) runs last and gathers them: a red or stopped part is red for the whole.
+  #
+  # Kept results: checks-select works out which suites run again (scripts/ci/checks_select.py over the files changed
+  # since this branch's last run, plus the suites that were not green there); a kept suite's jobs still run and report
+  # under their name, with every step skipped. Main never keeps a result. The check names are the words in brackets
+  # at the end of each job's name.
+  checks-select:
+    name: Checks to run again (checks-select)
+    needs: ci-scope
+    if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.devconsole == 'true' }}
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.sel.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2, filter: 'blob:none' }
+      - id: sel
+        name: The checks this run makes again, and the ones that keep their result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.ref_name }}
+          RUN_ID: ${{ github.run_id }}
+        run: python3 scripts/ci/check_list.py select --ref "$REF" --run-id "$RUN_ID" >> "$GITHUB_OUTPUT"
+
+  console-build:
+    name: Console build — re-bake, build, Molly, Walkthrough Studio (console-build)
+    needs: [ci-scope, checks-select]
+    if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.devconsole == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        name: Run or keep (console-build; checks-select)
+        env: { RUN: '${{ needs.checks-select.outputs.run }}' }
+        run: python3 scripts/ci/check_list.py pick console-build >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/molly/package-lock.json
+            apps/walkthrough-studio/package-lock.json
+      # The baked framework (apps/console-web/src/axf): kept between runs by the framework's sources, baked again on a miss
+      - name: Clear the committed baked copy (the bake below or the cache puts the current one back)
+        if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') }}
+        run: rm -rf apps/console-web/src/axf
+      - id: baked
+        if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') }}
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/console-web/src/axf
+          key: console-baked-${{ hashFiles('framework/core/**', 'framework/react/**', 'framework/ui/**', 'framework/schemas/**', 'framework/libs/**', 'framework/assets/**', 'framework/cli/shared-assets.mjs', 'apps/console-web/src/assets/**', 'apps/console-web/src/assets-overrides/**', 'apps/console-web/project.manifest.json') }}
+      - name: Bake the framework into the console (cache miss)
+        if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') && steps.baked.outputs.cache-hit != 'true' }}
+        working-directory: apps/console-web
+        run: |
+          rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done && node ../../framework/cli/shared-assets.mjs bake .
+      - if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') && steps.baked.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: apps/console-web/src/axf
+          key: console-baked-${{ hashFiles('framework/core/**', 'framework/react/**', 'framework/ui/**', 'framework/schemas/**', 'framework/libs/**', 'framework/assets/**', 'framework/cli/shared-assets.mjs', 'apps/console-web/src/assets/**', 'apps/console-web/src/assets-overrides/**', 'apps/console-web/project.manifest.json') }}
+      # The console's node packages: kept between runs by its lock file; `npm ci` only on a miss
+      - id: nodemods
+        if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') }}
+        uses: actions/cache@v4
+        with:
+          path: apps/console-web/node_modules
+          key: console-node-modules-${{ runner.os }}-node22-${{ hashFiles('apps/console-web/package-lock.json') }}
+      - name: Console node packages (cache miss)
+        if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') && steps.nodemods.outputs.cache-hit != 'true' }}
+        working-directory: apps/console-web
+        run: npm ci --no-audit --no-fund
+      - name: The plugin template installed as ci-example (the plugin loader and the template stay valid)
+        if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') }}
+        working-directory: apps/console-web
+        run: |
+          cp -r plugins/_template plugins/ci-example && sed -i "s/const FOLDER = 'example'/const FOLDER = 'ci-example'/" plugins/ci-example/web/index.tsx
+          # a plugin made from the template records the model that built it (build-defaults@1 plugin.builtWith.*)
+          sed -i 's/"builtWith": { "model": "", "builtAt": "" }/"builtWith": { "model": "opus", "builtAt": "2026-10-23" }/' plugins/ci-example/plugin.json
+          # and ships its locked settings default like every plugin (settings-iface@1: default-<folder>.json)
+          (cd ../.. && node framework/cli/settings-iface.mjs defaults --write)
+      - name: Re-bake the framework into the console and build it
+        if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') }}
+        working-directory: apps/console-web
+        run: npm run build
+      - name: molly — re-bake the framework into it and build it
+        if: ${{ steps.pick.outputs.run == 'true' && needs.ci-scope.outputs.molly == 'true' }}
+        working-directory: apps/molly
+        run: |
+          rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done && node ../../framework/cli/shared-assets.mjs bake .
+          npm install --no-audit --no-fund --silent && npm run build
+      - name: walkthrough-studio — re-bake the framework into it and build it
+        if: ${{ steps.pick.outputs.run == 'true' && needs.ci-scope.outputs.walkthrough == 'true' }}
+        working-directory: apps/walkthrough-studio
+        run: |
+          rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done
+          npm install --no-audit --no-fund --silent && npm run build
+      - uses: actions/upload-artifact@v4
+        if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') }}
+        with:
+          name: console-web-dist
+          path: apps/console-web/dist
+
+  # Theme swap in four parts by theme (scripts/ci/shards.py --suite theme-swap). theme-swap.mjs takes a part's themes in
+  # AXF_THEME_SWAP_THEMES once it reads that variable; until then part 0 runs the whole swap and the step's other four
+  # checks are spread over parts 1 to 3, so no check is dropped and none runs twice.
+  theme-swap:
+    name: Theme swap — part ${{ matrix.index }} of 4 (theme-swap)
+    needs: [ci-scope, checks-select, console-build]
+    if: ${{ (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.devconsole == 'true') && (needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.framework == 'true') }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        name: Run or keep (theme-swap; checks-select)
+        env: { RUN: '${{ needs.checks-select.outputs.run }}' }
+        run: python3 scripts/ci/check_list.py pick theme-swap >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            apps/console-web/package-lock.json
+      # The baked framework (apps/console-web/src/axf): kept between runs by the framework's sources, baked again on a miss
+      - name: Clear the committed baked copy (the bake below or the cache puts the current one back)
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        run: rm -rf apps/console-web/src/axf
+      - id: baked
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/console-web/src/axf
+          key: console-baked-${{ hashFiles('framework/core/**', 'framework/react/**', 'framework/ui/**', 'framework/schemas/**', 'framework/libs/**', 'framework/assets/**', 'framework/cli/shared-assets.mjs', 'apps/console-web/src/assets/**', 'apps/console-web/src/assets-overrides/**', 'apps/console-web/project.manifest.json') }}
+      - name: Bake the framework into the console (cache miss)
+        if: ${{ steps.pick.outputs.run == 'true' && steps.baked.outputs.cache-hit != 'true' }}
+        working-directory: apps/console-web
+        run: |
+          rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done && node ../../framework/cli/shared-assets.mjs bake .
+      - if: ${{ steps.pick.outputs.run == 'true' && steps.baked.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: apps/console-web/src/axf
+          key: console-baked-${{ hashFiles('framework/core/**', 'framework/react/**', 'framework/ui/**', 'framework/schemas/**', 'framework/libs/**', 'framework/assets/**', 'framework/cli/shared-assets.mjs', 'apps/console-web/src/assets/**', 'apps/console-web/src/assets-overrides/**', 'apps/console-web/project.manifest.json') }}
+      # The console's node packages: kept between runs by its lock file; `npm ci` only on a miss
+      - id: nodemods
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        uses: actions/cache@v4
+        with:
+          path: apps/console-web/node_modules
+          key: console-node-modules-${{ runner.os }}-node22-${{ hashFiles('apps/console-web/package-lock.json') }}
+      - name: Console node packages (cache miss)
+        if: ${{ steps.pick.outputs.run == 'true' && steps.nodemods.outputs.cache-hit != 'true' }}
+        working-directory: apps/console-web
+        run: npm ci --no-audit --no-fund
+      # The browser for the screen tests: kept between runs by Playwright's version (the system libraries are still installed)
+      - if: ${{ steps.pick.outputs.run == 'true' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.56.0-chromium-${{ runner.os }}-ubuntu-24.04
+      - uses: actions/download-artifact@v4
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        with:
+          name: console-web-dist
+          path: apps/console-web/dist
+      - name: Theme swap — every colour and transparency follows the active colour and style themes
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        working-directory: apps/console-web
+        env: { PART: '${{ matrix.index }}' }
+        run: |
+          npm i --no-save --no-audit --no-fund playwright@1.56.0
+          npx playwright install --with-deps chromium
+          # this part's themes; when the divider cannot answer, part 0 runs the whole swap
+          THEMES=$(python3 ../../scripts/ci/shards.py --suite theme-swap --parts 4 --index "$PART" | paste -sd, -) || THEMES=''
+          ALL=$(python3 ../../scripts/ci/shards.py --suite theme-swap --list 2>/dev/null | paste -sd, -) || ALL=''
+          if grep -q AXF_THEME_SWAP_THEMES scripts/theme-swap.mjs && [ -n "$ALL" ]; then
+            if [ -n "$THEMES" ]; then AXF_THEME_SWAP_THEMES="$THEMES" node scripts/theme-swap.mjs; else echo "part $PART: no themes"; fi
+          elif [ "$PART" = 0 ]; then
+            echo "theme-swap.mjs takes no theme list yet: part 0 runs every theme"
+            node scripts/theme-swap.mjs
+          fi
+          case "$PART" in
+            1) node ../../framework/cli/check-console-reach.mjs --require ;;   # reach walker ratchet: unreachable / unlabeled / ambiguous names and screens that do not open only go down (framework/spec/console-reach-baseline.json)
+            2) npx tsx scripts/interface-scope-check.mts; npx tsx scripts/window-handles-check.mts ;;   # two <InterfaceScope>s read their own interfaces; every floating window has its 8 resize handles, windows stay under dialogs
+            3) npx tsx scripts/fetch-share-check.mts ;;   # one shared /api GET per source, hidden tab quiet, 5xx exponential backoff
+          esac
+
+  # The web and Python checks in two parts (scripts/ci/shards.py --suite web-python): each runs its share of the console
+  # checks ci-scope picked; a picked check the divider does not list goes to part 0, so none is left out.
+  web-python:
+    name: Web + Python checks — part ${{ matrix.index }} of 2 (web-python)
+    needs: [ci-scope, checks-select]
+    if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.devconsole == 'true' }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [0, 1]
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        name: Run or keep (web-python; checks-select)
+        env: { RUN: '${{ needs.checks-select.outputs.run }}' }
+        run: python3 scripts/ci/check_list.py pick web-python >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            framework/package-lock.json
+      - uses: actions/setup-python@v5
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            apps/console-web/server/requirements.txt
+            services/axf-data/requirements.txt
+      # The baked framework (apps/console-web/src/axf): kept between runs by the framework's sources, baked again on a miss
+      - name: Clear the committed baked copy (the bake below or the cache puts the current one back)
+        if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') }}
+        run: rm -rf apps/console-web/src/axf
+      - id: baked
+        if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') }}
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/console-web/src/axf
+          key: console-baked-${{ hashFiles('framework/core/**', 'framework/react/**', 'framework/ui/**', 'framework/schemas/**', 'framework/libs/**', 'framework/assets/**', 'framework/cli/shared-assets.mjs', 'apps/console-web/src/assets/**', 'apps/console-web/src/assets-overrides/**', 'apps/console-web/project.manifest.json') }}
+      - name: Bake the framework into the console (cache miss)
+        if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') && steps.baked.outputs.cache-hit != 'true' }}
+        working-directory: apps/console-web
+        run: |
+          rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done && node ../../framework/cli/shared-assets.mjs bake .
+      - if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true') && steps.baked.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: apps/console-web/src/axf
+          key: console-baked-${{ hashFiles('framework/core/**', 'framework/react/**', 'framework/ui/**', 'framework/schemas/**', 'framework/libs/**', 'framework/assets/**', 'framework/cli/shared-assets.mjs', 'apps/console-web/src/assets/**', 'apps/console-web/src/assets-overrides/**', 'apps/console-web/project.manifest.json') }}
+      - name: Web + Python checks in scope (framework/cli/ci-checks.mjs, job console) — engines vs fixtures (TS, Python), console server, MCP
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        env: { PART: '${{ matrix.index }}', PICKED: '${{ needs.ci-scope.outputs.console-checks }}' }
+        run: |
+          set -o pipefail
+          {
+            pip install -r apps/console-web/server/requirements.txt httpx
+            (cd framework && npm install --no-audit --no-fund --silent)
+            # the console's control inventory (generated, never committed; check-settings-open reads it): a text scan, no
+            # install, written here when missing (the console build runs in its own job)
+            node apps/console-web/scripts/control-inventory.mjs --check
+            # this part's share of the console checks of framework/cli/ci-checks.mjs this change needs (job console)
+            IDS=$(python3 scripts/ci/check_list.py part --suite web-python --parts 2 --index "$PART" --picked "$PICKED")
+            if [ -n "$IDS" ]; then node framework/cli/ci-scope.mjs run --job console --ids "$IDS"; else echo "part $PART: no console checks in scope"; fi
+          } 2>&1 | tee /tmp/web-tests.log
+      - name: Report web/Python test failures (on the build branch PR, else the "CI build errors" issue)
+        if: ${{ failure() && steps.pick.outputs.run == 'true' }}
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          { echo "### Web/Python tests failed on \`${{ github.ref_name }}\` — ${{ github.sha }} (part ${{ matrix.index }})"; echo; echo '```'; tail -n 80 /tmp/web-tests.log 2>/dev/null | sed 's|/home/runner/work/AmberX-AXF/AmberX-AXF/||'; echo '```'; } > /tmp/web-report.md
+          # a branch (a dispatched run): the report goes on its open PR; main runs: on the "CI build errors" issue
+          PR=$(gh pr list --head "${{ github.ref_name }}" --state open --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$PR" ] && [ "${{ github.ref_name }}" != "main" ]; then gh pr comment "$PR" --body-file /tmp/web-report.md || true
+          else N=$(gh issue list --search "CI build errors in:title" --state open --json number --jq '.[0].number'); if [ -z "$N" ]; then gh issue create --title "CI build errors" --body-file /tmp/web-report.md; else gh issue comment "$N" --body-file /tmp/web-report.md; fi; fi
+
+  # The console plugins' own tests in three parts (scripts/ci/shards.py --suite plugins), each its share of the plugins
+  # ci-scope picked; a picked plugin the divider does not list goes to part 0.
+  plugins:
+    name: Console plugins' tests — part ${{ matrix.index }} of 3 (plugins)
+    needs: [ci-scope, checks-select]
+    if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        index: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        name: Run or keep (plugins; checks-select)
+        env: { RUN: '${{ needs.checks-select.outputs.run }}' }
+        run: python3 scripts/ci/check_list.py pick plugins >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            framework/package-lock.json
+            apps/console-web/package-lock.json
+      - uses: actions/setup-python@v5
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            apps/console-web/server/requirements.txt
+            services/axf-data/requirements.txt
+      # The baked framework (apps/console-web/src/axf): kept between runs by the framework's sources, baked again on a miss
+      - name: Clear the committed baked copy (the bake below or the cache puts the current one back)
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        run: rm -rf apps/console-web/src/axf
+      - id: baked
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: apps/console-web/src/axf
+          key: console-baked-${{ hashFiles('framework/core/**', 'framework/react/**', 'framework/ui/**', 'framework/schemas/**', 'framework/libs/**', 'framework/assets/**', 'framework/cli/shared-assets.mjs', 'apps/console-web/src/assets/**', 'apps/console-web/src/assets-overrides/**', 'apps/console-web/project.manifest.json') }}
+      - name: Bake the framework into the console (cache miss)
+        if: ${{ steps.pick.outputs.run == 'true' && steps.baked.outputs.cache-hit != 'true' }}
+        working-directory: apps/console-web
+        run: |
+          rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done && node ../../framework/cli/shared-assets.mjs bake .
+      - if: ${{ steps.pick.outputs.run == 'true' && steps.baked.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: apps/console-web/src/axf
+          key: console-baked-${{ hashFiles('framework/core/**', 'framework/react/**', 'framework/ui/**', 'framework/schemas/**', 'framework/libs/**', 'framework/assets/**', 'framework/cli/shared-assets.mjs', 'apps/console-web/src/assets/**', 'apps/console-web/src/assets-overrides/**', 'apps/console-web/project.manifest.json') }}
+      # The console's node packages: kept between runs by its lock file; `npm ci` only on a miss
+      - id: nodemods
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        uses: actions/cache@v4
+        with:
+          path: apps/console-web/node_modules
+          key: console-node-modules-${{ runner.os }}-node22-${{ hashFiles('apps/console-web/package-lock.json') }}
+      - name: Console node packages (cache miss)
+        if: ${{ steps.pick.outputs.run == 'true' && steps.nodemods.outputs.cache-hit != 'true' }}
+        working-directory: apps/console-web
+        run: npm ci --no-audit --no-fund
+      # The browser for the screen tests: kept between runs by Playwright's version (the system libraries are still installed)
+      - if: ${{ steps.pick.outputs.run == 'true' && (needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.framework == 'true') }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.56.0-chromium-${{ runner.os }}-ubuntu-24.04
+      - name: The plugin template installed as ci-example (the plugin loader and the template stay valid)
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        working-directory: apps/console-web
+        run: |
+          cp -r plugins/_template plugins/ci-example && sed -i "s/const FOLDER = 'example'/const FOLDER = 'ci-example'/" plugins/ci-example/web/index.tsx
+          # a plugin made from the template records the model that built it (build-defaults@1 plugin.builtWith.*)
+          sed -i 's/"builtWith": { "model": "", "builtAt": "" }/"builtWith": { "model": "opus", "builtAt": "2026-10-23" }/' plugins/ci-example/plugin.json
+          # and ships its locked settings default like every plugin (settings-iface@1: default-<folder>.json)
+          (cd ../.. && node framework/cli/settings-iface.mjs defaults --write)
+      - name: What the plugins' tests had before the split (server requirements, framework packages, the browser)
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        env: { BROWSER: "${{ needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.framework == 'true' }}" }
+        run: |
+          pip install --quiet -r apps/console-web/server/requirements.txt httpx
+          (cd framework && npm install --no-audit --no-fund --silent)
+          node apps/console-web/scripts/control-inventory.mjs --check
+          if [ "$BROWSER" = true ]; then (cd apps/console-web && npm i --no-save --no-audit --no-fund playwright@1.56.0 && npx playwright install --with-deps chromium); fi
       - name: Console plugins' own tests in scope (each plugin's test.py, toolbar.test.mjs, test.mts; the changed plugins and every plugin that needs them, or all)
-        if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
-        run: node framework/cli/ci-scope.mjs run --job plugins --plugins "${{ needs.ci-scope.outputs.plugins }}"
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        env: { PART: '${{ matrix.index }}', PICKED: '${{ needs.ci-scope.outputs.plugins }}' }
+        run: |
+          P=$(python3 scripts/ci/check_list.py part --suite plugins --parts 3 --index "$PART" --picked "$PICKED")
+          if [ -n "$P" ]; then node framework/cli/ci-scope.mjs run --job plugins --plugins " $P "; else echo "part $PART: no plugins in scope"; fi
+
+  console-api:
+    name: Library templates + Python API and MCP smoke (console-api)
+    needs: [ci-scope, checks-select]
+    if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - id: pick
+        name: Run or keep (console-api; checks-select)
+        env: { RUN: '${{ needs.checks-select.outputs.run }}' }
+        run: python3 scripts/ci/check_list.py pick console-api >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            framework/package-lock.json
+      - uses: actions/setup-python@v5
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            apps/console-web/server/requirements.txt
+            services/axf-data/requirements.txt
+      - name: The plugin template installed as ci-example (the plugin loader and the template stay valid)
+        if: ${{ steps.pick.outputs.run == 'true' }}
+        working-directory: apps/console-web
+        run: |
+          cp -r plugins/_template plugins/ci-example && sed -i "s/const FOLDER = 'example'/const FOLDER = 'ci-example'/" plugins/ci-example/web/index.tsx
+          # a plugin made from the template records the model that built it (build-defaults@1 plugin.builtWith.*)
+          sed -i 's/"builtWith": { "model": "", "builtAt": "" }/"builtWith": { "model": "opus", "builtAt": "2026-10-23" }/' plugins/ci-example/plugin.json
+          # and ships its locked settings default like every plugin (settings-iface@1: default-<folder>.json)
+          (cd ../.. && node framework/cli/settings-iface.mjs defaults --write)
       - name: Library templates — generate every template for web + Python and compile them
-        if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
+        if: ${{ steps.pick.outputs.run == 'true' }}
         run: |
           set -e
           cd framework && npm install --no-audit --no-fund --silent && cd ..
           for t in $(ls framework/library-templates | grep -v '\.'); do node framework/cli/axf.mjs new-library ci-$t --template $t --ports web,python > /dev/null; node framework/cli/axf.mjs compile-library ci-$t; done
       - name: Python API + MCP smoke (health, libraries, init + install, MCP tools)
-        if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
+        if: ${{ steps.pick.outputs.run == 'true' }}
         working-directory: apps/console-web/server
         env:
           # the interpreter has aborted (SIGABRT, core dumped) at exit after every assert passed (Nov 30 2026): print
@@ -314,11 +653,21 @@ jobs:
           sys.stdout.flush(); sys.stderr.flush()
           os._exit(0)
           PY
-      - uses: actions/upload-artifact@v4
-        if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
-        with:
-          name: console-web-dist
-          path: apps/console-web/dist
+
+  # The gathering job, under the name main's ruleset requires: green only when every part is green (or skipped because
+  # its parts of the change are not touched); a red or stopped part is red for the whole.
+  console:
+    name: Web Dev Console (React/TS) + Python API
+    needs: [ci-scope, checks-select, console-build, theme-swap, web-python, plugins, console-api]
+    if: ${{ !cancelled() && (needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.devconsole == 'true') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every part is green (a red or stopped part is red for the whole)
+        env: { NEEDS: '${{ toJSON(needs) }}' }
+        run: python3 scripts/ci/check_list.py gather
+      - name: The checks are the same as before the split, and every item of each suite is in a part
+        run: python3 scripts/ci/check_list.py compare && python3 scripts/ci/check_list.py cover && python3 scripts/ci/test_check_list.py
 
   # X Gallery (apps/xgallery, xgallery.amberxai.com): the web app on the framework as it is now, and its FastAPI server.
   # Its folder is in no narrower ci-scope rule, so a change there turns every code part on and this job runs with them.

@@ -1,0 +1,5 @@
+axf-list-item@1 key=1700
+  { id: "deploy-claude-login-test", job: "engine",
+    what: "build-own-login: every headless build runs on its own Claude login copy (fake accounts + fake claude; logout/switch mid-run, refresh stays in the copy, no token printed)",
+    run: "node deploy/claude-login.test.mjs",
+    paths: ["apps/console-web/plugins/","deploy/claude-headless.sh","deploy/claude-login-notify.mjs","deploy/claude-login.mjs","deploy/claude-login.test.mjs","deploy/claude-token-save.mjs"] },

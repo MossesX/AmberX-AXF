@@ -1,0 +1,5 @@
+axf-list-item@1 key=12100
+  { id: "check-listeners", job: "console",
+    what: "listeners lib (listener@1): cases.json replay (= Android ListenerRules), policy keys, backoff + give-up, silent restarts, yield, one mic owner, device doc, baked copies",
+    run: "npx -y tsx framework/spec/check-listeners.mts",
+    paths: ["framework/spec/check-listeners.mts"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=8400
+  { id: "check-chrome-settings", job: "console",
+    what: "chrome-settings@1: one shared default settings interface per chrome type + a custom copy per app (extends), default selected, dialog fields = asset fields",
+    run: "npx -y tsx framework/spec/check-chrome-settings.mts",
+    paths: ["apps/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/build-defaults.mjs","framework/cli/build-engine.mjs","framework/cli/build-options.mjs","framework/cli/chrome-settings.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/plan/media/","framework/plan/plan.json","framework/spec/check-chrome-settings.mts"] },

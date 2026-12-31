@@ -1,0 +1,5 @@
+axf-list-item@1 key=15200
+  { id: "py-axf-contracts-test", job: "console",
+    what: "assistant@1 + agent-definition@1 Python ports replay their fixtures",
+    run: "python framework/python/axf/contracts/test.py",
+    paths: ["framework/python/"] },

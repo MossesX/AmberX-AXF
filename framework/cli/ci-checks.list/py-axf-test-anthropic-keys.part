@@ -1,0 +1,5 @@
+axf-list-item@1 key=15400
+  { id: "py-axf-test-anthropic-keys", job: "console",
+    what: "Anthropic key prefixes (api03, usr, unknown sk-ant- fallback) + live check (OK / invalid / no credit)",
+    run: "python framework/python/axf/test_anthropic_keys.py",
+    paths: ["framework/python/"] },

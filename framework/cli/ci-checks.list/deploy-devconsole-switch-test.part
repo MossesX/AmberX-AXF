@@ -1,0 +1,5 @@
+axf-list-item@1 key=22100
+  { id: "deploy-devconsole-switch-test", job: "console",
+    what: "the switch from the old pipeline to the new console's, and the way back, practised on the real plugins and the real relay: nothing switches without two asks, it waits for a landing build, a build in progress is handed on as it was, a part that fails or a switch cut off half way puts the old pipeline back in charge and says why, and the way back loses no plan made, build moved or plan archived on the new console",
+    run: "node deploy/devconsole-switch.test.mjs",
+    paths: ["deploy/devconsole-switch.mjs","deploy/devconsole-switch.drill.mjs","deploy/devconsole-switch.test.mjs","deploy/build-studio-copy.mjs","apps/devconsole/plugins/pipeline/","apps/devconsole/plugins/build-studio/"] }, // axf-not-plugin:pipeline axf-not-plugin:build-studio (the new console's own plugin folders)

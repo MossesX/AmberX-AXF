@@ -1,0 +1,5 @@
+axf-list-item@1 key=7000
+  { id: "check-tapconfirm", job: "console",
+    what: "toolbar tap-to-confirm: touch arms then runs, mouse/pen/keyboard click once, re-arm, window, per-toolbar settings",
+    run: "npx -y tsx framework/spec/check-tapconfirm.mts",
+    paths: ["framework/spec/check-tapconfirm.mts"] },

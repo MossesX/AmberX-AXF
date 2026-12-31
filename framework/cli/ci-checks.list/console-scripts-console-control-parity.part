@@ -1,0 +1,5 @@
+axf-list-item@1 key=18700
+  { id: "console-scripts-console-control-parity", job: "console",
+    what: "console-control@1 parity: the same command through REST, CLI, MCP and the voice intent gives the same answer and console state",
+    run: "node apps/console-web/scripts/console-control-parity.mjs",
+    paths: ["apps/console-web/plugins/","apps/console-web/scripts/console-control-parity.mjs","framework/cli/axf.mjs"] },

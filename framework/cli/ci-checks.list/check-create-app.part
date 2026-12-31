@@ -1,0 +1,5 @@
+axf-list-item@1 key=4600
+  { id: "check-create-app", job: "engine",
+    what: "create-app: every new app is born from the app-shell template (landing + loading screen, settings, its own app menu + nav, light / dark on the default theme, a voice-command registry)",
+    run: "node framework/spec/check-create-app.mjs",
+    paths: ["framework/assets/","framework/cli/axf.mjs","framework/cli/build-engine.mjs","framework/core/engines/app-menus-rules.mjs","framework/defaults.json","framework/spec/check-create-app.mjs","framework/templates/react-ts/"] },

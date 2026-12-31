@@ -1,0 +1,5 @@
+axf-list-item@1 key=11100
+  { id: "check-console-control-spec", job: "console",
+    what: "console-control@1: address grammar, verbs, resolve against a target snapshot, search, scroll maths, wire codes, schemas + snapshot + fixture current",
+    run: "npx -y tsx framework/spec/check-console-control.mts",
+    paths: ["apps/console-web/plugins/","framework/cli/axf.mjs","framework/spec/CONSOLE-CONTROL.md","framework/spec/INTEROP.md","framework/spec/PORTING.md","framework/spec/check-console-control.mts"] },

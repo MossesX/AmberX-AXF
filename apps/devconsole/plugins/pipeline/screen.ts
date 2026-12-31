@@ -9,6 +9,9 @@
  *   facts    the switch, who drives, the last pass, the rules a build reads, the step slots
  *   section  the switch from the old pipeline and back (`switchover.ts`): who is in charge, the one press, its steps
  *   section  the proof (`proof.ts`): whether the port is proven, the proof build's checks, the button to run one
+ *   note     why a slot is empty while something is queued, in one line (`speed.ts`, the host's `slotLine`)
+ *   section  how fast (`speed.ts`): each build's row with its numbers and, opened under it, its page (the biggest loss
+ *            first); the last 20 builds as a small chart of time and slots busy. Nothing when the host sent no numbers
  *   grid     what needs a look: builds that are stuck, fixing themselves, waiting for an account, or waiting for
  *            Brett in the sandbox. Each row says what the pipeline is doing about it; a stuck one can be given up on
  *   grid     what the last pass did, line by line (the live line, then the test lane)
@@ -21,6 +24,7 @@ import type { PluginContext } from '../../../../framework/core/amberx-plugin-con
 import { ARM_MS, BS, PLUGIN, STATE_LABELS, ago, type Rec, type Status } from './shared';
 import { OPEN_STATES, sectionOf, type Held, type Sides } from './switchover';
 import { OPEN_STATES as PROOF_OPEN, sectionOf as proofSection, type Held as ProofHeld } from './proof';
+import { buildSpeedBlocks, chartBlocks, historyOf, partialMark, rowId, rowText, slotNote, speedOf, DEFAULT_SLOTS } from './speed';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const PAGE_ADDRESS = `view:amberx-desktop/panel:${PLUGIN}`;
@@ -58,6 +62,46 @@ export function looks(st: Status): Rec[] {
   return out;
 }
 
+/** The builds that carry speed numbers: on the state, or on a lane's last pass (each build once, the first seen kept). */
+export function speedBuilds(st: Status): Rec[] {
+  const seen = new Set<string>();
+  const out: Rec[] = [];
+  const from = [(st as Rec).builds, st.passes.live?.builds, st.passes.test?.builds];
+  for (const list of from) for (const b of (Array.isArray(list) ? list : []) as Rec[]) {
+    if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !b.id || seen.has(b.id) || !rowText(speedOf(b))) continue;
+    seen.add(b.id);
+    out.push(b);
+  }
+  return out;
+}
+
+/** "How fast": the builds' rows with their pages, and the chart of the last 20; null when there is nothing to show. */
+export function speedSection(st: Status, narrow: boolean, args: Record<string, unknown> = {}): Rec | null {
+  const live = st.passes.live;
+  const history = historyOf((st as Rec).speedHistory ?? live?.speedHistory);
+  const builds = speedBuilds(st);
+  if (!builds.length && !history.length) return null;
+  const slots = builds.map((b) => speedOf(b)?.slots).find((n) => typeof n === 'number') ?? live?.stepSlots?.total ?? DEFAULT_SLOTS;
+  const blocks: Rec[] = [];
+  if (builds.length) {
+    blocks.push({
+      kind: 'grid', id: 'speed-builds', label: 'How fast each build is',
+      columns: [{ id: 'build', label: 'Build', size: 'main' }, { id: 'state', label: 'State', size: 'narrow' }],
+      rows: builds.map((b) => {
+        const sp = speedOf(b)!;
+        const mark = partialMark(sp);
+        return {
+          id: rowId('speed', b.id), open: true, ...(args.build === b.id ? { flash: true } : {}),
+          cells: [{ text: cut(b.title || b.id, narrow ? 120 : 200), sub: rowText(sp) }, { chip: sp.landed && !sp.partial ? { label: 'Landed', tone: 'success' } : { label: mark?.startsWith('Partial') ? 'Partial' : 'So far', tone: 'warning' } }],
+          detail: buildSpeedBlocks(b),
+        };
+      }),
+    });
+  }
+  blocks.push(...chartBlocks(history, narrow, Number(slots) || DEFAULT_SLOTS));
+  return { kind: 'section', id: 'speed', title: 'How fast', text: history.length ? `The last ${history.length} build${history.length === 1 ? '' : 's'}: did it get faster?` : 'The numbers of the builds in the pipeline.', blocks };
+}
+
 function notes(st: Status): Rec[] {
   const out: Rec[] = [];
   const live = st.passes.live;
@@ -72,6 +116,8 @@ function notes(st: Status): Rec[] {
   if (st.state === 'silent') out.push({ kind: 'note', id: 'silent', tone: 'danger', title: 'The VPS is not making passes', text: 'The pipeline is on, but nothing has come from the VPS for over ten minutes, so no build moves. Its cron line (/etc/cron.d/devconsole-pipeline) may be gone or the host may be down: run deploy/install-devconsole.sh on the VPS.' });
   if (st.on && st.studio.paused) out.push({ kind: 'note', id: 'paused', tone: 'warning', title: 'Build Studio has the pipeline paused', text: 'Nothing new starts while it is paused. Builds that already started carry on. Resume it in Build Studio.', actions: [{ id: 'resume', label: 'Resume', command: `${BS}.resume`, say: true }] });
   if (st.on && live?.throttle?.on) out.push({ kind: 'note', id: 'throttle', tone: 'muted', title: 'Runs are slowed', text: cut(live.throttle.note, 400) });
+  const slot = slotNote((st as Rec).slotLine ?? live?.slotLine);
+  if (st.on && slot) out.push(slot);
   if (st.on && live?.rules?.source === 'unreachable') out.push({ kind: 'note', id: 'rules', tone: 'warning', title: 'The rules store does not answer', text: 'No run starts on a guess: each one waits at its start until the Rules plugin\'s store answers, then starts by itself.' });
   return out;
 }
@@ -98,6 +144,7 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
   ];
 
   const rows = looks(st);
+  const speed = speedSection(st, narrow, args);
   // one sentence in the head: what the last pass did has its own list, and what stands in the way its own note
   const headline = !st.studio.there || !st.studio.driverOn ? `${st.said.split('. ')[0].replace(/\.$/, '')}.` : st.said.split(' Last pass')[0]!;
   const lookGrid: Rec = {
@@ -145,6 +192,7 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
       ...(over ? [sectionOf(over.held, over.sides, narrow, at)] : []),
       ...(over?.proof ? [proofSection(over.proof, over.sides, narrow, at)] : []),
       { kind: 'section', id: 'looks', title: 'What needs a look', ...(rows.length ? { badge: rows.length } : {}), blocks: [lookGrid] },
+      ...(speed ? [speed] : []),
       { kind: 'section', id: 'did', title: 'What the last pass did', blocks: [didGrid] },
       { kind: 'section', id: 'alerts', title: 'What the pipeline has to tell', ...(st.alerts.length ? { badge: st.alerts.length } : {}),
         ...(st.alerts.length ? { actions: [act('clear', 'Clear', 'alerts.clear', {}, { say: true, hint: 'Clears the list; one that is still true comes back on the next pass' })] } : {}), blocks: [alertGrid] },

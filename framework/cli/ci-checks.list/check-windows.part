@@ -1,0 +1,5 @@
+axf-list-item@1 key=7500
+  { id: "check-windows", job: "console",
+    what: "window engine: 8 resize handles, maximize / restore, frames, snapping (windows.json)",
+    run: "npx -y tsx framework/spec/check-windows.mts",
+    paths: ["framework/spec/check-windows.mts"] },

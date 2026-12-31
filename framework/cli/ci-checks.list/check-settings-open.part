@@ -1,0 +1,5 @@
+axf-list-item@1 key=10500
+  { id: "check-settings-open", job: "console", always: true,
+    what: "every settings interface opens in a floating glass dialog by default; fails on code that navigates to the Settings page instead",
+    run: "npx -y tsx framework/spec/check-settings-open.mts",
+    paths: ["apps/","framework/cli/","framework/spec/","framework/templates/"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=22900
+  { id: "rule-plugin-contract-only", job: "engine", always: true,
+    what: "rule \"AmberX plugins go through the contract only\": a plugin of the new console has its manifest, imports no other plugin's code and none of the shell's internals, opens no database connection of its own",
+    run: "node framework/core/rules-checks.mjs run rule-plugin-contract-only",
+    paths: ["apps/","deploy/","framework/","services/"] },

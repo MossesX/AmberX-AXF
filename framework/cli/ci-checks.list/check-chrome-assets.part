@@ -1,0 +1,5 @@
+axf-list-item@1 key=8700
+  { id: "check-chrome-assets", job: "console", always: true,
+    what: "every tab group, toolbar, banner and nav is framework chrome with the right-click settings; ratchet spec/chrome-baseline.json",
+    run: "node framework/cli/check-chrome-assets.mjs",
+    paths: ["apps/","framework/boilerplates/","framework/cli/check-chrome-assets.mjs","framework/cli/check-toolbars.mjs","framework/library-templates/","framework/spec/chrome-baseline.json","framework/spec/toolbar-page-baseline.json","framework/templates/"] },

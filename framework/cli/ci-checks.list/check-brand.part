@@ -1,0 +1,5 @@
+axf-list-item@1 key=12600
+  { id: "check-brand", job: "console",
+    what: "logo-mark / animated-logo / icon-pack / branding rules, SVG output, starters",
+    run: "npx -y tsx framework/spec/check-brand.mts",
+    paths: ["apps/","framework/brand-library/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/build-defaults.mjs","framework/cli/build-engine.mjs","framework/cli/build-options.mjs","framework/cli/chrome-settings.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/defaults.json","framework/plan/media/","framework/plan/plan.json","framework/spec/check-brand.mts"] },

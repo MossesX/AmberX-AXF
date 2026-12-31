@@ -1,0 +1,5 @@
+axf-list-item@1 key=2800
+  { id: "check-session", job: "engine",
+    what: "session@1 (Chat viewer): fixtures, redaction, chain hash, schema snapshots",
+    run: "node framework/spec/check-session.mjs",
+    paths: ["framework/spec/check-session.mjs"] },

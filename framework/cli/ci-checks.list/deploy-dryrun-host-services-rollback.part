@@ -1,0 +1,5 @@
+axf-list-item@1 key=4400
+  { id: "deploy-dryrun-host-services-rollback", job: "engine",
+    what: "migration drill: container → shadow (runs compared) → host (cron aside) → rollback (unit stopped, cron back), verified",
+    run: "bash deploy/dryrun/host-services-rollback.sh",
+    paths: ["deploy/dryrun/host-services-rollback.sh","deploy/host-services/","framework/cli/host-services.mjs"] },

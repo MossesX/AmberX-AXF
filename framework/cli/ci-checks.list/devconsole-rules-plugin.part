@@ -1,0 +1,5 @@
+axf-list-item@1 key=20700
+  { id: "devconsole-rules-plugin", job: "console",
+    what: "the Dev Console's Rules plugin, end to end: on its own with its icon and window, every action a command, 'new rule …', 'watch rule 13' and 'which rules have no check' by voice, a question before a protecting rule goes off, delete with undo, history, results, proposals, import and export, saved views; the screen's shape (filters, list, opened rule; pages and a sheet on a phone) by tap and voice, kept on axHub; nothing kept outside axHub, nothing left after an uninstall",
+    run: "npx -y tsx apps/devconsole/plugins/rules/rules.test.ts",
+    paths: ["apps/devconsole/plugins/rules/","apps/devconsole/server/","framework/core/engines/panes.ts","framework/core/rules-book.ts","framework/core/rules-commands.ts","framework/core/rules-store.ts","framework/schemas/framework-rules.json","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts"] },

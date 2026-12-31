@@ -1,0 +1,5 @@
+axf-list-item@1 key=23200
+  { id: "rule-checks-tied", job: "engine", always: true,
+    what: "rules-checks@1: every framework rule says whether CI enforces it (each check it names is in this registry) or why it is words only; the gaps list is valid and only gets shorter than main's",
+    run: "node framework/core/rules-checks.mjs run rule-checks-tied",
+    paths: ["apps/","deploy/","framework/","services/"] },

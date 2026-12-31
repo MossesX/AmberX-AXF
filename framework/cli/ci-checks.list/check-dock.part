@@ -1,0 +1,5 @@
+axf-list-item@1 key=7600
+  { id: "check-dock", job: "console",
+    what: "dock engine (dock@1): pane tree, drop zones, pane limit, splitters, snapshots, dock-layout@1 presets (dock.json)",
+    run: "npx -y tsx framework/spec/check-dock.mts",
+    paths: ["framework/spec/check-dock.mts"] },

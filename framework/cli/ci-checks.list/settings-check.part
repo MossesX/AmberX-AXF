@@ -1,0 +1,5 @@
+axf-list-item@1 key=23300
+  { id: "settings-check", job: "engine", always: true,
+    what: "settings-check@1 (rule: every app and plugin has a full settings page, built by the framework from its settings list): every app and plugin of the new console lists its settings or says why it has none, every setting has a plain name, a default and a level, none draws a settings page of its own, and none puts Appearance on a page on the desktop (a section called Appearance, a setting that is the skin or light or dark itself, or a host of the desktop whose app settings are not the desktop's)",
+    run: "npx -y tsx framework/core/settings-check.mjs",
+    paths: ["apps/devconsole/","framework/core/settings-check.mjs","framework/core/settings-list.ts","framework/schemas/settings-list.json"] },

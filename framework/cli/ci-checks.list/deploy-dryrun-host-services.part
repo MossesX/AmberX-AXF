@@ -1,0 +1,5 @@
+axf-list-item@1 key=4300
+  { id: "deploy-dryrun-host-services", job: "engine",
+    what: "install-host-services.sh --dry-run / --only / --uninstall: rendered units, env files, sudoers, calls",
+    run: "bash deploy/dryrun/host-services.sh",
+    paths: ["deploy/dryrun/host-services.sh","deploy/host-services/axf-hostd.mjs","deploy/install-host-services.sh"] },

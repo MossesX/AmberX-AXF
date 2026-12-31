@@ -1,0 +1,5 @@
+axf-list-item@1 key=16800
+  { id: "check-hubstore", job: "console",
+    what: "lib-hubstore: settings + tables on a fake axHub data server, installer parts = runtime config",
+    run: "npx -y tsx framework/spec/check-hubstore.mts",
+    paths: ["framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/plan/media/","framework/plan/plan.json","framework/spec/check-hubstore.mts"] },

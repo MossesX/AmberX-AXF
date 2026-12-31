@@ -1,0 +1,5 @@
+axf-list-item@1 key=23000
+  { id: "rule-uninstall-leaves-nothing", job: "engine", always: true,
+    what: "rule \"Uninstalling a plugin leaves nothing behind\": every plugin of the new console has a test that uninstalls it, and this registry runs that test",
+    run: "node framework/core/rules-checks.mjs run rule-uninstall-leaves-nothing",
+    paths: ["apps/","deploy/","framework/","services/"] },

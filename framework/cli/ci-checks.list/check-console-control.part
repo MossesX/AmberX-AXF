@@ -1,0 +1,5 @@
+axf-list-item@1 key=5400
+  { id: "check-console-control", job: "engine", always: true,
+    what: "Console control — every view, tab row, setting, plugin, toolbar, grid and button has a console-control address (ratchet framework/spec/console-control-baseline.json only goes down)",
+    run: "node framework/cli/check-console-control.mjs",
+    paths: ["apps/console-web/","framework/cli/check-console-control.mjs","framework/spec/CONSOLE-CONTROL.md","framework/spec/console-control-baseline.json"] },

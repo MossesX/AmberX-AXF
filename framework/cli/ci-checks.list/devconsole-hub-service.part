@@ -1,0 +1,5 @@
+axf-list-item@1 key=21300
+  { id: "devconsole-hub-service", job: "console",
+    what: "the new console as its own axHub service (amberx-mcp@1): only the hub's token opens the door, every offered command is a tool with the approval its effect asks for, the downstream document lists exactly those, the Build Studio that is not in charge says where to go, and every command runs by what is said",
+    run: "npx -y tsx apps/devconsole/server/hub-service.test.ts",
+    paths: ["apps/devconsole/server/","apps/devconsole/plugins/","apps/devconsole/app.manifest.json","deploy/axhub/devconsole.downstream.json","framework/core/amberx-mcp.ts","framework/core/amberx-apps.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/amberx-shell.ts"] },

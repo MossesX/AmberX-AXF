@@ -1,0 +1,5 @@
+axf-list-item@1 key=9600
+  { id: "check-theme-contrast", job: "console",
+    what: "every colour theme, light and dark: the full token set, and every text token at WCAG AA on bg and surface",
+    run: "node framework/spec/check-theme-contrast.mjs",
+    paths: ["framework/spec/check-theme-contrast.mjs"] },

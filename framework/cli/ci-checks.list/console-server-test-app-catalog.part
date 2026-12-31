@@ -1,0 +1,5 @@
+axf-list-item@1 key=17700
+  { id: "console-server-test-app-catalog", job: "console",
+    what: "",
+    run: "python apps/console-web/server/test_app_catalog.py",
+    paths: ["apps/"] },

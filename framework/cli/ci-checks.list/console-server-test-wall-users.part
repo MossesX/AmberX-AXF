@@ -1,0 +1,5 @@
+axf-list-item@1 key=17400
+  { id: "console-server-test-wall-users", job: "console",
+    what: "",
+    run: "python apps/console-web/server/test_wall_users.py",
+    paths: ["apps/console-web/"] },

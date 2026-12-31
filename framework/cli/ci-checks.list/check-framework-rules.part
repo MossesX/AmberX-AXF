@@ -1,0 +1,5 @@
+axf-list-item@1 key=5600
+  { id: "check-framework-rules", job: "engine",
+    what: "framework-rules@1: the framework's own rules file is valid, every rule that is on names a check this registry runs, the reader and CLI agree",
+    run: "node framework/spec/check-framework-rules.mjs",
+    paths: ["framework/schemas/framework-rules.json","framework/core/framework-rules.mjs","framework/cli/framework-rules.mjs","framework/spec/check-framework-rules.mjs","framework/cli/ci-scope.mjs"] },

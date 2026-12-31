@@ -1,0 +1,5 @@
+axf-list-item@1 key=9100
+  { id: "check-token-registry", job: "console", always: true,
+    what: "token-registry@1: every --fx-* token registered (element, area, state, scheme, level, description, default, source); no UI reads an unregistered token, nothing registered goes unread, new plugins register tokens in plugin.json; skin-snapshot@1 fixture",
+    run: "node framework/spec/check-token-registry.mjs",
+    paths: ["apps/","framework/boilerplates/","framework/cli/token-registry.mjs","framework/library-templates/","framework/spec/THEMING.md","framework/spec/check-token-registry.mjs"] },

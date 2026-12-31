@@ -1,0 +1,5 @@
+axf-list-item@1 key=9400
+  { id: "check-skin-sections", job: "console",
+    what: "every shipped skin's look / layout / behaviour sections and asset slots ship; the professional skins set all four",
+    run: "node framework/spec/check-skin-sections.mjs",
+    paths: ["framework/spec/check-skin-sections.mjs"] },

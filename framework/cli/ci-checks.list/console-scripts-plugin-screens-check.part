@@ -1,0 +1,5 @@
+axf-list-item@1 key=13600
+  { id: "console-scripts-plugin-screens-check", job: "console", always: true,
+    what: "every plugin screen and settings sub-tab has a console_show / console-control address",
+    run: "node apps/console-web/scripts/plugin-screens.mjs --check",
+    paths: ["apps/console-web/plugins/","apps/console-web/scripts/control-inventory.mjs","apps/console-web/scripts/plugin-screens.mjs"] },

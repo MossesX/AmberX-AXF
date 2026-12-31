@@ -1,0 +1,5 @@
+axf-list-item@1 key=12400
+  { id: "check-help-mode", job: "console",
+    what: "Help mode in the DOM (jsdom): switch, hover / long-press / badge tooltips, dismiss, No help yet, What is this?, intro once per screen",
+    run: "npx -y tsx framework/spec/check-help-mode.mts",
+    paths: ["framework/spec/check-help-mode.mts"] },

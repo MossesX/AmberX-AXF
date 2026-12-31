@@ -1,0 +1,5 @@
+axf-list-item@1 key=7300
+  { id: "check-page-toolbar-voice", job: "console",
+    what: "the voice inventory (fixtures/page-toolbar-voice.json): \"press <button> on the <toolbar> toolbar\" reaches the same button as REST, MCP, CLI and control@1",
+    run: "npx -y tsx framework/spec/check-page-toolbar-voice.mts",
+    paths: ["apps/axhub-web/src/plugins/","apps/console-web/","apps/molly/plugins/","framework/cli/console-control.mjs","framework/spec/check-page-toolbar-voice.mts","framework/spec/check-page-toolbars.mts"] },

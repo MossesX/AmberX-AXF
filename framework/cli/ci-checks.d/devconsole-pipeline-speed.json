@@ -1,0 +1,8 @@
+{
+  "id": "devconsole-pipeline-speed",
+  "job": "console",
+  "what": "how fast was it, on the new console's Pipeline page (apps/devconsole/plugins/pipeline/speed.ts): each build's row and page show its minutes, slots busy, longest chain and the minutes lost with the biggest first (a failed try under tries that failed, partial numbers marked); the last 20 builds as a small chart of time and slots busy, all 20 at a phone's width and a wide one; why a slot is empty in one line; a build or a state without the numbers shows nothing and breaks nothing",
+  "run": "npx -y tsx apps/devconsole/plugins/pipeline/speed.test.ts",
+  "paths": ["apps/devconsole/plugins/pipeline/speed.ts", "apps/devconsole/plugins/pipeline/speed.test.ts", "apps/devconsole/plugins/pipeline/screen.ts", "apps/devconsole/plugins/pipeline/shared.ts", "framework/core/engines/page.ts"],
+  "note": "axf-not-plugin:pipeline (the new console's own plugin folder, not the old console's plugin)"
+}
