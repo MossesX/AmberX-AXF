@@ -45,6 +45,11 @@ export interface DesktopApp {
    * "Same window more than once" says (Brett, Dec 26 2026: "if you can have multiple the same window open").
    */
   single?: boolean;
+  /**
+   * how its window behaves (its manifest's `window`): `minSize` is the smallest its window may be made, so what is in
+   * it stays usable (px; left out = `WINDOW_MIN_SIZE`). See `windowMinSize`.
+   */
+  window?: { minSize?: { w?: number; h?: number } };
 }
 
 /** The saved arrangement: tile order and hidden tiles, by app id. */
@@ -237,8 +242,57 @@ export function keyParts(key: string): { app: string; n: number } {
 }
 /** How many windows of one app may be open at once, at most, when more than one may. */
 export const MAX_WINDOWS_PER_APP = 9;
-/** The size a window asks for when it opens (window units, as the windows engine counts them). A screen it does not fit on gets it maximized. */
+/**
+ * The size a window would like on a screen with room for it (window units, as the windows engine counts them). It is
+ * a wish, not an ask: a window opens floating at the size that fits the screen it is on, with the desktop showing
+ * around it (`openingSize` / `planOpen` in engines/windows.ts take this as `preferred`), and is never maximized by
+ * itself (Brett, Dec 31 2026: "I want them to be resizable and floating").
+ */
 export const WINDOW_SIZE = Object.freeze({ width: 960, height: 640 });
+
+/**
+ * The smallest a window may be made when its app names none (px): wide enough for a title bar with its buttons and a
+ * line of words, and it still fits the narrowest phone with the desktop showing around it.
+ */
+export const WINDOW_MIN_SIZE = Object.freeze({ w: 280, h: 200 });
+/** The most a manifest may ask for as its smallest size: past this a window could not float on a laptop. */
+export const WINDOW_MIN_SIZE_MOST = Object.freeze({ w: 1200, h: 900 });
+/**
+ * An app's smallest window size, from its manifest's `"window": { "minSize": { "w": n, "h": n } }`, as the windows
+ * engine takes it (`minWidth` / `minHeight`). A side left out, not a number, or under the framework's own floor is
+ * the framework's default; one over `WINDOW_MIN_SIZE_MOST` is brought down to it. On a screen smaller than the floor
+ * the engine brings the floor down to the screen (`limitsOn`), so a window always fits.
+ */
+export function windowMinSize(app?: Pick<DesktopApp, 'window'> | null): { minWidth: number; minHeight: number } {
+  const m = app?.window?.minSize;
+  const side = (v: unknown, least: number, most: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(Math.max(v, least), most)) : least);
+  return { minWidth: side(m?.w, WINDOW_MIN_SIZE.w, WINDOW_MIN_SIZE_MOST.w), minHeight: side(m?.h, WINDOW_MIN_SIZE.h, WINDOW_MIN_SIZE_MOST.h) };
+}
+/** What is wrong with a manifest's `window` field, in plain words (none = it is fine, or left out). */
+export function windowFieldProblems(raw: unknown): string[] {
+  if (raw === undefined) return [];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return ['window is an object: { "minSize": { "w": 320, "h": 240 } }'];
+  const out: string[] = [];
+  const r = raw as Record<string, unknown>;
+  for (const k of Object.keys(r)) if (k !== 'minSize') out.push(`window.${k} is not a field of window (it has minSize)`);
+  if (r.minSize === undefined) return out;
+  if (!r.minSize || typeof r.minSize !== 'object' || Array.isArray(r.minSize)) return [...out, 'window.minSize is an object: { "w": 320, "h": 240 }'];
+  const m = r.minSize as Record<string, unknown>;
+  for (const k of Object.keys(m)) if (k !== 'w' && k !== 'h') out.push(`window.minSize.${k} is not a field of minSize (it has w and h)`);
+  for (const k of ['w', 'h'] as const) {
+    const v = m[k]; if (v === undefined) continue;
+    if (typeof v !== 'number' || !Number.isInteger(v)) out.push(`window.minSize.${k} is a whole number of pixels`);
+    else if (v < WINDOW_MIN_SIZE[k] || v > WINDOW_MIN_SIZE_MOST[k]) out.push(`window.minSize.${k} is between ${WINDOW_MIN_SIZE[k]} and ${WINDOW_MIN_SIZE_MOST[k]}`);
+  }
+  return out;
+}
+
+/**
+ * Where the shell keeps each window's size, place and full screen (window-float@1 places, one per key), relative to
+ * the signed-in person's part of its store on axHub. The key inside it is the engine's `windowPlaceKey` (person, the
+ * window's key, the screen-size class), so a phone and a computer each keep their own and so does each person.
+ */
+export const WINDOW_PLACES_DOC = 'window-places.json';
 
 /** What the desktop needs to know of an open window (the windows engine's WindowSpec has the rest). */
 export interface OpenWindow {
@@ -253,6 +307,8 @@ export interface OpenWindow {
   x: number; y: number; width: number; height: number; z: number;
   minimized: boolean;
   maximized: boolean;
+  /** covering the whole screen, the dock included (left out = no) */
+  fullScreen?: boolean;
 }
 
 export interface DesktopWindow extends OpenWindow {
@@ -385,6 +441,25 @@ export const DESKTOP_COMMANDS: readonly DesktopCommandSpec[] = Object.freeze([
   { id: 'amberx.pin', label: 'Pin an app to the dock', address: `${DESKTOP_ADDRESS}/function:pin`, phrases: ['pin *', 'pin * to the dock', 'keep * in the dock'], arg: 'app', group: 'Dock' },
   { id: 'amberx.pin.move', label: 'Move a pinned app on the dock', address: `${DESKTOP_ADDRESS}/function:pin-move`, phrases: ['move pinned * to the front', 'move the pinned * to the front'], arg: 'app', group: 'Dock' },
   { id: 'amberx.unpin', label: 'Unpin an app from the dock', address: `${DESKTOP_ADDRESS}/function:unpin`, phrases: ['unpin *', 'unpin * from the dock', 'take * out of the dock'], arg: 'app', group: 'Dock' },
+]);
+
+/**
+ * The moves of a floating window (Brett, Dec 31 2026: "resizable and floating", "just go full screen with a window"):
+ * bigger, smaller, left, right, up, down, full screen, put it back. Each runs one function of the windows engine
+ * (`run` names the `WindowManager` method and what it is given). They are listed apart from `DESKTOP_COMMANDS`
+ * because the window library registers them with the windows it draws; a tap, a menu, voice, REST and MCP all run
+ * these. `make * full screen` is said for `amberx.window.fullscreen` from then on (it was a phrase of maximize).
+ */
+export interface WindowMoveSpec extends DesktopCommandSpec { run: { method: 'grow' | 'nudge' | 'enterFullScreen' | 'leaveFullScreen' | 'putBack'; arg?: number | 'left' | 'right' | 'up' | 'down' } }
+export const WINDOW_MOVES: readonly WindowMoveSpec[] = Object.freeze([
+  { id: 'amberx.window.bigger', label: 'Make a window bigger', address: `${DESKTOP_ADDRESS}/function:window-bigger`, phrases: ['make * bigger', 'make the * window bigger', 'bigger *', 'grow *'], arg: 'app', group: 'Windows', run: { method: 'grow', arg: 0.2 } },
+  { id: 'amberx.window.smaller', label: 'Make a window smaller', address: `${DESKTOP_ADDRESS}/function:window-smaller`, phrases: ['make * smaller', 'make the * window smaller', 'smaller *', 'shrink *'], arg: 'app', group: 'Windows', run: { method: 'grow', arg: -0.2 } },
+  { id: 'amberx.window.left', label: 'Move a window left', address: `${DESKTOP_ADDRESS}/function:window-left`, phrases: ['move * left', 'move the * window left', 'move * to the left'], arg: 'app', group: 'Windows', run: { method: 'nudge', arg: 'left' } },
+  { id: 'amberx.window.right', label: 'Move a window right', address: `${DESKTOP_ADDRESS}/function:window-right`, phrases: ['move * right', 'move the * window right', 'move * to the right'], arg: 'app', group: 'Windows', run: { method: 'nudge', arg: 'right' } },
+  { id: 'amberx.window.up', label: 'Move a window up', address: `${DESKTOP_ADDRESS}/function:window-up`, phrases: ['move * up', 'move the * window up'], arg: 'app', group: 'Windows', run: { method: 'nudge', arg: 'up' } },
+  { id: 'amberx.window.down', label: 'Move a window down', address: `${DESKTOP_ADDRESS}/function:window-down`, phrases: ['move * down', 'move the * window down'], arg: 'app', group: 'Windows', run: { method: 'nudge', arg: 'down' } },
+  { id: 'amberx.window.fullscreen', label: 'Make a window full screen', address: `${DESKTOP_ADDRESS}/function:window-fullscreen`, phrases: ['full screen *', 'make * full screen', 'make the * window full screen'], arg: 'app', group: 'Windows', run: { method: 'enterFullScreen' } },
+  { id: 'amberx.window.back', label: 'Put a window back', address: `${DESKTOP_ADDRESS}/function:window-back`, phrases: ['put * back', 'put the * window back', 'take * out of full screen', 'exit full screen *'], arg: 'app', group: 'Windows', run: { method: 'putBack' } },
 ]);
 
 /* ================================================================== how the dock looks and behaves (dock-prefs@1) */

@@ -42,6 +42,8 @@ export interface WindowSpec {
   /** filling the viewport; `restore` is the rect it goes back to (null = never maximized) */
   maximized?: boolean;
   restore?: Rect | null;
+  /** covering the whole screen, the app's fixed chrome and dock included (window-float@1); `restore` is the rect it goes back to */
+  fullScreen?: boolean;
   /** per-window size floor (absent = WINDOW_MIN); the engine never lets a resize go below it */
   minWidth?: number; minHeight?: number;
   /** the mapped asset it shows (asset-map@1 ref, `page:amberx.window`); absent = the frame's default for its type (WINDOW_ASSET_MAP) */
@@ -138,6 +140,200 @@ export function dragRestore(w: WindowSpec, pointerX: number, pointerY: number, g
   const frac = w.width > 0 ? Math.min(1, Math.max(0, (pointerX - w.x) / w.width)) : 0.5;
   return { ...r, x: Math.round(pointerX - r.width * frac), y: Math.round(pointerY - Math.max(0, grabOffsetY)) };
 }
+/* ---------- floating app windows: opening size, cascade, full screen, kept in view, remembered places (window-float@1) ---------- */
+
+/**
+ * window-float@1 (Brett, Dec 31 2026: "right now they just fill up the whole screen … I want them to be resizable and
+ * floating." "Just go full screen with a window."). A window opens floating at a size that fits the screen it is on,
+ * with the desktop showing around it, on a phone too, and is never maximized by itself. A new one opens a little to
+ * the side of the last. Full screen covers the whole screen and leaving it gives the window back the size and place
+ * it had. Size, place and full screen are kept per app, per person and per screen size (`windowPlaceKey`,
+ * `savePlace`, `restorePlace`: the engine gives the key and the state, the host stores it). A window opened, restored
+ * or caught by a screen change is always brought back into view (`keepInView`, `refitWindow`); a plain drag may still
+ * leave the screen, as before, unless the host asks for `keepReachable`. All pure; `WindowManager` has the same moves
+ * as methods. Kotlin twin and fixture cases deferred (Android on hold, spec/PORTING.md).
+ */
+export const WINDOW_FLOAT_CONTRACT = 'window-float@1';
+/** The share of the screen's shorter side left free on each side of a window that opens, and the least and most that is (px). */
+export const FLOAT_GAP_SHARE = 0.06;
+export const FLOAT_GAP_MIN = 12;
+export const FLOAT_GAP_MAX = 48;
+/** The least a new window steps aside from the last (px); the most is CASCADE_STEP. */
+export const FLOAT_STEP_MIN = 8;
+/** How much "bigger" and "smaller" change a window (share of its size), and how far "move it left" moves it (share of the screen). */
+export const FLOAT_GROW = 0.2;
+export const FLOAT_NUDGE = 0.25;
+/** What `keepReachable` leaves on screen at least: this much of the window's width, and its top this far inside (px). */
+export const FLOAT_REACH = 48;
+
+type Size = { width: number; height: number };
+const whole = (r: Rect): Rect => ({ x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) });
+const areaOf = (a: Rect | Size): Rect => ('x' in a ? { x: a.x, y: a.y, width: Math.max(1, a.width), height: Math.max(1, a.height) } : { x: 0, y: 0, width: Math.max(1, a.width), height: Math.max(1, a.height) });
+const within = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+
+/** The room left free around a window that opens in `area` (px): a share of its shorter side, between the two bounds. */
+export const floatGap = (area: Size): number => Math.round(within(Math.min(area.width, area.height) * FLOAT_GAP_SHARE, FLOAT_GAP_MIN, FLOAT_GAP_MAX));
+
+/** A size floor as it holds on one screen: a floor bigger than the screen comes down to the screen, so a window always fits. */
+export function limitsOn(limits: SizeLimits, area: Size): SizeLimits {
+  return { minWidth: Math.max(1, Math.min(limits.minWidth, Math.round(area.width))), minHeight: Math.max(1, Math.min(limits.minHeight, Math.round(area.height))) };
+}
+
+/**
+ * The size a window opens at in `area` (the screen less its fixed chrome): the size it would like, brought down so
+ * the desktop shows on every side (`floatGap`), never under its floor and never bigger than the area. It always
+ * floats: no size makes a window maximized.
+ */
+export function openingSize(area: Size, preferred: Size, limits: SizeLimits = WINDOW_MIN): Size {
+  const gap = floatGap(area), l = limitsOn(limits, area);
+  return { width: Math.round(within(preferred.width, l.minWidth, area.width - gap * 2)), height: Math.round(within(preferred.height, l.minHeight, area.height - gap * 2)) };
+}
+
+/**
+ * Bring a rect wholly into `area`: brought down to the area where it is bigger (never under its floor as it holds
+ * there), then moved the least it takes to be inside. A rect already inside comes back as it was.
+ */
+export function keepInView(r: Rect, area: Rect | Size, limits: SizeLimits = WINDOW_MIN): Rect {
+  const a = areaOf(area), l = limitsOn(limits, a);
+  const width = within(r.width, l.minWidth, a.width), height = within(r.height, l.minHeight, a.height);
+  return whole({ x: within(r.x, a.x, a.x + a.width - width), y: within(r.y, a.y, a.y + a.height - height), width, height });
+}
+
+/**
+ * The lighter rule for a drag that ends: the window keeps its size and may hang over an edge, but its top stays
+ * inside the area (the title bar is what brings it back) and at least `reach` px of its width stays on screen.
+ */
+export function keepReachable(r: Rect, area: Rect | Size, reach = FLOAT_REACH): Rect {
+  const a = areaOf(area), m = Math.max(1, Math.min(reach, r.width, a.width));
+  return whole({ ...r, x: within(r.x, a.x + m - r.width, a.x + a.width - m), y: within(r.y, a.y, a.y + a.height - Math.min(reach, a.height)) });
+}
+
+/** How far a new window steps aside from the last in `area`: a third of the room left around it, between the two bounds. */
+export function cascadeStep(area: Size, size: Size): number {
+  return Math.round(within(Math.min(area.width - size.width, area.height - size.height) / 3, FLOAT_STEP_MIN, CASCADE_STEP));
+}
+
+/**
+ * Where a new floating window of `size` opens in `area`. The first is in the middle, the desktop showing around it.
+ * The next is a step down and to the side of `others`' last (the window opened before it; pass the rect a
+ * full-screen or maximized one goes back to); when that would leave the area it starts again near the area's top
+ * corner. It never lands exactly on a window that is already there, and is always wholly in view.
+ */
+export function cascadePlace(area: Rect | Size, size: Size, others: readonly Rect[] = []): { x: number; y: number } {
+  const a = areaOf(area), step = cascadeStep(a, size);
+  const fits = (x: number, y: number) => x >= a.x && y >= a.y && x + size.width <= a.x + a.width && y + size.height <= a.y + a.height;
+  const taken = (x: number, y: number) => others.some((o) => Math.round(o.x) === x && Math.round(o.y) === y);
+  const last = others[others.length - 1];
+  const inset = Math.max(0, Math.min(step, a.width - size.width, a.height - size.height));
+  let x = Math.round(a.x + (a.width - size.width) / 2), y = Math.round(a.y + (a.height - size.height) / 2);
+  if (last) { x = Math.round(last.x) + step; y = Math.round(last.y) + step; }
+  for (let tries = 0; tries <= others.length + 1 && (!fits(x, y) || taken(x, y)); tries++) {
+    if (!fits(x, y)) { x = a.x + inset; y = a.y + inset; } else { x += step; y += step; }
+  }
+  const at = keepInView({ x, y, ...size }, a, { minWidth: 1, minHeight: 1 });
+  return { x: at.x, y: at.y };
+}
+
+export const isFullScreen = (w: Pick<WindowSpec, 'fullScreen'>) => w.fullScreen === true;
+/** The rect a window is at when it floats: its own, or the one it goes back to from full screen or maximized. */
+export const floatRect = (w: Pick<WindowSpec, 'fullScreen' | 'maximized' | 'restore'> & Rect): Rect => ((isFullScreen(w) || isMaximized(w)) && w.restore ? rectOf(w.restore) : rectOf(w));
+
+/**
+ * Full screen: the window covers the whole screen (`screen`, not the work area: the dock goes under it) and remembers
+ * the rect it floated at. From maximized it keeps the rect that was remembered then. Already full screen = unchanged.
+ */
+export function enterFullScreen(w: WindowSpec, screen: Size): WindowSpec {
+  if (isFullScreen(w)) return w;
+  return { ...w, ...maximizedRect(screen), fullScreen: true, maximized: false, restore: floatRect(w) };
+}
+/** Leave full screen: back to the size and place it had (a window not in full screen is unchanged). */
+export function leaveFullScreen(w: WindowSpec): WindowSpec {
+  if (!isFullScreen(w)) return w;
+  return { ...w, ...(w.restore ?? rectOf(w)), fullScreen: false, maximized: false, restore: null };
+}
+export const toggleFullScreen = (w: WindowSpec, screen: Size): WindowSpec => (isFullScreen(w) ? leaveFullScreen(w) : enterFullScreen(w, screen));
+/** "Put it back": out of full screen or maximized, to the size and place it had. A floating window is unchanged. */
+export const putBack = (w: WindowSpec): WindowSpec => (isFullScreen(w) ? leaveFullScreen(w) : restoreWindow(w));
+
+/**
+ * The screen changed (the phone was turned, the browser got smaller): a floating window is brought back into view; a
+ * full-screen one covers the new screen and a maximized one fills the new work area, and the rect either goes back
+ * to is brought into view as well. `area` = the screen less its fixed chrome. A minimized window is fitted too.
+ */
+export function refitWindow(w: WindowSpec, area: Rect | Size, screen: Size = areaOf(area)): WindowSpec {
+  const a = areaOf(area), l = limitsOf(w);
+  if (isFullScreen(w)) return { ...w, ...maximizedRect(screen), restore: keepInView(w.restore ?? rectOf(w), a, l) };
+  if (isMaximized(w)) return { ...w, ...a, restore: keepInView(w.restore ?? rectOf(w), a, l) };
+  const r = keepInView(rectOf(w), a, l);
+  return r.x === w.x && r.y === w.y && r.width === w.width && r.height === w.height ? w : { ...w, ...r };
+}
+
+/** "Make it bigger" (`by` > 0) or "smaller" (`by` < 0): about its middle, never under its floor, never out of the area. */
+export function growRect(r: Rect, area: Rect | Size, by: number = FLOAT_GROW, limits: SizeLimits = WINDOW_MIN): Rect {
+  const a = areaOf(area), l = limitsOn(limits, a);
+  const width = within(r.width * (1 + by), l.minWidth, a.width), height = within(r.height * (1 + by), l.minHeight, a.height);
+  return keepInView({ x: r.x - (width - r.width) / 2, y: r.y - (height - r.height) / 2, width, height }, a, limits);
+}
+export type NudgeSide = 'left' | 'right' | 'up' | 'down';
+export const NUDGE_SIDES: readonly NudgeSide[] = Object.freeze(['left', 'right', 'up', 'down']);
+/** "Move it left": a share of the area that way, stopping at the area's edge. */
+export function nudgeRect(r: Rect, area: Rect | Size, side: NudgeSide, share: number = FLOAT_NUDGE): Rect {
+  const a = areaOf(area), dx = Math.round(a.width * share), dy = Math.round(a.height * share);
+  const moved = side === 'left' ? { ...r, x: r.x - dx } : side === 'right' ? { ...r, x: r.x + dx } : side === 'up' ? { ...r, y: r.y - dy } : { ...r, y: r.y + dy };
+  return keepInView(moved, a, { minWidth: 1, minHeight: 1 });
+}
+
+/**
+ * The screen-size class a place is kept under. A place is per kind of screen, not per pixel: a phone's height moves
+ * with its address bar and a browser is never twice the same size, so the key is the width class and which way up
+ * (`phone-tall`, `phone-wide`, `tablet-tall`, `laptop-wide`, `wide-wide`), and `restorePlace` fits what was kept to
+ * the screen as it is now.
+ */
+export const SCREEN_CLASSES: ReadonlyArray<{ id: string; under: number }> = Object.freeze([{ id: 'phone', under: 600 }, { id: 'tablet', under: 1024 }, { id: 'laptop', under: 1600 }, { id: 'wide', under: Infinity }]);
+export function screenClass(screen: Size): string {
+  const tall = screen.height > screen.width;
+  // a phone on its side is still a phone: the class goes by the shorter side
+  const side = Math.min(screen.width, screen.height) < SCREEN_CLASSES[0]!.under ? Math.min(screen.width, screen.height) : screen.width;
+  const c = SCREEN_CLASSES.find((k) => side < k.under) ?? SCREEN_CLASSES[SCREEN_CLASSES.length - 1]!;
+  return `${c.id}-${tall ? 'tall' : 'wide'}`;
+}
+const keyPart = (v: string) => String(v ?? '').trim().toLowerCase().replace(/[^a-z0-9._@-]+/g, '-') || '-';
+/** The key a window's place is kept under: per person, per app (its window key: the app's id for its first window) and per screen size. */
+export const windowPlaceKey = (p: { person: string; app: string; screen: Size }): string => `${keyPart(p.person)}/${keyPart(p.app)}/${screenClass(p.screen)}`;
+
+/** What is kept of a window: where it floats, whether it was in full screen, and the screen it was on. */
+export interface WindowPlace { $axf: typeof WINDOW_FLOAT_CONTRACT; x: number; y: number; width: number; height: number; fullScreen: boolean; screen: Size }
+/** The state to save for a window on `screen`: the rect it floats at (the one it goes back to when it is full screen or maximized) and full screen. */
+export function savePlace(w: WindowSpec, screen: Size): WindowPlace {
+  return { $axf: WINDOW_FLOAT_CONTRACT, ...whole(floatRect(w)), fullScreen: isFullScreen(w), screen: { width: Math.round(screen.width), height: Math.round(screen.height) } };
+}
+/** A saved place, checked: whole finite numbers and a real size, or null (anything else is as good as nothing saved). */
+export function readPlace(raw: unknown): WindowPlace | null {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 100000 ? Math.round(v) : null);
+  const s = (r.screen && typeof r.screen === 'object' ? r.screen : {}) as Record<string, unknown>;
+  const x = n(r.x), y = n(r.y), width = n(r.width), height = n(r.height), sw = n(s.width), sh = n(s.height);
+  if (r.$axf !== WINDOW_FLOAT_CONTRACT || x === null || y === null || !width || !height || width < 1 || height < 1 || !sw || !sh || sw < 1 || sh < 1) return null;
+  return { $axf: WINDOW_FLOAT_CONTRACT, x, y, width, height, fullScreen: r.fullScreen === true, screen: { width: sw, height: sh } };
+}
+
+/** How a window opens: where it floats, and whether it goes to full screen (then `rect` is what it comes back to). */
+export interface OpenPlan { rect: Rect; fullScreen: boolean; restored: boolean }
+/**
+ * How a window opens in `area`. With a saved place (`place`, already read for this person, app and screen size) it
+ * comes back at that size and place, brought into view, in full screen if it was. With none it opens at
+ * `openingSize`, a step to the side of the last (`cascadePlace`). Never maximized.
+ */
+export function planOpen(o: { area: Rect | Size; preferred: Size; limits?: SizeLimits; others?: readonly Rect[]; place?: unknown }): OpenPlan {
+  const a = areaOf(o.area), limits = o.limits ?? WINDOW_MIN;
+  const place = readPlace(o.place);
+  if (place) return { rect: keepInView(place, a, limits), fullScreen: place.fullScreen, restored: true };
+  const size = openingSize(a, o.preferred, limits);
+  return { rect: { ...cascadePlace(a, size, o.others ?? []), ...size }, fullScreen: false, restored: false };
+}
+/** `planOpen` for a place kept on another screen of the same class: the same, named for what it does when a window is restored. */
+export const restorePlace = (place: unknown, area: Rect | Size, limits: SizeLimits = WINDOW_MIN): OpenPlan | null => (readPlace(place) ? planOpen({ area, preferred: { width: 1, height: 1 }, limits, place }) : null);
+
 /**
  * Window frame (Oct 28 2026, windows-terminal s17): `standard` = the host draws the title bar (name, badge, buttons);
  * `frameless` = the content draws its own title bar (the Terminal's tab strip) and drives the window through the
@@ -813,9 +1009,9 @@ export class WindowManager {
     this.set((s) => ({ ...s, windows: s.windows.map((v) => (v.id === windowId ? this.remember({ ...v, ...d.dropped, maximized: false, restore: null }) : v.id === targetId ? { ...v, ...d.target, maximized: false, restore: null } : v)) }));
     return d;
   }
-  resize(windowId: string, width: number, height: number) { this.update(windowId, (w) => { const l = limitsOf(w); return { ...w, width: Math.max(l.minWidth, snapCoord(width, this.placement)), height: Math.max(l.minHeight, snapCoord(height, this.placement)), maximized: false, restore: null }; }); }
+  resize(windowId: string, width: number, height: number) { this.update(windowId, (w) => { const l = limitsOf(w); return { ...w, width: Math.max(l.minWidth, snapCoord(width, this.placement)), height: Math.max(l.minHeight, snapCoord(height, this.placement)), maximized: false, restore: null, ...(w.fullScreen ? { fullScreen: false } : {}) }; }); }
   /** Resize from any of the 8 handles: `start` is the rect when the drag began, (dx, dy) the pointer travel since. Leaves maximized. */
-  resizeFrom(windowId: string, edge: ResizeEdge, start: Rect, dx: number, dy: number) { this.update(windowId, (w) => ({ ...w, ...resizeRect(start, edge, dx, dy, limitsOf(w)), maximized: false, restore: null })); }
+  resizeFrom(windowId: string, edge: ResizeEdge, start: Rect, dx: number, dy: number) { this.update(windowId, (w) => ({ ...w, ...resizeRect(start, edge, dx, dy, limitsOf(w)), maximized: false, restore: null, ...(w.fullScreen ? { fullScreen: false } : {}) })); }
   /** Set a window's own size floor (null = back to WINDOW_MIN); the current size grows to meet it. */
   setMinSize(windowId: string, minWidth: number | null, minHeight: number | null) {
     this.update(windowId, (w) => { const n = { ...w, minWidth: minWidth ?? undefined, minHeight: minHeight ?? undefined }; const l = limitsOf(n); return { ...n, width: Math.max(l.minWidth, w.width), height: Math.max(l.minHeight, w.height) }; });
@@ -828,7 +1024,7 @@ export class WindowManager {
   /** The area a maximized window fills; null = the whole viewport. The UI sets it when fixed chrome (a banner) should stay visible. */
   workArea: Rect | null = null;
   private vp() { return this.viewport ?? { width: 1280, height: 800 }; }
-  maximize(windowId: string) { this.update(windowId, (w) => maximizeWindow(w, this.vp(), this.workArea)); this.focus(windowId); }
+  maximize(windowId: string) { this.update(windowId, (w) => maximizeWindow(leaveFullScreen(w), this.vp(), this.workArea)); this.focus(windowId); }
   /** Back from maximized to the remembered rect. */
   unmaximize(windowId: string) { this.update(windowId, (w) => this.remember(restoreWindow(w))); }
   toggleMaximize(windowId: string) { const w = this._state.windows.find((x) => x.id === windowId); if (!w) return; if (isMaximized(w)) this.unmaximize(windowId); else this.maximize(windowId); }
@@ -839,6 +1035,48 @@ export class WindowManager {
     this.update(windowId, () => r);
     return rectOf(r);
   }
+  /* ---------- floating app windows (window-float@1) ---------- */
+
+  /** The whole screen, for full screen; null = the viewport (hosts whose viewport is the work area's far corner set it). */
+  screen: { width: number; height: number } | null = null;
+  private screenSize() { return this.screen ?? this.vp(); }
+  /** The room windows float in: the work area, else the viewport. */
+  floatArea(): Rect { return this.workArea ?? maximizedRect(this.vp()); }
+  private floaters(except?: string) { return this._state.windows.filter((w) => isFloating(w) && w.id !== except); }
+  /**
+   * Open an app window the window-float@1 way: floating, at a size that fits the screen with the desktop showing
+   * around it, a step to the side of the last one opened; or, with a saved `place`, at the size and place it had (in
+   * full screen if it was), brought into view. Never maximized. `minWidth` / `minHeight` are the app's smallest size.
+   */
+  openFloat(tabs: TabSpec[], title: string, o: { preferred: { width: number; height: number }; minWidth?: number; minHeight?: number; place?: unknown; type?: WindowType; frame?: WindowFrame; toolbarsAllowed?: boolean }): string {
+    const limits = limitsOf(o), area = this.floatArea();
+    const plan = planOpen({ area, preferred: o.preferred, limits, others: this.floaters().map(floatRect), place: o.place });
+    const wid = this.nextId('win');
+    const extra: Partial<WindowSpec> = { ...(o.minWidth !== undefined ? { minWidth: o.minWidth } : {}), ...(o.minHeight !== undefined ? { minHeight: o.minHeight } : {}), ...(o.frame ? { frame: o.frame } : {}), ...(o.toolbarsAllowed !== undefined ? { toolbarsAllowed: o.toolbarsAllowed } : {}) };
+    const type = o.type ?? 'floating';
+    this.set((s) => {
+      const w = this.spec(wid, type, title, { toolbarEnabled: type !== 'element', ...extra, ...plan.rect, z: this.topZ(s) });
+      return { ...s, windows: [...s.windows, plan.fullScreen ? enterFullScreen(w, this.screenSize()) : w], focused: wid };
+    });
+    this.openGroup(tabs, wid);
+    return wid;
+  }
+  /** Full screen: over the whole screen, the dock included; and back to the size and place it had. */
+  enterFullScreen(windowId: string) { this.update(windowId, (w) => enterFullScreen(w, this.screenSize())); this.focus(windowId); }
+  leaveFullScreen(windowId: string) { this.update(windowId, (w) => this.remember(leaveFullScreen(w))); }
+  toggleFullScreen(windowId: string) { const w = this._state.windows.find((x) => x.id === windowId); if (!w) return; if (isFullScreen(w)) this.leaveFullScreen(windowId); else this.enterFullScreen(windowId); }
+  /** "Put it back": out of full screen or maximized. */
+  putBack(windowId: string) { this.update(windowId, (w) => this.remember(putBack(w))); }
+  /** "Make it bigger" / "smaller" (`by` < 0), and "move it left / right / up / down". A full-screen or maximized window is put back first. */
+  grow(windowId: string, by: number = FLOAT_GROW) { this.update(windowId, (w) => { const f = putBack(w); return this.remember({ ...f, ...growRect(rectOf(f), this.floatArea(), by, limitsOf(f)) }); }); }
+  nudge(windowId: string, side: NudgeSide) { this.update(windowId, (w) => { const f = putBack(w); return this.remember({ ...f, ...nudgeRect(rectOf(f), this.floatArea(), side) }); }); }
+  /** The screen changed: set `viewport`, `workArea` (and `screen`) first, then every floating window is brought back into view. */
+  refit() { const area = this.floatArea(), screen = this.screenSize(); this.set((s) => { let changed = false; const windows = s.windows.map((w) => { if (!isFloating(w)) return w; const n = refitWindow(w, area, screen); if (n !== w) changed = true; return n; }); return changed ? { ...s, windows } : s; }); }
+  /** A drag ended: keep the window where its title bar can still be reached (hosts that never want a window lost call it after `settle`). */
+  keepReachable(windowId: string) { this.update(windowId, (w) => (isFullScreen(w) || isMaximized(w) ? w : this.remember({ ...w, ...keepReachable(rectOf(w), this.floatArea()) }))); }
+  /** The state to save for a window (`savePlace`), or null when it is gone. */
+  placeOf(windowId: string): WindowPlace | null { const w = this._state.windows.find((x) => x.id === windowId); return w ? savePlace(w, this.screenSize()) : null; }
+
   private remember(w: WindowSpec): WindowSpec { this.remembered.set(this.rememberKey(w), { x: w.x, y: w.y }); return w; }
   setSettings(windowId: string, settings: WindowSettings) { this.update(windowId, (w) => ({ ...w, settings })); }
   setMode(windowId: string, mode: string) { this.update(windowId, (w) => ({ ...w, mode })); }
