@@ -13,7 +13,7 @@ import { layoutErrors } from './engines/layout-rules.mjs';
 import { helpErrors } from './engines/help-rules.mjs';
 import { agentCardErrors } from './engines/agent-card-rules.mjs';
 import { cardErrors } from './engines/card-rules.mjs';
-import { DESKTOP_WIDGET_TYPE, desktopWidgetErrors } from './engines/desktop-widget-rules.mjs';
+import { desktopWidgetErrors } from './engines/desktop-widget-rules.mjs';
 import { toolbarErrors } from './engines/toolbar-rules.mjs';
 import { toolbarMigrationErrors } from './engines/toolbar-migrate.mjs';
 import { demoAssetErrors } from './engines/demo-rules.mjs';
@@ -70,13 +70,14 @@ export function validateAsset(raw: unknown): ValidationResult {
     if (!(k in raw)) errors.push(`Missing envelope field "${k}"`);
   }
   if (raw.$axf !== spec.envelope.frame) errors.push(`"$axf" must be "${spec.envelope.frame}"`);
-  // desktop-widget@1 is the AmberX shell's alone (schemas/asset-types.amberx.json, not the shared registry): the same
-  // envelope, then ONE validator shared with the build engine (core/engines/desktop-widget-rules.mjs)
-  if (raw.type === DESKTOP_WIDGET_TYPE) {
+  // a type that is the AmberX shell's alone (schemas/asset-types.amberx.json, not the shared registry: desktop-widget,
+  // title-bar): the same envelope, its required fields and choices, then desktop-widget@1's ONE validator shared with
+  // the build engine (core/engines/desktop-widget-rules.mjs; it answers nothing for another type)
+  if (typeof raw.type === 'string' && Object.prototype.hasOwnProperty.call(amberxSpec.types, raw.type)) {
     if (typeof raw.id !== 'string' || !new RegExp(spec.envelope.idPattern).test(raw.id)) errors.push(`"id" must match ${spec.envelope.idPattern}`);
     if (typeof raw.name !== 'string' || !raw.name.trim()) errors.push('"name" must be a non-empty string');
     if (!isObj(raw.data)) return { ok: false, errors: [...errors, '"data" must be an object'] };
-    const own = amberxSpec.types[DESKTOP_WIDGET_TYPE] as unknown as TypeSpec;
+    const own = (amberxSpec.types as Record<string, unknown>)[raw.type] as TypeSpec;
     for (const k of own.required) if (!(k in raw.data)) errors.push(`data.${k} is required for ${raw.type}`);
     for (const [k, allowed] of Object.entries(own.enums ?? {})) {
       if (k in raw.data && !allowed.includes(raw.data[k] as string)) errors.push(`data.${k} must be one of: ${allowed.join(', ')}`);
