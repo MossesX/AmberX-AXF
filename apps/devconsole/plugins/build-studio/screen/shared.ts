@@ -87,7 +87,27 @@ export function savedView(doc: M.Doc): SavedView {
   };
 }
 
-/** What is open on the running screen. Never saved. */
+/**
+ * What is open on the running screen. Never saved.
+ *
+ * How anything on this screen stays open, or half done, through a live update (the page being read again by itself,
+ * a change by the pipeline, an agent or another device). It is one rule, in two halves, and a new piece of the
+ * screen (a container that folds, a reading view, a sub-step) gets it by following it, with no code of its own:
+ *
+ *   1. What is open is kept here, never in the page that is answered. A drawing (`../screen.ts`) is made from the
+ *      document on axHub and this, and changes nothing of this except to close what is gone (its plan was removed).
+ *      Only a person's own command (one with no `by`: a tap, voice) opens, closes or moves anything here; a command
+ *      that names who asked never does (`after` in `commands.ts`). So a piece that opens and closes keeps that in
+ *      `open` below (`isOpen`, `setOpen`), or in a field of its own here, and reads it when it draws.
+ *   2. Everything the page draws keeps the same id from one drawing to the next (a block's `id`, a field's, a row's:
+ *      made from what it is about, a plan's or a step's id, never from its place in a list or the time). The desktop's
+ *      page finds things again by the address made from those ids, and so keeps through a draw what only it knows:
+ *      the open drop-down and its list, an open menu, the words typed in a field with the caret, the keyboard's
+ *      place, and where the page is scrolled (`apps/devconsole/desk/pick.mjs` `keepOpenPick`, `desk/draw.mjs`
+ *      `keepPlace`). A drop-down is a `select` field or toolbar item of the page: it has this by being one.
+ *
+ * `../screen.test.ts` (live updates) and `../dropdown.clickthrough.test.ts` fail when either half is broken.
+ */
 export interface Live {
   section: Section;
   /** the plan or build that is open in its list, and which of its steps are open */
@@ -103,13 +123,29 @@ export interface Live {
   archiveLimit: number;
   /** what the new-plan form starts with (Add a feature on an app) */
   draft: { type: string; app: string } | null;
+  /** anything else that is open, by a name of its own (`openKey`): what a new piece of the screen opens and closes */
+  open: Set<string>;
 }
 export const lives = new WeakMap<PluginContext, Live>();
 export const liveOf = (ctx: PluginContext): Live => {
   let l = lives.get(ctx);
-  if (!l) lives.set(ctx, (l = { section: 'plans', item: null, steps: new Set(), apps: new Set(), archived: null, run: null, fix: null, app: null, dialog: null, q: {}, archiveLimit: ARCHIVE_PAGE, draft: null }));
+  if (!l) lives.set(ctx, (l = { section: 'plans', item: null, steps: new Set(), apps: new Set(), archived: null, run: null, fix: null, app: null, dialog: null, q: {}, archiveLimit: ARCHIVE_PAGE, draft: null, open: new Set() }));
   return l;
 };
+/** The name a thing that opens is kept by: what kind of thing it is, and the id of what it is about (`container:p-12`, `reading:p-12/s-3`). */
+export const openKey = (kind: string, id: string) => `${kind}:${id}`;
+export const isOpen = (live: Live, kind: string, id: string): boolean => live.open.has(openKey(kind, id));
+/** Opens or closes a thing (no `on`: the other way round); answers whether it is open now. Only for a person's own command. */
+export function setOpen(live: Live, kind: string, id: string, on?: boolean): boolean {
+  const key = openKey(kind, id);
+  const next = on ?? !live.open.has(key);
+  if (next) live.open.add(key); else live.open.delete(key);
+  return next;
+}
+/** Closes what was open about things that are gone: `has(id)` says whether what a name is about is still there. */
+export function closeGone(live: Live, has: (id: string, kind: string) => boolean): void {
+  for (const key of [...live.open]) { const at = key.indexOf(':'); if (!has(key.slice(at + 1), key.slice(0, at))) live.open.delete(key); }
+}
 
 /** What the screen takes from the plugin's commands file: how the document is read and changed, and the store. */
 export interface ScreenDeps {
