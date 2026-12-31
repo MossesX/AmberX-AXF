@@ -1,0 +1,1327 @@
+{
+ "about": "CI timings the shard divider (scripts/ci/shards.py) reads: per suite, per item, the seconds of its last runs (newest last, at most 5). First numbers (Dec 31 2026) from the Web Dev Console job of CI runs 52917401989, 52925049143, 52957090861, 52961124596; colour themes are an even estimate (about 48 s for 32 themes after the page loaded; the log has no per-theme line). Add one with: python3 scripts/ci/shards.py --record <suite> <item> <seconds>.",
+ "suites": {
+  "theme-swap": {
+   "color-theme/amber-ember": [
+    1.5
+   ],
+   "color-theme/arctic-daylight": [
+    1.5
+   ],
+   "color-theme/aurora-night": [
+    1.5
+   ],
+   "color-theme/carbon-amber": [
+    1.5
+   ],
+   "color-theme/coral-studio": [
+    1.5
+   ],
+   "color-theme/crimson-dusk": [
+    1.5
+   ],
+   "color-theme/deep-ocean": [
+    1.5
+   ],
+   "color-theme/forest-night": [
+    1.5
+   ],
+   "color-theme/fresh-dark": [
+    1.5
+   ],
+   "color-theme/fresh-light": [
+    1.5
+   ],
+   "color-theme/glacier": [
+    1.5
+   ],
+   "color-theme/graphite-lime": [
+    1.5
+   ],
+   "color-theme/graphite-mint": [
+    1.5
+   ],
+   "color-theme/harbor": [
+    1.5
+   ],
+   "color-theme/hub-night": [
+    1.5
+   ],
+   "color-theme/linen-slate": [
+    1.5
+   ],
+   "color-theme/meadow": [
+    1.5
+   ],
+   "color-theme/midnight-ink": [
+    1.5
+   ],
+   "color-theme/mono-paper": [
+    1.5
+   ],
+   "color-theme/nebula": [
+    1.5
+   ],
+   "color-theme/neon-tide": [
+    1.5
+   ],
+   "color-theme/obsidian": [
+    1.5
+   ],
+   "color-theme/orchid-mist": [
+    1.5
+   ],
+   "color-theme/plum-noir": [
+    1.5
+   ],
+   "color-theme/porcelain": [
+    1.5
+   ],
+   "color-theme/rosewood-light": [
+    1.5
+   ],
+   "color-theme/saffron-day": [
+    1.5
+   ],
+   "color-theme/sage-paper": [
+    1.5
+   ],
+   "color-theme/sandstone": [
+    1.5
+   ],
+   "color-theme/slate-steel": [
+    1.5
+   ],
+   "color-theme/windows-dark": [
+    1.5
+   ],
+   "color-theme/windows-light": [
+    1.5
+   ],
+   "style-theme/enterprise": [
+    0.8,
+    0.8,
+    0.7,
+    0.7
+   ],
+   "style-theme/executive": [
+    0.8,
+    0.8,
+    0.7,
+    0.7
+   ],
+   "style-theme/fresh": [
+    0.7,
+    0.7,
+    0.7,
+    0.7
+   ],
+   "style-theme/geometric": [
+    0.8,
+    0.7,
+    0.8,
+    0.7
+   ],
+   "style-theme/glass-orbit": [
+    0.9,
+    0.8,
+    0.8,
+    0.8
+   ],
+   "style-theme/glass-pro": [
+    0.8,
+    0.9,
+    0.7,
+    0.8
+   ],
+   "style-theme/hub": [
+    0.8,
+    0.7,
+    0.6,
+    0.7
+   ],
+   "style-theme/humanist": [
+    0.8,
+    0.9,
+    0.8,
+    0.7
+   ],
+   "style-theme/industrial": [
+    0.7,
+    0.7,
+    0.6,
+    0.6
+   ],
+   "style-theme/sharp-terminal": [
+    0.7,
+    0.7,
+    0.6,
+    0.6
+   ],
+   "style-theme/soft-studio": [
+    0.7,
+    0.8,
+    0.7,
+    0.7
+   ],
+   "style-theme/soft-touch": [
+    0.9,
+    0.9,
+    0.7,
+    0.8
+   ],
+   "style-theme/swiss": [
+    0.7,
+    0.7,
+    0.6,
+    0.7
+   ],
+   "style-theme/terminal-pro": [
+    0.7,
+    0.7,
+    0.6,
+    0.6
+   ],
+   "style-theme/windows": [
+    0.6,
+    0.6,
+    0.6,
+    0.6
+   ]
+  },
+  "web-python": {
+   "amberx-db-own": [
+    78.2,
+    70.7
+   ],
+   "amberx-db-users": [
+    6.8,
+    6.0,
+    10.2,
+    11.3
+   ],
+   "amberx-db-walls": [
+    79.7,
+    71.2
+   ],
+   "amberx-edit": [
+    1.4,
+    1.2
+   ],
+   "amberx-edit-land": [
+    1.5,
+    1.4
+   ],
+   "amberx-files": [
+    28.9,
+    22.7,
+    18.2,
+    20.1
+   ],
+   "amberx-skins": [
+    1.5,
+    1.4
+   ],
+   "amberx-walls-proof": [
+    61.3,
+    58.9,
+    51.6,
+    54.3
+   ],
+   "app-settings-test": [
+    1.2,
+    1.1
+   ],
+   "apps-walkthrough-studio-test": [
+    0.7,
+    0.6
+   ],
+   "asset-map-e2e": [
+    7.7,
+    7.5,
+    4.8,
+    6.0
+   ],
+   "brand-gen-library": [
+    0.1,
+    0.1
+   ],
+   "check-agent-card": [
+    0.9,
+    0.8,
+    0.6,
+    0.7
+   ],
+   "check-alerts": [
+    1.3,
+    1.1
+   ],
+   "check-app-menu": [
+    1.1,
+    1.0,
+    0.7,
+    0.8
+   ],
+   "check-app-menus": [
+    0.3,
+    0.3,
+    0.2,
+    0.2
+   ],
+   "check-app-menus-runtime": [
+    4.7,
+    4.6
+   ],
+   "check-appearance": [
+    4.8,
+    4.7
+   ],
+   "check-appearance-lock": [
+    4.7,
+    4.6
+   ],
+   "check-approval-expand": [
+    2.2,
+    2.0
+   ],
+   "check-approvals": [
+    0.8,
+    0.7
+   ],
+   "check-approvals-menu": [
+    6.5,
+    6.3
+   ],
+   "check-ashes": [
+    0.7,
+    0.6
+   ],
+   "check-asset-overrides": [
+    0.0,
+    0.0
+   ],
+   "check-axf-server-console": [
+    0.0,
+    0.0
+   ],
+   "check-banner-hide": [
+    1.0,
+    0.9
+   ],
+   "check-banner-strip": [
+    0.7,
+    0.6
+   ],
+   "check-brand": [
+    1.1,
+    0.9,
+    0.6,
+    0.8
+   ],
+   "check-chrome": [
+    1.0,
+    0.9
+   ],
+   "check-chrome-apply": [
+    1.1,
+    1.0
+   ],
+   "check-chrome-assets": [
+    0.4,
+    0.4,
+    0.2,
+    0.3
+   ],
+   "check-chrome-interface-tab": [
+    3.8,
+    3.5
+   ],
+   "check-chrome-settings": [
+    1.0,
+    0.9,
+    0.6,
+    0.7
+   ],
+   "check-claude-session": [
+    0.7,
+    0.6
+   ],
+   "check-component-tokens": [
+    0.1,
+    0.1
+   ],
+   "check-console-commands": [
+    0.7,
+    0.6
+   ],
+   "check-console-control-spec": [
+    0.8,
+    0.7
+   ],
+   "check-context-lead": [
+    2.8,
+    2.6
+   ],
+   "check-control": [
+    0.8,
+    0.7
+   ],
+   "check-control-registry": [
+    0.1,
+    0.1
+   ],
+   "check-customize": [
+    0.8,
+    0.7
+   ],
+   "check-demo": [
+    1.0,
+    0.8,
+    0.6,
+    0.7
+   ],
+   "check-design-language": [
+    0.7,
+    0.6
+   ],
+   "check-design-package": [
+    1.0,
+    0.8,
+    0.6,
+    0.7
+   ],
+   "check-dock": [
+    0.9,
+    0.8
+   ],
+   "check-embed": [
+    4.9,
+    4.8
+   ],
+   "check-github-app-console": [
+    1.4,
+    1.3,
+    1.0,
+    1.2
+   ],
+   "check-github-console": [
+    0.1,
+    0.1
+   ],
+   "check-headless-tabs": [
+    0.8,
+    0.7
+   ],
+   "check-help": [
+    4.9,
+    4.8,
+    4.4,
+    4.6
+   ],
+   "check-help-mode": [
+    4.4,
+    4.2
+   ],
+   "check-hub": [
+    0.8,
+    0.7
+   ],
+   "check-hub-look": [
+    7.0,
+    6.9,
+    6.6,
+    6.7
+   ],
+   "check-hubstatus": [
+    0.7,
+    0.6
+   ],
+   "check-hubstore": [
+    0.9,
+    0.7
+   ],
+   "check-hubsync": [
+    1.0,
+    0.9
+   ],
+   "check-interface": [
+    7.0,
+    6.9,
+    6.7,
+    6.8
+   ],
+   "check-layout-tokens": [
+    1.1,
+    1.0,
+    0.7,
+    0.8
+   ],
+   "check-library-params": [
+    0.7,
+    0.6
+   ],
+   "check-library-parts": [
+    0.7,
+    0.6
+   ],
+   "check-listeners": [
+    0.7,
+    0.6
+   ],
+   "check-look-migration": [
+    0.8,
+    0.7
+   ],
+   "check-looktokens": [
+    0.7,
+    0.6
+   ],
+   "check-mcp": [
+    0.8,
+    0.7
+   ],
+   "check-menu-fit": [
+    0.7,
+    0.6
+   ],
+   "check-meters": [
+    0.7,
+    0.6
+   ],
+   "check-nightly-deploy": [
+    0.1,
+    0.0
+   ],
+   "check-page-toolbar-voice": [
+    0.9,
+    0.8
+   ],
+   "check-page-toolbars": [
+    1.0,
+    0.9
+   ],
+   "check-plugin-commands": [
+    0.3,
+    0.3,
+    0.2,
+    0.2
+   ],
+   "check-plugin-inventory": [
+    0.9,
+    0.8
+   ],
+   "check-roller": [
+    1.0,
+    0.9
+   ],
+   "check-scale": [
+    1.0,
+    0.8,
+    0.6,
+    0.7
+   ],
+   "check-settings-iface": [
+    0.2,
+    0.1,
+    0.1,
+    0.1
+   ],
+   "check-settings-open": [
+    1.5,
+    1.4,
+    0.9,
+    1.1
+   ],
+   "check-settings-ui": [
+    0.9,
+    0.7
+   ],
+   "check-skin": [
+    5.0,
+    4.9,
+    4.5,
+    4.7
+   ],
+   "check-skin-animations": [
+    4.8,
+    4.6
+   ],
+   "check-skin-colour-rule": [
+    0.0,
+    0.0
+   ],
+   "check-skin-config": [
+    0.1,
+    0.1
+   ],
+   "check-skin-coverage": [
+    0.0,
+    0.0
+   ],
+   "check-skin-modes": [
+    0.0,
+    0.0
+   ],
+   "check-skin-sections": [
+    0.0,
+    0.0
+   ],
+   "check-skin-switch": [
+    0.8,
+    0.7
+   ],
+   "check-skins-config-cli": [
+    1.3,
+    1.2
+   ],
+   "check-style-packages": [
+    6.0,
+    5.9,
+    5.6,
+    5.8
+   ],
+   "check-tab-group": [
+    0.9,
+    0.8,
+    0.6,
+    0.7
+   ],
+   "check-tapconfirm": [
+    0.8,
+    0.7
+   ],
+   "check-terminal-nav": [
+    0.7,
+    0.6
+   ],
+   "check-theme-contrast": [
+    0.0,
+    0.0
+   ],
+   "check-token-registry": [
+    0.6,
+    0.5,
+    0.3,
+    0.4
+   ],
+   "check-toolbar-actions": [
+    1.0,
+    0.9,
+    0.6,
+    0.8
+   ],
+   "check-toolbars-lib": [
+    1.0,
+    0.9,
+    0.6,
+    0.8
+   ],
+   "check-ui-driver": [
+    0.8,
+    0.7
+   ],
+   "check-ui-driver-cli": [
+    0.7,
+    0.6
+   ],
+   "check-ui-driver-dom": [
+    3.0,
+    2.6
+   ],
+   "check-watch-live": [
+    1.1,
+    1.0,
+    0.6,
+    0.8
+   ],
+   "check-web-client": [
+    4.7,
+    4.6
+   ],
+   "check-widgets": [
+    1.1,
+    1.0,
+    0.9,
+    1.1
+   ],
+   "check-windows": [
+    0.8,
+    0.7
+   ],
+   "check-work": [
+    0.7,
+    0.6
+   ],
+   "check-xlayout": [
+    0.9,
+    0.7,
+    0.5,
+    0.6
+   ],
+   "chrome-settings-check": [
+    0.1,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "console-hub-pages-test": [
+    0.7,
+    0.7,
+    0.5,
+    0.6
+   ],
+   "console-scripts-console-control-parity": [
+    19.2,
+    16.9
+   ],
+   "console-scripts-console-settings-menu": [
+    1.1,
+    1.0,
+    0.8,
+    0.8
+   ],
+   "console-scripts-menu-reach": [
+    1.0,
+    0.9,
+    0.7,
+    0.8
+   ],
+   "console-scripts-plugin-screens-check": [
+    0.3,
+    0.3,
+    0.2,
+    0.3
+   ],
+   "console-scripts-screen-menu-check": [
+    0.7,
+    0.6,
+    0.4,
+    0.5
+   ],
+   "console-server-test-alerts": [
+    7.1,
+    6.2
+   ],
+   "console-server-test-app-catalog": [
+    0.1,
+    0.1,
+    0.1,
+    0.1
+   ],
+   "console-server-test-hub-pages": [
+    0.5,
+    0.5
+   ],
+   "console-server-test-mcp-tools": [
+    1.7,
+    1.5
+   ],
+   "console-server-test-plugin-catalog": [
+    3.2,
+    2.8,
+    3.1,
+    3.4
+   ],
+   "console-server-test-previews": [
+    0.5,
+    20.5,
+    20.4,
+    20.4
+   ],
+   "console-server-test-projects": [
+    0.2,
+    0.2
+   ],
+   "console-server-test-readcache": [
+    3.7,
+    3.7
+   ],
+   "console-server-test-settings-sources": [
+    0.0,
+    0.0
+   ],
+   "console-server-test-spa": [
+    2.5,
+    2.1
+   ],
+   "console-server-test-wall-device": [
+    2.5,
+    2.1
+   ],
+   "console-server-test-wall-users": [
+    3.0,
+    2.5
+   ],
+   "console-server-tests-test-console-control": [
+    3.1,
+    2.8
+   ],
+   "console-server-tests-test-host-services": [
+    0.8,
+    0.7
+   ],
+   "console-server-tests-test-mcp-tool-list": [
+    1.4,
+    1.2
+   ],
+   "deploy-devconsole-phone-test": [
+    1.3,
+    1.2
+   ],
+   "deploy-devconsole-prove-test": [
+    17.7,
+    15.3,
+    11.9,
+    14.7
+   ],
+   "deploy-devconsole-switch-test": [
+    11.2,
+    9.9,
+    7.1,
+    8.5
+   ],
+   "desktop-dock-test": [
+    1.1,
+    1.0
+   ],
+   "desktop-leave-test": [
+    1.0,
+    0.9,
+    0.7,
+    0.8
+   ],
+   "desktop-look-test": [
+    1.1,
+    1.0
+   ],
+   "desktop-settings-test": [
+    1.4,
+    1.2
+   ],
+   "desktop-tips-test": [
+    1.3,
+    1.2,
+    0.8,
+    0.9
+   ],
+   "desktop-widgets-test": [
+    1.6,
+    1.5,
+    1.0,
+    1.2
+   ],
+   "devconsole-accounts": [
+    1.2,
+    1.0,
+    0.7,
+    0.8
+   ],
+   "devconsole-backend-proxy": [
+    44.0,
+    43.1,
+    41.8,
+    42.3
+   ],
+   "devconsole-build-studio": [
+    1.5,
+    1.4,
+    1.0,
+    1.2
+   ],
+   "devconsole-build-studio-contract": [
+    1.3,
+    1.2,
+    0.8,
+    1.0
+   ],
+   "devconsole-build-studio-driver": [
+    1.4,
+    1.3,
+    0.8,
+    1.0
+   ],
+   "devconsole-build-studio-screen": [
+    1.5,
+    1.4,
+    1.0,
+    1.3
+   ],
+   "devconsole-build-studio-store": [
+    2.9,
+    2.5,
+    1.6,
+    2.3
+   ],
+   "devconsole-desktop-icons": [
+    1.4,
+    1.2,
+    0.8,
+    1.0
+   ],
+   "devconsole-dock-windows": [
+    1.3,
+    1.2,
+    0.8,
+    1.0
+   ],
+   "devconsole-host": [
+    2.5,
+    2.4,
+    1.6,
+    2.0
+   ],
+   "devconsole-hub-service": [
+    1.6,
+    1.5,
+    1.0,
+    1.2
+   ],
+   "devconsole-phone-connect-plugin": [
+    1.7,
+    1.6,
+    1.1,
+    1.3
+   ],
+   "devconsole-pipeline-host": [
+    52.8,
+    47.9,
+    44.1,
+    49.2
+   ],
+   "devconsole-pipeline-plugin": [
+    1.4,
+    1.3,
+    0.8,
+    1.0
+   ],
+   "devconsole-rules-plugin": [
+    2.9,
+    2.8,
+    1.8,
+    2.2
+   ],
+   "devconsole-sandbox-plugin": [
+    1.3,
+    1.2,
+    0.8,
+    1.0
+   ],
+   "devconsole-server-role": [
+    4.0,
+    3.7,
+    2.3,
+    3.1
+   ],
+   "devconsole-users-desktop": [
+    1.8,
+    1.6,
+    1.0,
+    1.3
+   ],
+   "devconsole-users-screen": [
+    1.7,
+    1.5,
+    1.0,
+    1.2
+   ],
+   "devconsole-xgallery-plugin": [
+    1.2,
+    1.0,
+    0.7,
+    0.9
+   ],
+   "page": [
+    0.7,
+    0.6
+   ],
+   "panes": [
+    0.7,
+    0.6
+   ],
+   "pipeline-reference": [
+    0.1,
+    0.1
+   ],
+   "py-axf-assistant-host-test": [
+    0.4,
+    0.4
+   ],
+   "py-axf-contracts-test": [
+    0.1,
+    0.1
+   ],
+   "py-axf-libs-mcp-test": [
+    1.0,
+    1.0
+   ],
+   "py-axf-server-test": [
+    1.1,
+    1.1
+   ],
+   "py-axf-test-anthropic-keys": [
+    0.1,
+    0.1
+   ],
+   "rules-book": [
+    1.3,
+    1.2
+   ],
+   "rules-owners": [
+    1.0,
+    0.9
+   ],
+   "rules-store": [
+    0.9,
+    0.8
+   ],
+   "settings-page-test": [
+    1.3,
+    1.1
+   ],
+   "shared-assets-check": [
+    0.4,
+    0.3,
+    0.3,
+    0.3
+   ],
+   "skin-manager": [
+    2.9,
+    2.7,
+    1.7,
+    2.2
+   ]
+  },
+  "plugins": {
+   "activity": [
+    1.9,
+    1.7,
+    1.2,
+    1.5
+   ],
+   "agent-manager": [
+    19.6,
+    17.0,
+    10.0,
+    14.2
+   ],
+   "agent-voice": [
+    0.7,
+    0.6,
+    0.4,
+    0.5
+   ],
+   "ai-assistant": [
+    3.3,
+    3.0,
+    2.4,
+    2.9
+   ],
+   "ai-keys": [
+    1.0,
+    0.9,
+    0.7,
+    1.0
+   ],
+   "alerts-bell": [
+    1.0,
+    0.9,
+    0.6,
+    0.8
+   ],
+   "amberx-listeners": [
+    0.9,
+    0.9,
+    0.6,
+    0.7
+   ],
+   "approvals-banner": [
+    0.8,
+    0.7,
+    0.5,
+    0.6
+   ],
+   "axhub-apps": [
+    0.6,
+    0.5,
+    0.4,
+    0.5
+   ],
+   "brand-library": [
+    0.7,
+    0.6,
+    0.4,
+    0.7
+   ],
+   "build-studio": [
+    18.0,
+    14.8,
+    9.0,
+    13.4
+   ],
+   "chat-viewer": [
+    1.8,
+    1.6,
+    1.1,
+    1.4
+   ],
+   "claude-accounts": [
+    4.6,
+    4.3,
+    2.8,
+    3.6
+   ],
+   "claude-badge": [
+    0.7,
+    0.6,
+    0.4,
+    0.5
+   ],
+   "claude-handoff": [
+    8.5,
+    6.1,
+    4.2,
+    5.3
+   ],
+   "claude-session": [
+    1.9,
+    1.7,
+    1.4,
+    1.6
+   ],
+   "claude-settings": [
+    5.7,
+    5.2,
+    3.6,
+    4.3
+   ],
+   "console-terminal": [
+    22.2,
+    21.8,
+    21.2,
+    21.5
+   ],
+   "container-access": [
+    1.4,
+    1.2,
+    1.0,
+    1.6
+   ],
+   "data-store": [
+    1.5,
+    1.4,
+    1.0,
+    1.2
+   ],
+   "follow-amber": [
+    1.5,
+    1.3,
+    0.9,
+    1.0
+   ],
+   "github-app": [
+    0.7,
+    0.6,
+    0.4,
+    0.5
+   ],
+   "glossary-index": [
+    8.3,
+    8.0,
+    4.8,
+    6.1
+   ],
+   "host-services": [
+    0.5,
+    0.4,
+    0.3,
+    0.4
+   ],
+   "hub-amber": [
+    1.3,
+    1.1,
+    0.8,
+    1.0
+   ],
+   "hub-banner": [
+    1.6,
+    1.4,
+    1.0,
+    1.3
+   ],
+   "hub-chatgpt": [
+    4.1,
+    3.4,
+    2.4,
+    3.2
+   ],
+   "hub-files": [
+    0.9,
+    0.8,
+    0.6,
+    0.7
+   ],
+   "hub-gallery": [
+    4.8,
+    4.2,
+    2.8,
+    3.9
+   ],
+   "hub-landing": [
+    13.7,
+    12.8,
+    9.1,
+    10.4
+   ],
+   "hub-sync": [
+    1.0,
+    0.9,
+    0.7,
+    1.0
+   ],
+   "hub-themes": [
+    1.9,
+    1.6,
+    1.2,
+    1.5
+   ],
+   "hub-widgets": [
+    1.3,
+    1.2,
+    0.8,
+    1.1
+   ],
+   "maintenance": [
+    0.7,
+    0.6,
+    0.4,
+    0.5
+   ],
+   "mcp-client": [
+    4.8,
+    4.7,
+    4.5,
+    4.6
+   ],
+   "media-drop": [
+    107.1,
+    104.5,
+    76.2,
+    90.9
+   ],
+   "molly-guide": [
+    0.5,
+    0.5,
+    0.3,
+    0.4
+   ],
+   "notes-browser": [
+    1.6,
+    1.4,
+    1.0,
+    1.2
+   ],
+   "notify-control": [
+    2.0,
+    1.7,
+    1.2,
+    1.4
+   ],
+   "output-recorder": [
+    0.3,
+    0.3,
+    0.2,
+    0.2
+   ],
+   "passes-dialog": [
+    2.2,
+    1.9,
+    1.4,
+    1.6
+   ],
+   "phone-connect": [
+    28.6,
+    23.2,
+    16.1,
+    20.3
+   ],
+   "pipeline-v1": [
+    37.3,
+    31.7,
+    27.1,
+    30.7
+   ],
+   "plugin-commands": [
+    0.9,
+    0.8,
+    0.6,
+    0.7
+   ],
+   "plugin-manager": [
+    1.5,
+    1.3,
+    1.0,
+    1.1
+   ],
+   "skin-gallery": [
+    3.1,
+    2.8,
+    2.0,
+    2.3
+   ],
+   "snapshot-manager": [
+    0.6,
+    0.6,
+    0.4,
+    0.5
+   ],
+   "status-animations": [
+    2.0,
+    1.8,
+    1.2,
+    1.5
+   ],
+   "systems-check": [
+    16.4,
+    14.5,
+    10.5,
+    12.3
+   ],
+   "theme-manager": [
+    3.3,
+    2.8,
+    2.0,
+    2.4
+   ],
+   "todo-manager": [
+    1.6,
+    1.4,
+    1.1,
+    1.2
+   ],
+   "ui-review": [
+    8.6,
+    7.7,
+    5.5,
+    6.5
+   ],
+   "voice-notes": [
+    1.5,
+    1.4,
+    1.0,
+    1.2
+   ],
+   "wake-listener": [
+    2.4,
+    2.1,
+    1.4,
+    1.8
+   ],
+   "xgallery": [
+    0.6,
+    0.5,
+    0.3,
+    0.4
+   ]
+  }
+ }
+}
