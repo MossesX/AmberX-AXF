@@ -73,9 +73,14 @@ export function readLanded(root: string): unknown[] {
 }
 
 const CODE_RE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
-const TEST_RE = /\.test\.[a-z]+$/;
+/** A test file (`<name>.test.<ext>`) or the setup a folder's tests share (`test-setup.<ext>`): never the plugin's code. */
+const TEST_RE = /\.test\.[a-z]+$|^test-setup\.[a-z]+$/;
 
-/** The text of every code file of a plugin folder (tests left out: they never ship as the plugin's code). */
+/**
+ * The text of every code file of a plugin folder, its sub-folders included, by path inside the folder (`screen/plans.ts`):
+ * the contract checks every file the plugin's code can import. Tests and their shared setup are left out: they never
+ * ship as the plugin's code (the image's ignore file leaves them out too).
+ */
 function codeOf(dir: string, rel = '', out: Record<string, string> = {}): Record<string, string> {
   for (const e of readdirSync(join(dir, rel), { withFileTypes: true })) {
     if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
