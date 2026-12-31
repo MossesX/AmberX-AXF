@@ -480,6 +480,8 @@ export interface TitleBarInput {
     maximized?: boolean;
     /** it fills the whole screen: the same bar, window buttons included */
     fullScreen?: boolean;
+    /** the page is a phone's (the page knows); left out = a window under TITLE_BAR_PHONE_BELOW px wide is taken for one */
+    phone?: boolean;
     focused?: boolean;
   };
   /** the side the person picked for the window's own buttons (desktop-look@1) */
@@ -624,7 +626,7 @@ export function titleBarModel(input: TitleBarInput): TitleBarModel {
   const asset: TitleBarAssetData = input.asset && isObj(input.asset.slots) ? input.asset : TITLE_BAR_DEFAULT;
   const skin = titleBarSkin(input.skin);
   const width = Math.max(0, Math.round(num(input.window.width) ? input.window.width : 0));
-  const phone = width > 0 && width < TITLE_BAR_PHONE_BELOW;
+  const phone = typeof input.window.phone === 'boolean' ? input.window.phone : width > 0 && width < TITLE_BAR_PHONE_BELOW;
   const base: TitleBarMetrics = { ...TITLE_BAR_METRICS, ...(input.metrics ?? {}) };
   // the skin's height scales the bar; on a phone a control is never under a finger's size
   const scaled = base.control * TITLE_BAR_HEIGHT_SCALE[skin.height];
@@ -914,10 +916,10 @@ function drawPiece(st: BarState, p: TitleBarPlaced): PieceNodes {
         root.setAttribute('data-axf-nodrag', '');
         root.addEventListener('click', (e) => {
           e.stopPropagation?.();
-          if (nodes.shown.disabled || nodes.open) return;
+          if (nodes.shown.disabled || nodes.open || !st.on.menu) return;
           nodes.open = true;
           root.setAttribute('aria-expanded', 'true');
-          st.on.menu?.({ id: p.id, label: nodes.shown.label, anchor: root, items: () => nodes.shown.items ?? [], closed: () => { nodes.open = false; root.setAttribute('aria-expanded', 'false'); } });
+          st.on.menu({ id: p.id, label: nodes.shown.label, anchor: root, items: () => nodes.shown.items ?? [], closed: () => { nodes.open = false; root.setAttribute('aria-expanded', 'false'); } });
         });
       } else press(root, get);
     }
@@ -1058,10 +1060,10 @@ function reconcile(st: BarState, model: TitleBarModel): void {
     const more = make(st.doc, 'button', 'fx-iconbtn', { type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'data-axf-titlebar-piece': TITLE_BAR_MORE, 'data-axf-nodrag': '' }, st.on.icon?.('menu') ?? null);
     more.addEventListener('click', (e) => {
       e.stopPropagation?.();
-      if (st.moreOpen) return;
+      if (st.moreOpen || !st.on.menu) return;
       st.moreOpen = true;
       more.setAttribute('aria-expanded', 'true');
-      st.on.menu?.({ id: TITLE_BAR_MORE, label: st.model.moreButton?.label ?? TITLE_BAR_DEFAULT.moreLabel, anchor: more, items: () => titleBarMoreItems(st.model), closed: () => { st.moreOpen = false; more.setAttribute('aria-expanded', 'false'); } });
+      st.on.menu({ id: TITLE_BAR_MORE, label: st.model.moreButton?.label ?? TITLE_BAR_DEFAULT.moreLabel, anchor: more, items: () => titleBarMoreItems(st.model), closed: () => { st.moreOpen = false; more.setAttribute('aria-expanded', 'false'); } });
     });
     st.slots.right.append(more);
     st.more = more;

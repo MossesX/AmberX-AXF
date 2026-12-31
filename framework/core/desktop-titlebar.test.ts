@@ -230,7 +230,7 @@ check('an asset may say what does not fit is left out instead: no More menu then
   check(`at every width from 200 to 2600 px (${n} bars: three apps, both sides, window, tab and dialog) nothing overlaps or is off the bar, and the window's buttons are never pushed off or covered`, bad.length === 0, bad.slice(0, 5));
 }
 check('a very long title is squeezed, never pushing anything off', (() => { const m = model(photos, 900, { values: { title: 'x'.repeat(400) } }); return titleBarLayoutProblems(m).length === 0 && m.slots.left[1]!.text.length === TITLE_BAR_LIMITS.text; })());
-check(`a window under ${TITLE_BAR_PHONE_BELOW} px is a phone's`, model(plain, TITLE_BAR_PHONE_BELOW - 1).phone && !model(plain, TITLE_BAR_PHONE_BELOW).phone);
+check(`a window under ${TITLE_BAR_PHONE_BELOW} px is taken for a phone's, unless the page says which it is`, model(plain, TITLE_BAR_PHONE_BELOW - 1).phone && !model(plain, TITLE_BAR_PHONE_BELOW).phone && !model(plain, 400, {}, { phone: false }).phone && model(plain, 400, {}, { phone: false }).windowButtons[0]!.width < TITLE_BAR_LIMITS.tapPx && titleBarLayoutProblems(model(photos, 400, {}, { phone: false })).length === 0 && model(plain, 900, {}, { phone: true }).windowButtons[0]!.width >= TITLE_BAR_LIMITS.tapPx);
 
 /* ------------------------------------------------------------------ the skin's part: all 25 skins, light and dark */
 
