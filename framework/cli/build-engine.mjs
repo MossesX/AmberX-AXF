@@ -769,6 +769,142 @@ export function createApp(opts) {
 }
 
 /* ------------------------------------------------------------------ */
+/* create-plugin: a new AmberX plugin (or app) from the plugin template */
+/* ------------------------------------------------------------------ */
+
+/**
+ * `axf create-plugin`: a new AmberX plugin (amberx-plugin@1) from `framework/templates/amberx-plugin`. With no `app`
+ * it stands as its own app on the desktop, so this is also how a new app for the desktop is made.
+ *
+ * What every new one is born with (Brett, Dec 31 2026), and what `pluginShapeReport` checks:
+ *   manifest        plugin.json (amberx-plugin@1) whose id is the folder's name, and its code file
+ *   frame           it draws no frame of its own: the window, its title bar and every dialog are the window and dialog
+ *                   library's (framework/libs/windows); the manifest says what goes in the title bar (the default
+ *                   banner title bar: logo and name, clock, account icon, gear) and the smallest its window may be
+ *   settingsStyle   it starts with the default settings style (Agent X) or one of the seven it names, and draws no
+ *                   settings screen
+ *   noLevel         no setting names a level
+ *   noOpensIn       no "where it opens" setting or key
+ *   commands        every action is a command with spoken phrases, and the manifest's commands are the code's
+ * The whole contract (framework/core/amberx-plugin-contract.ts) is held by its own test, which makes one from here.
+ */
+export const PLUGIN_TEMPLATE = 'amberx-plugin';
+export const PLUGIN_TEMPLATE_FILE = 'plugin-template.json';
+export const PLUGIN_SHAPE_NEEDS = Object.freeze(['manifest', 'frame', 'settingsStyle', 'noLevel', 'noOpensIn', 'commands']);
+const PLUGIN_ID_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
+const PLUGIN_CODE_RE = /\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
+/** What reads as a frame or a settings screen of its own in a plugin's code. */
+const OWN_FRAME_RE = /<dialog\b|role=["'](?:dialog|alertdialog)["']|\bwindow\.open\s*\(|\b(?:show|open)Modal\s*\(|title-?bar/i;
+const OPENS_IN_RE = /^(?:opens?(?:In)?|placement|whereItOpens)$/i;
+const TITLE_BAR_DEFAULT_SLOTS = Object.freeze({ left: ['logo-name'], middle: [], right: ['clock', 'account', 'gear'] });
+
+/** The plugin template's own description: its files, its default icon and settings style, and the seven styles. */
+export function pluginTemplateInfo() {
+  const t = readJson(join(FRAMEWORK_DIR, 'templates', PLUGIN_TEMPLATE, PLUGIN_TEMPLATE_FILE));
+  return { id: PLUGIN_TEMPLATE, ...t, settingsStyles: (t.settingsStyles ?? []).map((x) => ({ ...x })) };
+}
+
+/** The settings styles a new app or plugin picks from, the default first. */
+export const settingsStyles = () => pluginTemplateInfo().settingsStyles;
+
+/** What a plugin folder is missing of what every new one is born with (`missing` empty = all there). */
+export function pluginShapeReport(dir) {
+  const root = resolve(dir);
+  const tpl = pluginTemplateInfo();
+  const missing = [];
+  const miss = (need, message) => missing.push({ need, message });
+  const file = join(root, 'plugin.json');
+  let m = null;
+  try { m = readJson(file); } catch { /* reported below */ }
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return { dir: root, needs: PLUGIN_SHAPE_NEEDS, missing: [{ need: 'manifest', message: 'no plugin.json that reads as an object' }] };
+  if (m.$axf !== 'amberx-plugin@1') miss('manifest', '$axf is not "amberx-plugin@1"');
+  if (m.id !== basename(root)) miss('manifest', `id "${m.id}" is not the name of its folder ("${basename(root)}")`);
+  const entry = typeof m.entry === 'string' ? m.entry : 'index.ts';
+  const code = existsSync(join(root, entry)) ? readFileSync(join(root, entry), 'utf8') : null;
+  if (code === null) miss('manifest', `its code file ${entry} is not there`);
+
+  const files = walk(root).filter((f) => PLUGIN_CODE_RE.test(f) && !/\.test\.[a-z]+$/.test(f));
+  for (const f of files) {
+    const sign = readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1').match(OWN_FRAME_RE);
+    if (sign) miss('frame', `${relative(root, f)} draws a frame of its own (${sign[0].trim()}): the window, its title bar and every dialog come from ${tpl.frame}`);
+  }
+  const bar = m.titleBar;
+  if (bar !== undefined && (!bar || typeof bar !== 'object' || Array.isArray(bar) || ['left', 'middle', 'right'].some((k) => bar[k] !== undefined && !Array.isArray(bar[k])))) miss('frame', 'titleBar says what goes in each slot: { left, middle, right }, each a list');
+  const size = m.window?.minSize;
+  if (m.window !== undefined && (!size || !['w', 'h'].some((k) => Number.isInteger(size[k])))) miss('frame', 'window.minSize is the smallest size in px: { "w": 320, "h": 240 }');
+
+  const styles = tpl.settingsStyles.map((x) => x.id);
+  if (m.settingsStyle !== undefined && !styles.includes(m.settingsStyle)) miss('settingsStyle', `settingsStyle "${m.settingsStyle}" does not exist; it is one of: ${styles.join(', ')}`);
+  const commands = Array.isArray(m.commands) ? m.commands : [];
+  for (const c of commands) if (/^(?:settings|preferences|options)(?:\.|$)/.test(c?.id ?? '')) miss('settingsStyle', `command "${c.id}" is a settings screen of its own: list the settings and the framework makes the page`);
+
+  const settings = Array.isArray(m.settings) ? m.settings : [];
+  for (const x of settings) if (x && typeof x === 'object' && 'level' in x) miss('noLevel', `setting "${x.key}" names a level: a new setting has none`);
+  for (const k of Object.keys(m)) if (OPENS_IN_RE.test(k)) miss('noOpensIn', `"${k}": there is no setting for where it opens`);
+  for (const x of settings) if (OPENS_IN_RE.test(String(x?.key ?? '').split('.').pop())) miss('noOpensIn', `setting "${x.key}": there is no setting for where it opens`);
+
+  if (!commands.length) miss('commands', 'it has no command: every action is a command in plugin.json');
+  for (const c of commands) {
+    if (!Array.isArray(c?.phrases) || !c.phrases.length) miss('commands', `command "${c?.id}" has no spoken phrase`);
+    if (code !== null && !new RegExp(`(?:^|[\\s{,])['"]?${String(c?.id).replace(/[.]/g, '\\.')}['"]?\\s*:`, 'm').test(code)) miss('commands', `command "${c?.id}" has nothing to run in ${entry}`);
+  }
+  return { dir: root, id: m.id, manifest: m, needs: PLUGIN_SHAPE_NEEDS, missing };
+}
+
+/**
+ * `axf create-plugin <dir>`: the folder's name is the plugin's id. `app` = the app it belongs to (none = it stands as
+ * its own app); `settingsStyle` = one of the seven (none = the default, Agent X); `icon` = a name from the framework's
+ * icon name list. Refused unless the new plugin has everything `pluginShapeReport` asks for.
+ */
+export function createPlugin({ dir, name, app, audience, settingsStyle, icon, description, model, log = () => {} } = {}) {
+  if (!dir) throw new Error('create-plugin needs the folder to make (its name is the plugin\'s id)');
+  const dest = resolve(dir);
+  const id = basename(dest);
+  if (!PLUGIN_ID_RE.test(id) || id === 'amberx') throw new Error(`"${id}" cannot be a plugin's id: the folder's name is its id (lower case letters, digits and dashes; "amberx" is the shell's own)`);
+  if (existsSync(dest) && readdirSync(dest).length) throw new Error(`Target directory is not empty: ${dest}`);
+  if (app !== undefined && (!PLUGIN_ID_RE.test(String(app)) || app === id)) throw new Error(`--app is the id of the app it belongs to ("${app}" is not one)`);
+  if (audience !== undefined && !['owner', 'everyone'].includes(audience)) throw new Error('--audience is owner or everyone');
+  if (audience !== undefined && app !== undefined) throw new Error('a plugin of an app is for whoever its app is for: --audience is for one that stands on its own');
+  const tpl = pluginTemplateInfo();
+  const styles = tpl.settingsStyles.map((x) => x.id);
+  const style = settingsStyle ?? tpl.settingsStyle;
+  if (!styles.includes(style)) throw new Error(`Settings style "${style}" does not exist. Pick one of: ${styles.join(', ')}`);
+  const label = String(name ?? id.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join(' ')).trim();
+  if (!label) throw new Error('--name is its name on screen');
+  const spoken = label.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() || id.replace(/-/g, ' ');
+  const tokens = {
+    PLUGIN_ID: id, PLUGIN_NAME: label, PLUGIN_SPOKEN: spoken, PLUGIN_ICON: String(icon ?? tpl.icon), SETTINGS_STYLE: style,
+    PLUGIN_DESCRIPTION: String(description ?? `${label}: what it does, in one line.`),
+    SETTINGS_STYLES: tpl.settingsStyles.map((x) => `- \`${x.id}\`: ${x.label}${x.id === tpl.settingsStyle ? ' (the default)' : ''}`).join('\n'),
+  };
+  const fill = (v) => (typeof v === 'string' ? Object.entries(tokens).reduce((t, [k, x]) => t.replaceAll(`{{${k}}}`, x), v) : Array.isArray(v) ? v.map(fill) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x)])) : v);
+
+  const tplDir = join(FRAMEWORK_DIR, 'templates', PLUGIN_TEMPLATE);
+  log(`• copying template "${PLUGIN_TEMPLATE}"`);
+  mkdirSync(dest, { recursive: true });
+  for (const f of tpl.files) {
+    if (f === 'plugin.json') continue;
+    // the id is a slug and the rest lands in a document, so nothing here can break the code file
+    const text = readFileSync(join(tplDir, f), 'utf8');
+    writeFileSync(join(dest, f), /\.md$/.test(f) ? fill(text) : text.replaceAll('{{PLUGIN_ID}}', id));
+  }
+  // the manifest is written as JSON, never through text tokens: a name with a quote in it stays a name
+  const manifest = fill(readJson(join(tplDir, 'plugin.json')));
+  const out = {};
+  for (const [k, v] of Object.entries(manifest)) {
+    out[k] = v;
+    if (k === 'icon') { if (app !== undefined) out.app = String(app); else out.audience = audience ?? 'owner'; }
+  }
+  if (model) out.builtWith = { model: String(model), builtAt: new Date().toISOString().slice(0, 10) };
+  writeFileSync(join(dest, 'plugin.json'), JSON.stringify(out, null, 2) + '\n'); // axf-data: not data (a new plugin's manifest, made once from the template)
+
+  const shape = pluginShapeReport(dest);
+  if (shape.missing.length) throw new Error(`New plugin is missing part of what every plugin is born with:\n${shape.missing.map((x) => `  ${x.need}: ${x.message}`).join('\n')}`);
+  log(`• ${id}: no frame of its own (${tpl.frame}), the default title bar, settings style "${style}"`);
+  return { dir: dest, id, manifest: out, shape, settingsStyle: style, settingsStyles: tpl.settingsStyles, next: tpl.next };
+}
+
+/* ------------------------------------------------------------------ */
 /* framework rules on one app (framework-rules@1)                       */
 /* ------------------------------------------------------------------ */
 

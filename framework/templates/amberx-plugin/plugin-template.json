@@ -1,0 +1,20 @@
+{
+  "label": "AmberX plugin or app (amberx-plugin@1)",
+  "kind": "amberx-plugin",
+  "targets": ["web"],
+  "contract": "framework/core/AMBERX-PLUGIN-CONTRACT.md",
+  "frame": "framework/libs/windows",
+  "files": ["plugin.json", "index.ts", "README.md"],
+  "icon": "package",
+  "settingsStyle": "agent-x",
+  "settingsStyles": [
+    { "id": "agent-x", "label": "Agent X" },
+    { "id": "folder-tabs", "label": "Folder tabs" },
+    { "id": "side-tabs", "label": "Side tabs" },
+    { "id": "two-rows", "label": "Two rows" },
+    { "id": "tiles", "label": "Tiles" },
+    { "id": "bottom-bar", "label": "Bottom bar" },
+    { "id": "columns", "label": "Columns" }
+  ],
+  "next": "npx -y tsx framework/core/amberx-plugin-contract.test.ts"
+}

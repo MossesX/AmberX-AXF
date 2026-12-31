@@ -9,7 +9,9 @@
  *
  * What it uses is everything a plugin gets and nothing else: its settings, its one table (`notes`), its event
  * (`note.added`) and the shell's commands (`ask` runs any registered command and says what came back). It imports no
- * code (the contract's types only) and stores nothing by itself.
+ * code (the contract's types only) and stores nothing by itself. It draws no frame: its manifest says what goes in
+ * its title bar, the smallest its window may be, what must stay where it is and the settings style it starts with,
+ * and its settings name no level.
  *
  * Used by `amberx-e2e.test.ts`. It is not installed anywhere by default: a host loads it only when asked to.
  *
@@ -33,6 +35,16 @@ export const TEST_PLUGIN_MANIFEST: PluginManifest = deepFreeze({
   version: '1.0.0',
   description: 'Walks the plugin contract end to end: commands, settings, a data table, an event. Safe to install and remove.',
   icon: 'flask',
+  // its frame, said and never drawn: the title bar's slots, the smallest its window may be, what stays where it is
+  titleBar: {
+    left: ['logo-name'],
+    middle: [{ kind: 'title', value: 'Test notes' }],
+    right: [{ kind: 'count', id: 'notes', label: 'Notes', value: 0, command: 'amberx-test-plugin.note.list' }, 'clock', 'account', 'gear'],
+    looksOnly: ['account'],
+  },
+  window: { minSize: { w: 320, h: 240 } },
+  layout: { keep: [{ piece: 'toolbar', reason: 'Add a note has to stay above the list it adds to.' }] },
+  settingsStyle: 'agent-x',
   nav: { label: 'Test plugin', command: 'open', icon: 'flask', group: 'Tools' },
   commands: [
     { id: 'open', label: 'Open the test plugin', phrases: ['test plugin', 'open test plugin', 'show test plugin'], group: 'Test plugin' },
@@ -43,10 +55,10 @@ export const TEST_PLUGIN_MANIFEST: PluginManifest = deepFreeze({
     { id: 'ask', label: 'Ask another command', phrases: ['test plugin ask *'], group: 'Test plugin' },
   ],
   settings: [
-    { key: 'greeting', label: 'Greeting', type: 'text', default: 'hello', level: 'simple' },
-    { key: 'loud', label: 'Loud', type: 'boolean', default: false, level: 'basic' },
-    { key: 'limit', label: 'Note limit', type: 'number', default: 5, level: 'developer' },
-    { key: 'mode', label: 'Mode', type: 'choice', options: ['quiet', 'chatty'], default: 'quiet', level: 'administrator' },
+    { key: 'greeting', label: 'Greeting', type: 'text', default: 'hello' },
+    { key: 'loud', label: 'Loud', type: 'boolean', default: false },
+    { key: 'limit', label: 'Note limit', type: 'number', default: 5 },
+    { key: 'mode', label: 'Mode', type: 'choice', options: ['quiet', 'chatty'], default: 'quiet' },
   ],
   tables: [{ id: TEST_PLUGIN_TABLE, label: 'Test notes' }],
   events: [{ id: TEST_PLUGIN_EVENT, label: 'A test note was added' }],
