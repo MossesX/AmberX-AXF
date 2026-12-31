@@ -12,7 +12,8 @@ Fails when:
   another step's file, does not come out with 6 steps that can start at once
 - a file a step's text only mentions is in its files, or a design step's files are not the ones the design gave
 - the model pass, asked again over the design's steps, adds a wait or a file the design did not give
-- a "Prove it" step does not wait for every step before it
+- a "Prove it" step a person wrote in the plan does not wait for every step before it (the splitter makes none of its
+  own since Dec 31 2026: host/test_splitter_no_prove.py, run from here too)
 - a wait the design gave is lost
 """
 from __future__ import annotations
@@ -96,12 +97,13 @@ def run(SP: Any, check: Callable[[bool, str], None], tmp: Path) -> None:
        "waits: a design step that lists no file picks none out of its text, and no step waits because of it",
        [r3["steps"][2]["files"], [x["after"] for x in r3["steps"]]])
 
-    # 4. "Prove it" still waits for every step before it, and a wait the design gave is kept
-    proved = [*SIX[:3], row(4, ["list.ts"], deps=["s1"]), row(7, ["index.ts"], "Prove it: open the list.", title="Prove it: the list")]
-    dp = SP.design(PLAN, R, 6, asker=asker(proved))
+    # 4. a "Prove it" step a person wrote in the plan still waits for every step before it, and a wait the design gave is kept
+    plan_p = {**PLAN, "steps": [*PLAN["steps"], {"id": "pb", "title": "Prove it", "text": "Prove it: open the list."}]}
+    proved = [*SIX[:3], row(4, ["list.ts"], deps=["s1"]), {**row(7, ["index.ts"], "Prove it: open the list.", title="Prove it: the list"), "covers": ["p2"]}]
+    dp = SP.design(plan_p, R, 6, asker=asker(proved))
     rp = SP.split({**PLAN, "steps": [{**x, "status": "todo"} for x in dp["steps"]]}, R, asker=lambda _p, _r: ("", "off"), keep=True)
-    ck(dp["by"] == "fable" and [x["after"] for x in rp["steps"]] == [[], [], [], ["s1"], ["s1", "s2", "s3", "s4"]],
-       "waits: \"Prove it\" waits for every step before it, and a wait the design gave is kept",
+    ck(dp["by"] == "fable" and dp["asks"] == 1 and [x["after"] for x in rp["steps"]] == [[], [], [], ["s1"], ["s1", "s2", "s3", "s4"]],
+       "waits: a \"Prove it\" step a person wrote waits for every step before it, and a wait the design gave is kept",
        [x["after"] for x in rp["steps"]])
     # even when the step handed over lost its waits: the pass puts "Prove it"'s back
     lost = [{**x, "status": "todo", "after": [] if i == 4 else x["after"]} for i, x in enumerate(dp["steps"])]
@@ -112,6 +114,12 @@ def run(SP: Any, check: Callable[[bool, str], None], tmp: Path) -> None:
     own = SP.split({**PLAN, "steps": [{"id": "a", "title": "One", "files": [PL + "model.ts"]}, {"id": "b", "title": "Two", "files": [PL + "model.ts"]}]},
                    R, asker=lambda _p, _r: ("", "off"))
     ck(own["steps"][1]["after"] == ["a"], "waits: a plan's own steps on one file are still put in order (the fallback, unchanged)", own["steps"])
+
+    # 6. the splitter never makes a separate step that only tries out what the others built (Dec 31 2026): the file beside this one
+    spec = importlib.util.spec_from_file_location("pipeline_splitter_no_prove", Path(__file__).resolve().parent / "test_splitter_no_prove.py")
+    NP = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(NP)
+    NP.run(SP, check, tmp)
 
 
 if __name__ == "__main__":

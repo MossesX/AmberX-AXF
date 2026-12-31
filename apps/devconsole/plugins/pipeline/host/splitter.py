@@ -27,11 +27,12 @@ What pipeline-v1 adds:
   named any file skipped the pass: on the real desktop plan that forecast one or two files for steps that changed
   twenty, and put "Prove it" beside the steps it proves). Only steps whose files a person listed one by one, or that
   were worked out before the build was taken, need no pass.
-- **"Prove it …" waits for every step before it** (`PROVES_RE`): the step that tries out what the others built needs
-  their work, whatever the files and whether or not the model pass answers.
+- **A check step a person wrote waits for every step before it** (`PROVES_RE`: a plan's step that begins "Prove …"):
+  it needs their work, whatever the files and whether or not the model pass answers. The splitter never makes such
+  a step itself (Dec 31 2026, below).
 - **Same folder is not a clash.** Steps wait on each other only when they list the same file (Build Studio's groups);
   a new file a step creates is its own. A design's build steps (Dec 30 2026) do not even wait for that: their waits are
-  the design's "dependsOn" (and "Prove it"), their files the design's "files", never paths their text mentions; two
+  the design's "dependsOn" (and a person's own check step, which waits for all before it), their files the design's "files", never paths their text mentions; two
   side by side on one file each get a worktree of their own and host/together.py brings the work together.
 - **Wait-for-a-step** (`after`): a step that needs another step's work (the fixer using the fix store) is held until
   that step is done, whatever their files (Build Studio's groups put it after the group holding that step).
@@ -66,7 +67,19 @@ once. Exact words of Brett's, limits and tests in a planning step are carried in
 (`must_carry`: asked for in the brief, and put in word for word when the answer left one out). If Fable cannot answer
 it falls back to the way above (`split`: the plan's steps kept as they are) and says so loudly: `loud` holds the
 build's note and the alert, and the same line goes to stderr; never silently. Kept as they were: files not folders,
-the status and notes files left out, "Prove it" waits for everything.
+the status and notes files left out, a check step a person wrote waits for everything.
+
+**The splitter never makes a separate step that only tries out what the others built** (Dec 31 2026, Brett: "Why is
+it even in every plan? I don't ask for it"; build p-9138be24). The brief used to name such a step as something a build
+has, so Fable made one for plans that had none (desktop part 2, p-6b1ca5c2, step 7). Now the brief says: no build step
+whose only work is to prove, try out, drill or check again what other steps built; each step tests its own work and
+CI checks the whole; a check a planning step asks for goes into the step that builds the thing. A design that still
+comes back with one (`made_up_checks`: a build step that is only a check, `CHECK_RE`, and covers no planning step that
+is itself a check) is sent back once with the reason; if it comes back again the step is left out (`fold_checks`) and
+nothing of it is dropped: its text, the planning steps it covers, its files and its minutes go to the step it was
+about, and the waits of the steps left are fixed up (no gaps, no cycles, no step named that is gone). The one
+exception: a check step a person wrote in the plan himself (a planning step that is itself a check) is kept as
+written and still waits for the steps before it (`PROVES_RE`).
 
 **The splitter picks the model of every step** (Dec 29 2026). Fable, while splitting, picks Fable or Opus for each
 step it makes and says why in one line (`model`, `modelWhy` in its answer, in `split`'s model pass and in `design`);
@@ -128,7 +141,19 @@ CONTINUES_RE = re.compile(r"^(?:and\s+)?(?:then\b|after\s+(?:that|this|which)\b|
                           r"once\s+(?:that|this|it)\b|when\s+(?:that|this)\s+is\b|with\s+(?:that|this)\b|"
                           r"using\s+(?:that|this|it|the\s+(?:result|output))\b|building\s+on\b|on\s+top\s+of\s+(?:that|this)\b)", re.I)
 NAMES_STEP_RE = re.compile(r"\b(?:(?:step|item|part)\s+#?(\d{1,2})|s(\d{1,2}))\b", re.I)
-PROVES_RE = re.compile(r"^prove\b", re.I)   # "Prove it …", "Prove the skins …": the step that tries out what the others built
+PROVES_RE = re.compile(r"^prove\b", re.I)   # "Prove it …", "Prove the skins …": a check step a person wrote in the plan; it waits for every step before it
+# a step that is only a check of what other steps built, by how its title or its text begins: prove, try out, drill,
+# check again. A person's planning step that reads so is kept; a build step the designer made up so is never taken
+CHECK_RE = re.compile(r"^(?:prove\b|proof\s+(?:of|that|it)\b|try\s+(?:it\s+|them\s+|everything\s+|the\s+\w+\s+)?out\b|drill\b|"
+                      r"check\s+(?:it\s+|them\s+|everything\s+|the\s+\w+\s+)?again\b|re-?check\b|"
+                      r"(?:a\s+|the\s+)?(?:final|last|end[- ]to[- ]end|whole[- ]build)\s+(?:check|test|proof|drill|click[- ]through|run[- ]through)\b|"
+                      r"click[- ]through\b|run[- ]through\b|smoke[- ]test\b|"
+                      r"(?:verify|test|check)\s+(?:it\s+all|everything|the\s+whole|what\s+the\s+(?:other\s+)?steps)\b)", re.I)
+
+
+def is_check(title: Any, text: Any = "") -> bool:
+    """A step that is only a check of what other steps built: its title, or its text, begins that way (CHECK_RE)."""
+    return bool(CHECK_RE.match(str(title or "").strip()) or CHECK_RE.match(str(text or "").strip()))
 
 
 def paths_in(text: str) -> list[str]:
@@ -717,6 +742,12 @@ COVER_RULE = ('Nothing in the plan may be dropped. The planning steps are number
 CARRY_RULE = ('Carry, word for word, into the text of the build steps that cover a planning step: every exact quote of Brett\'s '
               '(anything in quotation marks), every limit (numbers, caps, "never", "always", "only", "at most", "at least") and '
               'every test or check it names. Do not reword, shorten or sum them up.')
+NO_CHECK_RULE = ('No build step whose only work is to prove, try out, drill or check again what other steps built: a build has no such step. '
+                 'Each step tests its own work in its own step, and CI checks the whole. When a planning step asks for a check, the test for it goes '
+                 'into the build step that builds the thing, with the words of the check carried in. The one exception: a planning step that is '
+                 'itself a check of its own, written in the plan by a person (marked below), is kept as a build step as it is written, and it depends '
+                 'on every step before it. A check step you make up yourself is refused.')
+PERSON_CHECK = "[a check of its own, written in the plan by a person: keep it as a build step, as written]"
 FALLBACK_LOUD = "SPLITTER FELL BACK"   # how a fallback starts, on the build's note and in the alert: never silent
 
 _QUOTE_RE = re.compile(r"“([^”\n]{8,600})”|\"([^\"\n]{8,600})\"")
@@ -776,8 +807,8 @@ def design_prompt(item: dict[str, Any], slots: int = 1, index: list[str] | None 
         f"run at the same time, and their branches land as one PR. So cut the work into independent steps with their own files: a build fills as many slots as it "
         f"has steps that can start. With {slots} slot{'' if slots == 1 else 's'}, aim for {slots} step{'' if slots == 1 else 's'} that can start at once whenever the work "
         "can be cut that way; never cut work that belongs together just to fill a slot.",
-        DEPENDS_RULE + ' A step waits on another only when it needs its output; a step that does says so in "why": what it needs from that step. '
-        "The step that proves or tries out what the others built (\"Prove it …\") depends on every step it proves.",
+        DEPENDS_RULE + ' A step waits on another only when it needs its output; a step that does says so in "why": what it needs from that step.',
+        NO_CHECK_RULE,
         FILES_RULE.replace("(files or folders)", "(files only, never a folder)")
         + " Name real files from the list below; a file that does not exist yet is fine when the step creates it. Name every file the step will change, and only those: "
         "the test beside a file it changes, the file that starts or serves the screen it adds to, and a file an earlier step creates that this step adds to (name it in "
@@ -805,6 +836,7 @@ def design_prompt(item: dict[str, Any], slots: int = 1, index: list[str] | None 
         lines.append(f"p{p['n']}. {p['title'][:400]}" + (f" (noted: {noted})" if noted else "")
                      + (f" [model set by hand: {p['model'].title()}, keep it]" if p["model"] else "")
                      + (f" [files it names: {', '.join(p['files'][:MAX_FILES])}]" if p["files"] else "")
+                     + (f" {PERSON_CHECK}" if is_check(p["title"], p["text"]) else "")
                      + (f"\n{p['text'][:8000]}" if p["text"] else ""))
     if index:
         lines += ["", "Repo files in the places this plan works (paths are repo-relative):", *index]
@@ -826,8 +858,77 @@ def _covers(v: Any, plan: list[dict[str, Any]], i: int, problems: list[str]) -> 
     return out
 
 
-def read_design(answer: Any, item: dict[str, Any], repo: Path, scopes: list[str], max_minutes: int = STEP_MAX_MINUTES) -> dict[str, Any]:
-    """Fable's design → {steps: [{title, text, files, deps, why, minutes, model, modelBy, modelWhy, covers, dropped, carried}], problems}.
+def made_up_checks(steps: list[dict[str, Any]], plan: list[dict[str, Any]]) -> list[int]:
+    """The build steps of a design (as `read_design` holds them) that only check what other steps built and that no
+    person asked for as a step: the step reads as a check (`is_check`) and covers no planning step that is itself a
+    check. A check step a person wrote in the plan is not in the list. Nor is a design that is nothing but such steps
+    (there is no step to give their work to)."""
+    own = {p["n"] - 1 for p in plan if is_check(p["title"], p["text"])}
+    out = [i for i, s in enumerate(steps) if is_check(s["title"], s["text"]) and not own & set(s["covers"])]
+    return out if len(out) < len(steps) else []
+
+
+def check_problem(i: int, s: dict[str, Any]) -> str:
+    """Why a made-up check step is sent back: what the designer is told."""
+    return (f'build step {i + 1} ("{s["title"][:80]}") only proves, tries out or checks again what other steps built, and no planning step is such a '
+            "check: a build has no such step. Leave it out and put its tests into the steps that build what it checks (each step tests its own "
+            "work, CI checks the whole); the planning steps it covers are covered by those steps")
+
+
+def fold_checks(steps: list[dict[str, Any]], gone: list[int], max_minutes: int = STEP_MAX_MINUTES) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Leave the made-up check steps `gone` (indexes) out of a design, dropping nothing.
+    → (the steps left, [{title, into: [indexes in the steps left]}]).
+    The step a check was about: the steps it waited on (the ones it proves); if it named none, the other steps that do
+    the work of the same planning steps; if there is none, the step before it (after it, when it was the first). Its
+    text goes into each of them (each checks its own part, in its own step); the planning steps it covers, the files it
+    names, its minutes (up to the cap) and a model set by hand go to the last of them. A step that waited on the check
+    waits on what the check waited on. Then the steps are numbered again: waits only ever name an earlier step, so
+    there is no gap, no cycle and no step named that is gone."""
+    out_of = set(gone)
+    left = [i for i in range(len(steps)) if i not in out_of]
+    said: list[dict[str, Any]] = []
+    for x in sorted(out_of):
+        c = steps[x]
+        about = [d for d in c["deps"] if d not in out_of]
+        if not about:
+            about = [i for i in left if set(steps[i]["covers"]) & set(c["covers"])]
+        if not about:
+            about = [max((i for i in left if i < x), default=min(left))]
+        about = sorted(about)
+        add = ("\n\nCheck your own work in this step (the design had a separate step that only checked what other steps built; a build has no such "
+               f"step, so its work is here. Do the part of it that is about this step's work, as tests in this step):\n{c['title']}\n{c['text']}")
+        for i in about:
+            steps[i]["text"] += add   # never cut: nothing of the step may be dropped
+            steps[i]["folded"] = [*steps[i].get("folded", []), c["title"]]
+        last = steps[about[-1]]
+        last["covers"] = list(dict.fromkeys([*last["covers"], *c["covers"]]))
+        last["files"] = list(dict.fromkeys([*last["files"], *c["files"]]))
+        last["dropped"] = [*last["dropped"], *c["dropped"]]
+        last["carried"] = [*last["carried"], *c["carried"]]
+        last["minutes"] = min(max_minutes, int(last["minutes"] or 0) + int(c["minutes"] or 0))
+        if c["modelBy"] == "hand" and (last["modelBy"] != "hand" or (c["model"] == "fable" and last["model"] != "fable")):
+            last.update(model=c["model"], modelBy="hand", modelWhy=c["modelWhy"])   # a model set by hand goes with its planning step: up, never down
+        said.append({"title": c["title"], "into": about})
+    def through(i: int, seen: frozenset[int] = frozenset()) -> list[int]:   # what step i's waits come to, with the steps that are gone taken out
+        got: list[int] = []
+        for d in steps[i]["deps"]:
+            got += [d] if d not in out_of else through(d, seen | {i}) if d not in seen else []
+        return got
+    at = {i: k for k, i in enumerate(left)}
+    kept = []
+    for i in left:
+        deps = sorted({at[d] for d in through(i) if d < i})
+        kept.append({**steps[i], "deps": deps})
+    return kept, [{"title": x["title"], "into": [at[i] for i in x["into"]]} for x in said]
+
+
+def read_design(answer: Any, item: dict[str, Any], repo: Path, scopes: list[str], max_minutes: int = STEP_MAX_MINUTES,
+                fold: bool = False) -> dict[str, Any]:
+    """Fable's design → {steps: [{title, text, files, deps, why, minutes, model, modelBy, modelWhy, covers, dropped, carried}], problems, leftOut}.
+    A build step that only checks what other steps built, made up by the designer (`made_up_checks`), is a problem
+    (the answer is sent back with the reason); with `fold` (it was sent back already) the step is left out and its
+    work goes to the step it was about (`fold_checks`; `leftOut` = [{title, into: [step indexes]}]). A check step a
+    person wrote in the plan is kept either way.
     `model` is fable or opus: the model a person set by hand where there is one (`modelBy` hand: on the whole plan, or
     on a planning step this build step covers; Fable when two of those differ), else Fable's own pick with its one
     line why (`modelBy` splitter; a step with neither a model nor its why is a problem).
@@ -891,9 +992,15 @@ def read_design(answer: Any, item: dict[str, Any], repo: Path, scopes: list[str]
     for p in plan:   # nothing in the plan may be dropped
         if not any(p["n"] - 1 in s["covers"] for s in steps):
             problems.append(f"planning step p{p['n']} ({p['title'][:80] or p['text'][:80]}) is covered by no build step")
+    made_up = made_up_checks(steps, plan) if not problems else []
+    if made_up and not fold:   # sent back once, with the reason
+        problems += [check_problem(i, steps[i]) for i in made_up]
     if problems:
-        return {"steps": [], "problems": problems}
-    for i, s in enumerate(steps):   # "Prove it …" waits for every step before it, whatever the answer said
+        return {"steps": [], "problems": problems, "leftOut": []}
+    left_out: list[dict[str, Any]] = []
+    if made_up:   # it came back again: left out, and its work goes to the step it was about
+        steps, left_out = fold_checks(steps, made_up, max_minutes)
+    for i, s in enumerate(steps):   # a check step a person wrote ("Prove it …") waits for every step before it, whatever the answer said
         if PROVES_RE.match(s["title"]) or PROVES_RE.match(s["text"]):
             s["deps"] = list(range(max(0, i - 20), i))
             s["why"] = s["why"] or "it proves what the steps before it built"
@@ -909,7 +1016,7 @@ def read_design(answer: Any, item: dict[str, Any], repo: Path, scopes: list[str]
             if len(s["text"]) + len(add) <= DESIGN_TEXT_MAX + 8000:   # carried words are never cut to fit the cap of the answer's own text
                 s["text"] += add
                 s["carried"] += lost
-    return {"steps": steps, "problems": []}
+    return {"steps": steps, "problems": [], "leftOut": left_out}
 
 
 def fallback_note(item: dict[str, Any], why: str) -> dict[str, Any]:
@@ -940,7 +1047,11 @@ def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[st
       build and in an alert. It is also printed on stderr here, so it is never silent.
     An answer that does not pass (a planning step covered by no build step, a step without title, text, minutes or a
     model, a wait without a reason, a later step waited on) is refused and asked again once, told what was wrong
-    (`asks`, `refused`). A model that cannot be reached is not asked twice."""
+    (`asks`, `refused`). A model that cannot be reached is not asked twice.
+    A design with a step that only checks what the others built, which no planning step is (`made_up_checks`), is sent
+    back that same way, once, with the reason. If the answer after it has one again (or the one ask left was already
+    used on another fault: the brief itself said not to make one) the step is left out and its text, planning steps,
+    files and minutes go to the step it was about (`leftOut`: [{title, into: [build step ids]}], said in the log)."""
     plan = planning_of(item)
     names = plugin_names(repo)
     plan_text = f"{item.get('title') or ''}\n{item.get('notes') or ''}"
@@ -966,15 +1077,16 @@ def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[st
                            "slots": slots, "model": model, "log": []}
     why, reached, got = ("the plan has no steps" if not plan else ""), True, None
     refused: list[str] = []
+    left_out: list[dict[str, Any]] = []
     while plan and out["asks"] < 2:
         out["asks"] += 1
         text, err = (asker or (lambda p, r: ask(p, r, DESIGN_TIMEOUT_S)))(design_prompt(item, slots, index, max_minutes, refused or None), repo)
         if err:   # the model cannot be reached: asking again would only wait again
             why, reached = err, False
             break
-        d = read_design(answer_json(text), item, repo, looked, max_minutes)
+        d = read_design(answer_json(text), item, repo, looked, max_minutes, fold=out["asks"] == 2)
         if not d["problems"]:
-            got = d["steps"]
+            got, left_out = d["steps"], d["leftOut"]
             break
         refused = d["problems"]
         out["refused"].append(refused[:12])
@@ -1004,6 +1116,10 @@ def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[st
     log = [f"design: Fable made {len(steps)} build step{'' if len(steps) == 1 else 's'} from the plan's {len(plan)} planning step{'' if len(plan) == 1 else 's'} "
            f"for {slots} slot{'' if slots == 1 else 's'}; {at_once} can start at once"
            + (f" (asked twice: the first answer was refused: {'; '.join(out['refused'][0][:3])})" if out["refused"] else "")]
+    out["leftOut"] = [{"title": x["title"], "into": [ids[i] for i in x["into"]]} for x in left_out]
+    for x in out["leftOut"]:
+        log.append(f"design: a step that only checked what the others built was left out ({x['title'][:80]}): a build has no such step. "
+                   f"Its text, planning steps and files went to build step {', '.join(i[1:] for i in x['into'])}")
     if total > len(index):
         log.append(f"design: the file list was cut to {len(index)} of {total} files in the places it looks (small places whole, then the likeliest by the plan's words)")
     for p in plan:
