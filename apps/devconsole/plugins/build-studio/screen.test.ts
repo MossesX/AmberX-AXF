@@ -180,6 +180,8 @@ export const phases: Phases = {
 
     // screen.ts with every source file of screen/ (the parts the screen is split into; not the tests or their setup)
     const screenParts = fs.existsSync(path.join(here, 'screen')) ? fs.readdirSync(path.join(here, 'screen')).filter((f: string) => f.endsWith('.ts') && f !== 'test-setup.ts' && !f.endsWith('.test.ts')).sort().map((f: string) => `screen/${f}`) : [];
+    const PARTS = ['shared', 'nav', 'plan-menu', 'plan-detail', 'steps', 'plans', 'orchestrator', 'testing', 'archive', 'settings', 'dialogs', 'commands'].map((f) => `screen/${f}.ts`);
+    check('the check below reads every source file the screen is split into', PARTS.every((f) => screenParts.includes(f)), PARTS.filter((f) => !screenParts.includes(f)));
     const code = ['screen.ts', 'fixes.ts', 'index.ts', ...screenParts].map((f) => fs.readFileSync(path.join(here, f), 'utf8')).join('\n');
     check('the screen keeps nothing by itself: no file, no browser storage, no cookie', !/localStorage|sessionStorage|indexedDB|document\.cookie|node:fs|writeFile|require\(/.test(code));
     check('what it saves is in its own rows on axHub', (await keysOf(OWNER)).length > 0 && [...asked].every((o) => o === OWNER || o === 'plugins/amberx-shell' || o.startsWith('plugins/') || o.startsWith('apps/')), [...asked]);

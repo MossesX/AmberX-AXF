@@ -13,14 +13,29 @@ and menus), by voice from the phone, by REST (`POST /api/shell/run`) and by MCP.
 | The app list | `apps.ts` |
 | The pipeline's side: hello, briefs, what a build carries when it is handed over | `pipeline.ts`, [PIPELINE.md](PIPELINE.md) |
 | The orchestrator's default order and its date and time column | `orchorder.ts` |
-| The screen: a page@1 document (the nav bar with drop-downs, every section, the slot badges, the dialogs) and its own commands | `screen.ts` |
+| The screen: a page@1 document (the nav bar with drop-downs, every section, the slot badges, the dialogs) and its own commands. The short file that puts the pieces in `screen/` together (`createScreen`) and exports everything it always did | `screen.ts` |
+| What every piece of the screen uses: the page's address and asset, the sections, filters, columns, the saved view and what is open, the small drawing helpers (chips, actions, cuts) and `ScreenDeps` | `screen/shared.ts` |
+| The nav bar with its drop-downs, and the notes under it | `screen/nav.ts` |
+| A plan's and a build's right-click menu, its Send and Recall items | `screen/plan-menu.ts` |
+| A plan opened in place: its row, its editor, its facts and steps | `screen/plan-detail.ts` |
+| The steps grid and the new step line | `screen/steps.ts` |
+| Plans, By app and the App list | `screen/plans.ts` |
+| The Orchestrator: the slot badges, the builds (and the test lane), the queue | `screen/orchestrator.ts` |
+| Testing: the test runs and the Fix Library | `screen/testing.ts` |
+| The Archive | `screen/archive.ts` |
+| Settings: who drives the builds, the pipeline and brake | `screen/settings.ts` |
+| The dialogs and pop-ups: slots, models, queue full, new step, move step, columns, pause | `screen/dialogs.ts` |
+| The screen's own commands (go, filter, sort, search, slots, dialog, the Fix Library…) and `after`, what a command does to the screen once it ran | `screen/commands.ts` |
 | The Fix Library | `fixes.ts` |
 | What steps changed beyond their forecast, for the next split of a similar step | `forecast.ts` |
-| What a waiting step waits for, in one plain line on its row and by voice ("Waits for step 2: both change apps/devconsole/desk/dock.mjs"; that step's work; a step that lists no files and runs alone) | `waitLines` in `model.ts`, drawn in `screen.ts` |
+| What a waiting step waits for, in one plain line on its row and by voice ("Waits for step 2: both change apps/devconsole/desk/dock.mjs"; that step's work; a step that lists no files and runs alone) | `waitLines` in `model.ts`, drawn in `screen/steps.ts` |
 | Where it is kept: rows in Postgres on axHub, one write whole or not at all | `store.ts`, `rows.ts` |
 | Who drives the builds: the old Build Studio or this one, never both | `driver.ts` |
 | Reading the old Build Studio's plans, queue, history, archive, test runs, undo list and fix library into this one | `importer.ts`, `relay.ts` (the carrier, run outside the plugin), `deploy/build-studio-copy.mjs` (backup, copy, compare, timer) |
-| Tests | `build-studio.test.ts` (what it does), `contract.test.ts` (the plugin contract), `store.test.ts` (the store), `driver.test.ts` (one driver), `screen.test.ts` (the screen, and the shell drawing a plugin's page) |
+| Tests | `build-studio.test.ts` (what it does), `contract.test.ts` (the plugin contract), `store.test.ts` (the store), `driver.test.ts` (one driver), `screen.test.ts` (the screen, and the shell drawing a plugin's page; runs every screen test file below, each check once) |
+| The screen's tests, one file per piece (each runs by itself too): the shared setup and the one order the checks run in | `screen/test-setup.ts` |
+| The checks of each piece | `screen/plans.test.ts`, `screen/plan-detail.test.ts`, `screen/steps.test.ts`, `screen/plan-menu.test.ts`, `screen/orchestrator.test.ts`, `screen/testing.test.ts`, `screen/archive.test.ts`, `screen/settings.test.ts`, `screen/dialogs.test.ts` |
+| The byte-for-byte proof of a screen change that must draw the same: draws every page on fixed data (`write` prints them, `compare` reads them back from stdin); not a registered check, and no golden file is kept | `screen-pages.proof.ts` |
 
 ```bash
 npx -y tsx apps/devconsole/plugins/build-studio/build-studio.test.ts
