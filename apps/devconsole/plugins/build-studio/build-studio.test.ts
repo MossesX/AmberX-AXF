@@ -680,6 +680,94 @@ async function main() {
       && mine.steps[0].brief.includes('1.2 Inner two\nInner text two.') && mine.steps[0].subSteps.length === 2, mine?.steps?.[0] ?? [queued, handed.said]);
   }
 
+  // sub-steps by voice and by axHub (Dec 30 2026): every action is a command, said or called as a tool, through the store
+  {
+    const SUB_CMDS = ['sub-step.add', 'sub-step.edit', 'sub-step.move', 'sub-step.remove', 'sub-step.undo'];
+    const cmds = shell.commands(ID);
+    check('every sub-step action is a registered command with an address, words to say and a group of its own (Steps)',
+      SUB_CMDS.every((id) => { const c = cmds.find((x) => x.id === `${ID}.${id}`); return !!c && !!c.address && c.phrases.length > 0 && c.group === 'Steps'; }), cmds.filter((c) => c.id.includes('sub-step')));
+    const { createShellMcp, toolName } = await import('../../../../framework/core/amberx-mcp');
+    const { offeredOwners } = await import('../../server/hub-service');
+    // the door the Dev Console's axHub service is (server/hub-service.ts), offering what the host offers
+    const mcp = createShellMcp({ shell, service: { name: 'devconsole', version: 'test' }, owners: () => offeredOwners(shell) });
+    const toolNames = new Set(mcp.tools().map((t) => t.name));
+    const wanted = SUB_CMDS.map((id) => toolName(cmds.find((c) => c.id === `${ID}.${id}`)!));
+    check('and each is an axHub tool, named like the step ones (build-studio_sub-step_add …), held for the veto like them',
+      wanted.every((n) => toolNames.has(n)) && wanted[0] === 'build-studio_sub-step_add' && toolNames.has('build-studio_step_add')
+      && wanted.every((n) => mcp.policy().confirm[n] === mcp.policy().confirm['build-studio_step_add']), [wanted, [...toolNames].filter((n) => n.includes('step'))]);
+    const callTool = (name: string, args: Record<string, unknown>) => mcp.call(name, args) as Promise<any>;
+
+    const sp = await run('plan.add', { title: 'Voice sub-steps', steps: ['First step', 'Second step', 'Third step'] });
+    const pid = sp.plan.id;
+    const subsOf = async (n: number) => ((await run('plan', { id: pid })).plan.steps[n - 1].subSteps ?? []).map((u: any) => u.title);
+    const a1 = await say('add sub-step write the schema to step 2 of voice sub-steps');
+    const a2 = await say('add sub step check the rows to step 2 of voice sub-steps');
+    const a3 = await run('sub-step.add', { id: pid, step: '2', title: 'Ship it', text: 'All of it.', before: '1' });
+    check('by voice and by REST: a sub-step is added under its step, numbered from it (2.1, 2.2), before another when asked',
+      a1.ok && a1.subStep.n === '2.1' && a1.subStep.title === 'Write the schema' && a1.step.n === 2 && a2.ok && a2.subStep.n === '2.2' && a3.ok && a3.subStep.n === '2.1'
+      && same(await subsOf(2), ['Ship it', 'Write the schema', 'Check the rows']) && a3.plan.steps[1].subSteps[0].text === 'All of it.' && /Sub-step 2\.1 of Voice sub-steps: Ship it/.test(a3.said), [a1, a2, a3]);
+    const e1 = await say('rename sub-step 2.3 of voice sub-steps to check every row');
+    const e2 = await run('sub-step.edit', { id: pid, subStep: '2.2', text: 'Every column too.' });
+    const saved = (await run('plan', { id: pid })).plan.steps[1].subSteps;
+    check('edited by its number: the title by voice, the text by a field ("2.2" names its step too)', e1.ok && e1.subStep.title === 'Check every row' && e1.subStep.n === '2.3' && e2.ok && saved[1].text === 'Every column too.' && saved[1].title === 'Write the schema', [e1, e2]);
+    const m1 = await say('move sub-step 2.1 of voice sub-steps down');
+    const m2 = await run('sub-step.move', { id: pid, step: '2', subStep: '3', delta: -1 });
+    check('moved up and down under its step', m1.ok && m1.subStep.n === '2.2' && m2.ok && m2.subStep.n === '2.2' && same(await subsOf(2), ['Write the schema', 'Check every row', 'Ship it']), [m1, m2, await subsOf(2)]);
+    const m3 = await say('move sub-step 2.3 of voice sub-steps to step 3');
+    check('moved to another step by voice: it is numbered from its new step', m3.ok && m3.step.n === 3 && m3.subStep.n === '3.1' && same(await subsOf(3), ['Ship it']) && same(await subsOf(2), ['Write the schema', 'Check every row']), m3);
+    const r1 = await say('remove sub-step 2.1 of voice sub-steps');
+    check('removed: it is gone, and the answer offers its undo', r1.ok && r1.subStep.title === 'Write the schema' && r1.undo?.command === 'sub-step.undo' && same(await subsOf(2), ['Check every row']), r1);
+    const u1 = await say('undo the sub-step removal');
+    check('and comes back where it was with undo', u1.ok && u1.kind === 'sub-step' && u1.subStep.n === '2.1' && same(await subsOf(2), ['Write the schema', 'Check every row']) && /is back as 2\.1/.test(u1.said), u1);
+    await run('sub-step.remove', { id: pid, step: '3', subStep: 'ship it' });
+    const u2 = await say('undo the last removal');
+    check('the one undo for every removal brings a sub-step back too', u2.ok && u2.kind === 'sub-step' && same(await subsOf(3), ['Ship it']), u2);
+    await run('step.remove', { id: pid, step: '1' });
+    const u3 = await say('undo the sub-step removal');
+    check('the sub-step undo never brings back something else: the newest removal is a step, so it says so and changes nothing',
+      !u3.ok && u3.code === 'invalid' && /undo the last removal/.test(u3.message) && (await run('plan', { id: pid })).plan.steps.length === 2, u3);
+    await say('undo the last removal');
+
+    // one level only: no command puts a sub-step under a sub-step
+    const deep = [
+      await say('add sub-step too deep to step 2.1 of voice sub-steps'),
+      await say('add sub-step too deep to sub-step 2.1 of voice sub-steps'),
+      await run('sub-step.add', { id: pid, step: '2.1', title: 'Too deep' }),
+      await run('sub-step.add', { id: pid, step: '2', title: 'Has its own', subSteps: [{ title: 'Too deep' }] }),
+      await say('move sub-step 2.1 of voice sub-steps to 2.2'),
+      await run('sub-step.move', { id: pid, step: '2', subStep: '1', to: '3.1' }),
+      await run('sub-step.edit', { id: pid, subStep: '2.1', subSteps: [{ title: 'Too deep' }] }),
+    ];
+    const after = (await run('plan', { id: pid })).plan;
+    check('one level only: adding under a sub-step, moving under one or giving one sub-steps is refused with a clear message, and nothing changed',
+      deep.every((x) => !x.ok && x.code === 'invalid' && /one level only/.test(x.message)) && !JSON.stringify(after).includes('Too deep') && same(await subsOf(2), ['Write the schema', 'Check every row']) && same(await subsOf(3), ['Ship it']), deep.map((x) => [x.ok, x.code, x.message]));
+    const wrong = await run('sub-step.edit', { id: pid, step: '3', subStep: '2.1', title: 'X' });
+    const nobody = await say('remove sub-step 2.9 of voice sub-steps');
+    check('a sub-step number that names another step is refused; one nobody has answers "not available"', !wrong.ok && wrong.code === 'invalid' && /under step 2, not step 3/.test(wrong.message) && !nobody.ok && nobody.code === 'not_available', [wrong, nobody]);
+
+    // the same actions as axHub tools: what Claude reaches through the hub
+    const t1 = await callTool(wanted[0]!, { id: pid, step: '1', title: 'By the hub', text: 'Called as a tool.' });
+    const t2 = await callTool(wanted[1]!, { id: pid, subStep: '1.1', title: 'By the hub, renamed' });
+    const t3 = await callTool(wanted[2]!, { id: pid, subStep: '1.1', to: '2' });
+    const t4 = await callTool(wanted[3]!, { id: pid, subStep: '2.3' });
+    const t5 = await callTool(wanted[4]!, {});
+    const t6 = await callTool(wanted[0]!, { id: pid, step: '1.1', title: 'Too deep' });
+    check('as axHub tools: added, edited, moved to another step, removed and brought back, all through the store; one level only there too',
+      t1?.ok && t1.subStep.n === '1.1' && t2?.ok && t2.subStep.title === 'By the hub, renamed' && t3?.ok && t3.subStep.n === '2.3' && t4?.ok && t5?.ok && t5.subStep.n === '2.3'
+      && same(await subsOf(2), ['Write the schema', 'Check every row', 'By the hub, renamed']) && (await run('plan', { id: pid })).plan.steps[1].subSteps[2].text === 'Called as a tool.'
+      && t6?.ok === false && /one level only/.test(JSON.stringify(t6)), [t1, t2, t3, t4, t5, t6]);
+
+    // the step commands of today still work as they did
+    const s1 = await say('add step fourth step to voice sub-steps');
+    const s2 = await say('move step 4 of voice sub-steps up');
+    const s3 = await say('rename step 3 of voice sub-steps to the fourth step');
+    const s4 = await say('remove step 3 of voice sub-steps');
+    const s5 = await say('undo the last removal');
+    check('the step commands still answer as before', s1.ok && s1.step.n === 4 && s2.ok && s2.step.n === 3 && s3.ok && s3.step.title === 'The fourth step' && s4.ok && s5.ok && s5.kind === 'step' && s5.step.title === 'The fourth step'
+      && s5.said === 'The step The fourth step is back in Voice sub-steps.' && !('subStep' in s5) && same(await subsOf(2), ['Write the schema', 'Check every row', 'By the hub, renamed']), [s1, s2, s3, s4, s5]);
+    await run('plan.remove', { id: pid });
+  }
+
   const uninstalled = await apps.uninstall('devconsole');
   await apps.idle();
   await loader.idle();
