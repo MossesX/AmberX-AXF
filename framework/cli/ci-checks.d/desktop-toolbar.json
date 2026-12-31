@@ -1,0 +1,7 @@
+{
+  "id": "desktop-toolbar",
+  "job": "console",
+  "what": "desktop-toolbar@1: the one shared toolbar. The model (framework/core/desktop-toolbar.ts: groups in order, the button group's mark, tools for ticked rows, badges, More by the window's width and back) and the piece that draws it (apps/devconsole/desk/toolbar.mjs run on a page of the test's own with the framework's real drop-down: top and bottom from one list, the search box keeps its words and caret, an update never closes an open menu, icons, names or both from the skin)",
+  "run": "npx -y tsx framework/core/desktop-toolbar.test.ts",
+  "paths": ["framework/core/desktop-toolbar.ts", "framework/core/desktop-toolbar.test.ts", "framework/core/engines/toolbar-rules.mjs", "framework/core/dropdown.mjs", "apps/devconsole/desk/toolbar.mjs", "apps/devconsole/desk/toolbar.css", "apps/devconsole/main.mjs", "apps/devconsole/desktop.css", "apps/devconsole/page-parts.mjs"]
+}
