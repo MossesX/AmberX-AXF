@@ -22,6 +22,11 @@ export const phases: Phases = {
     const s2 = await tap(stepForm.actions[0], { title: 'Write the test' });
     check('steps are added on the line under them', s1.ok && s2.ok && s2.plan.steps.length === 2, s2);
     p = await page();
+    {
+      const boxOf = (id: string) => block(p, 'grid', 'plans').rows.find((r: any) => r.id === made.plan.id).detail.find((b: any) => b.kind === 'section' && b.id === id);
+      check('the steps container\'s header says Steps and how many there are, and follows the adds', boxOf('steps').title === 'Steps' && boxOf('steps').badge === 2 && boxOf('steps').folded === false, boxOf('steps'));
+      check('the line that adds a step is in the New step container', boxOf('step-new').blocks[0].id === 'step-add');
+    }
     let steps = block(p, 'grid', 'steps');
     check('every step row says who picked its model (the word lists before a split, the splitter after, or by hand)', steps.rows.length > 0 && steps.rows.every((r: any) => {
       const who = ['the splitter picked', 'the word lists picked', 'set by hand for the step', 'set by hand for the build'];

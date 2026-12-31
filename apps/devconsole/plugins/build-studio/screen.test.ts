@@ -27,8 +27,9 @@
  *   - a feature of the old screen is missing (the list at the end)
  *   - a command that names who asked (`by`: a pipeline, an agent) moves his screen
  *   - a live update (a change by a pipeline or an agent, or the page being read again) closes, moves or changes what
- *     is open or half done on his screen: the section, an opened plan, an expanded step, a dialog, what is searched
- *     for, a field's words, or the id anything on the page is found by again
+ *     is open or half done on his screen: the section, an opened plan, an expanded step, a container opened or closed
+ *     (the new plan form, a plan's details, its steps, its new step line), a dialog, what is searched for, a field's
+ *     words, or the id anything on the page is found by again
  *   - anything is kept outside the plugin's own rows on axHub, or anything is left after the app is uninstalled
  */
 import { createAmberxShell } from '../../../../framework/core/amberx-shell';
@@ -168,6 +169,10 @@ export const phases: Phases = {
     const other = await run('plan.add', { title: 'Open while updates come in, the other', by: 'agent' });
     await run('plan', { id: mine.plan.id, step: mine.plan.steps[0].id });
     await run('search', { list: 'plans', q: 'open while updates' });
+    // and its containers left the other way from how they start: the new plan form and the details open, the steps closed
+    await run('unfold', { part: 'new-plan' });
+    await run('unfold', { part: 'details', id: mine.plan.id });
+    await run('fold', { part: 'steps', id: mine.plan.id });
     await run('dialog', { dialog: 'columns' });
     /** What is open or half done on a page, and every id the port finds a thing by again after a draw. */
     const openOn = (pg: any) => {
@@ -178,6 +183,7 @@ export const phases: Phases = {
         open: JSON.stringify({
           section: pg.section, dialog: pg.dialog?.id ?? null,
           rows: grids.flatMap((g: any) => g.rows.filter((r: any) => r.open).map((r: any) => `${g.id}/${r.id}`)),
+          folds: blocksOf(pg).filter((b: any) => b.kind === 'section' && b.fold).map((b: any) => `${b.id}:${b.folded ? 'closed' : 'open'}`),
           searched: blocksOf(pg).filter((b: any) => b.kind === 'toolbar').flatMap((t: any) => t.groups.flatMap((g: any) => g.items.filter((i: any) => i.kind === 'search').map((i: any) => i.value))),
           typed: editor.filter(([, v]: readonly [string, unknown]) => /Open while updates come in$|Half written notes|its words/.test(String(v))),
         }),
@@ -186,7 +192,7 @@ export const phases: Phases = {
     };
     p = await page();
     const was = openOn(p);
-    check('his screen has a plan open, a step of it expanded, a search and a dialog before the updates', p.section === 'plans' && p.dialog?.id === 'columns' && JSON.parse(was.open).rows.length >= 2 && JSON.parse(was.open).searched[0] === 'open while updates' && JSON.parse(was.open).typed.length >= 2, was.open);
+    check('his screen has a plan open, a step of it expanded, its containers as he left them, a search and a dialog before the updates', p.section === 'plans' && p.dialog?.id === 'columns' && JSON.parse(was.open).rows.length >= 2 && JSON.parse(was.open).searched[0] === 'open while updates' && JSON.parse(was.open).typed.length >= 2 && ['plan-new:open', 'plan-details:open', 'steps:closed', 'step-new:closed'].every((f) => JSON.parse(was.open).folds.includes(f)), was.open);
     const updates: Array<[string, () => Promise<any>, string]> = [
       ['a plan renamed by an agent', () => run('plan.edit', { id: other.plan.id, patch: { title: 'Open while updates come in, renamed' }, by: 'agent' }), 'Open while updates come in, renamed'],
       ['a plan added by a pipeline', () => run('plan.add', { title: 'Open while updates come in, a third', by: 'pipeline' }), 'Open while updates come in, a third'],
@@ -199,7 +205,7 @@ export const phases: Phases = {
       p = await page();
       const now = openOn(p);
       check(`live update (${what}): it came in`, r.ok !== false && JSON.stringify(p).includes(shows), r);
-      check(`live update (${what}): the section, the open plan, the expanded step, the search, the dialog and the fields' words are as they were`, now.open === was.open, { was: was.open, now: now.open });
+      check(`live update (${what}): the section, the open plan, the expanded step, every container open or closed, the search, the dialog and the fields' words are as they were`, now.open === was.open, { was: was.open, now: now.open });
       check(`live update (${what}): everything on the page keeps the id it is found by again (an open drop-down or menu, a field typed in, the scroll)`, [...was.ids].every((id) => now.ids.has(id)), [...was.ids].filter((id) => !now.ids.has(id)));
     }
     // a new piece of the screen keeps what it opens by a name (`setOpen`): only what is about a thing that is gone closes

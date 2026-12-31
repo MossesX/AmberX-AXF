@@ -151,6 +151,61 @@ export function closeGone(live: Live, has: (id: string, kind: string) => boolean
   for (const key of [...live.open]) { const at = key.indexOf(':'); if (!has(key.slice(at + 1), key.slice(0, at))) live.open.delete(key); }
 }
 
+/* ------------------------------------------------------------------ containers that fold */
+
+/**
+ * The parts of the screen that fold, each a container (a page@1 `section` with its `fold` press): what it is called
+ * when it is said, and whether it starts open. `new-plan` is on the Plans screen (one, `id` = `plans`); the others are
+ * an open plan's, one per plan (`id` = the plan's id). Kept by the rule at `Live`: in `open`, by `openKey`, as the way
+ * a person left it (`container-open` or `container-shut`); nothing kept = how it starts.
+ */
+export const CONTAINERS = Object.freeze({
+  'new-plan': { label: 'New plan', open: false, section: 'plan-new' },
+  details: { label: "The plan's details", open: false, section: 'plan-details' },
+  steps: { label: 'Steps', open: true, section: 'steps' },
+  'new-step': { label: 'New step', open: false, section: 'step-new' },
+} as const);
+export type ContainerPart = keyof typeof CONTAINERS;
+export const isContainerPart = (v: unknown): v is ContainerPart => typeof v === 'string' && Object.prototype.hasOwnProperty.call(CONTAINERS, v);
+/** What a container's state is kept by in `Live.open`: its part and what it is about (`container-open:steps/p-12`). */
+const containerKey = (part: ContainerPart, id: string) => `${part}/${id}`;
+/** Whether a container is open now: as a person left it, else how it starts. */
+export function containerOpen(live: Live, part: ContainerPart, id: string): boolean {
+  if (isOpen(live, 'container-shut', containerKey(part, id))) return false;
+  if (isOpen(live, 'container-open', containerKey(part, id))) return true;
+  return CONTAINERS[part].open;
+}
+/** Opens or closes one container (no `on`: the other way round); answers whether it is open now. Only for a person's own command. */
+export function setContainer(live: Live, part: ContainerPart, id: string, on?: boolean): boolean {
+  const next = on ?? !containerOpen(live, part, id);
+  setOpen(live, 'container-open', containerKey(part, id), next);
+  setOpen(live, 'container-shut', containerKey(part, id), !next);
+  return next;
+}
+/** The id of the plan a kept container state is about (null for the Plans screen's own, or a name of another kind). */
+export function containerPlanOf(kind: string, rest: string): string | null {
+  if (kind !== 'container-open' && kind !== 'container-shut') return null;
+  const at = rest.indexOf('/');
+  return at > 0 && rest.slice(0, at) !== 'new-plan' ? rest.slice(at + 1) : null;
+}
+
+/**
+ * A container that folds: a card with its header (the title, a count, its own presses) and the press that opens and
+ * closes it (a real button with `aria-expanded`, drawn by the port; the same `fold` command by voice, REST and MCP).
+ * Folded, the port draws only the header; the blocks stay in the document, so what a field holds, and what was typed
+ * in it (kept by the field's address, which does not change), is there again when it opens.
+ */
+export function container(d: Draw, part: ContainerPart, id: string, title: string, blocks: Rec[], more: { badge?: number; actions?: Rec[]; hint?: string } = {}): Rec {
+  const open = containerOpen(d.live, part, id);
+  const args: Args = part === 'new-plan' ? { part } : { part, id };
+  const what = more.hint ?? title;
+  return {
+    kind: 'section', id: CONTAINERS[part].section, title, ...(more.badge ? { badge: more.badge } : {}), ...(more.actions?.length ? { actions: more.actions } : {}),
+    fold: act(`${CONTAINERS[part].section}-fold`, open ? `Close ${what}` : `Open ${what}`, 'fold', { ...args, open: !open }, { hint: open ? `Close ${what}` : `Open ${what}` }),
+    folded: !open, blocks,
+  };
+}
+
 /** What the screen takes from the plugin's commands file: how the document is read and changed, and the store. */
 export interface ScreenDeps {
   read(ctx: PluginContext): Promise<M.Doc>;
