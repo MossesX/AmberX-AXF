@@ -1,0 +1,7 @@
+{
+  "id": "desktop-tabname-test",
+  "job": "console",
+  "what": "desktop-tabname@1: the browser tab says what is in front (\"Build Studio: Polish library\", \"X Gallery\", \"Rules: My rules\"; Desktop when no window is open; Sandbox first in the sandbox; never \" · \", which the AXF Console app's tab strip cuts at), its picture is the app's icon on its tone; a window switch and a screen switch show at once, two tabs keep their own; the page's half (desk/tab-name.mjs) on a stand-in page names tabs exactly as the rules do, and the page starts as Desktop",
+  "run": "npx -y tsx framework/core/desktop-tabname.test.ts",
+  "paths": ["framework/core/desktop-tabname.ts", "framework/core/desktop-tabname.test.ts", "apps/devconsole/desk/tab-name.mjs", "apps/devconsole/desk/look.mjs", "apps/devconsole/main.mjs", "apps/devconsole/index.html"]
+}
