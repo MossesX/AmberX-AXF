@@ -60,7 +60,8 @@ export function createScreen(deps: ScreenDeps) {
       lock: D.drives(doc) ? undefined : 'The old Build Studio drives the builds, so this is changed there. To change it here, switch the driver over (Settings, Who drives the builds).',
       apps: Array.isArray(doc.apps) ? (doc.apps as Rec[]) : [],
     };
-    // what was open and is gone (removed, archived, by anyone) closes by itself
+    // what was open and is gone (removed, archived, by anyone) closes by itself; nothing else of what is open is
+    // changed by a drawing, so a live update never closes or moves anything (the rule is at `Live` in screen/shared.ts)
     if (live.item && !doc.items.some((it) => it.id === live.item)) { live.item = null; live.steps.clear(); }
     if (live.dialog?.id && !doc.items.some((it) => it.id === live.dialog!.id)) live.dialog = null;
     let body: Rec[];
