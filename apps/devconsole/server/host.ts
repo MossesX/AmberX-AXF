@@ -26,7 +26,10 @@
  *                           and each open window's own screen where its app answers `<app>.screen`, or the page of
  *                           the plugin showing in it where that plugin answers `<plugin>.screen` (`appScreens`;
  *                           `appViews.<app>.page` says which plugin's page shows)
- *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs)
+ *   POST /api/shell/run     { command, args? }  run a registered command (console-control@1: the same one a tap runs);
+ *                           takes a body of up to 1 MB (`MAX_RUN_BODY_BYTES`: the pipeline reports a split's whole
+ *                           design here), every other address 64 KB (`MAX_BODY_BYTES`); over it the call is refused
+ *                           with 413 and the limit named, and the server stops reading it (`readBody`)
  *   POST /api/shell/voice   { text }            run what was said
  *   POST /mcp               axHub's way in (amberx-mcp@1): the commands of the plugins that offer themselves, as MCP
  *                           tools. Not for a browser and not behind a session: it takes only axHub's own token
@@ -93,7 +96,69 @@ export const WALL_SIG_VERSION = 'v1';
 export const WALL_SIG_VERSION_UID = 'v2';
 export const WALL_MAX_AGE_S = 120;
 export const WALL_MIN_SECRET = 32;
+/** The most a request's body may be, in bytes, on every address but /api/shell/run. */
 export const MAX_BODY_BYTES = 64 * 1024;
+/**
+ * The most a body may be on /api/shell/run, in bytes (1 MB): the road the pipeline uses, whose report of a split
+ * carries the whole design (40 steps of 12,000 characters is about 500 KB). The pipeline's own door stops a little
+ * under it, so its refusal is the one that names the call.
+ */
+export const MAX_RUN_BODY_BYTES = 1024 * 1024;
+export const RUN_PATH = '/api/shell/run';
+/** The path of a url, without its query or a trailing slash. */
+const pathOfRequest = (url: string | undefined): string => String(url || '/').split('?')[0].replace(/\/+$/, '') || '/';
+/** The most a body may be on this address, in bytes. */
+export function bodyLimitOf(url: string | undefined): number {
+  return pathOfRequest(url) === RUN_PATH ? MAX_RUN_BODY_BYTES : MAX_BODY_BYTES;
+}
+/** A limit in plain words: "1 MB", "64 KB". */
+export function bytesInWords(n: number): string {
+  return n >= 1024 * 1024 && n % (1024 * 1024) === 0 ? `${n / (1024 * 1024)} MB` : `${Math.round(n / 1024)} KB`;
+}
+/** What a body over its address's limit is answered: the limit named, and that nothing was done. */
+export function bodyTooBigMessage(url: string | undefined): string {
+  return `The body is over ${bytesInWords(bodyLimitOf(url))}, the most ${pathOfRequest(url)} takes. Nothing was read or run: send less.`;
+}
+/** A request's body as it came in (an IncomingMessage, or any stream of bytes). */
+export interface BodySource {
+  on(event: 'data', fn: (chunk: Buffer) => void): unknown;
+  on(event: 'end', fn: () => void): unknown;
+  on(event: 'error', fn: (e: unknown) => void): unknown;
+  removeAllListeners(event: 'data' | 'end'): unknown;
+  pause(): unknown;
+}
+export interface BodyRead { body: string; tooBig: boolean; /** bytes taken in before the read ended or stopped */ bytes: number }
+/**
+ * Reads a body up to `limit` bytes and no further. A Content-Length over the limit is refused before a byte is read;
+ * without one (or with one that lies) the bytes are counted as they come, and the moment they go over the limit the
+ * read stops: nothing more is taken in or kept, and the stream is paused (the caller closes the connection after
+ * answering). Never more than the limit plus the one chunk that crossed it is in memory.
+ */
+export function readBody(src: BodySource, limit: number, contentLength?: string): Promise<BodyRead> {
+  return new Promise((done, fail) => {
+    const said = contentLength !== undefined && /^\d+$/.test(contentLength.trim()) ? Number(contentLength) : NaN;
+    if (said > limit) { src.pause(); done({ body: '', tooBig: true, bytes: 0 }); return; }
+    const chunks: Buffer[] = [];
+    let bytes = 0;
+    let over = false;
+    src.on('error', (e) => { if (!over) fail(e); });
+    src.on('data', (c: Buffer) => {
+      if (over) return;
+      bytes += c.length;
+      if (bytes > limit) {
+        over = true;
+        chunks.length = 0;
+        src.removeAllListeners('data');
+        src.removeAllListeners('end');
+        src.pause();
+        done({ body: '', tooBig: true, bytes });
+        return;
+      }
+      chunks.push(c);
+    });
+    src.on('end', () => { if (!over) done({ body: Buffer.concat(chunks).toString('utf8'), tooBig: false, bytes }); });
+  });
+}
 /** axHub's token for the MCP door is at least this long; a shorter one opens nothing. */
 export const MCP_MIN_TOKEN = 32;
 export const MCP_PATH = '/mcp';
@@ -168,6 +233,8 @@ export interface HostRequest {
   headers: Record<string, string | undefined>;
   /** the body as text ('' when none) */
   body?: string;
+  /** the server stopped reading the body: it was over its address's limit (`bodyLimitOf`), and `body` is empty */
+  bodyTooBig?: boolean;
 }
 export interface HostResponse { status: number; headers: Record<string, string>; /** text, or the bytes of a font */ body: string | Uint8Array }
 /** Who the hub's signed headers name: the hub username, the hub role, and the hub's own user id when it signs one. */
@@ -401,7 +468,7 @@ export function sameOrigin(req: HostRequest): boolean {
 function bodyOf(req: HostRequest): Record<string, unknown> | null {
   const text = req.body ?? '';
   if (!text.trim()) return {};
-  if (text.length > MAX_BODY_BYTES) return null;
+  if (req.bodyTooBig || Buffer.byteLength(text, 'utf8') > bodyLimitOf(req.url)) return null;
   try {
     const v: unknown = JSON.parse(text);
     return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
@@ -550,6 +617,13 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
     // Every path says who may use it (amberx-access@1): one that is not listed is answered by nobody, and one that
     // is the owner's is refused to a user before anything of it runs.
     const route = routeOf(path, 'host');
+
+    // a body over its address's limit (1 MB on /api/shell/run, 64 KB elsewhere) is never read or run: refused, the limit named
+    if (req.bodyTooBig || Buffer.byteLength(req.body ?? '', 'utf8') > bodyLimitOf(req.url)) {
+      const message = bodyTooBigMessage(req.url);
+      if (route?.who === 'hub') return answer(413, { jsonrpc: '2.0', id: null, error: { code: -32600, message } });
+      return refuse(413, 'invalid', message);
+    }
 
     // open: says nothing but "up", so the container's health check and the installer need no session
     if (route?.who === 'anyone') {
@@ -756,7 +830,7 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
       // the owner looking at somebody's desktop changes nothing on it, by a press or by voice
       if (guard?.viewer) return refuse(403, VIEW_ONLY_CODE, `You are looking at the desktop of ${guard.name}. Nothing can be changed from here: stop looking to go back to your own.`);
       const body = bodyOf(req);
-      if (!body) return refuse(400, 'invalid', 'The body must be a JSON object (64 KB at most).');
+      if (!body) return refuse(400, 'invalid', `The body must be a JSON object (${bytesInWords(bodyLimitOf(path))} at most).`);
       if (path === '/api/shell/voice') {
         if (typeof body.text !== 'string' || !body.text.trim()) return refuse(400, 'invalid', 'Say something: { "text": "…" }.');
         // what a user says that means one of the owner's tools is refused, whatever their own shell would make of it
