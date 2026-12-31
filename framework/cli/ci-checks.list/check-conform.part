@@ -1,0 +1,5 @@
+axf-list-item@1 key=6000
+  { id: "check-conform", job: "engine", always: true,
+    what: "Asset conformance — the checker and the adopter agree (scale-adopt self-test)",
+    run: "node framework/spec/check-conform.mjs",
+    paths: ["apps/console-web/plugins/","apps/console-web/src/","apps/expenses/","framework/cli/check-theme.mjs","framework/cli/scale-adopt.mjs","framework/spec/check-conform.mjs","framework/spec/conform-baseline.json"] },

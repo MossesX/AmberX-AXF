@@ -1,0 +1,5 @@
+axf-list-item@1 key=5300
+  { id: "check-toolbars", job: "engine", always: true,
+    what: "Toolbars — every toolbar is a framework toolbar (role=\"toolbar\" + settings id; tap-to-confirm off in code only with a recorded reason)",
+    run: "node framework/cli/check-toolbars.mjs",
+    paths: ["apps/","framework/boilerplates/","framework/cli/check-toolbars.mjs","framework/library-templates/","framework/spec/toolbar-page-baseline.json","framework/templates/"] },

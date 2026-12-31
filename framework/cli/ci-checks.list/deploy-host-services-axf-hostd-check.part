@@ -1,0 +1,5 @@
+axf-list-item@1 key=4200
+  { id: "deploy-host-services-axf-hostd-check", job: "engine",
+    what: "every manifest loads and every declared action has a worker function",
+    run: "node deploy/host-services/axf-hostd.mjs --check",
+    paths: ["deploy/","services/"] },

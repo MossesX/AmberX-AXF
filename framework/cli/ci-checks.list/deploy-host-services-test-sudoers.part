@@ -1,0 +1,5 @@
+axf-list-item@1 key=4000
+  { id: "deploy-host-services-test-sudoers", job: "engine",
+    what: "the sudo whitelist holds only what the manifests declare (axf-* expanded, no ALL / shell / free wildcard), the committed file is current",
+    run: "node deploy/host-services/test-sudoers.mjs",
+    paths: ["deploy/","framework/spec/HOST-SERVICES.md","services/"] },

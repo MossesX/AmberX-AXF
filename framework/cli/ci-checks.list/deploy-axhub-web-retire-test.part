@@ -1,0 +1,5 @@
+axf-list-item@1 key=1600
+  { id: "deploy-axhub-web-retire-test", job: "engine",
+    what: "axHub web UI retirement: the redirect to the console is proven before the old app is removed, only the hub's two page paths are taken",
+    run: "node deploy/axhub-web-retire.test.mjs",
+    paths: ["deploy/axhub-web-retire.sh","deploy/axhub-web-retire.test.mjs"] },

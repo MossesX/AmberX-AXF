@@ -1,0 +1,5 @@
+axf-list-item@1 key=18300
+  { id: "console-server-test-mcp-tools", job: "console",
+    what: "console MCP: read tools read-only, deletes destructive, veto pass tools",
+    run: "python apps/console-web/server/test_mcp_tools.py",
+    paths: ["apps/console-web/"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=15000
+  { id: "apps-walkthrough-studio-test", job: "console",
+    what: "Walkthrough Studio: outline moves, trash, incremental compile, exports",
+    run: "npx -y tsx apps/walkthrough-studio/test.mts",
+    paths: ["apps/console-web/plugins/","apps/walkthrough-studio/src/studio/compiler.ts","apps/walkthrough-studio/src/studio/model.ts","apps/walkthrough-studio/src/studio/seed.ts","apps/walkthrough-studio/test.mts","framework/defaults.json"] },

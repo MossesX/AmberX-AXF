@@ -1,0 +1,5 @@
+axf-list-item@1 key=18500
+  { id: "console-server-tests-test-console-control", job: "console",
+    what: "console-control@1: REST routes, guards (person-only, confirm, rate, audit), plugin toggles, no-console error, voice twin, MCP tools",
+    run: "python apps/console-web/server/tests/test_console_control.py",
+    paths: ["apps/console-web/"] },

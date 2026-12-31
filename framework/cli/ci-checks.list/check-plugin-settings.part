@@ -1,0 +1,5 @@
+axf-list-item@1 key=6200
+  { id: "check-plugin-settings", job: "engine", always: true,
+    what: "Plugin settings — every plugin screen has a Settings → Plugins sub-tab and the host settings gear (opt-out only with plugin.json settingsGear false + settingsGearReason); file:line",
+    run: "node framework/cli/check-plugin-settings.mjs && node framework/spec/check-plugin-settings.test.mjs",
+    paths: ["apps/console-web/plugins/","apps/console-web/src/","framework/cli/check-plugin-settings.mjs","framework/spec/check-plugin-settings.test.mjs"] },

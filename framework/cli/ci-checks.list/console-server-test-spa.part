@@ -1,0 +1,5 @@
+axf-list-item@1 key=18100
+  { id: "console-server-test-spa", job: "console",
+    what: "SPA fallback: index.html no-cache, unknown /api and /mcp paths are JSON 404s",
+    run: "python apps/console-web/server/test_spa.py",
+    paths: ["apps/console-web/"] },

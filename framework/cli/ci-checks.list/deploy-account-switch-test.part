@@ -1,0 +1,5 @@
+axf-list-item@1 key=1300
+  { id: "deploy-account-switch-test", job: "engine",
+    what: "account-switch@1 on the host: claude-workers.mjs switch benches the from-account, picks the same model (subscriptions first, API only with overflow), writes one record, exit 6 = wait",
+    run: "node deploy/account-switch.test.mjs",
+    paths: ["apps/","deploy/account-switch.mjs","deploy/account-switch.test.mjs","deploy/claude-login-notify.mjs","deploy/claude-login.mjs","deploy/claude-token-save.mjs","deploy/claude-workers.mjs","deploy/worker-routing.mjs"] },

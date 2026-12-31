@@ -1,0 +1,5 @@
+axf-list-item@1 key=1800
+  { id: "deploy-branch-protection-test", job: "engine",
+    what: "L2-09: the main ruleset (required checks = this workflow's job names, deploy-key-only bypass); nothing is applied without --yes",
+    run: "node deploy/branch-protection.test.mjs",
+    paths: ["deploy/branch-protection.mjs","deploy/branch-protection.test.mjs","deploy/sandbox-gate.mjs","framework/cli/github-token.mjs"] },

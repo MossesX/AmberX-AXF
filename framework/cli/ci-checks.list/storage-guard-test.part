@@ -1,0 +1,5 @@
+axf-list-item@1 key=2100
+  { id: "storage-guard-test", job: "engine", always: true,
+    what: "nothing is stored in the app: no framework engine or library (core, libs, react) writes data or settings to a file or to browser storage; pluginStore run for real writes no file; what is still local is listed in the test and only comes down",
+    run: "node framework/core/storage-guard.test.mjs",
+    paths: ["framework/core/","framework/libs/","framework/react/"] },

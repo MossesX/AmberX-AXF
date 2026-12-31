@@ -1,0 +1,5 @@
+axf-list-item@1 key=19500
+  { id: "page", job: "console",
+    what: "a plugin's or an app's own page as data (page@1): a page a port could not draw is refused in plain words (no title, an unknown block, a press with no command, a row with the wrong cells, a chip that is a colour with no word); every press of a page is listed (rows, menus, opened rows, the dialog); addresses are console-control@1 addresses; a phone is drawn as a phone; a refresh stays inside what a port allows",
+    run: "npx -y tsx framework/core/engines/page.test.ts",
+    paths: ["framework/core/engines/page.ts","framework/core/engines/page.test.ts","framework/core/engines/console-control.ts"] },

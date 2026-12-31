@@ -1,0 +1,5 @@
+axf-list-item@1 key=12900
+  { id: "check-style-packages", job: "console",
+    what: "style-package@1: validators agree, 25 starter sets ship + are distinct, runtime apply paths",
+    run: "npx -y tsx framework/spec/check-style-packages.mts",
+    paths: ["apps/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/build-defaults.mjs","framework/cli/build-engine.mjs","framework/cli/build-options.mjs","framework/cli/chrome-settings.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/plan/media/","framework/plan/plan.json","framework/spec/check-style-packages.mts"] },

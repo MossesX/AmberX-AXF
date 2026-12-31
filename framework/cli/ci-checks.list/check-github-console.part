@@ -1,0 +1,5 @@
+axf-list-item@1 key=15600
+  { id: "check-github-console", job: "console",
+    what: "lib-github (Node): fixtures/github.json + client guards",
+    run: "node framework/spec/check-github.mjs",
+    paths: ["framework/cli/github.mjs","framework/spec/check-github.mjs"] },

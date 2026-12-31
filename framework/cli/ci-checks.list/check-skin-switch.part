@@ -1,0 +1,5 @@
+axf-list-item@1 key=10300
+  { id: "check-skin-switch", job: "console",
+    what: "skin-switch@1: use / back-to-skin / restore-default / undo per scope (hub, app, ui, plugin): fixture replay, scope precedence, undo after restore, back clears only the overridden part",
+    run: "npx -y tsx framework/spec/check-skin-switch.mts",
+    paths: ["framework/spec/check-skin-switch.mts"] },

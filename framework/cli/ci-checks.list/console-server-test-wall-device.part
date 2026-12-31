@@ -1,0 +1,5 @@
+axf-list-item@1 key=18000
+  { id: "console-server-test-wall-device", job: "console",
+    what: "behind the wall a plugin's device routes take the device's own token (a paired phone can connect)",
+    run: "python apps/console-web/server/test_wall_device.py",
+    paths: ["apps/console-web/"] },

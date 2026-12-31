@@ -1,0 +1,5 @@
+axf-list-item@1 key=13400
+  { id: "console-scripts-menu-reach", job: "console",
+    what: "console app menu reaches every nav entry, toolbar item and page (toolbar + nav hidden by default)",
+    run: "npx -y tsx apps/console-web/scripts/menu-reach.mts",
+    paths: ["apps/","framework/catalog/","framework/cli/help-coverage.mjs","framework/cli/shared-assets.mjs","framework/plan/"] },

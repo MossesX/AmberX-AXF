@@ -1,0 +1,5 @@
+axf-list-item@1 key=10000
+  { id: "check-look-migration", job: "console",
+    what: "look-migration@1 (skins only): retired theme / style / layout picks and settings fold into the active skin; idempotent, look-preserving, backed up",
+    run: "npx -y tsx framework/spec/check-look-migration.mts",
+    paths: ["framework/spec/check-look-migration.mts"] },

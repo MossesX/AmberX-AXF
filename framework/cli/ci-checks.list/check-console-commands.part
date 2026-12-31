@@ -1,0 +1,5 @@
+axf-list-item@1 key=11000
+  { id: "check-console-commands", job: "console",
+    what: "console commands (control@1 console domain): catalog, resolve by id/title/words, action policy, clients, runner, messages, screen focus, late commands",
+    run: "npx -y tsx framework/spec/check-console-commands.mts",
+    paths: ["apps/console-web/plugins/","framework/spec/check-console-commands.mts"] },

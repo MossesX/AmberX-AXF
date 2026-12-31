@@ -1,0 +1,7 @@
+{
+  "id": "devconsole-lists",
+  "job": "engine",
+  "what": "shared lists made from one small file per item (apps/devconsole/plugins/pipeline/host/lists.py): every made list (the CI check list in framework/cli/ci-checks.mjs, the axHub tool file deploy/axhub/devconsole.downstream.json) is the one in the repo byte for byte; one item file adds one line and nothing else; two item files in either order give the same list; --check, --write and --absorb",
+  "run": "python3 apps/devconsole/plugins/pipeline/host/test_lists.py && python3 apps/devconsole/plugins/pipeline/host/lists.py --check",
+  "paths": ["apps/devconsole/plugins/pipeline/host/lists.py", "apps/devconsole/plugins/pipeline/host/test_lists.py", "framework/cli/ci-checks.mjs", "framework/cli/ci-checks.list/", "deploy/axhub/devconsole.downstream"]
+}

@@ -1,0 +1,5 @@
+axf-list-item@1 key=13500
+  { id: "console-scripts-screen-menu-check", job: "console",
+    what: "plugin screens no menu item opens join Plugins › Screens (runtime contribution)",
+    run: "npx -y tsx apps/console-web/scripts/screen-menu.check.mts",
+    paths: ["apps/","deploy/","framework/catalog/","framework/cli/help-coverage.mjs","framework/cli/project.mjs","framework/plan/"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=24300
+  { id: "devconsole-dock-windows", job: "console",
+    what: "the dock and the same window more than once on the Dev Console's own plugins: Build Studio, Rules and Users run in one window only, Sandbox, Pipeline and Phone Connect may be open twice; two Sandbox windows each get their own page and address, grouped under one dock icon; New window only where it can be, by tap and by voice",
+    run: "npx -y tsx apps/devconsole/server/dock-windows.test.ts",
+    paths: ["apps/devconsole/server/","apps/devconsole/plugins/","framework/core/desktop-dock.ts","framework/core/amberx-desktop.ts","framework/core/amberx-shell.ts","framework/core/amberx-apps.ts"] },

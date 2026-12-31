@@ -1,0 +1,5 @@
+axf-list-item@1 key=20000
+  { id: "devconsole-host", job: "console",
+    what: "the Dev Console host (amberx-host@1): the wall, the page, edit mode and the selection matrix over HTTP, the image",
+    run: "npx -y tsx apps/devconsole/server/host.test.ts",
+    paths: ["apps/devconsole/","deploy/install-devconsole.sh","framework/core/amberx-skins.ts","framework/core/amberx-look.ts"] },

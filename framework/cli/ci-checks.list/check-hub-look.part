@@ -1,0 +1,5 @@
+axf-list-item@1 key=14200
+  { id: "check-hub-look", job: "console",
+    what: "one look from axHub: a change in one app (package, slot, Sliders, tokens) is exact in every app",
+    run: "npx -y tsx framework/spec/check-hub-look.mts",
+    paths: ["apps/","framework/spec/check-hub-look.mts"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=20100
+  { id: "deploy-devconsole-land-test", job: "engine",
+    what: "the landing tick: only a landing's own asset files, a branch off a fresh main and a pull request, never a merge",
+    run: "node deploy/devconsole-land.test.mjs",
+    paths: ["deploy/devconsole-land.mjs","deploy/devconsole-land.test.mjs"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=500
+  { id: "check-project-fixtures", job: "engine", always: true,
+    what: "JS validator = reference fixtures",
+    run: "node framework/spec/check-project-fixtures.mjs",
+    paths: ["framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/persist.mjs","framework/cli/project.mjs","framework/plan/media/","framework/plan/plan.json","framework/spec/check-project-fixtures.mjs"] },

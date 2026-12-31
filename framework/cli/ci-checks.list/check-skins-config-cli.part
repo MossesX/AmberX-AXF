@@ -1,0 +1,5 @@
+axf-list-item@1 key=10200
+  { id: "check-skins-config-cli", job: "console",
+    what: "skins.mjs config end to end on a scratch hub: allow / lock / depth / put / reset / Default skin / brief / hold / make with a fake generator",
+    run: "node framework/spec/check-skins-config-cli.mjs",
+    paths: ["framework/cli/skins.mjs","framework/spec/check-skins-config-cli.mjs"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=8300
+  { id: "check-component-tokens", job: "console",
+    what: "component-tokens@1: grid + tab-group token families (schema, :root defaults, no general colour token in grid / tab rules, style compile, per-instance set / Restore previous edit / Restore from axHub, control@1 paths, fixture)",
+    run: "node framework/spec/check-component-tokens.mjs",
+    paths: ["framework/cli/component-tokens.mjs","framework/spec/check-component-tokens.mjs","framework/spec/gen-fixtures.mts"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=18800
+  { id: "amberx-edit-land", job: "console",
+    what: "selection matrix of edit mode (amberx-edit-landing@1): check the logged tweaks, land just those; and every landed asset in the repo is valid (the check each landing's pull request passes before it merges)",
+    run: "npx -y tsx framework/core/amberx-edit-land.test.ts",
+    paths: ["apps/devconsole/assets/","framework/core/amberx-edit-land.ts","framework/core/amberx-edit-land.test.ts","framework/core/amberx-edit.ts"] },

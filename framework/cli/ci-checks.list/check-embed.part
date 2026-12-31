@@ -1,0 +1,5 @@
+axf-list-item@1 key=14500
+  { id: "check-embed", job: "console",
+    what: "embed@1: embed.json + hide.json forced cases (same files as Kotlin) + runtime forced layer",
+    run: "npx -y tsx framework/spec/check-embed.mts",
+    paths: ["apps/console-web/plugins/","framework/spec/check-embed.mts"] },

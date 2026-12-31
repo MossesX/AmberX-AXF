@@ -1,0 +1,5 @@
+axf-list-item@1 key=20400
+  { id: "deploy-sandbox-gate-drill", job: "engine",
+    what: "the sandbox gate drill: a screen build and a build with nothing on screen, on real git with the real Sandbox plugin: blocked without approval, denied then asked again, and the exact commit Brett approved is what merges and runs live",
+    run: "npx -y tsx deploy/sandbox-gate.drill.test.mts",
+    paths: [".github/workflows/merge-gate.yml","apps/devconsole/plugins/sandbox/","apps/devconsole/server/","deploy/branch-protection.mjs","deploy/sandbox-gate.mjs","deploy/sandbox-gate.drill.test.mts"] },

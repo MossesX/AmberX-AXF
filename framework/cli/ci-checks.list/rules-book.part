@@ -1,0 +1,5 @@
+axf-list-item@1 key=19200
+  { id: "rules-book", job: "console",
+    what: "what is kept about the rules and the commands that open it to the shell (rules-book@1, rules-commands@1): every change written down, versions compared and gone back to, undo (a deleted rule back whole), results per build, proposals that wait for Brett, warnings (rules that disagree, a parked plan against a rule), import and export; only Brett changes anything",
+    run: "npx -y tsx framework/core/rules-book.test.ts",
+    paths: ["framework/core/rules-book.ts","framework/core/rules-commands.ts","framework/core/rules-book.test.ts","framework/core/rules-store.ts","framework/schemas/framework-rules.json","framework/core/amberx-db.ts","framework/core/amberx-db-standin.ts","framework/core/amberx-shell.ts"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=18200
+  { id: "console-server-test-previews", job: "console",
+    what: "Watch live: registry, signed keys, /preview proxy auth (HTTP + HMR WebSocket)",
+    run: "python apps/console-web/server/test_previews.py",
+    paths: ["apps/"] },

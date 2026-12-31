@@ -1,0 +1,5 @@
+axf-list-item@1 key=3500
+  { id: "check-data-migrate", job: "engine",
+    what: "data-migrate on a seeded copy of real data: dry run by default, backup first, copy, verify M0 = M1, roll back from the backup, idempotent re-run, forced mismatches fail",
+    run: "node framework/spec/check-data-migrate.mjs",
+    paths: ["apps/","deploy/","framework/","services/"] },

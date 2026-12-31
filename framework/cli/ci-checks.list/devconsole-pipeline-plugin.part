@@ -1,0 +1,5 @@
+axf-list-item@1 key=22300
+  { id: "devconsole-pipeline-plugin", job: "console",
+    what: "the new console's Pipeline plugin: its commands through the shell, Build Studio asked only through the shell, switched off it changes nothing, and uninstalled it leaves nothing behind",
+    run: "npx -y tsx apps/devconsole/plugins/pipeline/pipeline.test.ts",
+    paths: ["apps/devconsole/plugins/pipeline/","apps/devconsole/plugins/build-studio/","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts"] }, // axf-not-plugin:build-studio (the new console's own plugin folder)

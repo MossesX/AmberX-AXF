@@ -1,0 +1,5 @@
+axf-list-item@1 key=19100
+  { id: "rules-store", job: "console",
+    what: "the rules store and its one door (rules-store@1, rules-api@1): the 26 rules brought over keep their ids, order, words and on / off; a reader always gets rules (the shipped defaults when axHub or the database is down); only Brett changes a row; his change survives a new default",
+    run: "npx -y tsx framework/core/rules-store.test.ts",
+    paths: ["framework/core/rules-store.ts","framework/core/rules-api.ts","framework/core/rules-store.test.ts","framework/core/framework-rules.mjs","framework/schemas/framework-rules.json","framework/core/amberx-db.ts","framework/core/amberx-db-standin.ts"] },

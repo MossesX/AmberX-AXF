@@ -1,0 +1,5 @@
+axf-list-item@1 key=21900
+  { id: "devconsole-phone-connect-plugin", job: "console",
+    what: "the new console's Phone Connect plugin: a build waiting for an answer, a step over its time cap, a stuck step, a failure and a landing each become one notice for the phone; switched off, or in the sandbox, nothing is sent; what was not sent says why; uninstalled it leaves nothing behind",
+    run: "npx -y tsx apps/devconsole/plugins/phone-connect/phone-connect.test.ts", // axf-not-plugin:phone-connect (the new console's own plugin folder)
+    paths: ["apps/devconsole/plugins/phone-connect/","apps/devconsole/plugins/build-studio/","apps/devconsole/plugins/pipeline/","apps/devconsole/plugins/sandbox/","apps/devconsole/server/host.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/engines/page.ts"] }, // axf-not-plugin:phone-connect (the new console's own plugin folder) axf-not-plugin:build-studio

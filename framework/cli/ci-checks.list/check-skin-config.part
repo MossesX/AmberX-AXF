@@ -1,0 +1,5 @@
+axf-list-item@1 key=10100
+  { id: "check-skin-config", job: "console",
+    what: "skin-config@1: the permission tree from the registry (allow / lock / ask, depth + count limits), fixture replay, merge with the Default skin, Default skin migration, snapshot current",
+    run: "node framework/spec/check-skin-config.mjs",
+    paths: ["framework/cli/axf.mjs","framework/spec/check-skin-config.mjs"] },

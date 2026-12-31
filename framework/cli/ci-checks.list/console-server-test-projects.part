@@ -1,0 +1,5 @@
+axf-list-item@1 key=17800
+  { id: "console-server-test-projects", job: "console",
+    what: "projects@1: the server's mirror agrees with framework/cli/projects.mjs",
+    run: "python apps/console-web/server/test_projects.py",
+    paths: ["apps/console-web/"] },

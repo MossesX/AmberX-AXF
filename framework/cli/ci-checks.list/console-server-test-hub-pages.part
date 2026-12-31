@@ -1,0 +1,5 @@
+axf-list-item@1 key=17500
+  { id: "console-server-test-hub-pages", job: "console",
+    what: "",
+    run: "python apps/console-web/server/test_hub_pages.py",
+    paths: ["apps/console-web/","framework/python/"] },

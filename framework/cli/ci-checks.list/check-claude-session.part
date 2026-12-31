@@ -1,0 +1,5 @@
+axf-list-item@1 key=12000
+  { id: "check-claude-session", job: "console",
+    what: "claude-session lib: Terminal reads it, companion helpers (Gizmo)",
+    run: "npx -y tsx framework/spec/check-claude-session.mts",
+    paths: ["apps/console-web/plugins/","apps/console-web/src/axf/core/assistant.ts","apps/console-web/src/axf/core/live-session.ts","apps/console-web/src/axf/core/model-policy.mjs","apps/console-web/src/axf/core/sse.ts","apps/console-web/src/axf/libs/claude-session/core.ts","apps/console-web/src/axf/schemas/ai-providers.json","framework/spec/check-claude-session.mts"] },

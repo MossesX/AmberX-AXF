@@ -1,0 +1,5 @@
+axf-list-item@1 key=23700
+  { id: "desktop-settings-test", job: "console",
+    what: "desktop-settings@1: the Settings place starts with Appearance in its own box (skin, and light, dark or follow the device, for the whole desktop; no app or plugin in it), then Desktop settings, then every app as before, with no apps, many, and while searching; the desktop's own page (Desktop, Dock, Windows) made like every settings page, each switch doing it through the desktop's own commands; reset, level, search, Back; by voice, where \"dark mode\" and \"use the harbor skin\" with an app on top mean the whole desktop and give no app a look; a second user's choices stay apart",
+    run: "npx -y tsx framework/core/desktop-settings.test.ts",
+    paths: ["framework/core/desktop-settings.ts","framework/core/desktop-settings.test.ts","framework/core/settings-page.ts","framework/core/amberx-settings.ts","framework/core/amberx-skins.ts","framework/core/amberx-desktop.ts","framework/core/amberx-shell.ts","framework/core/amberx-look.ts"] },

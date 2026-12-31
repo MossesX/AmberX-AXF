@@ -1,0 +1,5 @@
+axf-list-item@1 key=8600
+  { id: "chrome-settings-check", job: "console", always: true,
+    what: "every app (shared-assets apps + Expenses) carries its custom chrome settings interfaces",
+    run: "node framework/cli/chrome-settings.mjs check",
+    paths: ["apps/expenses/","framework/cli/chrome-settings.mjs"] },

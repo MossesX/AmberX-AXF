@@ -1,0 +1,5 @@
+axf-list-item@1 key=6100
+  { id: "check-plugin-pages", job: "engine", always: true,
+    what: "Plugin pages follow the design language (page heads with eyebrow + title + one sentence, no spinners; DESIGN-LANGUAGE §12)",
+    run: "node framework/cli/check-plugin-pages.mjs",
+    paths: ["apps/console-web/plugins/","framework/cli/check-plugin-pages.mjs"] },

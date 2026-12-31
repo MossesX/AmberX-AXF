@@ -1,0 +1,5 @@
+axf-list-item@1 key=15300
+  { id: "py-axf-assistant-host-test", job: "console",
+    what: "live-session@1 host, providers, safety (shared assistant host runtime)",
+    run: "python framework/python/axf/assistant_host/test.py",
+    paths: ["framework/python/"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=13900
+  { id: "check-mcp", job: "console",
+    what: "MCP client: fixture replay + client against a fake Streamable HTTP server",
+    run: "npx -y tsx framework/spec/check-mcp.mts",
+    paths: ["framework/spec/check-mcp.mts"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=16300
+  { id: "check-hubstatus", job: "console",
+    what: "axHub status badge: red unless settings come live from axHub",
+    run: "npx -y tsx framework/spec/check-hubstatus.mts",
+    paths: ["framework/spec/check-hubstatus.mts"] },

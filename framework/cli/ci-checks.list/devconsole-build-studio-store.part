@@ -1,0 +1,5 @@
+axf-list-item@1 key=20900
+  { id: "devconsole-build-studio-store", job: "console",
+    what: "Build Studio's data and settings in the new console are rows in Postgres on axHub and nothing else: no file, browser storage or credential in any file of the plugin, every plan, archived row, test run and setting a row of its own owner, a write cut off half way finished from its journal, nothing left after an uninstall",
+    run: "npx -y tsx apps/devconsole/plugins/build-studio/store.test.ts", // axf-not-plugin:build-studio (the new console's own plugin folder)
+    paths: ["apps/devconsole/plugins/build-studio/","framework/core/amberx-db.ts","framework/core/amberx-db-standin.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts","framework/core/amberx-shell.ts"] }, // axf-not-plugin:build-studio (the new console's own plugin folder)

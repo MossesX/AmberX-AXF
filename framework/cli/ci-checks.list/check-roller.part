@@ -1,0 +1,5 @@
+axf-list-item@1 key=13200
+  { id: "check-roller", job: "console",
+    what: "interface roller: every rolled asset validates, structure kept, reproducible",
+    run: "npx -y tsx framework/spec/check-roller.mts",
+    paths: ["framework/defaults.json","framework/spec/check-roller.mts"] },

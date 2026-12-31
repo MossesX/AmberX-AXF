@@ -1,0 +1,5 @@
+axf-list-item@1 key=16100
+  { id: "check-library-parts", job: "console",
+    what: "library@1 parts (features inside a library): core/library.ts = CLI installer (Kotlin twin deferred)",
+    run: "npx -y tsx framework/spec/check-library-parts.mts",
+    paths: ["framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/plan/media/","framework/plan/plan.json","framework/spec/check-library-parts.mts"] },

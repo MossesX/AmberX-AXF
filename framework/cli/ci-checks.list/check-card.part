@@ -1,0 +1,5 @@
+axf-list-item@1 key=2400
+  { id: "check-card", job: "engine",
+    what: "card@1 + home-layout@1: binding, view pick, live refresh, layout, suggestions, drops, zero tokens, fixture",
+    run: "node framework/spec/check-card.mjs",
+    paths: ["apps/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/build-defaults.mjs","framework/cli/build-engine.mjs","framework/cli/build-options.mjs","framework/cli/chrome-settings.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/plan/media/","framework/plan/plan.json","framework/spec/check-card.mjs"] },

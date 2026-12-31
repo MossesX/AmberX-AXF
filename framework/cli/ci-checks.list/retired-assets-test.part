@@ -1,0 +1,5 @@
+axf-list-item@1 key=2200
+  { id: "retired-assets-test", job: "engine", always: true,
+    what: "skin-assets@1 / retired-assets@1: no code or manifest reads a retired asset type (design package, style package, trim, appearance package), none is registered again or gains files, the archive is sound; what is still to move is listed in the test and only comes down",
+    run: "node framework/core/retired-assets.test.mjs",
+    paths: ["apps/","deploy/","framework/","services/"] },

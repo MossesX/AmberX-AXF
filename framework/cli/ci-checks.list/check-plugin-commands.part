@@ -1,0 +1,5 @@
+axf-list-item@1 key=11600
+  { id: "check-plugin-commands", job: "console", always: true,
+    what: "plugin-commands@1: every plugin's commands and reads from routes, actions, data folder and plugin.json; projections; every plugin covered",
+    run: "node framework/spec/check-plugin-commands.mjs",
+    paths: ["apps/console-web/plugins/","framework/cli/plugin-commands.mjs","framework/spec/check-plugin-commands.mjs"] },

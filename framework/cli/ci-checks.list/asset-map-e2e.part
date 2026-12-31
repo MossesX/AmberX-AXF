@@ -1,0 +1,5 @@
+axf-list-item@1 key=22500
+  { id: "asset-map-e2e", job: "console",
+    what: "asset-map@1 end to end: the new console run the way its container runs it and clicked through screen by screen, light and dark, under every preset skin: every screen is what it was before, every press is a command with words to say, and switching skins changes the layout as well as the colour",
+    run: "npx -y tsx framework/core/engines/asset-map-e2e.test.mjs",
+    paths: ["apps/devconsole/","framework/assets/","framework/core/amberx-","framework/core/engines/asset-map","framework/core/engines/console-assets.mjs","framework/core/engines/default-settings.mjs","framework/core/engines/skin-assets.mjs","framework/schemas/asset-types.json","framework/schemas/token-registry.json"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=15100
+  { id: "py-axf-libs-mcp-test", job: "console",
+    what: "Python MCP client replays the same fixture",
+    run: "python framework/python/axf_libs/mcp/test.py",
+    paths: ["framework/python/"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=11300
+  { id: "check-ui-driver-dom", job: "console",
+    what: "ui-driver@1 DOM half (react/uiDriver.ts): collect page / banner / toolbar / nav / dialog / menu elements in jsdom, click, type by label (React input), switch, select / tab / custom dropdown pick, popup + context menus, submenu walk, guards, modal reach, refs",
+    run: "npx -y tsx framework/spec/check-ui-driver-dom.mts",
+    paths: ["framework/spec/check-ui-driver-dom.mts"] },

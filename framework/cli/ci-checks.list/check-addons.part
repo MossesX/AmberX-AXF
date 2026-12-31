@@ -1,0 +1,5 @@
+axf-list-item@1 key=6500
+  { id: "check-addons", job: "engine",
+    what: "Agent add-ons — every *.addon.json / addons/<id>/addon.json passes validateAddon (framework/core/agents.ts)",
+    run: "npx -y tsx framework/spec/check-addons.mts",
+    paths: ["framework/spec/check-addons.mts"] },

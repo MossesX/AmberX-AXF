@@ -1,0 +1,5 @@
+axf-list-item@1 key=20800
+  { id: "devconsole-build-studio-contract", job: "console",
+    what: "Build Studio keeps the shell's plugin contract in the new console: one folder that reads nothing of the old console, other plugins asked only through the shell (missing or broken, it carries on), every action a command reachable by voice with no other plugin around, nothing left after it is turned off or uninstalled",
+    run: "npx -y tsx apps/devconsole/plugins/build-studio/contract.test.ts", // axf-not-plugin:build-studio (the new console's own plugin folder)
+    paths: ["apps/devconsole/plugins/build-studio/","apps/devconsole/server/files.ts","apps/devconsole/server/plugins.ts","framework/core/amberx-plugin-bus.ts","framework/core/amberx-plugin-contract.ts","framework/core/amberx-plugin-loader.ts"] }, // axf-not-plugin:build-studio

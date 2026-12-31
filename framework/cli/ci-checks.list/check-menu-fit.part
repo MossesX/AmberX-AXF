@@ -1,0 +1,5 @@
+axf-list-item@1 key=7400
+  { id: "check-menu-fit", job: "console",
+    what: "menu-fit@1: menus flip / shift to stay on screen and scroll only when taller than the room",
+    run: "npx -y tsx framework/spec/check-menu-fit.mts",
+    paths: ["framework/spec/check-menu-fit.mts"] },

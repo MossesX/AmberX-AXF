@@ -1,0 +1,5 @@
+axf-list-item@1 key=12500
+  { id: "check-chrome-interface-tab", job: "console",
+    what: "a chrome Settings… Interface tab edits that chrome (axf.chrome.<type>.<id>), never the settings window (jsdom, every kind + grid tokens)",
+    run: "npx -y tsx framework/spec/check-chrome-interface-tab.mts",
+    paths: ["apps/console-web/plugins/","framework/cli/console-control.mjs","framework/spec/check-chrome-interface-tab.mts"] },

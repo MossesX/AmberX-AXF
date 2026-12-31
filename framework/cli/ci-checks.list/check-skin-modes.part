@@ -1,0 +1,5 @@
+axf-list-item@1 key=9500
+  { id: "check-skin-modes", job: "console",
+    what: "skin-modes@1: every skin ships a light and a dark colour theme (shipped, right scheme, own theme is one of them)",
+    run: "node framework/spec/check-skin-modes.mjs",
+    paths: ["framework/spec/check-skin-modes.mjs"] },

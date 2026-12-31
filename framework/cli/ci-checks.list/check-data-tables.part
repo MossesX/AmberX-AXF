@@ -1,0 +1,5 @@
+axf-list-item@1 key=3400
+  { id: "check-data-tables", job: "engine",
+    what: "data-tables (DATA-INVENTORY s4.2/s4.3/s4.6): per-set file → key map, rows per table vs the files, backfill only what differs, cut refused while writers write files, Plan Studio 2 tree held on the files",
+    run: "node framework/spec/check-data-tables.mjs",
+    paths: ["apps/console-web/plugins/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/data-migrate.mjs","framework/cli/data-mode.mjs","framework/cli/data-tables.mjs","framework/plan/","framework/spec/check-data-tables.mjs"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=18400
+  { id: "console-server-tests-test-host-services", job: "console",
+    what: "host services, console half: client down state + endpoint order, REST + plugin routes (confirm on destructive presses), live host API, health@1 items, capability",
+    run: "python apps/console-web/server/tests/test_host_services.py",
+    paths: ["apps/console-web/","deploy/host-services/","services/"] },

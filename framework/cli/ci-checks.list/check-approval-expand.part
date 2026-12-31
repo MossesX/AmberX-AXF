@@ -1,0 +1,5 @@
+axf-list-item@1 key=16700
+  { id: "check-approval-expand", job: "console",
+    what: "expandable approval rows: details model, open in place, stays open on refresh, Deny / Approve inside (jsdom)",
+    run: "npx -y tsx framework/spec/check-approval-expand.mts",
+    paths: ["framework/spec/check-approval-expand.mts"] },

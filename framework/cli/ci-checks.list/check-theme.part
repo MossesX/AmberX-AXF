@@ -1,0 +1,5 @@
+axf-list-item@1 key=5100
+  { id: "check-theme", job: "engine", always: true,
+    what: "Asset conformance — every web CSS/TSX and Kotlin UI (handwritten or generated) takes its look from asset tokens; file:line + token to use",
+    run: "node framework/cli/check-theme.mjs",
+    paths: ["apps/","deploy/","framework/","services/"] },

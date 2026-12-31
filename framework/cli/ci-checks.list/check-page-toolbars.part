@@ -1,0 +1,5 @@
+axf-list-item@1 key=7200
+  { id: "check-page-toolbars", job: "console",
+    what: "every plugin page toolbar asset: page-scoped, every button bound and wired, drawn by its page, reachable by deep link, REST, MCP, CLI and voice",
+    run: "npx -y tsx framework/spec/check-page-toolbars.mts",
+    paths: ["apps/axhub-web/src/plugins/","apps/console-web/","apps/molly/plugins/","framework/cli/console-control.mjs","framework/spec/check-page-toolbars.mts"] },

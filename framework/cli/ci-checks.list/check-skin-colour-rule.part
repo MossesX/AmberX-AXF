@@ -1,0 +1,5 @@
+axf-list-item@1 key=9200
+  { id: "check-skin-colour-rule", job: "console",
+    what: "skin + colour theme rule: a colour pick switches inside the skin, never a new or forked skin",
+    run: "node framework/spec/check-skin-colour-rule.mjs",
+    paths: ["framework/spec/check-skin-colour-rule.mjs"] },

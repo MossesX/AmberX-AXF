@@ -1,0 +1,5 @@
+axf-list-item@1 key=9800
+  { id: "check-settings-iface", job: "console", always: true,
+    what: "settings-iface@1: every asset type + plugin ships its locked default-<name>, every settings asset has a valid builtFor, picker lists only its owner's",
+    run: "node framework/spec/check-settings-iface.mjs",
+    paths: ["apps/","framework/cli/settings-iface.mjs","framework/spec/"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=18600
+  { id: "console-server-tests-test-mcp-tool-list", job: "console",
+    what: "MCP lists: every plugin command / read reachable past 500 (cursor pages), tools/list complete",
+    run: "python apps/console-web/server/tests/test_mcp_tool_list.py",
+    paths: ["apps/console-web/"] },

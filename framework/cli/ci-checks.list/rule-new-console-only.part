@@ -1,0 +1,5 @@
+axf-list-item@1 key=22600
+  { id: "rule-new-console-only", job: "engine", always: true,
+    what: "rule \"New console only: nothing touches the old console\": a change adds to, changes or removes nothing of the old console (its code, plugins, deploy scripts), and no code is shared between the two consoles; follows the rule's state (On stops, Watch reports, Off does not run)",
+    run: "node framework/core/rules-checks.mjs run rule-new-console-only",
+    paths: ["apps/","deploy/","framework/","services/"] },

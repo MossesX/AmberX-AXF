@@ -1,0 +1,5 @@
+axf-list-item@1 key=3100
+  { id: "check-data-store", job: "engine",
+    what: "data-store@1: registry mirror, the client on memory + file backends (same answers), rev/etag conflicts, append-only journals, watch, count manifests, http error mapping + retries, migration map, mode transitions",
+    run: "node framework/spec/check-data-store.mjs",
+    paths: ["apps/console-web/plugins/","framework/spec/check-data-store-migration.mjs","framework/spec/check-data-store-mode.mjs","framework/spec/check-data-store.mjs"] },

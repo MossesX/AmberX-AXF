@@ -1,0 +1,5 @@
+axf-list-item@1 key=22400
+  { id: "asset-map-rules-test", job: "engine",
+    what: "asset-map-rules@1 (build rule: every interface is an asset, in the skins' asset map): the new console draws no app, page, settings page, dialog, pop-up, menu, logo, icon, banner or badge in code instead of as a mapped asset, and every asset type has its map in the map of maps; what is still drawn in code is listed in the test and only comes down",
+    run: "node framework/core/engines/asset-map-rules.test.mjs",
+    paths: ["apps/devconsole/","framework/assets/","framework/core/amberx-","framework/core/engines/asset-map","framework/core/engines/control-registry.mjs","framework/core/engines/token-registry.mjs","framework/schemas/asset-types.json","framework/schemas/token-registry.json"] },

@@ -1,0 +1,5 @@
+axf-list-item@1 key=17300
+  { id: "console-server-test-settings-sources", job: "console",
+    what: "settings-sources@1 resolver (Python twin): a write from a store that is not the key's owner is refused; same fixture as the JS resolver",
+    run: "python apps/console-web/server/test_settings_sources.py",
+    paths: ["apps/console-web/"] },

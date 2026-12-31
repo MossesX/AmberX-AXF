@@ -1,0 +1,5 @@
+axf-list-item@1 key=4500
+  { id: "check-app-defaults", job: "engine", always: true,
+    what: "build rule app-defaults: every compiled app has its landing screen and settings interface (gaps only shrink: app-defaults.baseline.json)",
+    run: "node framework/spec/check-app-defaults.mjs",
+    paths: ["apps/","framework/catalog/libraries.json","framework/catalog/status.json","framework/cli/axf.mjs","framework/cli/build-defaults.mjs","framework/cli/build-engine.mjs","framework/cli/build-options.mjs","framework/cli/chrome-settings.mjs","framework/cli/libraries.mjs","framework/cli/persist.mjs","framework/cli/project.mjs","framework/plan/media/","framework/plan/plan.json","framework/spec/app-defaults.baseline.json","framework/spec/check-app-defaults.mjs"] },

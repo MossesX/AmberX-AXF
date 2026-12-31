@@ -1,0 +1,5 @@
+axf-list-item@1 key=23400
+  { id: "settings-check-test", job: "engine",
+    what: "settings-check@1 proven: for each thing the rule forbids one example that passes and one that must fail; a finding names the rule, what broke it, where and how to fix it; a manifest that is not JSON fails, never skipped",
+    run: "npx -y tsx framework/core/settings-check.test.mjs",
+    paths: ["apps/devconsole/","framework/core/settings-check.mjs","framework/core/settings-check.test.mjs","framework/core/settings-list.ts","framework/schemas/settings-list.json"] },
