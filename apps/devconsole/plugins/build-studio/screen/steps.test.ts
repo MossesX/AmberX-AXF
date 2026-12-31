@@ -14,7 +14,7 @@ import { ID, isMain, type Phases } from './test-setup';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const phases: Phases = {
   'steps': async (h) => {
-    const { check, run, page, block, tap, inMenu, sound } = h;
+    const { check, run, say, page, block, tap, inMenu, sound } = h;
     const { made } = h.s;
     let p: any;
     const stepForm = block(await page(), 'form', 'step-add');
@@ -32,7 +32,7 @@ export const phases: Phases = {
       const who = ['the splitter picked', 'the word lists picked', 'set by hand for the step', 'set by hand for the build'];
       return r.cells.length === 3 ? who.includes(r.cells[1].sub) : who.some((w) => String(r.cells[0].sub).includes(`(${w})`));
     }), steps.rows.map((r: any) => r.cells.map((c: any) => c.sub)));
-    check('the steps are rows; the one just added is open with its fields', steps.rows.length === 2 && steps.rows[1].open === true && steps.rows[1].detail.some((b: any) => b.kind === 'form'), steps.rows.map((r: any) => r.open));
+    check('the steps are rows; the one just added is open with its fields, to fill in', steps.rows.length === 2 && steps.rows[1].open === true && steps.rows[1].detail.some((b: any) => b.kind === 'form'), steps.rows.map((r: any) => r.open));
     const stepMenu = steps.rows[1].menu;
     check('a step\'s menu holds only what works on it, in groups: done, add above or below, move, archive, remove', ['open', 'done', 'add', 'move', 'archive', 'remove'].every((id) => stepMenu.some((m: any) => m.id === id)) && inMenu(stepMenu, 'move', 'up') && !inMenu(stepMenu, 'move', 'down'), stepMenu.map((m: any) => m.id));
     const movedUp = await tap(inMenu(stepMenu, 'move', 'up'));
@@ -42,11 +42,80 @@ export const phases: Phases = {
     await tap(steps.rows[0].action);
     p = await page();
     check('a tap on a step row closes it, and another opens it again', closedNow === false && block(p, 'grid', 'steps').rows.some((r: any) => r.id === steps.rows[0].id && r.open === true));
-    const stepFields = block(p, 'grid', 'steps').rows.find((r: any) => r.id === steps.rows[0].id).detail.find((b: any) => b.kind === 'form').fields;
-    const filed = await tap(stepFields.find((f: any) => f.id === 'files').save, { files: 'framework/core/a.ts\n framework/core/b.ts \n' });
-    check('files typed one on a line are saved as a list', filed.ok && filed.plan.steps.find((x: any) => x.id === steps.rows[0].id).files.join() === 'framework/core/a.ts,framework/core/b.ts', filed.plan?.steps);
-    const picked = await tap(stepFields.find((f: any) => f.id === 'model').save, { model: 'opus' });
-    check('a step\'s model is picked in its row', picked.ok && picked.models.steps.find((x: any) => x.id === steps.rows[0].id).pick === 'opus', picked);
+
+    /* ---------------- a step to read, and Edit for its fields (Dec 30 2026) ---------------- */
+    {
+      const sid = steps.rows[0].id;
+      const other = steps.rows[1].id;
+      const rowOf = (pg: any, id = sid) => block(pg, 'grid', 'steps').rows.find((r: any) => r.id === id);
+      const flat = (detail: any[]): any[] => detail.flatMap((b: any) => (b.kind === 'section' ? [b, ...flat(b.blocks)] : [b]));
+      const hasFields = (r: any) => flat(r.detail ?? []).some((b: any) => b.kind === 'form' || Array.isArray(b.fields));
+      const factsOf = (r: any) => (r.detail.find((b: any) => b.kind === 'facts')?.items ?? []) as any[];
+      const textOf = (r: any) => r.detail.filter((b: any) => b.kind === 'text').map((b: any) => b.text);
+      // what the step holds, written as an agent would (a live update while the step is open to read)
+      const long = `${'every word of this line has to be there to read '.repeat(600)}THE-LAST-WORDS`;
+      await run('step.edit', { id: made.plan.id, step: sid, text: `Open the app on a phone\n\n${long}`, checks: ['the crash is gone', 'a test covers it'], by: 'test' });
+      await run('sub-step.add', { id: made.plan.id, step: sid, title: 'Read the log', text: 'The phone log of the crash', by: 'test' });
+      await run('sub-step.add', { id: made.plan.id, step: sid, title: 'Find the line', by: 'test' });
+      p = await page();
+      let r = rowOf(p);
+      const n = block(p, 'grid', 'steps').rows.indexOf(r) + 1;
+      check('a step opened by a tap shows to read: no form and no field anywhere in it', r.open === true && !hasFields(r), flat(r.detail).map((b: any) => b.kind));
+      check('the reading view shows its status (a word and a chip), its model and its checks', factsOf(r).some((f: any) => f.label === 'Status' && f.chip?.label === 'To do') && factsOf(r).some((f: any) => f.label === 'Model' && /Fable|Opus/.test(f.value))
+        && factsOf(r).find((f: any) => f.label === 'Done means')?.value === 'the crash is gone · a test covers it', factsOf(r));
+      check('it shows the full text, a line to a paragraph, and a long text is not cut off (no ellipsis, nothing left out)', textOf(r)[0] === 'Open the app on a phone' && textOf(r).slice(1).join('') === long && !textOf(r).some((t: string) => t.endsWith('…')), textOf(r).map((t: string) => t.length));
+      const subs = r.detail.find((b: any) => b.kind === 'section' && b.id === `sub-steps-${sid}`);
+      check('its sub-steps are listed under it to read, numbered from it, each with its title and text', subs?.title === 'Sub-steps' && subs.badge === 2 && !subs.fold
+        && JSON.stringify(subs.blocks.filter((b: any) => b.kind === 'facts').map((b: any) => b.items[0])) === JSON.stringify([{ label: `${n}.1`, value: 'Read the log' }, { label: `${n}.2`, value: 'Find the line' }])
+        && subs.blocks.some((b: any) => b.kind === 'text' && b.text === 'The phone log of the crash'), subs);
+      check('the step just added was open with its fields; Done editing shows it to read', hasFields(rowOf(p, other)) && (await tap(rowOf(p, other).menu.find((m: any) => m.id === 'edit'))).editing === false);
+      const bare = rowOf(await page(), other);
+      check('what a step has nothing in is not shown: no empty label, no sub-steps, no text, for a step that is just a title', !hasFields(bare) && factsOf(bare).every((f: any) => f.value || f.chip) && !factsOf(bare).some((f: any) => ['Files', 'Done means', 'Waiting'].includes(f.label))
+        && !bare.detail.some((b: any) => b.kind === 'section' && /^sub-steps-/.test(b.id)) && textOf(bare).length === 0, bare.detail);
+      const editEntry = r.menu.find((m: any) => m.id === 'edit');
+      check('Edit is in the step\'s right-click (or hold) menu, and on the open step', editEntry?.label === 'Edit' && editEntry.command === `${ID}.step.editing` && r.detail.find((b: any) => b.kind === 'actions')?.items.some((a: any) => a.id === 'edit'), r.menu.map((m: any) => m.id));
+      const went = await tap(editEntry);
+      p = await page();
+      r = rowOf(p);
+      const form = r.detail.find((b: any) => b.kind === 'form');
+      check('Edit switches that step to its fields, as an open step had them', went.ok && went.editing === true && form?.id === `step-${sid}` && form.fields.map((f: any) => f.id).join() === 'title,text,files,model' && form.fields.find((f: any) => f.id === 'text').value.endsWith('THE-LAST-WORDS'), form?.fields?.map((f: any) => f.id));
+      check('only that step changes: the other open one stays to read', rowOf(p, other).open === true && !hasFields(rowOf(p, other)));
+      const done = r.detail.find((b: any) => b.kind === 'actions')?.items.find((a: any) => a.id === 'edit');
+      check('while it is edited, its press says Done editing (and so does its menu)', done?.label === 'Done editing' && done.command === `${ID}.step.reading` && r.menu.find((m: any) => m.id === 'edit')?.label === 'Done editing', done);
+      // a live update while it is edited: an agent changes another step, and this one
+      await run('step.edit', { id: made.plan.id, step: other, text: 'changed by an agent', by: 'test' });
+      await run('step.edit', { id: made.plan.id, step: sid, checks: ['the crash is gone'], by: 'test' });
+      await run('step.editing', { id: made.plan.id, step: other, by: 'test' });
+      p = await page();
+      check('a live update does not throw the step out of edit mode, its fields keep their ids, and a command from someone else opens nothing to edit', rowOf(p).detail.find((b: any) => b.kind === 'form')?.id === `step-${sid}` && JSON.stringify(rowOf(p).detail.find((b: any) => b.kind === 'form').fields.map((f: any) => f.id)) === JSON.stringify(form.fields.map((f: any) => f.id)) && !hasFields(rowOf(p, other)));
+      const stepFields = rowOf(p).detail.find((b: any) => b.kind === 'form').fields;
+      const filed = await tap(stepFields.find((f: any) => f.id === 'files').save, { files: 'framework/core/a.ts\n framework/core/b.ts \n' });
+      check('files typed one on a line are saved as a list', filed.ok && filed.plan.steps.find((x: any) => x.id === sid).files.join() === 'framework/core/a.ts,framework/core/b.ts', filed.plan?.steps);
+      const picked = await tap(stepFields.find((f: any) => f.id === 'model').save, { model: 'opus' });
+      check('a step\'s model is picked in its row', picked.ok && picked.models.steps.find((x: any) => x.id === sid).pick === 'opus', picked);
+      const typed = await tap(stepFields.find((f: any) => f.id === 'text').save, { text: 'Open the app on a phone, then rotate it' });
+      check('what is typed is saved the way it was: by the field\'s own save, as it is left', typed.ok && typed.plan.steps.find((x: any) => x.id === sid).text === 'Open the app on a phone, then rotate it', typed.message);
+      p = await page();
+      check('and saving keeps the step in edit mode', !!rowOf(p).detail.find((b: any) => b.kind === 'form'));
+      const left = await tap(rowOf(p).detail.find((b: any) => b.kind === 'actions').items.find((a: any) => a.id === 'edit'));
+      p = await page();
+      r = rowOf(p);
+      check('Done editing goes back to the reading view, with the changes shown', left.ok && left.editing === false && !hasFields(r) && textOf(r).join('\n') === 'Open the app on a phone, then rotate it'
+        && factsOf(r).find((f: any) => f.label === 'Files')?.value === 'framework/core/a.ts, framework/core/b.ts' && /^Opus/.test(factsOf(r).find((f: any) => f.label === 'Model')?.value ?? ''), factsOf(r));
+      const title = (await run('plan', { id: made.plan.id, by: 'test' })).plan.title;
+      const heard = await say(`edit step ${n} of ${title}`);
+      p = await page();
+      check('by voice: "edit step 1 of …" opens that step with its fields', heard.ok && /is open to edit/.test(heard.said) && !!rowOf(p).detail.find((b: any) => b.kind === 'form') && !hasFields(rowOf(p, other)), heard);
+      const back = await say(`done editing step ${n} of ${title}`);
+      check('and "done editing step 1 of …" shows it to read again', back.ok && !hasFields(rowOf(await page())), back);
+      await tap(rowOf(await page()).menu.find((m: any) => m.id === 'edit'));
+      await tap(rowOf(await page()).action);
+      await tap(rowOf(await page()).action);
+      check('a step closed while it is edited opens again to read', rowOf(await page()).open === true && !hasFields(rowOf(await page())));
+      await run('step.show', { id: made.plan.id, step: other });
+      await run('step.edit', { id: made.plan.id, step: other, text: '', by: 'test' });
+      await run('step.edit', { id: made.plan.id, step: sid, checks: [], by: 'test' });
+    }
     await run('dialog', { dialog: 'step-new', id: made.plan.id, step: steps.rows[0].id, where: 'before' });
     p = await page();
     sound(p, 'new step dialog');

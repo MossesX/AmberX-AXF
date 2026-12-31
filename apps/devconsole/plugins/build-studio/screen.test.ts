@@ -274,7 +274,7 @@ export const phases: Phases = {
     const code = ['screen.ts', 'fixes.ts', 'index.ts', ...screenParts].map((f) => fs.readFileSync(path.join(here, f), 'utf8')).join('\n');
     check('the screen keeps nothing by itself: no file, no browser storage, no cookie', !/localStorage|sessionStorage|indexedDB|document\.cookie|node:fs|writeFile|require\(/.test(code));
     check('what it saves is in its own rows on axHub', (await keysOf(OWNER)).length > 0 && [...asked].every((o) => o === OWNER || o === 'plugins/amberx-shell' || o.startsWith('plugins/') || o.startsWith('apps/')), [...asked]);
-    check('the manifest names every command the code has, and the screen\'s among them', ['screen', 'go', 'filter', 'sort', 'search', 'slots', 'slot.show', 'dialog', 'dialog.close', 'fix-library', 'fix.add', 'fix.edit', 'fix.remove', 'fix.undo', 'pipeline.fixes'].every((id) => manifest.commands.some((c: any) => c.id === id)));
+    check('the manifest names every command the code has, and the screen\'s among them', ['screen', 'go', 'step.editing', 'step.reading', 'filter', 'sort', 'search', 'slots', 'slot.show', 'dialog', 'dialog.close', 'fix-library', 'fix.add', 'fix.edit', 'fix.remove', 'fix.undo', 'pipeline.fixes'].every((id) => manifest.commands.some((c: any) => c.id === id)));
     const un = await apps.uninstall(APP);
     await apps.idle();
     const left = await apps.leftovers(APP);
