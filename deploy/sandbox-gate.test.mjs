@@ -64,8 +64,12 @@ function world() {
     mergeable: new Set(), sandboxAnswer: null, files: ['framework/core/x.ts'], checks: GREEN, checksOf: new Map(),
     behind: new Set(), conflicts: new Set(), updated: [], ciStarted: [], mergeTried: [], next: 0,
   };
+  // the Pipeline's settings: the gate is switched on in this stand-in unless a test says otherwise
+  w.settings = { sandboxGate: true };
+  w.settingsRead = 0;
   w.io = {
     slug: REPO, db: 'amberx_sandbox', merge: true, now: () => w.t, log: (l) => w.logs.push(l), required: REQUIRED_CHECKS,
+    async settings() { w.settingsRead += 1; if (w.settings instanceof Error) throw w.settings; return w.settings; },
     sign: (answer) => signAnswer(key.privatePem, answer),
     async rows() { return [...w.rows].map(([id, data]) => ({ db: 'amberx_sandbox', id, data: structuredClone(data) })); },
     async put(db, id, data) { if (!w.rows.has(id)) w.rows.set(id, structuredClone(data)); },
@@ -537,7 +541,7 @@ function world() {
   const watch = async (w, { looks = 8, at = {}, waiting = null, pass = null } = {}) => {
     const s = { sleeps: 0, running: 0, most: 0, order: [] };
     const passes = await G.gateWatch({
-      every: 2000, log: (l) => w.logs.push(l),
+      every: 2000, log: (l) => w.logs.push(l), settings: w.io.settings,
       alive: () => s.sleeps < looks,
       waiting: waiting ?? (() => w.io.rows()),
       async sleep() { s.sleeps += 1; s.order.push('sleep'); await at[s.sleeps]?.(); },
@@ -867,6 +871,73 @@ function world() {
   }
 }
 
+/* ================================================================== switched off (Pipeline setting sandboxGate) */
+{
+  const G = await import('./sandbox-gate.mjs');
+  // a gate with work in every state, made while it was on
+  const busy = async () => {
+    const w = world();
+    w.pulls = [w.pr(1, sha('a')), w.pr(2, sha('b')), w.pr(3, sha('c')), w.pr(4, sha('d'))];
+    w.checksOf.set(sha('a'), []);
+    await w.tick();                                   // all four asked, build 1 in the sandbox
+    w.answer(1, sha('a'), 'denied', 'too busy');       // denied, not told yet
+    await w.tick();                                   // told; build 2 in the sandbox
+    w.answer(2, sha('b'), 'approved');                // approved, not sent yet
+    w.pulls.push(w.pr(5, sha('e')));                  // a new pull request with no row yet
+    w.protected = [];
+    w.io.protection = async (o) => { w.protected.push(o); return { on: true }; };
+    w.io.putNote = async () => { w.protected.push('note'); };
+    w.io.phone = async () => { w.protected.push('phone'); return { ok: true }; };
+    return w;
+  };
+  const effects = (w) => JSON.stringify({ rows: [...w.rows], d: w.dispatched, m: w.merged, mt: w.mergeTried, c: w.comments, s: w.sandboxed, ci: w.ciStarted, u: w.updated });
+  const offs = { 'off': { sandboxGate: false }, 'missing': {}, 'no store': undefined, 'not settings': 'sandboxGate', 'a string true': { sandboxGate: 'true' }, 'unreadable': new Error('the console did not answer') };
+  for (const [name, value] of Object.entries(offs)) {
+    const w = await busy();
+    const was = effects(w);
+    const denied = structuredClone(w.row(1, sha('a')));
+    w.settings = value;
+    check(`switch ${name}: the gate reads as off`, (await G.gateSwitch(w.io)).on === false);
+    const did = [...await w.tick(), ...await w.tick(60), ...await w.tick(24 * 60)];
+    let looks = 0;
+    const passes = await G.gateWatch({ ...w.io, every: 2000, alive: () => looks++ < 5, waiting: () => w.io.rows(), sleep: async () => {}, pass: () => gateTick(w.io) });
+    check(`switch ${name}: tick and watch write no row, rebuild no sandbox, send no status, tell nobody and merge nothing`, did.length === 0 && passes === 0 && effects(w) === was && w.protected.length === 0, `${did.join('; ')} ${effects(w) === was ? '' : 'something changed'}`);
+    check(`switch ${name}: no row for a new pull request, and the watch does not even look`, !w.row(5, sha('e')) && looks === 0);
+    check(`switch ${name}: a denied build stays denied, his note and all`, JSON.stringify(w.row(1, sha('a'))) === JSON.stringify(denied) && w.row(1, sha('a')).state === 'denied' && w.row(1, sha('a')).note === 'too busy');
+    check(`switch ${name}: his approval is not sent and nothing pretends to approve`, w.row(2, sha('b')).state === 'approved' && !w.dispatched.some((x) => x.sha === sha('b') && x.state === 'approved'));
+    const lines = await G.gateOff(w.io);
+    check(`switch ${name}: the off pass only looks at main's rules, never creates them, writes no note and tells no phone`, w.protected.length === 1 && w.protected[0]?.make === false, JSON.stringify(w.protected));
+    check(`switch ${name}: a required "${GATE_CONTEXT}" while off is said plainly as stuck`, lines[0] === G.GATE_OFF_LINE && /^STUCK: /.test(lines[1] ?? '') && lines[1].includes(GATE_CONTEXT), lines.join('\n'));
+  }
+  // nothing required: no stuck line; GitHub not answering: no stuck line, nothing thrown
+  check('off with main not requiring the status: only the off line', JSON.stringify(G.offLines({ on: false })) === JSON.stringify([G.GATE_OFF_LINE]));
+  check('off with GitHub not answering: only the off line', JSON.stringify(await G.gateOff({ protection: async () => { throw new Error('503'); } })) === JSON.stringify([G.GATE_OFF_LINE]));
+  check('no settings reader at all is off', (await G.gateSwitch({})).on === false && (await G.gateTick({ log() {} })).length === 0);
+  check('off says nothing about waiting for Brett in the sandbox', !/(?<!nothing )waits? for (Brett|him)/i.test(G.GATE_OFF_LINE) && /nothing waits for Brett/.test(G.GATE_OFF_LINE));
+
+  // switched back on: the gate is as it was, and picks up where it stopped
+  const w = await busy();
+  w.settings = { sandboxGate: false };
+  await w.tick();
+  w.settings = { sandboxGate: true };
+  check('switch on: the gate reads as on', (await G.gateSwitch(w.io)).on === true);
+  await w.tick();
+  check('switch on: his approval is sent, the denial stays denied, the new pull request gets its row', w.row(2, sha('b')).state === 'merging' && w.dispatched.some((x) => x.sha === sha('b') && x.state === 'approved') && w.row(1, sha('a')).state === 'denied' && w.row(5, sha('e'))?.state === 'asked');
+  let looks = 0;
+  const passes = await G.gateWatch({ ...w.io, every: 2000, alive: () => looks++ < 3, waiting: () => w.io.rows(), sleep: async () => {}, pass: () => gateTick(w.io) });
+  check('switch on: the watch looks again', looks > 0 && passes >= 0);
+
+  // the real script: off, --tick and --watch stop before anything else; --install refuses; the rules are never made
+  const src = readFileSync(join(HERE, 'sandbox-gate.mjs'), 'utf8');
+  const main = src.slice(src.indexOf('async function main()'));
+  check('the real tick and watch stop when off, before the key, the cron file, main\'s rules and the pass', /if \(!sw\.on && mode === '--watch'\) return;/.test(main) && /if \(!sw\.on && mode === '--tick'\) \{ for \(const line of await gateOff\(io\)\) io\.log\(line\); return; \}/.test(main) && main.indexOf("mode === '--tick')") < main.indexOf('keepCron(process.env, io)') && main.indexOf("mode === '--tick')") < main.indexOf('const keyOk'));
+  check('--check while off only looks at main\'s rules', /if \(sw\.on\) await protect\(io, \{ make: false \}\);\n\s+else \{ for \(const line of await gateOff\(io\)\)/.test(main));
+  const inst = src.slice(src.indexOf('async function install(env)'), src.indexOf('async function install(env)') + 600);
+  check('--install refuses while off, before the ruleset is made', /const sw = await gateSwitch\(io\);\n\s+if \(!sw\.on\) throw new Error/.test(inst) && inst.indexOf('gateSwitch') < inst.indexOf('reachSandbox'));
+  check('the switch is read where the pipeline host reads its settings', G.GATE_SWITCH === 'sandboxGate' && G.GATE_SWITCH_COMMAND === 'pipeline.switch' && /consoleDoor\(env\)\.run\(GATE_SWITCH_COMMAND\)/.test(src) && /return r\.settings;/.test(src));
+  const offPart = src.slice(src.indexOf('export async function gateOff('), src.indexOf('export async function gateOff(') + 400);
+  check('the off pass never asks for main\'s rules to be made', /make: false/.test(offPart) && !/make: true/.test(offPart));
+}
 
 console.log(`sandbox gate: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

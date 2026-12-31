@@ -289,6 +289,9 @@ a_pass()
 p = plan_of(p0)
 check(p["status"] == "testing" and p["steps"][0]["status"] == "done" and p["steps"][0]["files"] == ["m.py"] and p["build"]["pr"]["number"] == 77,
       "the ended run is collected (done, its files) and the PR opened: testing", [p["status"], p["steps"][0].get("result")])
+check(run("pipeline.switch")["settings"].get("sandboxGate") in (None, False), "the sandbox gate is switched off by default (the setting sandboxGate)")
+check(run("pipeline.settings.set", {"key": "sandboxGate", "value": True}).get("ok") is True and run("pipeline.switch")["settings"]["sandboxGate"] is True,
+      "(the sandbox gate is switched on in the settings for the drills that follow: on behaves as it always did)")
 green(p0); pr_view(77, p0)
 os.environ["AXF_PIPELINE_GATE"] = "on"   # the sandbox gate runs on this host, and has not shown this build yet (no status at all)
 a_pass(); a_pass()
@@ -443,8 +446,62 @@ else:   # read only: the old console's copy waits in the very same words
     check(cut(src_new, A, B) == cut((old_dir / "__init__.py").read_text(), A, B)
           and cut((Path(__file__).resolve().parent / "host" / "prci.py").read_text(), G1, G2) == cut((old_dir / "prci.py").read_text(), G1, G2),
           "both copies answer the same: the old console's Pipeline v1 reads the gate and waits with the very same code")
-check("--admin" not in cut(src_new, A, B) and "AXF_PIPELINE_GATE" not in cut(src_new, A, B) and src_new.count("prci.land(") == 1 and src_new.index("prci.gate(") < src_new.index("prci.land("),
-      "the one place that merges into main comes after the gate is read, and no switch turns the wait off")
+check("--admin" not in cut(src_new, A, B) and "AXF_PIPELINE_GATE" not in cut(src_new, A, B) and src_new.count("prci.land(") == 1 and src_new.index("prci.gate(") < src_new.index("prci.land(")
+      and "if not SANDBOX_GATE:" in cut(src_new, A, B),
+      "the one place that merges into main comes after the gate is read, and only the owner's setting sandboxGate turns the wait off")
+
+# 3d. the sandbox gate switched off (Dec 30 2026, Brett: "I want the sandbox shut off. I don't want to use that as a
+# gate."): a build lands once CI is green on its PR's head, with no approval asked, read or written
+check(run("pipeline.settings.set", {"key": "sandboxGate", "value": False}).get("ok") is True, "the sandbox gate is switched off in the settings")
+oa, noa = to_built("Off A", "oa.tsx")   # a screen file: it would have waited for Brett with the gate on
+live = run("pipeline.status")["passes"]["live"]
+check(plan_of(oa)["status"] == "landed" and len(merges(noa)) == 1 and "--match-head-commit" in merges(noa)[0] and not parked_of(oa) and oa not in stuck_ids()
+      and "sandbox" not in json.dumps(live).lower() and not (HD / "gh-statuses").exists() and not list(HD.glob("gh-statuses-*")),
+      "off: a green screen build lands with no approval (none is waited for or written), and nothing says it waits in the sandbox", [plan_of(oa)["status"], merges(noa), live.get("note")])
+os.environ.update(STUB_TOUCH="ob.py", STUB_HOLD="")
+ob, _ = new_plan("Off B", [{"title": "edit ob.py", "files": ["ob.py"]}])
+bs("queue", {"id": ob})
+passes_until(lambda: plan_of(ob)["status"] == "testing")
+nob = plan_of(ob)["build"]["pr"]["number"]
+moved = "c" * 40   # the PR's head is a newer commit than the one CI went green on
+green(ob); pr_view(nob, ob)
+gh_set(f"pr-view-{nob}", {**json.loads((HD / f"gh-pr-view-{nob}").read_text()), "headRefOid": moved})
+passes_until(lambda: plan_of(ob)["status"] == "built", 4)
+a_pass()
+check(plan_of(ob)["status"] == "built" and not merges(nob) and not parked_of(ob) and ob not in stuck_ids(),
+      "off: CI green on an older commit only: the PR's head has no run yet, nothing merges, it waits (not parked, not stuck)", parked_of(ob))
+gh_set("runs", [{"databaseId": 2, "status": "in_progress", "conclusion": None, "headSha": moved, "url": "https://github.com/o/r/actions/runs/2"}])
+a_pass()
+live = run("pipeline.status")["passes"]["live"]
+check(plan_of(ob)["status"] == "built" and not merges(nob) and not parked_of(ob) and ob not in stuck_ids() and "waiting for brett" not in json.dumps(live).lower(),
+      "off: CI still running on the head: nothing merges, and nothing says it waits for Brett", live.get("note"))
+gh_set("runs", [{"databaseId": 3, "status": "completed", "conclusion": "failure", "headSha": moved, "url": "https://github.com/o/r/actions/runs/3"}])
+os.environ["STUB_HOLD"] = "1"   # the fix run it starts stays running, so the build is seen where it went
+a_pass()
+p = plan_of(ob)
+check("fix-pr" in [h.get("to") for h in p.get("history") or []] and p["status"] != "landed" and not merges(nob),
+      "off: CI red on the head: nothing merges, and the build goes to a fix run", [p["status"], [h.get("to") for h in p.get("history") or []]])
+os.environ["STUB_HOLD"] = ""
+run("pipeline.give-up", {"id": ob, "confirm": True, "by": "test", "why": "off drill over"})
+gate_says("failure", "Brett denied it in the sandbox: the chips are too tight")
+oc, noc = to_built("Off C", "oc.tsx")
+mine = [x for x in run("pipeline.status")["passes"]["live"]["stuck"] if x["id"] == oc]
+check(plan_of(oc)["status"] == "built" and not merges(noc) and mine and mine[0]["reason"] == "sandbox-denied" and "the chips are too tight" in mine[0]["why"],
+      "off: a build Brett denied before stays denied: never merged, it holds the line with his note", mine)
+(HD / "gh-statuses").unlink()
+gh_set(f"statuses-{head_of(oc)}", [])
+gh_set("statuses", {"contexts": ["Sandbox approval (Brett)"]})   # main's protection still requires the gate's status
+a_pass()
+mine = [x for x in run("pipeline.status")["passes"]["live"]["stuck"] if x["id"] == oc]
+check(plan_of(oc)["status"] == "built" and not merges(noc) and mine and "stuck:" in mine[0]["why"] and "can never merge" in mine[0]["why"] and "Sandbox approval (Brett)" in mine[0]["why"],
+      "off, but main still requires the gate's status: said plainly as stuck, never waited on silently, nothing merged", mine)
+run("pipeline.give-up", {"id": oc, "confirm": True, "by": "test", "why": "off drill over"})
+(HD / "gh-statuses").unlink()
+for f in HD.glob("gh-statuses-*"):
+    f.unlink()
+for ref in set(refs()) - refs_before:   # the drills' own markers (a given-up build keeps them for a look)
+    sh("update-ref", "-d", ref, cwd=SCR)
+os.environ.update(STUB_TOUCH="m.py", STUB_HOLD="")
 
 # 3b. the epoch ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 s = ST.ShellStudio(ST.Door())
