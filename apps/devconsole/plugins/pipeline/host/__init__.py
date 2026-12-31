@@ -17,10 +17,13 @@ lanes); what changed is who they talk to and three faults that are fixed here:
   that changed only because the step merged another branch in (main, usually) are not counted against its list.
 - **Steps asked to stop are stopped** (`kill_steps`: Build Studio's `pipeline.kills`, the time cap's Stop and the loop
   check): the run's session is ended and the step reported failed, which takes its normal retry path.
-- **The sandbox gate is known, and there is no way round it** (`land`): a built build whose PR waits for Brett's
-  answer in the sandbox is parked, not stuck, and so is one whose turn has not come, one on a host where the gate is
-  not switched on, and one whose gate cannot be read: a PR whose head commit carries no approval is never merged
-  here. One he denied holds the line with his note.
+- **The sandbox gate is a switch, off by default** (`land`, the Pipeline setting `sandboxGate`; Brett, Dec 30 2026:
+  "I want the sandbox shut off. I don't want to use that as a gate."). Off: a built build lands as soon as CI is green
+  on its PR's head commit, with no approval asked, read or written; one he denied before stays denied, and a main that
+  still requires the gate's status is said plainly as stuck. On: a built build whose PR waits for Brett's answer in
+  the sandbox is parked, not stuck, and so is one whose turn has not come, one on a host where the gate is not
+  switched on, and one whose gate cannot be read: a PR whose head commit carries no approval is never merged here.
+  One he denied holds the line with his note.
 
 Nothing here starts by itself: `drive.py` (cron on the VPS host, deploy/install-devconsole.sh) calls `driver.drive`
 once per lane every two minutes, and only while the pipeline's switch is on (the plugin's `pipeline.switch`).
@@ -1366,6 +1369,50 @@ def merge_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline") ->
 
 
 GATE_CONFLICT_RE = re.compile(r"main cannot be pulled into the branch", re.I)   # the sandbox gate's words for a conflict with main
+SANDBOX_GATE = False   # the Pipeline setting `sandboxGate` (default off), set every pass by use_settings
+
+
+def use_settings(cfg: dict[str, Any]) -> None:
+    """Take the plugin's settings the host reads (drive.py apply_settings, every pass): `sandboxGate` on = nothing lands
+    before Brett approved its commit in the sandbox; missing or anything but true = off."""
+    global SANDBOX_GATE
+    SANDBOX_GATE = isinstance(cfg, dict) and cfg.get("sandboxGate") is True
+
+
+def _green_head(s: Any, b: dict[str, Any], n: int, cwd: Path, by: str) -> dict[str, Any]:
+    """The sandbox gate switched off: the commit to land is the PR's own head, once CI is green on it. Returns {head}
+    to merge, or the answer land() gives instead. No approval is waited for or written; the head commit's statuses are
+    read only so a build Brett denied before stays denied. Red = to a fix run; still running = it waits; a main that
+    requires the gate's status (nothing writes it while the gate is off) = stuck, said plainly."""
+    try:
+        at = prci.gate(n, cwd)   # the PR's head commit, whether it is merged, and a denial he already gave
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "id": b["id"], "state": "failed", **_gh(e), "note": f"PR #{n} could not be read ({str(e)[:200]}); it is read again every pass"}
+    if at["state"] == "merged":
+        return {"head": at["sha"]}
+    if at["state"] == "denied":
+        note = f"Brett denied PR #{n} in the sandbox" + (f": {at['note']}" if at.get("note") else "")
+        return {"ok": False, "id": b["id"], "state": "failed", "gate": "denied", "sha": at["sha"], "note": note[:400]}
+    if prci.gate_required(cwd):
+        return {"ok": False, "id": b["id"], "state": "failed", "gate": "required", "sha": at["sha"],
+                "note": (f"stuck: {prci.BASE} requires the '{prci.GATE_CONTEXT}' status to merge, but the sandbox gate is switched off, so "
+                         f"nothing writes it and PR #{n} can never merge. Take that status out of {prci.BASE}'s required checks on GitHub, "
+                         "or switch the sandbox gate on in the Pipeline's settings")}
+    try:
+        ci = prci.ci_state(f"claude/pv1-{b['id']}", at["sha"], cwd)
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "id": b["id"], "state": "failed", **_gh(e), "note": f"could not read CI for PR #{n}: {str(e)[:300]}"}
+    if ci["state"] == "green":
+        return {"head": at["sha"]}
+    if ci["state"] == "red":
+        note = f"PR #{n} {ci['note']} on commit {at['sha'][:8]}; a fix run takes it, and it lands once CI is green"
+        try:
+            s.report({"id": b["id"], "status": "fix-pr", "note": note[:500], "ci": {"state": "failure", "url": ci.get("url") or ""}}, by)
+        except Exception as e:  # noqa: BLE001
+            return {"ok": False, "id": b["id"], "state": "failed", "sha": at["sha"], "note": f"{note}; the move to fix-pr was refused: {_refusal(e)}"[:400]}
+        return {"ok": True, "id": b["id"], "state": "red", "reported": "fix-pr", "sha": at["sha"], "note": note[:400]}
+    return {"ok": True, "id": b["id"], "state": "waiting", "sha": at["sha"],
+            "note": f"PR #{n} lands once CI is green on commit {at['sha'][:8]} ({ci.get('note') or ci.get('state')})"[:400]}
 
 
 def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict[str, Any]:
@@ -1375,7 +1422,9 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
     conflicts with main (main moved while the build ran: prci.Conflict) reports landing -> fix-pr with ci.state
     `conflict`: the next fix run merges main into the build and resolves it (fixer.merge_main), its fix PR is merged into
     the build's branch like any fix, CI runs again and the build lands once green. Any other refusal (the PR moved, a
-    check) reports landing -> built with why, and the build holds the line until Brett looks. Nothing merges before
+    check) reports landing -> built with why, and the build holds the line until Brett looks. The sandbox gate
+    switched off (the setting `sandboxGate`, the default): the PR's head commit merges once CI is green on it, with no
+    approval asked or read (_green_head). Switched on: nothing merges before
     Brett approved that exact commit in the sandbox (the sandbox gate, deploy/sandbox-gate.mjs; prci.gate reads his
     answer): no answer yet, waiting its turn, or a gate that cannot be read = state `approval` (parked: not stuck, not
     failed, nothing merged); approved = the gate merges that commit and the next pass finds it merged and reports it
@@ -1395,7 +1444,7 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
     if not isinstance(pr.get("number"), int):
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"{b['id']} has no PR to land"}
     if dry_run:
-        return {"ok": True, "id": b["id"], "state": "plan", "dryRun": True, "note": f"would merge PR #{pr['number']} into main once Brett has approved its commit in the sandbox, and clean up"}
+        return {"ok": True, "id": b["id"], "state": "plan", "dryRun": True, "note": f"would merge PR #{pr['number']} into main once " + ("Brett has approved its commit in the sandbox" if SANDBOX_GATE else "CI is green on its head commit") + ", and clean up"}
     if (nh := _no_hands(b["id"])):
         return nh
     wt = launcher.data_dir() / "worktrees" / b["id"]
@@ -1410,8 +1459,13 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
     # the PR merged and reports it landed. One he denied holds the line with his note. There is no way round: a PR
     # whose head commit carries no approval is never merged here, whatever CI says and whatever this host runs.
     n = pr["number"]
+    if not SANDBOX_GATE:   # switched off: no gate to wait for; the PR's head lands once CI is green on it
+        r = _green_head(s, b, n, cwd, by)
+        if "head" not in r:
+            return r
+        head = r["head"]
     try:
-        gate = prci.gate(n, cwd)
+        gate = prci.gate(n, cwd) if SANDBOX_GATE else {"state": "off", "sha": head}
     except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
         return {"ok": True, "id": b["id"], "state": "approval", "gate": "unread", "sha": "", **_gh(e),
                 "note": f"the sandbox gate could not be read for PR #{n} ({str(e)[:200]}); nothing merges until it can be read, and it is read again every pass"}
@@ -1453,7 +1507,7 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
                 return {"ok": True, "id": b["id"], "state": "approval", "gate": "approved", "sha": gate["sha"],
                         "note": f"{yes}; it merges once CI is green on that commit ({ci.get('note') or ci.get('state')})"[:400]}
         head = gate["sha"]
-    elif gate["state"] != "merged":   # a state this piece does not know is never a yes
+    elif gate["state"] not in ("merged", "off"):   # a state this piece does not know is never a yes
         return {"ok": True, "id": b["id"], "state": "approval", "gate": "unread", "sha": gate.get("sha") or "",
                 "note": f"the sandbox gate answered something this pipeline does not know for PR #{n} ({str(gate['state'])[:40]}); nothing merges"}
     if b["status"] == "built":
@@ -1472,6 +1526,9 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
         return {"ok": True, "id": b["id"], "state": "conflict", "reported": "fix-pr", "note": note}
     except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as e:
         why = f"PR #{pr['number']} did not land: {str(e)[:300]}"
+        if not SANDBOX_GATE and prci.GATE_CONTEXT in str(e):
+            why = (f"stuck: PR #{pr['number']} did not land because GitHub requires the '{prci.GATE_CONTEXT}' status, and the sandbox gate is "
+                   f"switched off, so nothing writes it ({str(e)[:200]}). Take it out of {prci.BASE}'s required checks, or switch the gate on")
         try:
             s.report({"id": b["id"], "status": "built", "note": why}, by)
         except Exception:  # noqa: BLE001

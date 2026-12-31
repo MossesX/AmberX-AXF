@@ -448,6 +448,8 @@ def apply_settings(pv: Any, sw: dict) -> dict:
     if cfg.get("throttle") is False:
         pv.throttle.check = lambda *a, **k: {"on": False, "runs": 0, "note": "the throttle is switched off in the Pipeline's settings"}
         pv.throttle.ACTIVE = False
+    if hasattr(pv, "use_settings"):
+        pv.use_settings(cfg)   # sandboxGate: off (the default) = a build lands on green CI, with no sandbox approval
     return cfg
 
 
