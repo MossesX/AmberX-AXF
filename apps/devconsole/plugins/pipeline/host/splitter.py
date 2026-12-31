@@ -89,6 +89,32 @@ design every build step that does the work of a planning step with a model set b
 two of them differ: up, never down). Build Studio's word lists (adviseModel) are only the fallback, for a step the
 splitter could not answer for; every step says who picked (`modelBy`: hand | splitter | words) and the split log says
 it too (`model_lines`). Never Sonnet or Haiku: such a pick is not taken.
+
+**The splitter cuts to fill every slot, and its split is scored before the build starts** (Dec 31 2026, build
+p-a22af5e9; Brett: "This pipeline should take up all the slots. I need speed."). The design uses the modules beside
+this file:
+- the brief (split_brief.py): the goal in numbers (every slot full from the first minute, the longest chain as short
+  as it can be, a step about 10 to 15 minutes, as many steps as that takes), shapes first, real waits only, tests once
+  at the end and the splitter's own say. The old rule that two steps on the same file cannot run at the same time is
+  out of the brief: steps on different parts of one file start together (host/together.py, host/join.py).
+- files split first (file_split.py, clashes.py): before it cuts, the splitter gets each file's size and how many steps
+  want it (`file_brief`: the plan's steps), and after it cut, the same from its own build steps (`split_files_first`).
+  A file three or more steps change and over about 400 lines, or one two steps change that keeps clashing, gets a
+  short first step that moves it into pieces with nothing changed in how it works; the steps that want it wait only
+  for that. A file that cannot be split safely is left whole, the log says why, and the steps work side by side.
+- the score (split_score.py): the split is run on paper (`as_scored` → `score`). With fewer than four of six slots
+  busy on average and work that could be cut further (`could_cut`: a step over 15 minutes, or a wait that names no
+  exact thing; and a build of over half an hour on paper, `SEND_BACK_OVER`: under that another ask of Fable takes
+  longer than it could save), it goes back to Fable once, and only once, with exactly what is in the way; the better
+  of the two is used (`better`; an answer that does not pass or drops a planning step is not). A plan that really is small is left
+  small and says so.
+- the log: the first line is the split in one plain line ("14 steps, about 45 minutes, 5 of 6 slots busy; the
+  longest wait is ..."), then which steps got a quick check and why, and which files were split first or left whole.
+- a quick check (`quick_check_of`): each step may carry "quickCheck": null or {"files": [...], "why": "..."}; it is
+  checked with the rest of the answer (real files only, never a folder or the whole set, a reason given) and kept on
+  the step, in the design and in `split`. The splitter decides it and needs nobody's yes.
+- the last builds' numbers (`last_numbers`: history_brief.py, clashes.py and, when it is there, build_stats.py) go
+  into the brief: how long steps like these really took, which files clashed and what made builds wait.
 """
 from __future__ import annotations
 
@@ -103,7 +129,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from . import notes
+from . import clashes, file_split, history_brief, notes, split_brief, split_score
 
 PLUGINS = "apps/devconsole/plugins"   # the new console's plugins: every build goes there now
 PLUGIN_DIRS = [PLUGINS, "apps/console-web/plugins"]   # the old console's are still read, so a step that names one is placed
@@ -131,9 +157,11 @@ DEPENDS_RULE = ('Dependencies: steps are numbered s1, s2, … in your order. Giv
                 'only reason to name a step: order in the plan, the same topic or the same screen is not a dependency. A step '
                 'that needs no other step\'s output has "dependsOn": [] and starts at once in a free slot; most steps should. '
                 'Never name a later step or the step itself; no cycles.')
+# Until Dec 31 2026 this said two steps that change the same file cannot run at the same time. They can: each works in
+# a copy of its own and the pipeline puts the work together (host/together.py, host/join.py), so the rule is out
 FILES_RULE = ('Files: give every step "files", the repo paths (files or folders) it changes. Cut the work so independent steps '
-              'have their own files: two steps that change the same file cannot run at the same time, so put that work in one '
-              'step, or make the later step depend on the earlier one.')
+              'have their own files where they can. Steps that change different parts of the same file start at the same time, '
+              'each in a copy of its own, and the pipeline puts their work together: a shared file is no reason to wait.')
 
 _EXT = r"(?:mjs|cjs|js|jsx|ts|tsx|py|json|md|sh|css|html|yml|yaml|kt|sql|toml)"
 PATH_RE = re.compile(r"(?:^|[\s(`'\"\[,])((?:\.{0,2}/)?[\w@.-]+(?:/[\w@.*-]+)+/?|[\w@-]+(?:\.[\w-]+)*\." + _EXT + r")(?=$|[\s)`'\"\],;:.!?])")
@@ -607,8 +635,9 @@ def fills(step: dict[str, Any], repo: Path | None = None) -> bool:
 def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[str, str]] | None = None,
           keep: bool = False) -> dict[str, Any]:
     """Every step's files and the steps it waits for, before the build starts.
-    → {steps: [{id, files, filesFrom, filled, after, from, why, scope, folders, notes, model, modelBy, modelWhy}],
-       by: rules | rules+model, model: {asked, error, dropped, index: {shown, total}, said}, models: [log lines], log: []}
+    → {steps: [{id, files, filesFrom, filled, after, from, why, scope, folders, notes, model, modelBy, modelWhy, quickCheck}],
+       by: rules | rules+model, model: {asked, error, dropped, index: {shown, total}, said}, models: [log lines],
+       quickChecks: {step id: {files, why}} (the steps that carry a quick check), log: []}
     Every step's model and who picked it: `modelBy` hand (`model` = the pick a person set on the step or on the whole
     plan: it always wins), splitter (`model` = Fable's own pick in the model pass, `modelWhy` its one line; with keep, a
     pick made before the build was taken, the step's `splitModel`, stands) or words (`model` "": the splitter could
@@ -716,9 +745,11 @@ def split(item: dict[str, Any], repo: Path, asker: Callable[[str, Path], tuple[s
                else {"model": "", "modelBy": "words", "modelWhy": ""})
         out_steps.append({"id": s["id"], "files": known[i], "filesFrom": "splitter" if filled[i] else "plan", "filled": filled[i],
                           "after": [steps[j]["id"] for j in after], "from": src[i], "why": why[i],
-                          "scope": scopes[i], "folders": folders_of[i], "notes": notes.strip(s.get("files"))[1], **who})
+                          "scope": scopes[i], "folders": folders_of[i], "notes": notes.strip(s.get("files"))[1], **who,
+                          "quickCheck": quick_check_of(s.get("quickCheck"))[0]})   # the splitter's own say, kept on the step
     return {"steps": out_steps, "by": "rules+model" if model["asked"] and not model["error"] else "rules", "model": model,
-            "models": [*model_lines(out_steps, model["asked"], model["error"]), *model["said"]], "log": []}
+            "models": [*model_lines(out_steps, model["asked"], model["error"]), *model["said"]],
+            "quickChecks": {x["id"]: x["quickCheck"] for x in out_steps if x["quickCheck"]}, "log": []}
 
 
 # ── the design: Fable makes the build steps from the whole plan (the old rule, brought back Dec 29 2026) ─────────────
@@ -749,6 +780,13 @@ NO_CHECK_RULE = ('No build step whose only work is to prove, try out, drill or c
                  'on every step before it. A check step you make up yourself is refused.')
 PERSON_CHECK = "[a check of its own, written in the plan by a person: keep it as a build step, as written]"
 FALLBACK_LOUD = "SPLITTER FELL BACK"   # how a fallback starts, on the build's note and in the alert: never silent
+SENT_BACK = ("Your last answer passed, and it was worked out on paper before the build takes it. It leaves slots empty. Answer again, whole, "
+             "with the work cut further; the better of your two answers is the one that is built.")
+SPLIT_MINUTES = 10       # the short first step that moves a big file into pieces
+QUICK_WHY_MAX = 300
+# a split is sent back only when the build takes longer than this on paper (minutes): a design answer takes Fable 5 to
+# 11 minutes (DESIGN_TIMEOUT_S above), so under about half an hour another ask costs more than a wider cut could save
+SEND_BACK_OVER = 30
 
 _QUOTE_RE = re.compile(r"“([^”\n]{8,600})”|\"([^\"\n]{8,600})\"")
 _LIMIT_RE = re.compile(r"\d|\b(?:never|always|only|at\s+most|at\s+least|no\s+more\s+than|no\s+less\s+than|not\s+more\s+than|must(?:\s+not)?|"
@@ -794,21 +832,29 @@ def planning_of(item: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def design_prompt(item: dict[str, Any], slots: int = 1, index: list[str] | None = None, max_minutes: int = STEP_MAX_MINUTES,
-                  refused: list[str] | None = None) -> str:
+                  refused: list[str] | None = None, files: str = "", history: str = "", back: str = "") -> str:
     """The one brief for Fable: title, notes and every step of the plan, whole (the old p2SplitPrompt, patched: the
-    coverage and carry rules, real files from the list, how many slots there are). `refused` = why its last answer was
-    not taken, when it is asked again."""
+    coverage and carry rules, real files from the list, how many slots there are; since Dec 31 2026 the goal in
+    numbers, shapes first, real waits only and the quick check, from split_brief.py). `refused` = why its last answer
+    was not taken, when it is asked again. `files` = the sizes of the files and how many steps want each
+    (`file_brief`), `history` = the last builds' numbers (`last_numbers`), `back` = what is in the way of full slots,
+    when a split that passed is sent back once (split_score.in_the_way)."""
     plan = planning_of(item)
     slots = max(1, int(slots or 1))
     lines = [
         "You are the AmberX AXF build pipeline's splitting stage. Design the build steps for the plan below.",
         "The plan's steps are planning notes, not build steps: merge, cut and reorder them into your own build steps as the work needs.",
         f"Each build step is a separate headless Claude Code session in its own git worktree; there are {slots} step slot{'' if slots == 1 else 's'}, so up to {slots} "
-        f"run at the same time, and their branches land as one PR. So cut the work into independent steps with their own files: a build fills as many slots as it "
+        f"run at the same time, and their branches land as one PR. So cut the work into independent steps: a build fills as many slots as it "
         f"has steps that can start. With {slots} slot{'' if slots == 1 else 's'}, aim for {slots} step{'' if slots == 1 else 's'} that can start at once whenever the work "
-        "can be cut that way; never cut work that belongs together just to fill a slot.",
-        DEPENDS_RULE + ' A step waits on another only when it needs its output; a step that does says so in "why": what it needs from that step.',
+        "can be cut that way.",
+        split_brief.goal_text(slots),
+        split_brief.shapes_first_text(),
+        DEPENDS_RULE + ' A step waits on another only when it needs its output; a step that does says so in "why": the exact thing it needs from that step.',
+        split_brief.waits_text(),
         NO_CHECK_RULE,
+        split_brief.quick_check_text(),
+        split_brief.split_step_schema_note(),
         FILES_RULE.replace("(files or folders)", "(files only, never a folder)")
         + " Name real files from the list below; a file that does not exist yet is fine when the step creates it. Name every file the step will change, and only those: "
         "the test beside a file it changes, the file that starts or serves the screen it adds to, and a file an earlier step creates that this step adds to (name it in "
@@ -817,16 +863,22 @@ def design_prompt(item: dict[str, Any], slots: int = 1, index: list[str] | None 
         COVER_RULE,
         CARRY_RULE,
         f'Every build step has: "title" (one short line), "text" (the full text of the work: everything its session needs, since it sees only its own step), '
-        f'"files", "dependsOn", "why", "minutes" (whole minutes, {max_minutes} or less), "model" and "modelWhy". 1 to {DESIGN_MAX_STEPS} steps; each is one concrete piece of '
+        f'"files", "dependsOn", "why", "minutes" (whole minutes, {max_minutes} or less), "model", "modelWhy" and "quickCheck". 1 to {DESIGN_MAX_STEPS} steps; each is one concrete piece of '
         "work ending in something that can be committed.",
         MODEL_RULE + " A build step that does the work of a planning step marked that way runs on that model (Fable when two of them differ)."
         + (f" The whole plan's model was set by hand: {model_id(item.get('model')).title()}; every step runs on it." if model_id(item.get("model")) else ""),
         "You have no tools and cannot read the repository: design from the plan and the file list below alone, in this one reply.",
         'Answer with JSON only, no prose: {"steps":[{"title":"…","text":"…","files":["…"],"dependsOn":[],"why":"<what it changes; what it needs from each step it waits on>",'
-        '"minutes":<n>,"model":"Fable|Opus","modelWhy":"<one line: why that model>","covers":["p1"]}]}',
+        '"minutes":<n>,"model":"Fable|Opus","modelWhy":"<one line: why that model>","covers":["p1"],"quickCheck":null}]}',
     ]
+    if files:
+        lines += ["", files]
+    if history:
+        lines += ["", history]
     if refused:
         lines += ["", "Your last answer was refused and nothing of it was kept. Answer again, whole, and put this right:", *(f"- {p}" for p in refused[:12])]
+    if back:
+        lines += ["", SENT_BACK, back]
     lines += ["", f"Build id: {str(item.get('id') or '')[:80]}", f"Title: {str(item.get('title') or '')[:300]}"]
     if item.get("notes"):
         lines.append(f"Notes:\n{str(item['notes'])[:20000]}")
@@ -924,7 +976,8 @@ def fold_checks(steps: list[dict[str, Any]], gone: list[int], max_minutes: int =
 
 def read_design(answer: Any, item: dict[str, Any], repo: Path, scopes: list[str], max_minutes: int = STEP_MAX_MINUTES,
                 fold: bool = False) -> dict[str, Any]:
-    """Fable's design → {steps: [{title, text, files, deps, why, minutes, model, modelBy, modelWhy, covers, dropped, carried}], problems, leftOut}.
+    """Fable's design → {steps: [{title, text, files, deps, why, minutes, model, modelBy, modelWhy, covers, dropped, carried, quickCheck}], problems, leftOut}.
+    `quickCheck` is None or {files, why} (`quick_check_of`); one that is not taken leaves the step without and says why (`quickSaid`).
     A build step that only checks what other steps built, made up by the designer (`made_up_checks`), is a problem
     (the answer is sent back with the reason); with `fold` (it was sent back already) the step is left out and its
     work goes to the step it was about (`fold_checks`; `leftOut` = [{title, into: [step indexes]}]). A check step a
@@ -987,8 +1040,10 @@ def read_design(answer: Any, item: dict[str, Any], repo: Path, scopes: list[str]
         why = " ".join(str(r.get("why") or "").split())[:300]
         if deps and not why:
             problems.append(f"build step {n} waits on another step but does not say why")
+        quick, quick_said = quick_check_of(r.get("quickCheck"), repo, scopes)
         steps.append({"title": title, "text": text, "files": notes.strip(list(dict.fromkeys(fs)))[0][:MAX_FILES], "deps": deps, "why": why,
-                      "minutes": minutes, "model": model, "modelBy": model_by, "modelWhy": model_why, "covers": covers, "dropped": dr, "carried": []})
+                      "minutes": minutes, "model": model, "modelBy": model_by, "modelWhy": model_why, "covers": covers, "dropped": dr, "carried": [],
+                      "quickCheck": quick, **({"quickSaid": quick_said} if quick_said else {})})
     for p in plan:   # nothing in the plan may be dropped
         if not any(p["n"] - 1 in s["covers"] for s in steps):
             problems.append(f"planning step p{p['n']} ({p['title'][:80] or p['text'][:80]}) is covered by no build step")
@@ -1019,6 +1074,246 @@ def read_design(answer: Any, item: dict[str, Any], repo: Path, scopes: list[str]
     return {"steps": steps, "problems": [], "leftOut": left_out}
 
 
+# ── cut to fill every slot (Dec 31 2026, build p-a22af5e9): the quick check, files split first, the score, the numbers ─
+
+CLASH_MIN = 3   # a file with this many clashes in the last builds keeps clashing (clashes.to_split's own count)
+
+
+def quick_check_of(v: Any, repo: Path | None = None, scopes: list[str] | None = None) -> tuple[dict[str, Any] | None, str]:
+    """A step's "quickCheck" as it is kept → (None | {files, why}, why it was not taken or "").
+    None (the usual) = the step runs no tests. An object names the files whose own tests run for a minute when the step
+    ends, and says why in one line. Never a folder, a pattern or the whole set, and never without a reason: such a
+    check is not taken, the step runs none and the log says so. With `repo` the files are checked like a step's own
+    (`resolve`: a repo file, or a new one the step creates)."""
+    if v is None:
+        return None, ""
+    if not isinstance(v, dict):
+        return None, "it is not null or {files, why}"
+    files: list[str] = []
+    for raw in (v.get("files") if isinstance(v.get("files"), list) else []):
+        f = str(raw or "").strip().strip("`'\"").removeprefix("./")
+        if not f or f in (".", "/") or f.endswith("/") or "*" in f or not _safe(f) or notes.is_notes(f):
+            continue   # a folder, a pattern, the whole set
+        if repo is not None:
+            f, kind = resolve(f, repo, list(scopes or []))
+            if kind not in ("file", "new"):
+                continue
+        elif not re.search(r"\.[A-Za-z][\w-]*$", f):
+            continue
+        if f not in files:
+            files.append(f)
+    if not files:
+        return None, "it names no file of the step's own (never a folder or the whole set of tests)"
+    why = " ".join(str(v.get("why") or "").split())[:QUICK_WHY_MAX]
+    if not why:
+        return None, "it gives no reason"
+    return {"files": files[:MAX_FILES], "why": why}, ""
+
+
+def _ts(v: Any) -> float | None:
+    """A time as Build Studio keeps it (ISO text, or seconds / milliseconds) → epoch seconds."""
+    if isinstance(v, bool) or v in (None, ""):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v) / 1000 if v > 1e11 else float(v)
+    try:
+        from datetime import datetime, timezone
+        d = datetime.fromisoformat(str(v).strip().replace("Z", "+00:00"))
+        return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp()
+    except ValueError:
+        return None
+
+
+def step_rows(builds: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The finished steps of the last builds as history_brief reads them, oldest first: [{title, files, plannedMinutes,
+    realMinutes, tries}]. A step ran from `runAt` to `updatedAt` (its last report); one that is not done, or has no
+    times, is left out: never a guess."""
+    out: list[dict[str, Any]] = []
+    for b in builds or []:
+        if not isinstance(b, dict):
+            continue
+        for st in b.get("buildSteps") or b.get("steps") or []:
+            if not isinstance(st, dict) or st.get("status") != "done":
+                continue
+            a, z = _ts(st.get("runAt")), _ts(st.get("updatedAt"))
+            if a is None or z is None or z < a:
+                continue
+            tries = st.get("tries")
+            out.append({"title": str(st.get("title") or ""), "files": notes.strip(st.get("files"))[0], "plannedMinutes": st.get("minutes"),
+                        "realMinutes": round((z - a) / 60, 1), "tries": len(tries) if isinstance(tries, list) and tries else tries if isinstance(tries, int) else 1})
+    return out
+
+
+def _build_stats() -> Any:
+    """host/build_stats.py when it is there (another step of build p-a22af5e9 makes it), else None."""
+    try:
+        from . import build_stats
+        return build_stats
+    except ImportError:
+        return None
+
+
+def last_numbers(numbers: dict[str, Any] | None = None, plan_files: list[str] | None = None, slots: int = 6) -> dict[str, Any]:
+    """The last builds' numbers, for the brief and for the files to split → {text, clashes: {path: count}, toSplit: [paths]}.
+    `numbers` is what the caller has: {builds: [build records, oldest first]} and, to hand a part in ready made,
+    {stepTimes, speeds, clashes, toSplit}. What is left out is read here: the clashes from host/clashes.py (the file
+    beside the worktrees), the steps' times from the builds (`step_rows`), each build's speed from host/build_stats.py
+    when it is there (`speed`; its `step_times` adds how steps did by kind). No history at all = no text: the brief is
+    as it was. Nothing here can stop a split: a part that cannot be read is left out."""
+    numbers = numbers if isinstance(numbers, dict) else {}
+    builds = [b for b in numbers.get("builds") or [] if isinstance(b, dict)]
+    counts = numbers.get("clashes")
+    to_split = numbers.get("toSplit")
+    try:
+        if not isinstance(counts, dict):
+            counts = clashes.counts()
+        if not isinstance(to_split, list):
+            to_split = (clashes.to_split(CLASH_MIN) if "clashes" not in numbers else
+                        [f for f, n in sorted(counts.items(), key=lambda kv: (-kv_n(kv[1]), kv[0])) if kv_n(n) >= CLASH_MIN])
+    except Exception:  # noqa: BLE001 — the clash file cannot be read: no clashes known
+        counts, to_split = (counts if isinstance(counts, dict) else {}), (to_split if isinstance(to_split, list) else [])
+    rows = numbers.get("stepTimes") if isinstance(numbers.get("stepTimes"), list) else step_rows(builds)
+    speeds = numbers.get("speeds") if isinstance(numbers.get("speeds"), list) else []
+    kinds: list[str] = []
+    bs = _build_stats()
+    if bs is not None and builds:
+        try:
+            if not isinstance(numbers.get("speeds"), list):
+                for b in builds:
+                    sp = bs.speed(b, slots)
+                    speeds.append({"id": b.get("id"), "title": b.get("title"), "minutes": sp.get("minutes"), "slotsBusyAvg": sp.get("slotsBusyAvg"),
+                                   "longestChainMinutes": sp.get("longestChainMinutes"), "lost": sp.get("lost") or []})
+            for kind, t in sorted((bs.step_times(builds) or {}).items()):
+                if isinstance(t, dict) and t.get("steps"):
+                    kinds.append(f"- {kind}: {t['steps']} step{'' if t['steps'] == 1 else 's'}, planned {t.get('avgPlanned', '?')} min on average, "
+                                 f"really took {t.get('avgReal', '?')} min" + (f" ({t['ratio']} times the plan)" if t.get("ratio") else ""))
+        except Exception:  # noqa: BLE001 — a history it cannot read: the numbers it has stand
+            pass
+    text = history_brief.brief(rows, counts, speeds, plan_files or ())
+    if kinds:
+        text = (text or "The last builds' numbers (use them to size steps):") + "\n\nBy kind of step:\n" + "\n".join(kinds[:8])
+    return {"text": text, "clashes": {str(k): kv_n(v) for k, v in counts.items()}, "toSplit": [str(f) for f in to_split]}
+
+
+def kv_n(v: Any) -> int:
+    try:
+        return int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def file_entries(wanted: dict[str, list[str]], repo: Path, clash: dict[str, int] | None = None, to_split: list[str] | None = None) -> list[dict[str, Any]]:
+    """What file_split says of every file the steps want ({path: [step ids]}): its size, who wants it, and whether it is
+    split first. A file on the list of files to split counts as clashing only when two or more steps of this build want
+    it (with one step on it there is nobody to clash with). Only the files that could be split are read for whether
+    it is safe (`file_facts`)."""
+    sizes = file_split.file_sizes(repo, wanted)
+    keeps = {f: max(1, kv_n((clash or {}).get(f))) for f in to_split or [] if len(wanted.get(f) or []) >= 2}
+    could = [f for f, ids in wanted.items() if sizes.get(f, 0) > file_split.MIN_LINES and (len(ids) >= file_split.MIN_STEPS or f in keeps)]
+    return file_split.plan_file_splits(wanted, sizes, keeps, facts=file_split.file_facts(repo, could))
+
+
+def file_brief(plan: list[dict[str, Any]], repo: Path, scopes: list[str], clash: dict[str, int] | None = None,
+               to_split: list[str] | None = None) -> tuple[str, list[dict[str, Any]]]:
+    """Before the steps are cut: the size of each file the plan's steps name (their lists and their words) and how many
+    of them want it → (the brief's lines, file_split's entries). A file to split first is shown with the text its
+    short first step gets."""
+    rows = []
+    for p in plan:
+        fs = list(p["files"])
+        for w in paths_in(f"{p['title']}\n{p['text']}"):
+            rp, kind = resolve(w, repo, scopes)
+            if kind == "file" and rp not in fs:
+                fs.append(rp)
+        rows.append({"id": f"p{p['n']}", "files": [f for f in fs if _safe(f)]})
+    entries = file_entries(file_split.wants(rows), repo, clash, to_split)
+    text = file_split.brief_text(entries)
+    cut = [e for e in entries if e.get("split")]
+    if cut:
+        text += ("\nFor each file marked \"split first\": make one short first step that only moves it into pieces (its title begins \"Split <the file>\", it "
+                 "depends on nothing, about 10 minutes, with a quick check), name the new files, and give each step after it the piece it works in. "
+                 "Its text:\n" + "\n".join(f"[{e['file']}]\n{file_split.split_step_text(e)}" for e in cut[:4]))
+    return text, entries
+
+
+def _splits(s: dict[str, Any]) -> str:
+    """The file a build step splits into pieces first, or "": one the splitter put in (`splits`), or one Fable made (it
+    waits on nothing, its title begins "Split" and names a file it lists)."""
+    if s.get("splits"):
+        return str(s["splits"])
+    title = str(s.get("title") or "")
+    if s.get("deps") or not re.match(r"split\b", title.strip(), re.I):
+        return ""
+    return next((f for f in s.get("files") or [] if f in title or f.rsplit("/", 1)[-1] in title), "")
+
+
+def split_files_first(steps: list[dict[str, Any]], repo: Path, clash: dict[str, int] | None = None, to_split: list[str] | None = None,
+                      hand: str = "") -> tuple[list[dict[str, Any]], list[dict[str, Any]], int]:
+    """After the steps are cut (a design as `read_design` holds it): a file three or more of them change and that is over
+    about 400 lines (or one two of them change that keeps clashing) gets a short first step that moves it into pieces
+    with nothing changed in how it works, and the steps that want it wait only for that step.
+    → (the steps, split steps first; file_split's entries, with the steps' new numbers; how many steps were put in).
+    A file Fable already gave such a step (`_splits`) gets no second one: the steps that still list it wait for it. A
+    file that cannot be split safely, or that would take the build over its most steps, is left whole and its entry
+    says why: the steps work on it side by side. `hand` = the whole plan's model when it was set by hand."""
+    done = {_splits(s): i for i, s in enumerate(steps) if _splits(s)}
+    wanted = file_split.wants([{"id": f"s{i + 1}", "files": [f for f in s["files"] if done.get(f) != i]} for i, s in enumerate(steps)])
+    entries = file_entries(wanted, repo, clash, to_split)
+    new = [e for e in entries if e["split"] and e["file"] not in done]
+    room = max(0, DESIGN_MAX_STEPS - len(steps))
+    for e in new[room:]:
+        e.update(split=False, sideBySide=True, why=f"{e['why'].split(':')[0]}, but the build already has {len(steps)} steps (at most {DESIGN_MAX_STEPS}), "
+                                                     "so it is left whole and the steps work on it side by side")
+    new = new[:room]
+    k = len(new)
+    moved = {f"s{i + 1}": f"s{i + 1 + k}" for i in range(len(steps))}
+    for e in entries:
+        e["steps"] = [moved.get(x, x) for x in e["steps"]]
+    out = [{**s, "deps": [d + k for d in s["deps"]]} for s in steps]
+    first: list[dict[str, Any]] = []
+    for j, e in enumerate(new):
+        want = [int(x[1:]) - 1 - k for x in e["steps"]]
+        first.append({"title": f"Split {_short(e['file'])} into pieces first"[:300], "text": file_split.split_step_text(e), "files": [e["file"]], "deps": [], "why": "",
+                      "minutes": SPLIT_MINUTES, "model": hand or "opus", "modelBy": "hand" if hand else "splitter",
+                      "modelWhy": "set by hand for the whole plan" if hand else "moving code into pieces, with nothing changed in how it works",
+                      "covers": list(dict.fromkeys(c for i in want for c in steps[i]["covers"])), "dropped": [], "carried": [], "splits": e["file"],
+                      "quickCheck": {"files": [e["file"]], "why": f"{len(want)} steps work in its pieces right after it: a move that broke something would break them all"}})
+        e["step"] = f"s{j + 1}"
+    for f, i in done.items():   # Fable's own split step: it has a quick check, and it is where the others wait
+        if out[i].get("quickCheck") is None:
+            out[i]["quickCheck"] = {"files": [f], "why": "the steps after it work in its pieces: a move that broke something would break them all"}
+        out[i]["splits"] = f
+    waits = [(e["file"], j) for j, e in enumerate(new)] + [(f, i + k) for f, i in done.items()]
+    for f, at in waits:
+        for i, s in enumerate(out):
+            if i + k > at and f in s["files"] and not s.get("splits") and at not in s["deps"]:
+                s["deps"] = sorted({*s["deps"], at})
+                s["why"] = (s["why"] + "; " if s["why"] else "") + f"needs the pieces of {_short(f)} (split first in step {at + 1})"
+                s["text"] += (f"\n\n{f} is split into pieces by step {at + 1} first, with nothing changed in how it works. Work in the piece that holds "
+                              f"your part, and leave {f} itself as the place the rest of the code imports from.")
+    return first + out, entries, k
+
+
+def as_scored(steps: list[dict[str, Any]], plan: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """A design's steps (as `read_design` holds them) the way split_score reads a split: ids s1, s2 …, dependsOn,
+    minutes, why, and the planning steps each carries out (`planSteps`)."""
+    ids = [p["id"] for p in plan or []]
+    return [{"id": f"s{i + 1}", "title": s["title"], "files": s["files"], "dependsOn": [f"s{d + 1}" for d in s["deps"]], "why": s["why"],
+             "minutes": s["minutes"], "planSteps": [ids[c] if c < len(ids) else c for c in s["covers"]]} for i, s in enumerate(steps)]
+
+
+def could_cut(scored: list[dict[str, Any]]) -> bool:
+    """The work could be cut further: a step is over 15 minutes, or a step waits for a reason that names no exact thing
+    (the same screen, the same file, no reason). A check step a person wrote waits for everything by rule, so it does
+    not count. When neither is so, every step is short and every wait is real: the split is left as it is."""
+    for s in scored:
+        if float(s.get("minutes") or 0) > split_score.LONG_STEP_MINUTES:
+            return True
+        if s.get("dependsOn") and not PROVES_RE.match(str(s.get("title") or "")) and split_score._vague_why(str(s.get("why") or "")):
+            return True
+    return False
+
+
 def fallback_note(item: dict[str, Any], why: str) -> dict[str, Any]:
     """What a fallback says, for the build's note and for an alert: {note, alert: {reason, level, title, text}}."""
     title = str(item.get("title") or item.get("id") or "a build")[:120]
@@ -1029,7 +1324,7 @@ def fallback_note(item: dict[str, Any], why: str) -> dict[str, Any]:
 
 
 def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[str, Path], tuple[str, str]] | None = None,
-           keep: bool = False, max_minutes: int = STEP_MAX_MINUTES) -> dict[str, Any]:
+           keep: bool = False, max_minutes: int = STEP_MAX_MINUTES, numbers: dict[str, Any] | None = None) -> dict[str, Any]:
     """The build steps of a build, designed by Fable from the whole plan (the old designSteps, brought back).
     → {by: fable | fallback, steps, covers, asks, refused, why, loud, model, models, log, split?}
 
@@ -1051,7 +1346,23 @@ def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[st
     A design with a step that only checks what the others built, which no planning step is (`made_up_checks`), is sent
     back that same way, once, with the reason. If the answer after it has one again (or the one ask left was already
     used on another fault: the brief itself said not to make one) the step is left out and its text, planning steps,
-    files and minutes go to the step it was about (`leftOut`: [{title, into: [build step ids]}], said in the log)."""
+    files and minutes go to the step it was about (`leftOut`: [{title, into: [build step ids]}], said in the log).
+
+    Since Dec 31 2026 (build p-a22af5e9) a design that passed is worked out on paper before it is taken:
+    - files split first (`split_files_first`): `fileSplits` = file_split's entries for the files more than one step
+      wants; a step put in for one carries `splits` (the file) and a quick check.
+    - `score` = split_score.score of the steps (the longest chain in minutes, slots busy over time, what holds it
+      back). With fewer than four of six slots busy on average and work that could be cut further (`could_cut`) the
+      design goes back to Fable once, and only once (`sentBack`: 0 | 1; not counted in `asks`; never when its first
+      answer was refused and asked again already: Fable is asked twice at most; and never for a build of
+      `SEND_BACK_OVER` minutes or less on paper: the ask would take longer than it could save), with what is in the
+      way; the better of the two is used (`sentBackNote` says which, and why). An answer that does not pass, or drops
+      a planning step, is never used over the first. `small` = the line of a plan that really is small, left small.
+    - every step carries `quickCheck` (None | {files, why}); `quickChecks` = {step id: it} for the steps that have one.
+    - `log[0]` is the split in one plain line ("14 steps, about 45 minutes, 5 of 6 slots busy; the longest wait is
+      ..."); the log then says which steps got a quick check and why, and which files are split first or left whole.
+    `numbers` = the last builds' numbers the caller has (`last_numbers`: {builds} or the parts ready made); the
+    clashes are read here when it has none."""
     plan = planning_of(item)
     names = plugin_names(repo)
     plan_text = f"{item.get('title') or ''}\n{item.get('notes') or ''}"
@@ -1075,12 +1386,17 @@ def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[st
     slots = max(1, int(slots or 1))
     out: dict[str, Any] = {"by": "fallback", "steps": [], "covers": {}, "asks": 0, "refused": [], "why": "", "loud": None,
                            "slots": slots, "model": model, "log": []}
+    # before it cuts: the last builds' numbers, the size of each file the plan names and how many steps want it
+    plan_files = list(dict.fromkeys(f for p in plan for f in p["files"]))
+    nums = last_numbers(numbers, plan_files, slots)
+    files_text, _before = file_brief(plan, repo, looked, nums["clashes"], nums["toSplit"])
+    asker_ = asker or (lambda p, r: ask(p, r, DESIGN_TIMEOUT_S))
     why, reached, got = ("the plan has no steps" if not plan else ""), True, None
     refused: list[str] = []
     left_out: list[dict[str, Any]] = []
     while plan and out["asks"] < 2:
         out["asks"] += 1
-        text, err = (asker or (lambda p, r: ask(p, r, DESIGN_TIMEOUT_S)))(design_prompt(item, slots, index, max_minutes, refused or None), repo)
+        text, err = asker_(design_prompt(item, slots, index, max_minutes, refused or None, files_text, nums["text"]), repo)
         if err:   # the model cannot be reached: asking again would only wait again
             why, reached = err, False
             break
@@ -1101,6 +1417,44 @@ def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[st
         out.update(steps=back["steps"], covers={p["id"]: [p["id"]] for p in plan}, why=why, loud=loud, split=back, models=back["models"],
                    log=[loud["note"], *(f"design: answer {k} refused: {'; '.join(r[:3])}" for k, r in enumerate(out["refused"], 1))])
         return out
+    # the split on paper, before it is taken: big files split first, then the longest chain and the slots busy
+    def on_paper(g: list[dict[str, Any]], lo: list[dict[str, Any]]) -> dict[str, Any]:
+        g2, entries, k = split_files_first(g, repo, nums["clashes"], nums["toSplit"], model_id(item.get("model")))
+        scored = as_scored(g2, plan)
+        return {"got": g2, "leftOut": [{**x, "into": [i + k for i in x["into"]]} for x in lo], "files": entries, "scored": scored,
+                "score": split_score.score(scored, slots)}
+
+    def said(sc: dict[str, Any]) -> str:
+        return f"the longest chain {sc['longestChainMinutes']} minutes, {sc['busyAvg']} of {slots} slots busy"
+
+    use = on_paper(got, left_out)
+    sent, sent_note, small = 0, "", ""
+    way = split_score.in_the_way(use["score"], use["scored"], slots)
+    if way and could_cut(use["scored"]) and float(use["score"]["minutes"]) <= SEND_BACK_OVER:
+        sent_note = (f"not sent back ({said(use['score'])}): the build is about {use['score']['minutes']} minutes on paper, and asking Fable again "
+                     "would take longer than a wider cut could save")
+    elif way and could_cut(use["scored"]) and out["asks"] >= 2:   # its first answer was refused and asked again: never a third ask
+        sent_note = f"not sent back ({said(use['score'])}): Fable was already asked twice for this build (its first answer was refused)"
+    elif way and could_cut(use["scored"]):   # back to Fable once, and only once, with exactly what is in the way
+        sent = 1
+        text, err = asker_(design_prompt(item, slots, index, max_minutes, None, files_text, nums["text"], way), repo)
+        d2 = read_design(answer_json(text), item, repo, looked, max_minutes, fold=True) if not err else {"problems": [err]}
+        if d2["problems"]:
+            sent_note = (f"sent back once ({said(use['score'])}): the second answer was not used ({'; '.join(d2['problems'][:2])[:200]}); the first stands")
+        else:
+            two = on_paper(d2["steps"], d2["leftOut"])
+            whole = split_score.covers_all([p["id"] for p in plan], two["scored"])
+            if whole and split_score.better(use["scored"], two["scored"], slots) is two["scored"]:
+                sent_note = f"sent back once: the second answer is used ({said(two['score'])}; the first had {said(use['score'])})"
+                use = two
+            else:
+                sent_note = (f"sent back once: the first answer is kept ({said(use['score'])}; the second had {said(two['score'])}"
+                             + ("" if whole else " and dropped a part of the plan") + ")")
+    elif way:
+        sent_note = "not sent back: every step is 15 minutes or less and every wait names the exact thing it needs, so there is nothing more to cut"
+    elif float(use["score"]["busyAvg"]) < split_score.BUSY_SHARE * slots:
+        small = split_score.small_note(use["score"])
+    got, left_out, sc = use["got"], use["leftOut"], use["score"]
     ids = [f"s{i + 1}" for i in range(len(got))]
     steps = []
     for i, s in enumerate(got):
@@ -1110,12 +1464,33 @@ def design(item: dict[str, Any], repo: Path, slots: int = 1, asker: Callable[[st
                       "after": [ids[j] for j in s["deps"]], "why": s["why"], "minutes": s["minutes"], "model": s["model"],
                       "modelBy": s["modelBy"], "modelWhy": s["modelWhy"], "modelPick": s["model"] if s["modelBy"] == "hand" else "",
                       **({"splitModel": s["model"], "splitModelWhy": s["modelWhy"]} if s["modelBy"] == "splitter" else {}),
-                      "covers": [plan[j]["id"] for j in s["covers"]], "carried": s["carried"], "from": "design"})
+                      "covers": [plan[j]["id"] for j in s["covers"]], "carried": s["carried"], "from": "design",
+                      "quickCheck": s.get("quickCheck"), **({"splits": s["splits"]} if s.get("splits") else {})})
     covers = {p["id"]: [ids[i] for i, s in enumerate(got) if p["n"] - 1 in s["covers"]] for p in plan}
     at_once = sum(1 for s in steps if not s["after"])
-    log = [f"design: Fable made {len(steps)} build step{'' if len(steps) == 1 else 's'} from the plan's {len(plan)} planning step{'' if len(plan) == 1 else 's'} "
+    # the split in one plain line, first: "14 steps, about 45 minutes, 5 of 6 slots busy; the longest wait is ..."
+    log = [split_score.log_line(sc, slots),
+           f"design: Fable made {len(steps)} build step{'' if len(steps) == 1 else 's'} from the plan's {len(plan)} planning step{'' if len(plan) == 1 else 's'} "
            f"for {slots} slot{'' if slots == 1 else 's'}; {at_once} can start at once"
            + (f" (asked twice: the first answer was refused: {'; '.join(out['refused'][0][:3])})" if out["refused"] else "")]
+    hold = (sc.get("holds") or [None])[0]
+    if hold and hold.get("why"):
+        log.append(f"split: the longest wait, {hold['step']} on {hold['waitsOn']}: {hold['why'][:200]}")
+    log += [f"split: {x}" for x in (sent_note, small) if x]
+    quick = {x["id"]: x["quickCheck"] for x in steps if x["quickCheck"]}
+    for i, x in enumerate(steps):
+        if x["quickCheck"]:
+            log.append(f"quick check: step {i + 1} ({x['title'][:60]}): the tests of {', '.join(_short(f) for f in x['quickCheck']['files'][:4])}, "
+                       f"{split_brief.QUICK_CHECK_LIMIT}: {x['quickCheck']['why']}")
+        if got[i].get("quickSaid"):
+            log.append(f"quick check: step {i + 1} asked for one that was not taken ({got[i]['quickSaid']}): it runs no tests")
+    log.append(f"quick checks: {len(quick)} of {len(steps)} step{'' if len(steps) == 1 else 's'} got one; the rest run no tests (tests run once, at the end)" if quick
+               else "quick checks: no step got one; tests run once, at the end")
+    shown = [e for e in use["files"] if e.get("split") or e.get("sideBySide")]
+    for e in shown:
+        log.append(f"file split: {_short(e['file'])}: " + (f"split first, in step {e['step'][1:]}: " if e.get("step") else "") + e["why"])
+    out.update(score=sc, sentBack=sent, sentBackNote=sent_note, small=small, quickChecks=quick,
+               fileSplits=[e for e in use["files"] if len(e.get("steps") or []) > 1 or e.get("split") or e.get("sideBySide")])
     out["leftOut"] = [{"title": x["title"], "into": [ids[i] for i in x["into"]]} for x in left_out]
     for x in out["leftOut"]:
         log.append(f"design: a step that only checked what the others built was left out ({x['title'][:80]}): a build has no such step. "
