@@ -64,7 +64,7 @@ class FakeNode implements TitleBarNode {
   focus() { this.doc.activeElement = this; }
   type(text: string) { this.focus(); this.value = text; this.fire('input'); }
   all(): FakeNode[] { return this.kids.flatMap((k) => [k, ...k.all()]); }
-  get connected(): boolean { let n: FakeNode | null = this; while (n?.parent) n = n.parent; return n === this.doc.body; }
+  get connected(): boolean { let top: FakeNode = this; while (top.parent) top = top.parent; return top === this.doc.body; }
   find(attr: string, value?: string): FakeNode | undefined { return this.all().find((n) => (value === undefined ? n.attrs.has(attr) : n.attrs.get(attr) === value)); }
 }
 class FakeDoc implements TitleBarDoc {
@@ -110,7 +110,7 @@ const maps = createFrameworkMaps({ assetTypes: registry.types, tokens: json('sch
 const reg = registerConsoleAssets(maps);
 check('it has its own map in the map of maps, defined with the shell\'s own maps', reg.ok && same(CONSOLE_OWN_MAPS.find((m: { id: string }) => m.id === TITLE_BAR_TYPE), TITLE_BAR_MAP) && maps.mapOfMaps().maps.some((m: any) => m.id === TITLE_BAR_TYPE && m.assetTypes.includes(TITLE_BAR_TYPE)) && mapForAssetType(maps, TITLE_BAR_TYPE) === TITLE_BAR_TYPE, reg.problems);
 check('…the bar every window is drawn from is in it, with a part for every kind of piece, the slots, the window buttons and More', maps.has('title-bar:amberx.titlebar') && ['bar', 'window-buttons', 'left', 'middle', 'right', 'logo', 'name', 'title', 'badge', 'count', 'progress', 'clock', 'search', 'button', 'menu', 'widget', 'account', 'gear', 'more'].every((p) => maps.has(`title-bar:amberx.titlebar#${p}`)));
-check('…held by the window', consoleAsset('page:amberx.window').holds.includes('title-bar:amberx.titlebar'));
+check('…held by the window', ((consoleAsset('page:amberx.window') as { holds?: string[] } | null)?.holds ?? []).includes('title-bar:amberx.titlebar'));
 
 const shipped = json('assets/title-bar/default.json');
 check('the default title bar asset ships: a valid asset of the type', shipped.$axf === 'asset@1' && shipped.type === TITLE_BAR_TYPE && shipped.id === TITLE_BAR_DEFAULT_ASSET && validateAsset(shipped).ok && titleBarAssetErrors(shipped.data).length === 0, validateAsset(shipped).errors);
@@ -296,7 +296,7 @@ check('the name sits where the skin says unless the person moved it', (() => { c
   const doc = new FakeDoc();
   const ran: Array<{ command: string; args: Record<string, unknown>; id: string }> = [];
   const typed: string[] = [];
-  let menu: { id: string; node: FakeNode; items: () => TitleBarMenuItem[]; closed: () => void } | null = null;
+  let menu = null as { id: string; node: FakeNode; items: () => TitleBarMenuItem[]; closed: () => void } | null;
   const on: TitleBarHandlers = {
     run: (command, args, from) => { ran.push({ command, args, id: from.id }); },
     // the page's own menu: a list under the button; here a node in the page that is there while the menu is open
@@ -349,7 +349,7 @@ check('the name sits where the skin says unless the person moved it', (() => { c
   check('the window is made narrow: what does not fit goes into More, what stays keeps its node', r3.ok && r3.remade.length > 0 && piece(bar, TITLE_BAR_MORE) !== undefined && piece(bar, 'logo-name') === nodesBefore.get('logo-name') && same(drawnOrder(bar).filter((id) => !['close', 'minimize', 'maximize', TITLE_BAR_MORE].includes(id)), onBar(m520)) && same(drawnOrder(bar).slice(-4), [TITLE_BAR_MORE, 'maximize', 'minimize', 'close']), drawnOrder(bar));
   closeMenu();
   piece(bar, TITLE_BAR_MORE)!.click();
-  check('…the More menu opens with what left, and a value that changes while it is open shows in it', menu !== null && menu!.id === TITLE_BAR_MORE && menu!.items().some((i) => i.id === 'picked' && i.label === '9 picked') && (() => { const r = updateTitleBar(bar, input({ title: 'beach-2.jpg', picked: 10 }, 520)); return r.remade.length === 0 && menu!.items().some((i) => i.label === '10 picked') && piece(bar, TITLE_BAR_MORE)!.attrs.get('aria-expanded') === 'true' && menu!.node.connected; })(), menu ? (menu as { items: () => TitleBarMenuItem[] }).items() : null);
+  check('…the More menu opens with what left, and a value that changes while it is open shows in it', menu !== null && menu!.id === TITLE_BAR_MORE && menu!.items().some((i) => i.id === 'picked' && i.label === '9 picked') && (() => { const r = updateTitleBar(bar, input({ title: 'beach-2.jpg', picked: 10 }, 520)); return r.remade.length === 0 && menu!.items().some((i) => i.label === '10 picked') && piece(bar, TITLE_BAR_MORE)!.attrs.get('aria-expanded') === 'true' && menu!.node.connected; })(), menu ? menu.items() : null);
   closeMenu();
   updateTitleBar(bar, input({ title: 'beach-2.jpg', picked: 10 }, 1500));
   check('…wide again, everything is back on the bar and More is gone', piece(bar, TITLE_BAR_MORE) === undefined && same(drawnOrder(bar).slice(0, 12), ['logo-name', 'title', 'search', 'sync', 'picked', 'upload', 'view', 'share', 'clock', 'account', 'gear', 'pin']));

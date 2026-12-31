@@ -145,7 +145,7 @@ export type TitleBarLayout = Record<TitleBarSlot, TitleBarPiece[]>;
 
 const priorityOf = (kind: TitleBarKind, asset: TitleBarAssetData | null | undefined) => {
   const p = asset?.priority?.[kind];
-  return clamp(Math.round(num(p) ? p : TITLE_BAR_DEFAULT.priority[kind]), BANNER_WIDGET_PRIORITY.min, BANNER_WIDGET_PRIORITY.max);
+  return clamp(Math.round(num(p) ? p : TITLE_BAR_DEFAULT.priority[kind] ?? BANNER_WIDGET_PRIORITY.default), BANNER_WIDGET_PRIORITY.min, BANNER_WIDGET_PRIORITY.max);
 };
 
 /** One piece as written -> a piece, or null when it is not one (an unknown kind, a broken id). */
@@ -251,7 +251,7 @@ export function titleBarAssetErrors(data: unknown): string[] {
 }
 
 /** The asset a manifest names (the default when it names none). */
-export function titleBarAssetName(manifest: { titleBar?: TitleBarManifest | null } | null | undefined): string {
+export function titleBarAssetName(manifest: { titleBar?: TitleBarManifest | null; [other: string]: unknown } | null | undefined): string {
   const a = manifest?.titleBar?.asset;
   return typeof a === 'string' && a ? a : TITLE_BAR_DEFAULT_ASSET;
 }
