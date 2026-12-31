@@ -62,6 +62,30 @@ export const CONTRACT = Object.freeze({
     testLog: { states: ['running', 'built', 'failed', 'landed', 'recalled'], eventKinds: ['sent', 'status', 'step', 'pr', 'ci', 'fix', 'merged', 'note', 'recalled', 'models'] },
   },
   stepStatuses: ['todo', 'running', 'done', 'failed', 'skipped'],
+  /**
+   * Sub-steps: a step of a plan may hold some, in the step's field `subSteps` (there only when the step has one).
+   * One level only: a sub-step is exactly `fields` and never holds sub-steps of its own. They are numbered from their
+   * step (step 3's are 3.1, 3.2) and go wherever their step goes (move, copy, archive, remove, undo).
+   */
+  subSteps: {
+    field: 'subSteps',
+    levels: 1,
+    max: 50,
+    fields: ['id', 'title', 'text', 'createdAt', 'updatedAt'],
+    /** what an edit may change */
+    edit: ['title', 'text'],
+    /** `<step's number>.<its place under the step>`, both counted from 1 */
+    numbering: '<step>.<n>',
+    /** what can be done with one; a removed one comes back with undo (an undo entry of kind `undoKind`) */
+    actions: ['add', 'edit', 'move-up', 'move-down', 'move-to-step', 'remove', 'undo-remove'],
+    undoKind: 'sub-step',
+    /**
+     * What a pipeline is sent: every step's `text` already holds its sub-steps (after the step's own text: `head`,
+     * then each one as `<number> <title>` and its full text), and so does its brief; `subSteps` goes along as the
+     * same list, in parts. A reader of `text` adds nothing from `subSteps`. A step with none is sent as before.
+     */
+    brief: { in: ['text', 'brief'], head: 'Sub-steps (each one is part of this step; do every one, drop none):' },
+  },
   stepBrief: {
     doneMeans: [
       'Only the files this step lists changed (or, if it lists none, only what the step text needs).',

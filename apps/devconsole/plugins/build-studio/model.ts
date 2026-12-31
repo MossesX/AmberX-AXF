@@ -8,7 +8,7 @@
  *
  * The store document, as it is held while a command runs:
  *
- *   { rev, items: [ Item ], undo: [ { kind: plan | step, at, by, index, plan?, item } ],
+ *   { rev, items: [ Item ], undo: [ { kind: plan | step | sub-step, at, by, index, plan?, step?, item } ],
  *     control: { paused, why, by, at, cap?, capLog, stepSlots?, … },     the live brake
  *     laneControl: { test: { paused, why, by, at } },                    the test lane's own pause
  *     apps: [ App ], appsSeeded: [ id ] }                                the app list (apps.ts)
@@ -18,6 +18,10 @@
  *   { id, kind: "plan", title, notes, status, type, app, priority, model, tags, scopes, emergency, queueRank,
  *     createdAt, updatedAt, statusAt, sentAt, startedAt, finishedAt, by, lane, steps: [ Step ],
  *     build: { pipeline, branch, pr, ci, fixPrs, merged, split }, history: [ { at, by, from, to, why } ] }
+ *
+ * A Step may hold sub-steps (`subSteps: [ SubStep ]`, the field only when there is one): each has a title and its own
+ * text, like a step, and a stable id. One level only: a sub-step holds none. They live inside their step, so whatever
+ * moves, copies, archives or removes the step takes them with it.
  *
  * Who may move the status is the contract: `studio` (a person: a tap, voice, REST, MCP) and `pipeline` (its reports).
  * While a command runs, `doc._log` collects test-log events and `doc._notify` what others should hear about; the
@@ -30,6 +34,11 @@ import { SCHEMA, isObj as isRow } from './rows';
 export type Rec = Record<string, any>;
 export interface Item { id: string; [key: string]: any }
 export type Step = Rec;
+/**
+ * A sub-step of a step: a title and its own text, like a step, and a stable id. One level only: it has exactly these
+ * fields, and can never hold sub-steps of its own (`subSteps` is `never`; `normSubStep` keeps nothing else).
+ */
+export interface SubStep { id: string; title: string; text: string; createdAt: string; updatedAt: string; subSteps?: never }
 export interface Doc { rev: number; items: Item[]; [key: string]: any }
 /** One test-log event a change left on the document (`doc._log`); the store writes it into its run's row. */
 export interface LogEntry { run: string; build: string; title: string; start: boolean; event: Rec; state: string; at: string; by: string; steps: number }
@@ -326,12 +335,80 @@ const splitPick = (model: unknown, why: unknown): { splitModel: string; splitMod
   return { splitModel: m, splitModelWhy: m ? words(text(why, SPLIT_WHY_MAX)).join(' ') : '' };
 };
 
+/* ---- sub-steps: one level under a step */
+
+const SUB_STEPS = CONTRACT.subSteps;
+/** The most sub-steps one step holds. */
+export const SUB_STEPS_MAX = Math.max(1, SUB_STEPS.max);
+/** The kind of an undo entry that holds a removed sub-step. */
+export const SUB_STEP_UNDO: string = SUB_STEPS.undoKind;
+
+/** A sub-step as it is kept: its five fields and nothing else, so a second level can never be saved. */
+export function normSubStep(s: Rec): SubStep {
+  const at = typeof s.createdAt === 'string' && s.createdAt ? s.createdAt : now();
+  return {
+    id: typeof s.id === 'string' && s.id ? s.id : newId('ss'), title: text(s.title, TITLE_MAX) || 'Untitled sub-step', text: text(s.text),
+    createdAt: at, updatedAt: typeof s.updatedAt === 'string' && s.updatedAt ? s.updatedAt : at,
+  };
+}
+
+/** A saved list of sub-steps, cleaned: objects only, no id twice, the cap kept. */
+function subStepList(v: unknown): SubStep[] {
+  const out: SubStep[] = [];
+  const seen = new Set<string>();
+  for (const x of Array.isArray(v) ? v : []) {
+    if (!isObj(x) || out.length >= SUB_STEPS_MAX) continue;
+    const u = normSubStep(x);
+    if (seen.has(u.id)) u.id = newId('ss');
+    seen.add(u.id);
+    out.push(u);
+  }
+  return out;
+}
+
+/** A step's sub-steps, in order ([] when it has none: the step then has no `subSteps` field at all). */
+export const subStepsOf = (step: Rec | null | undefined): SubStep[] => (isObj(step) && Array.isArray(step.subSteps) ? step.subSteps : []);
+/** How many sub-steps a step has (for its row). */
+export const subStepCount = (step: Rec | null | undefined): number => subStepsOf(step).length;
+/** A sub-step's number, from its step's: step 3's second sub-step is "3.2". `stepNumber` counts from 1, `index` from 0. */
+export const subStepNumber = (stepNumber: number, index: number): string => `${stepNumber}.${index + 1}`;
+/** A step's sub-steps with their numbers: [{ n: "3.1", subStep }, …]. */
+export const numberedSubSteps = (step: Rec, stepNumber: number): Array<{ n: string; subStep: SubStep }> => subStepsOf(step).map((subStep, i) => ({ n: subStepNumber(stepNumber, i), subStep }));
+
+/** The line that starts a step's sub-steps in what the pipeline is sent. */
+export const SUB_STEPS_HEAD: string = SUB_STEPS.brief.head;
+
+/**
+ * A step's text as the pipeline is sent it: its own text, then every sub-step under it (number, title, full text), so
+ * the splitter and the step's brief get each one and none is dropped. A step with none: its text, as it is.
+ */
+export function stepTextWithSubSteps(step: Rec, stepNumber: number): string {
+  const subs = numberedSubSteps(step, stepNumber);
+  const own = text(step.text);
+  if (!subs.length) return own;
+  return [own, SUB_STEPS_HEAD, ...subs.map(({ n, subStep }) => `${n} ${subStep.title}${subStep.text ? `\n${subStep.text}` : ''}`)].filter(Boolean).join('\n\n');
+}
+
+/** A plan as words to copy: its title, notes and steps, each step's sub-steps under it (3.1, 3.2). */
+export function planAsText(it: Rec): string {
+  const steps: Rec[] = Array.isArray(it.steps) ? it.steps : [];
+  const pad = (s: unknown, by: string) => String(s).replace(/\n/g, `\n${by}`);
+  return [
+    `# ${it.title}`, text(it.notes).trim(),
+    ...steps.map((st, i) => `${i + 1}. ${st.title}${st.text ? `\n   ${pad(st.text, '   ')}` : ''}${(st.files ?? []).length ? `\n   Files: ${(st.files as string[]).join(', ')}` : ''}`
+      + numberedSubSteps(st, i + 1).map(({ n, subStep }) => `\n   ${n} ${subStep.title}${subStep.text ? `\n       ${pad(subStep.text, '       ')}` : ''}`).join('')),
+  ].filter(Boolean).join('\n\n');
+}
+
 export function normStep(s: Rec): Step {
   const at = s.createdAt || now();
   const done = !!s.done;
   const status = STEP_STATUSES.includes(s.status) ? s.status : done ? 'done' : 'todo';
+  const subs = subStepList(s.subSteps);
+  // sub-steps: the field only when there is one, so a step saved without it reads, and is written back, as it was
+  const { subSteps: _none, ...own } = s;
   return {
-    ...s, id: typeof s.id === 'string' && s.id ? s.id : newId('s'), title: text(s.title, TITLE_MAX) || 'Untitled step',
+    ...(subs.length ? { ...s, subSteps: subs } : own), id: typeof s.id === 'string' && s.id ? s.id : newId('s'), title: text(s.title, TITLE_MAX) || 'Untitled step',
     text: text(s.text), done: done || status === 'done', status: done && status === 'todo' ? 'done' : status,
     model: MODELS.includes(s.model) ? s.model : '', ...splitPick(s.splitModel, s.splitModelWhy), files: filesOfList(s.files),
     filesFrom: s.filesFrom === 'splitter' ? 'splitter' : 'plan', after: afterOf(s.after),
@@ -489,7 +566,11 @@ export function duplicatePlan(doc: Doc, ref: unknown, by = ''): Item {
   delete it.buildSteps; // a copy is the plan, as written
   it.steps = it.steps.map((s: Step) => {
     const { runAt: _r, overtime: _o, kill: _k, watch: _w, stuck: _s, ...rest } = s;
-    return { ...rest, id: newId('s'), status: 'todo', done: false, result: '', createdAt: at, updatedAt: at };
+    return {
+      ...rest, id: newId('s'), status: 'todo', done: false, result: '', createdAt: at, updatedAt: at,
+      // the copy's sub-steps go with it, each under an id of its own
+      ...(subStepCount(rest) ? { subSteps: subStepsOf(rest).map((u) => ({ ...u, id: newId('ss'), createdAt: at, updatedAt: at })) } : {}),
+    };
   });
   doc.items.splice(indexOf(doc, src.id) + 1, 0, it);
   return it;
@@ -505,7 +586,7 @@ export function movePlan(doc: Doc, ref: unknown, index?: unknown, delta?: unknow
   return it;
 }
 
-/** The newest removal comes back where it was (a plan into the list, a step into its plan). */
+/** The newest removal comes back where it was (a plan into the list, a step into its plan, a sub-step into its step). */
 export function undo(doc: Doc, by = ''): Rec {
   if (!doc.undo.length) throw new Refused('nothing to undo', 'not_found');
   const u = doc.undo.pop();
@@ -514,6 +595,28 @@ export function undo(doc: Doc, by = ''): Rec {
     if (doc.items.some((x: Item) => x.id === it.id)) it.id = newId('p');
     doc.items.splice(clampIndex(u.index, doc.items.length), 0, it);
     return { kind: 'plan', item: it };
+  }
+  if (u.kind === SUB_STEP_UNDO) {
+    const sub = normSubStep(isObj(u.item) ? u.item : {});
+    // its step, wherever it is now (it may have been moved to another plan since)
+    const home = [doc.items.find((x: Item) => x.id === u.plan), ...doc.items].find((x) => x && (x.steps as Step[]).some((s) => s.id === u.step)) as Item | undefined;
+    const step = home ? (home.steps as Step[]).find((s) => s.id === u.step)! : null;
+    if (home && step && subStepCount(step) < SUB_STEPS_MAX) {
+      const subs = [...subStepsOf(step)];
+      if (subs.some((x) => x.id === sub.id)) sub.id = newId('ss');
+      subs.splice(clampIndex(u.index, subs.length), 0, sub);
+      step.subSteps = subs;
+      step.updatedAt = now();
+      touch(home);
+      return { kind: SUB_STEP_UNDO, item: home, step, subStep: sub };
+    }
+    // its step is gone (or full): it comes back as a step of its own, in its plan when that is still there, so nothing is lost
+    let plan = doc.items.find((x: Item) => x.id === u.plan);
+    if (!plan) plan = addPlan(doc, `Restored sub-step: ${sub.title}`, { by });
+    const st = normStep({ title: sub.title, text: sub.text });
+    plan.steps.push(st);
+    touch(plan);
+    return { kind: 'step', item: plan, step: st, from: SUB_STEP_UNDO };
   }
   let plan: Item;
   try { plan = find(doc, u.plan); } catch (e) {
@@ -598,6 +701,107 @@ export function moveStep(doc: Doc, ref: unknown, step: unknown, o: { to?: unknow
   touch(src);
   touch(dst);
   return [dst, st];
+}
+
+/* ------------------------------------------------------------------ sub-steps */
+
+/** A sub-step of a step: by id, by its number (2, or 3.2), else by its title (exact first, then every word). */
+export function findSubStep(step: Step, ref: unknown): [number, SubStep] {
+  const subs = subStepsOf(step);
+  const r = text(ref, 400).trim();
+  let i = subs.findIndex((u) => u.id === r);
+  if (i >= 0) return [i, subs[i]!];
+  const n = /^(?:\d+\.)?(\d+)$/.exec(r);
+  if (n && Number(n[1]) >= 1 && Number(n[1]) <= subs.length) return [Number(n[1]) - 1, subs[Number(n[1]) - 1]!];
+  const f = fold(r);
+  i = f ? subs.findIndex((u) => fold(u.title) === f) : -1; // its title, word for word, before a looser match
+  if (i < 0 && f) i = subs.findIndex((u) => f.split(' ').every((w) => fold(u.title).includes(w)));
+  if (i >= 0) return [i, subs[i]!];
+  throw new Refused(`no sub-step ${q(r)} in the step ${q(step.title)}`, 'not_found');
+}
+
+/** After a step's sub-steps changed: the field is there only when there is one; the splitter picks its model again. */
+function subStepsSet(it: Item, st: Step, subs: SubStep[]): void {
+  if (subs.length) st.subSteps = subs; else delete st.subSteps;
+  Object.assign(st, splitPick('', '')); // the splitter picked for the old words
+  st.updatedAt = now();
+  touch(it);
+}
+
+function roomFor(st: Step): void {
+  if (subStepCount(st) >= SUB_STEPS_MAX) throw new Refused(`the step ${q(st.title)} has ${SUB_STEPS_MAX} sub-steps, the most a step holds`);
+}
+
+export interface AddSubStep { text?: string; at?: unknown; before?: unknown; after?: unknown }
+
+/** A sub-step under a step: `before` / `after` another of its sub-steps (id, number or words), at an index, or at the end. */
+export function addSubStep(doc: Doc, ref: unknown, step: unknown, title: unknown, o: AddSubStep = {}): [Item, Step, SubStep] {
+  const it = find(doc, ref);
+  editable(it);
+  const [, st] = findStep(it, step);
+  roomFor(st);
+  const sub = normSubStep({ id: newId('ss'), title: titleOf(title), text: text(o.text) });
+  const subs = [...subStepsOf(st)];
+  let i: number;
+  if (!blank(o.before)) i = findSubStep(st, o.before)[0];
+  else if (!blank(o.after)) i = findSubStep(st, o.after)[0] + 1;
+  else i = clampIndex(blank(o.at) || o.at === 'end' ? subs.length : o.at, subs.length);
+  subs.splice(i, 0, sub);
+  subStepsSet(it, st, subs);
+  return [it, st, sub];
+}
+
+const SUB_STEP_FIELDS: readonly string[] = SUB_STEPS.edit;
+
+/** Change a sub-step's title, its text, or both. Nothing else of it can be set (never sub-steps of its own). */
+export function editSubStep(doc: Doc, ref: unknown, step: unknown, subStep: unknown, patch: unknown): [Item, Step, SubStep] {
+  const it = find(doc, ref);
+  editable(it);
+  const [, st] = findStep(it, step);
+  const [i, was] = findSubStep(st, subStep);
+  const p: Rec = isObj(patch) ? patch : {};
+  const bad = Object.keys(p).filter((k) => !SUB_STEP_FIELDS.includes(k));
+  if (!Object.keys(p).length || bad.length) throw new Refused(`a sub-step edit changes ${SUB_STEP_FIELDS.join(', ')}${bad.length ? ` (not ${bad.join(', ')})` : ''}`, 'invalid');
+  const sub: SubStep = { ...was, ...('title' in p ? { title: titleOf(p.title) } : {}), ...('text' in p ? { text: text(p.text) } : {}), updatedAt: now() };
+  const subs = [...subStepsOf(st)];
+  subs[i] = sub;
+  subStepsSet(it, st, subs);
+  return [it, st, sub];
+}
+
+/** Remove a sub-step; `undo` brings it back where it was. */
+export function removeSubStep(doc: Doc, ref: unknown, step: unknown, subStep: unknown, by = ''): [Item, Step, SubStep] {
+  const it = find(doc, ref);
+  editable(it);
+  const [, st] = findStep(it, step);
+  const [i, sub] = findSubStep(st, subStep);
+  const subs = [...subStepsOf(st)];
+  subs.splice(i, 1);
+  subStepsSet(it, st, subs);
+  undoPush(doc, { kind: SUB_STEP_UNDO, at: now(), by, plan: it.id, step: st.id, index: i, item: sub });
+  return [it, st, sub];
+}
+
+/**
+ * Move a sub-step: up or down under its step (`delta`: -1 up, 1 down) or to a place (`index`), or to another step of
+ * the same plan (`to`: id, number or words; at `index`, default the end). Returns the step it is under now.
+ */
+export function moveSubStep(doc: Doc, ref: unknown, step: unknown, subStep: unknown, o: { to?: unknown; index?: unknown; delta?: unknown } = {}): [Item, Step, SubStep] {
+  const it = find(doc, ref);
+  editable(it);
+  const [, src] = findStep(it, step);
+  const [i, sub] = findSubStep(src, subStep);
+  const dst = !blank(o.to) ? findStep(it, o.to)[1] : src;
+  if (dst !== src) roomFor(dst);
+  const from = [...subStepsOf(src)];
+  from.splice(i, 1);
+  const into = dst === src ? from : [...subStepsOf(dst)];
+  const j = dst === src && !blank(o.delta) ? i + Math.trunc(Number(o.delta) || 0) : clampIndex(blank(o.index) || o.index === 'end' ? into.length : o.index, into.length);
+  const moved: SubStep = { ...sub, updatedAt: now() };
+  into.splice(Math.max(0, Math.min(j, into.length)), 0, moved);
+  if (dst !== src) subStepsSet(it, src, from);
+  subStepsSet(it, dst, into);
+  return [it, dst, moved];
 }
 
 /* ------------------------------------------------------------------ status: send, recall, the queue */
@@ -1709,7 +1913,7 @@ export const modelLabel = (m: string): string => MODEL_POLICY.labels[m] ?? (m ? 
 
 /** The word lists' pick for one step, with the reason: {model, why, word}. The fallback when the splitter gave none. */
 export function adviseModel(step: Rec): { model: string; why: string; word: string } {
-  const body = `${step.title ?? ''}\n${step.text ?? ''}`;
+  const body = `${step.title ?? ''}\n${step.text ?? ''}${subStepsOf(step).map((u) => `\n${u.title}\n${u.text}`).join('')}`; // its sub-steps are its work too
   const f = body.match(FABLE_RE);
   if (f) return { model: MODEL_POLICY.fable, why: `"${f[0].toLowerCase()}" might need ${modelLabel(MODEL_POLICY.fable)}`, word: f[0].toLowerCase() };
   const o = body.match(OPUS_RE);

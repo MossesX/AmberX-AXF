@@ -10,12 +10,13 @@
  *
  * Every step the pipeline takes carries the model it runs on (never a blank), what "done" means for it, and its
  * brief: the rules the build follows (handed in by the caller: this plugin keeps no rules of its own), the step, the
- * files it may touch, then "Done means".
+ * files it may touch, then "Done means". A step's sub-steps are part of it: its text, as sent, holds every one of them
+ * (number, title, full text) after the step's own, so the splitter and the brief get them all (`withSubSteps`).
  *
  * Brought over from the old console's Build Studio (`server/pipeline.py`, `web/pipeline.ts`). Pure: no I/O.
  */
 import { CONTRACT } from './contract';
-import { designed, now, runSteps, stepModel, type Item, type Rec, type Step } from './model';
+import { designed, now, runSteps, stepModel, stepTextWithSubSteps, subStepCount, type Item, type Rec, type Step } from './model';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const CAPABILITY = 'build-pipeline@1';
@@ -73,10 +74,18 @@ export function stepBrief(rulesText: string, step: Step): string {
 }
 
 /**
+ * A step as it is sent: its `text` with every sub-step under it (3.1, 3.2: numbered from the step), `subSteps` still
+ * there as the same list in parts. A step with none is the step itself, untouched.
+ */
+export function withSubSteps(step: Step, stepNumber: number): Step {
+  return subStepCount(step) ? { ...step, text: stepTextWithSubSteps(step, stepNumber) } : step;
+}
+
+/**
  * A build as the pipeline takes it: a copy with `rules` and, on every step, the model it runs on (`model`,
  * `modelFrom`, `modelWhy`, `modelPick` = what was picked by hand), `doneMeans` and `brief`. `steps` are the steps that
  * run: the build steps the splitter made when there are some (the plan's own then go along as `planSteps`), else the
- * plan's own. The item is never changed.
+ * plan's own. Every step sent, run or not, has its sub-steps in its text (`withSubSteps`). The item is never changed.
  */
 export function forPipeline(item: Item, rules: readonly BuildRule[] = []): Item {
   const head = rulesBrief(rules);
@@ -86,10 +95,10 @@ export function forPipeline(item: Item, rules: readonly BuildRule[] = []): Item 
   // as `planSteps`, as they were written: never run, never reported on), else the plan's own steps
   const made = designed(item);
   const run: Step[] = runSteps(item);
-  if (made) { out.planSteps = out.steps; delete out.buildSteps; }
+  if (made) { out.planSteps = (out.steps as Step[]).map((st, i) => withSubSteps(st, i + 1)); delete out.buildSteps; }
   out.steps = (JSON.parse(JSON.stringify(run)) as Step[]).map((st, i) => {
     const m = stepModel(item, run[i]!);
-    const next: Step = { ...st, modelPick: st.model || '', model: m.model, modelFrom: m.source, modelWhy: m.why };
+    const next: Step = { ...withSubSteps(st, i + 1), modelPick: st.model || '', model: m.model, modelFrom: m.source, modelWhy: m.why };
     next.doneMeans = doneMeans(next);
     next.brief = stepBrief(head, next);
     return next;
