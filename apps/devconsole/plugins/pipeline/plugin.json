@@ -3,7 +3,7 @@
   "id": "pipeline",
   "label": "Pipeline",
   "version": "1.3.0",
-  "description": "The pipeline that runs Build Studio's builds from the new console: it takes queued builds, runs their steps, opens the PR, watches CI, fixes what goes red and lands what Brett approved in the sandbox. It is off until it is switched on, and only one pipeline ever runs.",
+  "description": "The pipeline that runs Build Studio's builds from the new console: it takes queued builds, runs their steps, opens the PR, watches CI, fixes what goes red and lands what is green (with the sandbox gate switched on, only what Brett approved in the sandbox). It is off until it is switched on, and only one pipeline ever runs.",
   "icon": "star",
   "audience": "owner",
   "commands": [
@@ -32,6 +32,7 @@
   ],
   "settings": [
     { "key": "stuckAlertMinutes", "label": "Tell me when a build is stuck for", "type": "number", "default": 15, "min": 1, "max": 240, "unit": "minutes", "level": "basic", "section": "Alerts", "hint": "A build that cannot move shows on the Pipeline's page at once. After this long it is told once more, loudly." },
+    { "key": "sandboxGate", "label": "Ask me in the sandbox before a build lands", "type": "boolean", "default": false, "level": "basic", "section": "Landing", "hint": "On: a build that changes a screen waits for your approval in the sandbox before it merges. Off: a build lands as soon as CI is green on its commit." },
     { "key": "testLane", "label": "Run the test lane", "type": "boolean", "default": true, "level": "developer", "section": "Lanes", "hint": "Test builds run beside the live line, in their own queue and slot. Off: only live builds run." },
     { "key": "hangMinutes", "label": "Stop a run that has written nothing for", "type": "number", "default": 15, "min": 5, "max": 240, "unit": "minutes", "level": "developer", "section": "Runs", "hint": "A run that is silent this long is stopped and started again like a crashed one. It is never stopped just for running long." },
     { "key": "switchWaitMinutes", "label": "The switch waits for a landing build at most", "type": "number", "default": 120, "min": 5, "max": 720, "unit": "minutes", "level": "administrator", "section": "The switch", "hint": "The switch to this pipeline, or back, starts only when no build is landing. After this long it gives up, with nothing changed, and says so." },

@@ -385,6 +385,25 @@ def gate_installed() -> bool:
     return (Path(os.environ.get("GATE_CRON_DIR") or "/etc/cron.d") / "sandbox-gate").is_file()
 
 
+def gate_required(cwd: Path) -> bool | None:
+    """Whether main's branch protection requires the sandbox gate's status (GATE_CONTEXT) to merge. With the sandbox
+    gate switched off nothing writes that status, so a PR could then never merge: the lander says so as stuck instead
+    of waiting. False when main has no protection or does not require it; None when it cannot be read (the merge then
+    says itself whether GitHub refuses it). This piece only reads the protection, it never changes it."""
+    try:
+        raw = _run([gh(), "api", f"repos/{{owner}}/{{repo}}/branches/{BASE}/protection/required_status_checks"], cwd)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
+        return False if re.search(r"not protected|HTTP 404|Not Found", str(e), re.I) else None
+    try:
+        got = json.loads(raw or "{}")
+    except ValueError:
+        return None
+    if not isinstance(got, dict):
+        return None
+    names = [str(c) for c in got.get("contexts") or []] + [str((c or {}).get("context") or "") for c in got.get("checks") or [] if isinstance(c, dict)]
+    return GATE_CONTEXT in names
+
+
 def gate(number: int, cwd: Path) -> dict[str, Any]:
     """Where a PR stands at the sandbox gate: {state: merged | none | pending | approved | denied | failed, sha, note}.
     `approved` with `noScreen` = the gate passed it because it changes no screen; he was not asked.
