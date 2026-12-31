@@ -38,7 +38,11 @@ BS = "build-studio"
 CONTAINER = "devconsole"
 DOMAIN = "devconsole.amberxai.com"
 WHO = "pipeline"   # the name the calls are signed as (a hub admin's session, made inside the container)
-BODY_MAX = 60 * 1024   # the host takes 64 KB a request
+# The largest call the door sends, in bytes of the JSON body. The console takes up to 1 MB (1024 * 1024 bytes) on
+# /api/shell/run; this stays a little under it. It must hold the largest design the splitter may make (report
+# `design`: 40 build steps of up to 12,000 characters each, with the plan's words carried into them, about 500 KB),
+# sent whole in one call. A call over it is refused with this number in its words, never cut.
+BODY_MAX = 1000 * 1024
 
 # Run inside the console's container: one signed request to its own port. The secret never leaves the container.
 SIGNED_CALL = r"""
@@ -100,7 +104,7 @@ class Door:
                 raise Unreachable(f"the console at {self.url} did not answer ({type(e).__name__})") from None
         try:
             out = subprocess.run(["docker", "exec", "-i", self.container, "node", "-e", SIGNED_CALL, self.domain, WHO],
-                                 input=payload, capture_output=True, text=True, timeout=timeout + 10)
+                                 input=payload, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout + 10)
         except (OSError, subprocess.TimeoutExpired) as e:
             raise Unreachable(f"the {self.container} container could not be asked ({type(e).__name__})") from None
         if out.returncode != 0:
@@ -113,9 +117,12 @@ class Door:
 
     def run(self, command: str, args: dict[str, Any] | None = None, timeout: int = 40) -> dict[str, Any]:
         """Run one command. Returns the shell's answer (a dict with ok true). Raises Refused or Unreachable."""
-        payload = json.dumps({"command": command, "args": args or {}})
-        if len(payload.encode()) > BODY_MAX:
-            raise Refused("invalid", f"{command}: the call is over {BODY_MAX // 1024} KB")
+        # ensure_ascii=False: a character outside ASCII (…, –, é) goes as its own UTF-8 bytes, not a 6-byte \uXXXX
+        payload = json.dumps({"command": command, "args": args or {}}, ensure_ascii=False)
+        size = len(payload.encode())
+        if size > BODY_MAX:
+            raise Refused("invalid", f"{command}: the call is {size:,} bytes, over the door's limit of {BODY_MAX:,} bytes "
+                                     f"({BODY_MAX // 1024} KB); nothing was sent")
         status, text = self._ask(payload, timeout)
         if status == 0 or status >= 502:
             raise Unreachable(f"the console did not answer {command} ({text[:120] or status})")
@@ -189,7 +196,7 @@ class ShellStudio:
 
     def _rules(self, args: dict[str, Any]) -> dict[str, Any]:
         """The call with the rules handed in; without them when they would not fit (the brief then gets them at launch)."""
-        if self.rules and len(json.dumps({**args, "rules": self.rules}).encode()) < BODY_MAX - 2048:
+        if self.rules and len(json.dumps({**args, "rules": self.rules}, ensure_ascii=False).encode()) < BODY_MAX - 2048:
             return {**args, "rules": self.rules}
         return args
 

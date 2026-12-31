@@ -62,7 +62,7 @@ import { createRulesBook } from '../../../framework/core/rules-book';
 import { rulesCommands } from '../../../framework/core/rules-commands';
 import rulesDoc from '../../../framework/schemas/framework-rules.json';
 import { LANDED_DIR, loadHostFiles } from './files';
-import { HOST_ENV, HOST_PORT, MAX_BODY_BYTES, createHost, hostCommands, hostInfo, type HostRequest, type HostResponse } from './host';
+import { HOST_ENV, HOST_PORT, bodyLimitOf, createHost, readBody, hostCommands, hostInfo, type HostRequest, type HostResponse } from './host';
 import { createBackendProxy } from './backend-proxy';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pluginSource, standaloneFolders } from './plugins';
@@ -391,18 +391,17 @@ async function main() {
     }
     // a file's bytes never go through the shell: straight to the file service and back, as streams
     if (relay && (req.url ?? '').startsWith('/api/files/')) { void asking.exit(() => relay!.handle(req, res)).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); return; }
-    const chunks: Buffer[] = [];
-    let size = 0;
-    let tooBig = false;
-    req.on('data', (c: Buffer) => { size += c.length; if (size > MAX_BODY_BYTES) tooBig = true; else chunks.push(c); });
+    // the body is read up to its address's limit (1 MB on /api/shell/run, 64 KB elsewhere) and no further: over it the
+    // read stops, the host refuses it with the limit named, and the connection is closed so the rest is never taken in
     req.on('error', () => { res.destroy(); });
-    req.on('end', () => {
+    void readBody(req, bodyLimitOf(req.url), req.headers['content-length']).then((read) => {
       const headers: Record<string, string | undefined> = {};
       for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(',') : v;
-      const request: HostRequest = { method: req.method ?? 'GET', url: req.url ?? '/', headers, body: tooBig ? 'x'.repeat(MAX_BODY_BYTES + 1) : Buffer.concat(chunks).toString('utf8') };
+      const request: HostRequest = { method: req.method ?? 'GET', url: req.url ?? '/', headers, body: read.body, ...(read.tooBig ? { bodyTooBig: true } : {}) };
+      if (read.tooBig) { res.shouldKeepAlive = false; res.on('finish', () => { setTimeout(() => req.destroy(), 2_000).unref(); }); }
       // nobody is asking yet: the host says who, from the hub's signed answer, before anything is read or saved
       void hubSession.run(hubCookieOf(headers.cookie), () => asking.exit(() => host.handle(request))).then((r) => send(req, res, r));
-    });
+    }, () => { res.destroy(); });
   });
   server.keepAliveTimeout = 120_000;
   const port = Number(env(HOST_ENV.port)) || HOST_PORT;

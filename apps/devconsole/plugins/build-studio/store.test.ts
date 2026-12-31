@@ -24,8 +24,8 @@
  *   - uninstalling the plugin leaves a row or a setting behind
  *   - a row of any table is not an object, uses the field kept for its owner's user id, or a store made for an owner
  *     does not write that id on every row and take it off as it reads
- *   - the copy from the old Build Studio (`importer.ts`, `relay.ts`), through a door that takes 64 KB a message as
- *     the console's does, loses a plan, step, archived row, test run, the undo list or the fix library, brings one
+ *   - the copy from the old Build Studio (`importer.ts`, `relay.ts`), through a door that takes no more than the
+ *     console's does (`MAX_BODY_BYTES`), in messages the relay keeps under `MESSAGE_MAX`, loses a plan, step, archived row, test run, the undo list or the fix library, brings one
  *     twice, sends what did not change, takes a short list from the data service, or writes anything to the old side
  */
 import { AMBERX_SQL, createAmberxDb } from '../../../../framework/core/amberx-db';
@@ -558,7 +558,7 @@ async function main() {
     check('the test log\'s list carries it too', (await fresh().testLogList()).rows.every((r) => typeof r.sum === 'string'));
   }
 
-  /* ---------------------------------------------------------------- the copy from the old Build Studio, through a door that takes 64 KB */
+  /* ---------------------------------------------------------------- the copy from the old Build Studio, through a door as big as the console's */
 
   {
     // this Build Studio, the real plugin, on a Postgres of its own; its door refuses a message over the console's limit
@@ -577,7 +577,7 @@ async function main() {
       const size = new TextEncoder().encode(JSON.stringify({ command, args })).length;
       const snap: any = (args as any).snapshot ?? {};
       messages.push({ command, bytes: size, piece: !!snap.piece, plans: snap.state?.items?.length ?? 0, rows: snap.archive?.length ?? 0 });
-      if (size > MAX_BODY_BYTES) return { ok: false, code: 'invalid', message: 'The body must be a JSON object (64 KB at most).' };
+      if (size > MAX_BODY_BYTES) return { ok: false, code: 'invalid', message: `The body must be a JSON object (${Math.round(MAX_BODY_BYTES / 1024)} KB at most).` };
       const answer = await shell2.run(command, JSON.parse(JSON.stringify(args)));
       return tamper ? tamper(command, args, answer) : answer;
     };
@@ -781,6 +781,57 @@ async function main() {
       && !wallVerify(wallKey, h['x-auth-sig'], 'relay', 'admin', '', 'devconsole.amberxai.com', 1_800_000_000) && !wallVerify('z'.repeat(40), h['x-auth-sig'], 'relay', 'admin', '', 'sandbox.amberxai.com', 1_800_000_000), JSON.stringify(h));
     const gone2: any = await loader2.uninstall(ID);
     check('uninstalling after a copy leaves no row of it behind', gone2.ok !== false && (await rows2()).length === 0, JSON.stringify(await rows2()));
+  }
+
+  /* ---------------------------------------------------------------- the largest design the splitter may send, kept whole */
+
+  {
+    // the real plugin on a Postgres of its own; a design of 40 build steps of 12,000 characters each (the rules' most,
+    // about 500 KB) comes in as one pipeline report and is saved by the real store
+    const data3 = standInData();
+    const db3 = createAmberxDb({ sql: standInWalls({ query: (text: string, params: unknown[] = []) => data3.query(text, params) }) });
+    await db3.migrate();
+    const shell3 = createAmberxShell({ db: db3 });
+    const loader3 = createPluginLoader({ shell: shell3, source: () => [{ folder: ID, manifest: shipped as PluginManifest, load: () => ({ commands: plugin.commands, start: plugin.start, stop: plugin.stop }) }] });
+    const apps3 = createAppRegistry({ shell: shell3, catalog: [{ $axf: 'amberx-app@1', id: String(shipped.app ?? 'devconsole'), name: 'Dev Console', icon: 'layers', version: '0.0.0', description: 'The app Build Studio is a plugin of', plugins: [ID] }] as any, loader: loader3 });
+    check('the real plugin loads for the largest design', ((await apps3.restore()) as any).ok);
+    const run3 = (cmd: string, args: Record<string, unknown> = {}): Promise<any> => shell3.run(`${ID}.${cmd}`, args);
+    await run3('driver.take', { snapshot: { state: { items: [], pipeline: { id: 'none', state: 'off' } } }, confirm: true, by: 'test' });
+    const STEPS = 40;
+    const CHARS = 12_000;
+    // every step's text is its own: its number, then varied words, so a cut, a swap or a mix-up shows
+    const stepText = (n: number) => { const head = `Step ${n} of ${STEPS}. `; let t = head; for (let i = 0; t.length < CHARS; i++) t += `word${(n * 7919 + i) % 10007} `; return t.slice(0, CHARS - 1) + '.'; };
+    const texts = Array.from({ length: STEPS }, (_x, i) => stepText(i + 1));
+    const big = await run3('plan.add', { title: 'The largest design', steps: [{ title: 'All of it', text: 'the whole plan' }] });
+    const planStep = big.plan?.steps?.[0]?.id;
+    const sentIt = await run3('emergency', { id: big.plan?.id });
+    const design = { slots: 6, steps: texts.map((text, i) => ({ id: `d${i + 1}`, title: `Build step ${i + 1}`, text, files: [`apps/x/part-${i + 1}.ts`], ...(i ? { after: [`d${i}`] } : {}), covers: [planStep], minutes: 20 })) };
+    const report = { id: big.plan?.id, status: 'splitting', design };
+    const reportBytes = new TextEncoder().encode(JSON.stringify({ command: `${ID}.pipeline.report`, args: report })).length;
+    check('the design is the largest the rules allow: 40 steps of 12,000 characters, about 500 KB, under the 1 MB a report may be',
+      big.ok && sentIt.ok !== false && texts.every((t) => t.length === CHARS) && reportBytes > 450 * 1024 && reportBytes < 1000 * 1024, JSON.stringify({ reportBytes, add: big.ok, sent: sentIt.ok, said: sentIt.said ?? sentIt.message }));
+    const took = await run3('pipeline.report', report);
+    check('the pipeline report with the whole design is taken', took.ok !== false && (took.build?.buildSteps ?? []).length === STEPS, JSON.stringify({ ok: took.ok, message: took.message, n: (took.build?.buildSteps ?? []).length }));
+    const answered = (took.build?.buildSteps ?? []) as any[];
+    check('the answer that comes back holds every build step with its whole text, in order', answered.length === STEPS && answered.every((st, i) => st.text === texts[i] && st.title === `Build step ${i + 1}`),
+      JSON.stringify(answered.map((st) => String(st.text ?? '').length)));
+    // read back by a store that remembers nothing, straight from the rows
+    const tableOf3 = (t: string) => { const d = db3.table(OWNER, t); return { get: (r: string) => d.get(r, null), put: (r: string, v: unknown) => d.put(r, v), delete: (r: string) => d.delete(r), rows: () => d.ids() }; };
+    const ctx3 = { table: tableOf3, settings: db3.settings(OWNER) } as unknown as StoreContext;
+    const back = await createStore(ctx3, { now }).load();
+    const kept: any = back.items.find((it: Row) => it.id === big.plan?.id);
+    check('saved by the real store and read back whole: 40 build steps, every text unchanged, the plan as it was written',
+      !!kept && (kept.buildSteps ?? []).length === STEPS && kept.buildSteps.every((st: any, i: number) => st.text === texts[i] && same(st.files, [`apps/x/part-${i + 1}.ts`])) && kept.steps.length === 1 && kept.steps[0].text === 'the whole plan',
+      JSON.stringify({ kept: !!kept, n: kept?.buildSteps?.length, lengths: (kept?.buildSteps ?? []).map((st: any) => String(st.text ?? '').length) }));
+    const row3: any = await db3.table(OWNER, 'items').get(String(big.plan?.id), null);
+    check('the build\'s row holds the whole design (one row, nothing cut)', !!row3 && JSON.stringify(row3).length > STEPS * CHARS, String(JSON.stringify(row3 ?? null).length));
+    const shown = await run3('plan', { id: big.plan?.id });
+    check('the build read through the shell again holds every step\'s whole text', shown.ok !== false && (shown.plan?.buildSteps ?? []).length === STEPS && shown.plan.buildSteps.every((st: any, i: number) => st.text === texts[i]));
+    // one step more than the rules allow is refused with the rule's own number, and nothing changes
+    const tooMany = await run3('pipeline.report', { id: report.id, design: { steps: [...design.steps, { ...design.steps[0], id: 'd-extra' }].concat(Array.from({ length: 20 }, (_x, i) => ({ ...design.steps[0]!, id: `d-more-${i}`, text: 'x' }))) } });
+    check('a design over the rules\' most steps is refused in words that name the limit, never cut short', tooMany.ok === false && /at most \d+ build steps/.test(String(tooMany.message))
+      && ((await createStore(ctx3, { now }).load()).items.find((it: Row) => it.id === big.plan?.id) as any)?.buildSteps?.every((st: any, i: number) => st.text === texts[i]), JSON.stringify(tooMany).slice(0, 300));
+    await loader3.uninstall(ID);
   }
 
   /* ---------------------------------------------------------------- nothing anywhere but the plugin's own rows in Postgres */

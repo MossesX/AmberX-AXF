@@ -139,7 +139,8 @@ library**, whose entries become entries of the Fix Library here, once each.
 - **Read from the rows, not the screen.** The relay reads the old store through the data service (`--from-data`), so
   it works with the old console stopped and gets the undo list whole. The old console is asked only what its
   pipeline is doing.
-- **Messages that fit.** The console's door takes 64 KB a message; the real store is 2.2 MB, one landed build alone
+- **Messages that fit.** The relay keeps every message under 56 KB, which fits the console on either limit (1 MB a
+  message on `/api/shell/run` since Dec 30 2026, 64 KB before); the real store is 2.2 MB, one landed build alone
   is 1.7 MB, the archive 34 MB. So the plans that are missing or changed go a few at a time, the archive a page at a
   time, and anything bigger than one message in pieces this Build Studio puts together (`importer.ts`). The last
   message names every plan with its mark, so the copy is whole or not at all. A Build Studio from before this is
