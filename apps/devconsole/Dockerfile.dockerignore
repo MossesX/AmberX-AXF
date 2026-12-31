@@ -41,6 +41,8 @@
 **/node_modules
 **/*.test.ts
 **/*.test.mjs
+# the setup a plugin's tests share (a plugin with its code in sub-folders, like build-studio/screen/): a test file too
+**/test-setup.ts
 **/.env
 **/.env.*
 **/*.env

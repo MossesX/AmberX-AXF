@@ -20,7 +20,7 @@
  * When the workflow runs at all (Brett, Nov 28 2026): a push to main, or a workflow_dispatch. It has
  * no pull_request trigger: a branch gets its CI run by a workflow_dispatch on that branch.
  *
- * Parts (one workflow output each): android, web, console, server, framework, docs-only. PART_RULES below is the path →
+ * Parts (one workflow output each): android, web, console, server, framework, devconsole, docs-only. PART_RULES below is the path →
  * part map; a path nothing lists counts as every part (an unknown path is never skipped).
  *
  * Modes:
@@ -50,8 +50,20 @@ const ROOT = resolve(HERE, '../..');
 
 export const SCOPE_FRAME = 'ci-scope@1';
 /** The jobs (and app builds inside the console job) a change can need. */
-export const KEYS = Object.freeze(['engine', 'console', 'molly', 'walkthrough', 'android']);
+export const KEYS = Object.freeze(['engine', 'console', 'molly', 'walkthrough', 'android', 'devconsole']);
 const ALL = Object.freeze(Object.fromEntries(KEYS.map((k) => [k, true])));
+
+/*
+ * Files every build rewrites on its own (the tracker, the plan, the libraries index) and a check kept in a file of its
+ * own (framework/cli/ci-checks.d/<id>.json). They are data the always-on checks read (validate, tracker --check,
+ * check-ci-scope in the cheap job; the `always` checks in the sweep), so on their own they turn on no heavy job: not
+ * the old console's job (re-bake and build, theme swap, library templates, Python smoke, plugin tests), not X Gallery,
+ * not Android. A ci-checks.d file also runs its own check (the id = the file's name) wherever the sweep runs.
+ */
+export const GENERATED = /^(tracker\.json|framework\/plan\/plan\.json|framework\/catalog\/libraries\.json|framework\/cli\/ci-checks\.d\/[^/]+\.json)$/;
+/** The new console (Dev Console 2.0): its own part, `devconsole`, and its own checks (those listing a path under it). */
+export const DEVCONSOLE = /^apps\/devconsole\//;
+export const DEVCONSOLE_REL = 'apps/devconsole/';
 
 /** Paths → what they need, first match wins. Anything not listed runs everything (an unknown path is never skipped). */
 export const RULES = Object.freeze([
@@ -60,8 +72,10 @@ export const RULES = Object.freeze([
   { re: /^framework\/(core|react|ui|schemas|libs|assets)\//, needs: 'all' },
   { re: /^framework\/spec\/fixtures\//, needs: 'all' },
   { re: /^framework\/android\//, needs: ['engine', 'android'] },
+  { re: GENERATED, needs: ['engine'] },                     // generated data and a ci-checks.d file: the sweep's always-on checks only
   { re: /^framework\//, needs: ['engine', 'console'] },
   { re: /^apps\/console-web\//, needs: ['engine', 'console'] },
+  { re: DEVCONSOLE, needs: ['engine', 'devconsole'] },      // the new console: its own key, never the old console's
   { re: /^apps\/molly\//, needs: ['engine', 'console', 'molly'] },
   { re: /^apps\/walkthrough-studio\//, needs: ['engine', 'console', 'walkthrough'] },
   { re: /^apps\/(console|console-droid|voicevault|axhub-android|phone-connect)\//, needs: ['engine', 'android'] },
@@ -108,7 +122,7 @@ export function touchedPlugins(files) {
 // ------------------------------------------------------------------ parts (what the workflow's jobs read)
 
 /** The parts of the repo a change can touch; one workflow output each. `docs-only` is true when nothing else is. */
-export const PARTS = Object.freeze(['android', 'web', 'console', 'server', 'framework', 'docs-only']);
+export const PARTS = Object.freeze(['android', 'web', 'console', 'server', 'framework', 'devconsole', 'docs-only']);
 export const CODE_PARTS = Object.freeze(PARTS.filter((p) => p !== 'docs-only'));
 /** The app builds inside the console job that have their own switch. */
 export const WEB_APPS = Object.freeze({ molly: /^apps\/molly\//, walkthrough: /^apps\/walkthrough-studio\// });
@@ -121,6 +135,9 @@ export const WEB_APPS = Object.freeze({ molly: /^apps\/molly\//, walkthrough: /^
  *   console    the console app and what it bakes or checks: the console job;
  *   server     Python: the console job (API, MCP, plugin self-tests);
  *   framework  framework tools, specs, deploy scripts, services: the Node sweep;
+ *   devconsole the new console (apps/devconsole/): its own checks in the engine and console jobs, never the old
+ *              console's re-bake and build, theme swap, library templates, Python smoke, plugin tests, X Gallery or
+ *              Android (workflow output `devconsole`);
  *   docs-only  every changed file is docs or status data: no heavy job.
  */
 export const PART_RULES = Object.freeze([
@@ -130,9 +147,15 @@ export const PART_RULES = Object.freeze([
   { re: /^framework\/spec\/fixtures\//, parts: 'all' },
   { re: /^framework\/android\//, parts: ['android'] },
   { re: /^framework\/python\//, parts: ['server', 'framework'] },
+  // generated data (tracker, plan, libraries index) and a ci-checks.d file: no heavy job of their own; the cheap job
+  // (validate, tracker --check, check-ci-scope) reads them, and they ride along with whatever else the change touches
+  { re: GENERATED, parts: [] },
   { re: /^framework\//, parts: ['framework', 'console'] },
   { re: /^apps\/console-web\/(server\/|plugins\/[^/]+\/server\/|.*\.py$|.*requirements[^/]*\.txt$)/, parts: ['console', 'server'] },
   { re: /^apps\/console-web\//, parts: ['console', 'web'] },
+  // the new console: part `devconsole`, workflow output `devconsole` (needs.ci-scope.outputs.devconsole); step 2 of
+  // build p-bfe46a13 wires .github/workflows/android.yml to it
+  { re: DEVCONSOLE, parts: ['devconsole'] },
   { re: /^apps\/(molly|walkthrough-studio)\//, parts: ['web'] },
   { re: /^apps\/(console|console-droid|voicevault|axhub-android|phone-connect)\//, parts: ['android'] },
   { re: /^apps\/demo\//, parts: ['framework'] },          // validated by the sweep; deploy.yml builds and publishes it
@@ -156,7 +179,7 @@ export function partsOf(path) {
   return ANDROID_FILE.test(p) && !r.parts.includes('android') ? [...r.parts, 'android'] : r.parts;
 }
 
-/** The parts of a change: { android, web, console, server, framework, 'docs-only', molly, walkthrough, files, why }. */
+/** The parts of a change: { android, web, console, server, framework, devconsole, 'docs-only', molly, walkthrough, files, why }. */
 export function partsFor(files) {
   const out = Object.fromEntries(PARTS.map((k) => [k, false]));
   const why = {};
@@ -337,6 +360,10 @@ export function lightCommands(files, { exists = () => false, list = () => [] } =
  *            app, framework tools, deploy …) runs every plugin's tests, since any of them may use it.
  * Everything runs when a changed file is shared framework code or CI itself (SHARED), when a code path is listed by no
  * check and is no plugin file (an unknown path is never skipped), or when there is no file list at all.
+ * The new console (apps/devconsole/) is apart: its files run the checks covering them, never every old console
+ * plugin's tests, and a path under it no new-console check lists (a check with a path under apps/devconsole/) runs
+ * every new-console check, not everything. GENERATED files run only the always-on checks (and a ci-checks.d file its
+ * own check): the checks that merely list them (the plan, the libraries index) are not picked for them.
  */
 export const SHARED = Object.freeze([/^\.github\//, /^framework\/(core|react|ui|schemas|libs|assets)\//, /^framework\/spec\/fixtures\//]);
 export const PLUGINS_REL = 'apps/console-web/plugins';
@@ -396,11 +423,24 @@ export function testScope(files, { checks = [], graph = [] } = {}) {
   if (!files || files[0] === '*') return everything('no list of changed files');
   const list = files.map(clean).filter(Boolean);
   const picked = new Set(); const touched = new Set(); const unknown = [];
-  let code = false; let outsidePlugins = false;
+  let code = false; let outsidePlugins = false; let allDevconsole = false; let dev = false;
+  const devChecks = checks.filter((c) => (c.paths || []).some((p) => p.startsWith(DEVCONSOLE_REL)));
   for (const f of list) {
     if (SHARED.some((re) => re.test(f))) return everything(`shared code: ${f}`);
+    if (GENERATED.test(f)) {
+      code = true;
+      const own = f.match(/^framework\/cli\/ci-checks\.d\/([^/]+)\.json$/);
+      if (own && checks.some((c) => c.id === own[1])) picked.add(own[1]);
+      continue;
+    }
     if (isDoc(f)) continue;
     code = true;
+    if (DEVCONSOLE.test(f)) {
+      dev = true;
+      checks.filter((c) => covers(c, f)).forEach((c) => picked.add(c.id));
+      if (!devChecks.some((c) => covers(c, f))) allDevconsole = true;
+      continue;
+    }
     const m = f.match(new RegExp(`^${PLUGINS_REL}/([^/]+)/`));
     const inPlugin = m && !m[1].startsWith('_') && !m[1].startsWith('.');
     if (inPlugin) touched.add(m[1]); else outsidePlugins = true;
@@ -409,10 +449,12 @@ export function testScope(files, { checks = [], graph = [] } = {}) {
     if (!hits.length && !inPlugin) unknown.push(f);
   }
   if (unknown.length) return { ...everything(`no check lists ${unknown[0]}${unknown.length > 1 ? ` (+${unknown.length - 1} more)` : ''}`), unknown };
+  if (allDevconsole) devChecks.forEach((c) => picked.add(c.id));
   if (code) checks.filter((c) => c.always).forEach((c) => picked.add(c.id));
   const byJob = Object.fromEntries(TEST_JOBS.map((j) => [j, checks.filter((c) => c.job === j && picked.has(c.id)).map((c) => c.id)]));
   const plugins = outsidePlugins ? '*' : pluginsToTest([...touched], graph);
-  return { all: false, why: outsidePlugins ? 'code outside the console plugins: every plugin\'s tests' : `${touched.size} plugin(s) changed`, checks: byJob, plugins, touchedPlugins: [...touched].sort(), unknown: [] };
+  const why = outsidePlugins ? 'code outside the console plugins: every plugin\'s tests' : [`${touched.size} plugin(s) changed`, dev && 'the new console\'s checks', allDevconsole && 'a new-console path no check lists: every new-console check'].filter(Boolean).join('; ');
+  return { all: false, why, checks: byJob, plugins, touchedPlugins: [...touched].sort(), unknown: [] };
 }
 
 /** One plugin's own tests, found in its folder (the same files CI ran by glob): test.py, toolbar.test.mjs, test.mts. */

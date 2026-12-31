@@ -45,6 +45,7 @@ jobs:
       console: ${{ steps.s.outputs.console }}
       server: ${{ steps.s.outputs.server }}
       framework: ${{ steps.s.outputs.framework }}
+      devconsole: ${{ steps.s.outputs.devconsole }}   # the new console (apps/devconsole/): its own checks in the engine and console jobs, never the old console's steps
       docs-only: ${{ steps.s.outputs.docs-only }}
       molly: ${{ steps.s.outputs.molly }}
       walkthrough: ${{ steps.s.outputs.walkthrough }}
@@ -138,7 +139,7 @@ jobs:
     name: Build engine sweep (Node)
     needs: ci-scope
     # the sweep checks every code part (framework tools and specs, deploy scripts, plugin tests, asset conformance of web and Kotlin UI)
-    if: ${{ needs.ci-scope.outputs.framework == 'true' || needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.android == 'true' }}
+    if: ${{ needs.ci-scope.outputs.framework == 'true' || needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.android == 'true' || needs.ci-scope.outputs.devconsole == 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -185,7 +186,9 @@ jobs:
   console:
     name: Web Dev Console (React/TS) + Python API
     needs: ci-scope
-    if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
+    # The new console (devconsole) runs only its console checks here: every old console step below (re-bake and build,
+    # theme swap, plugin tests, library templates, Python API + MCP smoke, the dist upload) needs console, web or server.
+    if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' || needs.ci-scope.outputs.devconsole == 'true' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -194,6 +197,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Re-bake the framework into the console and build it
+        if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
         working-directory: apps/console-web
         run: |
           rm -rf src/axf && mkdir -p src/axf && for d in core react ui schemas libs; do cp -r ../../framework/$d src/axf/; done && node ../../framework/cli/shared-assets.mjs bake .
@@ -233,6 +237,9 @@ jobs:
           {
             pip install -r apps/console-web/server/requirements.txt httpx
             (cd framework && npm install --no-audit --no-fund --silent)
+            # the console's control inventory (generated, never committed; check-settings-open reads it): the console build
+            # above writes it, a new-console change skips that build, so write it here when missing (a text scan, no install)
+            node apps/console-web/scripts/control-inventory.mjs --check
             # every console check of framework/cli/ci-checks.mjs this change needs (job console)
             node framework/cli/ci-scope.mjs run --job console --ids "${{ needs.ci-scope.outputs.console-checks }}"
           } 2>&1 | tee /tmp/web-tests.log
@@ -258,13 +265,16 @@ jobs:
       - if: ${{ needs.ci-scope.outputs.plugins == '*' || contains(needs.ci-scope.outputs.plugins, ' plugin-commands ') }}
         run: python apps/console-web/plugins/plugin-commands/server/test_plugin_commands.py  # plugin commands: /api/control/<plugin>/<command>, deletes confirm, actions to the console, MCP tools follow the plugins  # axf-plugin:plugin-commands
       - name: Console plugins' own tests in scope (each plugin's test.py, toolbar.test.mjs, test.mts; the changed plugins and every plugin that needs them, or all)
+        if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
         run: node framework/cli/ci-scope.mjs run --job plugins --plugins "${{ needs.ci-scope.outputs.plugins }}"
       - name: Library templates — generate every template for web + Python and compile them
+        if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
         run: |
           set -e
           cd framework && npm install --no-audit --no-fund --silent && cd ..
           for t in $(ls framework/library-templates | grep -v '\.'); do node framework/cli/axf.mjs new-library ci-$t --template $t --ports web,python > /dev/null; node framework/cli/axf.mjs compile-library ci-$t; done
       - name: Python API + MCP smoke (health, libraries, init + install, MCP tools)
+        if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
         working-directory: apps/console-web/server
         env:
           # the interpreter has aborted (SIGABRT, core dumped) at exit after every assert passed (Nov 30 2026): print
@@ -305,6 +315,7 @@ jobs:
           os._exit(0)
           PY
       - uses: actions/upload-artifact@v4
+        if: ${{ needs.ci-scope.outputs.console == 'true' || needs.ci-scope.outputs.web == 'true' || needs.ci-scope.outputs.server == 'true' }}
         with:
           name: console-web-dist
           path: apps/console-web/dist

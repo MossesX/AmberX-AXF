@@ -35,7 +35,8 @@ import { createHmac } from 'node:crypto';
 import { createServer, request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_FRAME, appManifestProblems, appMenuId, appNavId, createAppRegistry } from '../../../framework/core/amberx-apps';
@@ -51,7 +52,7 @@ import { createSettingsPages, type SettingsOwner } from '../../../framework/core
 import { DOCK_DOC, WORKSPACE_FRAME } from '../../../framework/core/amberx-desktop';
 import { SHELL_STORE_OWNER, createAmberxShell } from '../../../framework/core/amberx-shell';
 import { createPluginLoader } from '../../../framework/core/amberx-plugin-loader';
-import { LANDED_DIR, loadHostFiles, readLanded } from './files';
+import { LANDED_DIR, loadHostFiles, readLanded, readPluginFolders } from './files';
 import { pluginSource } from './plugins';
 import { PAGE_ERRORS_COMMAND, PAGE_ERRORS_TABLE, PAGE_ERROR_COMMAND, PAGE_ERROR_FRAME, pageErrorCommands } from '../page-errors.mjs';
 import { pageErrorChecks } from '../page-errors.test.mjs';
@@ -817,6 +818,43 @@ async function main() {
   check('a build context without a folder the image copies is named', contextGaps(docker, ctxOpened.filter((p) => p !== 'framework/libs/skins'), e2eSeed).context.join(',') === 'framework/libs/skins,framework/libs/skins/fonts');
 
   check('the image carries the plugin folders: bundled, and as text for the contract check', instructions.filter((l) => l.trim() === 'COPY apps/devconsole/plugins ./plugins').length === 2 && ignore.includes('!apps/devconsole/plugins') && ignore.includes('**/*.test.ts'));
+  check('the image leaves out the setup a plugin\'s tests share, as it leaves out the tests', ignore.includes('**/test-setup.ts'));
+
+  /* ---- a plugin with code in a sub-folder (build-studio/screen/ is the first): read, checked, loaded and run ---- */
+  // A small plugin made for this test, in a folder of its own outside the repo: its index.ts imports a file of a
+  // sub-folder, which imports one a folder deeper. Its tests and their shared setup import from outside the folder,
+  // as a plugin's tests do; they never ship as its code, so they must not count against the contract.
+  const subRoot = mkdtempSync(join(tmpdir(), 'amberx-subfolder-plugins-'));
+  try {
+    const put = (rel: string, text: string) => { mkdirSync(dirname(join(subRoot, rel)), { recursive: true }); writeFileSync(join(subRoot, rel), text); };
+    const probeManifest = (id: string) => `{ "$axf": "amberx-plugin@1", "id": "${id}", "label": "Sub-folder probe", "version": "1.0.0",
+      "commands": [{ "id": "hello", "label": "Say hello from the sub-folder", "effect": "read", "phrases": ["say hello from the sub folder ${id}"] }] }\n`;
+    put('sub-probe/plugin.json', probeManifest('sub-probe'));
+    put('sub-probe/index.ts', "import { greet } from './parts/greet';\nexport const commands = { hello: async () => ({ ok: true, said: greet('the sub-folder') }) };\n");
+    put('sub-probe/parts/greet.ts', "import { WORD } from './deeper/word';\nexport function greet(where: string): string { return `${WORD} from ${where}`; }\n");
+    put('sub-probe/parts/deeper/word.ts', "export const WORD = 'hello';\n");
+    put('sub-probe/parts/greet.test.ts', "import { readPluginFolders } from '../../../../server/files';\nimport { greet } from './greet';\nconsole.log(greet('a test'), readPluginFolders);\n");
+    put('sub-probe/parts/test-setup.ts', "import { createAmberxShell } from '../../../../../framework/core/amberx-shell';\nexport const shell = createAmberxShell();\n");
+    // the same plugin, but a file in its sub-folder reaches outside the folder: the contract covers sub-folders too
+    put('sub-leak/plugin.json', probeManifest('sub-leak'));
+    put('sub-leak/index.ts', "import { leak } from './parts/leak';\nexport const commands = { hello: async () => ({ ok: true, said: String(leak) }) };\n");
+    put('sub-leak/parts/leak.ts', "export { pluginSource as leak } from '../../../server/plugins';\n");
+    const subFolders = readPluginFolders(subRoot);
+    const probe = subFolders.find((f) => f.folder === 'sub-probe');
+    check('a plugin\'s files are read from its sub-folders too, by their path inside the folder', !!probe && Object.keys(probe.files).sort().join() === 'index.ts,parts/deeper/word.ts,parts/greet.ts', Object.keys(probe?.files ?? {}).join());
+    check('its tests and their shared setup, in a sub-folder, are left out as the tests beside index.ts are', !!probe && !Object.keys(probe.files).some((k) => /\.test\.|test-setup/.test(k)));
+    const subShell = createAmberxShell();
+    const subLoader = createPluginLoader({ shell: subShell, source: pluginSource(subFolders, { root: subRoot }) });
+    const subLoaded = await subLoader.load('sub-probe');
+    check('the plugin loader loads a plugin whose main file imports a file of its sub-folder', subLoaded.ok === true, JSON.stringify(subLoaded).slice(0, 400));
+    const subSaid = await subShell.run('sub-probe.hello', {});
+    check('and its command runs the sub-folder\'s code', subSaid.ok === true && (subSaid as { said?: string }).said === 'hello from the sub-folder', JSON.stringify(subSaid).slice(0, 300));
+    const subVoice = await subShell.voice('say hello from the sub folder sub-probe');
+    check('by voice too', subVoice.ok === true && (subVoice as { said?: string }).said === 'hello from the sub-folder', JSON.stringify(subVoice).slice(0, 300));
+    const leaked = await subLoader.load('sub-leak');
+    check('a file in a sub-folder that imports from outside the plugin\'s folder is refused by the contract', leaked.ok === false && leaked.code === 'invalid' && /parts\/leak\.ts: imports/.test(leaked.message ?? ''), JSON.stringify(leaked).slice(0, 300));
+  } finally { rmSync(subRoot, { recursive: true, force: true }); }
+
   check('the image carries the app manifest', instructions.includes('COPY apps/devconsole/app.manifest.json ./apps/devconsole.json') && ignore.includes('!apps/devconsole/app.manifest.json'));
   check('the image carries the page, the desktop\'s layout, the base stylesheet and every asset type of the look', /COPY apps\/devconsole\/index\.html apps\/devconsole\/main\.mjs apps\/devconsole\/page-errors\.mjs apps\/devconsole\/desktop\.css framework\/ui\/axf\.css \.\/web\/$/m.test(docker) && ignore.includes('!apps/devconsole/desktop.css') && LOOK_ASSET_TYPES.every((t) => instructions.includes(`COPY framework/assets/${t} ./assets/${t}`) && ignore.includes(`!framework/assets/${t}`)));
   check('the image carries the parts of the script and of the layout, and what puts them together', instructions.includes(`COPY apps/devconsole/${PARTS_DIR} ./web/${PARTS_DIR}`) && ignore.includes(`!apps/devconsole/${PARTS_DIR}`) && instructions.includes('COPY apps/devconsole/page-parts.mjs ./page-parts.mjs') && ignore.includes('!apps/devconsole/page-parts.mjs') && /from '\.\.\/page-parts\.mjs'/.test(read('apps/devconsole/server/files.ts')));
