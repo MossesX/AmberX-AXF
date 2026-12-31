@@ -68,6 +68,15 @@ only when something went into it; on a touch screen every tool is 46 px high.
 
 - `npx -y tsx framework/core/desktop-toolbar.test.ts`: 126 checks pass. Registered for CI in
   `framework/cli/ci-checks.d/desktop-toolbar.json`.
+- The checks CI runs for the files of this step (`ci-scope.mjs tests --run` on the desk files, the CI entry and this
+  report: 88 checks): 84 pass. The 4 that do not are this VPS's own: `check-data-migrate` (axf-data cannot be reached
+  from the build box) and three old-console server tests started with `python`, which is not on this box's PATH (all
+  three pass with `python3`: 34, 15 and 42 checks). None reads a file of this step.
+- The whole-repo list (355 checks, pulled in because any new file under `framework/core` counts as the framework) was
+  started and stopped: with the other steps of this build running, the box's load was over 200 and it had done 41
+  checks in 45 minutes. Its six reds until then were deploy, Docker and pip checks.
+- The framework rules' checks for this change (`framework-rules.mjs check`, 27 checks): 25 had run with nothing
+  reported when the run reached its time limit; every one of the 27 was then run by itself and passes.
 - The step's own list: groups in order; a button group marks the one in use; tools for ticked rows show only when
   something is ticked; a narrow window puts what does not fit into More and a wide one brings it back (the part and
   the model agree at five widths); the search box keeps its words and caret through an update, a draw and a double
