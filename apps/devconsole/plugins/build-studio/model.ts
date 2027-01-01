@@ -2156,7 +2156,11 @@ function movedEntry(parent: Item, e: unknown): MovedEntry {
 /**
  * The list `moved` of the pipeline host's record of a build, taken in: each entry once. An entry whose sub build is
  * already there (live, or named on one of the build's steps: it may have been archived since) changes nothing, so the
- * same record read twice, or again after a restart, makes no second sub build.
+ * same record read twice, or again after a restart, makes no second sub build. One thing it may still bring: steps
+ * that joined the move later (the host ran the build's tests on what was left, and a finished step turned out to need
+ * the failed one: the same entry, with more steps). While the sub build has not started they go to it, each once, and
+ * are marked on the parent like the others; a sub build that has started, or is gone, takes none (refused: the host
+ * tells it again, nothing is lost or half moved).
  *
  * For a new entry: the sub build is made right under its parent, planned, with `parentId`, the moved steps with their
  * full text (the host's `texts`, else the step's own), `origin` and `subWaiting: true`; the parent's steps are marked
@@ -2173,12 +2177,20 @@ export function takeMoved(doc: Doc, parent: Item, moved: unknown, by = 'pipeline
   const known = new Set(all.map((st) => st.movedTo).filter(Boolean));
   const made: Item[] = [];
   const plans: Array<{ e: MovedEntry; src: Step[] }> = [];
+  const joins: Array<{ e: MovedEntry; sub: Item; src: Step[] }> = [];
   const going = new Set<string>();
   const ownBranch = parentBranch || text(parent.build?.branch, 200);
   for (const e of entries) {
     const there = doc.items.find((x: Item) => x.id === e.subId);
     if (there && there.parentId !== parent.id) throw no(`${q(e.subId)} is already the id of ${q(there.title)}, which is not a sub build of it`);
-    if (there || known.has(e.subId) || plans.some((p) => p.e.subId === e.subId)) continue; // taken before: nothing changes
+    if (there || known.has(e.subId) || plans.some((p) => p.e.subId === e.subId)) { // taken before: nothing changes, but for steps that joined it later
+      const late = e.steps.map((id) => all.find((x) => x.id === id)).filter((st): st is Step => !!st && !st.movedTo && !going.has(st.id));
+      if (!late.length) continue;
+      if (!there || !NOT_STARTED.has(there.status)) throw no(`step ${late.map((st) => q(st.title)).join(', ')} joined the sub build ${q(e.subId)} after it ${there ? 'started' : 'was put away'}: it can no longer take a step`);
+      late.forEach((st) => going.add(st.id));
+      joins.push({ e, sub: there, src: late });
+      continue;
+    }
     if (isSubBuild(parent)) throw no(`it is a sub build itself, and a sub build never makes a sub build (a step that fails there gets its later tries there)`);
     if (e.branch && ownBranch && e.branch === ownBranch) throw no(`the unfinished work of ${q(e.subId)} is on the build's own branch ${q(ownBranch)}: it is kept on a branch of its own, so it never lands with the build`);
     const src = e.steps.map((id) => {
@@ -2220,7 +2232,25 @@ export function takeMoved(doc: Doc, parent: Item, moved: unknown, by = 'pipeline
       moved: src.map((st) => st.title), goesOn: runSteps(parent).filter((st) => !st.movedTo).map((st) => st.title), waiting: true,
     });
   }
-  if (made.length) touch(parent);
+  for (const { e, sub, src } of joins) { // steps that joined a move later: into the sub build that waits, each once
+    const failed = all.find((st) => st.id === e.failedStep);
+    const why = text(sub.origin?.why, 2000) || e.why || 'it failed';
+    sub.steps.push(...src.map((st) => normStep({
+      id: st.id, title: st.title, text: e.texts[st.id] ?? text(st.text), files: clone(st.files ?? []), filesFrom: st.filesFrom, checks: clone(st.checks ?? []), model: st.model,
+      after: (st.after ?? []).filter((x: string) => e.steps.includes(x)), status: 'todo', createdAt: at, updatedAt: at,
+      ...(!(st.id in e.texts) && subStepCount(st) ? { subSteps: clone(subStepsOf(st)) } : {}),
+    })));
+    for (const st of src) {
+      st.movedTo = e.subId;
+      st.movedWhy = `it does not work without step ${q(failed?.title ?? e.failedStep)}, which failed: ${why}`;
+      st.updatedAt = at;
+    }
+    const names = src.map((st) => q(st.title)).join(', ');
+    history(sub, sub.status, sub.status, by, `${src.length === 1 ? 'step' : 'steps'} ${names} of ${q(parent.title)} moved here too: ${src.length === 1 ? 'it does' : 'they do'} not work without step ${q(failed?.title ?? e.failedStep)}`);
+    history(parent, parent.status, parent.status, by, `${src.length === 1 ? 'step' : 'steps'} ${names} moved to the sub build ${q(sub.title)} too: ${src.length === 1 ? 'it does' : 'they do'} not work without step ${q(failed?.title ?? e.failedStep)}, which failed; the rest goes on and lands`);
+    touch(sub);
+  }
+  if (made.length || joins.length) touch(parent);
   return made;
 }
 

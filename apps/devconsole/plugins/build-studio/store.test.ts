@@ -951,6 +951,29 @@ async function main() {
     check('once the parent has landed, the sub build Brett gave his word for is queued, and starts from main', (await item('p-sb')).status === 'landed' && startedB.status === 'queued' && !('subQueue' in startedB) && startedB.parentId === 'p-sb'
       && (await work((doc) => M.queue(doc).map((x) => x.id))).includes('p-sb-sub1'), JSON.stringify({ status: startedB.status }));
 
+    /* -- a step that joined a move later: the host ran the build's tests on what was left, and a finished piece needs the failed one after all */
+    const j = await start('p-sj', 'Sub builds J', 3);
+    await st.takeHostRecord({ id: 'p-sj', steps: [{ id: j[2], status: 'done', result: 'ok' }, { id: j[1], status: 'failed', result: 'no such file' }] });
+    const entryJ = { subId: 'p-sj-sub1', steps: [j[1]], failedStep: j[1], why: 'no such file', branch: 'claude/p-sj-sub1', texts: { [j[1]!]: 'all of piece 2' }, tries };
+    await st.takeHostRecord({ id: 'p-sj', moved: [entryJ] });
+    const joinedJ = { ...entryJ, steps: [j[1], j[2]], texts: { ...entryJ.texts, [j[2]!]: 'all of piece 3' } };
+    const tookJ = await st.takeHostRecord({ id: 'p-sj', moved: [joinedJ], steps: [{ id: j[2], status: 'skipped', result: 'moved to the sub build: its tests are red without piece 2' }] });
+    const againJ = await st.takeHostRecord({ id: 'p-sj', moved: [joinedJ] });
+    const subJ = await item('p-sj-sub1');
+    const parJ = await item('p-sj');
+    check('a step that joined a move later goes to the same sub build, once: no second sub build, its full text, marked on its build like the others',
+      tookJ.subBuilds.length === 0 && againJ.subBuilds.length === 0 && same(subJ.steps.map((x: any) => [x.id, x.text, x.status]), [[j[1], 'all of piece 2', 'todo'], [j[2], 'all of piece 3', 'todo']])
+      && same(parJ.buildSteps.map((x: any) => x.movedTo ?? ''), ['', 'p-sj-sub1', 'p-sj-sub1']) && /does not work without step 'Piece 2 of Sub builds J', which failed: no such file/.test(parJ.buildSteps[2].movedWhy)
+      && (await liveIds()).filter((x) => x.startsWith('p-sj')).length === 2 && subJ.status === 'planned' && subJ.subWaiting === true && parJ.status === 'building',
+      JSON.stringify({ sub: subJ.steps.map((x: any) => [x.id, x.text]), par: parJ.buildSteps.map((x: any) => [x.movedTo, x.movedWhy]) }));
+    await st.takeHostRecord({ id: 'p-sj', steps: [{ id: j[0], status: 'done' }] });
+    await land('p-sj');
+    await st.queueSubBuild('p-sj-sub1', { by: 'brett' });
+    await st.takeHostRecord({ id: 'p-sj-sub1', status: 'splitting' });
+    const lateJ = await codeOf(() => st.takeHostRecord({ id: 'p-sj', moved: [{ ...joinedJ, steps: [j[1], j[2], j[0]] }] }));
+    check('a sub build that has started takes no more steps: the record is refused whole, nothing is half moved', lateJ === 'conflict' && (await item('p-sj-sub1')).steps.length === 2
+      && !(await item('p-sj')).buildSteps[0].movedTo, lateJ);
+
     /* -- a failed step that everything needs; half-done work that must not land; a stop in the middle */
     const c = await start('p-sc', 'Sub builds C', 3, { 2: [1], 3: [1] });
     await st.takeHostRecord({ id: 'p-sc', steps: [{ id: c[0], status: 'failed', result: 'the schema is wrong' }] });

@@ -16,6 +16,18 @@ the way host/together.py makes them, and the move is called on them. Fails when:
 - Brett is told more than once, or the message does not say what goes on, what moved and why it failed
 - a move stopped at any point in the middle is left half: the next call must finish it (or undo it), and doing
   it twice must change nothing
+
+The pieces the wiring is made of (host/jam.py, host/runner.py; the wiring itself, through the pipeline's own passes,
+is host/test_subbuild_move.py). Fails when:
+- the runner plan waits for a step that left, starts it, counts it as blocking or lets it hold a step back (both
+  rules), or does not call the build all done when every step that stayed is finished
+- the host's own record of a move (a ref in the repo) is not read back whole, in order, after a "restart", or a
+  second look's fuller record does not replace the first
+- a sub build's failed step is not found (by its id; by what a step designed again covers), does not start on its
+  next try, or a step that did not fail starts anywhere but on its first; every try used does not end the sub build
+- the tries a step used before it came to a sub build are not written where the next brief and the record read them
+- a sub build's worktree is not made off main with the unfinished work merged in, or a finished step that was taken
+  out of the build it came from is not put back (also when the sub build's steps were designed again)
 """
 from __future__ import annotations
 
@@ -41,7 +53,7 @@ os.environ.update(
     AXF_PIPELINE_V1_DIR=str(PV1), AXF_PIPELINE_REPO=str(SCR), AXF_PIPELINE_SPLITTER="off", AXF_PIPELINE_WORKERS="off", AXF_RULES_URL="off",
     GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
 
-from host import jam, launcher, notes, subbuild, together  # noqa: E402
+from host import jam, launcher, notes, runner, subbuild, together  # noqa: E402
 
 fails = passed = 0
 
@@ -362,6 +374,90 @@ try:
         check(ok, f"second look stopped at {point}: the next call finishes it whole", got)
         outs = [ln for ln in sh("log", "--format=%B", f"claude/pv1-b{n}", cwd=SCR).splitlines() if ln == f"pv1-out: c{n}"]
         check(len(outs) == 1, f"second look stopped at {point}: the step is taken out once, not twice", outs)
+
+    # ── the pieces the wiring is made of (host/runner.py, host/jam.py) ─────────────────────────────────────────────
+    P = [step("ra", status="done"), step("rf", status="failed"), step("rc", after=["rf"]), step("rd")]
+    moved_rec = {"subId": "sub1-br", "steps": ["rf", "rc"], "failedStep": "rf", "why": "boom", "branch": "claude/pv1-sub1-br-kept", "texts": {}, "tries": []}
+    groups = [["ra"], ["rf"], ["rc"], ["rd"]]
+    blocked = runner.plan_steps(groups, P, {"noRounds": True})
+    gone = runner.plan_steps(groups, P, {"noRounds": True, "moved": [moved_rec]})
+    check(blocked["state"] == "blocked" and gone["state"] == "run" and gone["run"] == ["rd"] and gone["moved"] == ["rf", "rc"] and not gone["failed"],
+          "runner plan, no rounds: a step that left is not blocking, not started and not waited for; the rest runs", [blocked, gone])
+    in_rounds = runner.plan_steps(groups, P, {"moved": [moved_rec]})
+    by_mark = runner.plan_steps(groups, [{**x, **({"movedTo": "sub1-br"} if x["id"] in ("rf", "rc") else {})} for x in P], {"noRounds": True})
+    check(in_rounds["state"] == "run" and in_rounds["run"] == ["rd"] and in_rounds["moved"] == ["rf", "rc"] and by_mark["run"] == ["rd"] and by_mark["moved"] == ["rf", "rc"],
+          "runner plan: the same in rounds, and for steps Build Studio marked movedTo (no record needed)", [in_rounds, by_mark])
+    done_ = runner.plan_steps(groups, [{**x, "status": "done"} if x["id"] == "rd" else x for x in P], {"noRounds": True, "moved": [moved_rec]})
+    check(done_["state"] == "all-done" and "moved" in done_ and "moved" not in runner.plan_steps(groups, [step("ra")], {"noRounds": True}) | {"x": 1},
+          "runner plan: the build is all done when every step that stayed is finished; it never waits for the sub build", done_)
+
+    check(jam.moves("br") == [] and jam.with_moves({"id": "br", "steps": P}) == {"id": "br", "steps": P}, "no move written down: the build is read as it is")
+    jam.keep_move("br", {**moved_rec, "subId": "sub2-br", "steps": ["rd"], "failedStep": "rd"})
+    jam.keep_move("br", moved_rec)
+    jam.keep_move("br", {**moved_rec, "steps": ["rf", "rc", "ra"]})   # the second look's fuller record
+    got = jam.moves("br")
+    check([m["subId"] for m in got] == ["sub1-br", "sub2-br"] and got[0]["steps"] == ["rf", "rc", "ra"] and list(got[0]) == list(moved_rec),
+          "the host's own record of a move is read back whole from the repo, in the order the moves were made; a fuller one replaces the first", got)
+    wm = jam.with_moves({"id": "br", "steps": [{**x, **({"movedTo": "sub9-br"} if x["id"] == "ra" else {})} for x in P], "moved": [{**moved_rec, "steps": ["rf"]}]})
+    check({m["subId"]: m["steps"] for m in wm["moved"]} == {"sub1-br": ["rf", "rc", "ra"], "sub2-br": ["rd"]},
+          "the build's moved list as the host knows it: its own records win over an older one on the build", wm["moved"])
+    only_marks = jam.with_moves({"id": "bq", "steps": [{**x, **({"movedTo": "sub1-bq"} if x["id"] == "rf" else {})} for x in P]})
+    check(only_marks["moved"] == [{"subId": "sub1-bq", "steps": ["rf"]}], "with no record left on the host, the steps Build Studio marked movedTo say who left", only_marks.get("moved"))
+    gone_refs = jam.clear_build({"id": "br", "steps": []})
+    check(jam.moves("br") == [] and len([r for r in gone_refs if r.startswith("refs/pv1-moved/br/")]) == 2, "a build that landed or was stopped takes its move records with it", gone_refs)
+
+    one_try = [{"n": 1, "did": "wrote the grid", "stopped": "the type check is red", "next": "try 2 of 3 on fable, in the sub build"}]
+    SUBB = {"id": "sub1-bs", "parentId": "bs", "origin": {"failedStep": "sf", "why": "the type check is red", "branch": "claude/pv1-sub1-bs-kept", "tries": one_try},
+            "steps": [step("sf", title="The grid"), step("sc", after=["sf"])]}
+    check(jam.failed_here(SUBB) == "sf" and jam.sub_stage(SUBB, "sf") == "t2" and jam.sub_stage(SUBB, "sc") == "t1",
+          "a sub build's failed step starts on try 2; a step that did not fail starts on its first", [jam.failed_here(SUBB), jam.sub_stage(SUBB, "sf")])
+    DES = {**SUBB, "steps": [{**step("g1"), "covers": ["sf"]}, {**step("g2"), "covers": ["sf"]}, {**step("g3", after=["g1"]), "covers": ["sc"]}], "planSteps": SUBB["steps"]}
+    check(jam.failed_here(DES) == "g1" and [jam.sub_stage(DES, x) for x in ("g1", "g2", "g3")] == ["t2", "t1", "t1"],
+          "its steps designed again at its split (ids of their own): the first step made from the failed one carries the later tries", [jam.failed_here(DES)])
+    check(jam.failed_here({**SUBB, "steps": [step("zz"), step("zy")]}) == "zz" and jam.failed_here({"id": "x", "steps": [step("sf")]}) == ""
+          and jam.sub_stage({"id": "x", "steps": [step("sf")]}, "sf") == "t1" and jam.sub_stage({"id": "x", "parentId": "y", "steps": [step("sf")]}, "sf") == "t1",
+          "a failed step no step names or covers: the sub build's first step carries it; a build that is no sub build starts every step on its first try")
+    used = [{"n": n, "did": "d", "stopped": "s", "next": ""} for n in range(1, len(jam.STAGES) + 1)]
+    check(jam.sub_stage({**SUBB, "origin": {**SUBB["origin"], "tries": used}}, "sf") is None
+          and [jam.sub_stage({**SUBB, "origin": {**SUBB["origin"], "tries": used[:n]}}, "sf") for n in (2, 3, 4)] == ["t3", "fix", "t4"],
+          "each try used before moves its next run one stage on; with every try used there is none left (the sub build fails)")
+    brief_ = jam.with_origin(SUBB, "Do the grid.")
+    check("This build is a sub build: step 'The grid' failed once" in brief_ and "the type check is red" in brief_ and "claude/pv1-sub1-bs-kept" in brief_
+          and jam.with_origin(SUBB, brief_) == brief_ and jam.with_origin({"id": "x"}, "Do the grid.") == "Do the grid.",
+          "a sub build's brief says where it came from and where the unfinished work is, once; any other brief is left as it is", brief_)
+    seeded = jam.seed_tries(SCR, "pv1-sub1-bs-sf", one_try)
+    back = jam.try_records(SCR, "pv1-sub1-bs-sf", "t1")
+    check(seeded == 1 and jam.seed_tries(SCR, "pv1-sub1-bs-sf", one_try) == 0 and len(back) == 1 and list(back[0]) == ["n", "did", "stopped", "next"]
+          and back[0]["did"] == "wrote the grid" and back[0]["stopped"] == "the type check is red" and sh("status", "--porcelain", cwd=SCR) == "",
+          "the tries a step used before it came to a sub build are written where the next brief and the step's record read them, once, and kept out of git", back)
+
+    # a sub build's worktree: off main as it is once the build it came from has landed, the unfinished work merged in,
+    # and a finished step that was taken out of that build put back (its take-out commit is on main)
+    B = build("bw", [step("wa"), step("wf"), step("wc")])
+    finish(B, "wa", {"wa.py": "a\n"})
+    finish(B, "wc", {"wc.py": "uses f\n"})
+    half(B, "wf", {"wf.py": "half\n"})
+    r = subbuild.move(B, "wf", "it crashed", stop=NO_RUNS)["record"]
+    B["moved"] = subbuild.with_record(B, r)
+    r = subbuild.second_look(B, r, ["wc"], stop=NO_RUNS)["record"]
+    sh("push", "-q", "origin", "claude/pv1-bw:main", cwd=SCR)   # the build lands: main holds wa, and wc taken out again
+    sh("fetch", "-q", "origin", cwd=SCR)
+    check(files_at("origin/main") >= {"wa.py"} and not {"wc.py", "wf.py"} & files_at("origin/main"), "(the build landed without the two steps that left)", sorted(files_at("origin/main")))
+    SW = {"id": "sub1-bw", "parentId": "bw", "origin": {"failedStep": "wf", "why": "it crashed", "branch": r["branch"], "tries": one_try},
+          "steps": [{**step("h1"), "covers": ["wf"]}, {**step("h2", after=["h1"]), "covers": ["wc"]}], "planSteps": [step("wf"), step("wc")]}
+    made = jam.sub_worktree(SW)
+    swt_ = together.build_dir("sub1-bw")
+    check(made["made"] and made["merged"] and made["back"] == ["wc"] and not made["note"] and (swt_ / "wf.py").read_text() == "half\n" and (swt_ / "wc.py").read_text() == "uses f\n"
+          and (swt_ / "wa.py").exists() and sh("status", "--porcelain", cwd=swt_) == "" and sh("rev-parse", "--abbrev-ref", "HEAD", cwd=swt_) == "claude/pv1-sub1-bw",
+          "a sub build's worktree starts from main, with the unfinished work merged in and the finished step that was taken out put back (its steps designed again)", made)
+    again = jam.sub_worktree(SW)
+    check(again == {"made": False, "merged": False, "back": [], "note": ""}, "a worktree that is there is left as it is", again)
+    gone_br = jam.sub_worktree({"id": "sub1-bv", "parentId": "bv", "origin": {"failedStep": "x", "branch": "claude/pv1-sub1-bv-kept"}, "steps": [step("x")]})
+    check(gone_br["made"] and not gone_br["merged"] and "is not on this host" in gone_br["note"] and files_at("claude/pv1-sub1-bv") == files_at("origin/main"),
+          "a kept branch that is not on this host: the worktree is main, and the note says so (the step's brief says where the work is)", gone_br)
+    check(subbuild.drop_kept({"branch": r["branch"]}) is True and not has_ref(f"refs/heads/{r['branch']}") and subbuild.drop_kept({"branch": r["branch"]}) is False
+          and subbuild.drop_kept({"branch": "claude/pv1-bw"}) is False and has_ref("refs/heads/claude/pv1-bw") and (swt_ / "wf.py").exists(),
+          "a landed sub build's kept branch is removed; nothing but a kept branch ever is")
 finally:
     subbuild.HOOK = None
     shutil.rmtree(TMP, ignore_errors=True)
