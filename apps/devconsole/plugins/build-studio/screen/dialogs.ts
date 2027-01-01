@@ -1,11 +1,78 @@
-/** Build Studio's screen: the dialog that is open, if one is (step slots, models, queue full, new step, move a step, columns, pause). */
+/** Build Studio's screen: the dialog that is open, if one is (step slots, models, queue full, new step, move a step, columns, pause, archive a build with sub builds). */
 import * as M from '../model';
+import * as SB from '../subbuilds';
 import { raisedLimit, shortStamp } from '../orchorder';
 import { slotViews } from './orchestrator';
-import { COLUMNS, FLASH_MS, str, label, safe, cut, act, statusChip, stepChip, mut, modelOptions } from './shared';
+import { COLUMNS, FLASH_MS, SUB_BUILD_CHIP, str, label, safe, cut, act, statusChip, stepChip, mut, modelOptions } from './shared';
 import type { Rec, Draw } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+/* ------------------------------------------------------------------ archiving a build that has sub builds */
+
+/** The dialog that asks what becomes of a build's sub builds that have not landed when the build is archived. */
+export const ARCHIVE_DIALOG = 'archive-build';
+/** The two answers, as the store's archive call takes them (`store.archiveBuild(id, { subBuilds })`). */
+export const ARCHIVE_ANSWERS = Object.freeze(['archive', 'keep'] as const);
+
+const withoutTone = (a: Rec): Rec => { const { tone: _tone, ...rest } = a; return rest; };
+const capital = (t: string) => (t ? `${t[0]!.toUpperCase()}${t.slice(1)}` : t);
+const subsWord = (n: number, one: string, many: string) => (n === 1 ? one : many);
+/** A sub build the pipeline has now: archiving cannot take it along (it would have to be stopped first). */
+const inPipeline = (it: Rec) => !M.EDITABLE.has(String(it.status)) && it.status !== 'landed';
+
+/** The sub builds of a build that archiving asks about: the ones that have not landed (none = no question). Pure. */
+export const archiveAsks = (doc: M.Doc, id: string): M.Item[] => SB.unlandedSubs(doc.items as unknown as SB.SubItem[], id) as unknown as M.Item[];
+
+/**
+ * The Archive press of a build, for its menu and its page: with a sub build that has not landed it opens the question
+ * (this file's dialog), else it archives at once as before. Pure.
+ */
+export function archivePress(d: Draw, it: M.Item): Rec {
+  const ask = archiveAsks(d.doc, it.id).length > 0;
+  return mut(d, ask
+    ? act('archive', 'Archive…', 'dialog', { dialog: ARCHIVE_DIALOG, id: it.id }, { hint: 'Asks first what becomes of its sub builds that have not landed' })
+    : act('archive', 'Archive', 'archive.add', { id: it.id }, { say: true, hint: 'It leaves the plans and is kept in the archive' }));
+}
+
+/**
+ * The question itself: it names each sub build that has not landed and how it stands, and offers to archive them
+ * with the build or keep them (or cancel: nothing is archived). A sub build the pipeline is running is never stopped
+ * by it: the dialog says so, and taking one along is offered only once it is recalled. Null when there is nothing to
+ * ask (every sub build landed, or none).
+ */
+function archiveDialog(d: Draw, it: M.Item): Rec | null {
+  const subs = archiveAsks(d.doc, it.id);
+  if (!subs.length) return null;
+  const n = subs.length;
+  const one = n === 1;
+  const running = subs.filter(inPipeline);
+  const them = subsWord(n, 'it', 'them');
+  const words = (s: M.Item) => capital(SB.SUB_STATE_WORDS[SB.subState(s as unknown as SB.SubItem)]);
+  const chip = (s: M.Item) => ({ ...statusChip(s, d.at), label: words(s) });
+  const note = running.length
+    ? `${running.map((s) => `"${cut(s.title, 60)}"`).join(', ')} ${subsWord(running.length, 'is', 'are')} running. Archiving does not stop ${subsWord(running.length, 'it', 'them')}: keep ${subsWord(running.length, 'it', 'them')} and ${subsWord(running.length, 'it runs', 'they run')} on, or recall ${subsWord(running.length, 'it', 'them')} first to archive ${subsWord(running.length, 'it', 'them')} with the build.`
+    : '';
+  const withIt = mut(d, act('archive-with', one ? 'Archive it with the build' : 'Archive them with the build', 'archive.add', { id: it.id, subBuilds: 'archive' }, { tone: 'primary', say: true, hint: `The build and ${one ? 'its sub build go' : `its ${n} sub builds go`} to the archive together` }));
+  const keep = mut(d, act('keep', one ? 'Keep the sub build' : 'Keep the sub builds', 'archive.add', { id: it.id, subBuilds: 'keep' }, { ...(running.length ? { tone: 'primary' } : {}), say: true, hint: `Only the build is archived; ${one ? 'its sub build stays' : 'its sub builds stay'} in Builds, still naming it` }));
+  const cancel = act('cancel', 'Cancel', 'dialog.close', {}, { hint: 'Nothing is archived' });
+  return {
+    id: ARCHIVE_DIALOG, title: `Archive "${cut(it.title, 60)}"?`, size: 'small', asset: 'dialog:build-studio.archive-build', close: act('close', 'Cancel', 'dialog.close'),
+    text: `It has ${one ? 'a sub build that has' : `${n} sub builds that have`} not landed. Archive ${them} with the build, or keep ${them} as ${one ? 'a build' : 'builds'} of ${one ? 'its' : 'their'} own (${one ? 'it still names' : 'they still name'} the build ${one ? 'it' : 'they'} came from).`,
+    blocks: [
+      { kind: 'grid', id: 'archive-subs', label: `Sub builds of ${cut(it.title, 60)} that have not landed`,
+        columns: d.narrow ? [{ id: 'sub', label: 'Sub build', size: 'main' }, { id: 'state', label: 'How it stands', size: 'narrow' }] : [{ id: 'sub', label: 'Sub build', size: 'main' }, { id: 'state', label: 'How it stands', size: 'narrow' }, { id: 'archived', label: 'If archived with it', size: 'narrow' }],
+        rows: subs.map((s) => {
+          const o: Rec = (s as Rec).origin && typeof (s as Rec).origin === 'object' ? (s as Rec).origin : {};
+          const head = { text: str(s.title, 400), chips: [SUB_BUILD_CHIP], sub: [s.id, str(o.why, 160) ? `failed step: ${str(o.why, 160)}` : ''].filter(Boolean).join(' · ') };
+          const then = inPipeline(s) ? 'It runs on: recall it first' : 'Goes to the archive';
+          return { id: `archive-sub-${safe(s.id)}`, cells: d.narrow ? [{ ...head, sub: [head.sub, then].filter(Boolean).join(' · ') }, { chip: chip(s) }] : [head, { chip: chip(s) }, { text: then }] };
+        }) },
+      ...(note ? [{ kind: 'note', id: 'archive-running', tone: 'warning', title: running.length === 1 ? 'A sub build is running' : `${running.length} sub builds are running`, text: note }] : []),
+      { kind: 'actions', id: 'archive-answer', items: [running.length ? { ...withoutTone(withIt), disabled: `${running.map((s) => `"${cut(s.title, 40)}"`).join(', ')} ${subsWord(running.length, 'is', 'are')} running: recall ${subsWord(running.length, 'it', 'them')} first, or keep ${subsWord(running.length, 'it', 'them')}` } : withIt, keep, cancel] },
+    ],
+  };
+}
 
 export function dialogOf(d: Draw): Rec | null {
   const g = d.live.dialog;
@@ -122,6 +189,7 @@ export function dialogOf(d: Draw): Rec | null {
       actions: [act('reset', 'Show every column', 'column.show', { all: true }), act('done', 'Done', 'dialog.close', {}, { tone: 'primary' })],
     };
   }
+  if (g.kind === ARCHIVE_DIALOG && it) return archiveDialog(d, it);
   if (g.kind === 'pause') {
     return {
       id: 'pause', title: 'Pause the pipeline', size: 'small', asset: 'dialog:build-studio.pause', close: act('close', 'Cancel', 'dialog.close'),

@@ -1,7 +1,8 @@
 /** Build Studio's screen: the steps of a plan or build as rows that open, and the line that adds a step. */
 import * as M from '../model';
 import { shortStamp } from '../orchorder';
-import { str, s, safe, firstLine, span, act, stepChip, modelWord, mut, modelOptions, isOpen, setOpen } from './shared';
+import * as P from '../pieces';
+import { str, s, safe, firstLine, span, act, stepChip, modelWord, mut, modelOptions, isOpen, setOpen, openKey } from './shared';
 import type { Rec, Draw, Live } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -141,12 +142,119 @@ export function subStepsGrid(d: Draw, it: M.Item, st: Rec, stepNo: number, edita
   return [{ kind: 'grid', id: `sub-steps-${safe(st.id)}`, label: `Sub-steps of step ${stepNo}`, columns: [{ id: 'sub-step', label: `Sub-steps (${subs.length})`, size: 'main' }], rows }];
 }
 
+/* ------------------------------------------------------------------ the splitter's pieces, as rows under their plan step */
+
+/**
+ * The splitter's pieces (pieces.ts, build-studio-pieces@1) are set in under each plan step as rows of a kind of their
+ * own (`kind: 'piece'`, `readOnly: true`): never edited, moved, added or removed here, and never mixed up with the
+ * sub-steps he writes himself (those stay in the step's own sub-step list, with everything they can do).
+ *
+ * Open or folded per plan step (or "Getting ready") is kept by the rule at `Live`: in `open`, as the way a person left
+ * it (`pieces-open:<plan>/<group>` or `pieces-folded:<plan>/<group>`); nothing kept = open while the build runs,
+ * folded otherwise. The fold press is the command `pieces.fold` ({ id, step, open }); `foldPieces` is what it does.
+ */
+export const PIECES_OPEN = 'pieces-open';
+export const PIECES_FOLDED = 'pieces-folded';
+export const PIECES_FOLD = 'pieces.fold';
+
+/** The fold choices a person made on one build, as pieces.ts reads them. */
+export function piecesFolds(live: Live, plan: string): P.FoldState {
+  const mine: Record<string, boolean> = {};
+  for (const key of live.open) {
+    for (const [kind, on] of [[PIECES_OPEN, true], [PIECES_FOLDED, false]] as const) {
+      const head = openKey(kind, `${plan}/`);
+      if (key.startsWith(head) && key.length > head.length) mine[key.slice(head.length)] = on;
+    }
+  }
+  return Object.keys(mine).length ? { [plan]: mine } : {};
+}
+
+/** Opens or folds the pieces of one plan step (or "Getting ready") of a build, as a person left them. */
+export function setPiecesOpen(live: Live, plan: string, group: string, open: boolean): boolean {
+  const id = `${plan}/${group}`;
+  live.open.delete(openKey(PIECES_OPEN, id));
+  live.open.delete(openKey(PIECES_FOLDED, id));
+  live.open.add(openKey(open ? PIECES_OPEN : PIECES_FOLDED, id));
+  return open;
+}
+
+/** A build's pieces as its tables read them: live while it runs, kept after a stop or a landing, with his folds. */
+export const tablePieces = (d: Draw, it: M.Item): P.BuildPieces => P.buildPieces(it, { doc: d.doc, folds: piecesFolds(d.live, it.id) });
+
+/**
+ * What the `pieces.fold` command does: opens or folds the pieces under one plan step (no `open`: the other way round).
+ * `group` is the plan step's id or `P.GETTING_READY_ID`. Answers where it is now and the words to say.
+ */
+export function foldPieces(live: Live, it: M.Item, group: string, open?: boolean): { open: boolean; said: string } {
+  const at = P.buildPieces(it, { folds: piecesFolds(live, it.id) }).groups.find((g) => g.id === group);
+  if (!at) throw new M.Refused(`${it.title} has no plan step '${group}'`, 'not-found');
+  const now = setPiecesOpen(live, it.id, group, open ?? !at.open);
+  const where = at.gettingReady ? 'Getting ready' : `step ${at.n}`;
+  return { open: now, said: `${now ? 'The pieces of' : 'Folded the pieces of'} ${where} of ${it.title}${now ? ` are open: ${at.count || 'none stand there'}` : ''}.` };
+}
+
+/** The fold press (the arrow) of a plan step's pieces. */
+function foldPress(it: M.Item, g: P.PieceGroup): Rec {
+  const where = g.gettingReady ? '"Getting ready"' : `step ${g.n}`;
+  return act('pieces-fold', g.open ? `Fold the pieces of ${where}` : `Show the pieces of ${where}`, PIECES_FOLD, { id: it.id, step: g.id, open: !g.open }, { hint: g.open ? 'Hide the pieces under it' : 'Show the pieces under it' });
+}
+const arrow = (open: boolean) => (open ? '▾' : '▸');
+
+/** What a plan step's own row says about its pieces: the arrow and the count, ticked off when all are done. */
+function groupLine(g: P.PieceGroup): string {
+  if (!g.total) return g.named.length ? `${arrow(g.open)} no pieces of its own, ${g.named.length} named here` : '';
+  return `${arrow(g.open)} ${g.ticked ? '✓ ' : ''}${g.count}`;
+}
+const TICKED: Rec = { label: 'All pieces done', tone: 'success' };
+
+/** One piece as a row set in under its plan step: its state, what it waits for, its slot, model and minutes, how it ended. */
+function pieceRow(d: Draw, it: M.Item, g: P.PieceGroup, p: P.Piece, planNo: Map<string, number>, fold: Rec): Rec {
+  const also = p.alsoFor.map((x) => planNo.get(x) ?? 0).filter(Boolean);
+  const chip = stepChip({ status: p.state });
+  const bits = [
+    p.waits,
+    p.slot ? `slot ${p.slot}` : '',
+    d.narrow ? M.modelLabel(p.model) : '',
+    p.minutes ? `${p.minutes} min` : '',
+    also.length ? `also does plan step${s(also.length)} ${also.join(', ')}` : '',
+    p.ended ? `ended: ${p.ended}` : '',
+  ].filter(Boolean).join(' · ');
+  const head = { text: `↳ Piece ${p.n}: ${p.title}`, sub: bits };
+  return {
+    id: `piece-${safe(g.id)}-${safe(p.id)}`, kind: P.PIECE_KIND, readOnly: true, piece: p.id, under: g.id,
+    ...(p.state === 'running' && !p.ended ? { anim: 'running' } : {}),
+    cells: d.narrow ? [head, { chip }] : [head, { text: M.modelLabel(p.model), sub: p.slot ? `slot ${p.slot}` : 'piece' }, { chip }],
+    menu: [fold],
+  };
+}
+
+/** A piece named under another plan step it also does the work of: a mention, never counted here. */
+function namedRow(d: Draw, g: P.PieceGroup, np: P.NamedPiece, fold: Rec): Rec {
+  const chip = stepChip({ status: np.state });
+  const head = { text: `↳ Piece ${np.n}: ${np.title}`, sub: `Also does this step; it stands under plan step ${np.standsUnderN} and is counted there` };
+  return {
+    id: `named-${safe(g.id)}-${safe(np.id)}`, kind: P.PIECE_KIND, readOnly: true, named: true, piece: np.id, under: g.id,
+    cells: d.narrow ? [head, { chip }] : [head, { text: '', sub: '' }, { chip }], menu: [fold],
+  };
+}
+
+/** The rows a group's pieces add under its plan step (nothing while it is folded). */
+function groupRows(d: Draw, it: M.Item, g: P.PieceGroup, planNo: Map<string, number>): Rec[] {
+  if (!g.open) return [];
+  const fold = foldPress(it, g);
+  return [...g.pieces.map((p) => pieceRow(d, it, g, p, planNo, fold)), ...g.named.map((np) => namedRow(d, g, np, fold))];
+}
+
 /**
  * A plan's or build's steps as rows that open. `kind`: `plan` = the plan's own steps (edited while the plan can be;
  * on a build the splitter made build steps for they are shown as they were written, each with the build steps that
  * do its work), `build` = the build steps the splitter made (what runs).
+ *
+ * `pieces` (the plan's own steps only): the build's pieces (`tablePieces(d, it)`: its live ones, or its kept ones after
+ * it was stopped or has landed). Each plan step then has its pieces set in under it as read-only rows, its count and
+ * its fold arrow; pieces the splitter made by itself stand on top under "Getting ready". With none it is as before.
  */
-export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'): Rec {
+export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan', pieces?: P.BuildPieces | null): Rec {
   const made = M.designView(it);
   const asWritten = kind === 'plan' && !!made; // the plan beside its build steps: it does not run
   const editable = kind === 'plan' && M.EDITABLE.has(it.status);
@@ -154,7 +262,22 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
   const total = steps.length;
   const waits = asWritten ? new Map<string, string>() : M.waitLines(steps as M.Step[]);
   const planNo = new Map((it.steps as Rec[]).map((p, i) => [p.id as string, i + 1]));
-  const rows = steps.map((st, i) => {
+  // the splitter's pieces under the plan's own steps; open or folded as he left them (else open while it runs)
+  const folds = piecesFolds(d.live, it.id);
+  const groups: P.PieceGroup[] = kind === 'plan' && pieces && pieces.pieces.length
+    ? pieces.groups.map((g) => ({ ...g, open: P.isOpen(folds, it.id, g.id, pieces.running).open }))
+    : [];
+  const groupOf = new Map(groups.map((g) => [g.id, g]));
+  const ready = groupOf.get(P.GETTING_READY_ID);
+  const top: Rec[] = ready ? [{
+    id: P.GETTING_READY_ID, kind: 'piece-group', readOnly: true,
+    cells: d.narrow ? [{ text: P.GETTING_READY, sub: `${groupLine(ready)} · pieces the splitter made by itself`, ...(ready.ticked ? { chips: [TICKED] } : {}) }, { chip: stepChip({ status: ready.ticked ? 'done' : ready.running ? 'running' : 'todo' }) }]
+      : [{ text: P.GETTING_READY, sub: `${groupLine(ready)} · pieces the splitter made by itself`, ...(ready.ticked ? { chips: [TICKED] } : {}) }, { text: '', sub: '' }, { chip: stepChip({ status: ready.ticked ? 'done' : ready.running ? 'running' : 'todo' }) }],
+    action: foldPress(it, ready), menu: [foldPress(it, ready)],
+  }, ...groupRows(d, it, ready, planNo)] : [];
+  const rows = [...top, ...steps.flatMap((st, i) => {
+    const group = groupOf.get(st.id as string);
+    const hasPieces = !!group && (group.total > 0 || group.named.length > 0);
     const run = M.stepModel(it, st);
     const open = d.live.steps.has(st.id);
     const cover: Rec | null = asWritten ? ((made!.covers as Rec[])[i] ?? null) : null;
@@ -167,9 +290,10 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
     const covers = coversNos.length ? `does the plan's step${s(coversNos.length)} ${coversNos.join(', ')}` : '';
     const modelBit = asWritten ? (st.model ? `${M.modelLabel(st.model)} (set by hand)` : '') : `${M.modelLabel(run.model)} (${M.pickedBy(run.source)})`;
     const cap = (t: string) => (t ? t[0]!.toUpperCase() + t.slice(1) : '');
-    const bits = [cap(builtBy), cap(covers), wait, modelBit, !asWritten && st.minutes ? `${st.minutes} min` : '', (st.files ?? []).length ? `${st.files.length} file${s(st.files.length)}` : '', M.subStepCount(st) ? `${M.subStepCount(st)} sub-step${s(M.subStepCount(st))}` : '', running ? `running ${span(M.ranFor(st, d.at))}` : '', asWritten ? '' : firstLine(st.result, 90)].filter(Boolean).join(' · ');
+    const bits = [hasPieces ? groupLine(group!) : '', cap(builtBy), cap(covers), wait, modelBit, !asWritten && st.minutes ? `${st.minutes} min` : '', (st.files ?? []).length ? `${st.files.length} file${s(st.files.length)}` : '', M.subStepCount(st) ? `${M.subStepCount(st)} sub-step${s(M.subStepCount(st))}` : '', running ? `running ${span(M.ranFor(st, d.at))}` : '', asWritten ? '' : firstLine(st.result, 90)].filter(Boolean).join(' · ');
     const editing = editable && open && isEditing(d.live, it.id, st.id);
     const menu: Rec[] = [act('open', open ? 'Close' : 'Open', 'step.show', { id: it.id, step: st.id })];
+    if (hasPieces) menu.push(foldPress(it, group!));
     if (editable) {
       menu.push(editPress(d, it.id, st.id, editing));
       if (kind === 'plan') menu.push(addSubPress(d, it.id, st));
@@ -230,17 +354,20 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
       else if (acts.length && !locked) detail.push({ kind: 'actions', id: `step-acts-${safe(st.id)}`, items: acts });
       else if (running && !st.kill) detail.push({ kind: 'actions', id: `step-acts-${safe(st.id)}`, items: menu.filter((m) => m.id === 'keep' || m.id === 'kill') });
     }
-    return {
+    const head: Rec = { text: `${i + 1}. ${st.title}`, sub: bits, ...(hasPieces && group!.ticked ? { chips: [TICKED] } : {}) };
+    return [{
       id: st.id, open, ...(open ? { detail } : {}), ...(running ? { anim: 'running' } : {}),
-      cells: d.narrow ? [{ text: `${i + 1}. ${st.title}`, sub: bits }, { chip }]
-        : [{ text: `${i + 1}. ${st.title}`, sub: bits }, asWritten ? { text: st.model ? M.modelLabel(st.model) : '', sub: st.model ? 'set by hand' : '' } : { text: M.modelLabel(run.model), sub: M.pickedBy(run.source) }, { chip }],
+      ...(hasPieces ? { pieces: { count: group!.count, done: group!.done, total: group!.total, ticked: group!.ticked, open: group!.open } } : {}),
+      cells: d.narrow ? [head, { chip }]
+        : [head, asWritten ? { text: st.model ? M.modelLabel(st.model) : '', sub: st.model ? 'set by hand' : '' } : { text: M.modelLabel(run.model), sub: M.pickedBy(run.source) }, { chip }],
       action: act('open', open ? 'Close the step' : 'Open the step', 'step.show', { id: it.id, step: st.id }), menu,
-    };
-  });
+    }, ...(group ? groupRows(d, it, group, planNo) : [])];
+  })];
   return {
     kind: 'grid', id: kind === 'build' ? 'build-steps' : 'steps', label: kind === 'build' ? `Build steps of ${it.title}` : made ? `The plan's own steps of ${it.title}` : `Steps of ${it.title}`,
     columns: d.narrow ? [{ id: 'step', label: 'Step', size: 'main' }, { id: 'status', label: 'Status', size: 'narrow' }] : [{ id: 'step', label: 'Step', size: 'main' }, { id: 'model', label: 'Model', size: 'narrow' }, { id: 'status', label: 'Status', size: 'narrow' }],
     rows,
+    ...(groups.length ? { count: pieces!.line } : {}),
     empty: { kind: 'state', state: 'empty', title: 'No steps yet', text: editable ? 'Add the first step on the line below. A plan with no steps can still be queued: the pipeline builds it as one step.' : 'This build has no steps.' },
   };
 }
