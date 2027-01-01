@@ -6,10 +6,15 @@
  * Its checks are phases of the one walk through the screen (screen/test-setup.ts, SEQUENCE); screen.test.ts runs them
  * with all the others. Run by itself, the walk runs up to its last phase and only its own checks are counted.
  *
- * Fails when a step cannot be added, edited, moved, opened, closed or removed by a tap; a wait line shows for steps that only share a file; the build steps the splitter made are not listed beside the plan's own steps, or a recalled plan keeps them.
+ * Fails when a step cannot be added, edited, moved, opened, closed or removed by a tap; a wait line shows for steps that only share a file; the build steps the splitter made are not listed beside the plan's own steps, or a recalled plan keeps them;
+ * the splitter's pieces are not set in under their plan step (with state, wait, slot, model, minutes, count, fold arrow and tick), a piece covering two
+ * plan steps is counted twice, a stopped or landed build loses them or does not say how each ended, a live update folds them or loses the place, or a
+ * piece row can be edited, moved or removed while his own sub-steps can no longer be.
  */
-import { pageActions } from '../../../../../framework/core/engines/page';
+import { pageActions, pageProblems } from '../../../../../framework/core/engines/page';
 import { ID, isMain, type Phases } from './test-setup';
+import { liveOf, defaultView } from './shared';
+import { stepsGrid, tablePieces, foldPieces, PIECES_FOLD } from './steps';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const phases: Phases = {
@@ -340,6 +345,111 @@ export const phases: Phases = {
       check('recalled, the plan is back as it was: its own two steps to edit, no build steps anywhere', back.ok && back.build.status === 'planned' && !('buildSteps' in back.build) && !block(pl, 'grid', 'build-steps') && same(block(pl, 'grid', 'steps').rows.map((x: any) => x.id), [q1, q2])
         && /2 steps/.test(block(pl, 'grid', 'plans').rows.find((x: any) => x.id === dp.plan.id).cells[0].sub), back.message);
       await run('plan.remove', { id: dp.plan.id });
+    }
+
+    /* ---------------------------------------------------------------- the splitter's pieces under each plan step (p-7955f404) */
+    {
+      const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+      const plan = (n: number, extra: any = {}) => Array.from({ length: n }, (_, i) => ({ id: `q${i + 1}`, title: `Plan step ${i + 1}`, text: '', status: 'todo', ...(extra[`q${i + 1}`] ?? {}) }));
+      const piece = (id: string, covers: string[], extra: any = {}) => ({ id, title: `Piece ${id}`, text: '', covers, status: 'todo', minutes: 10, after: [], ...extra });
+      let n = 0;
+      const draw = (it: any, narrow = false, live = liveOf({ n: ++n } as any)) => ({ ctx: {} as any, doc: { rev: 1, items: [it] } as any, live, view: defaultView(), narrow, at: Date.parse('2027-01-01T10:00:00Z'), lock: undefined, apps: [] });
+      const grid = (d: any, it: any) => stepsGrid(d, it, 'plan', tablePieces(d, it));
+      const ids = (g: any) => g.rows.map((r: any) => r.id);
+      const rowOf = (g: any, id: string) => g.rows.find((r: any) => r.id === id);
+      const valid = (g: any) => pageProblems({ kind: 'page', screen: 'build-studio', title: 't', address: 'view:x', blocks: [g] });
+      const EDITS = ['edit', 'sub-add', 'done', 'add', 'move', 'archive', 'remove', 'up', 'down'];
+      const readOnly = (r: any) => r.kind === 'piece' && r.readOnly === true && !r.action && r.menu.length === 1 && r.menu[0].id === 'pieces-fold' && !r.menu.some((m: any) => EDITS.includes(m.id)) && !r.detail;
+
+      // a piece that covers two plan steps, and one the splitter made by itself
+      const two: any = { id: 'p-pieces-1', kind: 'plan', title: 'Pieces build', status: 'building', steps: plan(3), buildSteps: [
+        piece('a', ['q2', 'q1'], { status: 'running', runAt: '2027-01-01T09:50:00Z', splitModel: 'fable', minutes: 20 }),
+        piece('b', ['q2'], { after: ['a'], waitWhy: 'it reads the model' }),
+        piece('c', ['q3'], { status: 'done' }),
+        piece('shape', [], { status: 'done' }),
+      ] };
+      for (const narrow of [false, true]) {
+        const where = narrow ? 'on a phone' : 'wide';
+        const g = grid(draw(two, narrow), two);
+        check(`pieces, ${where}: each plan step has its pieces set in under it, "Getting ready" on top; a piece that covers two stands under the first and is named under the other`,
+          same(ids(g), ['getting-ready', 'piece-getting-ready-shape', 'q1', 'piece-q1-a', 'q2', 'piece-q2-b', 'named-q2-a', 'q3', 'piece-q3-c']), ids(g));
+        check(`pieces, ${where}: every row has one cell per column and the grid is a valid page@1 block`, valid(g).length === 0 && g.rows.every((r: any) => r.cells.length === g.columns.length) && g.columns.length === (narrow ? 2 : 3), valid(g));
+        check(`pieces, ${where}: the grid has the build's line, counting each piece once`, g.count === '3 plan steps, 4 pieces: 2 done, 1 running, 1 to go', g.count);
+        const a = rowOf(g, 'piece-q1-a');
+        check(`pieces, ${where}: a piece row has its state, slot, model and minutes, and which other plan step it does`, a.cells.at(-1).chip.label === 'Running' && a.anim === 'running' && /20 min/.test(a.cells[0].sub) && /also does plan step 2/.test(a.cells[0].sub)
+          && (narrow ? /Fable/.test(a.cells[0].sub) : /^Fable/.test(a.cells[1].text) && a.cells[1].sub === 'slot 1'), a.cells);
+        check(`pieces, ${where}: a piece that waits says what for and why`, /Waits for piece 1 \(Piece a\): it reads the model/.test(rowOf(g, 'piece-q2-b').cells[0].sub), rowOf(g, 'piece-q2-b').cells[0]);
+        check(`pieces, ${where}: the named one says where it stands and is not counted`, rowOf(g, 'named-q2-a').named === true && /stands under plan step 1 and is counted there/.test(rowOf(g, 'named-q2-a').cells[0].sub) && /▾ 0 of 1 piece done/.test(rowOf(g, 'q2').cells[0].sub), rowOf(g, 'q2').cells[0]);
+        check(`pieces, ${where}: a plan step's own row has the arrow and the count, and is ticked off when all its pieces are done`, /^▾ 0 of 1 piece done/.test(rowOf(g, 'q1').cells[0].sub) && /^▾ ✓ 1 of 1 piece done/.test(rowOf(g, 'q3').cells[0].sub)
+          && rowOf(g, 'q3').cells[0].chips?.[0]?.label === 'All pieces done' && !rowOf(g, 'q1').cells[0].chips && rowOf(g, 'q3').pieces.ticked === true, [rowOf(g, 'q1').cells[0], rowOf(g, 'q3').cells[0]]);
+        check(`pieces, ${where}: piece rows are read only: no open, edit, move, add or remove, only the fold`, g.rows.filter((r: any) => r.kind === 'piece').every(readOnly), g.rows.filter((r: any) => r.kind === 'piece').map((r: any) => r.menu));
+      }
+      {
+        const d = draw(two);
+        const fold = rowOf(grid(d, two), 'q1').menu.find((m: any) => m.id === 'pieces-fold');
+        check('pieces: the plan step\'s menu has the fold press (a command with an address)', fold?.command === `${ID}.${PIECES_FOLD}` && fold.args.step === 'q1' && fold.args.open === false && fold.label === 'Fold the pieces of step 1', fold);
+        const f = foldPieces(d.live, two, 'q1', false);
+        const g = grid(d, two);
+        check('pieces: folded, the step\'s pieces are hidden and its arrow turns; the others stay open', !f.open && /^Folded/.test(f.said) && !ids(g).includes('piece-q1-a') && ids(g).includes('piece-q2-b') && /^▸ 0 of 1 piece done/.test(rowOf(g, 'q1').cells[0].sub), [f, ids(g)]);
+        const back = foldPieces(d.live, two, 'q1');
+        check('pieces: the fold press again opens them', back.open && ids(grid(d, two)).includes('piece-q1-a'), back);
+      }
+
+      // a build with one step and one piece
+      {
+        const one: any = { id: 'p-pieces-2', kind: 'plan', title: 'One piece', status: 'building', steps: plan(1), buildSteps: [piece('only', ['q1'], { status: 'running', model: 'opus', minutes: 25 })] };
+        const g = grid(draw(one), one);
+        check('pieces: one plan step and one piece is one row under one step, one of one', same(ids(g), ['q1', 'piece-q1-only']) && /^▾ 0 of 1 piece done/.test(rowOf(g, 'q1').cells[0].sub) && g.count === '1 plan step, 1 piece: 0 done, 1 running, 0 to go', [ids(g), g.count]);
+      }
+
+      // a stopped build (back to planned, his sub-steps on it) and a landed one: the kept pieces, with how each ended
+      {
+        const stopped: any = { id: 'p-pieces-3', kind: 'plan', title: 'Stopped build', status: 'planned', steps: plan(2, { q1: { subSteps: [{ id: 'u1', title: 'His own', text: 'mine' }] } }),
+          keptPieces: [piece('a', ['q1'], { status: 'done', ended: 'Done' }), piece('b', ['q1'], { status: 'running', ended: 'Stopped while running' }), piece('c', ['q2'])] };
+        const d = draw(stopped);
+        let g = grid(d, stopped);
+        check('pieces, stopped: they are kept; folded by default, the step says how many', same(ids(g), ['q1', 'q2']) && /^▸ 1 of 2 pieces done/.test(rowOf(g, 'q1').cells[0].sub) && g.count === '2 plan steps, 3 pieces: 1 done, 1 running, 1 to go', [ids(g), rowOf(g, 'q1').cells[0].sub]);
+        foldPieces(d.live, stopped, 'q1', true);
+        d.live.steps.add('q1');
+        g = grid(d, stopped);
+        const b = rowOf(g, 'piece-q1-b');
+        check('pieces, stopped: opened, each says how it ended, and none animates as running', /ended: Stopped while running/.test(b.cells[0].sub) && /ended: Done/.test(rowOf(g, 'piece-q1-a').cells[0].sub) && !b.anim, b);
+        const step = rowOf(g, 'q1');
+        const subs = step.detail.find((x: any) => x.kind === 'grid' && x.id === 'sub-steps-q1');
+        check('pieces: his own sub-steps keep everything (edit, move, remove) and are not mixed with the pieces', subs?.rows.length === 1 && subs.rows[0].id === 'u1' && ['edit', 'remove'].every((id) => subs.rows[0].menu.some((m: any) => m.id === id))
+          && step.menu.some((m: any) => m.id === 'edit') && !subs.rows.some((r: any) => r.kind === 'piece') && g.rows.filter((r: any) => r.kind === 'piece').every(readOnly), subs);
+        const landed: any = { id: 'p-pieces-4', kind: 'plan', title: 'Landed build', status: 'landed', steps: plan(2), keptPieces: [piece('a', ['q1'], { status: 'done', ended: 'Landed' }), piece('b', ['q2'], { status: 'skipped' })] };
+        const dl = draw(landed);
+        foldPieces(dl.live, landed, 'q1', true);
+        foldPieces(dl.live, landed, 'q2', true);
+        const gl = grid(dl, landed);
+        check('pieces, landed: readable with how each ended, every plan step ticked off', /ended: Landed/.test(rowOf(gl, 'piece-q1-a').cells[0].sub) && /ended: Skipped/.test(rowOf(gl, 'piece-q2-b').cells[0].sub) && rowOf(gl, 'q1').pieces.ticked && rowOf(gl, 'q2').pieces.ticked
+          && g.rows.concat(gl.rows).every((r: any) => r.cells.length === 3), ids(gl));
+      }
+
+      // live updates while a row is open: nothing folds, nothing loses its place
+      {
+        const it: any = { id: 'p-pieces-5', kind: 'plan', title: 'Live build', status: 'building', steps: plan(2), buildSteps: [piece('a', ['q1'], { status: 'running' }), piece('b', ['q1'], { after: ['a'] }), piece('c', ['q2'])] };
+        const d = draw(it);
+        foldPieces(d.live, it, 'q2', false);
+        d.live.steps.add('q1');
+        const before = grid(d, it);
+        it.buildSteps[0].status = 'done';
+        it.buildSteps[1].status = 'running';
+        const after = grid(d, it);
+        check('pieces, live: a piece\'s state change shows in its row, the count follows, the step stays open, and the folded one stays folded', same(ids(before), ids(after)) && rowOf(after, 'q1').open === true && !ids(after).includes('piece-q2-c')
+          && rowOf(after, 'piece-q1-a').cells.at(-1).chip.label === 'Done' && rowOf(after, 'piece-q1-b').cells.at(-1).chip.label === 'Running' && /^▾ 1 of 2 pieces done/.test(rowOf(after, 'q1').cells[0].sub)
+          && after.count === '2 plan steps, 3 pieces: 1 done, 1 running, 1 to go', [ids(after), rowOf(after, 'q1').cells[0].sub]);
+        it.buildSteps[1].status = 'done';
+        check('pieces, live: the step is ticked off the moment its last piece is done', /^▾ ✓ 2 of 2 pieces done/.test(rowOf(grid(d, it), 'q1').cells[0].sub));
+      }
+
+      // no pieces: the table is as it was
+      {
+        const bare: any = { id: 'p-pieces-6', kind: 'plan', title: 'No pieces', status: 'planned', steps: plan(2) };
+        const d = draw(bare);
+        check('pieces: with none the table looks as it did (no count, no arrow, no piece rows)', same(grid(d, bare), stepsGrid(d, bare)) && !('count' in stepsGrid(d, bare)) && !/▸|▾/.test(JSON.stringify(stepsGrid(d, bare))));
+      }
     }
   },
 };
