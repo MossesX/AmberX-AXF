@@ -28,6 +28,8 @@ import { PAGE_ERROR_COMMAND, createPageErrorLog, retryDelay } from './page-error
 import { dropCell, layoutWidgets, widgetForm } from './desktop-widget-rules.mjs';
 // the framework's drop-down (dropdown@1), its file as it is: every drop-down on the desktop (desk/pick.mjs)
 import { closeOpenDropdown, createDropdown } from './dropdown.mjs';
+// the framework's window and dialog library (window-frame@1, framework/libs/windows), bundled whole: every dialog on the desktop (desk/page.mjs)
+import { createWindows } from './windows.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;

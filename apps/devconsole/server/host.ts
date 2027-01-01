@@ -13,6 +13,7 @@
  *   GET  /page-errors.mjs   what the script imports to log the page's own errors on axHub (amberx-page-errors@1)
  *   GET  /desktop-widget-rules.mjs   what the script imports to lay out the desktop's widgets (desktop-widget@1)
  *   GET  /dropdown.mjs      what the script imports to draw every drop-down: the framework's (dropdown@1)
+ *   GET  /windows.mjs       what the script imports to draw every dialog: the framework's window and dialog library, bundled whole
  *   GET  /api/shell         the shell as data: the desktop, its windows and dock, the installed apps, every command,
  *                           the engine ids, the look; with an app registry also the nav and app menu of every open
  *                           app (`appViews`) and the apps that can be installed (`available`); with app settings
@@ -241,7 +242,7 @@ export interface HostResponse { status: number; headers: Record<string, string>;
 export interface HostCaller { name: string; role: 'admin' | 'user'; uid?: string }
 
 /** The page, as text (read from the image when the process starts; the host itself opens no file). */
-export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; /** what the script imports to lay out the desktop's widgets: the framework's desktop-widget rules (desktop-widget@1) */ widgetRules?: string; /** what the script imports to draw every drop-down: the framework's core/dropdown.mjs (dropdown@1) */ dropdown?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string; /** the fonts the skins wear (skin-fonts@1), by their path under /fonts/ (`<family>/<file>.woff2`), and each family's licence (`<family>/OFL.txt`) */ fonts?: Record<string, Uint8Array> }
+export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; /** what the script imports to lay out the desktop's widgets: the framework's desktop-widget rules (desktop-widget@1) */ widgetRules?: string; /** what the script imports to draw every drop-down: the framework's core/dropdown.mjs (dropdown@1) */ dropdown?: string; /** what the script imports to draw every dialog: the framework's window and dialog library (framework/libs/windows), bundled into one module */ windows?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string; /** the fonts the skins wear (skin-fonts@1), by their path under /fonts/ (`<family>/<file>.woff2`), and each family's licence (`<family>/OFL.txt`) */ fonts?: Record<string, Uint8Array> }
 
 /** What one desktop is drawn from: the owner's (the options below), or one account's own (amberx-users@1). */
 export interface HostWorld {
@@ -361,7 +362,7 @@ function fontFile(page: HostPage | undefined, path: string): HostResponse | null
  * the framework's stylesheet and the desktop's layout). The fonts are `fontFile`. Served by the host that has the
  * page, and by the console role in front of the back end (backend-proxy.ts) from the same bytes.
  */
-export const PAGE_FILES = Object.freeze(['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/dropdown.mjs', '/axf.css', '/desktop.css'] as const);
+export const PAGE_FILES = Object.freeze(['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/dropdown.mjs', '/windows.mjs', '/axf.css', '/desktop.css'] as const);
 /** One of the page's own files or a bundled font, by its path, or null: not one of them. */
 export function pageFile(page: HostPage, path: string): HostResponse | null {
   switch (path) {
@@ -372,6 +373,8 @@ export function pageFile(page: HostPage, path: string): HostResponse | null {
     case '/desktop-widget-rules.mjs': return file('js', page.widgetRules ?? '');
     // the framework's drop-down, its own file: every drop-down on the desktop is drawn with it
     case '/dropdown.mjs': return file('js', page.dropdown ?? '');
+    // the framework's window and dialog library, bundled into one module: every dialog on the desktop is drawn with it
+    case '/windows.mjs': return file('js', page.windows ?? '');
     case '/axf.css': return file('css', page.baseCss);
     case '/desktop.css': return file('css', page.desktopCss ?? '');
     default: return path.startsWith('/fonts/') ? fontFile(page, path) : null;
