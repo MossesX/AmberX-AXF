@@ -30,7 +30,9 @@ import { dropCell, layoutWidgets, widgetForm } from './desktop-widget-rules.mjs'
 import { closeOpenDropdown, createDropdown } from './dropdown.mjs';
 // the framework's window and dialog library (window-frame@1, framework/libs/windows), bundled whole: every window on
 // the desktop (desk/windows.mjs) and every dialog (desk/page.mjs), in one layer
-import { createWindows, titleBarClockParts } from './windows.mjs';
+// the same bundle carries the one layout engine (desktop-layout@1: where a window's pieces go) and the title bar's
+// own merge of the person's edits (desk/windows.mjs, desk/titlebar-settings.mjs)
+import { TITLE_BAR_SLOTS, createWindows, decideLayout, mergeTitleBarEdits, titleBarClockParts, titleBarOwnLayout } from './windows.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -268,6 +270,7 @@ function drawAppMenu(w, menu, commands, editing, edited = null) {
 }
 
 //@part desk/app-settings.mjs
+//@part desk/titlebar-settings.mjs
 //@part desk/files.mjs
 //@part desk/settings-list.mjs
 //@part desk/panes.mjs

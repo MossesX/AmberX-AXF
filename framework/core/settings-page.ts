@@ -50,6 +50,7 @@ import {
 } from './amberx-settings';
 import type { DockView } from './desktop-dock';
 import type { DeskLookView } from './desktop-look';
+import type { TitleBarEdits } from './desktop-titlebar';
 import type { DeskLeaveView } from './desktop-leave';
 import { shippedTips, type DeskTipsView, type TipPerson, type TipsPolicy } from './desktop-tips';
 import { shippedWidgets, type DeskWidgetsView, type DesktopWidget } from './desktop-widgets';
@@ -202,6 +203,8 @@ export interface SettingsPages extends AppSettings {
   dock(): Promise<DockView>;
   /** how the windows, icons and wallpaper look (desktop-look@1); `noPictures` while somebody else only looks */
   deskLook(o?: { noPictures?: boolean }): Promise<DeskLookView>;
+  /** the signed-in person's own title bars (desktop-titlebar-edits@1): app or plugin id -> their edits of its bar */
+  titleBarEdits(): Promise<TitleBarEdits>;
   /** leaving the desktop in the app (desktop-leave@1): whether a triple tap does, and the last leave a command asked */
   deskLeave(): Promise<DeskLeaveView>;
   /** tips when the desktop opens (desktop-tips@1): the card while it is on the desktop, and whether they come up by themselves */
@@ -1002,6 +1005,7 @@ export function createSettingsPages(o: {
     desktopMenu: () => desk.menu(),
     dock: () => desk.dock(),
     deskLook: (v?: { noPictures?: boolean }) => desk.look(v),
+    titleBarEdits: () => desk.titleBars(),
     deskLeave: () => desk.leave(),
     deskTips: () => desk.tips(),
     deskTipsOpen: () => desk.tipsOpen(),

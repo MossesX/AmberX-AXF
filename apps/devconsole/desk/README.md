@@ -35,7 +35,7 @@ two builds that change different things on the desktop change different files.
 | `shell.mjs` | The page's own errors logged on axHub, `el`, and `ask` (the one place the shell is asked) |
 | `look.mjs` | The look in force: stamping it on the page and reading it again; drawing an icon; the bare tappable row |
 | `commands.mjs` | What is said back (`toast`), and commands: `run`, a command's button, busy while one runs |
-| `toolbar.mjs` | The one toolbar (desktop-toolbar@1): an app's tools in groups, at the top or the bottom of its screen; what does not fit goes into More; a bar outlives a draw |
+| `toolbar.mjs` | The one toolbar (desktop-toolbar@1): an app's tools in groups, at the top, the bottom or down a side of its screen, as the layout engine says; what does not fit goes into More; a bar outlives a draw |
 | `text-field.mjs` | The shared text field (text-field@1): `deskField` (one value that wraps, lines, or one line), `deskCode` (code and logs with the Wrap switch), `deskName` and `deskShort` (names that are only read) |
 | `states.mjs` | States that are not the usual content: a state's block, the grey shapes while something loads |
 | `edit.mjs` | Edit mode (tap a piece, change it there) and the selection matrix |
@@ -45,12 +45,13 @@ two builds that change different things on the desktop change different files.
 | `icons.mjs` | The desktop: an icon per app |
 | `wallpaper.mjs` | The wallpaper (desktop-look@1) |
 | `app-menus.mjs` | An app's own menu and nav: what is open, what is armed, pressing an item |
-| `app-settings.mjs` | An app's settings screen: an action's button and a switch |
+| `app-settings.mjs` | An app's settings screen: an action's button and a switch; the Title bar section added to every app's and plugin's page (`withTitleBarSection`) |
+| `titlebar-settings.mjs` | The Title bar section (desktop-titlebar-edits@1): what is in each slot of an app's bar, add, take off, show, hide, reorder, back to the app's own |
 | `files.mjs` | Files (amberx-files@1): uploads in pieces |
 | `settings-list.mjs` | Listed settings (settings-list@1): a control per kind, what differs, Reset |
 | `panes.mjs` | An app's own screen (panes@1): filters, list, opened item, rows, the address |
 | `page.mjs` | A plugin's or an app's own page (page@1) |
-| `windows.mjs` | Every open app and plugin as a floating window of the window library (`/windows.mjs`): the page's one layer for windows and dialogs (`windowsLayer`), what the shell and the library tell each other, places kept on axHub, what is inside a window (`drawWindow`), and the nav of the app in it (`drawAppNav`) |
+| `windows.mjs` | Every open app and plugin as a floating window of the window library (`/windows.mjs`): the page's one layer for windows and dialogs (`windowsLayer`), what the shell and the library tell each other, places kept on axHub, what is inside a window (`drawWindow`), where its pieces go (the one layout engine, `winLayoutOf`), and the nav of the app in it (`drawAppNav`) |
 | `dock.mjs` | The dock: pinned and open apps |
 | `draw.mjs` | The screen the windows fit on, `draw` (asking the shell and drawing again), keeping one's place, `paint` |
 | `desk-menu.mjs` | The desktop's own menu (desktop-menu@1): right-click, hold, the menu key |
