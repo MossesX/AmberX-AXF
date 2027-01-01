@@ -8,6 +8,10 @@
  *   - a known gap blocks a build, a new one gets through, or the gaps list can grow
  *   - a shipped framework rule neither names checks that CI runs nor says why it is words only
  *   - this checkout itself breaks one of the checks
+ *   - a kind of check that is data passes a small tree that breaks it, or fails one that keeps it (each kind: both)
+ *   - a check tried on the code as it is today does not say what it looks for and what it would catch now
+ *   - an On rule that is broken does not stop, or does not say which rule, where and how to fix it; Watch stops
+ *   - the one runner reads the shipped copy of the rules instead of the rules it is handed
  *
  *   node framework/core/rules-checks.test.mjs
  */
@@ -15,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   CHECKS, GAPS_FRAME, GAPS_REL, RULE_TIES, applyGaps, enforcement, frameworkRows, gapsGrew, gapsOf, gapsProblems, memTree, modeOf, repoTree, reportOf, resultWords, runCheck, tieProblems,
+  CHECK_KINDS, DATA_FRAME, checkLooksFor, checkProblems, globTest, lookData, runRuleChecks, tryCheck,
 } from './rules-checks.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -289,6 +294,138 @@ const before = Object.keys(RULE_TIES).length;
 check('the rules that had no check: each is now checked or marked words only', before === rows.filter((r) => !doc.rules.some((x) => x.id === r.id) && !CAME_WITH_CHECKS.includes(r.id)).length && Object.values(RULE_TIES).every((t) => !!t.checks !== !!t.wordsOnly));
 for (const id of ['r-2fce2d5c', 'r-f29653b0', 'r-268b714b', 'r-6e21b2e3', 'r-a63d3f30']) check(`the protecting rule ${id} is checked by a check written for it`, table.find((r) => r.id === id)?.checks.some((c) => c.inCi && CHECKS.some((x) => x.id === c.id)));
 check('tieProblems is empty for what ships', !tieProblems(doc, real.ci).length, tieProblems(doc, real.ci));
+
+/* ------------------------------------------------------------------ checks as data: each kind, on a small tree of files */
+
+const SMALL = {
+  'apps/notes/project.manifest.json': JSON.stringify({ name: 'notes', repo: 'x' }),
+  'apps/notes/src/main.ts': "import { rows } from './rows';\n// localStorage is not used here\nexport const start = () => rows.length;\n",
+  'apps/notes/src/rows.ts': 'export const rows = [];\n',
+  'apps/notes/src/rows.test.ts': "localStorage.setItem('in a test', '1');\n",
+  'apps/notes/README.md': '# Notes\n',
+  'apps/lists/project.manifest.json': JSON.stringify({ name: '', repo: 'x' }),
+  'apps/lists/src/main.ts': "export const keep = () => localStorage.setItem('lists', '1');\nconst again = localStorage.getItem('lists');\n",
+  'apps/lists/src/long.ts': `${Array.from({ length: 12 }, (_, i) => `export const v${i} = ${i};`).join('\n')}\n`,
+  'apps/bare/src/main.ts': 'const nothing = 1;\n',
+  'apps/console-web/src/old.ts': "localStorage.setItem('old', '1');\n",
+  [`${P}notes/plugin.json`]: JSON.stringify({ $axf: 'amberx-plugin@1', id: 'notes', commands: [{ id: 'open', phrases: ['open the notes'] }], settings: [{ key: 'rowHeight', label: 'Row height' }] }),
+  [`${P}notes/index.ts`]: 'export const plugin = {};\n',
+  [`${P}lists/plugin.json`]: JSON.stringify({ $axf: 'amberx-plugin@1', id: 'lists', commands: [{ id: 'show', phrases: ['show the lists'] }] }),
+  [`${P}lists/index.ts`]: 'export const plugin = {};\n',
+  'apps/devconsole/README.md': '# The console\n',
+  'apps/devconsole/project.manifest.json': JSON.stringify({ name: 'devconsole', repo: 'x' }),
+  'node_modules/x/index.ts': "localStorage.clear();\n",
+};
+const small = (extra = {}, gone = []) => memTree({ files: Object.fromEntries(Object.entries({ ...SMALL, ...extra }).filter(([k]) => !gone.includes(k))) });
+const at = (list) => list.map((f) => `${f.where}${f.line ? `:${f.line}` : ''}`);
+
+check('the kinds of check that are data', CHECK_KINDS.join() === 'files,each,count,exists' && DATA_FRAME === 'rules-data-checks@1');
+check('a file pattern: * stays in one folder, ** crosses folders, {a,b}, and a bare name is the file\'s name', globTest('apps/*/src/*.ts')('apps/notes/src/main.ts') && !globTest('apps/*/*.ts')('apps/notes/src/main.ts') && globTest('apps/**/*.ts')('apps/notes/src/main.ts')
+  && globTest('apps/**/*.ts')('apps/main.ts') && globTest('*.{ts,tsx}')('a/b/c.tsx') && !globTest('*.{ts,tsx}')('a/b/c.mjs') && globTest('README.md')('apps/notes/README.md') && !globTest('apps/*.md')('apps/notes/README.md'));
+
+// files: this must or must not be in files like these
+const noStorage = { kind: 'files', in: 'apps/**/*.ts', except: 'apps/console-web/**', must: 'not-have', text: 'localStorage' };
+check('files, must not have: fails on the lines that have it, and says where', at(lookData(noStorage, small())).join() === 'apps/lists/src/main.ts:1,apps/lists/src/main.ts:2', at(lookData(noStorage, small())));
+check('files, must not have: a comment, a test, a vendored copy and an excepted folder are not counted', !lookData(noStorage, small()).some((f) => /notes|node_modules|console-web/.test(f.where)));
+check('files, must not have: passes once it is gone', lookData(noStorage, small({ 'apps/lists/src/main.ts': 'export const keep = () => 1;\n' })).length === 0);
+check('files, must not have: tests are looked at when asked, comments too', at(lookData({ ...noStorage, tests: true }, small())).includes('apps/notes/src/rows.test.ts:1') && at(lookData({ ...noStorage, comments: true }, small())).includes('apps/notes/src/main.ts:2'));
+check('files, must not have, by pattern', at(lookData({ kind: 'files', in: 'apps/**/*.ts', must: 'not-have', pattern: 'localStorage\\.(set|get)Item', except: 'apps/console-web/**' }, small())).length === 2
+  && lookData({ kind: 'files', in: 'apps/**/*.ts', must: 'not-have', pattern: 'sessionStorage' }, small()).length === 0);
+const mustExport = { kind: 'files', in: 'apps/*/src/main.ts', must: 'have', pattern: '^export ' };
+check('files, must have: fails on each file without it', at(lookData(mustExport, small())).join() === 'apps/bare/src/main.ts', at(lookData(mustExport, small())));
+check('files, must have: passes once every file has it', lookData(mustExport, small({ 'apps/bare/src/main.ts': 'export const nothing = 1;\n' })).length === 0);
+check('files with no words: a file like this must not be there / must be there', at(lookData({ kind: 'files', in: 'apps/*/README.md', must: 'not-have' }, small())).join() === 'apps/devconsole/README.md,apps/notes/README.md' && lookData({ kind: 'files', in: 'apps/*/secrets.txt', must: 'not-have' }, small()).length === 0
+  && lookData({ kind: 'files', in: 'apps/*/CHANGELOG.md', must: 'have' }, small()).length === 1 && lookData({ kind: 'files', in: 'apps/*/README.md', must: 'have' }, small()).length === 0);
+
+// each: every app or plugin must have this
+const eachReadme = { kind: 'each', of: 'app', has: 'README.md' };
+check('each: fails on every app without it (the old console is not an app a build may change)', at(lookData(eachReadme, small())).join() === 'apps/bare,apps/lists', at(lookData(eachReadme, small())));
+check('each: passes once every app has it', lookData(eachReadme, small({ 'apps/bare/README.md': '# Bare\n', 'apps/lists/README.md': '# Lists\n' })).length === 0);
+check('each: a value that must be filled in, in a file each must have', at(lookData({ kind: 'each', of: 'app', has: 'project.manifest.json', key: 'name' }, small())).join() === 'apps/bare,apps/lists/project.manifest.json'
+  && lookData({ kind: 'each', of: 'app', has: 'project.manifest.json', key: 'repo', except: 'apps/bare' }, small()).length === 0);
+check('each: words that must be in the file, every plugin, and folders by pattern', at(lookData({ kind: 'each', of: 'plugin', has: 'plugin.json', text: '"settings"' }, small())).join() === `${P}lists/plugin.json`
+  && lookData({ kind: 'each', of: 'plugin', has: 'index.ts' }, small()).length === 0 && at(lookData({ kind: 'each', of: 'apps/*/src', has: 'rows.ts' }, small())).join() === 'apps/bare/src,apps/console-web/src,apps/lists/src');
+
+// count: this number at most
+const shortFiles = { kind: 'count', of: 'lines', in: 'apps/**/*.ts', max: 10 };
+check('count, lines: fails on the file that is over', at(lookData(shortFiles, small())).join() === 'apps/lists/src/long.ts' && /12 lines \(at most 10\)/.test(lookData(shortFiles, small())[0].what), lookData(shortFiles, small()));
+check('count, lines: passes at the number itself', lookData({ ...shortFiles, max: 12 }, small()).length === 0);
+check('count, files and matches: at most so many, in one file or in all together', lookData({ kind: 'count', of: 'files', in: 'apps/*/src/*.ts', except: 'apps/console-web/**', max: 4 }, small()).length === 1 && lookData({ kind: 'count', of: 'files', in: 'apps/*/src/*.ts', except: 'apps/console-web/**', max: 5 }, small()).length === 0
+  && at(lookData({ kind: 'count', of: 'matches', in: 'apps/**/*.ts', except: 'apps/console-web/**', text: 'localStorage', max: 1 }, small())).join() === 'apps/lists/src/main.ts' && lookData({ kind: 'count', of: 'matches', in: 'apps/**/*.ts', except: 'apps/console-web/**', text: 'localStorage', max: 2, per: 'all' }, small()).length === 0
+  && lookData({ kind: 'count', of: 'matches', in: 'apps/**/*.ts', text: 'export', max: 3, per: 'all' }, small()).length === 1);
+
+// exists: this command or setting must exist
+check('exists, a setting: passes when a plugin lists it, fails when none does', lookData({ kind: 'exists', what: 'setting', id: 'rowHeight' }, small()).length === 0 && at(lookData({ kind: 'exists', what: 'setting', id: 'density' }, small())).join() === `${P}*`);
+check('exists, a command: by its own name or with its plugin\'s, and in every plugin when asked', lookData({ kind: 'exists', what: 'command', id: 'open' }, small()).length === 0 && lookData({ kind: 'exists', what: 'command', id: 'notes.open' }, small()).length === 0
+  && lookData({ kind: 'exists', what: 'command', id: 'lists.open' }, small()).length === 1 && at(lookData({ kind: 'exists', what: 'command', id: 'open', every: true }, small())).join() === `${P}lists`
+  && lookData({ kind: 'exists', what: 'command', id: 'open', every: true }, small({ [`${P}lists/plugin.json`]: JSON.stringify({ id: 'lists', commands: [{ id: 'open' }] }) })).length === 0);
+check('exists, a file: anywhere, or in every app', lookData({ kind: 'exists', what: 'file', id: 'apps/notes/README.md' }, small()).length === 0 && lookData({ kind: 'exists', what: 'file', id: 'LICENSE' }, small()).length === 1
+  && at(lookData({ kind: 'exists', what: 'file', id: 'README.md', in: 'app' }, small())).join() === 'apps/bare,apps/lists' && lookData({ kind: 'exists', what: 'file', id: 'README.md', in: 'app', every: false }, small()).length === 0);
+check('every finding says what, where and how to fix it', [noStorage, mustExport, eachReadme, shortFiles, { kind: 'exists', what: 'setting', id: 'density' }].every((c) => lookData(c, small()).every((f) => f.what && f.where && f.fix && f.kind === c.kind)));
+check('a check that cannot be read is named, not run', checkProblems({ kind: 'ask-claude' }).length === 1 && checkProblems({ kind: 'files', in: 'a', must: 'have', pattern: '(' }).length === 1 && checkProblems(noStorage).length === 0
+  && (() => { try { lookData({ kind: 'files', must: 'have' }, small()); return false; } catch (e) { return /cannot be read/.test(e.message); } })());
+
+// tried on the code as it is today: what it looks for and what it would catch now
+const tried = tryCheck(eachReadme, small());
+check('a try says what the check looks for and what it would catch now', tried.ok && tried.looksFor === 'Looks at every app: each must have README.md.' && tried.words === '2 apps break this today.' && tried.count === 2 && at(tried.findings).join() === 'apps/bare,apps/lists', tried);
+check('a try in the words of what it looks at: lines and files, one plugin, nothing', tryCheck(noStorage, small()).words === '2 lines in 1 file break this today.' && tryCheck({ kind: 'exists', what: 'command', id: 'open', every: true }, small()).words === '1 plugin breaks this today.'
+  && tryCheck(shortFiles, small()).words === '1 file breaks this today.' && tryCheck({ ...shortFiles, max: 99 }, small()).words === 'Nothing breaks this today.' && tryCheck({ kind: 'exists', what: 'setting', id: 'density' }, small()).words === 'It is not there today: this is broken now.');
+check('what each kind looks for, in plain words', checkLooksFor(noStorage) === 'Looks in files like apps/**/*.ts (not apps/console-web/**): none may have "localStorage".' && checkLooksFor(shortFiles) === 'Counts the lines of files like apps/**/*.ts: each file has at most 10.'
+  && checkLooksFor({ kind: 'exists', what: 'setting', id: 'rowHeight' }) === 'Looks for the setting "rowHeight" in the plugins\' own lists: at least one plugin must have it.' && checkLooksFor(mustExport) === 'Looks in files like apps/*/src/main.ts: every one must have the pattern ^export .');
+check('a wrong check is seen before it stops a build: a try never throws and says why it cannot run', tryCheck({ kind: 'files', in: 'a', must: 'maybe' }, small()).ok === false && /cannot be run/.test(tryCheck({ kind: 'files', in: 'a', must: 'maybe' }, small()).words) && tryCheck(null, small()).ok === false);
+const today = tryCheck({ kind: 'each', of: 'plugin', has: 'plugin.json', key: 'commands' }, real);
+check('a check tried on this checkout says what it would catch today', today.ok && /^Looks at every plugin/.test(today.looksFor) && (today.words === 'Nothing breaks this today.' || /^\d+ plugins? breaks? this today\.$/.test(today.words)) && today.count === today.findings.length, today);
+const todayLong = tryCheck({ kind: 'count', of: 'lines', in: 'framework/core/rules-*.ts', max: 50 }, real);
+check('and one that today\'s code does break names the files', todayLong.ok && /^\d+ files break this today\.$/.test(todayLong.words) && todayLong.findings.some((f) => f.where === 'framework/core/rules-store.ts' && /at most 50/.test(f.what)), todayLong.words);
+
+// the one runner: the rules it is handed, On stops, Watch only says so
+const rule = (id, over = {}) => ({ id, owner: 'framework', kind: 'rule', title: `Rule ${id}`, text: 'words', state: 'on', order: 1, checks: [], fix: '', origin: 'mine', check: null, waits: '', ...over });
+const HANDED = [
+  rule('no-browser-storage', { order: 3, title: 'Nothing is kept in the browser', check: noStorage, fix: 'Keep it on axHub: ctx.settings or the plugin\'s own table.' }),
+  rule('every-app-has-a-readme', { order: 4, title: 'Every app has a README', state: 'watch', check: eachReadme }),
+  rule('short-files', { order: 5, title: 'Files stay short', state: 'off', check: shortFiles }),
+  rule('a-judgment-call', { order: 6, title: 'Words are plain' }),
+  rule('checked-by-ci', { order: 7, checks: ['check-theme'] }),
+  rule('settings-exist', { order: 8, title: 'The row height can be set', check: { kind: 'exists', what: 'setting', id: 'rowHeight' } }),
+];
+const ran = runRuleChecks({ rules: HANDED, tree: small(), build: 'b-1' });
+const byRule = (out, id) => out.results.find((r) => r.rule.id === id);
+check('On stops the build', ran.ok === false && byRule(ran, 'no-browser-storage').result === 'broke' && byRule(ran, 'no-browser-storage').mode === 'on');
+const broke = byRule(ran, 'no-browser-storage');
+check('and says which rule, where and how to fix it', broke.findings.length === 2 && broke.findings.every((f) => f.rule === 'no-browser-storage' && f.state === 'on' && f.where === 'apps/lists/src/main.ts' && f.line > 0 && f.fix === 'Keep it on axHub: ctx.settings or the plugin\'s own table.')
+  && /✗ Breaks rule 3, "Nothing is kept in the browser" \(no-browser-storage\), which is On: this build is stopped\./.test(broke.words) && /Where: apps\/lists\/src\/main\.ts:1/.test(broke.words) && /How to fix it: Keep it on axHub/.test(broke.words) && /What broke it: it has "localStorage"\./.test(broke.words), broke.words);
+check('the fix run gets the same words', ran.fixWords === broke.words && ran.words.includes(broke.words));
+const watched = byRule(ran, 'every-app-has-a-readme');
+check('Watch only says so: it is told, and does not stop', watched.result === 'would-break' && watched.mode === 'watch' && /! Would break rule 4, "Every app has a README" \(every-app-has-a-readme\), which is on Watch: nothing is stopped\./.test(watched.words) && /Where: apps\/bare/.test(watched.words)
+  && watched.findings.every((f) => f.state === 'watch' && f.fix) && !ran.fixWords.includes('every-app-has-a-readme')
+  && runRuleChecks({ rules: HANDED.filter((r) => r.id !== 'no-browser-storage'), tree: small() }).ok === true);
+check('a rule with no fix of its own gets the fix of its kind of check', watched.findings[0].fix === 'Add README.md to apps/bare/.');
+check('Off does not run, a kept rule passes, and rules with no check as data are left to CI\'s checks and the build', byRule(ran, 'short-files').result === 'off' && byRule(ran, 'short-files').findings.length === 0 && byRule(ran, 'settings-exist').result === 'passed'
+  && ran.checked === 4 && ran.read === 2 && ran.handed === 6 && !byRule(ran, 'a-judgment-call') && !byRule(ran, 'checked-by-ci'));
+check('the results are in the shape the rules book takes', ran.frame === DATA_FRAME && ran.report.length === 3 && ran.report.every((x) => x.build === 'b-1' && x.rule && ['passed', 'broke', 'would-break'].includes(x.result) && /^data:/.test(x.check))
+  && /apps\/lists\/src\/main\.ts:1: it has "localStorage"/.test(ran.report.find((x) => x.rule === 'no-browser-storage').note));
+check('once it is fixed the build goes on', runRuleChecks({ rules: HANDED, tree: small({ 'apps/lists/src/main.ts': 'export const keep = () => 1;\n' }) }).ok === true);
+const badCheck = runRuleChecks({ rules: [rule('broken-check', { check: { kind: 'files', in: 'a', must: 'have', pattern: '(' } }), rule('watched-broken-check', { state: 'watch', check: { kind: 'no-such-kind' } })], tree: small() });
+check('a check that cannot be run counts as failed, never as passed', badCheck.ok === false && byRule(badCheck, 'broken-check').crashed && byRule(badCheck, 'broken-check').result === 'broke' && byRule(badCheck, 'watched-broken-check').result === 'would-break'
+  && /save it again/.test(byRule(badCheck, 'broken-check').findings[0].fix));
+
+// the runner uses the rules it is handed, never the shipped copy
+const reads = [];
+const watching = { ...small(), read: (p) => { reads.push(p); return small().read(p); } };
+const handedOnly = runRuleChecks({ rules: [rule('only-in-the-store', { title: 'A rule the shipped copy has never heard of', check: noStorage })], tree: watching });
+check('a rule only the store holds is run, and no shipped rule is', handedOnly.handed === 1 && handedOnly.results.length === 1 && byRule(handedOnly, 'only-in-the-store').result === 'broke' && !handedOnly.results.some((r) => rows.some((x) => x.id === r.rule.id)));
+check('it never reads the shipped copy of the rules', reads.length > 0 && !reads.some((p) => /framework-rules\.json|rules-check-gaps\.json/.test(p)), reads.filter((p) => /rules/.test(p)));
+check('the state is the one handed in, not the shipped one', runRuleChecks({ rules: [rule('token-driven-styling', { state: 'watch', check: noStorage })], tree: small() }).ok === true
+  && runRuleChecks({ rules: [rule('token-driven-styling', { state: 'off', check: noStorage })], tree: small() }).results[0].result === 'off' && rows.find((r) => r.id === 'token-driven-styling').state === 'on');
+check('the shipped rules carry no check as data: handed the shipped copy there is nothing for it to run', runRuleChecks({ rules: rows, tree: small() }).checked === 0);
+const refuses = (fn) => { try { fn(); return false; } catch (e) { return /never reads the shipped copy/.test(e.message) || /handed the tree/.test(e.message); } };
+check('handed no rules it refuses: it does not fall back on the shipped copy', refuses(() => runRuleChecks({ tree: small() })) && refuses(() => runRuleChecks()) && refuses(() => runRuleChecks({ rules: null, tree: small() })) && refuses(() => runRuleChecks({ rules: HANDED })));
+check('handed an empty list it runs nothing and stops nothing', runRuleChecks({ rules: [], tree: small() }).ok === true && runRuleChecks({ rules: [], tree: small() }).checked === 0);
+const runnerCode = readFileSync(`${ROOT}framework/core/rules-checks.mjs`, 'utf8');
+const runnerBody = runnerCode.slice(runnerCode.indexOf('export function runRuleChecks('), runnerCode.indexOf('/* ================================================================== the command line */'));
+check('the runner\'s own code names no rules file and imports nothing', runnerBody.length > 500 && !/framework-rules|rulesThroughDoor|readFileSync|import\(|GAPS_REL/.test(runnerBody));
+const dataPart = runnerCode.slice(runnerCode.indexOf('checks as data: one runner, no AI'), runnerCode.indexOf('export function runRuleChecks('));
+check('the checks as data name no rules file either', dataPart.length > 2000 && !/framework-rules|rulesThroughDoor|readFileSync|import\(/.test(dataPart));
 
 /* ------------------------------------------------------------------ this checkout keeps them */
 

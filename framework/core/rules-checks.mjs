@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// axf-own-pickers: allowed file (the check of the rule: it names what it looks for and how to fix it)
 /**
  * rules-checks@1: which rules a machine checks, and the checks for the rules that were only words.
  *
@@ -28,13 +29,30 @@
  * does not block new builds. One entry = { where, kind, count }. Nothing may be added and no count may rise (compared
  * with main), and an entry that is no longer true fails until it is lowered or removed: the list only gets shorter.
  *
+ * Checks as data (rules-data-checks@1, Brett, Dec 31 2026: "code wherever it can be, AI where it is a judgment
+ * call"). A rule that can be checked by looking at the files carries its check with it in the rules store, as data of
+ * one of a few kinds (`CHECK_KINDS`), so a new rule is checked at once with no build:
+ *
+ *   files    this must or must not be in files like these    { kind, in, must: have | not-have, text | pattern, except? }
+ *   each     every app or plugin must have this               { kind, of: app | plugin | library | <folders>, has, text | pattern | key? }
+ *   count    this number at most                              { kind, of: lines | files | matches, in, max, per?, text | pattern? }
+ *   exists   this command or setting (or file) must exist     { kind, what: command | setting | file, id, in?, every? }
+ *
+ * One runner runs them all, with no AI: `runRuleChecks({ rules, tree })`. It is handed the rules and their checks as
+ * they are in the store at that moment and never reads the shipped copy by itself: no rules handed = it refuses.
+ * On stops the build and says which rule, where and how to fix it (`fixWords`: the fix run gets the same words);
+ * Watch only says so. `tryCheck` tries one check on the code as it is today and says what it looks for and what it
+ * would catch now ("3 apps break this today"), so a wrong check is seen before it stops a build.
+ *
  *   node framework/core/rules-checks.mjs [list]            every rule: checked by CI (which checks) or words only (why)
+ *   node framework/core/rules-checks.mjs data --rules <file|->   run the checks kept with the rules handed in (the store's rows, as JSON)
+ *   node framework/core/rules-checks.mjs try --check '<json>'    what one check looks for and what it would catch today
+ *   node framework/core/rules-checks.mjs try --rules <file|-> --rule <id>   the same, for the check of one of the rules handed in
  *   node framework/core/rules-checks.mjs run <check>|--all run the checks here against this checkout (exit 1 = broke)
  *   node framework/core/rules-checks.mjs gaps              what the gaps list would be now (prints; never writes)
  *   node framework/core/rules-checks.mjs gaps --shrink     lower or remove entries that are no longer true
  *   add --json for JSON (run: results in the shape rules-book@1 `report` takes)
  */
-// axf-own-pickers: allowed file (the check of the rule: it names what it looks for and how to fix it)
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
@@ -656,6 +674,304 @@ export function reportOf(r, rows, build) {
     .map((x) => ({ rule: x.id, result: r.result === 'passed' ? 'passed' : x.state === 'on' ? 'broke' : 'would-break', build, check: r.check, note }));
 }
 
+/* ================================================================== checks as data: one runner, no AI */
+
+export const DATA_FRAME = 'rules-data-checks@1';
+/** The kinds of check that are data (the same list as rules-store.ts RULE_CHECK_KINDS). */
+export const CHECK_KINDS = Object.freeze(['files', 'each', 'count', 'exists']);
+/** What "every app", "every plugin" and "every library" are: folders. The old console is not an app a build may change. */
+const UNITS = Object.freeze({
+  app: { folders: 'apps/*', except: ['apps/console-web'], one: 'app', many: 'apps', manifests: ['app.manifest.json', 'project.manifest.json'] },
+  plugin: { folders: `${NEW_PLUGINS}*`, except: [], one: 'plugin', many: 'plugins', manifests: ['plugin.json'] },
+  library: { folders: 'framework/libs/*', except: [], one: 'library', many: 'libraries', manifests: ['library.json', 'package.json'] },
+});
+const CHECK_MAX = 8000;
+const SHOWN = 25;
+
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const listOf = (v) => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []).map((x) => String(x).trim()).filter(Boolean);
+const strOrList = (v) => (typeof v === 'string' && !!v.trim()) || (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' && x.trim()));
+const regexOk = (v, flags) => { try { new RegExp(String(v), typeof flags === 'string' ? flags : ''); return true; } catch { return false; } };
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const quote = (t) => `"${String(t).trim().slice(0, 80)}"`;
+
+/** A file pattern as a test: `*` = anything in one folder, `**` = any folders, `?`, `{a,b}`. One with no `/` is tried on the file's name. */
+export function globTest(glob) {
+  const g = String(glob).trim().replace(/^\.\//, '');
+  let re = ''; let depth = 0;
+  for (let i = 0; i < g.length; i++) {
+    const c = g[i];
+    if (c === '*' && g[i + 1] === '*') { if (g[i + 2] === '/') { re += '(?:.*/)?'; i += 2; } else { re += '.*'; i += 1; } }
+    else if (c === '*') re += '[^/]*';
+    else if (c === '?') re += '[^/]';
+    else if (c === '{') { re += '(?:'; depth++; }
+    else if (c === '}' && depth) { re += ')'; depth--; }
+    else if (c === ',' && depth) re += '|';
+    else re += esc(c);
+  }
+  const rx = new RegExp(`^${re}${')'.repeat(depth)}$`);
+  return g.includes('/') ? (path) => rx.test(path) : (path) => rx.test(path.split('/').pop());
+}
+const anyGlob = (globs) => { const tests = listOf(globs).map(globTest); return (path) => tests.some((t) => t(path)); };
+
+/** What is wrong with a check as data; [] = the runner can run it (the same answers as rules-store.ts `ruleCheckProblems`). */
+export function checkProblems(c) {
+  if (!isObj(c)) return ['a check is an object with a kind'];
+  const out = [];
+  if (!CHECK_KINDS.includes(c.kind)) return [`a check's kind is one of: ${CHECK_KINDS.join(', ')}`];
+  let text = '';
+  try { text = JSON.stringify(c) ?? ''; } catch { text = ''; }
+  if (!text) return ['a check is data that can be saved'];
+  if (text.length > CHECK_MAX) out.push(`a check is at most ${CHECK_MAX} characters as data`);
+  if ('pattern' in c && (typeof c.pattern !== 'string' || !c.pattern || !regexOk(c.pattern, c.flags))) out.push('pattern is not a pattern that can be read');
+  if ('text' in c && (typeof c.text !== 'string' || !c.text)) out.push('text is the words to look for');
+  if ('text' in c && 'pattern' in c) out.push('name text or pattern, not both');
+  if ('except' in c && !strOrList(c.except)) out.push('except is a list of file patterns');
+  const finds = 'text' in c || 'pattern' in c;
+  switch (c.kind) {
+    case 'files':
+      if (!strOrList(c.in)) out.push('in is the files to look in (a pattern like apps/**/*.ts, or a list of them)');
+      if (c.must !== 'have' && c.must !== 'not-have') out.push('must is "have" or "not-have"');
+      break;
+    case 'each':
+      if (typeof c.of !== 'string' || !c.of.trim()) out.push('of is what every one of is looked at: app, plugin, library, or a pattern of folders');
+      if (typeof c.has !== 'string' || !c.has.trim()) out.push('has is the file each one must have (a path or pattern inside its folder)');
+      if ('key' in c && (typeof c.key !== 'string' || !c.key)) out.push('key is the name of a value in that file (a.b.c)');
+      if ('key' in c && finds) out.push('name a key or words to look for, not both');
+      break;
+    case 'count':
+      if (c.of !== 'lines' && c.of !== 'files' && c.of !== 'matches') out.push('of is what is counted: lines, files or matches');
+      if (!strOrList(c.in)) out.push('in is the files to count in');
+      if (!Number.isInteger(c.max) || c.max < 0) out.push('max is the number at most (0 or more)');
+      if ('per' in c && c.per !== 'file' && c.per !== 'all') out.push('per is "file" or "all"');
+      if (c.of === 'matches' && !finds) out.push('counting matches needs text or a pattern');
+      break;
+    default:
+      if (c.what !== 'command' && c.what !== 'setting' && c.what !== 'file') out.push('what is what must exist: command, setting or file');
+      if (typeof c.id !== 'string' || !c.id.trim()) out.push('id is the command, the setting or the file that must exist');
+      if ('in' in c && (typeof c.in !== 'string' || !c.in.trim())) out.push('in is where it must exist: app, plugin, library, or a pattern of folders');
+      if ('every' in c && typeof c.every !== 'boolean') out.push('every is true (each one must have it) or false (one is enough)');
+  }
+  return out;
+}
+
+const unitOf = (name) => UNITS[name] || { folders: String(name).replace(/\/+$/, ''), except: [], one: 'folder', many: 'folders', manifests: ['plugin.json', 'app.manifest.json', 'project.manifest.json', 'package.json'] };
+/** The folders a unit names that are in the tree, sorted. */
+function foldersOf(tree, name, except) {
+  const u = unitOf(name);
+  const depth = u.folders.split('/').length;
+  const is = globTest(u.folders);
+  const not = anyGlob([...u.except, ...listOf(except)]);
+  const out = new Set();
+  for (const f of tree.files) {
+    const parts = f.split('/');
+    if (parts.length <= depth) continue;
+    const dir = parts.slice(0, depth).join('/');
+    if (is(dir) && !not(dir)) out.add(dir);
+  }
+  return [...out].sort();
+}
+/** The files a check looks in: those like `in`, none like `except`, no vendored or built copies, tests only when asked. */
+function filesOf(tree, c) {
+  const is = anyGlob(c.in); const not = anyGlob(c.except);
+  return tree.files.filter((f) => is(f) && !not(f) && !SKIP.test(f) && (c.tests === true || !TEST.test(f)));
+}
+/** What a check looks for in a line: null when it names no words, else (line) => the match or ''. */
+function finderOf(c) {
+  if (typeof c.text === 'string') { const t = c.anyCase ? c.text.toLowerCase() : c.text; return (line) => ((c.anyCase ? line.toLowerCase() : line).includes(t) ? c.text : ''); }
+  if (typeof c.pattern === 'string') { const re = new RegExp(c.pattern, String(c.flags || '').replace(/[gy]/g, '')); return (line) => { const m = re.exec(line); return m ? m[0] || c.pattern : ''; }; }
+  return null;
+}
+const findWords = (c) => (typeof c.text === 'string' ? quote(c.text) : typeof c.pattern === 'string' ? `the pattern ${c.pattern}` : '');
+/** The lines of a file a check reads: code without its comments (unless `comments: true`), any other file as it is. */
+const linesFor = (tree, f, c) => (isCode(f) && c.comments !== true ? codeLines(tree.read(f)) : String(tree.read(f)).split('\n').map((text, i) => ({ n: i + 1, text })));
+const inWords = (c) => listOf(c.in).join(', ') + (listOf(c.except).length ? ` (not ${listOf(c.except).join(', ')})` : '');
+const keyOf = (doc, key) => String(key).split('.').reduce((v, k) => (v === null || v === undefined ? undefined : v[k]), doc);
+const empty = (v) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
+
+/** What a check looks for, in plain words. */
+export function checkLooksFor(c) {
+  if (checkProblems(c).length) return 'This check cannot be read.';
+  const w = findWords(c);
+  if (c.kind === 'files') {
+    if (c.must === 'not-have') return w ? `Looks in files like ${inWords(c)}: none may have ${w}.` : `Looks for files like ${inWords(c)}: there must be none.`;
+    return w ? `Looks in files like ${inWords(c)}: every one must have ${w}.` : `Looks for files like ${inWords(c)}: there must be at least one.`;
+  }
+  if (c.kind === 'each') {
+    const u = unitOf(c.of);
+    return `Looks at every ${u.one}${UNITS[c.of] ? '' : ` (${u.folders})`}: each must have ${c.has}${c.key ? ` with ${c.key} filled in` : w ? ` with ${w} in it` : ''}.`;
+  }
+  if (c.kind === 'count') {
+    const per = (c.per || (c.of === 'files' ? 'all' : 'file')) === 'file' ? 'each file' : 'all of them together';
+    if (c.of === 'files') return `Counts the files like ${inWords(c)}: at most ${c.max}.`;
+    return c.of === 'lines' ? `Counts the lines of files like ${inWords(c)}: ${per} has at most ${c.max}.` : `Counts the lines with ${w} in files like ${inWords(c)}: ${per} has at most ${c.max}.`;
+  }
+  if (c.what === 'file') return c.in ? `Looks at every ${unitOf(c.in).one}: ${c.every === false ? 'at least one' : 'each'} must have the file ${c.id}.` : `Looks for the file ${c.id}: it must be there.`;
+  const u = unitOf(c.in || 'plugin');
+  return `Looks for the ${c.what} ${quote(c.id)} in the ${u.many}' own lists: ${c.every ? `every ${u.one} must have it` : `at least one ${u.one} must have it`}.`;
+}
+
+const FIX = {
+  'files:not-have': 'Take it out of the file, or do it the way the rule says.',
+  'files:have': 'Add it to the file.',
+  each: 'Add it to that folder.',
+  count: 'Bring it down to the number the rule allows (split the file, or take out what is not needed).',
+  exists: 'Add it where the rule says it must be.',
+};
+
+/** Run one check that is data against a tree: findings { kind, where, line?, what, fix }. Throws when the check cannot be read. */
+export function lookData(c, tree) {
+  const wrong = checkProblems(c);
+  if (wrong.length) throw new Error(`the check cannot be read: ${wrong.join('; ')}`);
+  const out = [];
+  const find = finderOf(c); const w = findWords(c);
+  if (c.kind === 'files') {
+    const files = filesOf(tree, c);
+    if (c.must === 'not-have') {
+      for (const f of files) {
+        if (!find) { out.push({ kind: c.kind, where: f, what: 'a file like this must not be there', fix: 'Take the file out, or keep what it holds where the rule says.' }); continue; }
+        for (const l of linesFor(tree, f, c)) { const m = find(l.text); if (m) out.push({ kind: c.kind, where: f, line: l.n, what: `it has ${quote(m)}`, fix: FIX['files:not-have'] }); }
+      }
+    } else if (!find) {
+      if (!files.length) out.push({ kind: c.kind, where: listOf(c.in)[0], what: 'no file like this is there', fix: 'Add the file.' });
+    } else {
+      for (const f of files) if (!linesFor(tree, f, c).some((l) => find(l.text))) out.push({ kind: c.kind, where: f, what: `it does not have ${w}`, fix: FIX['files:have'] });
+    }
+    return out;
+  }
+  if (c.kind === 'each' || (c.kind === 'exists' && c.what === 'file' && c.in)) {
+    const of = c.kind === 'each' ? c.of : c.in; const has = c.kind === 'each' ? c.has : c.id;
+    const u = unitOf(of);
+    const is = globTest(has);
+    const folders = foldersOf(tree, of, c.except);
+    const bad = [];
+    for (const dir of folders) {
+      const mine = tree.files.filter((f) => f.startsWith(`${dir}/`) && !SKIP.test(f)).filter((f) => { const rel = f.slice(dir.length + 1); return has.includes('/') ? is(rel) : is(rel) && (has.includes('*') || !rel.includes('/')); });
+      if (!mine.length) { bad.push({ kind: c.kind, where: dir, what: `this ${u.one} has no ${has}`, fix: `Add ${has} to ${dir}/.` }); continue; }
+      if (c.key) {
+        let doc = null; try { doc = JSON.parse(tree.read(mine[0])); } catch { doc = null; }
+        if (empty(keyOf(doc, c.key))) bad.push({ kind: c.kind, where: mine[0], what: `this ${u.one}'s ${has} has no ${c.key}`, fix: `Fill in ${c.key} in ${mine[0]}.` });
+      } else if (find && !mine.some((f) => linesFor(tree, f, c).some((l) => find(l.text)))) bad.push({ kind: c.kind, where: mine[0], what: `this ${u.one}'s ${has} does not have ${w}`, fix: `Add it to ${mine[0]}.` });
+    }
+    if (c.kind === 'exists' && c.every === false) return bad.length === folders.length ? [{ kind: c.kind, where: u.folders, what: `no ${u.one} has the file ${has}`, fix: FIX.exists }] : [];
+    return bad;
+  }
+  if (c.kind === 'count') {
+    const files = filesOf(tree, c);
+    const per = c.per || (c.of === 'files' ? 'all' : 'file');
+    if (c.of === 'files') { if (files.length > c.max) out.push({ kind: c.kind, where: listOf(c.in)[0], what: `there are ${plural(files.length, 'file')} like this (at most ${c.max})`, fix: FIX.count }); return out; }
+    let total = 0;
+    const what = c.of === 'lines' ? 'line' : `line with ${w}`;
+    for (const f of files) {
+      const n = c.of === 'lines' ? String(tree.read(f)).replace(/\n$/, '').split('\n').length : linesFor(tree, f, c).filter((l) => find(l.text)).length;
+      total += n;
+      if (per === 'file' && n > c.max) out.push({ kind: c.kind, where: f, what: `it has ${plural(n, what, `${what.replace(/^line/, 'lines')}`)} (at most ${c.max})`, fix: FIX.count });
+    }
+    if (per === 'all' && total > c.max) out.push({ kind: c.kind, where: listOf(c.in)[0], what: `there are ${plural(total, what, `${what.replace(/^line/, 'lines')}`)} in ${plural(files.length, 'file')} (at most ${c.max})`, fix: FIX.count });
+    return out;
+  }
+  // exists: a file anywhere, or a command or a setting in the lists the apps and plugins keep of their own
+  if (c.what === 'file') {
+    const is = globTest(c.id);
+    if (!tree.files.some((f) => is(f) && !SKIP.test(f))) out.push({ kind: c.kind, where: c.id, what: 'the file is not there', fix: 'Add the file.' });
+    return out;
+  }
+  const u = unitOf(c.in || 'plugin');
+  const is = globTest(c.id);
+  const lacking = []; const folders = foldersOf(tree, c.in || 'plugin', c.except);
+  for (const dir of folders) {
+    const name = dir.split('/').pop();
+    let has = false;
+    for (const m of u.manifests) {
+      let doc = null; try { doc = JSON.parse(tree.read(`${dir}/${m}`) || 'null'); } catch { doc = null; }
+      const ids = (Array.isArray(doc?.[c.what === 'command' ? 'commands' : 'settings']) ? doc[c.what === 'command' ? 'commands' : 'settings'] : []).map((x) => String(x?.[c.what === 'command' ? 'id' : 'key'] ?? ''));
+      if (ids.some((id) => id && (id === c.id || `${name}.${id}` === c.id || (c.id.includes('*') && (is(id) || is(`${name}.${id}`)))))) has = true;
+    }
+    if (!has) lacking.push(dir);
+  }
+  if (c.every) return lacking.map((dir) => ({ kind: c.kind, where: dir, what: `this ${u.one} has no ${c.what} ${quote(c.id)}`, fix: `Add the ${c.what} to its ${u.manifests[0]}${c.what === 'command' ? ' (with the words to say it)' : ' (key, plain name, type, default, level)'}.` }));
+  if (lacking.length === folders.length) out.push({ kind: c.kind, where: u.folders, what: `no ${u.one} has the ${c.what} ${quote(c.id)}`, fix: `Add the ${c.what} to the ${u.manifests[0]} of the ${u.one} it belongs to.` });
+  return out;
+}
+
+/** What breaks a check today, counted in the words of what it looks at: "3 apps break this today". */
+function catchWords(c, findings) {
+  if (!findings.length) return 'Nothing breaks this today.';
+  const where = new Set(findings.map((f) => f.where)).size;
+  if (c.kind === 'each' || (c.kind === 'exists' && (c.every || (c.what === 'file' && c.in && c.every !== false)))) { const u = unitOf(c.kind === 'each' ? c.of : c.in || 'plugin'); return `${plural(where, u.one, u.many)} break${where === 1 ? 's' : ''} this today.`; }
+  if (c.kind === 'exists') return 'It is not there today: this is broken now.';
+  if (c.kind === 'files' && c.must === 'not-have' && finderOf(c)) return `${plural(findings.length, 'line')} in ${plural(where, 'file')} break${findings.length === 1 ? 's' : ''} this today.`;
+  if (c.kind === 'count' && (c.per || (c.of === 'files' ? 'all' : 'file')) === 'all') return 'It is over the number today.';
+  return `${plural(where, 'file')} break${where === 1 ? 's' : ''} this today.`;
+}
+
+/**
+ * Try one check on the code as it is today: what it looks for and what it would catch now, in plain words, so a wrong
+ * check is seen before it stops a build. Never throws: { ok, problems, looksFor, count, words, findings (the first 25) }.
+ */
+export function tryCheck(check, tree) {
+  const problems = checkProblems(check);
+  if (problems.length) return { ok: false, problems, looksFor: checkLooksFor(check), count: 0, words: `This check cannot be run: ${problems.join('; ')}.`, findings: [] };
+  try {
+    const findings = lookData(check, tree);
+    return { ok: true, problems: [], looksFor: checkLooksFor(check), count: findings.length, words: catchWords(check, findings), findings: findings.slice(0, SHOWN) };
+  } catch (e) {
+    return { ok: false, problems: [String((e && e.message) || e)], looksFor: checkLooksFor(check), count: 0, words: `This check could not be run (${(e && e.message) || e}).`, findings: [] };
+  }
+}
+
+/** One data result in plain words: which rule, On or Watch, what it looks for, what broke it, where and how to fix it. */
+export function dataResultWords(r) {
+  const of = `rule ${r.rule.order}, "${r.rule.title}" (${r.rule.id})`;
+  if (r.result === 'off') return `– ${of} is Off: its check did not run.`;
+  if (r.result === 'passed') return `✓ ${of} is kept. ${r.looksFor}`;
+  const lines = [r.result === 'broke' ? `✗ Breaks ${of}, which is On: this build is stopped.` : `! Would break ${of}, which is on Watch: nothing is stopped.`, `  ${r.looksFor}`];
+  for (const f of r.findings.slice(0, SHOWN)) lines.push(`  What broke it: ${f.what}.`, `    Where: ${f.where}${f.line ? `:${f.line}` : ''}`, `    How to fix it: ${f.fix}`);
+  if (r.findings.length > SHOWN) lines.push(`  and ${r.findings.length - SHOWN} more of the same.`);
+  return lines.join('\n');
+}
+
+/**
+ * The one runner: every check kept with a rule as data, run with no AI against a tree.
+ *
+ * `rules` are the store's rows as they are at that moment ({ id, title, state, order, fix, check, … }), handed in by
+ * whoever runs a build's checks (the pipeline). The runner takes them as an input and never reads the shipped copy
+ * by itself: with no rules handed it refuses (throws), it does not fall back.
+ *
+ * Answers { ok (false = an On rule is broken: the build stops), frame, build, handed, checked, read, results, report,
+ * words, fixWords }. One result = { rule: { id, order, title, origin }, state, mode (on | watch | off), result (passed |
+ * broke | would-break | off), crashed, looksFor, findings: [{ rule, state, kind, where, line?, what, fix }], words }.
+ * A finding's `fix` is the rule's own "how to fix it" when it has one, else what the kind of check says.
+ * `read` = the rules with no check as data (CI's own checks or the build reading them cover those).
+ * `report` is in the shape rules-book@1 `report` takes; `fixWords` is what a fix run is told (the broken On rules).
+ * A check that cannot be read or that crashes counts as failed, never as passed.
+ */
+export function runRuleChecks({ rules, tree, build = 'local' } = {}) {
+  if (!Array.isArray(rules)) throw new TypeError('the runner is handed the rules and their checks as they are in the rules store now ({ rules: [...] }); it never reads the shipped copy by itself');
+  if (!tree || !Array.isArray(tree.files) || typeof tree.read !== 'function') throw new TypeError('the runner is handed the tree of files to look at ({ tree })');
+  const results = []; let read = 0;
+  for (const row of rules) {
+    if (!isObj(row) || !isObj(row.check)) { read += 1; continue; }
+    const rule = { id: String(row.id), order: Number(row.order) || 0, title: String(row.title ?? row.id), origin: String(row.origin ?? '') };
+    const mode = STATES.includes(row.state) ? row.state : 'on';
+    const base = { rule, state: mode, mode, check: `data:${row.check.kind}`, crashed: false, looksFor: checkLooksFor(row.check), findings: [] };
+    if (mode === 'off') { results.push({ ...base, result: 'off' }); continue; }
+    let found; let crashed = false;
+    try { found = lookData(row.check, tree); }
+    catch (e) { crashed = true; found = [{ kind: 'crash', where: `the check kept with rule "${rule.title}"`, what: `the check could not be run (${(e && e.message) || e}); a check that cannot be run counts as failed`, fix: 'Open the rule and save it again so its check is made again, or take the check off the rule.' }]; }
+    const ownFix = typeof row.fix === 'string' && row.fix.trim() ? row.fix.trim() : '';
+    const findings = found.map((f) => ({ rule: rule.id, state: mode, ...f, fix: !crashed && ownFix ? ownFix : f.fix }));
+    results.push({ ...base, crashed, findings, result: !findings.length ? 'passed' : mode === 'on' ? 'broke' : 'would-break' });
+  }
+  for (const r of results) r.words = dataResultWords(r);
+  const broke = results.filter((r) => r.result === 'broke'); const would = results.filter((r) => r.result === 'would-break');
+  const report = results.filter((r) => r.result !== 'off').map((r) => ({ rule: r.rule.id, result: r.result, build, check: r.check,
+    note: r.findings.slice(0, 5).map((f) => `${f.where}${f.line ? `:${f.line}` : ''}: ${f.what}`).join('; ').slice(0, 1000) }));
+  const tail = `rules-checks: ${plural(rules.length, 'rule')} handed in, ${results.length} checked by code here, ${broke.length} broken (On), ${would.length} would break (Watch), ${results.filter((r) => r.result === 'off').length} off, ${read} with no check as data`;
+  return { ok: !broke.length, frame: DATA_FRAME, build, handed: rules.length, checked: results.length, read, results, report,
+    words: [...results.map((r) => r.words), tail].join('\n'), fixWords: broke.map((r) => r.words).join('\n') };
+}
+
 /* ================================================================== the command line */
 
 async function liveRows(doc) {
@@ -675,6 +991,33 @@ async function main(argv) {
   const pos = argv.filter((a) => !a.startsWith('--'));
   const [cmd = 'list', ref] = pos;
   const tree = await repoTree();
+  const flag = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
+  // the rules as they are handed in: a file (or - for what is piped in) holding the store's rows, or a slice of them
+  const handed = () => {
+    const from = flag('--rules');
+    if (!from) return null;
+    const doc = JSON.parse(from === '-' ? readFileSync(0, 'utf8') : readFileSync(from, 'utf8'));
+    return Array.isArray(doc) ? doc : Array.isArray(doc?.rules) ? doc.rules : null;
+  };
+  if (cmd === 'data') {
+    const rules = handed();
+    if (!rules) { console.error(`rules-checks: hand the runner the rules as they are in the store now: ${SELF} data --rules <file|-> (it never reads the shipped copy by itself)`); process.exitCode = 1; return; }
+    const out = runRuleChecks({ rules, tree, build: process.env.AXF_BUILD_ID || process.env.GITHUB_HEAD_REF || process.env.GITHUB_REF_NAME || 'local' });
+    console.log(json ? JSON.stringify(out, null, 2) : out.words);
+    if (!out.ok) process.exitCode = 1;
+    return;
+  }
+  if (cmd === 'try') {
+    let check = null;
+    if (flag('--check')) check = JSON.parse(flag('--check'));
+    else { const rules = handed(); const id = flag('--rule'); check = rules?.find((r) => r.id === id)?.check ?? null; }
+    if (!check) { console.error(`rules-checks: name the check to try: ${SELF} try --check '<json>', or --rules <file|-> --rule <id>`); process.exitCode = 1; return; }
+    const out = tryCheck(check, tree);
+    if (json) console.log(JSON.stringify(out, null, 2));
+    else console.log([out.looksFor, out.words, ...out.findings.map((f) => `  ${f.where}${f.line ? `:${f.line}` : ''}: ${f.what}`), ...(out.count > out.findings.length ? [`  and ${out.count - out.findings.length} more`] : [])].join('\n'));
+    if (!out.ok) process.exitCode = 1;
+    return;
+  }
   const doc = JSON.parse(tree.read('framework/schemas/framework-rules.json'));
   let gaps = null;
   try { gaps = JSON.parse(tree.read(GAPS_REL)); } catch { gaps = null; }
@@ -721,7 +1064,7 @@ async function main(argv) {
     if (bad.length) process.exitCode = 1;
     return;
   }
-  console.error(`rules-checks: unknown command "${cmd}" (list | run | gaps)`);
+  console.error(`rules-checks: unknown command "${cmd}" (list | run | gaps | data | try)`);
   process.exitCode = 1;
 }
 
