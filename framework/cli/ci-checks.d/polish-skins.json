@@ -1,0 +1,7 @@
+{
+  "id": "polish-skins",
+  "job": "engine",
+  "what": "every skin sets its own polish tokens (polish@1, framework/libs/polish/skins.test.ts): every skin in framework/assets/skin sets every polish token itself on its light and its dark side, every value inside the contract's limits and no one-off motion over about a third of a second, its sound set is its own id, text reads at WCAG AA on every layer background it picks, Terminal stays sharp and quick while the loud skins bounce and glow, no two skins the same, a made-up new skin that says nothing resolves to the middle, and the skins check stays green",
+  "run": "npx -y tsx framework/libs/polish/skins.test.ts",
+  "paths": ["framework/libs/polish/", "framework/core/engines/polish.mjs", "framework/core/amberx-look.ts", "framework/libs/skins/library.json", "framework/assets/skin/", "framework/assets/color-theme/", "framework/assets/style-theme/", "framework/spec/check-skins-library.mts", "framework/cli/ci-checks.d/polish-skins.json"]
+}

@@ -105,6 +105,81 @@
         "edge": "asset",
         "labels": "asset"
       }
+    },
+    "polish": {
+      "level": "calm",
+      "motion": {
+        "short": 80,
+        "medium": 130,
+        "long": 190,
+        "spring": 0.05,
+        "travel": 0.75,
+        "press": 0.01,
+        "scale": 0.01,
+        "hoverScale": 0,
+        "stagger": 10
+      },
+      "depth": {
+        "pageShadow": "none",
+        "pageBg": "bg",
+        "cardShadow": "sm",
+        "cardBg": "surface",
+        "raisedShadow": "md",
+        "raisedBg": "surface2",
+        "menuShadow": "sm",
+        "menuBg": "surface",
+        "windowShadow": "md",
+        "windowBg": "surface",
+        "lift": 0,
+        "sink": 0.0625
+      },
+      "glow": {
+        "size": 0.75,
+        "focus": 0.4,
+        "picked": 0.12,
+        "running": 0.25,
+        "fresh": 0.15,
+        "focusColor": "accent",
+        "pickedColor": "info",
+        "runningColor": "info",
+        "freshColor": "success"
+      },
+      "loading": {
+        "bg": "tint",
+        "radius": "sm",
+        "speed": 1500,
+        "angle": 90,
+        "delay": 120,
+        "blur": 1
+      },
+      "sound": {
+        "set": "steel",
+        "volume": 0.2
+      },
+      "light": {
+        "depth": {
+          "pageEdge": "none",
+          "cardEdge": "none",
+          "raisedEdge": "none",
+          "menuEdge": "none",
+          "windowEdge": "none"
+        },
+        "loading": {
+          "shine": "surface"
+        }
+      },
+      "dark": {
+        "depth": {
+          "pageEdge": "none",
+          "cardEdge": "none",
+          "raisedEdge": "soft",
+          "menuEdge": "soft",
+          "windowEdge": "soft"
+        },
+        "loading": {
+          "shine": "hover"
+        }
+      }
     }
   }
 }
