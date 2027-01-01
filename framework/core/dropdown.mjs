@@ -336,6 +336,21 @@ let seq = 0;
 let openOne = null;
 const live = new Map();
 
+/**
+ * What dresses a list as it opens and closes, and the question box with it: the polish library's moves and layers
+ * (framework/libs/polish/windows-polish.ts `dropdownDress`), handed in by the page, because this file imports
+ * nothing. None: a list opens with the stylesheet's own short animation and closes at once, as before.
+ *
+ *   opened(panel, field, { sheet })                 the list is on the page, placed: it unfolds from its field
+ *   closing(panel, field, then, { sheet, scrim })   it folds back; `then()` takes the panel away (the dress takes the scrim)
+ *   asked(box, doc)                                 a question or a message was opened; answers what it opened from
+ *   answered(box, back, then, { doc, origin })      it was answered; `then()` takes it away
+ */
+let dress = null;
+export function setDropdownDress(d) { dress = d && typeof d === 'object' ? d : null; }
+/** Never lets the dress break a list: what it throws is dropped, and the list does what it would without one. */
+const dressed = (fn, plain) => { try { if (fn()) return; } catch { /* the list works without its dress */ } plain?.(); };
+
 /** Close the drop-down that is open, if any (Back, a host's own Escape). True when one was closed. */
 export function closeOpenDropdown() {
   if (!openOne) return false;
@@ -596,6 +611,8 @@ export function createDropdown(input = {}) {
     paintField();
     drawList();
     place();
+    // (a list that closed while it was being placed, its field out of sight, has no panel any more)
+    if (panel && dress?.opened) { const p = panel; dressed(() => { dress.opened(p, field, { sheet: mode === 'sheet' }); return true; }); }
     // the current choice in sight once the list has its height (drawList ran before the list was sized)
     list?.querySelector('.is-active')?.scrollIntoView?.({ block: 'nearest' });
     doc.addEventListener('pointerdown', onOutside, true);
@@ -618,7 +635,10 @@ export function createDropdown(input = {}) {
     win.visualViewport?.removeEventListener('resize', onMove);
     win.visualViewport?.removeEventListener('scroll', onMove);
     win.clearInterval(watch);
-    panel?.remove(); scrim?.remove();
+    // closed from here on; with a dress the list folds back to its field first (it takes no tap meanwhile)
+    const gone = panel; const dim = scrim;
+    const away = () => { gone?.remove(); dim?.remove(); };
+    if (gone && dress?.closing) dressed(() => { dress.closing(gone, field, () => gone.remove(), { sheet: gone.classList.contains('fx-pick__panel--sheet'), scrim: dim }); return true; }, away); else away();
     panel = list = searchBox = scrim = null;
     active = -1;
     paintField();
@@ -705,7 +725,15 @@ function questionBox(kind, { title, message, yes, no, ok, danger, layer, doc: d 
     const body = h(doc, 'div', 'fx-dialog__body'); const m = h(doc, 'p', '', { id: `${id}-m` }); m.textContent = str(message); body.append(m);
     const foot = h(doc, 'div', 'fx-pick__askfoot');
     const before = doc.activeElement;
-    const done = (answer) => { back.remove(); doc.removeEventListener('keydown', onKey, true); before?.focus?.({ preventScroll: true }); resolve(answer); };
+    let origin = null; let answered = false;
+    const done = (answer) => {
+      if (answered) return;
+      answered = true;
+      doc.removeEventListener('keydown', onKey, true);
+      // answered from here on; with a dress the box shrinks back to what it was opened from first
+      if (dress?.answered) dressed(() => { dress.answered(box, back, () => back.remove(), { doc, origin }); return true; }, () => back.remove()); else back.remove();
+      before?.focus?.({ preventScroll: true }); resolve(answer);
+    };
     let first = null;
     for (const b of spec.buttons) {
       const btn = h(doc, 'button', `fx-btn ${b.danger ? 'fx-btn--danger' : b.primary ? 'fx-btn--primary' : 'fx-btn--ghost'}`, { type: 'button', 'data-answer': b.id });
@@ -722,6 +750,7 @@ function questionBox(kind, { title, message, yes, no, ok, danger, layer, doc: d 
     box.append(head, body, foot);
     back.append(box);
     (layer ?? doc.body).append(back);
+    if (dress?.asked) dressed(() => { origin = dress.asked(box, doc) ?? null; return true; });
     doc.addEventListener('keydown', onKey, true);
     first?.focus();
   });

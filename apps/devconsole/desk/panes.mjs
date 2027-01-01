@@ -285,6 +285,8 @@ function drawRowMenu(r, rowAddress, cmd, press) {
   // axf-asset: popup:rules.row-menu
   const menu = el('div', 'fx-popover fx-ctx fx-panes__menu', { 'data-axf-rowmenu': r.id, 'data-axf-target': `${rowAddress}/menu`, 'data-up': m.up ? '' : undefined },
     el('ul', 'fx-menu', { role: 'menu', 'aria-label': `Rule ${r.number}, ${r.title}` }, ...(r.menu ?? []).map((it) => item(it, ''))));
+  // it unfolds from its row's More button, once (lib-polish; a draw makes it again, it does not come in again)
+  deskPolish.menu(menu, () => [...document.querySelectorAll('[data-axf-target]')].find((n) => n.getAttribute('data-axf-target') === `${rowAddress}/button:menu`), `rowmenu:${rowAddress}`);
   menu.addEventListener('click', (e) => e.stopPropagation());
   menu.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
   menu.addEventListener('keydown', (e) => {

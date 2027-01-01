@@ -178,6 +178,8 @@ function settingsDialog(screen, commands, body) {
     el('div', 'fx-dialog__body', {}, body));
   const back = el('div', 'fx-backdrop', { 'data-axf-settings-dialog-of': screen.app });
   back.append(box);
+  // a settings page is a dialog: it grows from what was tapped, once, and shrinks back to it (lib-polish)
+  deskPolish.dialog(box, `settings:${screen.address}`, { backdrop: back });
   back.addEventListener('pointerdown', (e) => { if (e.target === back) keepTyping(e); });
   back.addEventListener('mousedown', (e) => { if (e.target === back) keepTyping(e); });
   back.addEventListener('click', (e) => { if (e.target === back) { e.stopPropagation(); shut(); } });

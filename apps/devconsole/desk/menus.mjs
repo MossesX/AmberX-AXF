@@ -1,5 +1,15 @@
 /* ------------------------------------------------------------------ a right-click menu: only what works on what was clicked */
 
+/**
+ * How the page's menus and the dialogs it draws itself move and sit in depth: the polish library's part for a page
+ * that draws them again with every update (lib-polish, `createRedrawn`, from the window library's bundle). A menu
+ * unfolds from its button the first time it is drawn and folds back when a draw has it no more; drawn again in
+ * between (a live value, a submenu opening) it stays as it is. `paint` says when a draw is over (`deskPolish.done()`).
+ * The framework's drop-down gets the same moves through its dress.
+ */
+const deskPolish = createRedrawn(document);
+setDropdownDress(dropdownDress);
+
 /** A right-click menu opens where the press was: the one place the page sets besides a window's and a pane's. */
 function placeMenu(node, x, y) {
   for (const [side, value] of [['left', x], ['top', y]]) node.style.setProperty(side, `${Math.max(0, Math.round(Number(value) || 0))}px`);
@@ -31,7 +41,9 @@ function openCtx(e, label, base, items, commands, at = null) {
   // `at`: it hangs from a button (a drop-down of a page's navigation, a row's More) instead of where the press was;
   // `back` is where the keyboard goes when it closes
   // `above`: it opens upward from where it was asked (the dock, at the bottom of the screen)
+  // (`from`: where it unfolds from, kept as it was when it opened: a menu that is pulled back inside the screen or drawn again still came from there)
   ctxMenu = { x: at ? at.x : e.clientX, y: at ? at.y : e.clientY, label, base, items: offered, sub: '', back: at?.back ?? base, owner: at?.owner ?? '', above: Boolean(at?.above) };
+  ctxMenu.from = { x: ctxMenu.x, y: ctxMenu.above ? ctxMenu.y + (window.innerHeight || 0) : ctxMenu.y, width: 0, height: 0 };
   focusNext = `${base}/menu:${offered.find((it) => !it.separator && !it.disabled)?.id ?? offered[0].id}`;
   paint();
 }
@@ -79,6 +91,8 @@ function drawCtx() {
   const menu = el('div', 'fx-popover fx-ctx', { 'data-axf-ctxmenu': '', 'data-axf-target': `${m.base}/menu`, ...(m.flip ? { 'data-amberx-flip': '' } : {}) }, el('ul', 'fx-menu', { role: 'menu', 'aria-label': m.label }, ...m.items.map((it) => item(it, ''))));
   // where the press was, pulled back inside the screen once its size is known
   placeMenu(menu, m.x, m.y);
+  // it unfolds from where it was asked: the button it hangs from, the press (one that opens upward: from under it)
+  deskPolish.menu(menu, m.from ?? { x: m.x, y: m.above ? m.y + (window.innerHeight || 0) : m.y, width: 0, height: 0 }, `menu:${m.base}`);
   // (one that opens upward is not shown where the press was first: it would jump once it knows its height)
   if (m.above && !m.placed) menu.setAttribute('data-amberx-placing', '');
   // (the place it was pulled back to is kept, so a submenu opening draws it again there, not where the press was)
