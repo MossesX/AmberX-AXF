@@ -13,8 +13,14 @@
  *   node framework/spec/check-create-app.mjs     makes an app in a temp folder, checks every shell part, then checks
  *                                                that appShellReport names each part once it is taken away; then the
  *                                                same for a plugin and pluginShapeReport
+ *
+ * edit-pages@1 (the template passes): the page a new app and a new plugin start with is a page@1 document where every
+ * block, tab and tool has an id and a name. The check builds each made page and asks editPageProblems (from the
+ * framework, not from the made copy), then runs the test each one is made with (src/page.test.ts in an app,
+ * page.test.ts in a plugin), which must pass; a made page with a piece that has no id fails its test in plain words.
  */
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, unlinkSync, readdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync, unlinkSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +32,28 @@ let failed = 0;
 const ok = (cond, msg) => { if (cond) console.log(`  ✓ ${msg}`); else { failed++; console.error(`  ✗ ${msg}`); } };
 const tmp = mkdtempSync(join(tmpdir(), 'axf-create-app-'));
 const readJson = (f) => JSON.parse(readFileSync(f, 'utf8'));
+/** Runs a TypeScript file with tsx (as CI runs tests), from `cwd`. */
+const tsx = (file, cwd) => spawnSync('npx', ['-y', 'tsx', file], { cwd, encoding: 'utf8', timeout: 240_000, env: { ...process.env, AXF_FRAMEWORK_CORE: '' } });
+const said = (r) => `${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? r.error.message : ''}`.trim();
+/**
+ * The problems editPageProblems (the framework's own, never the made copy) finds on each draw of a made page: `draws`
+ * is TypeScript that sets `pages` (a list) from the made files. Also runs pageProblems on each.
+ */
+const pageProbe = (name, imports, draws) => {
+  const file = join(tmp, `probe-${name}.mts`);
+  const url = (f) => JSON.stringify(new URL(`file://${f}`).href);
+  writeFileSync(file, [
+    `import { editPageProblems, editScreenOf } from ${url(join(FRAMEWORK, 'core', 'edit-pages.ts'))};`,
+    `import * as pageEngine from ${url(join(FRAMEWORK, 'core', 'engines', 'page.ts'))};`,
+    ...imports.map(([what, f]) => `import ${what} from ${url(f)};`),
+    'const pages: any[] = [];',
+    draws,
+    'console.log(JSON.stringify({ problems: pages.flatMap((p) => [...pageProblems(p), ...editPageProblems(p, [])]), ids: pages.map((p) => editScreenOf(p).parts.map((x) => x.id)) }));',
+    'function pageProblems(p: any) { return pageEngine.pageProblems(p); }',
+  ].join('\n'));
+  const r = tsx(file, tmp);
+  try { return JSON.parse(String(r.stdout).trim().split('\n').pop()); } catch { return { problems: [`the probe did not run: ${said(r).slice(0, 400)}`], ids: [] }; }
+};
 
 try {
   const dir = join(tmp, 'app');
@@ -55,6 +83,20 @@ try {
   cut('themes', edit('axf.manifest.json', '"color-theme": "fresh-light"', '"color-theme": "nebula"'));
   cut('settings', edit('src/App.tsx', "'./axf/libs/settings'", "'./axf/libs/other'"));
   ok(appShellReport(dir).missing.length === 0, 'restored app has the whole shell again');
+
+  // ---- edit-pages@1: the app's landing page has an id and a name on every piece, and its own test says so
+  ok(existsSync(join(dir, 'src/page.ts')) && /homePage\(/.test(readFileSync(join(dir, 'src/views/Home.tsx'), 'utf8')), 'the new app starts with its landing page as a page@1 document (src/page.ts), drawn by Home');
+  const appProbe = pageProbe('app', [['{ homePage }', join(dir, 'src/page.ts')]], "pages.push(homePage({ name: 'Shell Check', width: 400 }), homePage({ name: 'Other', width: 1400 }));");
+  ok(appProbe.problems.length === 0, `the new app's page has an id and a name on every block, tab and tool (editPageProblems)${appProbe.problems.length ? `: ${appProbe.problems.join('; ')}` : ''}`);
+  ok(appProbe.ids.length === 2 && appProbe.ids[0].length > 0 && JSON.stringify(appProbe.ids[0]) === JSON.stringify(appProbe.ids[1]), `its pieces have the same ids on every draw (${(appProbe.ids[0] ?? []).join(', ')})`);
+  const appTest = tsx('src/page.test.ts', dir);
+  ok(existsSync(join(dir, 'src/page.test.ts')) && appTest.status === 0 && /wired for edit mode/.test(said(appTest)), `the new app's own test (src/page.test.ts) asks editPageProblems and passes${appTest.status === 0 ? '' : `: ${said(appTest).slice(0, 600)}`}`);
+  {
+    const undo = edit('src/page.ts', "id: HOME_PIECES.project, ", '')();
+    const r = tsx('src/page.test.ts', dir);
+    ok(r.status !== 0 && /a block needs an id/.test(said(r)), 'a made app page with a section without an id fails its test, in plain words');
+    undo();
+  }
 
   // ---- create-plugin: a new AmberX plugin (or app) from the plugin template
   const SEVEN = ['agent-x', 'folder-tabs', 'side-tabs', 'two-rows', 'tiles', 'bottom-bar', 'columns'];
@@ -96,6 +138,20 @@ try {
   pcut('noOpensIn', pedit('plugin.json', '"key": "greeting"', '"key": "opensIn"'));
   pcut('commands', pedit('plugin.json', '"id": "greet"', '"id": "wave"'));
   ok(pluginShapeReport(pdir).missing.length === 0, 'restored plugin has everything again');
+
+  // ---- edit-pages@1: the plugin's page has an id and a name on every piece, and its own test says so
+  const stand = "const ctx = (s: any) => ({ id: 'shell-check-plugin', engines: { get: () => pageEngine }, settings: { get: async (k: string) => s[k] } });";
+  const plugProbe = pageProbe('plugin', [['{ commands }', join(pdir, 'index.ts')]], `${stand}\npages.push(await commands.screen({ width: 400 }, ctx({ greeting: 'Hello' })), await commands.screen({ width: 1400 }, ctx({ greeting: 'Hi there' })), await commands.screen({ width: 1400 }, ctx({})));`);
+  ok(plugProbe.problems.length === 0, `the new plugin's page has an id and a name on every block, tab and tool (editPageProblems)${plugProbe.problems.length ? `: ${plugProbe.problems.join('; ')}` : ''}`);
+  ok(plugProbe.ids.length === 3 && plugProbe.ids[0].length > 0 && JSON.stringify(plugProbe.ids[0]) === JSON.stringify(plugProbe.ids[1]), `its pieces have the same ids on every draw (${(plugProbe.ids[0] ?? []).join(', ')})`);
+  const plugTest = tsx(join(pdir, 'page.test.ts'), tmp);
+  ok(existsSync(join(pdir, 'page.test.ts')) && plugTest.status === 0 && /wired for edit mode/.test(said(plugTest)), `the new plugin's own test (page.test.ts) asks editPageProblems and passes${plugTest.status === 0 ? '' : `: ${said(plugTest).slice(0, 600)}`}`);
+  {
+    const undo = pedit('index.ts', "{ kind: 'head', id: 'head', ", "{ kind: 'head', ")();
+    const r = tsx(join(pdir, 'page.test.ts'), tmp);
+    ok(r.status !== 0 && /a block needs an id/.test(said(r)), 'a made plugin page with a block without an id fails its test, in plain words');
+    undo();
+  }
 } catch (e) {
   failed++;
   console.error(`  ✗ ${e.message}`);
@@ -103,5 +159,5 @@ try {
   rmSync(tmp, { recursive: true, force: true });
 }
 
-console.log(failed ? `create-app: ${failed} failure(s)` : 'create-app: every new app is born with the app shell; every new plugin with no frame of its own, the default title bar and the Agent X settings style');
+console.log(failed ? `create-app: ${failed} failure(s)` : 'create-app: every new app is born with the app shell; every new plugin with no frame of its own, the default title bar and the Agent X settings style; both with a page wired for edit mode');
 process.exit(failed ? 1 : 0);
