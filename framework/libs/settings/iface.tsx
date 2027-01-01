@@ -21,13 +21,13 @@
  * it), so a new look is one more entry and no new behaviour. No level bar and no "Where it opens".
  *
  * Its actions (the same moves, for voice, REST, MCP and the CLI):
- *   settings.page.open:<section>[:<setting key>]   the section as a tab, expanded and in focus (on that setting)
- *   settings.page.toggle:<section>                 open or close the section in place
- *   settings.page.hook:<setting key>               the tab of the section that owns the setting, on that setting
- *   settings.page.show[:<section>]                 go to an open tab; with nothing, back to the long page
- *   settings.page.close:<section>                  close the section's tab
- *   settings.page.sub:<section>:<sub tab>          pick a sub tab of a section
- *   settings.page.search:<words>                   search every setting
+ *   settings.long.open:<section>[:<setting key>]   the section as a tab, expanded and in focus (on that setting)
+ *   settings.long.toggle:<section>                 open or close the section in place
+ *   settings.long.hook:<setting key>               the tab of the section that owns the setting, on that setting
+ *   settings.long.show[:<section>]                 go to an open tab; with nothing, back to the long page
+ *   settings.long.close:<section>                  close the section's tab
+ *   settings.long.sub:<section>:<sub tab>          pick a sub tab of a section
+ *   settings.long.search:<words>                   search every setting
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ASSET_TYPES, assetTypeSpecs, builtForOf, ifaceChoices, ifaceDefaultAsset, ifaceKey, ifacePick, ifaceSet, layerIface, parseBuiltFor, parseIfaceArgs, pluginIfaceName, type AxfRuntime, type SettingsUi } from '../../core';
@@ -206,11 +206,11 @@ export const SETTINGS_IFACE_CSS = `
 
 /** The settings interfaces the library offers (library.json `interfaces`; the rules hold the same list). */
 export { SETTINGS_INTERFACES };
-/** The settings window's own long page: what the `settings.page.*` actions move. */
+/** The settings window's own long page: what the `settings.long.*` actions move. */
 export const LONG_PAGE_SCOPE = 'settings';
 export const LONG_PAGE_ACTIONS = {
-  open: 'settings.page.open', toggle: 'settings.page.toggle', hook: 'settings.page.hook', show: 'settings.page.show',
-  close: 'settings.page.close', sub: 'settings.page.sub', search: 'settings.page.search',
+  open: 'settings.long.open', toggle: 'settings.long.toggle', hook: 'settings.long.hook', show: 'settings.long.show',
+  close: 'settings.long.close', sub: 'settings.long.sub', search: 'settings.long.search',
 } as const;
 
 /**
@@ -252,13 +252,13 @@ function longPageMove(rt: AxfRuntime, scope: string, move: (index: LongPageIndex
 function registerLongPageActions(rt: AxfRuntime): void {
   const A = LONG_PAGE_ACTIONS;
   const on = (move: (index: LongPageIndex, state: LongPageState) => LongPageState) => longPageMove(rt, LONG_PAGE_SCOPE, move);
-  rt.actions.register(A.open, ([section, ...key]) => on((i, s) => longPageOpenTab(i, s, section ?? '', key.join(':'))), { label: 'Open a settings section as a tab (settings.page.open:<section>[:<setting>])', params: true });
-  rt.actions.register(A.toggle, ([section]) => on((i, s) => longPageToggle(i, s, section ?? '')), { label: 'Open or close a settings section in place (settings.page.toggle:<section>)', params: true });
-  rt.actions.register(A.hook, (key) => on((i, s) => longPageHook(i, s, key.join(':'))), { label: 'Go to the section that owns a setting (settings.page.hook:<setting>)', params: true });
-  rt.actions.register(A.show, ([tab]) => on((i, s) => longPageSelect(i, s, tab ?? LONG_PAGE_ALL)), { label: 'Go to an open settings tab, or back to all settings (settings.page.show[:<section>])', params: true });
-  rt.actions.register(A.close, ([tab]) => on((i, s) => longPageCloseTab(i, s, tab ?? '')), { label: 'Close a settings tab (settings.page.close:<section>)', params: true });
-  rt.actions.register(A.sub, ([section, sub]) => on((i, s) => longPageSub(i, s, section ?? '', sub ?? '')), { label: 'Pick a sub tab of a settings section (settings.page.sub:<section>:<sub tab>)', params: true });
-  rt.actions.register(A.search, (words) => on((i, s) => longPageSearch(i, s, words.join(':'))), { label: 'Search every setting (settings.page.search:<words>)', params: true });
+  rt.actions.register(A.open, ([section, ...key]) => on((i, s) => longPageOpenTab(i, s, section ?? '', key.join(':'))), { label: 'Open a settings section as a tab (settings.long.open:<section>[:<setting>])', params: true });
+  rt.actions.register(A.toggle, ([section]) => on((i, s) => longPageToggle(i, s, section ?? '')), { label: 'Open or close a settings section in place (settings.long.toggle:<section>)', params: true });
+  rt.actions.register(A.hook, (key) => on((i, s) => longPageHook(i, s, key.join(':'))), { label: 'Go to the section that owns a setting (settings.long.hook:<setting>)', params: true });
+  rt.actions.register(A.show, ([tab]) => on((i, s) => longPageSelect(i, s, tab ?? LONG_PAGE_ALL)), { label: 'Go to an open settings tab, or back to all settings (settings.long.show[:<section>])', params: true });
+  rt.actions.register(A.close, ([tab]) => on((i, s) => longPageCloseTab(i, s, tab ?? '')), { label: 'Close a settings tab (settings.long.close:<section>)', params: true });
+  rt.actions.register(A.sub, ([section, sub]) => on((i, s) => longPageSub(i, s, section ?? '', sub ?? '')), { label: 'Pick a sub tab of a settings section (settings.long.sub:<section>:<sub tab>)', params: true });
+  rt.actions.register(A.search, (words) => on((i, s) => longPageSearch(i, s, words.join(':'))), { label: 'Search every setting (settings.long.search:<words>)', params: true });
 }
 
 /** A section as an app supplies it to the long page: what the rules read, plus what only a port can draw. */
@@ -323,10 +323,9 @@ export function LongPageSettings({ sections, row, style = LONG_PAGE_DEFAULT_STYL
     <div ref={root} className={`fx-stack axf-longpage ${look.className}`} data-axf-settings-layout="long-page" data-axf-longpage-style={style}>
       <form className="fx-search axf-settings__search axf-longpage__search" role="search" onSubmit={(e) => e.preventDefault()}>
         <Icon name="search" size={14} />
-        <input value={view.search.query} onChange={(e) => move((i, s) => longPageSearch(i, s, e.target.value))} placeholder={LONG_PAGE_TEXT.search} aria-label="Search settings" />
-        {view.search.query && <IconButton icon="x" label="Clear the search" onClick={() => move((i, s) => longPageSearch(i, s, ''))} />}
+        <input type="search" value={view.search.query} onChange={(e) => move((i, s) => longPageSearch(i, s, e.target.value))} onKeyDown={(e) => { if (e.key === 'Escape') move((i, s) => longPageSearch(i, s, '')); }} placeholder={LONG_PAGE_TEXT.search} aria-label="Search settings" />
       </form>
-      <TabGroup id={`${scope}.page.tabs`} label="Settings tabs" className="axf-longpage__tabs" asset={look.tabs} value={view.tabs.find((t) => t.active)?.id || ALL_TAB}
+      <TabGroup id={`${scope}.long.tabs`} label="Settings tabs" className="axf-longpage__tabs" asset={look.tabs} value={view.tabs.find((t) => t.active)?.id || ALL_TAB}
         onChange={(id) => move((i, s) => longPageSelect(i, s, id === ALL_TAB ? LONG_PAGE_ALL : id))}
         onClose={(id) => move((i, s) => longPageCloseTab(i, s, id))}
         tabs={view.tabs.map((t) => ({ value: t.id || ALL_TAB, label: t.label, icon: t.page ? 'list' : t.linked ? 'link' : t.icon || undefined, closable: !t.page, title: t.linked ? `${t.label} (${LONG_PAGE_TEXT.linked.toLowerCase()})` : t.label }))} />
@@ -366,7 +365,7 @@ export function LongPageSettings({ sections, row, style = LONG_PAGE_DEFAULT_STYL
               <div className="fx-card__body axf-longpage__body" {...(sec.collapsible ? {} : { tabIndex: -1, 'data-axf-longpage-heading': '' })}>
                 {sec.description && <p className="fx-muted axf-settings__desc">{sec.description}</p>}
                 {sec.subs.length > 0 && (
-                  <TabGroup id={`${scope}.page.subs.${sec.id}`} label={`${sec.label} sections`} className="axf-longpage__subs" size="sm" asset={look.subs} value={sec.sub}
+                  <TabGroup id={`${scope}.long.subs.${sec.id}`} label={`${sec.label} sections`} className="axf-longpage__subs" size="sm" asset={look.subs} value={sec.sub}
                     onChange={(id) => move((i, s) => longPageSub(i, s, sec.id, id))} tabs={sec.subs.map((x) => ({ value: x.id, label: x.label, icon: x.icon || undefined }))} />
                 )}
                 {sec.rows.length > 0 && (

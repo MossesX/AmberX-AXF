@@ -29,7 +29,7 @@ Build p-e33c2e88, step s-679d5717. Jan 1 2027. Rules version d28-b55a7c63 (the f
 - **The registration**: `framework/core/amberx-settings.ts` re-exports `SETTINGS_INTERFACES` / `settingsInterface`,
   adds `settingsInterfaceOf` (an app names its interface in its manifest, `settingsInterface`), puts `interface` on
   the app's settings screen when it names one, and `longPageSections` hands the screen's sections to the long page.
-- **Commands** (voice, REST, MCP, CLI): `settings.page.open`, `.toggle`, `.hook`, `.show`, `.close`, `.sub`,
+- **Commands** (voice, REST, MCP, CLI): `settings.long.open`, `.toggle`, `.hook`, `.show`, `.close`, `.sub`,
   `.search`; every button is also a framework control with its own address.
 
 ## Three things that are not as the step's text said
@@ -75,12 +75,27 @@ Build p-e33c2e88, step s-679d5717. Jan 1 2027. Rules version d28-b55a7c63 (the f
 | The shell | an app that names Replay gets `interface` on its screen; one that names none keeps the default page |
 
 A walk in a real browser (Chromium, the built page, a stand-in app with four sections, sub tabs and a setting listed
-twice) at 1280 and 390 wide, light and dark: 25 checks each, all pass, no page errors, nothing spills sideways. It
-covered the same list by mouse, by keyboard and by command (`settings.page.*`). The harness is not in the repo.
+twice) at 1280 and 390 wide, light and dark: 24 checks each, all pass, no page errors, nothing spills sideways. It
+covered the same list by mouse, by keyboard and by command (`settings.long.*`). The harness is not in the repo.
 
 Also run: `axf validate --framework` (671 assets), `shared-assets check --all`, `check-theme`, `check-controls`,
 `check-chrome-assets`, `check-toolbars`, `check-console-control`, `amberx-settings.test.ts` (97), a type check of the
 old console re-baked with this framework (no error in any file of this step).
+
+`node framework/cli/ci-scope.mjs tests --run` (everything, since shared framework files changed): 299 of 364 passed on
+the first run. Two reds were this step's and are fixed: the actions were named `settings.page.*`, which
+`check-settings-open` keeps for a retired action (now `settings.long.*`), and a Clear button in the search bar had no
+help entry (help coverage; the button is gone, Escape clears the search). The other reds are not this step's:
+
+- this machine: no `python` command (27), no `jsdom` / `react` / `esbuild` installed (13), pip refused
+  (`axf-data-service`, `deploy-helpers`), a Postgres container of that name already running, `/tmp/sweep` not empty
+  (`init-templates`), old-console plugin `test.mts` files that need a newer Node (14);
+- other steps' files in this worktree: `apps/devconsole/desk/tab-name.mjs:88-89` writes `--fx-*` itself
+  (`skins-library`, `desktop-titlebar`, `devconsole-host`), `framework/cli/ci-checks.d/devconsole-every-app-plugin.json`
+  (`plugin-lifecycle`), `amberx-plugin-contract.test.ts:190` (`check-settings-open`, its only line left), and
+  `asset-map-e2e` (two skins, meadow and folio, no longer differ in layout). None of them names a file of this step.
+
+`node framework/cli/framework-rules.mjs check`: 26 of 27 rule checks pass; the one red is that same `plugin-lifecycle` line.
 
 ## Pictures
 

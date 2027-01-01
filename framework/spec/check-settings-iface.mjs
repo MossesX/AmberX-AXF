@@ -285,7 +285,7 @@ const press = (attr) => new RegExp(`${attr}[^>]*onClick=\\{\\(\\) => move\\(\\(i
 same([press('data-axf-longpage-open='), press('data-axf-longpage-toggle='), press('Open it there'), press('data-axf-longpage-link=')], ['longPageOpenTab', 'longPageToggle', 'longPageHook', 'longPageOpenTab'], 'the title opens the tab, the arrow toggles in place, a hook goes to its owner, a linked tab opens');
 ok(/r\.kind === 'hook' \? hookRow\(r\) : <div[^>]*>\{row\(r\.key, sec\.id\)\}<\/div>/.test(long) && !/row\(/.test(long.slice(long.indexOf('const hookRow'), long.indexOf('return (', long.indexOf('const hookRow') + 400))), 'a hook never draws the setting\'s control');
 ok(!/longPage(Index|View|State)\b[^;]*=>\s*\{[^}]*\.(tabs|open|active)\s*=/.test(long) && !/look\.[a-z]+\s*===/.test(long) && !/style === '/.test(long), 'the behaviour is apart from the look: no rule of the page depends on the style');
-for (const a of ['open', 'toggle', 'hook', 'show', 'close', 'sub', 'search']) ok(new RegExp(`${a}: 'settings\\.page\\.${a}'`).test(long) && new RegExp(`rt\\.actions\\.register\\(A\\.${a},`).test(long), `settings.page.${a} is a registered action (voice, REST, MCP)`);
+for (const a of ['open', 'toggle', 'hook', 'show', 'close', 'sub', 'search']) ok(new RegExp(`${a}: 'settings\\.long\\.${a}'`).test(long) && new RegExp(`rt\\.actions\\.register\\(A\\.${a},`).test(long), `settings.long.${a} is a registered action (voice, REST, MCP)`);
 ok(!/<select|<datalist|confirm\(|alert\(|prompt\(/.test(long) && !/#[0-9a-f]{3,8}\b|\d+px|\d+rem/i.test(long.slice(long.indexOf('export const LONG_PAGE_CSS'))), 'no browser pop-ups, and its CSS is tokens only');
 
 // the shell side (amberx-settings.ts): an app names its interface, its screen says so, its sections feed the long page
