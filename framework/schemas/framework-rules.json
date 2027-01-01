@@ -934,7 +934,7 @@
           "command": "node framework/cli/ci-scope.mjs tests --step --run",
           "timeoutSeconds": 600
         },
-        "from": "framework/cli/ci-scope.mjs (tests --step) and Build Studio's contract (apps/devconsole/plugins/build-studio/contract.ts → stepBrief.doneMeans)"
+        "from": "framework/cli/ci-scope.mjs (tests --step) and the new console's Build Studio contract (apps/devconsole, build-studio's contract.ts → stepBrief.doneMeans)"
       },
       {
         "id": "pipeline-fix-done-means",
