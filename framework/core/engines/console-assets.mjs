@@ -16,7 +16,7 @@
  *   dialog         the skin preview's sample dialog
  *   pop-up         what the shell says back (the toast)
  *   toolbars       only those changed on their own (each carries its own Toolbars settings id): the dock, the edit bar,
- *                  the settings level bar, the changes bar of the selection matrix, the skin preview's bar and its
+ *                  the settings search bar, the changes bar of the selection matrix, the skin preview's bar and its
  *                  Back to desktop corner
  *   icons, badges  always assets of their own, even inside another asset: the app tile art, the shell's glyphs, the
  *                  dock's open dot and the state chip of a logged tweak
@@ -35,7 +35,11 @@ import { DEFAULT_SETTINGS_KNOWN, DEFAULT_SETTINGS_LAYOUT, defaultSettingsLayoutO
 
 export const CONSOLE_ASSETS_CONTRACT = 'console-assets@1';
 /** The maps of the asset types only this shell draws (asset-types.amberx.json): one map each, in the map of maps. */
-export const CONSOLE_OWN_MAPS = Object.freeze([DESKTOP_WIDGET_MAP]);
+/** The title bar's map (desktop-titlebar@1, core/desktop-titlebar.ts names the same one): every window's banner is drawn from a title-bar asset. */
+export const TITLE_BAR_MAP = Object.freeze({ id: 'title-bar', label: 'Title bar', plural: 'Title bars', assetTypes: Object.freeze(['title-bar']) });
+/** The window frame's map (window-frame@1, libs/windows names the same one): every window is drawn in a window-frame asset by the window and dialog library. */
+export const WINDOW_FRAME_MAP = Object.freeze({ id: 'window-frame', label: 'Window frame', plural: 'Window frames', assetTypes: Object.freeze(['window-frame']) });
+export const CONSOLE_OWN_MAPS = Object.freeze([DESKTOP_WIDGET_MAP, TITLE_BAR_MAP, WINDOW_FRAME_MAP]);
 /** The app these screens belong to (apps/devconsole/app.manifest.json). */
 export const CONSOLE_APP = 'devconsole';
 
@@ -62,10 +66,11 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   settings: assetRef('settings-page', 'amberx.app-settings'),
   skinSample: assetRef('dialog', 'amberx.skin-preview-sample'),
   widget: assetRef('desktop-widget', 'amberx.widget'),
+  titleBar: assetRef('title-bar', 'amberx.titlebar'),
+  windowFrame: assetRef('window-frame', 'amberx.window-frame'),
   toast: assetRef('popup', 'amberx.toast'),
   dock: assetRef('toolbar', 'amberx.dock'),
   editBar: assetRef('toolbar', 'amberx.edit-bar'),
-  levelBar: assetRef('toolbar', 'amberx.settings-level'),
   changesBar: assetRef('toolbar', 'amberx.edit-changes'),
   skinBar: assetRef('toolbar', 'amberx.skin-preview-bar'),
   skinBack: assetRef('toolbar', 'amberx.skin-preview-back'),
@@ -161,7 +166,7 @@ const ENTRIES = Object.freeze([
       // an app's screen that failed, or that he may not see: what happened, what the screen said, and the way on
       ['error', 'The screen could not be shown', null, 'empty-state'], ['not-allowed', 'He may not see this screen', null, 'empty-state'], ['error-detail', 'What the screen said', 'text'],
       ['try-again', 'Ask for the screen again', 'button'], ['back-to-desktop', 'Back to the desktop', 'button']),
-    holds: [R.tileArt, R.glyphs, R.editBar, R.comingSoon, R.settings, R.landing, R.rules, R.pluginPage],
+    holds: [R.tileArt, R.glyphs, R.windowFrame, R.titleBar, R.editBar, R.comingSoon, R.settings, R.landing, R.rules, R.pluginPage],
     meta: { selector: '[data-axf-window]', address: 'desktop/panel:{app}' },
   },
   {
@@ -310,7 +315,7 @@ const ENTRIES = Object.freeze([
   {
     map: 'settings-page', id: 'amberx.app-settings', label: 'App settings', owner: SHELL, in: R.window,
     parts: settingsParts(APP_SETTINGS_LAYOUT),
-    holds: [R.levelBar],
+    holds: [R.settingsSearch],
     meta: { selector: '[data-axf-settings]', address: 'desktop/panel:{app}/tab:screen=settings', layout: APP_SETTINGS_LAYOUT },
   },
 
@@ -320,6 +325,27 @@ const ENTRIES = Object.freeze([
     parts: parts(['heading', 'Title', 'heading'], ['body', 'Message', 'text'], ['close', 'Close', 'button'], ['primary', 'Primary action', 'button']),
     holds: [R.glyphs],
     meta: { selector: '.fx-dialog', address: 'desktop/view:skins/dialog:sample' },
+  },
+  {
+    // a window's title bar (desktop-titlebar@1): the banner every window is drawn with, from a title-bar asset; what
+    // sits in its slots is the app's own and live, its look is the skin's title bar and window buttons parts
+    map: 'title-bar', id: 'amberx.titlebar', label: 'A window\'s title bar', owner: SHELL, in: R.window,
+    parts: parts(['bar', 'The bar', null, 'window'], ['window-buttons', 'Close, Minimize and Maximize', 'container'],
+      ['left', 'Left slot', 'container'], ['middle', 'Middle slot', 'container'], ['right', 'Right slot', 'container'],
+      ['logo', 'The app\'s logo', null, 'icon'], ['name', 'The app\'s name', 'label'], ['title', 'The changing title', 'label'],
+      ['badge', 'A status badge', null, 'status'], ['count', 'A count', null, 'status'], ['progress', 'Progress', null, 'status'],
+      ['clock', 'The clock', 'text'], ['search', 'A search box', 'container'], ['button', 'A button', 'button'], ['menu', 'A menu', 'button'],
+      ['widget', 'A banner widget', 'container'], ['account', 'The account icon', 'icon-button'], ['gear', 'Settings', 'icon-button'],
+      ['more', 'What did not fit', 'icon-button']),
+    meta: { selector: '[data-axf-titlebar]', address: 'desktop' },
+  },
+  {
+    // a window's frame (window-frame@1, libs/windows): the one frame every window is drawn in, from a window-frame
+    // asset; what is inside is the app's own, its look is the skin's window edge part
+    map: 'window-frame', id: 'amberx.window-frame', label: 'A window\'s frame', owner: SHELL, in: R.window,
+    parts: parts(['frame', 'The frame', null, 'window'], ['body', 'What the app shows', 'container'],
+      ['edge', 'An edge to resize by', 'container'], ['corner', 'A corner to resize by', 'container']),
+    meta: { selector: '[data-axf-window-frame]', address: 'desktop' },
   },
   {
     // a widget on the desktop (desktop-widget@1): every widget is drawn from this one asset, over the wallpaper,
@@ -442,11 +468,6 @@ const ENTRIES = Object.freeze([
     map: 'toolbar', id: 'amberx.settings-search', label: 'Settings search', owner: SHELL, in: R.settings,
     parts: parts(['search', 'Search settings', 'field'], ['changed', 'Changed only', 'button']),
     meta: { selector: '[data-axf-toolbar$="-settings-search"]', address: 'desktop/panel:{app}/tab:screen=settings/toolbar:search' },
-  },
-  {
-    map: 'toolbar', id: 'amberx.settings-level', label: 'Settings level', owner: SHELL, in: R.settings,
-    parts: parts(['level', 'A level', 'button']),
-    meta: { selector: '[data-axf-toolbar$="-settings-level"]', address: 'desktop/panel:{app}/tab:screen=settings/toolbar:level' },
   },
   {
     map: 'toolbar', id: 'amberx.edit-changes', label: 'Changes bar', owner: SHELL, in: R.landing,

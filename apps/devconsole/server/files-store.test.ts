@@ -66,7 +66,7 @@ async function main() {
   const ui = createFilesCommands({ shell, files: store });
   check('the file store\'s commands are added to the shell', shell.extend(ui.specs).ok);
   // (the host is the desktop: no app's settings have Appearance, so Files comes first)
-  const settings = createAppSettings({ shell, desktop: true, sections: async (app, shown) => [await ui.section(app, shown)] });
+  const settings = createAppSettings({ shell, desktop: true, sections: async (app) => [await ui.section(app)] });
   let pluginCtx: ShellContext | null = null;
   shell.install({ id: 'notes', label: 'Notes' });
   shell.install({ id: 'notes-list', label: 'Notes list', kind: 'plugin', app: 'notes', start: (ctx) => { pluginCtx = ctx; } });
@@ -195,7 +195,6 @@ async function main() {
     await store.of('apps/notes').delete(binned.id);
     check('a closed settings screen asks the file store nothing', !(await settings.screen('notes'))!.sections.some((s) => s.id === FILES_SECTION));
     await rest('amberx.settings.open', { app: 'notes' });
-    await rest('amberx.settings.level', { app: 'notes', level: 'administrator' });
     const view = await (await fetch(`${base}/api/shell`, { headers: session() })).json() as any;
     const section = view.appSettings.notes.sections.find((s: any) => s.id === FILES_SECTION);
     const items: Record<string, SettingsItem> = Object.fromEntries((section?.settings ?? []).map((s: SettingsItem) => [s.key, s]));
@@ -216,9 +215,8 @@ async function main() {
     const first = await rest(purge.command, purge.args);
     const second = await rest(purge.command, { ...purge.args, confirm: true });
     check('Delete for good does nothing on the first press and removes on the second', first.needsConfirm === true && second.ok && second.removed === binned.id && (await store.of('apps/notes').get(binned.id)) === null && (await store.of('apps/notes').get(keeper.id))?.state === 'ready');
-    await rest('amberx.settings.level', { app: 'notes', level: 'simple' });
-    const simple = (await settings.screen('notes'))!.sections.find((s) => s.id === FILES_SECTION)!;
-    check('at the Simple level only the use shows; the rest is listed apart', simple.settings.filter((s) => s.shown).map((s) => s.key).join() === 'files.use' && simple.settings.length > 5);
+    const whole = (await settings.screen('notes'))!.sections.find((s) => s.id === FILES_SECTION)!;
+    check('there are no levels: every row of the section shows, the ones that were Developer and Administrator too, and none says a level', whole.settings.length > 5 && ['files.server', 'files.reserve', 'files.warnings', 'files.orphans'].every((k) => whole.settings.some((s) => s.key === k)) && whole.settings.every((s) => !('level' in s) && !('shown' in s)) && (await rest('amberx.settings.level', { app: 'notes', level: 'simple' })).ok === false);
 
     /* ---------------- the file service away: the screen still draws ---------------- */
     service.close();

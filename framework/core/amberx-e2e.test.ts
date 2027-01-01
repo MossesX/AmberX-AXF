@@ -234,7 +234,7 @@ try {
   check('nothing else was saved for it yet (settings at their defaults keep no row)', saved.settings.length === 0 && saved.docs.length === 0, JSON.stringify(saved));
 
   const shown = await shell.voice('test plugin settings');
-  check('its settings show, each with its level and value', shown.ok && same((shown.settings as Row[]).map((s) => [s.key, s.level, s.value]), TEST_PLUGIN_MANIFEST.settings!.map((s) => [s.key, s.level, s.default])), JSON.stringify(shown));
+  check('its settings all show, each with its value and none with a level', shown.ok && same((shown.settings as Row[]).map((s) => [s.key, s.value]), TEST_PLUGIN_MANIFEST.settings!.map((s) => [s.key, s.default])) && (shown.settings as Row[]).every((s) => !('level' in s)), JSON.stringify(shown));
   const set = await shell.voice('set test plugin greeting to howdy');
   check('a setting changes by voice', set.ok && set.key === 'greeting' && set.value === 'howdy', say(set));
   const tappedSetting = await shell.run(`${id}.${SETTINGS_COMMANDS.set}`, { key: 'limit', value: 3 });

@@ -35,6 +35,8 @@ two builds that change different things on the desktop change different files.
 | `shell.mjs` | The page's own errors logged on axHub, `el`, and `ask` (the one place the shell is asked) |
 | `look.mjs` | The look in force: stamping it on the page and reading it again; drawing an icon; the bare tappable row |
 | `commands.mjs` | What is said back (`toast`), and commands: `run`, a command's button, busy while one runs |
+| `toolbar.mjs` | The one toolbar (desktop-toolbar@1): an app's tools in groups, at the top, the bottom or down a side of its screen, as the layout engine says; what does not fit goes into More; a bar outlives a draw |
+| `text-field.mjs` | The shared text field (text-field@1): `deskField` (one value that wraps, lines, or one line), `deskCode` (code and logs with the Wrap switch), `deskName` and `deskShort` (names that are only read) |
 | `states.mjs` | States that are not the usual content: a state's block, the grey shapes while something loads |
 | `edit.mjs` | Edit mode (tap a piece, change it there) and the selection matrix |
 | `skins.mjs` | The skin preview's own state and its sample card and field |
@@ -42,14 +44,14 @@ two builds that change different things on the desktop change different files.
 | `menus.mjs` | A right-click menu: only what works on what was clicked |
 | `icons.mjs` | The desktop: an icon per app |
 | `wallpaper.mjs` | The wallpaper (desktop-look@1) |
-| `window-place.mjs` | Where a window is (`place`: the one function that writes a rectangle on an element) |
 | `app-menus.mjs` | An app's own menu and nav: what is open, what is armed, pressing an item |
-| `app-settings.mjs` | An app's settings screen: an action's button and a switch |
+| `app-settings.mjs` | An app's settings screen: an action's button and a switch; the Title bar section added to every app's and plugin's page (`withTitleBarSection`) |
+| `titlebar-settings.mjs` | The Title bar section (desktop-titlebar-edits@1): what is in each slot of an app's bar, add, take off, show, hide, reorder, back to the app's own |
 | `files.mjs` | Files (amberx-files@1): uploads in pieces |
 | `settings-list.mjs` | Listed settings (settings-list@1): a control per kind, what differs, Reset |
 | `panes.mjs` | An app's own screen (panes@1): filters, list, opened item, rows, the address |
 | `page.mjs` | A plugin's or an app's own page (page@1) |
-| `windows.mjs` | One open app in its window (`drawWindow`), and the nav of the app in it (`drawAppNav`) |
+| `windows.mjs` | Every open app and plugin as a floating window of the window library (`/windows.mjs`): the page's one layer for windows and dialogs (`windowsLayer`), what the shell and the library tell each other, places kept on axHub, what is inside a window (`drawWindow`), where its pieces go (the one layout engine, `winLayoutOf`), and the nav of the app in it (`drawAppNav`) |
 | `dock.mjs` | The dock: pinned and open apps |
 | `draw.mjs` | The screen the windows fit on, `draw` (asking the shell and drawing again), keeping one's place, `paint` |
 | `desk-menu.mjs` | The desktop's own menu (desktop-menu@1): right-click, hold, the menu key |
@@ -58,6 +60,7 @@ two builds that change different things on the desktop change different files.
 | `dock-hide.mjs` | A dock that hides by itself and comes back at the bottom edge |
 | `menu-button.mjs` | The desktop menu's button for the keyboard and screen readers; the tap a hold lifts into |
 | `leave.mjs` | Leaving the desktop in the AXF Console app (desktop-leave@1): triple tap, Back, the hold menu, voice |
+| `tab-name.mjs` | The tab's name and picture (desktop-tabname@1): what is in front, the app's icon, Desktop, Sandbox first; `setFront` |
 | `tips.mjs` | Tips when the desktop opens (desktop-tips@1): saying the desktop opened; the tips are a card among the widgets |
 | `widgets.mjs` | Widgets on the desktop (desktop-widgets@1): the layer, the grid, drawing and moving a widget, `paintWidgets` |
 | `view.mjs` | `paintView` (what is on the desktop now), the note while looking at a user's desktop, the first load's grey shapes |
@@ -70,8 +73,10 @@ two builds that change different things on the desktop change different files.
 | `wallpaper.css` | The wallpaper, edge to edge, and each person's own (desktop-look@1) |
 | `icons.css` | The icon grid |
 | `dock.css` | The dock, and each person's own dock (dock-prefs@1) |
-| `windows.css` | Windows: the slim title bar with icon controls; the skin's title bar, window buttons and edge (desk-skin@1) |
+| `windows.css` | Where the library's layer sits among the desktop's layers, each person's bar size, what is inside a window; the small picture of a window in the skin preview's sample desktop |
+| `toolbar.css` | The one toolbar: a screen with its bar at the top or the bottom; icons, names or both, as the skin says |
 | `skin.css` | The skin's other parts (desk-skin@1): menus, dialogs, the status bar and badges, the phone's bars, and the skin preview's sample desktop |
+| `text-field.css` | The shared text field: it wraps and grows to eight lines; read-only names that wrap; code and logs with the Wrap switch |
 | `phone.css` | A phone, and any touch screen |
 | `menu.css` | The desktop's menu |
 | `widgets.css` | Widgets on the desktop (the tips are a card among them, so they have no layout of their own) |

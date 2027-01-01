@@ -11,8 +11,9 @@
  *                       is set: no app's or plugin's page on the desktop has an Appearance section), then a Desktop settings row
  *                       like the others (`row()`). A search of the place hides them like any row (`matches`).
  *   the page            the desktop has a settings page like every app, made from a settings list
- *                       (`DESKTOP_SETTINGS_LIST`) and drawn by the framework's settings page: the level toolbar,
- *                       sections, search, what differs from its default, reset of one or all. It only holds what the
+ *                       (`DESKTOP_SETTINGS_LIST`) and drawn by the framework's settings page: sections, search,
+ *                       what differs from its default, reset of one or all. Every setting always shows: there are
+ *                       no levels (Brett, Dec 31 2026: "I just want everything."). It only holds what the
  *                       desktop can really do, through the desktop's own commands (amberx-desktop@1):
  *                         Desktop   which icons show (`amberx.tile.show` / `hide`), their order (`tile.first` /
  *                                   `tile.last`), the whole desktop back as it was (`tiles.reset`)
@@ -20,8 +21,9 @@
  *                                   buttons and their end, the order of everything on it, spacing, always there or
  *                                   hides by itself, animations, the same window more than once; what is pinned
  *                                   (`amberx.pin` / `unpin`); the dock back as it was
- *                         Windows   how a window opens, where the desktop has a choice: a plugin on its own opens
- *                                   in its own window, a tab or a dialog (`amberx.settings.opens`)
+ *                         Windows   where a window's Close, Minimize and Maximize sit and how tall its bar is.
+ *                                   Where it opens is gone (Brett, Dec 31 2026: "rip out the where it opens"):
+ *                                   every app and plugin opens in a floating window
  *                       Appearance is not repeated there: it is at the top of the place.
  *   a dialog            the page shows in a dialog over whatever is open, never in a window of its own; a port fills
  *                       the screen with it on a phone. Which page is open and what is typed in its search is the
@@ -29,8 +31,10 @@
  *
  * Everything is a command of the shell (`amberx.desktop.settings*`, `amberx.appearance*`), so it works by a tap, by
  * voice ("desktop settings", "appearance"), REST and MCP. What is saved is saved on axHub only, in the shell's own
- * part of the store, which is the signed-in person's own: the arrangement, the pins and the skin are already there,
- * and the level the page is at is one more row (`DESKTOP_SETTINGS_DOC`). A user sees and changes their own desktop.
+ * part of the store, which is the signed-in person's own: the arrangement, the pins and the skin are already there.
+ * A user sees and changes their own desktop; what only the owner may set (Tips for users) is on the owner's page
+ * alone, decided by whose desktop it is. The row the level toolbar saved before (`RETIRED_DESKTOP_SETTINGS_DOC`) is
+ * never read, and is removed the first time the page is opened.
  *
  * The desktop's menu (Brett, Dec 26 2026: "There's no context menu on the desktop."): a right-click, a hold, the menu
  * key on an empty spot of the desktop opens `desktopMenu()`: Appearance (the skin, and light, dark or follow the
@@ -44,12 +48,12 @@
 import { DESKTOP_ADDRESS, DESKTOP_SCREEN } from './amberx-desktop';
 import { APP_SETTINGS_ASSET, APP_SETTINGS_FRAME, settingsPart, type SettingsAction, type SettingsItem, type SettingsOption, type SettingsSection } from './amberx-settings';
 import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
-import type { SettingsLevel } from './engines/settingsui';
-import { OPENS_IN, type OpensIn } from './settings-list';
 import { createDockPrefs, dockResetItem, dockSettings, type DockState, type DockView } from './desktop-dock';
 import { createDeskLeave, leaveMenuItem, leaveSettings, type DeskLeavePrefs, type DeskLeaveView } from './desktop-leave';
 import { createDeskWidgets, widgetsMenuItem, widgetsSettings, type DeskWidgetListed, type DeskWidgetsView, type DesktopWidget } from './desktop-widgets';
 import { createDeskTips, tipsMenuItem, tipsSettings, type DeskTip, type DeskTipsView, type TipPerson, type TipsPolicy, type TipsSettingsState } from './desktop-tips';
+import { createTitleBarEdits } from './desktop-titlebar-edits';
+import type { TitleBarEdits } from './desktop-titlebar';
 import { DESK_ICON_SIZES, DESK_LOOK_COMMANDS, DESK_LOOK_WORDS, createDeskLook, iconLookSettings, type DeskLook, wallpaperSettings, windowLookSettings, type DeskLookAt, type DeskLookState, type DeskLookView } from './desktop-look';
 
 export const DESKTOP_SETTINGS_FRAME = 'desktop-settings@1';
@@ -61,12 +65,14 @@ export const desktopSettingAddress = (key: string) => `${DESKTOP_SETTINGS_ADDRES
 export const desktopSettingsButton = (button: string) => `${DESKTOP_SETTINGS_ADDRESS}/button:${button}`;
 /** The Appearance box at the top of the Settings place, and its two settings. */
 export const APPEARANCE_ADDRESS = `${DESKTOP_ADDRESS}/tab:screen=settings/part:appearance`;
-/** Where the level the page is at is kept, relative to the shell's own part of the store (one row on axHub). */
-export const DESKTOP_SETTINGS_DOC = 'desktop-settings.json';
+/**
+ * Where the level the page was at, and its level toolbar hidden, were kept before Dec 31 2026 (one row in the shell's
+ * own part of the store on axHub). Never read and never written; one still there is removed when the page is opened.
+ */
+export const RETIRED_DESKTOP_SETTINGS_DOC = 'desktop-settings.json';
 /** The shell's commands for the desktop's settings (registered as `amberx.<id>`). */
 export const DESKTOP_SETTINGS_COMMANDS = Object.freeze({
   open: 'desktop.settings', close: 'desktop.settings.close', find: 'desktop.settings.find', changed: 'desktop.settings.changed',
-  level: 'desktop.settings.level', levelBar: 'desktop.settings.levelbar',
   appearance: 'appearance', skin: 'appearance.skin', side: 'appearance.side',
 } as const);
 /** The skin command the Appearance box runs (amberx-skin-preview@1), and the sides it offers, in its order. */
@@ -81,9 +87,9 @@ export const APPEARANCE_DEFAULT = 'default';
 
 /**
  * The desktop's settings list (settings-list@1 entries): what the page holds. An entry `each` is one setting per
- * icon the desktop has (`tile`), per open-able plugin on its own (`standalone`), or a single one (none).
+ * icon the desktop has (`tile`), or a single one (none).
  */
-export interface DesktopListed { key: string; label: string; hint: string; level: SettingsLevel; section: 'desktop' | 'dock' | 'windows'; each?: 'tile' | 'standalone' }
+export interface DesktopListed { key: string; label: string; hint: string; section: 'desktop' | 'dock' | 'windows'; each?: 'tile' }
 export const DESKTOP_SETTINGS_SECTIONS = Object.freeze({
   desktop: { id: 'desktop', label: 'Desktop' },
   dock: { id: 'dock', label: 'Dock' },
@@ -92,22 +98,23 @@ export const DESKTOP_SETTINGS_SECTIONS = Object.freeze({
   widgets: { id: 'widgets', label: 'Widgets' },
 } as const);
 export const DESKTOP_SETTINGS_LIST: readonly DesktopListed[] = Object.freeze([
-  { key: 'icon', label: 'Show on the desktop', hint: 'Its icon is on the desktop.', level: 'simple', section: 'desktop', each: 'tile' },
-  { key: 'order', label: 'Order of the icons', hint: 'Move an icon to the front or to the end.', level: 'basic', section: 'desktop' },
-  { key: 'reset', label: 'Put the desktop back as it was', hint: 'Every icon shows again, in A to Z order.', level: 'simple', section: 'desktop' },
-  { key: 'levelBar', label: 'Level toolbar', hint: 'Simple, Basic, Developer and Administrator at the top of this page.', level: 'developer', section: 'desktop' },
-  { key: 'pin', label: 'Pinned in the dock', hint: 'It stays in the dock when it is closed.', level: 'simple', section: 'dock', each: 'tile' },
-  { key: 'opens', label: 'Where it opens', hint: 'Its own window, a tab, or a dialog.', level: 'basic', section: 'windows', each: 'standalone' },
+  { key: 'icon', label: 'Show on the desktop', hint: 'Its icon is on the desktop.', section: 'desktop', each: 'tile' },
+  { key: 'order', label: 'Order of the icons', hint: 'Move an icon to the front or to the end.', section: 'desktop' },
+  { key: 'reset', label: 'Put the desktop back as it was', hint: 'Every icon shows again, in A to Z order.', section: 'desktop' },
+  { key: 'pin', label: 'Pinned in the dock', hint: 'It stays in the dock when it is closed.', section: 'dock', each: 'tile' },
 ] as const);
 
 /* ================================================================== what the page and the box are made from */
 
 /** An icon the desktop can have (shown or hidden), as the desktop model has it, in its order. */
 export interface DeskTile { id: string; label: string; shown: boolean; /** on by itself (an app's; a plugin's whose manifest says so) */ byDefault: boolean; pinned: boolean }
-/** A plugin on its own that may pick how its window opens. */
-export interface DeskOpens { id: string; label: string; now: OpensIn; choices: OpensIn[]; byDefault: OpensIn }
 export interface DeskState {
-  tiles: DeskTile[]; opens: DeskOpens[]; level: SettingsLevel; levelBar: boolean;
+  tiles: DeskTile[];
+  /**
+   * Retired Dec 31 2026 (Where it opens, the settings levels): a caller written before may still hand these over.
+   * Nothing reads them.
+   */
+  opens?: unknown; level?: unknown; levelBar?: unknown;
   /** the dock's settings (none = the section holds only the pins, as before) */
   dock?: DockState;
   /** how the windows, icons and wallpaper look (desktop-look@1; none = no Wallpaper section and no window or icon sizes) */
@@ -145,18 +152,15 @@ export interface DesktopSettingsScreen {
   frame: typeof DESKTOP_SETTINGS_FRAME;
   app: typeof DESKTOP_SETTINGS_OWNER;
   label: string; address: string; asset: string; open: true;
-  level: SettingsLevel; levelBar: boolean; levels: SettingsOption[];
   sections: SettingsSection[];
   close: SettingsAction;
   skin: null; mode: null;
   owner: { id: string; label: string; kind: 'app' };
-  placement: 'window';
   menu: [];
 }
 
 const command = (id: string) => `amberx.${id}`;
 const dashed = (s: string) => s.replace(/[^A-Za-z0-9]+/g, '-');
-const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const spec = (key: string) => DESKTOP_SETTINGS_LIST.find((x) => x.key === key)!;
 const C = DESKTOP_SETTINGS_COMMANDS;
 
@@ -184,7 +188,7 @@ export function appearanceBox(skins: { list: Array<{ id: string; name: string; c
   const part = (k: string) => settingsPart('appearance', k);
   const skin: SettingsItem = {
     key: 'desktop.skin', label: 'Skin', hint: picked === APPEARANCE_DEFAULT ? `Default: ${force.name || 'the skin axHub names'}. The desktop and everything on it wear it.` : 'The desktop and everything on it wear it.',
-    kind: 'select', level: 'simple', shown: true, value: picked, address: `${address}/setting:skin`, part: part('skin'),
+    kind: 'select', value: picked, address: `${address}/setting:skin`, part: part('skin'),
     options: [
       { id: APPEARANCE_DEFAULT, label: force.name && picked === APPEARANCE_DEFAULT ? `Default (${force.name})` : 'Default', hint: 'The skin axHub names', on: picked === APPEARANCE_DEFAULT, command: command(C.skin), args: { skin: APPEARANCE_DEFAULT }, address: `${address}/button:skin-${APPEARANCE_DEFAULT}` },
       ...list.map((s) => ({ id: s.id, label: s.name, ...(s.caption ? { hint: s.caption } : {}), ...(s.group ? { group: s.group } : {}), on: s.id === picked, command: command(C.skin), args: { skin: s.id }, address: `${address}/button:skin-${dashed(s.id)}` })),
@@ -192,7 +196,7 @@ export function appearanceBox(skins: { list: Array<{ id: string; name: string; c
   };
   const side: SettingsItem = {
     key: 'desktop.side', label: 'Light or dark', hint: APPEARANCE_SIDES.find((m) => m.id === force.mode)?.hint ?? '',
-    kind: 'segmented', level: 'simple', shown: true, value: force.mode, address: `${address}/setting:side`, part: part('mode'),
+    kind: 'segmented', value: force.mode, address: `${address}/setting:side`, part: part('mode'),
     options: APPEARANCE_SIDES.map((m) => ({ id: m.id, label: m.label, hint: m.hint, on: m.id === force.mode, command: command(C.side), args: { side: m.id }, address: `${address}/button:side-${m.id}` })),
   };
   const locked = !skins || !list.length ? 'This desktop has no skins to pick from: it wears the look axHub names.' : undefined;
@@ -272,7 +276,7 @@ export function desktopMenu(s: DesktopMenuState): DesktopMenu {
     );
   }
   items.push(
-    { id: 'desktop-settings', label: 'Desktop settings', hint: 'Which icons show, their order, the dock and how windows open', command: command(C.open), args: {} },
+    { id: 'desktop-settings', label: 'Desktop settings', hint: 'Which icons show, their order, the dock, the windows and the wallpaper', command: command(C.open), args: {} },
     { id: 'all-settings', label: 'All settings', hint: 'Every settings page: the desktop, every app and plugin', command: 'amberx.settings.all', args: {} },
   );
   const widgets = s.widgets ? widgetsMenuItem(s.widgets) : null;
@@ -293,16 +297,18 @@ export function desktopMenu(s: DesktopMenuState): DesktopMenu {
   return { $axf: DESKTOP_MENU_FRAME, label: 'Desktop', address: DESKTOP_ADDRESS, items };
 }
 
-/** The desktop's settings page from what the desktop has now. Pure: the same state always gives the same page. */
-export function desktopSettingsScreen(state: DeskState, levels: ReadonlyArray<{ id: SettingsLevel; label: string; hint: string }>): DesktopSettingsScreen {
-  const rank = (l: SettingsLevel) => levels.findIndex((x) => x.id === l);
-  const shown = (l: SettingsLevel) => rank(state.level) >= levels.length - 1 || rank(l) <= rank(state.level);
-  const base = (key: string, s: DesktopListed, section: string) => ({ key: `desktop.${key}`, level: s.level, shown: shown(s.level), address: desktopSettingAddress(key), part: settingsPart(`desktop-${section}`, key), owner: DESKTOP_SETTINGS_OWNER, setting: key });
+/**
+ * The desktop's settings page from what the desktop has now. Pure: the same state always gives the same page. Every
+ * setting is on it, always. (`_retired`: the settings levels a caller written before Dec 31 2026 still hands over.)
+ */
+export function desktopSettingsScreen(state: DeskState, _retired?: unknown): DesktopSettingsScreen {
+  const at = (key: string, section: string) => ({ key: `desktop.${key}`, address: desktopSettingAddress(key), part: settingsPart(`desktop-${section}`, key), owner: DESKTOP_SETTINGS_OWNER, setting: key });
+  const base = (key: string, _s: DesktopListed, section: string) => at(key, section);
   const sections: SettingsSection[] = [];
 
   /* Desktop: the icons' size and names, which icons show, their order, all of it back */
   const icon = spec('icon');
-  const lookAt: DeskLookAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key, level, section) => ({ key: `desktop.${key}`, level, shown: shown(level), address: desktopSettingAddress(key), part: settingsPart(`desktop-${section}`, key), owner: DESKTOP_SETTINGS_OWNER, setting: key }) };
+  const lookAt: DeskLookAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: at };
   const desk: SettingsItem[] = state.look ? iconLookSettings(state.look.prefs, lookAt) : [];
   desk.push(...state.tiles.map((t) => {
     const changed = t.shown !== t.byDefault;
@@ -343,19 +349,13 @@ export function desktopSettingsScreen(state: DeskState, levels: ReadonlyArray<{ 
   }
   // the triple tap that leaves the desktop (inside the app only)
   if (state.leave) desk.push(...leaveSettings(state.leave, lookAt));
-  // tips when the desktop opens: everybody's own switch, and the owner's say for everybody else (Administrator level)
+  // tips when the desktop opens: everybody's own switch, and on the owner's page alone the owner's say for everybody else
   if (state.tips) desk.push(...tipsSettings(state.tips, lookAt));
-  const bar = spec('levelBar');
-  desk.push({
-    ...base('levelBar', bar, 'desktop'), kind: 'switch', label: bar.label, hint: bar.hint, value: state.levelBar, changed: !state.levelBar, default: 'On',
-    flip: { id: 'level-bar', label: state.levelBar ? 'Hide the level toolbar' : 'Show the level toolbar', command: command(C.levelBar), args: { on: !state.levelBar }, address: desktopSettingAddress('levelBar') },
-    ...(!state.levelBar ? { reset: { id: 'reset-level-bar', label: 'Reset', hint: 'Show the level toolbar again', command: command(C.levelBar), args: { on: true }, address: desktopSettingsButton('reset-level-bar') } } : {}),
-  } as unknown as SettingsItem);
   sections.push({ id: `desktop-${DESKTOP_SETTINGS_SECTIONS.desktop.id}`, label: DESKTOP_SETTINGS_SECTIONS.desktop.label, part: settingsPart('desktop-desktop'), settings: desk });
 
   /* Widgets: a switch for each widget there is (the same as the desktop menu's Widgets); only while there is one */
   if (state.widgets?.length) {
-    const widgetsAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key: string, level: SettingsLevel, section: 'widgets') => ({ key: `desktop.${key}`, level, shown: shown(level), address: desktopSettingAddress(key), part: settingsPart(`desktop-${section}`, key), owner: DESKTOP_SETTINGS_OWNER, setting: key }) };
+    const widgetsAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: at };
     sections.push({ id: `desktop-${DESKTOP_SETTINGS_SECTIONS.widgets.id}`, label: DESKTOP_SETTINGS_SECTIONS.widgets.label, part: settingsPart('desktop-widgets'), settings: widgetsSettings(state.widgets, widgetsAt) });
   }
 
@@ -373,39 +373,27 @@ export function desktopSettingsScreen(state: DeskState, levels: ReadonlyArray<{ 
     } as unknown as SettingsItem;
   });
   // Dock settings first (how it looks and behaves), then what is pinned, then all of it back as it was
-  const dockAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key: string, level: SettingsLevel) => ({ key: `desktop.${key}`, level, shown: shown(level), address: desktopSettingAddress(key), part: settingsPart('desktop-dock', key), owner: DESKTOP_SETTINGS_OWNER, setting: key }) };
+  // (the dock's own rows still hand over a level of their own, desktop-dock@1: it is dropped here, so no setting on the page has one)
+  const dockAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key: string) => at(key, 'dock') };
   const dockAll = state.dock ? [...dockSettings(state.dock, dockAt), ...dock, dockResetItem(state.dock.prefs, dockAt)] : dock;
   sections.push({
     id: `desktop-${DESKTOP_SETTINGS_SECTIONS.dock.id}`, label: DESKTOP_SETTINGS_SECTIONS.dock.label, part: settingsPart('desktop-dock'), settings: dockAll,
     ...(dockAll.length ? {} : { note: 'No app is installed yet, so there is nothing to pin.' }),
   });
 
-  /* Windows: how a window opens, where the desktop has a choice */
-  const opens = spec('opens');
-  const words = (c: OpensIn) => OPENS_IN.find((x) => x.id === c)!;
-  const wins: SettingsItem[] = state.opens.map((p) => {
-    const changed = p.now !== p.byDefault;
-    return {
-      ...base(`opens.${p.id}`, opens, 'windows'), kind: 'segmented', label: p.label, hint: words(p.now).hint, value: p.now, changed, default: words(p.byDefault).label,
-      options: p.choices.map((c) => ({ id: c, label: words(c).label, hint: words(c).hint, on: c === p.now, command: 'amberx.settings.opens', args: { owner: p.id, in: c }, address: desktopSettingsButton(`opens-${dashed(p.id)}-${c}`) })),
-      ...(changed ? { reset: { id: `reset-opens-${dashed(p.id)}`, label: 'Reset', hint: `Open ${p.label} in ${words(p.byDefault).label.toLowerCase()} again`, command: 'amberx.settings.opens', args: { owner: p.id, in: p.byDefault }, address: desktopSettingsButton(`reset-opens-${dashed(p.id)}`) } } : {}),
-    } as unknown as SettingsItem;
-  });
-  // where a window's Close, Minimize and Maximize sit and how tall its bar is come first, then where each one opens
+  /* Windows: where a window's Close, Minimize and Maximize sit and how tall its bar is (every window floats) */
   sections.push({
     id: `desktop-${DESKTOP_SETTINGS_SECTIONS.windows.id}`, label: DESKTOP_SETTINGS_SECTIONS.windows.label, part: settingsPart('desktop-windows'),
-    settings: [...(state.look ? windowLookSettings(state.look.prefs, lookAt) : []), ...wins],
-    ...(wins.length ? {} : { note: 'Every app opens in a window of its own: nothing installed here has another choice.' }),
+    settings: state.look ? windowLookSettings(state.look.prefs, lookAt) : [],
+    ...(state.look ? {} : { note: 'Every app and plugin opens in a floating window of its own.' }),
   });
 
   return {
     $axf: APP_SETTINGS_FRAME, frame: DESKTOP_SETTINGS_FRAME, app: DESKTOP_SETTINGS_OWNER,
     label: 'Desktop settings', address: DESKTOP_SETTINGS_ADDRESS, asset: APP_SETTINGS_ASSET, open: true,
-    level: state.level, levelBar: state.levelBar,
-    levels: levels.map((l) => ({ id: l.id, label: l.label, hint: l.hint, on: l.id === state.level, command: command(C.level), args: { level: l.id }, address: desktopSettingsButton(`level-${l.id}`) })),
     sections,
     close: { id: 'close', label: 'Back', hint: 'Close the desktop settings', command: command(C.close), args: {}, address: desktopSettingsButton('close') },
-    skin: null, mode: null, owner: { id: DESKTOP_SETTINGS_OWNER, label: 'Desktop', kind: 'app' }, placement: 'window', menu: [],
+    skin: null, mode: null, owner: { id: DESKTOP_SETTINGS_OWNER, label: 'Desktop', kind: 'app' }, menu: [],
   };
 }
 
@@ -427,6 +415,8 @@ export interface DesktopSettings {
   dock(): Promise<DockView>;
   /** how the windows, icons and wallpaper look (desktop-look@1), each side's wallpaper ready to show */
   look(o?: { noPictures?: boolean }): Promise<DeskLookView>;
+  /** the signed-in person's own title bars (desktop-titlebar-edits@1): app or plugin id -> their edits of its bar */
+  titleBars(): Promise<TitleBarEdits>;
   /** leaving the desktop (desktop-leave@1): whether a triple tap does, and the last leave asked by a command */
   leave(): Promise<DeskLeaveView>;
   /** tips when the desktop opens (desktop-tips@1): the card while it is on the desktop, and whether they come up by themselves */
@@ -446,8 +436,6 @@ export function createDesktopSettings(o: {
   shell: AmberxShell;
   /** the skin preview of this shell, asked when it is used (it may be made later) */
   skins?: () => DeskSkins | null | undefined;
-  /** the plugins on their own that may pick where they open, as of now */
-  opens: () => Promise<DeskOpens[]>;
   /** opens the Settings place (`amberx.settings.all`): where Appearance is */
   openPlace: () => Promise<unknown>;
   store?: ShellStoreSource;
@@ -471,12 +459,12 @@ export function createDesktopSettings(o: {
     shell: o.shell, ...(o.store ? { store: o.store } : {}),
     openSettings: async () => { const r = await o.shell.run(command(DESKTOP_SETTINGS_COMMANDS.open), {}); if (!r.ok) throw new ShellError(r.code, r.message); return r; },
   });
+  // each person's own title bar of each app (desktop-titlebar-edits@1, `amberx.titlebar.*`): the Title bar section of every app's settings
+  const titleBars = createTitleBarEdits({ shell: o.shell, ...(o.store ? { store: o.store } : {}) });
   // the way out of the desktop in the app: a triple tap, Back, the hold menu, voice (`amberx.desktop.leave|tripletap`)
   const deskLeave = createDeskLeave({ shell: o.shell, ...(o.store ? { store: o.store } : {}) });
   const { shell } = o;
-  const { SETTINGS_LEVELS, SETTINGS_LEVEL_LABEL, SETTINGS_LEVEL_HINT, settingsLevelOf } = shell.engines.get('settingsui');
   const { cleanPhrase } = shell.engines.get('console-control-voice');
-  const levels = (SETTINGS_LEVELS as SettingsLevel[]).map((id) => ({ id, label: SETTINGS_LEVEL_LABEL[id] as string, hint: SETTINGS_LEVEL_HINT[id] as string }));
   let open = false;
   let finding = { text: '', changedOnly: false };
   // tips when the desktop opens, in the hold menu and by voice (`amberx.tips.*`); never over this page or the Settings place
@@ -494,21 +482,15 @@ export function createDesktopSettings(o: {
 
   const store = (): ShellStore | null => (o.store ? o.store(SHELL_STORE_OWNER) ?? null : shell.db ? shell.db.store(SHELL_STORE_OWNER) : null);
   const unavailable = (e: unknown) => (e instanceof ShellError && e.code === 'not_available') || (e as { code?: unknown } | null)?.code === 'unavailable';
-  const saved = async (): Promise<{ level: SettingsLevel; levelBar: boolean }> => {
-    let d: unknown = null;
-    try { d = await store()?.value(DESKTOP_SETTINGS_DOC, null); } catch (e) { if (!unavailable(e)) throw e; }
-    const r = isObj(d) ? d : {};
-    const level = typeof r.level === 'string' ? settingsLevelOf(r.level) : null;
-    return { level: (level ?? 'basic') as SettingsLevel, levelBar: r.levelBar !== false };
-  };
-  const save = async (next: { level: SettingsLevel; levelBar: boolean }) => {
-    const s = store();
-    if (!s) throw new ShellError('not_available', 'the store on axHub is not available here: the desktop settings cannot be saved');
-    const rows: Record<string, unknown> = {};
-    if (next.level !== 'basic') rows.level = next.level;
-    if (!next.levelBar) rows.levelBar = false;
-    if (Object.keys(rows).length) await s.set(DESKTOP_SETTINGS_DOC, rows);
-    else if ((await s.value(DESKTOP_SETTINGS_DOC, null)) !== null) await s.delete(DESKTOP_SETTINGS_DOC);
+  /**
+   * The level the page was at and its hidden level toolbar (saved before Dec 31 2026) are never read. The row is
+   * removed when the page is opened (one look at the store); a store that is away is asked again the next time.
+   */
+  const dropRetired = async (): Promise<void> => {
+    try {
+      const s = store();
+      if (s && (await s.value(RETIRED_DESKTOP_SETTINGS_DOC, null)) !== null) await s.delete(RETIRED_DESKTOP_SETTINGS_DOC);
+    } catch (e) { if (!unavailable(e)) throw e; }
   };
 
   const state = async (): Promise<DeskState> => {
@@ -522,9 +504,9 @@ export function createDesktopSettings(o: {
       ...desk.hidden.map((t) => ({ id: t.id, label: t.label, shown: false, byDefault: byDefault(t.id), pinned: pinned.has(t.id) })),
     ];
     // (the pictures in the person's files are listed only while the page is open)
-    return { tiles, opens: await o.opens(), ...(await saved()), dock: await dockPrefs.state(), leave: await deskLeave.prefs(), tips: await deskTips.settings(), widgets: (await deskWidgets.list()).list, ...(open ? { look: await deskLook.state() } : {}) };
+    return { tiles, dock: await dockPrefs.state(), leave: await deskLeave.prefs(), tips: await deskTips.settings(), widgets: (await deskWidgets.list()).list, ...(open ? { look: await deskLook.state() } : {}) };
   };
-  const screen = async () => (open ? desktopSettingsScreen(await state(), levels) : null);
+  const screen = async () => (open ? desktopSettingsScreen(await state()) : null);
   const answer = async (more: Record<string, unknown> = {}) => ({ ...more, open, desktopSettings: await screen() });
 
   const skinsHere = (): DeskSkins => {
@@ -550,7 +532,7 @@ export function createDesktopSettings(o: {
     {
       id: C.open, label: 'Open the desktop settings', group: 'Settings', address: at('open'),
       phrases: ['desktop settings', 'open the desktop settings', 'open desktop settings', 'settings of the desktop', 'the desktop settings'],
-      run: async () => { open = true; finding = { text: '', changedOnly: false }; return answer({ message: 'The desktop settings are open.' }); },
+      run: async () => { open = true; finding = { text: '', changedOnly: false }; await dropRetired(); return answer({ message: 'The desktop settings are open.' }); },
     },
     {
       id: C.close, label: 'Close the desktop settings', group: 'Settings', address: at('close'),
@@ -574,27 +556,6 @@ export function createDesktopSettings(o: {
         const said = cleanPhrase(args.words ?? '');
         finding = { ...finding, changedOnly: typeof args.on === 'boolean' ? args.on : said ? !/\b(every|all)\b/.test(said) : !finding.changedOnly };
         return answer({ changedOnly: finding.changedOnly });
-      },
-    },
-    {
-      id: C.level, label: 'Pick the level of the desktop settings', group: 'Settings', address: at('level'),
-      phrases: ['desktop settings level *', 'desktop settings at * level'],
-      run: async (args) => {
-        const level = settingsLevelOf(cleanPhrase(args.level ?? args.words)) as SettingsLevel | null;
-        if (!level) throw new ShellError('invalid', `The level is one of: ${levels.map((l) => l.label).join(', ')}.`);
-        await save({ ...(await saved()), level });
-        return answer({ level, message: `The desktop settings show the ${SETTINGS_LEVEL_LABEL[level]} level.` });
-      },
-    },
-    {
-      id: C.levelBar, label: 'Show or hide the level toolbar of the desktop settings', group: 'Settings', address: at('levelbar'),
-      phrases: ['* the desktop settings level toolbar'],
-      run: async (args) => {
-        const was = await saved();
-        const w = cleanPhrase(args.on ?? args.words);
-        const on = typeof args.on === 'boolean' ? args.on : w ? !/^(?:hide|off|no)\b/.test(w) : !was.levelBar;
-        await save({ ...was, levelBar: on });
-        return answer({ levelBar: on });
       },
     },
     {
@@ -661,12 +622,13 @@ export function createDesktopSettings(o: {
     },
     dock: () => dockPrefs.view(),
     look: (v?: { noPictures?: boolean }) => deskLook.view(v),
+    titleBars: () => titleBars.all(),
     leave: () => deskLeave.view(),
     tips: () => deskTips.view(),
     tipsOpen: () => deskTips.isOpen(),
     tipsShowing: () => deskTips.showing(),
     widgets: () => deskWidgets.view(),
     reset: () => { open = false; finding = { text: '', changedOnly: false }; deskTips.reset(); },
-    dispose: () => { for (const off of offs) off(); dockPrefs.dispose(); deskLook.dispose(); deskLeave.dispose(); deskTips.dispose(); deskWidgets.dispose(); },
+    dispose: () => { for (const off of offs) off(); dockPrefs.dispose(); deskLook.dispose(); titleBars.dispose(); deskLeave.dispose(); deskTips.dispose(); deskWidgets.dispose(); },
   });
 }

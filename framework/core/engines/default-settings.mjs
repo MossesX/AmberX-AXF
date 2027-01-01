@@ -92,9 +92,9 @@ export const DEFAULT_SETTINGS_LAYOUT = frozen({
     'about.build': frozen({ label: 'Build', none: 'Not set' }),
     reset: frozen({
       label: 'Reset settings', hint: 'Put every setting of {app} back to its default.',
-      confirm: 'Reset the settings of {app}? Its skin, light or dark, notifications and settings level go back to their defaults.',
+      confirm: 'Reset the settings of {app}? Its skin, light or dark and notifications go back to their defaults.',
       // on the desktop the look is the desktop's: a reset there leaves what the app picked for itself as it is
-      confirmDesktop: 'Reset the settings of {app}? Its notifications and settings level go back to their defaults.',
+      confirmDesktop: 'Reset the settings of {app}? Its notifications and its own settings go back to their defaults.',
       done: 'The settings of {app} are back to their defaults.',
       clean: 'Every setting of {app} is already at its default.',
     }),

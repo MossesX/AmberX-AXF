@@ -31,7 +31,7 @@ import {
 } from './amberx-shell';
 import { createPluginBus, type PluginBus } from './amberx-plugin-bus';
 import {
-  PLUGIN_MANIFEST, PLUGIN_SETTINGS_DOC, PLUGIN_TABLES_DIR, SETTINGS_COMMANDS, SETTINGS_EVENT, SETTING_LEVELS,
+  PLUGIN_MANIFEST, PLUGIN_SETTINGS_DOC, PLUGIN_TABLES_DIR, SETTINGS_COMMANDS, SETTINGS_EVENT,
   checkPlugin, coerceSettingValue, isPluginId, pluginModuleProblems, settingValueProblem,
   type AllowImport, type PluginContext, type PluginFolder, type PluginManifest, type PluginModule, type PluginRun, type PluginSettings,
   type PluginSource, type PluginTable,
@@ -225,7 +225,7 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
   /** The commands the loader makes for a plugin's settings: show, change (by key or by saying it), reset. */
   const settingsCommands = (m: PluginManifest, ctxOf: (sctx: ShellContext) => PluginContext): ShellCommandSpec[] => {
     const specs = m.settings ?? [];
-    // a plugin that lists none has nothing to show, change or reset by key; its page (Appearance, Opens in) is the shell's
+    // a plugin that lists none has nothing to show, change or reset by key; its page (Appearance where it is opened on its own, Show on desktop) is the shell's
     if (!specs.length) return [];
     const name = m.label.trim();
     const find = (words: unknown) => {
@@ -242,9 +242,10 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
           // (`quiet`: the page itself asking for the values)
           const page = args.quiet === true ? shellFailure('not_available', 'not asked') : await sctx.run(SETTINGS_PAGE_COMMAND, { owner: m.id });
           // a key kept on axHub is never sent to a screen: only whether one is set
+          // (no levels: a level an old manifest still names is left out of the answer, and every setting is in it)
           return {
-            plugin: m.id, levels: [...SETTING_LEVELS], ...(page.ok ? { page: true, app: page.app } : {}),
-            settings: specs.map((s) => ({ ...s, level: s.level ?? 'basic', value: s.type === 'secret' ? '' : values[s.key], ...(s.type === 'secret' ? { set: values[s.key] !== '' } : {}) })),
+            plugin: m.id, ...(page.ok ? { page: true, app: page.app } : {}),
+            settings: specs.map(({ level: _retired, ...s }) => ({ ...s, value: s.type === 'secret' ? '' : values[s.key], ...(s.type === 'secret' ? { set: values[s.key] !== '' } : {}) })),
           };
         },
       },
@@ -311,6 +312,8 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
       id: m.id, label: m.label, ...(m.icon ? { icon: m.icon } : {}),
       ...(m.app ? { kind: 'plugin' as const, app: m.app, ...(m.desktop !== undefined ? { desktop: m.desktop } : {}) } : { kind: 'app' as const }),
       ...(m.single === true ? { single: true } : {}),
+      ...(m.titleBar && typeof m.titleBar === 'object' ? { titleBar: m.titleBar as unknown as Record<string, unknown> } : {}),
+      ...(m.layout && typeof m.layout === 'object' ? { layout: m.layout as unknown as Record<string, unknown> } : {}),
       commands: [
         ...(m.commands ?? []).map((c): ShellCommandSpec => {
           const runIt = (mod.commands ?? {})[c.id] as PluginRun;

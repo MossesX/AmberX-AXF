@@ -315,10 +315,15 @@ async function main() {
   const base = await get('/axf.css');
   check('/axf.css is the framework\'s base stylesheet, untouched', base.status === 200 && /^text\/css/.test(base.headers['content-type']) && base.body === read('framework/ui/axf.css'));
   const deskFile = await get('/desktop.css');
-  check('/desktop.css is the desktop\'s own layout', deskFile.status === 200 && /^text\/css/.test(deskFile.headers['content-type']) && deskFile.body === whole('apps/devconsole/desktop.css'));
+  // (the desktop's own layout, then the window and dialog library's: framework/libs/windows/windows.css, after it)
+  const windowsCss = read('framework/libs/windows/windows.css');
+  check('/desktop.css is the desktop\'s own layout, then the window and dialog library\'s', deskFile.status === 200 && /^text\/css/.test(deskFile.headers['content-type']) && deskFile.body === `${whole('apps/devconsole/desktop.css')}\n${windowsCss}`);
+  const windowsFile = await get('/windows.mjs');
+  check('/windows.mjs is the framework\'s window and dialog library, bundled into one module the script imports', windowsFile.status === 200 && /^text\/javascript/.test(windowsFile.headers['content-type']) && /\bcreateWindows\b/.test(windowsFile.body) && !/^import /m.test(windowsFile.body) && whole('apps/devconsole/main.mjs').includes("from './windows.mjs'"));
+  check('the image bundles the window and dialog library and carries its stylesheet beside the page', /RUN npx esbuild \.\.\/\.\.\/framework\/libs\/windows\/index\.ts --bundle --format=esm/.test(read('apps/devconsole/Dockerfile')) && read('apps/devconsole/Dockerfile').includes('COPY --from=build /src/apps/devconsole/dist/windows.mjs ./web/windows.mjs') && read('apps/devconsole/Dockerfile').includes('COPY framework/libs/windows/windows.css ./web/windows.css'));
   // the script and the layout are kept as parts and served whole (amberx-page-parts@1): every part is in, once, and nothing else
   const partFiles = readdirSync(resolve(ROOT, 'apps/devconsole', PARTS_DIR)).sort().map((n) => `${PARTS_DIR}/${n}`);
-  for (const [start, served, kind] of [['main.mjs', script.body, 'mjs'], ['desktop.css', deskFile.body, 'css']] as const) {
+  for (const [start, served, kind] of [['main.mjs', script.body, 'mjs'], ['desktop.css', deskFile.body.slice(0, deskFile.body.length - windowsCss.length - 1), 'css']] as const) {
     const startText = read(`apps/devconsole/${start}`);
     const named = partsOf(startText);
     const problems = partProblems(startText, (part: string) => read(`apps/devconsole/${part}`), partFiles.filter((f) => f.endsWith(`.${kind}`)));
@@ -349,7 +354,7 @@ async function main() {
   check('a font that does not ship, or a path that climbs out, is nothing', (await get('/fonts/nope/nope.woff2')).status === 404 && (await get('/fonts/../.env')).status !== 200 && (await get('/fonts/inter/x.js')).status === 404);
   check('a font is only read, and a user waiting to be let in gets it for the plain page', (await pageHost.handle({ method: 'POST', url: `/fonts/${aFont}`, headers: session(), body: '{}' } as HostRequest)).status === 405 && (await get(`/fonts/${aFont}`, session('conrad', 'user', ''))).status === 200);
   check('the image carries the fonts beside the page, and the skins library the engines import', read('apps/devconsole/Dockerfile').includes('COPY framework/libs/skins/fonts ./web/fonts') && read('apps/devconsole/Dockerfile').includes('COPY framework/libs/skins /src/framework/libs/skins') && read('apps/devconsole/Dockerfile.dockerignore').includes('!framework/libs/skins'));
-  for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/dropdown.mjs', '/axf.css', '/look.css', '/desktop.css']) {
+  for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/dropdown.mjs', '/windows.mjs', '/axf.css', '/look.css', '/desktop.css']) {
     check(`signed out: ${path} is refused`, (await get(path, { host: HOST_DOMAIN })).status === 401);
     // a user's "not ready" page is drawn with the framework's stylesheet and the starter look: those two and nothing else
     check(`a user does not get ${path}`, (await get(path, session('conrad', 'user', ''))).status === (path === '/axf.css' || path === '/look.css' ? 200 : 403));
@@ -368,22 +373,23 @@ async function main() {
   const deskKnown = new Set([...deskCss.matchAll(/\.(amberx-[a-z0-9_-]+)/g)].map((m) => m[1]));
   const deskUnknown = [...deskClasses].filter((c) => !deskKnown.has(c));
   check('every class of the page\'s own is laid out by the desktop\'s stylesheet', deskClasses.size >= 10 && deskUnknown.length === 0, deskUnknown.join(', '));
-  // the one thing the script writes on an element is where a window is: `place`, the rectangle and stacking order
-  // the windows engine gave it. Everything else about how the page looks is the stylesheet's.
-  const placeFn = /\nfunction place\(node, w\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
+  // where a window is (its rectangle and stacking order, as the windows engine gave them) is written by the window
+  // and dialog library (/windows.mjs), in one place; the page's own script places no window. Everything else about
+  // how the page looks is the stylesheet's.
+  const placeFn = /\n  const put = \(node: WinNode, r: Rect, z: number\) => \{\n([\s\S]*?)\n  \};\n/.exec(read('framework/libs/windows/index.ts'))?.[1] ?? '';
   // a part of a panes@1 screen gets the width the panes engine gave it, the same way: one function, one property
   const paneFn = /\nfunction placePane\(node, width\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
   // a right-click menu opens where the press was, the same way: one function, the two sides of a point
   const menuFn = /\nfunction placeMenu\(node, x, y\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
   // a widget on the desktop gets its cells of the grid, the same way: one function, counts as custom properties
   const cellsFn = /\nfunction placeCells\(node, cells\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
-  const jsRest = js.replace(placeFn, '').replace(paneFn, '').replace(menuFn, '').replace(cellsFn, '');
+  const jsRest = js.replace(paneFn, '').replace(menuFn, '').replace(cellsFn, '');
   check('a widget gets its cells of the desktop\'s grid as counts, and that is all it sets: never a length', cellsFn.length > 0 && (cellsFn.match(/\.style\./g) ?? []).length === 1 && /setProperty\(`--amberx-w\$\{k\}`, String\(Math\.round\(/.test(cellsFn) && !/px|rem|em\b/.test(cellsFn), cellsFn);
   check('a right-click menu is put where the press was, and that is all it sets', menuFn.length > 0 && (menuFn.match(/\.style\./g) ?? []).length === 1 && /\[\['left', x\], \['top', y\]\]/.test(menuFn), menuFn);
   check('a pane gets the width the panes engine gave it, and that is all it sets', paneFn.length > 0 && (paneFn.match(/\.style\./g) ?? []).length === 1 && /setProperty\('width', /.test(paneFn) && !/;\s*\S/.test(paneFn.trim().replace(/;$/, '')), paneFn);
   check('the page has no inline style or script', !/<style|\\sstyle=|\\son[a-z]+=|<script(?![^>]*\bsrc=)/i.test(html) && !/\.style\b|style\s*=|cssText|innerHTML|insertAdjacentHTML|document\.write/.test(jsRest));
   const placed = [...placeFn.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort();
-  check('a window is placed where the windows engine put it, and that is all the script sets', placeFn.length > 0 && placed.join() === 'height,left,top,width,z-index' && (placeFn.match(/\.style\./g) ?? []).length === 2 && !/setProperty\((?!side,|'z-index',)/.test(placeFn) && /w\.x.*w\.y.*w\.width.*w\.height/.test(placeFn) && /w\.z\b/.test(placeFn), placed.join());
+  check('a window is placed where the windows engine put it, by the window library and nowhere in the page\'s own script', placeFn.length > 0 && placed.join() === 'height,left,top,width,z-index' && (placeFn.match(/\.style\?\./g) ?? []).length === 2 && /r\.x.*r\.y.*r\.width.*r\.height/.test(placeFn) && !/\nfunction place\(/.test(js) && !/\bopensInOf\b/.test(js), placed.join());
   // every visual value is a token: no colour, size or font is written in the page or its script
   const literal = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(|\b\d+(?:\.\d+)?(?:px|rem|em|pt)\b|font-family|--fx-/i;
   check('the page and its script write no colour, size, font or token', !literal.test(html.replace(/<!--[\s\S]*?-->/g, '')) && !literal.test(js.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')));
@@ -587,10 +593,10 @@ async function main() {
   check('by voice: "dev console settings" opens the app\'s own settings screen in its window', setOpened.ok === true && setOpened.command === 'amberx.settings.open' && devScreen?.$axf === APP_SETTINGS_FRAME && devScreen.open === true && sv.workspace.focused === shipped.id, JSON.stringify(setOpened));
   check('on the desktop it is the default settings interface without Appearance: Notifications, About, Reset', devScreen.sections.map((s: { id: string }) => s.id).filter((x: string) => ['appearance', 'notifications', 'about', 'reset'].includes(x)).join() === 'notifications,about,reset' && noLook(devScreen), devScreen.sections.map((s: { id: string }) => s.id).join());
   check('About says what is running: the name, the version of its manifest and the build of this host', sectionOf(devScreen, 'about').settings.map((s) => s.value).join() === `${shipped.name},${shipped.version},${SET_SHA.slice(0, 7)}` && sectionOf(devScreen, 'notifications').note === `${shipped.name} sends no notifications.`, JSON.stringify(sectionOf(devScreen, 'about').settings.map((s) => s.value)));
-  check('it has the level toolbar', devScreen.levelBar === true && devScreen.levels.map((l: { label: string }) => l.label).join() === 'Simple,Basic,Developer,Administrator');
+  check('it has no level toolbar and no level: every setting shows', !('levelBar' in devScreen) && !('levels' in devScreen) && !('level' in devScreen) && devScreen.sections.every((x: SetSection) => x.settings.every((i) => !('level' in i) && !('shown' in i))) && !sv.commands.some((c: { id: string }) => ['amberx.settings.level', 'amberx.settings.levelbar', 'amberx.settings.opens'].includes(c.id)));
   const setCommands = new Map<string, { phrases: string[]; address: string }>(sv.commands.map((c: { id: string }) => [c.id, c]));
-  const setPresses = [devScreen.close, ...devScreen.levels, ...devScreen.sections.flatMap((s: SetSection) => s.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.action ? [i.action] : []), ...(i.options ?? [])]))] as Array<{ command: string; address: string }>;
-  check('everything pressed on the settings screen is one of the shell\'s commands, with words to say', setPresses.length >= 6 && setPresses.every((a) => (setCommands.get(a.command)?.phrases.length ?? 0) > 0 && a.address.startsWith(`${devScreen.address}/`)));
+  const setPresses = [devScreen.close, ...devScreen.sections.flatMap((s: SetSection) => s.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.action ? [i.action] : []), ...(i.options ?? [])]))] as Array<{ command: string; address: string }>;
+  check('everything pressed on the settings screen is one of the shell\'s commands, with words to say', setPresses.length >= 2 && setPresses.every((a) => (setCommands.get(a.command)?.phrases.length ?? 0) > 0 && a.address.startsWith(`${devScreen.address}/`)));
   check('the app\'s own menu has its Settings entry', sv.appViews[shipped.id].menu.menus[0].items.some((i: { id: string; command: string; args: { app: string } }) => i.id === 'settings' && i.command === 'amberx.settings.open' && i.args.app === shipped.id));
   check('nothing was saved by looking', settingRows().length === 0);
   // the look is set once, in the Appearance box at the top of the desktop's Settings
@@ -625,11 +631,15 @@ async function main() {
   check('axHub\'s skin is drawn everywhere, in every window', css2.includes(`--fx-bg: ${clinicBg};`) && !css2.includes('data-axf-window') && (await setView()).look.skin.id === 'clinic');
   const nothing = await setPost('/api/shell/voice', { text: 'confirm reset settings' });
   check('with only its kept look saved the app has nothing to reset', nothing.ok === true && nothing.reset === false && JSON.stringify(rows.get(ownRow)) === JSON.stringify(given));
-  await setPost('/api/shell/run', { command: 'amberx.settings.level', args: { app: shipped.id, level: 'developer' } });
+  // saved before Dec 31 2026: the page at Developer with its level toolbar hidden. Neither is read any more
+  rows.set(ownRow, { ...given, level: 'developer', levelBar: false });
+  const oldLevel = (await setView()).appSettings[shipped.id];
   const resetAsked = await setPost('/api/shell/voice', { text: 'reset settings' });
-  check('by voice: "reset settings" asks first and changes nothing, and does not speak of a skin', resetAsked.ok === true && resetAsked.needsConfirm === true && !/skin|light or dark/i.test(resetAsked.message) && settingRows().length === 1 && (rows.get(ownRow) as Record<string, unknown>).level === 'developer');
-  const followed = await setPost('/api/shell/voice', { text: 'confirm reset settings' });
-  check('"confirm reset settings" puts its settings back and leaves the look it was given as it is', followed.ok === true && followed.command === 'amberx.settings.reset' && followed.reset === true && JSON.stringify(rows.get(ownRow)) === JSON.stringify(given) && !(await setCss()).includes('data-axf-window') && JSON.stringify((await setView()).appLooks) === '{}', JSON.stringify(rows.get(ownRow)));
+  check('a level and a hidden toolbar saved before break nothing: the screen is whole with no level, and "reset settings" has nothing to put back', oldLevel?.open === true && !('level' in oldLevel) && !('levelBar' in oldLevel) && oldLevel.sections.length === devScreen.sections.length && resetAsked.ok === true && resetAsked.reset === false && !/skin|light or dark|level/i.test(resetAsked.message) && settingRows().length === 1, JSON.stringify(resetAsked).slice(0, 300));
+  const noLevel = await setPost('/api/shell/run', { command: 'amberx.settings.level', args: { app: shipped.id, level: 'simple' } });
+  check('the level command is gone, and nothing it is sent changes a row', noLevel.ok === false && (rows.get(ownRow) as Record<string, unknown>).level === 'developer');
+  rows.set(ownRow, given);
+  check('the look the app was given is as it was, and no app wears one of its own on the desktop', !(await setCss()).includes('data-axf-window') && JSON.stringify((await setView()).appLooks) === '{}', JSON.stringify(rows.get(ownRow)));
   // the same rows read by an app opened on its own, outside the desktop: it wears what it was given, and its settings keep Appearance
   {
     const alone = createAmberxShell({ db: rowDb as never });
@@ -643,7 +653,8 @@ async function main() {
   await setSettings.idle();
   sv = await setView();
   check('uninstalling the app removes its settings rows and its look', setGone.ok === true && settingRows().length === 0 && (await setSettings.leftovers(shipped.id)).clean && JSON.stringify(sv.appLooks) === '{}' && !sv.appSettings[shipped.id]);
-  check('the page draws the settings screen with the framework\'s controls', ['view.appSettings', 'view.appLooks', 'fx-switch__input', 'fx-input fx-field__input', 'fx-seg__opt', 'screen.levelBar', 'item.locked', 'section.note', 'pressItem(a)', "role: 'toolbar'"].every((w) => js.includes(w)) && /id="amberx-look"/.test(html));
+  check('the page draws the settings screen with the framework\'s controls', ['view.appSettings', 'view.appLooks', 'fx-switch__input', 'fx-input fx-field__input', 'fx-seg__opt', 'item.locked', 'section.note', 'pressItem(a)', "role: 'toolbar'"].every((w) => js.includes(w)) && /id="amberx-look"/.test(html));
+  check('the page draws no level toolbar and no More settings', !js.includes('screen.levelBar') && !js.includes('screen.levels') && !js.includes('-settings-level') && !js.includes("'More settings'"));
   check('the process gives every app its settings before the apps are installed, as the desktop\'s: no Appearance on any page', mainText.includes('createAppSettings({ shell, desktop: true, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha') && mainText.indexOf('createAppSettings(') < mainText.indexOf('createAppRegistry(') && mainText.includes('createHost({ shell, apps, settings,'));
   check('every user\'s own desktop is made the same way', /createAppSettings\(\{\s*shell, desktop: true,/.test(read('apps/devconsole/server/user-desks.ts')));
   check('no host of this console makes app settings that are not the desktop\'s', ['apps/devconsole/server/main.ts', 'apps/devconsole/server/user-desks.ts'].every((f) => { const t = read(f); const made = t.split('createAppSettings({').length - 1; return made >= 1 && made === t.split(/createAppSettings\(\{\s*shell, desktop: true,/).length - 1; }));
@@ -725,7 +736,7 @@ async function main() {
   await editMode.idle();
   await editLand.idle();
   check('uninstalling the app removes its edits', editGone.ok === true && editRows().length === 0 && (await editMode.leftovers(shipped.id)).clean, `${JSON.stringify(editGone).slice(0, 300)} ${editRows().join()}`);
-  check('the page draws edit mode with the framework\'s controls: the bar, the pieces and the switch', ['view.edit?.toggle', 'drawEditBar', 'fx-arrange__item', 'fx-control-focus', 'data-axf-piece', "commands.get('amberx.edit.pick')", 'edited?.layout?.nav', 'showMenubar'].every((w) => js.includes(w)));
+  check('the page draws edit mode with the framework\'s controls: the bar, the pieces and the switch', ['view.edit?.toggle', 'drawEditBar', 'fx-arrange__item', 'fx-control-focus', 'data-axf-piece', "commands.get('amberx.edit.pick')", 'edit: winEditChoice(edited)', 'layout.menubar.shown'].every((w) => js.includes(w)));
   check('uninstalling the app removes its landings', landRows().length === 0 && (await editLand.leftovers(shipped.id)).clean);
   check('the process switches edit mode on for every app', mainText.includes('createAppEdit({ shell, apps, settings, landed:') && mainText.includes('createHost({ shell, apps, settings, edit,'));
   check('a host with no edit mode answers as before', view.data.edit === undefined && sv.edit === undefined);
@@ -797,7 +808,7 @@ async function main() {
   check('the image carries no secret, database address or env file', !instructions.some((l) => /SECRET|PASSWORD|TOKEN|DATABASE_URL|(^|[\s\/])\.env\b/i.test(l)));
   check('the image runs unprivileged on the host\'s port', instructions.some((l) => /^USER node$/.test(l.trim())) && instructions.some((l) => l.trim() === `EXPOSE ${HOST_PORT}`));
   const ignore = read('apps/devconsole/Dockerfile.dockerignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css|libs\/skins)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`) || l === '!framework/assets/desktop-widget') && ignore.includes('**/*.env'));
+  check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css|libs\/skins|libs\/windows)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`) || l === '!framework/assets/desktop-widget') && ignore.includes('**/*.env'));
 
   // Every repo path the Dockerfile copies must be in the build context (the ignore file's `!` lines) and in the
   // 'Sandbox end to end' workflow's SEED (the folders it copies into the throwaway origin it builds the image from).

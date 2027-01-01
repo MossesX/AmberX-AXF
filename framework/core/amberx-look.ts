@@ -15,6 +15,11 @@
  * `shellLook(assets, appearance, skinId)` is that app's look, and `lookCss(look, { scope })` writes it for the
  * app's window only, on top of the look everything else is drawn with.
  *
+ * Where things sit is not the skin's to say (desktop-layout@1, Brett, Dec 31 2026: "make sure you remove that from the
+ * skins, the layout thing"): the layout's sizes come from the desktop's one layout setting, never from the skin's
+ * `layoutTheme` (that field is still in the skin files for the old console, and is not read here). Switching skins
+ * moves nothing.
+ *
  * This file is the pure half: it picks the skin, compiles both schemes to CSS variables with the theme, scale, layout
  * and component engines, and writes them as one stylesheet a web port serves. It stores nothing and reads no file: the
  * host hands in the assets and the document. Kotlin twin deferred (Android on hold, spec/PORTING.md).
@@ -23,6 +28,7 @@ import { normalizeAppearance } from './engines/appearance';
 import { normalizeIconPack } from './engines/brand-rules.mjs';
 import { componentTokenDefaults } from './engines/component-tokens.mjs';
 import { DESK_WALL_SIDE, deskSkin } from './engines/desk-skin.mjs';
+import { desktopLayout } from './desktop-layout';
 import skinFonts from '../libs/skins/fonts/fonts.json';
 import { appMenuStyle, buttonStyle, containerStyle, contextMenuStyle, dialogStyle, navMenuStyle, popupStyle, tabGroupStyle, toolbarStyle } from './engines/components';
 import { LAYOUT_VIEWPORTS, layoutVars, normalizeLayout } from './engines/layout';
@@ -96,6 +102,8 @@ export interface ShellLook {
   styleTheme: string;
   /** root attributes the stylesheet keys off (button fill, card variant …), without the scheme */
   attrs: Record<string, string>;
+  /** the layout the sizes come from: the one the desktop's layout setting names (desktop-layout@1), never the skin's */
+  layout: string;
   /** the layout's viewport cut-offs, widest last: a port stamps `attr` on the root while the viewport is that narrow */
   viewports: Array<{ attr: string; maxWidth: number }>;
   /**
@@ -146,9 +154,10 @@ export const skinShips = (assets: LookAssets, skinId: string): boolean => !!part
  * The look in force. `appearance` is whatever the shell's store holds at `LOOK_DOC` (anything that is not an
  * appearance@1 document counts as none). `own` is the skin an app picked for itself with Override axHub on: it is
  * drawn instead of what axHub names, with nothing of axHub's document applied; one the host does not ship counts as
- * none. Throws only when the starter itself does not ship, which is a broken build.
+ * none. `o.layout` is the desktop's layout setting as stored (`DESKTOP_LAYOUT_SETTING`); none = its default.
+ * Throws only when the starter itself does not ship, which is a broken build.
  */
-export function shellLook(assets: LookAssets, appearance: unknown = null, own: string | null = null): ShellLook {
+export function shellLook(assets: LookAssets, appearance: unknown = null, own: string | null = null, o: { layout?: unknown } = {}): ShellLook {
   const mine = own ? partsOf(assets, own) : null;
   const doc = mine ? null : normalizeAppearance(appearance);
   const pointer = doc?.skin ?? doc?.defaultSkin ?? null;
@@ -182,8 +191,10 @@ export function shellLook(assets: LookAssets, appearance: unknown = null, own: s
     // an app's menu bar and nav, inside its window
     appMenuStyle((slot('app-menu') ?? APP_MENU_STYLE) as never), navMenuStyle((slot('nav-menu') ?? APP_NAV_STYLE) as never), navStyleOutput(slot('nav-style') ?? {}),
   ];
-  // the layout's size tokens (page padding, content width, viewport cut-offs); a missing layout = the engine's defaults
-  const layout = (assets('layout', text(skin.data.layoutTheme))?.data ?? {}) as never;
+  // the layout's size tokens (page padding, content width, viewport cut-offs): the desktop's one layout setting, the
+  // same under every skin (a skin's own `layoutTheme` is the old console's and is not read)
+  const inForce = desktopLayout(assets, o.layout);
+  const layout = inForce.data as never;
   const cutoffs = normalizeLayout(layout) as unknown as Record<string, number>;
 
   const base: VarMap = {
@@ -214,6 +225,7 @@ export function shellLook(assets: LookAssets, appearance: unknown = null, own: s
     themes: { light: light.id, dark: dark.id },
     styleTheme: style.id,
     attrs,
+    layout: inForce.id,
     viewports: LAYOUT_VIEWPORTS.map((v) => ({ attr: v.attr, maxWidth: cutoffs[v.field]! })),
     icons: { pack: packAsset?.id ?? null, style: pack.style, grid: pack.grid, stroke: pack.stroke, linecap: pack.linecap, glyphs },
     desk: { parts: desk.parts, from: desk.from },
@@ -327,9 +339,9 @@ export function lookCss(look: ShellLook, o: { scope?: string } = {}): string {
  * A skin tried on (amberx-skin-preview@1): the skin whole, as it ships, pinned to one scheme or following the device.
  * Null when the host does not ship it whole. Nothing of axHub's document is applied: it is the skin itself.
  */
-export function previewLook(assets: LookAssets, skinId: string, mode: LookMode = 'system'): ShellLook | null {
+export function previewLook(assets: LookAssets, skinId: string, mode: LookMode = 'system', o: { layout?: unknown } = {}): ShellLook | null {
   if (!skinShips(assets, skinId)) return null;
-  return { ...shellLook(assets, null, skinId), source: 'preview', mode: mode === 'light' || mode === 'dark' ? mode : 'system' };
+  return { ...shellLook(assets, null, skinId, o), source: 'preview', mode: mode === 'light' || mode === 'dark' ? mode : 'system' };
 }
 
 /** What a page needs to know of the look without its variables (those are the stylesheet's). */

@@ -28,6 +28,11 @@ import { PAGE_ERROR_COMMAND, createPageErrorLog, retryDelay } from './page-error
 import { dropCell, layoutWidgets, widgetForm } from './desktop-widget-rules.mjs';
 // the framework's drop-down (dropdown@1), its file as it is: every drop-down on the desktop (desk/pick.mjs)
 import { closeOpenDropdown, createDropdown } from './dropdown.mjs';
+// the framework's window and dialog library (window-frame@1, framework/libs/windows), bundled whole: every window on
+// the desktop (desk/windows.mjs) and every dialog (desk/page.mjs), in one layer
+// the same bundle carries the one layout engine (desktop-layout@1: where a window's pieces go) and the title bar's
+// own merge of the person's edits (desk/windows.mjs, desk/titlebar-settings.mjs)
+import { TITLE_BAR_SLOTS, createWindows, decideLayout, mergeTitleBarEdits, titleBarClockParts, titleBarOwnLayout } from './windows.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -40,6 +45,8 @@ const root = document.documentElement;
 //@part desk/look.mjs
 //@part desk/commands.mjs
 //@part desk/pick.mjs
+//@part desk/toolbar.mjs
+//@part desk/text-field.mjs
 //@part desk/states.mjs
 //@part desk/edit.mjs
 //@part desk/skins.mjs
@@ -216,7 +223,6 @@ function drawSkins(screen, commands) {
 //@part desk/menus.mjs
 //@part desk/icons.mjs
 //@part desk/wallpaper.mjs
-//@part desk/window-place.mjs
 //@part desk/app-menus.mjs
 /** The app menu of the app in this window: a button per submenu, and the open submenu's items under the bar. A hold or right-click on either offers Edit this. */
 function drawAppMenu(w, menu, commands, editing, edited = null) {
@@ -264,6 +270,7 @@ function drawAppMenu(w, menu, commands, editing, edited = null) {
 }
 
 //@part desk/app-settings.mjs
+//@part desk/titlebar-settings.mjs
 //@part desk/files.mjs
 //@part desk/settings-list.mjs
 //@part desk/panes.mjs
@@ -280,6 +287,7 @@ function drawAppMenu(w, menu, commands, editing, edited = null) {
 //@part desk/leave.mjs
 //@part desk/tips.mjs
 //@part desk/widgets.mjs
+//@part desk/tab-name.mjs
 //@part desk/view.mjs
 stamp();
 paintLoading();

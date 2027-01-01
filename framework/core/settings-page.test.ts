@@ -7,10 +7,13 @@
  * Fails when:
  *   - a kind of setting (switch, choice, number, text, color, time, list, file, key) takes a value that is not its
  *     own, or a spoken value is not read as its kind
- *   - a manifest that lists no settings and does not say why, or a setting without a plain name, default or level,
- *     passes the rule
+ *   - a manifest that lists no settings and does not say why, or a setting without a plain name or a default,
+ *     passes the rule; or a manifest that still names a level (from before Dec 31 2026) is not read
  *   - an app, a plugin of an app or a plugin on its own has no page, or its page lacks its listed sections or
- *     (a plugin with a screen) Opens in
+ *     (a plugin with a screen of its own) Show on desktop
+ *   - any page has a level toolbar, a level command or a setting held back by a level: every setting always shows
+ *   - any page has Where it opens, its command or its voice words are still there, or a choice saved before is
+ *     read, breaks a page or stays on axHub
  *   - on the desktop any page shows Appearance (the shared Skin and Light or dark): an app's, a plugin's on its own,
  *     a plugin's of an app, an app added later; a look an app was given before is worn there, or is deleted; a
  *     setting an owner lists that only happens to be about looks is taken off its page; or an app opened on its
@@ -18,7 +21,7 @@
  *   - a listed setting is not drawn with the control of its kind, does not say whether it differs from its default,
  *     or has no Reset of its own when it does
  *   - a key kept on axHub is ever sent to a screen
- *   - search, changed only, reset one, reset all, Opens in or the desktop icon does not work, or not by voice
+ *   - search, changed only, reset one, reset all or the desktop icon does not work, or not by voice
  *   - the Settings place does not list every app and plugin
  *   - anything is saved anywhere but the owner's own part of the store on axHub, a default leaves a row behind, or
  *     an uninstalled app leaves its listed values behind
@@ -28,11 +31,11 @@ import { createAmberxShell, type ShellStore } from './amberx-shell';
 import { createPluginLoader, type PluginFolder, type PluginModule } from './amberx-plugin-loader';
 import { pluginManifestFindings } from './amberx-plugin-contract';
 import {
-  LISTED_DOC, PAGE_COMMANDS, PAGE_DOC, SETTINGS_PAGE_FRAME, createSettingsPages, hasScreen, itemMatches, opensChoices, pageWindow,
+  LISTED_DOC, PAGE_COMMANDS, RETIRED_PAGE_DOC, SETTINGS_PAGE_FRAME, createSettingsPages, hasScreen, itemMatches, pageWindow,
   type ListedItem, type SettingsOwner, type SettingsPageScreen,
 } from './settings-page';
 import {
-  NO_SETTINGS_KEY, OPENS_IN, SETTING_KINDS, SETTING_LEVELS, coerceListedValue, listedValueProblem, plainNameProblem, settingEntryProblems, settingSections,
+  NO_SETTINGS_KEY, RETIRED_PLACEMENT_KEY, RETIRED_SETTING_LEVELS, SETTING_KINDS, coerceListedValue, listedValueProblem, plainNameProblem, settingEntryProblems, settingSections,
   settingValueWords, settingsListOf, settingsListProblems, type ListedSetting,
 } from './settings-list';
 
@@ -49,8 +52,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /* ------------------------------------------------------------------ the list (pure) */
 
-const S = (type: string, more: Record<string, unknown> = {}): ListedSetting => ({ key: 'k', label: 'Thing', type, default: '', level: 'basic', ...more } as ListedSetting);
-check('the nine kinds, the four levels', same(SETTING_KINDS, ['boolean', 'choice', 'number', 'text', 'color', 'time', 'list', 'file', 'secret']) && same(SETTING_LEVELS, ['simple', 'basic', 'developer', 'administrator']));
+const S = (type: string, more: Record<string, unknown> = {}): ListedSetting => ({ key: 'k', label: 'Thing', type, default: '', ...more } as ListedSetting);
+check('the nine kinds; the four levels are only what an old manifest may still say', same(SETTING_KINDS, ['boolean', 'choice', 'number', 'text', 'color', 'time', 'list', 'file', 'secret']) && same(RETIRED_SETTING_LEVELS, ['simple', 'basic', 'developer', 'administrator']));
 const good: Array<[ListedSetting, unknown]> = [
   [S('boolean'), true], [S('choice', { options: ['a', 'b'] }), 'b'], [S('number', { min: 1, max: 9 }), 5], [S('text'), 'x'], [S('color'), '#2266cc'],
   [S('time'), '07:30'], [S('list'), ['a', 'b']], [S('list'), []], [S('file'), ''], [S('file'), 'f_123'], [S('secret'), 'sk-abc'],
@@ -69,15 +72,17 @@ check('what cannot be read comes back and fails', listedValueProblem(S('time'), 
 check('a value in words never says a key', settingValueWords(S('secret'), 'sk-abc') === 'Set' && settingValueWords(S('secret'), '') === 'Not set' && settingValueWords(S('boolean'), true) === 'On' && settingValueWords(S('number', { unit: 'minutes' }), 5) === '5 minutes' && settingValueWords(S('list'), []) === 'Nothing');
 
 check('a plain name is words, not a name out of the code', plainNameProblem('Row height', 'rowHeight') === '' && plainNameProblem('rowHeight', 'rowHeight') !== '' && plainNameProblem('row_height') !== '' && plainNameProblem('rows.height') !== '' && plainNameProblem('') !== '' && plainNameProblem('Sound') === '');
-const entry = (more: Record<string, unknown>) => ({ key: 'tone', label: 'Tone', type: 'text', default: '', level: 'basic', ...more });
+const entry = (more: Record<string, unknown>) => ({ key: 'tone', label: 'Tone', type: 'text', default: '', ...more });
 check('a sound entry passes, strict or not', same(settingEntryProblems(entry({}), { strict: true }), []));
-check('an entry needs a plain name, a default and a level (strict)', settingEntryProblems(entry({ label: 'tone' }), { strict: true }).length === 1 && settingEntryProblems({ key: 'tone', label: 'Tone', type: 'text', level: 'basic' }, { strict: true }).length === 1
-  && settingEntryProblems({ key: 'tone', label: 'Tone', type: 'text', default: '' }, { strict: true }).length === 1 && settingEntryProblems({ key: 'tone', label: 'Tone', type: 'text', default: '' }).length === 0);
+check('an entry needs a plain name and a default (strict); it needs no level', settingEntryProblems(entry({ label: 'tone' }), { strict: true }).length === 1 && settingEntryProblems({ key: 'tone', label: 'Tone', type: 'text' }, { strict: true }).length === 1
+  && same(settingEntryProblems({ key: 'tone', label: 'Tone', type: 'text', default: '' }, { strict: true }), []) && settingEntryProblems({ key: 'tone', label: 'Tone', type: 'text', default: '' }).length === 0);
+check('a level from before is read and ignored: the entry is sound and what the framework keeps of it has no level', RETIRED_SETTING_LEVELS.every((level) => same(settingEntryProblems(entry({ level }), { strict: true }), []) && !('level' in settingsListOf({ settings: [entry({ level })] }).settings[0]!))
+  && settingEntryProblems(entry({ level: 'guru' })).length === 1);
 check('a key never ships in a manifest, and a file is picked on the page', settingEntryProblems(entry({ type: 'secret', default: 'sk-abc' })).length === 1 && settingEntryProblems(entry({ type: 'file', default: 'f1' })).length === 1 && settingEntryProblems(entry({ type: 'secret' })).length === 0);
 check('a choice needs its options, a range is a range', settingEntryProblems(entry({ type: 'choice', default: 'a' })).length === 1 && settingEntryProblems(entry({ type: 'number', default: 5, min: 9, max: 1 })).length >= 1 && settingEntryProblems(entry({ type: 'bogus' })).length === 1);
 check('the rule: it lists its settings or says why it has none', settingsListProblems({ id: 'x' }).length === 1 && same(settingsListProblems({ [NO_SETTINGS_KEY]: 'It only shows a clock and has nothing to choose.' }), []) && same(settingsListProblems({ settings: [entry({})] }), [])
   && settingsListProblems({ settings: [entry({})], [NO_SETTINGS_KEY]: 'It only shows a clock and has nothing to choose.' }).length === 1 && settingsListProblems({ [NO_SETTINGS_KEY]: 'none' }).length === 1 && settingsListProblems({ settings: [] }).length === 1);
-check('a list may not name the framework\'s own Opens in, or a key twice', settingsListProblems({ settings: [entry({ key: 'placement' })] }).length === 1 && settingsListProblems({ settings: [entry({}), entry({})] }).length === 1);
+check('a list may not name a setting for where it opens (there is none), the framework\'s own Show on desktop, or a key twice', RETIRED_PLACEMENT_KEY === 'placement' && settingsListProblems({ settings: [entry({ key: 'placement' })] }).length === 1 && settingsListProblems({ settings: [entry({ key: 'desktopIcon' })] }).length === 1 && settingsListProblems({ settings: [entry({}), entry({})] }).length === 1);
 check('settings sit in their sections, General when they name none', same(settingSections(settingsListOf({ settings: [entry({ key: 'a' }), entry({ key: 'b', section: 'Sound' }), entry({ key: 'c' })] }).settings).map((s) => [s.id, s.label, s.settings.map((x) => x.key)]), [['general', 'General', ['a', 'c']], ['sound', 'Sound', ['b']]]));
 check('search looks at the name, the hint, the section and the value, never a key', itemMatches({ label: 'Row height', hint: 'How tall', value: 'compact' }, 'Screen', 'row tall') && itemMatches({ label: 'A', value: 'compact' }, 'Screen', 'COMPACT screen') && !itemMatches({ label: 'A', value: 'sk-abc', kind: 'secret' }, 'S', 'sk-abc') && !itemMatches({ label: 'A' }, 'S', 'zzz'));
 
@@ -147,7 +152,7 @@ let pagesLate: ReturnType<typeof createSettingsPages> | null = null;
 // Notes was given a look of its own before the desktop set the look for everything on it
 data.set('apps/notes|settings.json', { 'appearance.mode': 'dark' });
 const appSettings = createAppSettings({
-  shell, store, desktop: true, sections: async (app, shown) => (pagesLate ? pagesLate.sections(app, shown) : []),
+  shell, store, desktop: true, sections: async (app) => (pagesLate ? pagesLate.sections(app) : []),
   listed: { changed: async (id) => (pagesLate ? pagesLate.listed.changed(id) : false), reset: async (id) => { await pagesLate?.listed.reset(id); } },
 });
 const laterOwners: SettingsOwner[] = [];
@@ -162,8 +167,8 @@ const loaded = await loader.loadAll();
 check('the plugins load', loaded.ok, JSON.stringify(loaded));
 check('it says what it is, and every owner has a page', pages.pageFrame === SETTINGS_PAGE_FRAME && same(pages.owners().map((x) => x.id), ['notes', 'chimes', 'helper', 'quiet']));
 check('every page command is registered with an address and words to say', Object.values(PAGE_COMMANDS).every((id) => { const c = shell.commands().find((x) => x.id === `amberx.${id}`); return !!c && !!c.address && c.phrases.length > 0; }));
-check('where each owner shows and opens', pageWindow(ownersNow()[0]!) === 'notes' && pageWindow(ownersNow()[1]!) === 'chimes' && pageWindow(ownersNow()[2]!) === 'notes'
-  && same(opensChoices(ownersNow()[1]!), ['window', 'tab', 'dialog']) && same(opensChoices(ownersNow()[2]!), ['app']) && hasScreen(ownersNow()[1]!) && hasScreen(ownersNow()[2]!) && !hasScreen(ownersNow()[3]!) && !hasScreen(ownersNow()[0]!));
+check('where each owner\'s page shows', pageWindow(ownersNow()[0]!) === 'notes' && pageWindow(ownersNow()[1]!) === 'chimes' && pageWindow(ownersNow()[2]!) === 'notes'
+  && hasScreen(ownersNow()[1]!) && hasScreen(ownersNow()[2]!) && !hasScreen(ownersNow()[3]!) && !hasScreen(ownersNow()[0]!));
 
 const run = async (id: string, args: Record<string, unknown> = {}) => shell.run(id, args);
 const windows = async () => (await shell.workspace()).windows.map((w) => ({ app: w.app }));
@@ -176,16 +181,25 @@ const press = async (a: { command: string; args: Record<string, unknown> }, more
 
 /* ------------------------------------------------------------------ a plugin on its own: its page in its own window */
 
+// saved before Dec 31 2026: where Chimes opens, and the level Chimes' page was at with its level toolbar hidden
+data.set(`plugins/chimes|${RETIRED_PAGE_DOC}`, { [RETIRED_PLACEMENT_KEY]: 'dialog' });
+data.set('apps/chimes|settings.json', { level: 'simple', levelBar: false });
+const gone = (id: string) => !shell.commands().some((c) => c.id === id);
+check('there is no level command, no level toolbar command and no Where it opens command', gone('amberx.settings.level') && gone('amberx.settings.levelbar') && gone('amberx.settings.opens') && gone('amberx.desktop.settings.level') && gone('amberx.desktop.settings.levelbar'));
+check('no command is said with the words of a level or of Where it opens', !shell.commands().some((c) => c.phrases.some((ph) => /\blevel toolbar\b|\bsettings level\b|\blevel settings\b|^opens? (?:it |this )?in\b/.test(ph))), shell.commands().filter((c) => c.phrases.some((ph) => /level|opens? (?:it |this )?in\b/.test(ph))).map((c) => c.id).join(' '));
+
 let r = await shell.voice('chimes settings');
 check('"chimes settings" opens the page in its own window', r.ok && (r as any).page === true && (await shell.workspace()).windows.some((w) => w.app === 'chimes'), JSON.stringify(r).slice(0, 300));
 let p = await pageOf('chimes');
-check('the page is open, with the level toolbar', p.open && p.levelBar && p.levels.length === 4 && p.owner.id === 'chimes' && p.owner.kind === 'plugin');
-check('its sections: its own (General, Sound), Opens in, then the rest', same(p.sections.map((s) => s.id).slice(0, 3), ['chimes-general', 'chimes-sound', 'chimes-opens']) && p.sections.some((s) => s.id === 'reset'), p.sections.map((s) => s.id).join(','));
+check('the page is open, and has no level toolbar and no level', p.open && !('levelBar' in p) && !('levels' in p) && !('level' in p) && p.owner.id === 'chimes' && p.owner.kind === 'plugin');
+check('a level and a hidden level toolbar saved before break nothing: the page is whole, and a save keeps neither', items(p).length >= 11 && !('placement' in p));
+check('its sections: its own (General, Sound), Desktop (its icon), then the rest; none is Opens in', same(p.sections.map((s) => s.id).slice(0, 3), ['chimes-general', 'chimes-sound', 'chimes-desktop']) && p.sections.some((s) => s.id === 'reset') && !p.sections.some((s) => /opens/i.test(s.id) || /opens in/i.test(s.label)), p.sections.map((s) => s.id).join(','));
 check('on the desktop a plugin on its own has no Appearance', noLook(p), p.sections.map((s) => s.id).join(','));
 check('a setting of its own that only happens to be about looks (its tint) stays on its page', item(p, 'chimes.tint')?.kind === 'color' && p.sections.some((s) => s.id === 'chimes-general' && s.settings.some((i) => i.key === 'chimes.tint')));
 const kinds = Object.fromEntries(items(p).filter((i) => i.owner === 'chimes').map((i) => [i.setting, i.kind]));
-check('each kind has its control', same(kinds, { sound: 'switch', side: 'segmented', minutes: 'number', title: 'text', tint: 'color', quiet: 'time', days: 'words', sample: 'file', apiKey: 'secret', tone: 'select', placement: 'segmented', desktopIcon: 'switch' }), JSON.stringify(kinds));
-check('a setting shows from its level up', item(p, 'chimes.sound').shown && item(p, 'chimes.minutes').shown && !item(p, 'chimes.tint').shown && !item(p, 'chimes.apiKey').shown);
+check('each kind has its control', same(kinds, { sound: 'switch', side: 'segmented', minutes: 'number', title: 'text', tint: 'color', quiet: 'time', days: 'words', sample: 'file', apiKey: 'secret', tone: 'select', desktopIcon: 'switch' }), JSON.stringify(kinds));
+check('every setting shows, whatever level its manifest still names, and none says a level', ['sound', 'minutes', 'tint', 'quiet', 'days', 'sample', 'apiKey'].every((k) => !!item(p, `chimes.${k}`)) && p.sections.every((sec) => sec.settings.every((i) => !('level' in i) && !('shown' in i))), JSON.stringify(p.sections.flatMap((sec) => sec.settings.filter((i) => 'level' in i || 'shown' in i).map((i) => i.key))));
+check('Where it opens is on no page, and a choice saved before is not read and is taken off axHub', !items(p).some((i) => /placement$/.test(i.key) || /where it opens/i.test(i.label)) && !data.has(`plugins/chimes|${RETIRED_PAGE_DOC}`), keys().join(' '));
 check('every listed item has an address, its part of the asset, and says it is on its default', items(p).filter((i) => i.owner === 'chimes').every((i) => i.address.includes('/setting:') && i.part.startsWith('settings-page:') && i.changed === false && !i.reset));
 check('a number carries its range and unit, and its preview', item(p, 'chimes.minutes').min === 1 && item(p, 'chimes.minutes').max === 120 && item(p, 'chimes.minutes').unit === 'minutes' && item(p, 'chimes.minutes').preview === 'A new chime rings after 5 minutes.');
 check('the page says nothing differs', p.differs?.count === 0 && p.differs.words === 'Every setting is on its default' && p.search?.found === items(p).length);
@@ -208,7 +222,6 @@ check('the plugin hears every change', heard.length >= 6 && same(heard[0], { key
 r = await press(item(p, 'chimes.sample').actions![0]!, { name: 'ding.mp3', size: 2048, type: 'audio/mpeg' });
 check('a file starts its upload in the plugin\'s own files and the setting holds its id', r.ok && (r as any).upload.id === 'f_1' && uploads[0]!.owner === 'plugins/chimes' && uploads[0]!.name === 'ding.mp3');
 
-await run('amberx.settings.level', { app: 'chimes', level: 'administrator' });
 p = await pageOf('chimes');
 check('what changed says so, with what the default is and a Reset of its own', ['sound', 'tone', 'minutes', 'tint', 'quiet', 'days', 'sample', 'apiKey'].every((k) => item(p, `chimes.${k}`).changed && item(p, `chimes.${k}`).reset) && !item(p, 'chimes.title').changed && item(p, 'chimes.minutes').default === '5 minutes' && item(p, 'chimes.minutes').reset!.hint === 'Put Default minutes back to 5 minutes');
 check('the values on the page are the saved ones', item(p, 'chimes.tone').value === 'gong' && item(p, 'chimes.minutes').value === 12 && item(p, 'chimes.tint').value === '#aa3311' && item(p, 'chimes.quiet').value === '21:00' && same(item(p, 'chimes.days').words, ['monday', 'friday']) && item(p, 'chimes.sample').value === 'ding.mp3');
@@ -230,12 +243,10 @@ check('"show only changed settings" shows only what differs', p.search!.changedO
 await shell.voice('show every setting');
 p = await pageOf('chimes');
 check('"show every setting" brings the rest back', !p.search!.changedOnly && items(p).length > 8);
-await run('amberx.settings.level', { app: 'chimes', level: 'simple' });
 await shell.voice('search the settings for tint');
 p = await pageOf('chimes');
-check('a search looks through every level', items(p).length === 1 && item(p, 'chimes.tint').shown === true);
+check('a search finds a setting an old manifest put at Developer', items(p).length === 1 && item(p, 'chimes.tint').kind === 'color');
 await shell.voice('clear the settings search');
-await run('amberx.settings.level', { app: 'chimes', level: 'administrator' });
 
 // reset one (with Undo), a key (asked first), then all
 p = await pageOf('chimes');
@@ -252,36 +263,29 @@ check('"change the setting title to wake up" changes it by voice', r.ok && item(
 r = await shell.voice('reset the setting title');
 check('"reset the setting title" puts it back by voice', r.ok && item(await pageOf('chimes'), 'chimes.title').value === 'Chime');
 
-// Opens in, and the icon on the desktop
+// no Where it opens; the icon on the desktop
 p = await pageOf('chimes');
-check('a plugin on its own opens in its own window, a tab or a dialog', same(item(p, 'chimes.placement').options!.map((x) => x.id), ['window', 'tab', 'dialog']) && item(p, 'chimes.placement').value === 'window' && p.placement === 'window');
-r = await press(item(p, 'chimes.placement').options!.find((x) => x.id === 'dialog')!);
-p = await pageOf('chimes');
-check('a pick is saved and the window is told', r.ok && p.placement === 'dialog' && same(data.get(`plugins/chimes|${PAGE_DOC}`), { placement: 'dialog' }) && item(p, 'chimes.placement').changed && !!item(p, 'chimes.placement').reset && (await pages.placement('chimes')) === 'dialog');
 r = await shell.voice('opens in a tab');
-check('"opens in a tab" picks it by voice', r.ok && (await pageOf('chimes')).placement === 'tab', JSON.stringify(r).slice(0, 200));
-r = await run('amberx.settings.opens', { owner: 'chimes', in: 'app' });
-check('inside an app is refused for a plugin on its own, in words', !r.ok && r.code === 'not_available' && /stands on its own/.test(r.message));
-r = await shell.voice('opens in its own window');
-check('the default leaves no row', r.ok && !data.has(`plugins/chimes|${PAGE_DOC}`));
+check('"opens in a tab" is not a command any more, and nothing is saved by it', (!r.ok || (r as any).command !== 'amberx.settings.opens') && !data.has(`plugins/chimes|${RETIRED_PAGE_DOC}`) && !('placement' in (await pageOf('chimes'))), JSON.stringify(r).slice(0, 200));
+r = await run('amberx.settings.opens', { owner: 'chimes', in: 'dialog' });
+check('the command itself is gone: it answers that there is no such command', !r.ok && !data.has(`plugins/chimes|${RETIRED_PAGE_DOC}`), JSON.stringify(r).slice(0, 200));
 r = await press(item(p, 'chimes.desktopIcon').flip!);
 check('the icon comes off the desktop', r.ok && (r as any).icon === false && !(await shell.desktop()).tiles.some((t) => t.id === 'chimes') && item(await pageOf('chimes'), 'chimes.desktopIcon').value === false && item(await pageOf('chimes'), 'chimes.desktopIcon').changed);
 r = await shell.voice('show the desktop icon');
 check('"show the desktop icon" puts it back by voice', r.ok && (await shell.desktop()).tiles.some((t) => t.id === 'chimes'));
 
 // Reset settings (the default interface's) covers the listed ones too
-await run('amberx.settings.opens', { owner: 'chimes', in: 'dialog' });
 r = await run('amberx.settings.reset', { app: 'chimes' });
 check('Reset settings asks first when only listed settings differ', r.ok && (r as any).needsConfirm === true && item(await pageOf('chimes'), 'chimes.tone').value === 'gong');
 r = await run('amberx.settings.reset', { app: 'chimes', confirm: true });
 p = await pageOf('chimes');
-check('confirmed, every listed setting and Opens in are back on their defaults, with no row left', r.ok && p.differs?.count === 0 && p.placement === 'window' && !data.has('plugins/chimes|settings.json') && !data.has(`plugins/chimes|${PAGE_DOC}`), keys().join(' '));
+check('confirmed, every listed setting is back on its default, with no row left (the old level rows went with it)', r.ok && p.differs?.count === 0 && !data.has('plugins/chimes|settings.json') && !data.has('apps/chimes|settings.json') && !data.has(`plugins/chimes|${RETIRED_PAGE_DOC}`), keys().join(' '));
 
 /* ------------------------------------------------------------------ an app: its own listed settings and its plugins */
 
 r = await shell.voice('notes settings');
 p = await pageOf('notes');
-check('an app\'s page has its listed section and lists its plugins', r.ok && p.open && p.owner.kind === 'app' && same(p.sections.map((s) => s.id).slice(0, 2), ['notes-general', 'notes-plugins']) && !p.sections.some((s) => s.id.endsWith('-opens')), p.sections.map((s) => s.id).join(','));
+check('an app\'s page has its listed section and lists its plugins', r.ok && p.open && p.owner.kind === 'app' && same(p.sections.map((s) => s.id).slice(0, 2), ['notes-general', 'notes-plugins']) && !p.sections.some((s) => s.id.endsWith('-opens') || s.id.endsWith('-desktop')), p.sections.map((s) => s.id).join(','));
 check('on the desktop an app has no Appearance', noLook(p), p.sections.map((s) => s.id).join(','));
 check('the look the app was given before is not worn on the desktop, and not deleted', same(await pages.looks(), {}) && same(await pages.skins(), {}) && same(await pages.ownLooks(), { notes: { skin: null, mode: 'dark' } }) && same(data.get('apps/notes|settings.json'), { 'appearance.mode': 'dark' }));
 check('each plugin of the app has the way to its page, and says what it has', same(items(p).filter((i) => i.setting === 'page').map((i) => [i.owner, i.hint]), [['helper', 'Helper: 2 settings of its own.'], ['quiet', 'Quiet: It only answers a ping and has nothing to choose.']]));
@@ -296,10 +300,10 @@ check('back on its default, the row is gone', same(data.get(`apps/notes|${LISTED
 r = await press(item(p, 'helper.page').action!);
 p = await pageOf('notes');
 check('a plugin of an app has its page in the app\'s window', r.ok && (r as any).app === 'notes' && p.open && p.label === 'Helper settings' && p.owner.id === 'helper' && p.owner.app === 'notes');
-check('its sections: its own, Opens in, Reset', same(p.sections.map((s) => s.id), ['helper-general', 'helper-opens', 'helper-reset']));
+check('its sections: its own, Reset (it has no window of its own, so no icon to show)', same(p.sections.map((s) => s.id), ['helper-general', 'helper-reset']));
 check('on the desktop a plugin of an app has no Appearance', noLook(p));
-check('it opens inside its app and says so', item(p, 'helper.placement').kind === 'info' && item(p, 'helper.placement').value === 'Inside Notes' && p.placement === 'app');
-check('the app\'s level toolbar is the page\'s', p.levels.length === 4 && !item(p, 'helper.depth').shown && item(p, 'helper.tips').shown);
+check('it has no Where it opens, not even to say Inside Notes', !items(p).some((i) => /placement$/.test(i.key)) && !('placement' in p));
+check('it has no level toolbar, and a setting its manifest put at Administrator shows', !('levels' in p) && !('levelBar' in p) && item(p, 'helper.depth')?.kind === 'number' && item(p, 'helper.tips')?.kind === 'switch');
 await press(item(p, 'helper.tips').flip!);
 r = await press(item(p, 'helper.reset').action!);
 check('Reset asks first', r.ok && (r as any).needsConfirm === true && item(await pageOf('notes'), 'helper.tips').value === false);
@@ -398,7 +402,7 @@ await loader.idle();
 check('an uninstalled app leaves no listed value, and its plugins no page', (await pages.listedLeft('notes')) === false && same(pages.owners().map((x) => x.id), ['chimes']), keys().join(' '));
 await loader.uninstall('chimes');
 check('an uninstalled plugin leaves nothing', !keys().some((k) => k.startsWith('plugins/chimes|')) && pages.owners().length === 0, keys().join(' '));
-check('the Opens in choices are the four of the list', same(OPENS_IN.map((c) => c.id), ['window', 'tab', 'dialog', 'app']));
+
 
 /* ------------------------------------------------------------------ Show on desktop: a plugin of an app with a screen of its own */
 
@@ -424,7 +428,7 @@ check('the Opens in choices are the four of the list', same(OPENS_IN.map((c) => 
   sh.install({ id: 'studio', label: 'Studio', kind: 'app' });
   const ld = createPluginLoader({ shell: sh, source: () => folders2, store: store2 });
   let late: ReturnType<typeof createSettingsPages> | null = null;
-  const as2 = createAppSettings({ shell: sh, store: store2, desktop: true, sections: async (app, shown) => (late ? late.sections(app, shown) : []), listed: { changed: async () => false, reset: async () => {} } });
+  const as2 = createAppSettings({ shell: sh, store: store2, desktop: true, sections: async (app) => (late ? late.sections(app) : []), listed: { changed: async () => false, reset: async () => {} } });
   const owners2 = (): SettingsOwner[] => [
     { id: 'studio', label: 'Studio', kind: 'app', manifest: { id: 'studio', name: 'Studio', noSettings: 'Its screens are plugins.' } },
     ...folders2.map((f): SettingsOwner => { const m = f.manifest as any; return { id: m.id, label: m.label, kind: 'plugin', app: 'studio', manifest: m }; }),
@@ -447,7 +451,7 @@ check('the Opens in choices are the four of the list', same(OPENS_IN.map((c) => 
   check('desktop: it stays in its app\'s nav', ld.nav('studio').some((n) => n.plugin === 'board'));
   check('desktop: a plugin with no screen of its own cannot be opened in a window', !(await sh.run('amberx.open', { app: 'plain' })).ok);
 
-  // its settings page: the switch is in Opens in, on for Board, off for Pad, and not there for Plain
+  // its settings page: the switch is in Desktop, on for Board, off for Pad, and not there for Plain
   const pageOf2 = async (win: string) => (await pg.views((await ws()).windows.map((x) => ({ app: x.app }))))[win] as SettingsPageScreen;
   const settingOf = async (owner: string, key: string) => { await sh.run('amberx.settings.show', { owner }); return items(await pageOf2('studio')).find((i) => i.key === `${owner}.${key}`); };
   const sw = await settingOf('board', 'desktopIcon');
@@ -501,7 +505,7 @@ check('the Opens in choices are the four of the list', same(OPENS_IN.map((c) => 
   const ld = createPluginLoader({ shell: sh, source: () => [helper, quiet], store: store3 });
   let late: ReturnType<typeof createSettingsPages> | null = null;
   // no `desktop`: the app is opened on its own
-  const own = createAppSettings({ shell: sh, store: store3, sections: async (app, shown) => (late ? late.sections(app, shown) : []), listed: { changed: async () => false, reset: async () => {} } });
+  const own = createAppSettings({ shell: sh, store: store3, sections: async (app) => (late ? late.sections(app) : []), listed: { changed: async () => false, reset: async () => {} } });
   const pg = createSettingsPages({
     shell: sh, settings: own, store: store3,
     owners: () => [{ id: 'notes', label: 'Notes', kind: 'app', manifest: NOTES }, ...[helper, quiet].map((f): SettingsOwner => { const m = f.manifest as any; return { id: m.id, label: m.label, kind: 'plugin', app: m.app, manifest: m }; })],
@@ -514,7 +518,7 @@ check('the Opens in choices are the four of the list', same(OPENS_IN.map((c) => 
   check('on its own: the app\'s page keeps Appearance, first, with the look it was given', own.onDesktop === false && q.sections[0]!.id === 'appearance' && same(q.sections[0]!.settings.map((i) => i.key), ['appearance.skin', 'appearance.mode']) && q.mode === 'dark' && same(await pg.looks(), { notes: { skin: null, mode: 'dark' } }), q.sections.map((x) => x.id).join(','));
   await sh.run('amberx.settings.show', { owner: 'helper' });
   q = await at();
-  check('on its own: a plugin of the app has its app\'s Appearance, and says a change changes the app', same(q.sections.map((x) => x.id), ['helper-general', 'appearance', 'helper-opens', 'helper-reset']) && /wears its look/.test(q.sections[1]!.settings[0]!.hint));
+  check('on its own: a plugin of the app has its app\'s Appearance, and says a change changes the app', same(q.sections.map((x) => x.id), ['helper-general', 'appearance', 'helper-reset']) && /wears its look/.test(q.sections[1]!.settings[0]!.hint));
   const lit = await sh.run('amberx.settings.mode', { app: 'notes', mode: 'light' });
   check('on its own: light or dark is the app\'s own pick', lit.ok && same(data3.get('apps/notes|settings.json'), { 'appearance.mode': 'light' }));
   pg.dispose(); ld.dispose(); sh.dispose();

@@ -1,0 +1,80 @@
+{
+  "$axf": "amberx-plugin@1",
+  "id": "every-app",
+  "label": "Every App",
+  "version": "1.0.0",
+  "description": "The list of what every app and every plugin gets, in plain English, for the builds to read: each line a name, what it is, who it is for (every app, every plugin, both or picked ones) and on or off. Add, change, reorder, group, search, switch off, delete with undo and see what a line said before, by typing or by voice. Check asks Claude which apps have each line, and the missing ones go into a Build Studio plan, saved and not queued. Only Brett changes it; it is kept as rows on axHub.",
+  "icon": "checklist",
+  "single": true,
+  "audience": "owner",
+  "titleBar": {
+    "left": ["logo-name"],
+    "middle": [{ "kind": "title", "value": "What every app gets", "priority": 8 }],
+    "right": [
+      { "kind": "count", "id": "on", "label": "Lines on", "value": 0, "priority": 5 },
+      { "kind": "badge", "id": "check", "label": "Check", "value": "Not checked", "command": "every-app.check.status", "priority": 4 },
+      "clock", "account", "gear"
+    ]
+  },
+  "window": { "minSize": { "w": 360, "h": 320 } },
+  "settingsStyle": "agent-x",
+  "nav": { "label": "Every App", "command": "open", "icon": "checklist", "group": "Build" },
+  "commands": [
+    { "id": "screen", "label": "The Every App page", "effect": "host", "phrases": ["every app page", "draw the every app page"], "group": "Screen" },
+    { "id": "open", "label": "Show what every app gets", "effect": "read", "phrases": ["every app", "open every app", "show every app", "what does every app get", "show the every app list"], "group": "Every App" },
+    { "id": "summary", "label": "How the list stands", "effect": "read", "phrases": ["how is the every app list", "every app summary", "how many lines does every app have"], "group": "Every App" },
+    { "id": "list", "label": "Read the lines", "effect": "read", "takes": "{ text? } (only the lines whose words match)", "phrases": ["read the every app lines", "list the every app lines"], "group": "Every App" },
+    { "id": "show", "label": "Open a line", "effect": "read", "takes": "{ line } (its name, its number or words of its name; toggle: true closes it when it is open)", "phrases": ["show line *", "open line *", "read line *"], "group": "Lines" },
+    { "id": "lines", "label": "What one app or plugin gets", "effect": "read", "takes": "{ app } or { plugin } (the id); answers the lines that fit it, on and for it, as they are in the store now", "phrases": ["what does the * get", "which lines does the * get"], "group": "Every App" },
+    { "id": "help", "label": "What Every App is", "effect": "read", "phrases": ["every app help", "what is every app", "how does every app work"], "group": "Every App" },
+    { "id": "new", "label": "Add a line: open the form", "effect": "read", "phrases": ["new every app line", "add an every app line", "add a line to every app"], "group": "Lines" },
+    { "id": "add", "label": "Add a line for every app and plugin", "effect": "change", "takes": "{ name, text?, for?: both | apps | plugins | picked, picked?, group?, on? } (adding a line never starts a build)", "phrases": ["every app gets *", "every app and plugin gets *", "every app and every plugin gets *", "add the every app line *"], "group": "Lines" },
+    { "id": "add.plugins", "label": "Add a line for every plugin", "effect": "change", "takes": "{ name, text?, group? }", "phrases": ["every plugin gets *"], "group": "Lines" },
+    { "id": "add.apps", "label": "Add a line for apps only", "effect": "change", "takes": "{ name, text?, group? }", "phrases": ["only apps get *", "every app but no plugin gets *"], "group": "Lines" },
+    { "id": "edit", "label": "Change a line: open the form", "effect": "read", "takes": "{ line }", "phrases": ["edit line *", "edit the every app line *"], "group": "Lines" },
+    { "id": "change", "label": "Change a line", "effect": "change", "takes": "{ line, name?, text?, for?, picked?, group?, on? }", "phrases": ["rename line *"], "group": "Lines" },
+    { "id": "for", "label": "Set who a line is for", "effect": "change", "takes": "{ line, for: both | apps | plugins | picked, picked? }", "phrases": ["set who line * is for"], "group": "Lines" },
+    { "id": "group", "label": "Put a line in a group", "effect": "change", "takes": "{ line, group }", "phrases": ["group line *", "put in a group line *"], "group": "Lines" },
+    { "id": "move", "label": "Move a line", "effect": "change", "takes": "{ line, to?: its new place from 1, delta?: -1 up | 1 down }", "phrases": ["move line *"], "group": "Lines" },
+    { "id": "on", "label": "Switch a line on", "effect": "change", "takes": "{ line }", "phrases": ["switch on line *", "turn on line *"], "group": "Lines" },
+    { "id": "off", "label": "Switch a line off", "effect": "change", "takes": "{ line } (it stays in the list; no build gets it)", "phrases": ["switch off line *", "turn off line *"], "group": "Lines" },
+    { "id": "remove", "label": "Delete a line", "effect": "change", "takes": "{ line } (Undo brings it back)", "phrases": ["delete line *", "remove line *"], "group": "Lines" },
+    { "id": "undo", "label": "Bring back the line deleted last", "effect": "change", "phrases": ["undo the line delete", "bring the line back", "bring back the deleted line"], "group": "Lines" },
+    { "id": "history", "label": "What a line said before", "effect": "read", "takes": "{ line }", "phrases": ["what did line * say before", "history of line *"], "group": "History" },
+    { "id": "revert", "label": "Put a line back to an older version", "effect": "change", "takes": "{ line, version? } (none: the one before)", "phrases": ["put line * back", "put line * back to the version before"], "group": "History" },
+    { "id": "search", "label": "Search the lines", "effect": "read", "takes": "{ text } (empty: every line)", "phrases": ["search every app for *", "find lines about *", "clear the line search"], "group": "View" },
+    { "id": "group.by", "label": "Group the list", "effect": "read", "takes": "{ by: group | none }", "phrases": ["group the lines by *"], "group": "View" },
+    { "id": "one-list", "label": "Show the lines as one list", "effect": "read", "phrases": ["show the lines as one list", "show the every app lines as one list"], "group": "View" },
+    { "id": "by-group", "label": "Show the lines under their groups", "effect": "read", "phrases": ["show the lines by group", "show the lines under their groups"], "group": "View" },
+    { "id": "fold", "label": "Fold a group", "effect": "read", "takes": "{ group }", "phrases": ["fold the lines of *", "fold the group *"], "group": "View" },
+    { "id": "unfold", "label": "Unfold a group", "effect": "read", "takes": "{ group }", "phrases": ["unfold the lines of *", "unfold the group *"], "group": "View" },
+    { "id": "check", "label": "Check which apps have each line", "effect": "change", "takes": "{} (asks Claude on your subscription, like the builds; builds nothing)", "phrases": ["check every app", "check the every app list", "which apps have the lines"], "group": "Check" },
+    { "id": "check.status", "label": "How is the check", "effect": "read", "phrases": ["how is the every app check", "what did the every app check say"], "group": "Check" },
+    { "id": "check.take", "label": "A run takes the waiting check", "effect": "host", "takes": "{ by? } (the headless run on the VPS, on his subscription)", "phrases": ["take the every app check"], "group": "Check" },
+    { "id": "check.report", "label": "A run says what it found", "effect": "host", "takes": "{ id, results: [{ line, has, missing, notes? }], targets? } or { id, failed }", "phrases": ["report the every app check"], "group": "Check" },
+    { "id": "plan", "label": "Plan the missing ones", "effect": "change", "takes": "{ line? } (one line, or every line that is on; a Build Studio plan, saved and not queued)", "phrases": ["plan the missing ones", "put the missing ones in a plan", "plan the missing ones for line *"], "group": "Check" },
+    { "id": "dialog.close", "label": "Close the Every App dialog", "effect": "host", "phrases": ["close the every app dialog", "cancel the every app line"], "group": "Screen" }
+  ],
+  "settings": [
+    { "key": "newOn", "level": "simple", "label": "A new line starts switched on", "type": "boolean", "default": true, "section": "New lines", "hint": "Off: a new line waits, switched off, until you switch it on; no build gets it until then." },
+    { "key": "newFor", "level": "simple", "label": "A new line is for", "type": "choice", "options": ["both", "apps", "plugins"], "default": "both", "section": "New lines", "hint": "Who a line said by voice is for when the words do not say. \"Every plugin gets…\" is always for every plugin." },
+    { "key": "newGroup", "level": "simple", "label": "A new line goes in the group", "type": "text", "default": "General", "section": "New lines", "hint": "The heading a new line sits under until you put it in another." },
+    { "key": "planType", "level": "simple", "label": "A plan for the missing ones is a", "type": "choice", "options": ["fix", "feature"], "default": "fix", "section": "Check", "hint": "The type the Build Studio plan gets. It is always saved as planned, never queued." }
+  ],
+  "tables": [
+    { "id": "lines", "label": "The lines: one row each" },
+    { "id": "history", "label": "What each line said before: one row per version" },
+    { "id": "checks", "label": "Checks of which apps have each line" },
+    { "id": "meta", "label": "Whether the starting lines were put in" }
+  ],
+  "events": [
+    { "id": "line.added", "label": "A line was added" },
+    { "id": "line.changed", "label": "A line was changed, moved, switched on or off, or put back" },
+    { "id": "line.removed", "label": "A line was deleted" },
+    { "id": "line.restored", "label": "A deleted line was brought back" },
+    { "id": "check.asked", "label": "A check was asked for" },
+    { "id": "check.done", "label": "A check answered" },
+    { "id": "planned", "label": "The missing ones were put into a Build Studio plan" }
+  ],
+  "builtWith": { "model": "claude-opus-5-5", "builtAt": "2027-01-01" }
+}

@@ -12,6 +12,10 @@
  *   - a plugin that was turned off can still run, hear or say anything
  *   - an action a plugin adds cannot be done by voice
  *   - anything is stored anywhere but the plugin's own part of the store on axHub, or is left after an uninstall
+ *   - a new manifest field (titleBar, dialog, window, layout, settingsStyle, icon) is not accepted, or a wrong shape of
+ *     one passes; a keep without a reason or a settings style that does not exist passes; a manifest with a level
+ *     from before no longer loads
+ *   - a plugin made from the template (`axf create-plugin`) breaks the contract
  *   - any amberx-plugin@1 folder in the repo (apps/<app>/plugins/<folder>, or the folders named in AMBERX_PLUGIN_DIRS)
  *     breaks the contract
  *
@@ -21,11 +25,14 @@
 import { createAmberxShell, type ShellResult } from './amberx-shell';
 import { BUS_DEPTH, BUS_FRAME, createPluginBus, isFullName, plainData } from './amberx-plugin-bus';
 import {
-  CONTEXT_KEYS, CONTRACT_DOC, CONTRACT_RULES, DEPENDENCY_KEYS, MANIFEST_KEYS, PLUGIN_FRAME, PLUGIN_MANIFEST, SETTINGS_EVENT,
-  checkPlugin, checkPlugins, pluginManifestFindings, pluginModuleFindings, pluginSourceFindings,
-  type PluginContext, type PluginFolder, type PluginManifest, type PluginModule,
+  CONTEXT_KEYS, CONTRACT_DOC, CONTRACT_RULES, DEFAULT_SETTINGS_STYLE, DEPENDENCY_KEYS, LAYOUT_PIECES, MANIFEST_KEYS, PLUGIN_FRAME, PLUGIN_MANIFEST,
+  SETTINGS_EVENT, SETTINGS_STYLES, SETTING_LEVELS, TITLE_BAR_DEFAULT, TITLE_BAR_KINDS, TITLE_BAR_LOOKS_ONLY, TITLE_BAR_PIECES_MAX, TITLE_BAR_SLOTS,
+  WINDOW_MIN_SIZE_RANGE,
+  checkPlugin, checkPlugins, pluginManifestFindings, pluginModuleFindings, pluginSourceFindings, settingsStyleOf, titleBarOf,
+  type ContractLists, type PluginContext, type PluginFolder, type PluginManifest, type PluginModule,
 } from './amberx-plugin-contract';
 import { createPluginLoader, type PluginStore } from './amberx-plugin-loader';
+import { TEST_PLUGIN_MANIFEST, testPluginFolder } from './amberx-test-plugin';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const node = (name: string): Promise<any> => import(/* @vite-ignore */ `node:${name}`);
@@ -106,6 +113,115 @@ for (const [rule, what, m, folder] of breaks) {
 }
 check('a manifest that is not an object is refused', same(rulesOf(pluginManifestFindings('plugin', 'notes')), ['manifest']) && same(rulesOf(pluginManifestFindings(null)), ['manifest']));
 check('every finding names a rule of the contract', breaks.every(([, , m, folder]) => pluginManifestFindings(m, folder).every((x) => CONTRACT_RULES.some((r) => r.id === x.rule) && x.message.trim())));
+
+/* ------------------------------------------------------------------ its frame, its settings style, its icon, no level */
+
+const frameBase = { id: 'notes', commands: [{ id: 'show', label: 'Show the notes' }, { id: 'find', label: 'Find a note' }] };
+const noFindings = (m: unknown, lists?: ContractLists) => { const f = pluginManifestFindings(m, 'notes', lists); return [same(f, []), JSON.stringify(f)] as const; };
+const acceptedShapes: Array<[string, Record<string, unknown>]> = [
+  ['titleBar: a piece in every slot', { titleBar: { left: ['logo-name'], middle: [{ kind: 'title', value: 'Shopping list' }], right: ['clock', 'account', 'gear'] } }],
+  ['titleBar: every kind of piece', { titleBar: {
+    left: ['logo-name', { kind: 'menu', label: 'File', items: [{ id: 'find', label: 'Find', command: 'notes.find' }] }],
+    middle: ['title', { kind: 'badge', value: 'Saved', tone: 'success' }, { kind: 'count', label: 'Notes', value: 3 }, { kind: 'progress', value: 2, max: 5 }],
+    right: [{ kind: 'search', command: 'notes.find', placeholder: 'Find a note' }, { kind: 'button', label: 'Show', command: 'notes.show', priority: 5 }, { kind: 'widget', widget: 'status:default' }, { kind: 'clock', format: '12h' }, 'account', 'gear'],
+  } }],
+  ['titleBar: another asset, and the account icon and gear only for looks', { titleBar: { asset: 'replay', left: ['logo-name'], right: ['account', 'gear'], looksOnly: ['account', 'gear'] } }],
+  ['titleBar: a kind twice, the second with an id of its own', { titleBar: { middle: ['count', { kind: 'count', id: 'unread', label: 'Unread' }] } }],
+  ['titleBar: a button that runs a command that is not the plugin\'s own', { titleBar: { right: [{ kind: 'button', label: 'Settings', command: 'amberx.settings' }] } }],
+  ['titleBar: an empty bar', { titleBar: {} }],
+  ['dialog: another dialog asset', { dialog: 'bottom-sheet' }],
+  ['window: a smallest size', { window: { minSize: { w: 320, h: 240 } } }],
+  ['window: only a smallest width', { window: { minSize: { w: 480 } } }],
+  ['window: nothing said', { window: {} }],
+  ['layout: a keep with its reason', { layout: { keep: [{ piece: 'toolbar', reason: 'The record button has to stay under the thumb.' }] } }],
+  ['layout: every piece kept, each with its reason', { layout: { keep: LAYOUT_PIECES.map((piece) => ({ piece, reason: `The ${piece} is part of how it is used.` })) } }],
+  ['layout: nothing kept', { layout: { keep: [] } }],
+  ...SETTINGS_STYLES.map((style): [string, Record<string, unknown>] => [`settingsStyle: ${style}`, { settingsStyle: style }]),
+  ['icon: a name', { icon: 'camera' }],
+];
+for (const [what, fields] of acceptedShapes) { const [ok, detail] = noFindings(manifest({ ...frameBase, ...fields } as any)); check(`${what} is acceptedShapes`, ok, detail); }
+const everything = manifest({ ...frameBase, ...Object.assign({}, ...acceptedShapes.filter(([w]) => /a piece in every slot|another dialog|a smallest size|a keep with|: tiles|icon/.test(w)).map(([, f]) => f)) } as any);
+check('a manifest with every new field keeps the contract', noFindings(everything)[0] && ['titleBar', 'dialog', 'window', 'layout', 'settingsStyle', 'icon'].every((k) => k in everything), noFindings(everything)[1]);
+check('the manifest keys name every new field', ['titleBar', 'dialog', 'window', 'layout', 'settingsStyle', 'icon'].every((k) => (MANIFEST_KEYS as readonly string[]).includes(k)));
+
+// each wrong shape is refused, under its rule, with a plain message that says what is wanted
+const wrongShapes: Array<[string, string, Record<string, unknown>, RegExp]> = [
+  ['frame', 'titleBar that is a list', { titleBar: ['clock'] }, /titleBar says what goes in each slot/],
+  ['frame', 'titleBar with a slot it does not have', { titleBar: { top: ['clock'] } }, /"top" is not part of a title bar/],
+  ['frame', 'titleBar slot that is not a list', { titleBar: { left: 'logo-name' } }, /left is a list of pieces/],
+  ['frame', 'titleBar piece of a kind that does not exist', { titleBar: { left: ['weather'] } }, /its kind is one of: logo-name, title, badge/],
+  ['frame', 'titleBar piece with no kind', { titleBar: { left: [{ label: 'Hi' }] } }, /its kind is one of/],
+  ['frame', 'titleBar button that runs nothing', { titleBar: { right: [{ kind: 'button', label: 'Go' }] } }, /a button names the command it runs/],
+  ['frame', 'titleBar button written as a name alone', { titleBar: { right: ['button'] } }, /a button is written out/],
+  ['frame', 'titleBar search box with no command', { titleBar: { right: [{ kind: 'search' }] } }, /a search box names the command/],
+  ['frame', 'titleBar widget that names no widget', { titleBar: { right: [{ kind: 'widget' }] } }, /a widget names the banner widget it is/],
+  ['frame', 'titleBar piece that runs a command the manifest does not have', { titleBar: { right: [{ kind: 'button', label: 'Go', command: 'notes.delete-all' }] } }, /"notes.delete-all" is not a command in the manifest/],
+  ['frame', 'titleBar menu item that runs a command the manifest does not have', { titleBar: { left: [{ kind: 'menu', label: 'File', items: [{ id: 'x', label: 'X', command: 'notes.gone' }] }] } }, /"notes.gone" is not a command in the manifest/],
+  ['frame', 'titleBar with the same piece twice', { titleBar: { left: ['clock'], right: ['clock'] } }, /"clock" is in the title bar twice; give the second one an id of its own/],
+  ['frame', 'titleBar piece with a priority off the scale', { titleBar: { left: [{ kind: 'title', priority: 12 }] } }, /priority is a whole number from 1 to 9/],
+  ['frame', 'titleBar piece with an id that is not one', { titleBar: { left: [{ kind: 'title', id: 'My Title' }] } }, /id is lower case letters, digits and dashes/],
+  ['frame', 'titleBar with too many pieces', { titleBar: { middle: Array.from({ length: TITLE_BAR_PIECES_MAX + 1 }, (_, i) => ({ kind: 'badge', id: `b${i}` })) } }, /pieces at most/],
+  ['frame', 'titleBar looksOnly naming something else', { titleBar: { looksOnly: ['clock'] } }, /looksOnly lists what is only for looks, once each: account, gear/],
+  ['frame', 'titleBar looksOnly that is not a list', { titleBar: { looksOnly: 'gear' } }, /looksOnly lists what is only for looks/],
+  ['frame', 'titleBar asset that is not a name', { titleBar: { asset: 7 } }, /asset is the name of a title bar asset/],
+  ['frame', 'dialog that is not a name', { dialog: { frame: 'mine' } }, /dialog is the name of a dialog asset/],
+  ['frame', 'dialog that is empty', { dialog: ' ' }, /dialog is the name of a dialog asset/],
+  ['frame', 'window that is a size itself', { window: [320, 240] }, /window says how its window behaves/],
+  ['frame', 'window with a key it does not have', { window: { maxSize: { w: 900, h: 700 } } }, /"maxSize" is not part of it/],
+  ['frame', 'window minSize as words', { window: { minSize: '320x240' } }, /minSize is the smallest size in px/],
+  ['frame', 'window minSize with neither w nor h', { window: { minSize: {} } }, /minSize is the smallest size in px/],
+  ['frame', 'window minSize in text', { window: { minSize: { w: '320', h: 240 } } }, /minSize w is a whole number of px/],
+  ['frame', 'window minSize with a fraction', { window: { minSize: { w: 320.5, h: 240 } } }, /minSize w is a whole number of px/],
+  ['frame', 'window minSize too small to use', { window: { minSize: { w: 320, h: WINDOW_MIN_SIZE_RANGE.least.h - 1 } } }, /minSize h is 120 at least/],
+  ['frame', 'window minSize no laptop could fit', { window: { minSize: { w: WINDOW_MIN_SIZE_RANGE.most.w + 1, h: 240 } } }, /minSize w is 1200 at most/],
+  ['frame', 'window minSize with a depth', { window: { minSize: { w: 320, h: 240, d: 3 } } }, /minSize holds w and h only/],
+  ['frame', 'layout that is a list', { layout: [{ piece: 'toolbar', reason: 'x' }] }, /layout says which pieces must stay where they are/],
+  ['frame', 'layout keep that is not a list', { layout: { keep: 'toolbar' } }, /keep is a list/],
+  ['frame', 'layout with a key it does not have', { layout: { move: [] } }, /"move" is not part of it/],
+  ['frame', 'a keep without a reason', { layout: { keep: [{ piece: 'toolbar' }] } }, /layout keep "toolbar": it needs a reason/],
+  ['frame', 'a keep with an empty reason', { layout: { keep: [{ piece: 'inspector', reason: '  ' }] } }, /layout keep "inspector": it needs a reason/],
+  ['frame', 'a keep of a piece that does not exist', { layout: { keep: [{ piece: 'sidebar', reason: 'It is where the folders are.' }] } }, /piece is one of: toolbar, navigation, inspector, statusBar, contentWidth/],
+  ['frame', 'the same piece kept twice', { layout: { keep: [{ piece: 'toolbar', reason: 'One.' }, { piece: 'toolbar', reason: 'Two.' }] } }, /layout keep "toolbar" is there twice/],
+  ['frame', 'a keep that says where instead of why', { layout: { keep: [{ piece: 'toolbar', reason: 'It is used all day.', at: 'bottom' }] } }, /it holds piece and reason only/],
+  ['settings', 'a settings style that does not exist', { settingsStyle: 'neon-tabs' }, /settingsStyle "neon-tabs" is not a settings style; it is one of: agent-x, folder-tabs, side-tabs, two-rows, tiles, bottom-bar, columns/],
+  ['settings', 'a settings style that is not a name', { settingsStyle: ['agent-x'] }, /is not a settings style/],
+  ['settings', 'a settings style in other letters', { settingsStyle: 'Agent X' }, /is not a settings style/],
+  ['manifest', 'an icon that is not a name', { icon: 3 }, /icon is a name/],
+  ['manifest', 'where it opens', { opensIn: 'tab' }, /"opensIn" is not part of the contract/], // settings-open-ok: proves the contract refuses it
+  ['manifest', 'a frame of its own', { frame: { titleBar: 'mine' } }, /"frame" is not part of the contract/],
+];
+for (const [rule, what, fields, says] of wrongShapes) {
+  const f = pluginManifestFindings(manifest({ ...frameBase, ...fields } as any), 'notes');
+  check(`${rule}: ${what} is refused, and says why`, same(rulesOf(f), [rule]) && f.some((x) => says.test(x.message)), JSON.stringify(f));
+}
+const unplain = wrongShapes.flatMap(([, , fields]) => pluginManifestFindings(manifest({ ...frameBase, ...fields } as any), 'notes')).filter((x) => /\n|undefined|\[object|Error:/.test(x.message) || x.message.length > 400).map((x) => x.message);
+check('a refusal is one plain line: no code, no stack, nothing long', !unplain.length, unplain.join(' | '));
+
+// what a plugin that says nothing gets
+check('a plugin that says nothing of its title bar gets its logo and name, the clock, the account icon and the gear', same(titleBarOf(manifest(frameBase)), { left: ['logo-name'], middle: [], right: ['clock', 'account', 'gear'], looksOnly: [] }) && same(TITLE_BAR_DEFAULT, { left: ['logo-name'], middle: [], right: ['clock', 'account', 'gear'] }));
+check('a plugin that fills one slot gets that and nothing it did not ask for', same(titleBarOf(manifest({ ...frameBase, titleBar: { middle: ['title'], looksOnly: ['gear'] } } as any)), { left: [], middle: ['title'], right: [], looksOnly: ['gear'] }) && same(titleBarOf(manifest({ ...frameBase, titleBar: { asset: 'replay' } } as any)), { asset: 'replay', left: ['logo-name'], middle: [], right: ['clock', 'account', 'gear'], looksOnly: [] }));
+check('a plugin that names no settings style starts with the Agent X style, the default', settingsStyleOf(manifest(frameBase)) === 'agent-x' && DEFAULT_SETTINGS_STYLE === 'agent-x' && SETTINGS_STYLES[0] === 'agent-x' && settingsStyleOf(manifest({ ...frameBase, settingsStyle: 'tiles' } as any)) === 'tiles' && settingsStyleOf({ settingsStyle: 'nope' as any }) === 'agent-x');
+check('there are seven settings styles, the slots are left, middle and right, and twelve kinds of piece', same(SETTINGS_STYLES, ['agent-x', 'folder-tabs', 'side-tabs', 'two-rows', 'tiles', 'bottom-bar', 'columns']) && same(TITLE_BAR_SLOTS, ['left', 'middle', 'right']) && same(TITLE_BAR_KINDS, ['logo-name', 'title', 'badge', 'count', 'progress', 'clock', 'search', 'button', 'menu', 'widget', 'account', 'gear']) && same(TITLE_BAR_LOOKS_ONLY, ['account', 'gear']) && same(LAYOUT_PIECES, ['toolbar', 'navigation', 'inspector', 'statusBar', 'contentWidth']));
+
+// the lists the contract cannot read by itself: the icon names, the styles that are there as assets
+check('an icon is any name until the icon name list is given', noFindings(manifest({ ...frameBase, icon: 'whatever-it-likes' }))[0] && noFindings(manifest({ ...frameBase, icon: 'whatever-it-likes' }), { icons: [] })[0]);
+const iconFindings = pluginManifestFindings(manifest({ ...frameBase, icon: 'whatever-it-likes' }), 'notes', { icons: ['camera', 'note'] });
+check('with the icon name list, an icon that is not in it is refused and one that is in it is taken', same(rulesOf(iconFindings), ['manifest']) && /icon "whatever-it-likes" is not in the framework's icon name list/.test(iconFindings[0]!.message) && noFindings(manifest({ ...frameBase, icon: 'camera' }), { icons: ['camera', 'note'] })[0], JSON.stringify(iconFindings));
+const styleFindings = pluginManifestFindings(manifest({ ...frameBase, settingsStyle: 'tiles' } as any), 'notes', { settingsStyles: ['agent-x', 'side-tabs'] });
+check('with the settings assets there, a style that has no asset is refused and one that has is taken', same(rulesOf(styleFindings), ['settings']) && /settingsStyle "tiles" has no settings asset yet; the ones there are: agent-x, side-tabs/.test(styleFindings[0]!.message) && noFindings(manifest({ ...frameBase, settingsStyle: 'side-tabs' } as any), { settingsStyles: ['agent-x', 'side-tabs'] })[0] && noFindings(manifest({ ...frameBase, settingsStyle: 'tiles' } as any), { settingsStyles: [] })[0], JSON.stringify(styleFindings));
+check('the build check hands the lists on to every folder', checkPlugins([{ folder: 'notes', manifest: manifest({ ...frameBase, icon: 'nope' }) }], { lists: { icons: ['camera'] } }).ok === false && checkPlugin({ folder: 'notes', manifest: manifest({ ...frameBase, icon: 'camera' }) }, { lists: { icons: ['camera'] } }).ok === true);
+
+// levels: a manifest from before still names one; it is read and ignored, and a new one names none
+for (const level of SETTING_LEVELS) {
+  const [ok, detail] = noFindings(manifest({ ...frameBase, settings: [{ key: 'big', label: 'Big', type: 'boolean', default: true, level }] }));
+  check(`a setting that still names the level "${level}" is read`, ok, detail);
+}
+check('a setting that names no level keeps the contract', noFindings(manifest({ ...frameBase, settings: [{ key: 'big', label: 'Big', type: 'boolean', default: true }] }))[0]);
+check('the test plugin names no level, says what goes in its title bar, and keeps the contract', TEST_PLUGIN_MANIFEST.settings!.every((x) => !('level' in x)) && !!TEST_PLUGIN_MANIFEST.titleBar && !!TEST_PLUGIN_MANIFEST.window?.minSize && TEST_PLUGIN_MANIFEST.layout!.keep!.every((k) => k.reason.trim()) && TEST_PLUGIN_MANIFEST.settingsStyle === 'agent-x' && checkPlugin(testPluginFolder()).ok, JSON.stringify(checkPlugin(testPluginFolder()).findings));
+
+// the document says the same
+check('the document names every slot, every kind of piece, every layout piece and every settings style', [...TITLE_BAR_SLOTS, ...TITLE_BAR_KINDS, ...LAYOUT_PIECES, ...SETTINGS_STYLES].every((w) => doc.includes(`\`${w}\``)), [...TITLE_BAR_SLOTS, ...TITLE_BAR_KINDS, ...LAYOUT_PIECES, ...SETTINGS_STYLES].filter((w) => !doc.includes(`\`${w}\``)).join(', '));
+check('the document asks for no level and has no setting for where a plugin opens', !/"level":\s*"(?:simple|basic|developer|administrator)"\s*\}/.test(doc.split('**No level**')[0]!) && doc.includes('**No level**') && !/Opens in|Where it opens/.test(doc));
 
 /* ------------------------------------------------------------------ code: its own folder only, nothing stored */
 
@@ -326,6 +442,7 @@ check('the loader finds what the build check finds', same(scanned.map((s) => [s.
 
 // "tags" is not there yet
 check('only notes is loaded', (await loader.load('notes')).ok === true && same(loader.plugins().map((p) => p.id), ['notes']));
+check('a manifest with a level from before still loads, and the level is ignored: its setting is there with its default', 'level' in ((notes.manifest as PluginManifest).settings![0] as object) && (await (notesCtx as unknown as PluginContext).settings.get('tagged')) === true && (await shell.run('notes.settings.set', { key: 'tagged', value: false })).ok === true && (await (notesCtx as unknown as PluginContext).settings.get('tagged')) === false && (await shell.run('notes.settings.reset', { key: 'tagged' })).ok === true);
 check('a plugin gets its context and nothing more', same(Object.keys(notesCtx as unknown as object).sort(), [...CONTEXT_KEYS]) && Object.isFrozen(notesCtx));
 const alone = await shell.voice('add a note buy milk');
 check('voice: an action that needs a plugin that is not there still works', alone.ok === true && (alone as any).id === 'n1' && (alone as any).tagged === false && (alone as any).why === 'not_available', JSON.stringify(alone));
@@ -412,8 +529,91 @@ for (const root of roots) {
     found.push({ folder: e.name, manifest: m, files: readCode(path.join(root, e.name)), at: path.relative(repo, path.join(root, e.name)) });
   }
 }
-const real = checkPlugins(found);
+// the lists the contract cannot read by itself, read here where the files are: the framework's icon names once
+// `icon-names.ts` is there, and the settings styles that are there as assets in framework/assets/settings
+const lists: ContractLists = {};
+const iconFile = path.join(here, 'icon-names.ts');
+if (fs.existsSync(iconFile)) {
+  const mod = await import(/* @vite-ignore */ url.pathToFileURL(iconFile).href);
+  const names = [mod.ICON_NAMES, mod.iconNames, mod.default].find((v: unknown) => Array.isArray(v) && v.every((x) => typeof x === 'string'));
+  check('icon-names.ts exports the list of icon names (ICON_NAMES)', Array.isArray(names) && names.length > 0);
+  if (Array.isArray(names)) lists.icons = names as string[];
+}
+const settingsAssets = path.join(here, '..', 'assets', 'settings');
+if (fs.existsSync(settingsAssets)) {
+  // the styles are there as assets once the default one is (the settings interface library makes it first)
+  const there = SETTINGS_STYLES.filter((id) => fs.existsSync(path.join(settingsAssets, `${id}.json`)));
+  if (there.includes(DEFAULT_SETTINGS_STYLE)) lists.settingsStyles = there;
+}
+const real = checkPlugins(found, { lists });
 check(`every amberx-plugin@1 folder in the repo keeps the contract (${found.length} found)`, real.ok, real.problems.join('\n     '));
+
+/* ------------------------------------------------------------------ the pieces that read these fields use the same names */
+
+const titleBarFile = path.join(here, 'desktop-titlebar.ts');
+if (fs.existsSync(titleBarFile)) {
+  const bar = await import(/* @vite-ignore */ url.pathToFileURL(titleBarFile).href);
+  check('the banner title bar (desktop-titlebar.ts) has the same slots, kinds and looks-only pieces', same(bar.TITLE_BAR_SLOTS, TITLE_BAR_SLOTS) && same(bar.TITLE_BAR_KINDS, TITLE_BAR_KINDS) && same(bar.TITLE_BAR_LOOKS_ONLY, TITLE_BAR_LOOKS_ONLY), JSON.stringify([bar.TITLE_BAR_SLOTS, bar.TITLE_BAR_KINDS, bar.TITLE_BAR_LOOKS_ONLY]));
+  if (bar.TITLE_BAR_DEFAULT?.slots) check('and gives a plugin that says nothing the same title bar', same(TITLE_BAR_SLOTS.map((k) => bar.TITLE_BAR_DEFAULT.slots[k] ?? []), TITLE_BAR_SLOTS.map((k) => TITLE_BAR_DEFAULT[k])));
+}
+
+/* ------------------------------------------------------------------ a plugin made from the template keeps the contract */
+
+const engineFile = path.join(here, '..', 'cli', 'build-engine.mjs');
+const templateDir = path.join(here, '..', 'templates', 'amberx-plugin');
+// (an app that bakes the framework has no build engine beside it: the template is held where the framework is)
+if (fs.existsSync(engineFile) && fs.existsSync(templateDir)) {
+  const os = await node('os');
+  const engine = await import(/* @vite-ignore */ url.pathToFileURL(engineFile).href);
+  const tmp: string = fs.mkdtempSync(path.join(os.tmpdir(), 'axf-create-plugin-'));
+  try {
+    const template = engine.pluginTemplateInfo();
+    check('the template lists the seven settings styles to pick from, the default first', same(template.settingsStyles.map((x: { id: string }) => x.id), SETTINGS_STYLES) && template.settingsStyle === DEFAULT_SETTINGS_STYLE && template.settingsStyles.every((x: { label: string }) => x.label.trim()));
+    check('the template names the window and dialog library as its frame', template.frame === 'framework/libs/windows');
+
+    const made = (dir: string) => ({ folder: path.basename(dir), manifest: JSON.parse(fs.readFileSync(path.join(dir, PLUGIN_MANIFEST), 'utf8')), files: readCode(dir) });
+    const own = engine.createPlugin({ dir: path.join(tmp, 'field-notes'), name: 'Field "Notes" & more' });
+    const ownFolder = made(own.dir);
+    const ownCheck = checkPlugin(ownFolder, { lists });
+    check('a plugin made from the template keeps the contract', ownCheck.ok, JSON.stringify(ownCheck.findings));
+    const m = ownFolder.manifest as PluginManifest;
+    check('it stands as its own app, for the owner, under the name it was given', m.id === 'field-notes' && m.label === 'Field "Notes" & more' && m.app === undefined && m.audience === 'owner');
+    check('it gets the default banner title bar and draws no frame of its own', same(m.titleBar, TITLE_BAR_DEFAULT) && same(titleBarOf(m), titleBarOf(manifest({ id: 'notes' }))) && m.dialog === undefined && !!m.window?.minSize && Object.values(ownFolder.files).every((t) => !/<dialog\b|role=["']dialog["']|window\.open\(/.test(t)));
+    check('it starts with the Agent X settings style', m.settingsStyle === 'agent-x' && settingsStyleOf(m) === DEFAULT_SETTINGS_STYLE);
+    check('it names no level and has no setting for where it opens', (m.settings ?? []).length > 0 && (m.settings ?? []).every((x) => !('level' in x)) && !/opens|placement|"level"/i.test(JSON.stringify(m)));
+    check('its readme lists the seven styles', SETTINGS_STYLES.every((id) => fs.readFileSync(path.join(own.dir, 'README.md'), 'utf8').includes(`\`${id}\``)));
+
+    // it runs: loaded through the loader, opened by voice, its page a page@1, its setting changed by voice
+    const code = await import(/* @vite-ignore */ url.pathToFileURL(path.join(own.dir, 'index.ts')).href);
+    check('its code runs what its manifest names, and nothing else', same(pluginModuleFindings(m, { commands: code.commands }), []), JSON.stringify(pluginModuleFindings(m, { commands: code.commands })));
+    const shell2 = createAmberxShell({ store });
+    const loader2 = createPluginLoader({ shell: shell2, source: () => [{ ...ownFolder, load: () => ({ commands: { ...code.commands } }) }], store });
+    check('it loads', (await loader2.load('field-notes')).ok === true);
+    const opened = await shell2.voice('open field notes more');
+    check('voice: it opens by its name', opened.ok === true && (opened as any).greeting === 'Hello', JSON.stringify(opened));
+    const page = await shell2.run('field-notes.screen', { width: 400 });
+    const pageEngine = await import(/* @vite-ignore */ url.pathToFileURL(path.join(here, 'engines', 'page.ts')).href);
+    check('its page is a page@1 with nothing wrong, drawn narrow on a phone', page.ok === true && same(pageEngine.pageProblems(page), []) && (page as any).narrow === true && (page as any).title === 'Hello', JSON.stringify([page, page.ok ? pageEngine.pageProblems(page) : '']));
+    const changed = await shell2.run('field-notes.settings.set', { key: 'greeting', value: 'Good morning' });
+    check('its setting changes and its page says so', changed.ok === true && ((await shell2.run('field-notes.screen', { width: 1200 })) as any).title === 'Good morning' && ((await shell2.run('field-notes.greet')) as any).greeting === 'Good morning');
+    await shell2.run('field-notes.settings.set', { key: 'greeting', value: '' });
+    const emptied = await shell2.run('field-notes.screen', { width: 1200 });
+    check('with nothing to show its page says so, and what to do', emptied.ok === true && same(pageEngine.pageProblems(emptied), []) && (emptied as any).blocks[0].kind === 'state' && (emptied as any).blocks[0].state === 'empty');
+    check('uninstalled, nothing of it is left', (await loader2.uninstall('field-notes')).ok === true && (await loader2.leftovers('field-notes')).clean === true && (await shell2.run('field-notes.open')).ok === false, JSON.stringify(await loader2.leftovers('field-notes')));
+
+    // a plugin of an app, in another style
+    const part = engine.createPlugin({ dir: path.join(tmp, 'trip-log'), app: 'travel', settingsStyle: 'side-tabs', icon: 'package' });
+    const partFolder = made(part.dir);
+    const pm = partFolder.manifest as PluginManifest;
+    check('a plugin of an app made from the template keeps the contract too, in the style it named', checkPlugin(partFolder, { lists: { ...lists, settingsStyles: undefined } }).ok && pm.app === 'travel' && pm.audience === undefined && pm.settingsStyle === 'side-tabs' && pm.label === 'Trip Log', JSON.stringify(checkPlugin(partFolder).findings));
+
+    const refuses = (o: Record<string, unknown>, says: RegExp) => { try { engine.createPlugin({ dir: path.join(tmp, 'nope'), ...o }); return false; } catch (e) { return says.test(String((e as Error).message)); } };
+    check('create-plugin refuses a settings style that does not exist, and lists the seven', refuses({ settingsStyle: 'neon-tabs' }, /Settings style "neon-tabs" does not exist\. Pick one of: agent-x, folder-tabs, side-tabs, two-rows, tiles, bottom-bar, columns/) && !fs.existsSync(path.join(tmp, 'nope')));
+    check('create-plugin refuses a folder name that cannot be an id', refuses({ dir: path.join(tmp, 'Nope_1') }, /cannot be a plugin's id/) && refuses({ dir: path.join(tmp, 'amberx') }, /the shell's own/));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
 
 console.log(`amberx-plugin-contract: ${passed} passed, ${failed} failed (${CONTRACT_RULES.length} rules, ${found.length} plugin folder(s) checked)`);
 if (failed) proc.exit(1);

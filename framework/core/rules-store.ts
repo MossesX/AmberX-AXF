@@ -13,6 +13,14 @@
  *             and what keeps the defaults honest: source (default = the framework ships it, owner = its owner
  *             registered it, brett = he added it), edited (the fields he changed), shipped (the default as shipped,
  *             so the difference can be shown), ownerMay (the fields he lets the owner change)
+ *             and, since Dec 31 2026 (Brett: "I want the framework rules to be in a tab, and my rules in a tab."):
+ *             origin (mine = his own rule, framework = a rule the framework ships, gate = a check the splitter, the
+ *             pipeline, the merge gate or the sandbox gate runs). It is set when the row is made and never changes,
+ *             except by the one explicit move, which only Brett makes (`moveOrigin`). All three stay one store and
+ *             builds get them together: a tab is only a way to look.
+ *             check (how the rule is caught by code: data of one of the kinds the framework's runner knows,
+ *             framework/core/rules-checks.mjs `runRuleChecks`; no build is needed for a new one) and waits (the
+ *             rule needs a check the framework has no kind for yet, in plain words: builds read it in the meantime)
  *
  * Where it lives: the database layer that is there today, amberx-db@1, with the framework as owner
  * (`framework/rules`, table `rules`: one row per rule in that owner's own schema). Nothing here opens a connection
@@ -49,6 +57,22 @@ export const RULE_OWNERS = Object.freeze(['framework', 'splitter', 'pipeline', '
 export const RULE_FIELDS = Object.freeze(['kind', 'title', 'text', 'why', 'appliesTo', 'state', 'checks', 'value', 'good', 'bad', 'fix'] as const);
 export const RULES_SHIPPED_AT = '2026-12-17T00:00:00.000Z';
 export const RULES_CODES = Object.freeze(['invalid', 'refused', 'not_found', 'not_available'] as const);
+/** Whose a row is: his own rule, a rule the framework ships, or a check one of the gates runs. Never changes, except by `moveOrigin`. */
+export const RULE_ORIGINS = Object.freeze(['mine', 'framework', 'gate'] as const);
+export const ORIGIN_WORDS: Readonly<Record<RuleOrigin, { label: string; says: string }>> = Object.freeze({
+  mine: { label: 'My rules', says: 'Rules Brett made himself.' },
+  framework: { label: 'Framework rules', says: 'Rules the framework ships. One he changed stays here, marked Changed by you.' },
+  gate: { label: 'Gates', says: 'The checks the splitter, the pipeline, the merge gate and the sandbox gate run.' },
+});
+/** The owners whose rows are gates: every owner of the framework's own but the framework itself. */
+export const GATE_OWNERS: readonly string[] = Object.freeze(['splitter', 'pipeline', 'sandbox-gate', 'merge-gate']);
+/** The kinds of check that are data (the same list as rules-checks.mjs CHECK_KINDS; rules-store.test.ts holds the two together). */
+export const RULE_CHECK_KINDS = Object.freeze(['files', 'each', 'count', 'exists'] as const);
+/** How a rule is caught: by code (a check of CI's, or a check kept with the rule as data), or read by the build. */
+export const CAUGHT_WORDS: Readonly<Record<RuleCaught, string>> = Object.freeze({ code: 'Checked by code', read: 'Read by the build' });
+export const ORIGINS_FRAME = 'rules-origins@1';
+/** The shell commands of this file (`rulesStoreCommands`) that change something: Brett's own session only, never run for him. */
+export const RULES_STORE_PERSON_ONLY = Object.freeze(['amberx.rules.origin', 'amberx.rules.check']);
 const ALL = 'all';
 
 export type RuleKind = (typeof RULE_KINDS)[number];
@@ -56,6 +80,11 @@ export type RuleState = (typeof RULE_STATES)[number];
 export type RuleSource = (typeof RULE_SOURCES)[number];
 export type RuleField = (typeof RULE_FIELDS)[number];
 export type RulesCode = (typeof RULES_CODES)[number];
+export type RuleOrigin = (typeof RULE_ORIGINS)[number];
+export type RuleCheckKind = (typeof RULE_CHECK_KINDS)[number];
+export type RuleCaught = 'code' | 'read';
+/** A check kept with its rule as data: its kind and what that kind needs (rules-checks.mjs says what each kind takes). */
+export interface RuleCheck { kind: RuleCheckKind; [key: string]: unknown }
 type Json = unknown;
 
 /** The default of a row as shipped (or as its owner registered it). */
@@ -76,7 +105,23 @@ export interface RuleRow extends RuleShipped {
   changedAt: string;
   /** where the row was held before the store */
   from: string;
+  /** whose it is; set when the row is made, changed only by `moveOrigin` */
+  origin: RuleOrigin;
+  /** the check kept with the rule as data (one runner runs them all); null = none */
+  check: RuleCheck | null;
+  /** the check the rule needs that the framework has no kind for yet, in plain words ('' = none): builds read the rule in the meantime */
+  waits: string;
 }
+/** One row of the origins list: which origin a row was given, and why. */
+export interface OriginNote { id: string; owner: string; title: string; origin: RuleOrigin; reason: string }
+/** A move Brett made. */
+export interface OriginMove { id: string; from: RuleOrigin; to: RuleOrigin; by: string; at: string }
+/** The migration as it can be read back: when it ran, what every row there then was given and why, and his moves since. */
+export interface OriginsRecord { frame: typeof ORIGINS_FRAME; at: string; rows: OriginNote[]; moves: OriginMove[] }
+/** A framework rule he changed: the fields that differ, with his words and the default's. */
+export interface RuleDefault { id: string; origin: RuleOrigin; changed: boolean; label: string; fields: Array<{ field: RuleField; yours: Json; shipped: Json }>; shipped: RuleShipped | null }
+/** The shape of a shell command (amberx-shell's ShellCommandSpec), so this file needs nothing of the shell. */
+export interface RulesStoreCommand { id: string; label: string; group: string; run: (args: Record<string, unknown>) => Promise<unknown> }
 
 export interface RulesQuery { owner?: string | string[]; kind?: string | string[]; appliesTo?: string | string[]; state?: string | string[] }
 export interface RulesSlice { frame: typeof RULES_FRAME; source: 'store' | 'defaults'; version: string; rules: RuleRow[]; reason?: string }
@@ -146,6 +191,101 @@ function fieldOf(f: RuleField, v: unknown): unknown {
   }
 }
 
+/* ------------------------------------------------------------------ origin: whose a row is */
+
+const OLD_TABLE_ID = /^r-[0-9a-f]{8}$/;
+const isOrigin = (v: unknown): v is RuleOrigin => (RULE_ORIGINS as readonly unknown[]).includes(v);
+
+/**
+ * The origin of a row that has none yet, with the reason in plain words: from who wrote it (its owner, its source),
+ * its history (where it was held before the store, the id it was given) and whether its words come from him.
+ * Used once for the rows that were there before origins (`migrateOrigins`) and for the shipped defaults.
+ */
+export function originOf(r: Pick<RuleRow, 'id' | 'owner' | 'kind' | 'source' | 'from'>): { origin: RuleOrigin; reason: string } {
+  if (GATE_OWNERS.includes(r.owner)) return { origin: 'gate', reason: `a check ${r.owner === 'splitter' || r.owner === 'pipeline' ? `the ${r.owner}` : `the ${r.owner.replace('-gate', '')} gate`} runs (its owner is ${r.owner})` };
+  if (r.source === 'brett') return { origin: 'mine', reason: 'Brett added it himself (the store wrote it down as his)' };
+  if (r.owner !== 'framework') return r.kind === 'gate' ? { origin: 'gate', reason: `a gate ${r.owner} registered` } : { origin: 'framework', reason: `${r.owner} registered it; Brett did not write it` };
+  if (OLD_TABLE_ID.test(r.id)) return { origin: 'mine', reason: 'Brett added it in the old console (Build Studio → Rules): its id is one that form made, and the words are his' };
+  if (/^Brett\b/.test(r.from ?? '')) return { origin: 'mine', reason: `Brett said it and it was added for him (${String(r.from).slice(0, 160)})` };
+  return { origin: 'framework', reason: 'the framework shipped it with its first rules file; a build wrote the words' };
+}
+
+/** How many rows each origin has (every row handed in, whatever its state). */
+export function originCounts(rows: readonly Pick<RuleRow, 'origin'>[]): Record<RuleOrigin | 'all', number> {
+  const out = { mine: 0, framework: 0, gate: 0, all: rows.length };
+  for (const r of rows) if (isOrigin(r.origin)) out[r.origin] += 1;
+  return out;
+}
+
+/** How a rule is caught: by code when CI runs a check for it or a check is kept with it, else it is read by the build. */
+export const caughtBy = (r: Pick<RuleRow, 'checks' | 'check'>): RuleCaught => ((r.checks?.length ?? 0) > 0 || !!r.check ? 'code' : 'read');
+
+/** The same, in the words every rule shows: the label, and one line on what that means for this rule. */
+export function caughtWords(r: Pick<RuleRow, 'checks' | 'check' | 'waits' | 'state'>): { by: RuleCaught; label: string; says: string } {
+  const by = caughtBy(r);
+  const does = r.state === 'on' ? 'On: a build that breaks it is stopped and told which rule, where and how to fix it.' : r.state === 'watch' ? 'Watch: a build that breaks it is only told so.' : 'Off: it is not checked.';
+  if (by === 'code') return { by, label: CAUGHT_WORDS.code, says: `A check with no AI looks at every build. ${does}` };
+  return { by, label: CAUGHT_WORDS.read, says: r.waits ? `It needs a check the framework has no kind for yet (${r.waits}). Until then the splitter and every step it applies to read it before the work starts.`
+    : 'It is a judgment call: the splitter and every step it applies to read it before the work starts.' };
+}
+
+/** What differs from the default on a row, his words beside the default's. A framework rule with a difference is "Changed by you". */
+export function ruleDefault(r: RuleRow): RuleDefault {
+  const fields = r.shipped ? r.edited.filter((f) => !same(r[f], r.shipped![f])).map((f) => ({ field: f, yours: r[f] as Json, shipped: r.shipped![f] as Json })) : [];
+  const changed = fields.length > 0;
+  return { id: r.id, origin: r.origin, changed, label: changed ? 'Changed by you' : '', fields, shipped: r.shipped ? snapOf(r.shipped) : null };
+}
+
+/* ------------------------------------------------------------------ a check as data: its shape (the runner says what it finds) */
+
+const CHECK_MAX = 8000;
+const strOrList = (v: unknown): boolean => (typeof v === 'string' && !!v.trim()) || (Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' && x.trim()));
+const regexOk = (v: unknown, flags: unknown): boolean => { try { new RegExp(String(v), typeof flags === 'string' ? flags : ''); return true; } catch { return false; } };
+
+/**
+ * What is wrong with a check as data; [] = it can be kept. The same answers as rules-checks.mjs `checkProblems`
+ * (rules-store.test.ts holds the two together): the store refuses what the runner could not run.
+ */
+export function ruleCheckProblems(c: unknown): string[] {
+  if (!isObj(c)) return ['a check is an object with a kind'];
+  const out: string[] = [];
+  if (!(RULE_CHECK_KINDS as readonly unknown[]).includes(c.kind)) return [`a check's kind is one of: ${RULE_CHECK_KINDS.join(', ')}`];
+  let text = '';
+  try { text = JSON.stringify(c) ?? ''; } catch { text = ''; }
+  if (!text) return ['a check is data that can be saved'];
+  if (text.length > CHECK_MAX) out.push(`a check is at most ${CHECK_MAX} characters as data`);
+  if ('pattern' in c && (typeof c.pattern !== 'string' || !c.pattern || !regexOk(c.pattern, c.flags))) out.push('pattern is not a pattern that can be read');
+  if ('text' in c && (typeof c.text !== 'string' || !c.text)) out.push('text is the words to look for');
+  if ('text' in c && 'pattern' in c) out.push('name text or pattern, not both');
+  if ('except' in c && !strOrList(c.except)) out.push('except is a list of file patterns');
+  const finds = 'text' in c || 'pattern' in c;
+  switch (c.kind) {
+    case 'files':
+      if (!strOrList(c.in)) out.push('in is the files to look in (a pattern like apps/**/*.ts, or a list of them)');
+      if (c.must !== 'have' && c.must !== 'not-have') out.push('must is "have" or "not-have"');
+      break;
+    case 'each':
+      if (typeof c.of !== 'string' || !c.of.trim()) out.push('of is what every one of is looked at: app, plugin, library, or a pattern of folders');
+      if (typeof c.has !== 'string' || !c.has.trim()) out.push('has is the file each one must have (a path or pattern inside its folder)');
+      if ('key' in c && (typeof c.key !== 'string' || !c.key)) out.push('key is the name of a value in that file (a.b.c)');
+      if ('key' in c && finds) out.push('name a key or words to look for, not both');
+      break;
+    case 'count':
+      if (c.of !== 'lines' && c.of !== 'files' && c.of !== 'matches') out.push('of is what is counted: lines, files or matches');
+      if (!strOrList(c.in)) out.push('in is the files to count in');
+      if (!Number.isInteger(c.max) || (c.max as number) < 0) out.push('max is the number at most (0 or more)');
+      if ('per' in c && c.per !== 'file' && c.per !== 'all') out.push('per is "file" or "all"');
+      if (c.of === 'matches' && !finds) out.push('counting matches needs text or a pattern');
+      break;
+    default:
+      if (c.what !== 'command' && c.what !== 'setting' && c.what !== 'file') out.push('what is what must exist: command, setting or file');
+      if (typeof c.id !== 'string' || !c.id.trim()) out.push('id is the command, the setting or the file that must exist');
+      if ('in' in c && (typeof c.in !== 'string' || !c.in.trim())) out.push('in is where it must exist: app, plugin, library, or a pattern of folders');
+      if ('every' in c && typeof c.every !== 'boolean') out.push('every is true (each one must have it) or false (one is enough)');
+  }
+  return out;
+}
+
 /**
  * The shipped defaults as store rows, in order: the framework's own list first (`store.order`), then every other
  * owner's rows as the file lists them. `store.edits` (fields of a shipped rule Brett had changed when the old table
@@ -156,7 +296,7 @@ export function rulesDefaults(doc: unknown): RuleRow[] {
   const d = isObj(doc) ? doc : {};
   const st = isObj(d.store) ? d.store : {};
   const rows: RuleRow[] = [];
-  const base = { value: null, extra: null, source: 'default' as const, edited: [], shipped: null, ownerMay: [], order: 0 };
+  const base = { value: null, extra: null, source: 'default' as const, edited: [], shipped: null, ownerMay: [], order: 0, origin: 'framework' as RuleOrigin, check: null, waits: '' };
   for (const r of (Array.isArray(d.rules) ? d.rules : []) as Array<Record<string, unknown>>) {
     const extra = Object.fromEntries(Object.entries(r).filter(([k]) => !RULE_KEYS.has(k)));
     rows.push({ ...base, id: String(r.id), owner: 'framework', kind: 'rule', title: String(r.title), text: String(r.text), why: String(r.why ?? ''), good: String(r.good ?? ''), bad: String(r.bad ?? ''), fix: String(r.fix ?? ''), appliesTo: [...(r.appliesTo as string[])],
@@ -170,6 +310,7 @@ export function rulesDefaults(doc: unknown): RuleRow[] {
   const edits = isObj(st.edits) ? st.edits : {};
   for (const r of rows) {
     r.shipped = snapOf(r);
+    r.origin = originOf(r).origin;
     const e = edits[r.id];
     if (!isObj(e)) continue;
     r.edited = RULE_FIELDS.filter((f) => f in e);
@@ -192,7 +333,9 @@ export function rulesDefaults(doc: unknown): RuleRow[] {
 function rowOf(r: RuleRow): RuleRow {
   return { id: r.id, owner: r.owner, kind: r.kind, title: r.title, text: r.text, why: r.why, appliesTo: r.appliesTo, state: r.state, order: r.order, checks: r.checks, value: r.value ?? null,
     good: r.good ?? '', bad: r.bad ?? '', fix: r.fix ?? '',
-    extra: r.extra ?? null, source: r.source, edited: r.edited, shipped: r.shipped ? snapOf(r.shipped) : null, ownerMay: r.ownerMay, changedBy: r.changedBy, changedAt: r.changedAt, from: r.from };
+    extra: r.extra ?? null, source: r.source, edited: r.edited, shipped: r.shipped ? snapOf(r.shipped) : null, ownerMay: r.ownerMay, changedBy: r.changedBy, changedAt: r.changedAt, from: r.from,
+    // a row saved before origins reads as the one it is given when they are written down (`migrateOrigins`)
+    origin: isOrigin(r.origin) ? r.origin : originOf(r).origin, check: isObj(r.check) ? (canon(r.check) as RuleCheck) : null, waits: typeof r.waits === 'string' ? r.waits : '' };
 }
 
 const ownerRank = (o: string): number => { const i = (RULE_OWNERS as readonly string[]).indexOf(o); return i < 0 ? 99 : i; };
@@ -214,7 +357,9 @@ export function sliceRules(rows: readonly RuleRow[], q: RulesQuery = {}): RuleRo
 
 /** The version of a list of rows: changes when any row a reader acts on changes. */
 export function rulesVersion(rows: readonly RuleRow[]): string {
-  const text = JSON.stringify(rows.map((r) => canon([r.id, r.owner, r.kind, r.title, r.text, r.why, r.appliesTo, r.state, r.order, r.checks, r.value ?? null, r.extra ?? null, r.good ?? '', r.bad ?? '', r.fix ?? ''])));
+  // a check kept with a rule (or one it waits for) is part of what a reader acts on; a row with neither reads as before
+  const text = JSON.stringify(rows.map((r) => canon([r.id, r.owner, r.kind, r.title, r.text, r.why, r.appliesTo, r.state, r.order, r.checks, r.value ?? null, r.extra ?? null, r.good ?? '', r.bad ?? '', r.fix ?? '',
+    ...(r.check || r.waits ? [r.check ?? null, r.waits ?? ''] : [])])));
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
   return `${rows.length}-${(h >>> 0).toString(16).padStart(8, '0')}`;
@@ -277,9 +422,20 @@ export interface RulesStore {
   unregister(by: RulesBy, owner: string): Promise<string[]>;
   /** the old console's table, read once: rows the store lacks are added as his own, the rest are compared */
   bringOver(by: RulesBy, old: readonly OldRule[], from: string): Promise<BroughtOver>;
+  /**
+   * Write an origin on every row that has none. Runs once: after that it answers what it did then (`ran: false`).
+   * Nothing else in a row changes. `seed()` runs it first, so a host needs no call of its own.
+   */
+  migrateOrigins(): Promise<OriginsRecord & { ran: boolean }>;
+  /** the migration as it can be read back (null = it has not run): every row's origin and why, and his moves since */
+  origins(): Promise<OriginsRecord | null>;
+  /** the one way an origin changes: Brett moves a rule between My rules and Framework rules */
+  moveOrigin(by: RulesBy, id: string, to: string): Promise<RuleRow>;
+  /** keep a check with a rule as data (null = none), or say in plain words which check it waits for; only Brett */
+  setCheck(by: RulesBy, id: string, check: unknown, waits?: string): Promise<RuleRow>;
 }
 
-interface Loaded { rows: Map<string, RuleRow>; rev: number; removed: string[]; at: number }
+interface Loaded { rows: Map<string, RuleRow>; rev: number; removed: string[]; at: number; /** rows saved with no origin yet */ bare: Set<string> }
 
 export function createRulesStore(o: { db: RulesDb; defaults: readonly RuleRow[]; now?: () => Date; cacheMs?: number }): RulesStore {
   const { db } = o;
@@ -307,8 +463,9 @@ export function createRulesStore(o: { db: RulesDb; defaults: readonly RuleRow[];
       const ids = await table().ids();
       const got = await Promise.all(ids.map((id) => table().get(id)));
       const rows = new Map<string, RuleRow>();
-      for (const r of got) if (isObj(r) && typeof r.id === 'string') rows.set(r.id, rowOf(r as unknown as RuleRow));
-      cache = { rows, rev, removed, at: t };
+      const bare = new Set<string>();
+      for (const r of got) if (isObj(r) && typeof r.id === 'string') { rows.set(r.id, rowOf(r as unknown as RuleRow)); if (!isOrigin(r.origin)) bare.add(r.id); }
+      cache = { rows, rev, removed, at: t, bare };
       return cache;
     } catch (e) { throw down(e); }
   }
@@ -318,6 +475,7 @@ export function createRulesStore(o: { db: RulesDb; defaults: readonly RuleRow[];
     try {
       for (const [id, r] of changes) {
         if (r) { await table().put(id, rowOf(r)); l.rows.set(id, rowOf(r)); } else { await table().delete(id); l.rows.delete(id); }
+        l.bare.delete(id);
       }
       if (removed) { await meta().set('removed', removed); l.removed = removed; }
       l.rev += 1;
@@ -339,10 +497,12 @@ export function createRulesStore(o: { db: RulesDb; defaults: readonly RuleRow[];
   function made(input: RuleInput, owner: string, source: RuleSource, by: string, order: number): RuleRow {
     if (!isObj(input)) bad('a rule is an object');
     if (typeof input.id !== 'string' || !ID_RE.test(input.id)) bad(`"${String(input.id)}" is not a rule id (a short lower case name with dashes)`);
-    const r = { id: input.id, owner, order, extra: null, source, edited: [], shipped: null, ownerMay: [], changedBy: by, changedAt: now(), from: typeof input.from === 'string' ? input.from.slice(0, 400) : '' } as unknown as RuleRow;
+    const r = { id: input.id, owner, order, extra: null, source, edited: [], shipped: null, ownerMay: [], changedBy: by, changedAt: now(), from: typeof input.from === 'string' ? input.from.slice(0, 400) : '', check: null, waits: '' } as unknown as RuleRow;
     const src: Record<RuleField, unknown> = { kind: input.kind ?? 'rule', title: input.title, text: input.text, why: input.why ?? '', appliesTo: input.appliesTo ?? [ALL], state: input.state ?? 'on', checks: input.checks ?? [], value: input.value, good: input.good ?? '', bad: input.bad ?? '', fix: input.fix ?? '' };
     for (const f of RULE_FIELDS) set(r, f, fieldOf(f, src[f]));
     if (source !== 'brett') r.shipped = snapOf(r);
+    // whose it is, from who makes it: set here, once
+    r.origin = originOf({ id: '', owner, kind: r.kind, source, from: '' }).origin;
     return rowOf(r);
   }
 
@@ -374,6 +534,7 @@ export function createRulesStore(o: { db: RulesDb; defaults: readonly RuleRow[];
     async get(id) { return (await load()).rows.get(String(id)) ?? null; },
 
     async seed() {
+      await store.migrateOrigins();
       const l = await load(true);
       const out = { added: [] as string[], updated: [] as string[], kept: [] as RuleDifference[] };
       const changes: Array<[string, RuleRow | null]> = [];
@@ -545,6 +706,77 @@ export function createRulesStore(o: { db: RulesDb; defaults: readonly RuleRow[];
       }
       return { ...compareOldRules(old, [...l.rows.values()]), added };
     },
+
+    async origins() {
+      try { const rec = await meta().get('origins', null); return isObj(rec) && rec.frame === ORIGINS_FRAME ? (rec as unknown as OriginsRecord) : null; } catch (e) { throw down(e); }
+    },
+
+    async migrateOrigins() {
+      const done = await store.origins();
+      if (done) return { ...done, ran: false };
+      const l = await load(true);
+      const rows = sliceRules([...l.rows.values()], { state: 'any' });
+      const notes: OriginNote[] = rows.map((r) => {
+        const d = originOf(r);
+        return { id: r.id, owner: r.owner, title: r.title, origin: r.origin, reason: l.bare.has(r.id) || d.origin === r.origin ? d.reason : 'it was made with this origin' };
+      });
+      // only the origin is written: `rowOf` put it on what was read, the rest of the row is what the table held
+      const rec: OriginsRecord = { frame: ORIGINS_FRAME, at: now(), rows: notes, moves: [] };
+      const bare = rows.filter((r) => l.bare.has(r.id));
+      try { await meta().set('origins', rec); } catch (e) { throw down(e); }
+      await save(l, bare.map((r) => [r.id, r]));
+      return { ...rec, ran: true };
+    },
+
+    async moveOrigin(by, id, to) {
+      brett(by, 'moves a rule to another tab');
+      if (to !== 'mine' && to !== 'framework') bad('a rule moves to My rules (mine) or to Framework rules (framework); nothing moves to the gates');
+      const l = await load(true);
+      const cur = need(l, id);
+      if (cur.origin === 'gate') refuse(`"${cur.title}" is a gate of ${cur.owner}; a gate stays with the gates`);
+      if (cur.origin === to) return cur;
+      const next = rowOf({ ...cur, origin: to as RuleOrigin });
+      const rec = (await store.origins()) ?? { frame: ORIGINS_FRAME, at: now(), rows: [], moves: [] };
+      await save(l, [[cur.id, next]]);
+      try { await meta().set('origins', { ...rec, moves: [...rec.moves, { id: cur.id, from: cur.origin, to, by: nameOf(by), at: now() }].slice(-500) }); } catch (e) { throw down(e); }
+      return next;
+    },
+
+    async setCheck(by, id, check, waits = '') {
+      brett(by, 'says how a rule is checked');
+      if (typeof waits !== 'string' || waits.length > TITLE_MAX * 2) bad('what the rule waits for is a short line of text');
+      if (check !== null && check !== undefined) { const wrong = ruleCheckProblems(check); if (wrong.length) bad(`the check cannot be kept: ${wrong.join('; ')}`); }
+      const l = await load(true);
+      const cur = need(l, id);
+      // a rule with a check waits for nothing
+      const next = rowOf({ ...cur, check: (check ?? null) as RuleCheck | null, waits: check ? '' : waits.trim() });
+      if (same(next, cur)) return cur;
+      await save(l, [[cur.id, next]]);
+      return next;
+    },
   };
   return Object.freeze(store);
+}
+
+/**
+ * What this file adds to the shell's `amberx.rules.*` commands (rules-commands.ts has the rest): the move between
+ * tabs, the check kept with a rule, and the origins list. A host adds them with `shell.extend(rulesStoreCommands(…))`;
+ * one that does not answers `not_available` for them and nothing else changes. `by` is the host's to say, as in
+ * rules-commands@1; the two that change something are in `RULES_STORE_PERSON_ONLY`.
+ */
+export function rulesStoreCommands(o: { store: RulesStore; by: () => RulesBy }): RulesStoreCommand[] {
+  const { store } = o;
+  const idOf = (a: Record<string, unknown>): string => (typeof a?.id === 'string' && a.id.trim() ? a.id.trim() : bad('name the rule: { "id": "…" }'));
+  const words = (r: RuleRow) => ({ ...r, originLabel: ORIGIN_WORDS[r.origin].label, caught: caughtWords(r), default: ruleDefault(r) });
+  // the store's own codes as the shell's (as rules-commands@1 does): not there or not reachable = not_available, the rest invalid
+  const cmd = (id: string, label: string, fn: (a: Record<string, unknown>) => Promise<unknown>): RulesStoreCommand => ({ id: `rules.${id}`, label: `Rules store: ${label}`, group: 'Rules store',
+    run: async (a) => { try { return await fn(a ?? {}); } catch (e) { if (e instanceof RulesError) throw Object.assign(e, { code: e.code === 'not_found' || e.code === 'not_available' ? 'not_available' : 'invalid' }); throw e; } } });
+  return [
+    cmd('origin', 'move a rule to My rules or to Framework rules', async (a) => ({ rule: words(await store.moveOrigin(o.by(), idOf(a), String(a.to ?? ''))) })),
+    cmd('check', 'keep a check with a rule', async (a) => ({ rule: words(await store.setCheck(o.by(), idOf(a), a.check ?? null, typeof a.waits === 'string' ? a.waits : '')) })),
+    cmd('origins', 'every rule\'s origin and why', async () => {
+      const rules = (await store.slice({ state: 'any' })).rules;
+      return { counts: originCounts(rules), words: ORIGIN_WORDS, record: await store.origins() };
+    }),
+  ];
 }

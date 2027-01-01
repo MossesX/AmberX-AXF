@@ -14,7 +14,8 @@ function paintView() {
         : view.code === 'not_allowed' ? stateBlock('denied', 'Not allowed', `${view.message || 'This account may not use the AmberX shell.'} Sign in on axHub as an admin, then load this page again.`, [reload('Load the page again')])
           : stateBlock('error', 'The desktop could not be shown', `${view.message || 'The shell did not answer.'} Load the page again; if it stays like this, it needs a fix.`, [reload('Load the page again')]);
     area.replaceChildren(el('div', 'amberx-empty', {}, el('div', 'fx-card', {}, el('div', 'fx-card__body', {}, block))));
-    $('amberx-windows').replaceChildren();
+    closeDeskWindows();
+    putOverlays([]);
     $('amberx-dock').replaceChildren();
     paintWidgets(null, new Map());
     return;
@@ -45,31 +46,24 @@ function paintView() {
   $('amberx-dock').replaceChildren(...drawDock(view, commands));
   // the app on top is in sight in the dock, however many are open
   $('amberx-dock').querySelector('.is-top')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  // a window that fills the screen is over the skin preview: its own title bar has the way back, so the preview's
-  // Back to desktop does not sit on its controls
   // a settings page that came up by itself (from the Settings place, an icon's menu, by voice): only its dialog is
   // drawn, over what was there; the window that carries it stays out of sight and goes with the page
   const open = view.workspace.windows.filter((w) => !w.minimized && !carriesPage(view, w.app));
-  // screens that open as a tab (Opens in, in their settings) share the desktop: the one on top is drawn, with a tab for each
-  const tabbed = open.filter((w) => opensInOf(view, w) === 'tab');
-  const topTab = tabbed.reduce((top, w) => (!top || w.z > top.z ? w : top), null);
-  const shownWindows = open.filter((w) => !tabbed.includes(w) || w === topTab);
-  const covered = shownWindows.some((w) => w.focused && (w.maximized || w === topTab));
-  // the windows engine's stacking numbers only ever grow (every open and every focus adds one); what is drawn is the
-  // order alone (1, 2, 3…), so a window never climbs over the menus, dialogs and toasts that sit above every window
-  const stack = [...shownWindows].sort((a, b) => a.z - b.z);
-  const stacked = shownWindows.map((w) => ({ ...w, z: stack.indexOf(w) + 1 }));
-  const windowNodes = stacked.flatMap((w) => drawWindow(view, commands, w, tabbed));
+  // every open app and plugin is a floating window of the window library (desk/windows.mjs): opened once, then
+  // brought up to date; the library keeps their order, so a window never climbs over the menus, dialogs and toasts
+  drawWindows(view, commands, open);
   const carried = new Set();
   for (const w of view.workspace.windows) {
     if (w.minimized || !carriesPage(view, w.app) || carried.has(w.app)) continue;
     carried.add(w.app);
-    drawWindow(view, commands, w, tabbed);
+    drawWindowSettings(view, commands, w);
   }
   // the desktop's own settings page: a dialog over whatever is open, like every other settings page
   if (view.desktopSettings) { const page = settingsForHere(view.desktopSettings); pageOverlays.push(settingsDialog(page, commands, drawSettings(null, page, commands, null, null, { bare: true }))); }
   if (!pageOverlays.some((n) => n.hasAttribute('data-axf-settings-dialog-of'))) settingsDialogShown = '';
-  $('amberx-windows').replaceChildren(...windowNodes, ...(skinBack && !covered ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []), ...pageOverlays, ...(ctxMenu ? [drawCtx()] : []));
+  // a window that fills the screen is over the skin preview: its own title bar has the way back, so the preview's
+  // Back to desktop does not sit on its controls
+  putOverlays([...(skinBack && !winCovers() ? [skinBack] : []), ...(skinOverlay ? [skinOverlay] : []), ...pageOverlays, ...(ctxMenu ? [drawCtx()] : [])]);
   const deskMenu = $('amberx-deskmenu');
   if (deskMenu) { deskMenu.hidden = !view.desktopMenu?.items?.length; deskMenu.setAttribute('aria-expanded', String(Boolean(ctxMenu) && ctxMenu.owner === view.desktopMenu?.address)); }
   // the widgets, over the wallpaper and under the windows: laid out once the icons and the dock are in place

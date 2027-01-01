@@ -33,7 +33,6 @@ import { APP_FRAME, appManifestProblems, openToUsers, type AppManifest, type App
 import { DESKTOP_ADDRESS, findApp } from './amberx-desktop';
 import { settingAddress, settingsButtonAddress, settingsPart, type SettingsAction, type SettingsItem, type SettingsSection } from './amberx-settings';
 import { SHELL_ID, ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellStore } from './amberx-shell';
-import type { SettingsLevel } from './engines/settingsui';
 
 export const USERS_FRAME = 'amberx-users@1';
 /** Where the owner's decision is kept, in the console's own rows of the shell's part of the store. */
@@ -426,31 +425,31 @@ export function usersCommands(o: UsersCommandsOptions): ShellCommandSpec[] {
 /* ================================================================== the Users section of the Dev Console's settings */
 
 /** The owner's decision as a section of a settings screen: every press is one of the commands above. */
-export async function usersSection(o: { app: { id: string; label: string }; policy: UsersPolicyStore; catalog: () => readonly unknown[]; shown: (level: SettingsLevel) => boolean }): Promise<SettingsSection> {
+export async function usersSection(o: { app: { id: string; label: string }; policy: UsersPolicyStore; catalog: () => readonly unknown[] }): Promise<SettingsSection> {
   const key = (k: string) => `${USERS_SECTION}.${k}`;
   const button = (id: string) => settingsButtonAddress(o.app.id, `users-${id}`);
   const act = (id: string, label: string, cmd: string, args: Record<string, unknown>, more: Partial<SettingsAction> = {}): SettingsAction => ({ id, label, command: command(cmd), args, address: button(id), ...more });
-  const item = (k: string, label: string, hint: string, kind: SettingsItem['kind'], level: SettingsLevel, value: boolean | string): SettingsItem => ({ key: key(k), label, hint, kind, level, shown: o.shown(level), value, address: settingAddress(o.app.id, key(k)), part: settingsPart(USERS_SECTION, key(k)) });
+  const item = (k: string, label: string, hint: string, kind: SettingsItem['kind'], value: boolean | string): SettingsItem => ({ key: key(k), label, hint, kind, value, address: settingAddress(o.app.id, key(k)), part: settingsPart(USERS_SECTION, key(k)) });
   let p: UsersPolicy;
   try { p = await o.policy.get(); } catch { p = closedPolicy(); }
   const open = userCatalog(o.catalog(), p);
   const starter = new Set(p.starter);
   const settings: SettingsItem[] = [
     {
-      ...item('open', 'Open to users', p.open ? 'Everyone signed in on axHub gets a desktop of their own. Your tools are never on it.' : 'Users see a page that says AmberX is not ready for them yet.', 'switch', 'simple', p.open),
+      ...item('open', 'Open to users', p.open ? 'Everyone signed in on axHub gets a desktop of their own. Your tools are never on it.' : 'Users see a page that says AmberX is not ready for them yet.', 'switch', p.open),
       flip: act('open', p.open ? 'Close AmberX to users' : 'Open AmberX to users', p.open ? USERS_COMMANDS.close : USERS_COMMANDS.open, { on: !p.open }),
     },
     {
       ...item('starter', 'Starter set', open.length
         ? `What a new account's desktop starts with (${USERS_STARTER_MAX} at most). Accounts that already have a desktop keep theirs.`
-        : 'No app is for users yet. An app is offered to users when its manifest says it is for everyone, or when you share an app a user built.', 'list', 'simple', String(p.starter.length)),
+        : 'No app is for users yet. An app is offered to users when its manifest says it is for everyone, or when you share an app a user built.', 'list', String(p.starter.length)),
       rows: open.map((m) => ({
         id: m.id, label: m.name, text: starter.has(m.id) ? 'In the starter set' : 'Not in the starter set',
         actions: [starter.has(m.id) ? act(`starter-remove-${m.id}`, 'Take out', USERS_COMMANDS.starterRemove, { app: m.id }) : act(`starter-add-${m.id}`, 'Add', USERS_COMMANDS.starterAdd, { app: m.id })],
       })),
     },
     {
-      ...item('shared', 'Shared apps', p.shared.length ? 'Apps users built that every user may install.' : 'None. An app a user builds stays on their desktop until you share it.', 'list', 'basic', String(p.shared.length)),
+      ...item('shared', 'Shared apps', p.shared.length ? 'Apps users built that every user may install.' : 'None. An app a user builds stays on their desktop until you share it.', 'list', String(p.shared.length)),
       rows: p.shared.map((s) => ({ id: s.manifest.id, label: s.manifest.name, text: `Built by ${s.byName || 'a user'}${s.at ? ` · shared ${s.at.slice(0, 10)}` : ''}`, actions: [act(`unshare-${s.manifest.id}`, 'Stop sharing', USERS_COMMANDS.unshare, { app: s.manifest.id })] })),
       actions: [act('apps', 'What users built', USERS_COMMANDS.apps, {})],
     },

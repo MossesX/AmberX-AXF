@@ -60,6 +60,7 @@ export const ROUTES: readonly AccessRoute[] = Object.freeze([
   route('/page-errors.mjs', READ, 'everyone', 'host', 'what the script imports to log the page\'s own errors'),
   route('/desktop-widget-rules.mjs', READ, 'everyone', 'host', 'what the script imports to lay out the widgets of the desktop: the framework\'s own rules, no data'),
   route('/dropdown.mjs', READ, 'everyone', 'host', 'what the script imports to draw every drop-down: the framework\'s own drop-down (dropdown@1), no data'),
+  route('/windows.mjs', READ, 'everyone', 'host', 'what the script imports to draw every dialog: the framework\'s window and dialog library (window-frame@1), bundled whole, no data'),
   route('/axf.css', READ, 'everyone', 'host', 'the framework\'s stylesheet'),
   route('/desktop.css', READ, 'everyone', 'host', 'the desktop\'s layout'),
   route('/look.css', READ, 'everyone', 'host', 'the look you wear: your own pick'),
@@ -106,6 +107,8 @@ export const SHELL_COMMANDS: Readonly<Record<string, AccessWho>> = Object.freeze
   tips: 'everyone', 'tips.users': 'owner',
   // the widgets of your own desktop: which are on, where, how big, their own settings
   widget: 'everyone', widgets: 'everyone',
+  // your own title bar of each app: what is in it, its order, back to the app's own (desktop-titlebar-edits@1)
+  titlebar: 'everyone',
   // what goes wrong on your own page, logged under your own id
   page: 'everyone',
   // your own files; the store's housekeeping is the owner's (below)

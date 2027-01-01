@@ -1,0 +1,7 @@
+{
+  "id": "text-field",
+  "job": "console",
+  "what": "text-field@1: the one shared text field (framework/core/text-field.ts) and the desktop's piece of it (apps/devconsole/desk/text-field.mjs, text-field.css): a name wraps and stays one value (Enter saves, a pasted line break is a space), step text and notes are real multi-line boxes that grow to eight lines and then scroll inside, search boxes, numbers, dates and passwords stay one line, the cursor and the scroll place outlive a live update, code and logs wrap with a Wrap switch, read-only names wrap; the piece carries the same rules as the framework's; MUST FAIL: a part of the desktop that draws a new text field of its own",
+  "run": "npx -y tsx framework/core/text-field.test.ts",
+  "paths": ["framework/core/text-field.ts", "framework/core/text-field.test.ts", "framework/core/amberx-look.ts", "apps/devconsole/main.mjs", "apps/devconsole/desktop.css", "apps/devconsole/desk/", "framework/cli/ci-checks.d/text-field.json"]
+}

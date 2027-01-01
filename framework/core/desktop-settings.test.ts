@@ -15,7 +15,7 @@ import { createAppSettings } from './amberx-settings';
 import { SHELL_STORE_OWNER, createAmberxShell, type ShellStore } from './amberx-shell';
 import { createSkinPreview } from './amberx-skins';
 import {
-  APPEARANCE_ADDRESS, DESKTOP_MENU_FRAME, DESKTOP_RESET_CONFIRM, DESKTOP_SETTINGS_COMMANDS, DESKTOP_SETTINGS_DOC, DESKTOP_SETTINGS_LIST, DESKTOP_SETTINGS_OWNER, appearanceBox, desktopChanged, desktopMenu, desktopSettingsScreen, matches,
+  APPEARANCE_ADDRESS, DESKTOP_MENU_FRAME, DESKTOP_RESET_CONFIRM, DESKTOP_SETTINGS_COMMANDS, DESKTOP_SETTINGS_LIST, DESKTOP_SETTINGS_OWNER, RETIRED_DESKTOP_SETTINGS_DOC, appearanceBox, desktopChanged, desktopMenu, desktopSettingsScreen, matches,
   type DesktopMenuItem, type DesktopSettingsScreen,
 } from './desktop-settings';
 import { createSettingsPages, type SettingsOwner } from './settings-page';
@@ -52,11 +52,13 @@ const assets: LookAssets = (type, id) => byRef.get(`${type}/${id}`) ?? null;
 
 /* ------------------------------------------------------------------ pure */
 
-const levels = [{ id: 'simple', label: 'Simple', hint: '' }, { id: 'basic', label: 'Basic', hint: '' }, { id: 'developer', label: 'Developer', hint: '' }, { id: 'administrator', label: 'Administrator', hint: '' }] as const;
-const bare = desktopSettingsScreen({ tiles: [], opens: [], level: 'basic', levelBar: true }, levels as any);
+
+const bare = desktopSettingsScreen({ tiles: [] });
 check('the page lists Desktop, Dock and Windows, and never Appearance', same(bare.sections.map((s) => s.label), ['Desktop', 'Dock', 'Windows']) && !JSON.stringify(bare).includes('"Appearance"'));
 check('with no apps every section says so, and nothing can be pressed that does nothing', bare.sections[1]!.note && bare.sections[2]!.note && !bare.sections[0]!.settings.some((i) => i.key === 'desktop.reset') && bare.sections[0]!.settings.some((i) => i.kind === 'info'));
-check('every setting it lists has a plain name, a level and a section', DESKTOP_SETTINGS_LIST.every((s) => /^[A-Z][a-z]/.test(s.label) && s.level && s.section));
+check('every setting it lists has a plain name and a section, and none has a level; the level toolbar and Where it opens are not on the list', DESKTOP_SETTINGS_LIST.every((s) => /^[A-Z][a-z]/.test(s.label) && s.section && !('level' in s)) && !DESKTOP_SETTINGS_LIST.some((s) => s.key === 'levelBar' || s.key === 'opens'));
+check('the page has no level, no level toolbar and no Where it opens, and a state written before that still hands them over breaks nothing', !('level' in bare) && !('levelBar' in bare) && !('levels' in bare) && !('placement' in bare)
+  && same(desktopSettingsScreen({ tiles: [], opens: [{ id: 'chimes', label: 'Chimes', now: 'dialog', choices: ['window', 'tab', 'dialog'], byDefault: 'window' }], level: 'simple', levelBar: false }, [{ id: 'simple' }]), bare));
 check('the box: a skin\'s group goes with its choice, so the drop-down shows Professional and Fun', (() => { const b = appearanceBox({ list: [{ id: 'harbor', name: 'Harbor', caption: '', group: 'Professional' }, { id: 'diner', name: 'Diner', caption: '', group: 'Fun' }], inForce: { id: 'amberx-starter', name: 'Starter', picked: false, mode: 'system' } }); return b.skin.options![1]!.group === 'Professional' && b.skin.options![2]!.group === 'Fun' && b.skin.options![0]!.group === undefined; })());
 check('the box: Default first, three sides, nothing else', (() => { const b = appearanceBox({ list: [{ id: 'harbor', name: 'Harbor', caption: '' }], inForce: { id: 'amberx-starter', name: 'Starter', picked: false, mode: 'system' } }); return b.skin.options![0]!.id === 'default' && b.skin.options![0]!.on && same(b.side.options!.map((o) => o.id), ['light', 'dark', 'system']) && b.side.options![2]!.on; })());
 check('the default skin pinned to a side still reads as Default', appearanceBox({ list: [{ id: 'harbor', name: 'Harbor', caption: '' }], inForce: { id: 'amberx-starter', name: 'Starter', picked: true, mode: 'dark' } }).skin.value === 'default');
@@ -89,7 +91,7 @@ check('no apps, no windows: only the settings', same(ids(desktopMenu({ appearanc
 
 /* ------------------------------------------------------------------ one desktop of one person */
 
-function desktopOf() {
+function desktopOf(who: 'owner' | 'user' = 'owner') {
   const data = new Map<string, unknown>();
   const store = (owner: string): ShellStore & { list(o?: { prefix?: string; after?: string }): Promise<{ items: Array<{ path: string }>; next: string }> } => ({
     value: async (rel, fallback = null) => (data.has(`${owner}|${rel}`) ? JSON.parse(JSON.stringify(data.get(`${owner}|${rel}`))) : fallback),
@@ -101,7 +103,10 @@ function desktopOf() {
   const appSettings = createAppSettings({ shell, store, assets, desktop: true });
   const owners: SettingsOwner[] = [];
   let skins: ReturnType<typeof createSkinPreview> | null = null;
-  const pages = createSettingsPages({ shell, settings: appSettings, owners: () => owners, store, skins: () => skins });
+  // whose desktop it is: the owner's own, or a user's (who has no say over everybody else's tips)
+  let usersSay: 'choice' | 'off' = 'choice';
+  const policy = who === 'owner' ? { get: async () => usersSay, set: async (v: 'choice' | 'off') => { usersSay = v; return v; } } : { get: async () => usersSay };
+  const pages = createSettingsPages({ shell, settings: appSettings, owners: () => owners, store, skins: () => skins, tips: { who, policy } });
   skins = createSkinPreview({ shell, assets, store });
   const add = (id: string, label: string) => { shell.install({ id, label, kind: 'app' }); owners.push({ id, label, kind: 'app', manifest: { noSettings: `${label} has nothing to choose at all.` } }); };
   return { shell, pages, data, add, owners };
@@ -145,7 +150,7 @@ check('clearing the search shows everything again', place.rows.length === 6 && !
 r = await run(place.rows[0]!.open.command, place.rows[0]!.open.args);
 let p = await page();
 check('the row opens the desktop settings, over the place (it stays under the dialog)', r.ok && !!p && p.label === 'Desktop settings' && !!(await A.pages.place()).screen);
-check('the page has the level toolbar, search and a Back', p!.levelBar && p!.levels.length === 4 && !!(p as any).search && p!.close.label === 'Back');
+check('the page has search and a Back, and no level toolbar', !('levelBar' in p!) && !('levels' in p!) && !('level' in p!) && !!(p as any).search && p!.close.label === 'Back');
 r = await run(p!.close.command, p!.close.args);
 check('Back closes it', r.ok && (await page()) === null);
 r = await A.shell.voice('desktop settings');
@@ -184,18 +189,24 @@ r = await run(item('desktop.pin.notes').flip.command, item('desktop.pin.notes').
 p = (await page())!;
 check('a pin switch pins it in the dock', r.ok && (await A.shell.workspace()).dock.some((d) => d.id === 'notes' && d.pinned) && item('desktop.pin.notes').value === true && item('desktop.pin.notes').changed);
 
-// Windows: no plugin on its own here, so nothing to choose
-check('Windows says there is no choice where there is none', !!p.sections.find((s) => s.label === 'Windows')!.note);
+// Windows: where the buttons of a window sit and how tall its bar is; nothing about where anything opens
+check('Windows has the window buttons and bar, and no Where it opens', (() => { const w = p.sections.find((s) => s.label === 'Windows')!; return w.settings.length >= 2 && !w.settings.some((i) => /^desktop\.opens\./.test(i.key) || /where it opens/i.test(i.label)); })());
 
-// level, level toolbar, search, only what differs
-await run('amberx.desktop.settings.level', { level: 'simple' });
-p = (await page())!;
-check('Simple hides the order (Basic) under More settings, and the level is kept on axHub', p.level === 'simple' && item('desktop.order')?.shown === false && (A.data.get(`${SHELL_STORE_OWNER}|${DESKTOP_SETTINGS_DOC}`) as any)?.level === 'simple');
-await run('amberx.desktop.settings.levelbar', { on: false });
-check('the level toolbar can be hidden', (await page())!.levelBar === false);
-await run('amberx.desktop.settings.levelbar', { on: true });
-await run('amberx.desktop.settings.level', { level: 'basic' });
-check('back to the defaults leaves no row behind', !A.data.has(`${SHELL_STORE_OWNER}|${DESKTOP_SETTINGS_DOC}`));
+// no levels: every setting shows; a level saved before is not read and its row is removed
+check('every setting of the page shows and none says a level', p.sections.every((sec) => sec.settings.every((i) => !('level' in i) && !('shown' in i))) && !!item('desktop.order'), JSON.stringify(p.sections.flatMap((sec) => sec.settings.filter((i) => 'level' in i || 'shown' in i).map((i) => i.key))));
+{
+  const ids = A.shell.commands().map((c) => c.id);
+  check('there is no level command and no level toolbar command for the desktop settings', !ids.includes('amberx.desktop.settings.level') && !ids.includes('amberx.desktop.settings.levelbar') && !ids.includes('amberx.settings.opens') && !('level' in DESKTOP_SETTINGS_COMMANDS) && !('levelBar' in DESKTOP_SETTINGS_COMMANDS));
+  const said = await A.shell.voice('desktop settings level simple');
+  check('"desktop settings level simple" picks no level and saves nothing', (said as any).command !== 'amberx.desktop.settings.level' && !A.data.has(`${SHELL_STORE_OWNER}|${RETIRED_DESKTOP_SETTINGS_DOC}`), JSON.stringify(said).slice(0, 200));
+  if (!(await page())) await run('amberx.desktop.settings');
+  // saved before Dec 31 2026: the page at Simple with its level toolbar hidden
+  await run('amberx.desktop.settings.close');
+  A.data.set(`${SHELL_STORE_OWNER}|${RETIRED_DESKTOP_SETTINGS_DOC}`, { level: 'simple', levelBar: false });
+  await run('amberx.desktop.settings');
+  p = (await page())!;
+  check('a level and a hidden toolbar saved before break nothing: the page is whole, the order (once Basic) shows, and the row is gone from axHub', !!item('desktop.order') && !('level' in p) && !A.data.has(`${SHELL_STORE_OWNER}|${RETIRED_DESKTOP_SETTINGS_DOC}`));
+}
 await run('amberx.desktop.settings.find', { text: 'pinned' });
 p = (await page())!;
 check('search filters the page', (p as any).search.text === 'pinned' && p.sections.every((s) => s.label === 'Dock'), p.sections.map((s) => s.label).join());
@@ -280,7 +291,7 @@ await run('amberx.window.close', { app: topApp });
 
 /* ------------------------------------------------------------------ a second person keeps their own */
 
-const B = desktopOf();
+const B = desktopOf('user');
 B.add('notes', 'Notes');
 await A.shell.run('amberx.appearance.skin', { skin: 'harbor' });
 await A.shell.run('amberx.tile.hide', { app: 'notes' });
@@ -292,6 +303,16 @@ check('a second user sees their own desktop: the first one\'s hidden icon and sk
 await B.shell.run('amberx.appearance.side', { side: 'dark' });
 check('and what they pick stays theirs', (await B.pages.place()).screen!.appearance!.side.value === 'dark' && (await A.pages.place()).screen!.appearance!.side.value === 'system' && (A.data.get(`${SHELL_STORE_OWNER}|${LOOK_DOC}`) as any)?.skin?.id === 'harbor');
 
+// what only the owner may set is decided by whose desktop it is, never by a level (Tips for users was Administrator)
+{
+  if (!(await page())) await run('amberx.desktop.settings');
+  const mine = (await page())!.sections.flatMap((x) => x.settings as any[]);
+  const theirs = (await B.pages.desktop())!.sections.flatMap((x) => x.settings as any[]);
+  check('the owner has Tips for users on his page, with no level on it', mine.some((i) => i.key === 'desktop.desktop.tips.users' && !('level' in i) && !('shown' in i)), mine.map((i) => i.key).join(' '));
+  check('a second user does not see it, and has their own tips switch', !theirs.some((i) => /tips\.users/.test(i.key) || /tips for users/i.test(i.label)) && theirs.some((i) => i.key === 'desktop.desktop.tips'), theirs.map((i) => i.key).join(' '));
+  const tried = await B.shell.run('amberx.tips.users', { users: 'off' });
+  check('and cannot change it: their desktop has no such command, by a press or by voice', !tried.ok && !B.shell.commands().some((c) => c.id === 'amberx.tips.users') && (await B.shell.voice('turn tips for users off') as any).command !== 'amberx.tips.users' && A.shell.commands().some((c) => c.id === 'amberx.tips.users'));
+}
 const bm = await B.pages.desktopMenu();
 check('a second user\'s menu is their own: the first one\'s hidden icon is not in it', !flat(bm.items).some((i) => i.id === 'show-notes') && flat(bm.items).find((i) => i.id === 'side-dark')?.on === true);
 console.log(`desktop-settings: ${passed} passed, ${failed} failed`);

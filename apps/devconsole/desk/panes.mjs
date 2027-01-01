@@ -321,7 +321,7 @@ function drawPanes(w, screen, commands) {
     ? commandButton(cmd(id), args, 'fx-iconbtn', { address: at('button', o.address ?? id.replace(/\./g, '-')), label, title: label }, ...parts(icon(glyph)))
     : commandButton(cmd(id), args, 'fx-btn fx-btn--ghost fx-btn--sm', { address: at('button', o.address ?? id.replace(/\./g, '-')), label, title: label }, words(o.text ?? label)));
   const tools = (name, ...nodes) => el('div', 'fx-panes__tools', { role: 'toolbar', 'aria-label': name, 'data-axf-toolbar': `${app}-${name.toLowerCase().replace(/[^a-z]+/g, '-')}` }, ...nodes.filter(Boolean));
-  const head = (title, level, ...nodes) => el('header', 'fx-panes__head', {}, el(level, 'fx-panes__title fx-text fx-text--strong', {}, title), ...nodes);
+  const head = (title, level, ...nodes) => el('header', 'fx-panes__head', {}, el(level, 'fx-panes__title fx-text fx-text--strong amberx-wrap', {}, title), ...nodes);
   const part = (name, label, width, ...nodes) => {
     const node = el('section', `fx-panes__part fx-panes__part--${name}`, { 'aria-label': label, 'data-axf-target': at('part', name), 'data-axf-pane': name }, ...nodes);
     if (width) placePane(node, width);
@@ -350,12 +350,17 @@ function drawPanes(w, screen, commands) {
     if (typing?.app === app && !mine) typing = null;
     // a filter pressed while a search waits to be sent stays on: the search goes out with the filters as they are now
     if (mine) typing.args = S.args;
-    const input = el('input', '', { type: 'text', role: 'searchbox', value: mine ? typing.value : S.value, placeholder: S.placeholder, 'aria-label': S.label, 'data-axf-target': at('field', 'search'), 'data-axf-command': cmd('open')?.id, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'search' });
+    // the shared text field's one-line kind: a search box stays one line (Enter asks at once)
+    const input = deskField({ kind: 'search', className: '', value: mine ? typing.value : S.value, placeholder: S.placeholder, label: S.label, address: at('field', 'search'), command: cmd('open')?.id, enterHint: 'search', onEnter: () => sendSearch() });
+    // (the search's own clear button is drawn beside it, so the browser's own is not wanted)
+    input.type = 'text';
+    input.setAttribute('role', 'searchbox');
+    input.setAttribute('autocapitalize', 'off');
+    input.setAttribute('spellcheck', 'false');
     input.addEventListener('click', (e) => e.stopPropagation());
     input.addEventListener('input', () => typeSearch(app, input.value, S.args));
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
-      if (e.key === 'Enter') { e.preventDefault(); sendSearch(); }
       if (e.key === 'Escape' && input.value) { e.preventDefault(); input.value = ''; typeSearch(app, '', S.args); sendSearch(); }
     });
     if (!cmd('open')) input.disabled = true;
@@ -375,13 +380,14 @@ function drawPanes(w, screen, commands) {
   };
   // a list that is no saved view yet can be kept as one: a name, then Save (or Enter)
   const saveView = () => {
-    const input = el('input', 'fx-input fx-input--sm', { type: 'text', value: viewNames.get(app) ?? '', maxlength: '60', placeholder: 'Name this view', 'aria-label': 'Name for this view', 'data-axf-target': at('field', 'view-name'), autocomplete: 'off' });
+    // a name: one value that wraps, Enter saves it
+    const input = deskField({ kind: 'text', className: 'fx-input', size: 'sm', value: viewNames.get(app) ?? '', max: 60, placeholder: 'Name this view', label: 'Name for this view', address: at('field', 'view-name'), enterHint: 'done', onEnter: () => send() });
     const b = el('button', 'fx-btn fx-btn--sm', { type: 'button', 'data-axf-target': at('button', 'view-save'), 'data-axf-command': cmd('view.save')?.id, title: 'Save this search and these filters as a view' }, words('Save view'));
     const send = () => { const name = input.value.trim(); if (!name) return; viewNames.delete(app); void run(`${app}.view.save`, { name }, false, true); };
     b.disabled = !cmd('view.save') || !input.value.trim();
     input.addEventListener('click', (e) => e.stopPropagation());
     input.addEventListener('input', () => { viewNames.set(app, input.value); b.disabled = !cmd('view.save') || !input.value.trim(); });
-    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') send(); });
+    input.addEventListener('keydown', (e) => e.stopPropagation());
     b.addEventListener('click', (e) => { e.stopPropagation(); send(); });
     return el('div', 'fx-panes__save', {}, input, b);
   };
@@ -502,10 +508,12 @@ function drawPanes(w, screen, commands) {
     const isOpen = waitDetail ? wait.id === r.id : rule && rule.id === r.id;
     const menuOpen = rowMenu?.app === app && rowMenu.id === r.id;
     const node = el('div', `fx-panes__row${isOpen ? ' is-open' : ''}${r.ticked ? ' is-ticked' : ''}${menuOpen ? ' is-menu' : ''}`, { role: 'listitem', 'data-axf-target': at('row', r.id), 'data-axf-row': r.id, 'aria-current': isOpen ? 'true' : undefined, ...(r.drag ? { 'data-axf-drag': r.drag.group, 'data-axf-place': String(r.drag.place) } : {}) });
-    // the long name ends cleanly here; all of it shows on hover, and in full when it is opened
+    // a long name wraps here and may stop after three lines (a compact list); all of it shows on hover, and in full when it is opened
+    const name = marked(r.title, marks, 'fx-panes__name fx-text amberx-wrap');
+    name.setAttribute('data-lines', '3');
     const open = commandButton(cmd('show'), { id: r.id }, 'fx-panes__open', { address: `${at('row', r.id)}/button:open`, label: `Rule ${r.number}, ${r.title}, ${r.stateLabel}, ${r.checkedLabel}, last result: ${r.lastLabel}`, title: r.title, pressed: Boolean(isOpen) },
       words(String(r.number), 'fx-panes__num'),
-      el('span', 'fx-panes__main', {}, marked(r.title, marks, 'fx-panes__name fx-text'),
+      el('span', 'fx-panes__main', {}, name,
         // what a column that does not fit would have said, under the name
         el('span', 'fx-panes__meta', {}, words(r.stateLabel, 'fx-panes__m fx-panes__m--state'), words(r.applies, 'fx-panes__m fx-panes__m--applies'), words(r.checkedLabel, 'fx-panes__m fx-panes__m--checked'), words(r.lastLabel, 'fx-panes__m fx-panes__m--last')),
         ...(tall && r.says ? [marked(r.says, marks, 'fx-panes__says')] : []),
@@ -783,7 +791,7 @@ function drawPanes(w, screen, commands) {
   };
   const docHead = () => el('header', 'fx-panes__dochead', {},
     el('div', 'fx-panes__docname', {},
-      el('h3', 'fx-heading fx-heading--2', {}, marked(rule.title, marks, '')),
+      el('h3', 'fx-heading fx-heading--2', {}, marked(rule.title, marks, 'amberx-wrap')),
       ...(D.canEdit && cmd('edit') ? [(() => {
         const b = commandButton(cmd('edit'), { id: rule.id }, 'fx-btn fx-btn--sm', { address: at('button', 'rule-edit'), label: `Edit rule ${rule.number}`, title: 'Edit this rule here' }, words(D.draftWaiting ? 'Edit (changes not saved)' : 'Edit'));
         b.addEventListener('click', () => { focusNext = at('field', 'edit-text'); }, true);
@@ -857,10 +865,9 @@ function drawPanes(w, screen, commands) {
     const preview = el('p', 'fx-panes__reads', { 'aria-live': 'polite' }, readsOf());
     const field = (id, label, hint, o = {}) => {
       const fid = `axf-rule-${app}-${id}`;
-      const common = { id: fid, 'data-axf-target': at('field', `edit-${id}`), 'data-axf-command': cmd('edit.type')?.id, 'aria-describedby': `${fid}-hint`, maxlength: String(o.max), autocomplete: 'off' };
-      const input = o.single ? el('input', 'fx-input fx-field__input', { ...common, type: 'text', value: values[id] }) : el('textarea', 'fx-input fx-field__input fx-panes__area', { ...common, rows: String(o.lines ?? 3) });
-      if (!o.single) input.value = values[id];
-      input.disabled = !cmd('edit.type');
+      // the shared text field: the name is one value that wraps (Enter saves); the rule's text, why, good, bad and fix
+      // are multi-line boxes that grow with the text (Enter is a new line, Ctrl or the command key with Enter saves)
+      const input = deskField({ kind: o.single ? 'text' : 'lines', id: fid, className: o.single ? 'fx-input fx-field__input' : 'fx-input fx-field__input fx-panes__area', address: at('field', `edit-${id}`), command: cmd('edit.type')?.id, describedBy: `${fid}-hint`, max: o.max, value: values[id], disabled: !cmd('edit.type'), enterHint: o.single ? 'done' : undefined, onEnter: () => { if (saveButton && !saveButton.disabled) saveButton.click(); } });
       input.addEventListener('click', (e) => e.stopPropagation());
       input.addEventListener('input', () => {
         values[id] = input.value;
@@ -870,7 +877,6 @@ function drawPanes(w, screen, commands) {
       });
       input.addEventListener('keydown', (e) => {
         e.stopPropagation();
-        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveButton?.click(); }
         if (e.key === 'Escape') { e.preventDefault(); document.querySelector(`[data-axf-screen="${app}"] [data-axf-edit-cancel]`)?.click(); }
       });
       return el('div', 'fx-field', {}, el('label', 'fx-field__label', { for: fid }, label), input, el('p', 'fx-field__hint', { id: `${fid}-hint` }, hint));
@@ -917,10 +923,10 @@ function drawPanes(w, screen, commands) {
     const preview = el('p', 'fx-panes__reads', { 'aria-live': 'polite' }, readsOf());
     const field = (p0) => {
       const fid = `axf-rule-${app}-new-${p0.id}`;
-      const common = { id: fid, 'data-axf-target': at('field', `new-${p0.id}`), 'data-axf-command': cmd(A.type.command)?.id, 'aria-describedby': `${fid}-hint`, maxlength: String(p0.max), autocomplete: 'off' };
-      const input = p0.lines === 1 ? el('input', 'fx-input fx-field__input', { ...common, type: 'text', value: values[p0.id] }) : el('textarea', 'fx-input fx-field__input fx-panes__area', { ...common, rows: String(p0.lines) });
-      if (p0.lines !== 1) input.value = values[p0.id];
-      input.disabled = !cmd(A.type.command);
+      // the shared text field: a one-line part (the name) is one value that wraps, Enter saves; the others are
+      // multi-line boxes that grow with the text (Ctrl or the command key with Enter saves)
+      const one = p0.lines === 1;
+      const input = deskField({ kind: one ? 'text' : 'lines', id: fid, className: one ? 'fx-input fx-field__input' : 'fx-input fx-field__input fx-panes__area', address: at('field', `new-${p0.id}`), command: cmd(A.type.command)?.id, describedBy: `${fid}-hint`, max: p0.max, value: values[p0.id], disabled: !cmd(A.type.command), enterHint: one ? 'done' : undefined, onEnter: () => { if (saveButton && !saveButton.disabled) saveButton.click(); } });
       input.addEventListener('click', (e) => e.stopPropagation());
       input.addEventListener('input', () => {
         values[p0.id] = input.value;
@@ -928,10 +934,7 @@ function drawPanes(w, screen, commands) {
         if (p0.id === 'title' || p0.id === 'text') preview.textContent = readsOf();
         if (saveButton) saveButton.disabled = !cmd(A.save.command) || !values.title.trim() || !values.text.trim();
       });
-      input.addEventListener('keydown', (e) => {
-        e.stopPropagation();
-        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveButton?.click(); }
-      });
+      input.addEventListener('keydown', (e) => e.stopPropagation());
       return el('div', 'fx-field', {}, el('label', 'fx-field__label', { for: fid }, p0.label), input, el('p', 'fx-field__hint', { id: `${fid}-hint` }, p0.hint));
     };
     const byId = (id) => A.parts.find((p0) => p0.id === id);

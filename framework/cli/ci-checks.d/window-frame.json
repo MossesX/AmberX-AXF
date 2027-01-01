@@ -1,0 +1,7 @@
+{
+  "id": "window-frame",
+  "job": "engine",
+  "what": "no app draws its own frame: every app and plugin on the new desktop (apps/devconsole/plugins) is looked at for a window frame, a title bar or a dialog frame of its own instead of the window and dialog library (framework/libs/windows), and for a manifest that names a title bar, window frame or dialog asset the framework does not have; each is named by file and line with what to do instead",
+  "run": "node framework/spec/check-window-frame.mjs",
+  "paths": ["apps/devconsole/plugins/", "framework/spec/check-window-frame.mjs", "framework/libs/windows/", "framework/assets/window-frame/", "framework/assets/dialog/", "framework/assets/title-bar/", "framework/cli/ci-checks.d/window-frame.json"]
+}

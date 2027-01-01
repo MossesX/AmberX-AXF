@@ -6,7 +6,7 @@
  * Read only: this file opens files that ship in the image and never makes or changes one (the container's file
  * system is read-only). Nothing here is data, a setting or a credential; those are rows in Postgres on axHub.
  *
- *   image    <host.mjs's folder>/web/{index.html,main.mjs,page-errors.mjs,desktop-widget-rules.mjs,dropdown.mjs,desktop.css,axf.css,desk/},  /assets/<type>/<id>.json,  /apps/<id>.json,
+ *   image    <host.mjs's folder>/web/{index.html,main.mjs,page-errors.mjs,desktop-widget-rules.mjs,dropdown.mjs,windows.mjs,windows.css,desktop.css,axf.css,desk/},  /assets/<type>/<id>.json,  /apps/<id>.json,
  *            /plugins/<folder>/{plugin.json,<code>}  and  /landed/<type>/<id>.json
  *   checkout apps/devconsole/{index.html,main.mjs,page-errors.mjs,desktop.css,desk/,app.manifest.json,plugins/,assets/}, framework/ui/axf.css, framework/assets/<type>/<id>.json
  *
@@ -25,6 +25,7 @@
  * its code files, so the loader checks the contract before anything runs (`plugins.ts` loads the code itself).
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOOK_ASSET_TYPES, type LookAsset, type LookAssets } from '../../../framework/core/amberx-look';
@@ -105,6 +106,30 @@ export function readPluginFolders(root: string): HostPluginFiles[] {
   return out;
 }
 
+/**
+ * The window and dialog library (framework/libs/windows) as one module the page imports: the image has it bundled
+ * when it was built (the Dockerfile's build stage); a checkout bundles it here, once, with the esbuild the host is
+ * built with. No esbuild in a checkout stops the host from starting: a page without its dialogs is never served.
+ */
+export function bundleWindowsLibrary(root: string): string {
+  type Esbuild = { buildSync: (o: Record<string, unknown>) => { outputFiles?: Array<{ text: string }> } };
+  // where esbuild may be: named outright, this app's own (npm ci in apps/devconsole), the repo's, or the one tsx
+  // brought with it (a run of `npx tsx`: its loader is named in the process's own arguments)
+  const from = [join(root, 'apps/devconsole/package.json'), join(root, 'package.json'),
+    ...process.execArgv.map((a) => a.replace(/^file:\/\//, '')).filter((a) => /[\\/]tsx[\\/]/.test(a))];
+  let esbuild: Esbuild | null = null;
+  for (const name of [process.env.AXF_ESBUILD, 'esbuild']) {
+    if (!name) continue;
+    for (const at of from) {
+      try { esbuild = createRequire(at)(name) as Esbuild; break; } catch { /* the next one */ }
+    }
+    if (esbuild) break;
+  }
+  if (!esbuild) throw new Error('the window and dialog library cannot be bundled: no esbuild here (npm ci in apps/devconsole, or set AXF_ESBUILD)');
+  const out = esbuild.buildSync({ entryPoints: [join(root, 'framework/libs/windows/index.ts')], bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, write: false, logLevel: 'silent' });
+  return out.outputFiles?.[0]?.text ?? '';
+}
+
 export function loadHostFiles(): HostFiles {
   const here = dirname(fileURLToPath(import.meta.url));
   const image = existsSync(join(here, 'web/index.html'));
@@ -146,7 +171,7 @@ export function loadHostFiles(): HostFiles {
     apps, widgets,
     landed: readLanded(image ? join(here, 'landed') : resolve(here, '../assets')),
     plugins: readPluginFolders(image ? join(here, 'plugins') : resolve(here, '../plugins')),
-    page: { fonts: readFonts(image ? join(web, 'fonts') : resolve(here, '../../../framework/libs/skins/fonts')), html: read(join(web, 'index.html')), script: whole('main.mjs'), widgetRules: read(image ? join(web, 'desktop-widget-rules.mjs') : resolve(here, '../../../framework/core/engines/desktop-widget-rules.mjs')), dropdown: read(image ? join(web, 'dropdown.mjs') : resolve(here, '../../../framework/core/dropdown.mjs')), errorsScript: read(join(web, 'page-errors.mjs')), baseCss: read(css), desktopCss: whole('desktop.css') },
+    page: { fonts: readFonts(image ? join(web, 'fonts') : resolve(here, '../../../framework/libs/skins/fonts')), html: read(join(web, 'index.html')), script: whole('main.mjs'), widgetRules: read(image ? join(web, 'desktop-widget-rules.mjs') : resolve(here, '../../../framework/core/engines/desktop-widget-rules.mjs')), dropdown: read(image ? join(web, 'dropdown.mjs') : resolve(here, '../../../framework/core/dropdown.mjs')), windows: image ? read(join(web, 'windows.mjs')) : bundleWindowsLibrary(resolve(here, '../../..')), errorsScript: read(join(web, 'page-errors.mjs')), baseCss: read(css), desktopCss: `${whole('desktop.css')}\n${read(image ? join(web, 'windows.css') : resolve(here, '../../../framework/libs/windows/windows.css'))}` },
     assets: (type, id) => byRef.get(`${type}/${id}`) ?? null,
     assetCount: byRef.size,
   };

@@ -14,12 +14,17 @@
  *   - a change Brett made is lost when the default changes, or he is not shown the difference
  *   - an owner's rules stay behind after it unregistered, or one owner takes another's rule
  *   - the store or the door keeps anything anywhere but the database it is handed
+ *   - a row that was there before origins does not get one, or anything else in it changes; the migration runs twice
+ *   - an origin changes any other way than by Brett's move
+ *   - a framework rule he changed does not give its default's words, or cannot be put back
+ *   - the store keeps a check the runner could not run (the kinds and their answers differ between the two)
  */
 import { createAmberxDb } from './amberx-db';
 import { standInData, standInWalls } from './amberx-db-standin';
 import { RULES_API_PATH, createRulesApi, createRulesClient } from './rules-api';
 import {
-  RULES_FRAME, RULES_OWNER, RULES_TABLE, RULE_OWNERS, compareOldRules, createRulesStore, defaultSlice, rulesBrief, rulesDefaults, rulesVersion, sliceRules,
+  CAUGHT_WORDS, GATE_OWNERS, ORIGINS_FRAME, RULES_FRAME, RULES_OWNER, RULES_STORE_PERSON_ONLY, RULES_TABLE, RULE_CHECK_KINDS, RULE_ORIGINS, RULE_OWNERS,
+  caughtBy, caughtWords, compareOldRules, createRulesStore, defaultSlice, originCounts, originOf, ruleCheckProblems, ruleDefault, rulesBrief, rulesDefaults, rulesStoreCommands, rulesVersion, sliceRules,
   type OldRule, type RuleRow, type RulesBy, type RulesDb,
 } from './rules-store';
 
@@ -105,11 +110,15 @@ check('the plugin-folder rule keeps the data its check reads', Array.isArray((de
 check('the framework rules CI checks are still the file\'s', doc.rules.every((r: any) => eq(defaults.find((d) => d.id === r.id)?.checks, r.checks)));
 
 // TypeScript and Node read the defaults the same
+// (the Node reader's rows carry no origin, check or waits yet: builds get every origin together, and the pipeline
+// hands the runner the store's own rows; the rest of a row reads the same in both)
+const bareRow = (r: RuleRow) => { const { origin: _o, check: _c, waits: _w, ...rest } = r as any; return rest; };
+const bareRows = (rows: readonly RuleRow[]) => rows.map(bareRow);
 const nodeRows: RuleRow[] = FR.storeDefaults(doc);
-check('framework-rules.mjs storeDefaults = rulesDefaults', eq(nodeRows, defaults));
+check('framework-rules.mjs storeDefaults = rulesDefaults', eq(nodeRows, bareRows(defaults)));
 for (const q of [{}, { owner: 'framework' }, { owner: 'pipeline', kind: 'gate' }, { appliesTo: 'ui' }, { appliesTo: 'plugin,server', state: 'any' }, { owner: ['sandbox-gate', 'merge-gate'] }, { owner: 'plugins/none' }]) {
-  check(`the same slice in both (${JSON.stringify(q)})`, eq(FR.sliceRules(nodeRows, q), sliceRules(defaults, q)) && FR.rulesVersion(FR.sliceRules(nodeRows, q)) === rulesVersion(sliceRules(defaults, q)));
-  check(`the same defaults answer in both (${JSON.stringify(q)})`, eq(FR.defaultSlice(q, doc), defaultSlice(defaults, q)));
+  check(`the same slice in both (${JSON.stringify(q)})`, eq(FR.sliceRules(nodeRows, q), bareRows(sliceRules(defaults, q))) && FR.rulesVersion(FR.sliceRules(nodeRows, q)) === rulesVersion(sliceRules(defaults, q)));
+  check(`the same defaults answer in both (${JSON.stringify(q)})`, eq(FR.defaultSlice(q, doc), { ...defaultSlice(defaults, q), rules: bareRows(defaultSlice(defaults, q).rules) }));
 }
 check('a UI build gets the rules for everything and for screens, not the plugin-only ones', sliceRules(defaults, { owner: 'framework', appliesTo: 'ui' }).some((r) => r.id === 'token-driven-styling')
   && sliceRules(defaults, { owner: 'framework', appliesTo: 'ui' }).some((r) => r.appliesTo.includes('all')) && !sliceRules(defaults, { owner: 'framework', appliesTo: 'ui' }).some((r) => r.id === 'plugins-live-in-their-own-folder'));
@@ -307,6 +316,161 @@ const oldRead = await store3.get(oldId);
 check('a row saved before they existed reads with none, and is not taken for a changed one', oldRead?.good === '' && oldRead.fix === '' && oldRead.shipped?.bad === '' && !(await store3.seed()).kept.some((k) => k.id === oldId) && !(await store3.get(oldId))!.edited.some((f) => ['good', 'bad', 'fix'].includes(f)));
 check('and takes one like any other', (await store3.change(BRETT, oldId, { fix: 'Do it the framework way.' })).fix === 'Do it the framework way.');
 await store.reset(BRETT, exId); await store3.reset(BRETT, oldId);
+
+/* ------------------------------------------------------------------ origin: mine, framework, gate */
+
+check('every shipped row has an origin', defaults.every((r) => (RULE_ORIGINS as readonly string[]).includes(r.origin)));
+const shippedCounts = originCounts(defaults);
+check('the gates are the rows of the splitter, the pipeline and the two gates (27 on Dec 31 2026)', shippedCounts.gate === 27 && defaults.every((r) => (r.origin === 'gate') === GATE_OWNERS.includes(r.owner)), shippedCounts);
+check('the framework rules split into his and the framework\'s, and the three add up', shippedCounts.mine + shippedCounts.framework === FW && shippedCounts.all === defaults.length && shippedCounts.mine > 0 && shippedCounts.framework > 0, shippedCounts);
+check('a rule he added in the old console is his; one the framework shipped is the framework\'s', defaults.find((r) => r.id === 'r-40df8d2f')?.origin === 'mine' && defaults.find((r) => r.id === 'settings-page-from-the-list')?.origin === 'mine'
+  && defaults.find((r) => r.id === 'token-driven-styling')?.origin === 'framework' && defaults.find((r) => r.id === 'own-dropdowns-and-popups')?.origin === 'framework');
+check('every origin comes with its reason in plain words', defaults.every((r) => originOf(r).reason.length > 20 && originOf(r).origin === r.origin));
+check('a framework rule he changed stays a framework rule, marked Changed by you, with the default\'s words', edited.origin === 'framework' && ruleDefault(edited).changed && ruleDefault(edited).label === 'Changed by you'
+  && ruleDefault(edited).fields.some((f) => f.field === 'title' && f.shipped === shippedRule.title && f.yours === edited.title) && ruleDefault(edited).shipped?.text === shippedRule.text);
+check('a rule nobody changed is not marked', !ruleDefault(defaults.find((r) => r.id === 'token-driven-styling')!).changed);
+check('the version a reader sees is the one from before origins (rows with no check read as before)', FR.rulesVersion(FR.sliceRules(nodeRows, {})) === rulesVersion(sliceRules(defaults, {})));
+
+// the rows that are there now: a store seeded the way the live one was, its rows saved with no origin, check or waits
+const oData = standInData();
+const oDb: RulesDb = createAmberxDb({ sql: standInWalls({ query: (text: string, params?: unknown[]) => oData.query(text, params) }) });
+let oClock = Date.parse('2026-12-31T12:00:00.000Z');
+const oNow = () => new Date((oClock += 1000));
+const oTable = oDb.table(RULES_OWNER, RULES_TABLE);
+{
+  const first = createRulesStore({ db: oDb, defaults, now: oNow, cacheMs: 0 });
+  await first.seed();
+  await first.add(BRETT, { id: 'his-own-rule', title: 'His own rule', text: 'A build does it his way.' });
+  await first.change(BRETT, 'token-driven-styling', { text: 'His words for the tokens rule.' });
+  await first.register({ name: 'plugins/notes', owner: 'plugins/notes' }, 'plugins/notes', [{ id: 'notes-gate', kind: 'gate', title: 'Notes gate', text: 'Notes are checked.' }, { id: 'notes-rule', title: 'Notes rule', text: 'Notes are short.' }]);
+  for (const id of await oTable.ids()) { const row = { ...(await oTable.get(id)) as Record<string, unknown> }; delete row.origin; delete row.check; delete row.waits; await oTable.put(id, row); }
+  await oDb.settings(RULES_OWNER).set('origins', false);   // as a store that never ran the migration
+}
+const rawBefore = new Map<string, any>();
+for (const id of await oTable.ids()) rawBefore.set(id, await oTable.get(id));
+check('the rows that are there now have no origin', rawBefore.size === defaults.length + 3 && [...rawBefore.values()].every((r) => !('origin' in r)));
+const oStore = createRulesStore({ db: oDb, defaults, now: oNow, cacheMs: 0 });
+check('before it ran there is nothing to read back, and a reader already sees an origin on every row', (await oStore.origins()) === null && (await oStore.slice({ state: 'any' })).rules.every((r) => (RULE_ORIGINS as readonly string[]).includes(r.origin)));
+const mig = await oStore.migrateOrigins();
+const rawAfter = new Map<string, any>();
+for (const id of await oTable.ids()) rawAfter.set(id, await oTable.get(id));
+check('the migration gives every row there now an origin', mig.ran && mig.frame === ORIGINS_FRAME && mig.rows.length === rawBefore.size && [...rawAfter.values()].every((r) => (RULE_ORIGINS as readonly string[]).includes(r.origin)));
+const stripped = (r: any) => { const { origin: _o, check: _c, waits: _w, ...rest } = r; return rest; };
+const touched = [...rawBefore.keys()].filter((id) => !eq(stripped(rawAfter.get(id)), rawBefore.get(id)));
+check('and the same row otherwise: nothing else in a row changed', rawAfter.size === rawBefore.size && !touched.length && [...rawAfter.values()].every((r) => r.check === null && r.waits === ''), touched);
+check('each row of the list says which origin and why', mig.rows.every((n) => n.reason.length > 20 && rawAfter.get(n.id).origin === n.origin) && mig.rows.find((n) => n.id === 'his-own-rule')?.origin === 'mine'
+  && mig.rows.find((n) => n.id === 'token-driven-styling')?.origin === 'framework' && mig.rows.find((n) => n.id === 'notes-gate')?.origin === 'gate' && mig.rows.find((n) => n.id === 'notes-rule')?.origin === 'framework'
+  && mig.rows.find((n) => n.id === 'pipeline-fix-cap')?.origin === 'gate' && mig.rows.find((n) => n.id === 'r-0db70d6e')?.origin === 'mine');
+const migCounts = originCounts((await oStore.slice({ state: 'any' })).rules);
+check('the live rows count the same as the shipped ones, plus what was added', migCounts.gate === 28 && migCounts.mine === shippedCounts.mine + 1 && migCounts.framework === shippedCounts.framework + 1, migCounts);
+const sentBefore = JSON.stringify([...rawAfter.entries()]);
+const mig2 = await oStore.migrateOrigins();
+const oStore2 = createRulesStore({ db: oDb, defaults, now: oNow, cacheMs: 0 });
+const mig3 = await oStore2.migrateOrigins();
+const rawAgain: Array<[string, unknown]> = [];
+for (const id of await oTable.ids()) rawAgain.push([id, await oTable.get(id)]);
+check('it runs once: a second run, and one after a restart, change nothing and answer what the first did', !mig2.ran && !mig3.ran && mig2.at === mig.at && eq(mig3.rows, mig.rows) && JSON.stringify(rawAgain) === sentBefore);
+check('it can be read back', eq((await oStore2.origins())?.rows, mig.rows) && (await oStore2.origins())?.at === mig.at && eq((await oStore2.origins())?.moves, []));
+const seededAfter = await oStore2.seed();
+check('seeding runs it too (a host needs no call of its own) and moves no origin', !seededAfter.added.length && (await oStore2.slice({ state: 'any' })).rules.every((r) => r.origin === rawAfter.get(r.id).origin));
+// a store that never ran it: the first seed does
+{
+  const d2 = standInData();
+  const db2: RulesDb = createAmberxDb({ sql: standInWalls({ query: (text: string, params?: unknown[]) => d2.query(text, params) }) });
+  const s2 = createRulesStore({ db: db2, defaults, now: oNow, cacheMs: 0 });
+  await s2.seed();
+  check('a new store writes the origins down on its first seed, and its rows are made with theirs', (await s2.origins())?.frame === ORIGINS_FRAME && eq(originCounts((await s2.slice({ state: 'any' })).rules), shippedCounts));
+}
+
+// an origin cannot be changed except by the move
+const originsNow = async () => Object.fromEntries((await oStore2.slice({ state: 'any' })).rules.map((r) => [r.id, r.origin] as const).sort((x, y) => (x[0] < y[0] ? -1 : 1)));
+const o0 = await originsNow();
+check('a change cannot name the origin', (await codeOf(() => oStore2.change(BRETT, 'his-own-rule', { origin: 'framework' } as never))) === 'invalid' && (await codeOf(() => oStore2.change(BRETT, 'his-own-rule', { title: 'His own rule, renamed', origin: 'framework' } as never))) === 'invalid');
+await oStore2.change(BRETT, 'his-own-rule', { title: 'His own rule, renamed', state: 'watch' });
+await oStore2.change(BRETT, 'r-40df8d2f', { text: 'Professional grade, in other words.' });
+await oStore2.reset(BRETT, 'r-40df8d2f');
+await oStore2.move(BRETT, 'his-own-rule', 1);
+await oStore2.allow(BRETT, 'notes-rule', ['state']);
+await oStore2.change({ name: 'plugins/notes', owner: 'plugins/notes' }, 'notes-rule', { state: 'watch' });
+await oStore2.register({ name: 'plugins/notes', owner: 'plugins/notes' }, 'plugins/notes', [{ id: 'notes-gate', kind: 'rule', title: 'Notes gate, reworded', text: 'Notes are checked twice.', origin: 'mine' } as never, { id: 'notes-rule', title: 'Notes rule', text: 'Notes are short.' }]);
+await oStore2.remove(BRETT, 'token-driven-styling'); await oStore2.restore(BRETT, 'token-driven-styling');
+await oStore2.seed();
+check('changing, resetting, reordering, registering again, removing and restoring, seeding: no origin moved', eq(await originsNow(), o0), await originsNow());
+check('a rule Brett adds is his; one he adds for a gate\'s owner is a gate; an added rule cannot name its origin', (await oStore2.add(BRETT, { id: 'another-of-his', title: 'Another of his', text: 'Do it so.', origin: 'framework' } as never)).origin === 'mine'
+  && (await oStore2.add(BRETT, { id: 'his-pipeline-gate', owner: 'pipeline', kind: 'gate', title: 'His pipeline gate', text: 'At most two.' })).origin === 'gate');
+check('only Brett moves a rule', (await codeOf(() => oStore2.moveOrigin(READER, 'his-own-rule', 'framework'))) === 'refused' && (await codeOf(() => oStore2.moveOrigin({ name: 'plugins/notes', owner: 'plugins/notes' }, 'notes-rule', 'mine'))) === 'refused'
+  && (await oStore2.get('his-own-rule'))?.origin === 'mine');
+const movedRow = await oStore2.moveOrigin(BRETT, 'his-own-rule', 'framework');
+const keptRow = (await oStore2.get('his-own-rule'))!;
+check('the move changes the origin and nothing else', movedRow.origin === 'framework' && eq(stripped(keptRow), stripped({ ...keptRow, origin: 'mine' })) && keptRow.title === 'His own rule, renamed' && keptRow.changedBy === 'Brett' && keptRow.state === 'watch');
+check('a move is written down and can be read back', eq((await oStore2.origins())?.moves.map((m) => [m.id, m.from, m.to, m.by]), [['his-own-rule', 'mine', 'framework', 'Brett']]));
+check('and it moves back', (await oStore2.moveOrigin(BRETT, 'his-own-rule', 'mine')).origin === 'mine' && (await oStore2.origins())?.moves.length === 2);
+check('a framework rule can be moved to his', (await oStore2.moveOrigin(BRETT, 'own-dropdowns-and-popups', 'mine')).origin === 'mine' && (await oStore2.moveOrigin(BRETT, 'own-dropdowns-and-popups', 'framework')).origin === 'framework');
+check('a gate stays a gate, and nothing moves to the gates', (await codeOf(() => oStore2.moveOrigin(BRETT, 'pipeline-fix-cap', 'mine'))) === 'refused' && (await codeOf(() => oStore2.moveOrigin(BRETT, 'his-own-rule', 'gate'))) === 'invalid'
+  && (await codeOf(() => oStore2.moveOrigin(BRETT, 'no-such-rule', 'mine'))) === 'not_found');
+check('moving to where it is changes nothing', (await oStore2.moveOrigin(BRETT, 'his-own-rule', 'mine')).origin === 'mine' && (await oStore2.origins())?.moves.length === 4);
+
+// a changed framework rule gives its default and goes back
+const changedFw = await oStore2.change(BRETT, 'light-and-dark-themes', { text: 'Every skin ships light and dark, and he likes dark.', state: 'watch' });
+const dflt = ruleDefault(changedFw);
+const shippedText = doc.rules.find((r: any) => r.id === 'light-and-dark-themes').text;
+check('a framework rule he changed stays a framework rule and gives the default\'s words', changedFw.origin === 'framework' && dflt.changed && dflt.label === 'Changed by you' && eq(dflt.fields.map((f) => f.field), ['text', 'state'])
+  && dflt.fields[0]!.shipped === shippedText && dflt.fields[0]!.yours === changedFw.text && dflt.shipped?.state === 'on');
+const backOne = await oStore2.reset(BRETT, 'light-and-dark-themes', ['text']);
+check('one field goes back and the other stays his', backOne.text === shippedText && backOne.state === 'watch' && eq(ruleDefault(backOne).fields.map((f) => f.field), ['state']) && backOne.origin === 'framework');
+const backAll = await oStore2.reset(BRETT, 'light-and-dark-themes');
+check('put back whole: the default\'s words, not marked any more, still a framework rule', backAll.text === shippedText && backAll.state === 'on' && !ruleDefault(backAll).changed && backAll.origin === 'framework');
+check('a rule of his own has no default to go back to', (await codeOf(() => oStore2.reset(BRETT, 'another-of-his'))) === 'invalid' && ruleDefault((await oStore2.get('another-of-his'))!).shipped === null);
+
+/* ------------------------------------------------------------------ how a rule is caught: a check as data, or read by the build */
+
+const RC = await mjs('./rules-checks.mjs');
+check('the store and the runner know the same kinds of check', eq([...RULE_CHECK_KINDS], [...RC.CHECK_KINDS]));
+const CHECK_EXAMPLES: unknown[] = [
+  { kind: 'files', in: 'apps/**/*.ts', must: 'not-have', text: 'localStorage' }, { kind: 'files', in: ['apps/**/*.ts'], must: 'have', pattern: '^export ' }, { kind: 'files', in: 'apps/*/secrets.txt', must: 'not-have' },
+  { kind: 'each', of: 'plugin', has: 'README.md' }, { kind: 'each', of: 'app', has: 'project.manifest.json', key: 'name' }, { kind: 'count', of: 'lines', in: '**/*.ts', max: 2000 }, { kind: 'count', of: 'matches', in: '**/*.ts', text: 'TODO', max: 0, per: 'all' },
+  { kind: 'exists', what: 'command', id: 'open', in: 'plugin', every: true }, { kind: 'exists', what: 'setting', id: 'rowHeight' }, { kind: 'exists', what: 'file', id: 'README.md' },
+  // and ones that cannot be kept
+  null, 'files', {}, { kind: 'ask-claude' }, { kind: 'files', in: 'a', must: 'maybe' }, { kind: 'files', must: 'have' }, { kind: 'files', in: 'a', must: 'have', pattern: '(' }, { kind: 'files', in: 'a', must: 'have', text: 'x', pattern: 'y' },
+  { kind: 'each', of: 'app' }, { kind: 'each', of: 'app', has: 'a.json', key: 'x', text: 'y' }, { kind: 'count', of: 'lines', in: 'a', max: -1 }, { kind: 'count', of: 'matches', in: 'a', max: 1 }, { kind: 'count', of: 'words', in: 'a', max: 1 },
+  { kind: 'exists', what: 'button', id: 'x' }, { kind: 'exists', what: 'command' }, { kind: 'exists', what: 'command', id: 'x', every: 'yes' }, { kind: 'files', in: 'a', must: 'have', text: 'x'.repeat(9000) },
+];
+check('the store refuses exactly what the runner could not run', CHECK_EXAMPLES.every((c) => eq(ruleCheckProblems(c), RC.checkProblems(c))) && CHECK_EXAMPLES.slice(0, 10).every((c) => !ruleCheckProblems(c).length) && CHECK_EXAMPLES.slice(10).every((c) => ruleCheckProblems(c).length > 0),
+  CHECK_EXAMPLES.filter((c) => !eq(ruleCheckProblems(c), RC.checkProblems(c))));
+const noCheck = (await oStore2.get('another-of-his'))!;
+check('a rule with no check is read by the build, and says it is a judgment call', caughtBy(noCheck) === 'read' && caughtWords(noCheck).label === CAUGHT_WORDS.read && /judgment call/.test(caughtWords(noCheck).says) && /splitter/.test(caughtWords(noCheck).says));
+check('a rule CI has a check for is checked by code', caughtBy((await oStore2.get('token-driven-styling'))!) === 'code' && caughtWords((await oStore2.get('token-driven-styling'))!).label === 'Checked by code');
+const vBefore = (await oStore2.slice({ owner: 'framework', state: 'any' })).version;
+const withCheck = await oStore2.setCheck(BRETT, 'another-of-his', { kind: 'files', in: 'apps/**/*.ts', must: 'not-have', text: 'localStorage' });
+check('a check is kept with its rule as data, and the rule is then checked by code', eq(withCheck.check, { in: 'apps/**/*.ts', kind: 'files', must: 'not-have', text: 'localStorage' }) && caughtBy(withCheck) === 'code' && /stopped/.test(caughtWords(withCheck).says) && withCheck.origin === 'mine'
+  && eq((await createRulesStore({ db: oDb, defaults, now: oNow, cacheMs: 0 }).get('another-of-his'))?.check, withCheck.check));
+check('the version a reader sees moves when a check is kept', (await oStore2.slice({ owner: 'framework', state: 'any' })).version !== vBefore);
+check('on Watch it says a break is only told', /only told/.test(caughtWords({ ...withCheck, state: 'watch' }).says));
+check('a check the runner could not run is refused, and only Brett keeps one', (await codeOf(() => oStore2.setCheck(BRETT, 'another-of-his', { kind: 'ask-claude' }))) === 'invalid' && (await codeOf(() => oStore2.setCheck(BRETT, 'another-of-his', { kind: 'files', in: 'a', must: 'have', pattern: '(' }))) === 'invalid'
+  && (await codeOf(() => oStore2.setCheck(READER, 'another-of-his', null))) === 'refused' && eq((await oStore2.get('another-of-his'))?.check, withCheck.check));
+const waiting = await oStore2.setCheck(BRETT, 'another-of-his', null, 'whether two screens look alike');
+check('a rule that needs a check the framework has no kind for is marked, and read by builds in the meantime', waiting.check === null && waiting.waits === 'whether two screens look alike' && caughtBy(waiting) === 'read' && /no kind for yet \(whether two screens look alike\)/.test(caughtWords(waiting).says));
+check('a rule with a check waits for nothing', (await oStore2.setCheck(BRETT, 'another-of-his', { kind: 'each', of: 'plugin', has: 'README.md' }, 'ignored')).waits === '');
+check('changing a rule keeps its check, and a change cannot name one', (await oStore2.change(BRETT, 'another-of-his', { why: 'Because.' })).check?.kind === 'each' && (await codeOf(() => oStore2.change(BRETT, 'another-of-his', { check: null } as never))) === 'invalid');
+check('taking the check off', (await oStore2.setCheck(BRETT, 'another-of-his', null)).check === null && caughtBy((await oStore2.get('another-of-his'))!) === 'read');
+
+// the commands a host adds for the move, the check and the origins list
+const who = { by: BRETT as RulesBy };
+const cmds = rulesStoreCommands({ store: oStore2, by: () => who.by });
+const cmdOf = (id: string) => cmds.find((c) => c.id === `rules.${id}`)!;
+check('three commands, and the two that change something are his alone', eq(cmds.map((c) => c.id), ['rules.origin', 'rules.check', 'rules.origins']) && eq([...RULES_STORE_PERSON_ONLY], ['amberx.rules.origin', 'amberx.rules.check']));
+const viaCmd = await cmdOf('origin').run({ id: 'his-own-rule', to: 'framework' }) as any;
+check('the move as a command answers the rule with its words', viaCmd.rule.origin === 'framework' && viaCmd.rule.originLabel === 'Framework rules' && viaCmd.rule.caught.label === 'Read by the build' && viaCmd.rule.default.changed === false);
+await cmdOf('origin').run({ id: 'his-own-rule', to: 'mine' });
+who.by = READER;
+check('asked by anybody else it is refused in the shell\'s own codes', (await codeOf(() => cmdOf('origin').run({ id: 'his-own-rule', to: 'framework' }))) === 'invalid' && (await codeOf(() => cmdOf('check').run({ id: 'his-own-rule', check: null }))) === 'invalid'
+  && (await oStore2.get('his-own-rule'))?.origin === 'mine');
+who.by = BRETT;
+check('a rule that is not there is not available; a move with no rule named is invalid', (await codeOf(() => cmdOf('origin').run({ id: 'no-such-rule', to: 'mine' }))) === 'not_available' && (await codeOf(() => cmdOf('origin').run({ to: 'mine' }))) === 'invalid');
+const listed = await cmdOf('origins').run({}) as any;
+check('the origins list: counts per origin, the tabs\' words, and the migration with his moves', listed.counts.all === (await oStore2.slice({ state: 'any' })).rules.length && listed.counts.mine + listed.counts.framework + listed.counts.gate === listed.counts.all
+  && listed.words.mine.label === 'My rules' && listed.record.rows.length === mig.rows.length && listed.record.moves.length >= 6);
+check('a check kept by command', ((await cmdOf('check').run({ id: 'his-own-rule', check: { kind: 'exists', what: 'setting', id: 'rowHeight' } })) as any).rule.caught.label === 'Checked by code' && ((await cmdOf('check').run({ id: 'his-own-rule', check: null })) as any).rule.check === null);
 
 /* ------------------------------------------------------------------ nothing is kept anywhere else */
 

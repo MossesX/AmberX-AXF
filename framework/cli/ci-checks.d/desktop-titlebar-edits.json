@@ -1,0 +1,7 @@
+{
+  "id": "desktop-titlebar-edits",
+  "job": "engine",
+  "what": "desktop-titlebar-edits@1 (each person's own title bar of each app, kept on axHub): add, take off, hide, show, move and back to the app's own are registered commands with addresses, by voice too; kept in one row of the person's own store; two apps keep different bars; the change stays after a reload and goes back with the button; nothing is added twice; no piece can take a window button's place, and with every piece added the window buttons are all there on a phone; an app that leaves takes its edits with it",
+  "run": "npx -y tsx framework/core/desktop-titlebar-edits.test.ts",
+  "paths": ["framework/core/desktop-titlebar-edits.ts", "framework/core/desktop-titlebar-edits.test.ts", "framework/core/desktop-titlebar.ts", "framework/core/desktop-settings.ts", "framework/cli/ci-checks.d/desktop-titlebar-edits.json"]
+}

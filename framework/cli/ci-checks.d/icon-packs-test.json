@@ -1,0 +1,7 @@
+{
+  "id": "icon-packs-test",
+  "job": "engine",
+  "what": "icon-names@1 and icon-pack@1: the one list of icon names has at least 100, none twice, every app, plugin and dock button of the new desktop an icon of its own; a pack that misses a name, carries a color of its own or has no license fails the packs' check; a pack of before still reads; a pack with two parts, filled shapes and glow draws small and large, light and dark, in the theme's colors only; a pack is fetched only when one of its icons is first asked for, once",
+  "run": "npx -y tsx framework/core/icon-names.test.ts && npx -y tsx framework/core/icon-pack.test.ts",
+  "paths": ["framework/core/icon-names.ts", "framework/core/icon-names.test.ts", "framework/core/icon-pack.ts", "framework/core/icon-pack.test.ts", "framework/spec/check-icon-packs.mjs", "framework/assets/icon-pack/", "framework/core/engines/brand-rules.mjs"]
+}

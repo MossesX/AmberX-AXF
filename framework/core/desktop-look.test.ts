@@ -52,11 +52,11 @@ check('a picture that cannot be shown: the look\'s own, and why', (() => { const
 
 /* ------------------------------------------------------------------ pure: the settings */
 
-const at: DeskLookAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key, level, section) => ({ key: `desktop.${key}`, level, shown: true, address: desktopSettingAddress(key), part: `settings-page:amberx.app-settings#desktop-${section}.${key}` }) };
+const at: DeskLookAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key, section) => ({ key: `desktop.${key}`, address: desktopSettingAddress(key), part: `settings-page:amberx.app-settings#desktop-${section}.${key}` }) };
 const win = windowLookSettings(d0, at);
 check('Windows: where Close, Minimize and Maximize sit (left or right), then the bar (small, medium, large)', same(win.map((s) => [s.key, s.kind, (s.options ?? []).map((o) => o.id)]), [['desktop.window.buttons', 'segmented', ['left', 'right']], ['desktop.window.bar', 'segmented', ['small', 'medium', 'large']]]));
 check('each choice runs its command with its value, the one in force marked', win[0]!.options!.find((o) => o.on)!.id === 'left' && win[0]!.options![1]!.command === 'amberx.window.buttons' && same(win[0]!.options![1]!.args, { side: 'right' }) && same(win[1]!.options![2]!.args, { size: 'large' }));
-check('every setting has a plain name, a level (Simple for these), an address and a part', [...win, ...iconLookSettings(d0, at)].every((s) => /^[A-Z]/.test(s.label) && s.level && s.address.startsWith(`${DESKTOP_ADDRESS}/dialog:desktop-settings/setting:`) && s.part.includes('#desktop-')));
+check('every setting has a plain name, an address and a part, and no level', [...win, ...iconLookSettings(d0, at)].every((s) => /^[A-Z]/.test(s.label) && !('level' in s) && !('shown' in s) && s.address.startsWith(`${DESKTOP_ADDRESS}/dialog:desktop-settings/setting:`) && s.part.includes('#desktop-')));
 const changedBar = windowLookSettings({ ...d0, bar: 'large', buttons: 'right' }, at) as unknown as Array<{ changed: boolean; default: string; reset?: { args: unknown } }>;
 check('a changed one says what its default is and has its Reset', changedBar[0]!.changed && changedBar[0]!.default === 'On the left' && same(changedBar[0]!.reset?.args, { side: 'left' }) && changedBar[1]!.default === 'Medium' && same(changedBar[1]!.reset?.args, { size: 'medium' }));
 const icons = iconLookSettings(d0, at);
@@ -80,8 +80,8 @@ check('a different one for dark: light first, then the switch, then the dark one
 check('a side whose picture is gone says so where it is picked', /no longer/.test(ws({ ...d0, wall: picWall }, { pictures: [], gone: { light: 'It is no longer in your files.' } })[1]!.hint));
 check('put the wallpaper back asks first', (ws(d0).at(-1) as unknown as { action: { confirm?: string } }).action.confirm?.startsWith('Put the wallpaper back'));
 
-const levels = [{ id: 'simple', label: 'Simple', hint: '' }, { id: 'basic', label: 'Basic', hint: '' }, { id: 'developer', label: 'Developer', hint: '' }, { id: 'administrator', label: 'Administrator', hint: '' }] as const;
-const page = desktopSettingsScreen({ tiles: [], opens: [], level: 'basic', levelBar: true, look: { prefs: d0, pictures: [], gone: {} } }, levels as unknown as Array<{ id: 'simple'; label: string; hint: string }>);
+
+const page = desktopSettingsScreen({ tiles: [], look: { prefs: d0, pictures: [], gone: {} } });
 check('Desktop settings: Desktop, Wallpaper, Dock, Windows', same(page.sections.map((s) => s.label), ['Desktop', 'Wallpaper', 'Dock', 'Windows']));
 check('Desktop starts with the icon size and names; Windows with the buttons and the bar', same(page.sections[0]!.settings.slice(0, 2).map((s) => s.key), ['desktop.desktop.icons', 'desktop.desktop.names']) && same(page.sections[3]!.settings.map((s) => s.key), ['desktop.window.buttons', 'desktop.window.bar']));
 

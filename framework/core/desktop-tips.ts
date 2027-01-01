@@ -23,7 +23,7 @@
  *                or it already came up within the hour (`TIPS_QUIET_MS`). Asked for (the hold menu's Tips, "show me
  *                the tips") it always comes. The X puts it away until the desktop opens again under those rules.
  *   two switches each person's own, Show tips when the desktop opens (Desktop settings → Desktop, on by default), and
- *                the owner's, Tips for users (Administrator level of his own Desktop settings): each user chooses, or
+ *                the owner's, Tips for users (in his own Desktop settings only): each user chooses, or
  *                off for everybody else. Off there greys a user's own switch out and says why; tips asked for still open.
  *   shipped      the desktop's own (`DESK_TIPS`), and the ones an app or plugin lists in its manifest (`tips`,
  *                `shippedTips`): theirs show only while it is installed on this desktop.
@@ -37,7 +37,6 @@
  */
 import { DESKTOP_ADDRESS } from './amberx-desktop';
 import type { SettingsAction, SettingsItem } from './amberx-settings';
-import type { SettingsLevel } from './engines/settingsui';
 import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import { normalizeWidget, type DesktopWidget, type WidgetContent } from './engines/desktop-widget-rules.mjs';
 import { type DeskTip, type TipMenu, type TipPerson, type TipSetting, type TipWhere } from './tips-list';
@@ -368,21 +367,22 @@ export function tipsMenuItem(): { id: 'tips'; label: string; hint: string; comma
 export interface TipsAt {
   setting(key: string): string;
   button(id: string): string;
-  base(key: string, level: SettingsLevel, section: 'desktop'): Pick<SettingsItem, 'key' | 'level' | 'shown' | 'address' | 'part'> & Record<string, unknown>;
+  base(key: string, section: 'desktop'): Pick<SettingsItem, 'key' | 'address' | 'part'> & Record<string, unknown>;
 }
 /** What the settings are made from: the person's switch, who they are, and the owner's say for everybody else. */
 export interface TipsSettingsState { on: boolean; who: TipPerson; users: TipsForUsers }
 
 /**
- * Desktop settings → Desktop: Show tips when the desktop opens (everybody's own, Simple level, on by default; greyed
- * out for a user while the owner has tips off for everybody), and for the owner Tips for users (Administrator level).
+ * Desktop settings → Desktop: Show tips when the desktop opens (everybody's own, on by default; greyed out for a
+ * user while the owner has tips off for everybody), and for the owner alone Tips for users: whose desktop it is
+ * decides it (`who`), never a settings level.
  * Pure.
  */
 export function tipsSettings(s: TipsSettingsState, at: TipsAt): SettingsItem[] {
   const flip = (on: boolean): SettingsAction => ({ id: 'desktop-tips', label: on ? 'Show tips when the desktop opens' : 'Stop showing tips when the desktop opens', command: command(DESK_TIPS_COMMANDS.on), args: { on }, address: at.setting('desktop.tips') });
   const locked = s.who !== 'owner' && s.users === 'off';
   const own = {
-    ...at.base('desktop.tips', 'simple', 'desktop'), kind: 'switch', label: 'Show tips when the desktop opens', value: s.on && !locked, changed: !s.on, default: 'On',
+    ...at.base('desktop.tips', 'desktop'), kind: 'switch', label: 'Show tips when the desktop opens', value: s.on && !locked, changed: !s.on, default: 'On',
     hint: locked ? TIPS_WORDS.lockedByOwner : s.on ? 'On: a small card of tips comes up on the desktop when it opens, at most once an hour. It covers nothing you cannot reach.' : 'Off: tips do not come up by themselves. They are still in the desktop\'s menu, under Tips.',
     flip: flip(!s.on), ...(locked ? { locked: TIPS_WORDS.lockedByOwner } : {}),
     ...(!s.on && !locked ? { reset: { ...flip(true), id: 'reset-desktop-tips', label: 'Reset', hint: 'Tips come up when the desktop opens again', address: at.button('reset-desktop-tips') } } : {}),
@@ -390,7 +390,7 @@ export function tipsSettings(s: TipsSettingsState, at: TipsAt): SettingsItem[] {
   if (s.who !== 'owner') return [own];
   const pick = (v: TipsForUsers): SettingsAction => ({ id: `tips-users-${v}`, label: TIPS_FOR_USERS_WORDS[v][0], hint: TIPS_FOR_USERS_WORDS[v][1], command: command(DESK_TIPS_COMMANDS.users), args: { users: v }, address: at.button(`tips-users-${v}`) });
   const users = {
-    ...at.base('desktop.tips.users', 'administrator', 'desktop'), kind: 'segmented', label: 'Tips for users', value: s.users, changed: s.users !== 'choice', default: TIPS_FOR_USERS_WORDS.choice[0],
+    ...at.base('desktop.tips.users', 'desktop'), kind: 'segmented', label: 'Tips for users', value: s.users, changed: s.users !== 'choice', default: TIPS_FOR_USERS_WORDS.choice[0],
     hint: TIPS_FOR_USERS_WORDS[s.users][1],
     options: TIPS_FOR_USERS.map((v) => ({ ...pick(v), id: v, on: v === s.users })),
     ...(s.users !== 'choice' ? { reset: { ...pick('choice'), id: 'reset-desktop-tips-users', label: 'Reset', hint: 'Each user chooses again', address: at.button('reset-desktop-tips-users') } } : {}),

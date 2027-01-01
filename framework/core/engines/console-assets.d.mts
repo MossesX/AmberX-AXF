@@ -4,12 +4,15 @@ import type { AssetMaps } from './asset-map.mjs';
 
 export const CONSOLE_ASSETS_CONTRACT: 'console-assets@1';
 export const CONSOLE_APP: 'devconsole';
+export const TITLE_BAR_MAP: { readonly id: 'title-bar'; readonly label: string; readonly plural: string; readonly assetTypes: readonly string[] };
+export const WINDOW_FRAME_MAP: { readonly id: 'window-frame'; readonly label: string; readonly plural: string; readonly assetTypes: readonly string[] };
+export const CONSOLE_OWN_MAPS: ReadonlyArray<{ readonly id: string; readonly label: string; readonly plural: string; readonly assetTypes: readonly string[] }>;
 
 export const CONSOLE_ASSET_REFS: Readonly<{
   app: string; desktop: string; window: string; comingSoon: string; skinPreview: string; landing: string;
   sandbox: string; sandboxReview: string; sandboxReviews: string; sandboxHistory: string;
   settings: string; skinSample: string; toast: string;
-  dock: string; editBar: string; levelBar: string; changesBar: string; skinBar: string; skinBack: string; skinSampleBar: string;
+  dock: string; editBar: string; changesBar: string; skinBar: string; skinBack: string; skinSampleBar: string;
   tileArt: string; glyphs: string; dockDot: string; tweakState: string;
   settingsPlace: string; settingsSearch: string; contextMenu: string;
 }>;

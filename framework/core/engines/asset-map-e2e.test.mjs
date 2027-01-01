@@ -35,6 +35,8 @@ import { CONSOLE_APP, CONSOLE_ASSET_REFS, registerConsoleAssets } from './consol
 import { DEFAULT_SETTINGS_LAYOUT } from './default-settings.mjs';
 import { skinSettingsArrangement } from './skin-assets.mjs';
 import { createAppRegistry } from '../amberx-apps.ts';
+import { DESKTOP_LAYOUT_ASSETS, DESKTOP_LAYOUT_DEFAULT, desktopLayout } from '../desktop-layout.ts';
+import { layoutVars } from './layout.ts';
 import { createAppEdit } from '../amberx-edit.ts';
 import { createEditLand } from '../amberx-edit-land.ts';
 import { STARTER_SKIN, lookCss, previewLook } from '../amberx-look.ts';
@@ -147,11 +149,7 @@ function sameShape(now, was, what) {
 const SCREENS = [
   { id: 'desktop', open: async (c) => { await c.say('show the desktop'); }, close: async (c) => { await c.press({ command: `${APP}.open` }); } },
   { id: 'app', open: async () => {}, close: async () => {} },
-  ...['simple', 'basic', 'developer', 'administrator'].map((level) => ({
-    id: `settings-${level}`,
-    open: async (c) => { await c.press({ command: 'amberx.settings.open', args: { app: APP } }); await c.press({ command: 'amberx.settings.level', args: { app: APP, level } }); },
-    close: async (c) => { await c.press({ command: 'amberx.settings.level', args: { app: APP, level: 'basic' } }); await c.press((await c.view()).appSettings[APP].close); },
-  })),
+  { id: 'settings', open: async (c) => { await c.press({ command: 'amberx.settings.open', args: { app: APP } }); }, close: async (c) => { await c.press((await c.view()).appSettings[APP].close); } },
   { id: 'edit', open: async (c) => { await c.press((await c.view()).edit.toggle); }, close: async (c) => { await c.press((await c.view()).edit.toggle); } },
   { id: 'matrix', open: async (c) => { await c.press((await c.view()).landing.apps[APP].toggle); }, close: async (c) => { await c.press((await c.view()).landing.apps[APP].toggle); } },
 ];
@@ -219,7 +217,7 @@ test('the console starts as it ships: the page and its files, the starter skin, 
 
 test('every screen the host answers is a mapped asset, and names only parts its asset has', async () => {
   before = await walk(live);
-  const screen = before['settings-administrator'].view.appSettings[APP];
+  const screen = before.settings.view.appSettings[APP];
   assert.equal(screen.asset, SETTINGS);
   const parts = new Set(partIds(SETTINGS));
   const named = [...screen.sections.map((s) => s.part), ...screen.sections.flatMap((s) => s.settings.map((x) => x.part))];
@@ -245,9 +243,10 @@ test('everything that can be pressed, on every screen, is a command of the shell
   }
   // the screens differ from one another: the walk really stood on each
   assert.equal(new Set(Object.values(before).map((s) => s.shape)).size, SCREENS.length);
-  const levels = ['simple', 'basic', 'developer', 'administrator'].map((l) => before[`settings-${l}`].view.appSettings[APP]);
-  assert.deepEqual(levels.map((s) => s.level), ['simple', 'basic', 'developer', 'administrator']);
-  assert.ok(levels.every((s) => s.levelBar === true && s.levels.length === 4));
+  // no levels: the settings screen has no level toolbar, and every setting on it shows
+  const settingsScreen = before.settings.view.appSettings[APP];
+  assert.ok(!('levelBar' in settingsScreen) && !('levels' in settingsScreen) && !('level' in settingsScreen));
+  assert.ok(settingsScreen.sections.every((s) => s.settings.every((i) => !('level' in i) && !('shown' in i))));
   assert.equal(before.edit.view.edit.on, true);
   assert.ok(before.matrix.view.landing.apps[APP].matrix, 'the selection matrix opened');
 });
@@ -277,7 +276,7 @@ test('under every preset skin, light and dark, the app wears it and every screen
       // every screen as before
       const now = await walk(live);
       for (const s of SCREENS) sameShape(now[s.id].shape, before[s.id].shape, `${at}: ${s.id} is not what it was before`);
-      const picked = now['settings-basic'].view.appSettings[APP];
+      const picked = now.settings.view.appSettings[APP];
       assert.deepEqual([picked.skin, picked.mode], [skin, side], `${at}: the settings page says what is picked`);
     }
   }
@@ -326,19 +325,36 @@ test('the walk left nothing behind', async () => {
   assert.deepEqual([...live.rows.keys()].sort(), startRows, 'no row is saved that was not there at the start: no setting, no look, no edit');
 });
 
-test('switching skins changes the layout as well as the colour, and light and dark of one skin share one layout', () => {
+// desktop-layout@1 (Brett, Dec 31 2026: "make sure you remove that from the skins, the layout thing"): where things sit
+// comes from the desktop's one layout setting, never from the skin, so switching skins changes the colour and moves
+// nothing, and picking another layout moves things under every skin.
+test('switching skins changes the colour and not the layout; the desktop layout setting changes the layout under every skin', () => {
   const looks = new Map(PRESET_SKINS.map((id) => [id, { light: lookVars(id, 'light'), dark: lookVars(id, 'dark') }]));
+  const OTHER_LAYOUT = DESKTOP_LAYOUT_ASSETS.find((id) => id !== DESKTOP_LAYOUT_DEFAULT && files.assets('layout', id));
+  assert.ok(OTHER_LAYOUT, 'the host ships a layout other than the default');
+  // the tokens that say where things sit: the ones the layout engine writes from the layout in force (a skin's own
+  // style may still file a token of its look under layout, e.g. its scrollbar width or its phone nav style)
+  const PLACED = new Set(Object.keys(layoutVars(desktopLayout(files.assets).data)));
+  assert.ok(PLACED.size > 5, 'the layout engine writes where things sit');
+  const placed = (keys) => keys.filter((k) => PLACED.has(k));
   for (const [id, l] of looks) {
     assert.ok(differing(l.light, l.dark, 'colour').length >= 3, `${id}: its two sides differ in colour`);
     assert.deepEqual(differing(l.light, l.dark, 'layout'), [], `${id}: its two sides share one layout`);
-    for (const t of tokens.filter((x) => x.area === 'layout' && l.light.has(x.id))) assert.ok(l.light.get(t.id), `${id}: ${t.id} is filled`);
+    const filled = tokens.filter((x) => x.area === 'layout' && l.light.has(x.id));
+    assert.ok(filled.length > 0, `${id}: it sets layout tokens`);
+    for (const t of filled) assert.ok(l.light.get(t.id), `${id}: ${t.id} is filled`);
+    for (const side of SIDES) {
+      const moved = cssVars(lookCss(previewLook(files.assets, id, side, { layout: OTHER_LAYOUT })));
+      assert.ok(placed(differing(l[side], moved, 'layout')).length > 0, `${id}: the ${OTHER_LAYOUT} layout moves things (${side})`);
+      assert.deepEqual(differing(l[side], moved, 'colour'), [], `${id}: and leaves the colour as it was (${side})`);
+    }
   }
   for (let i = 0; i < PRESET_SKINS.length; i++) for (let j = i + 1; j < PRESET_SKINS.length; j++) {
     const [a, b] = [PRESET_SKINS[i], PRESET_SKINS[j]];
     for (const side of SIDES) {
       assert.ok(differing(looks.get(a)[side], looks.get(b)[side], 'colour').length > 0, `${a} and ${b} differ in colour (${side})`);
-      const layout = differing(looks.get(a)[side], looks.get(b)[side], 'layout');
-      assert.ok(layout.length > 0, `${a} and ${b} differ in layout, not only colour (${side})`);
+      const layout = placed(differing(looks.get(a)[side], looks.get(b)[side], 'layout'));
+      assert.deepEqual(layout, [], `${a} and ${b} share one layout: the skin moves nothing (${side})`);
     }
   }
 });
@@ -375,7 +391,7 @@ test('a skin that carries an arrangement rearranges the settings page through th
     const skinned = await consoleHost({ assets, maps, layout });
     await skinned.say('dev console settings');
     const screen = (await skinned.view()).appSettings[APP];
-    const plain = before['settings-basic'].view.appSettings[APP];
+    const plain = before.settings.view.appSettings[APP];
     assert.deepEqual(screen.sections.map((s) => s.id), layout.sections.map((s) => s.id), `${id}: the page is in the skin's order`);
     assert.notDeepEqual(screen.sections.map((s) => s.id), plain.sections.map((s) => s.id), `${id}: which is not the asset's own`);
     assert.equal(screen.label.startsWith('Settings by '), true, `${id}: under the skin's title`);

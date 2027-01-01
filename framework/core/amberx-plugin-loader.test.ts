@@ -148,7 +148,7 @@ check('the settings commands belong to the loader', pluginManifestProblems(manif
 check('a command is there once', pluginManifestProblems(manifest({ id: 'x', commands: [{ id: 'a', label: 'A' }, { id: 'a', label: 'A' }] })).length === 1);
 check('a setting needs a default of its own type', pluginManifestProblems(manifest({ id: 'x', settings: [{ key: 'n', label: 'N', type: 'number', default: 'five' }] })).length === 1);
 check('a choice needs its options and a default among them', pluginManifestProblems(manifest({ id: 'x', settings: [{ key: 'c', label: 'C', type: 'choice', default: 'a' }] })).length === 1 && pluginManifestProblems(manifest({ id: 'x', settings: [{ key: 'c', label: 'C', type: 'choice', options: ['b'], default: 'a' }] })).length === 1);
-check('a setting level is one of the level toolbar\'s', pluginManifestProblems(manifest({ id: 'x', settings: [{ key: 'b', label: 'B', type: 'boolean', default: false, level: 'guru' as never }] })).length === 1 && same(SETTING_LEVELS, ['simple', 'basic', 'developer', 'administrator']));
+check('a level from before is read and ignored; one that never was a level is refused', pluginManifestProblems(manifest({ id: 'x', settings: [{ key: 'b', label: 'B', type: 'boolean', default: false, level: 'guru' as never }] })).length === 1 && SETTING_LEVELS.every((level) => same(pluginManifestProblems(manifest({ id: 'x', settings: [{ key: 'b', label: 'B', type: 'boolean', default: false, level }] })), [])));
 check('the entry stays in the folder', pluginManifestProblems(manifest({ id: 'x', entry: '../other/index.ts' })).length === 1 && same(pluginManifestProblems(manifest({ id: 'x', entry: 'src/main.ts' })), []));
 check('a table is named once', pluginManifestProblems(manifest({ id: 'x', tables: [{ id: 't', label: 'T' }, { id: 't', label: 'T' }] })).length === 1);
 
@@ -229,7 +229,7 @@ check('a plugin hears another plugin\'s event', same(timerHeard, [{ n: 1 }]));
 /* ------------------------------------------------------------------ settings: stored on axHub, changed by voice */
 
 const settings = await shell.voice('timer settings');
-check('voice: show a plugin\'s settings', settings.ok === true && same((settings as any).settings.map((s: any) => [s.key, s.value, s.level]), [['sound', true, 'simple'], ['minutes', 5, 'basic'], ['tone', 'bell', 'developer']]) && same((settings as any).levels, [...SETTING_LEVELS]), JSON.stringify(settings));
+check('voice: show a plugin\'s settings: every one of them, with no level (its manifest still names three)', settings.ok === true && same((settings as any).settings.map((s: any) => [s.key, s.value]), [['sound', true], ['minutes', 5], ['tone', 'bell']]) && (settings as any).settings.every((s: any) => !('level' in s)) && !('levels' in (settings as any)), JSON.stringify(settings));
 check('nothing is saved until a setting changes', (await ownerStore(data, 'plugins/timer').value(PLUGIN_SETTINGS_DOC)) === null);
 const heardSettings: unknown[] = [];
 shell.on('timer.settings.changed', (d) => heardSettings.push(d));

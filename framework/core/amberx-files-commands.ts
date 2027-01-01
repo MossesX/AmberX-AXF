@@ -7,8 +7,9 @@
  * access a command answered.
  *
  * The Files section (`section(app)`) is data like the rest of a settings screen: how much the app and its plugins
- * use against the limit they share, the limit, the biggest files, the trash; and from the Developer level up the
- * server's room, the room kept free, the warning level, the warnings told and the files nobody refers to.
+ * use against the limit they share, the limit, the biggest files, the trash; and for the owner alone the server's
+ * room, the room kept free, when to warn, the warnings told and the files nobody refers to. Who the person is decides
+ * that (`mine`: a user's shell gets neither those rows nor their commands), never a settings level: there are none.
  *
  * An app's files are the app's (`apps/<id>`) and each of its plugins' (`plugins/<id>`), walled off from each other;
  * the limit Brett sets for an app covers them together (`family`).
@@ -22,7 +23,6 @@ import {
 } from './amberx-files';
 import { settingAddress, settingsButtonAddress, settingsPart, type SettingsAction, type SettingsItem, type SettingsSection } from './amberx-settings';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCode, type ShellCommandSpec } from './amberx-shell';
-import type { SettingsLevel } from './engines/settingsui';
 
 const GB = 1024 * 1024 * 1024;
 const MB = 1024 * 1024;
@@ -67,7 +67,7 @@ export function filesFamily(shell: AmberxShell): (owner: string) => string[] {
 export interface FilesCommands {
   specs: ShellCommandSpec[];
   /** the Files section of an app's settings screen */
-  section(app: ShellApp, shown: (level: SettingsLevel) => boolean): Promise<SettingsSection>;
+  section(app: ShellApp): Promise<SettingsSection>;
 }
 
 /** The commands a user has for the files of their own (amberx-access@1): the rest is the store's housekeeping, the owner's. */
@@ -333,11 +333,11 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
 
   /* ---------------- the Files section of an app's settings ---------------- */
 
-  const section = async (app: ShellApp, shown: (level: SettingsLevel) => boolean): Promise<SettingsSection> => {
+  const section = async (app: ShellApp): Promise<SettingsSection> => {
     const key = (k: string) => `${FILES_SECTION}.${k}`;
     const button = (id: string) => settingsButtonAddress(app.id, `files-${id}`);
     const act = (id: string, label: string, cmd: string, args: Record<string, unknown>, more: Partial<SettingsAction> = {}): SettingsAction => ({ id, label, command: command(cmd), args, address: button(id), ...more });
-    const item = (k: string, label: string, hint: string, kind: SettingsItem['kind'], level: SettingsLevel, value: string): SettingsItem => ({ key: key(k), label, hint, kind, level, shown: shown(level), value, address: settingAddress(app.id, key(k)), part: settingsPart(FILES_SECTION, key(k)) });
+    const item = (k: string, label: string, hint: string, kind: SettingsItem['kind'], value: string): SettingsItem => ({ key: key(k), label, hint, kind, value, address: settingAddress(app.id, key(k)), part: settingsPart(FILES_SECTION, key(k)) });
     const out: SettingsItem[] = [];
     try {
       const u = await familyUse(app);
@@ -347,19 +347,19 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
       for (const owner of owners) { all.push(...await files.of(owner).list()); trash.push(...await files.of(owner).list({ trash: true })); }
       const parts = u.owners.filter((x) => x.total > 0).map((x) => `${x.owner === `apps/${app.id}` ? app.label : x.owner.replace('plugins/', 'plugin ')} ${sayBytes(x.total)}`);
       out.push({
-        ...item('use', 'Space used', `${u.files} file${u.files === 1 ? '' : 's'}${parts.length > 1 ? `: ${parts.join(', ')}` : ''}${u.trash ? `. ${sayBytes(u.trash)} of it is in the trash.` : '.'}`, 'info', 'simple', `${sayBytes(u.total)} of ${sayBytes(u.limit)} (${u.percent} %)`),
+        ...item('use', 'Space used', `${u.files} file${u.files === 1 ? '' : 's'}${parts.length > 1 ? `: ${parts.join(', ')}` : ''}${u.trash ? `. ${sayBytes(u.trash)} of it is in the trash.` : '.'}`, 'info', `${sayBytes(u.total)} of ${sayBytes(u.limit)} (${u.percent} %)`),
         actions: [act('upload', 'Upload a file', FILES_COMMANDS.begin, { owner: `apps/${app.id}` }, { hint: `Pick a photo, a video or a file to keep with ${app.label}.`, file: true })],
       });
       out.push({
-        ...item('limit', 'Limit', `How much ${app.label} and its plugins may keep together. An upload past it is refused and says why.`, 'select', 'basic', String(u.limit)),
+        ...item('limit', 'Limit', `How much ${app.label} and its plugins may keep together. An upload past it is refused and says why.`, 'select', String(u.limit)),
         options: [...new Set([...FILES_CHOICES.limitGb.map((g) => g * GB), u.limit])].sort((a, b) => a - b).map((bytes) => ({ ...act(`limit-${bytes}`, sayBytes(bytes), FILES_COMMANDS.limit, { app: app.id, bytes }), on: bytes === u.limit, ...(bytes === FILES_DEFAULTS.limitBytes ? { hint: 'The default' } : {}) })),
       });
       out.push({
-        ...item('biggest', 'Biggest files', all.length ? 'Delete moves a file to the trash.' : 'No files yet.', 'list', 'basic', String(all.length)),
+        ...item('biggest', 'Biggest files', all.length ? 'Delete moves a file to the trash.' : 'No files yet.', 'list', String(all.length)),
         rows: [...all].sort((a, b) => b.size - a.size).slice(0, 5).map((f) => ({ id: f.id, label: f.name, text: `${sayBytes(f.size)} · ${f.kind} · ${f.at.slice(0, 10)}${f.owner.startsWith('plugins/') ? ` · ${f.owner.replace('plugins/', 'plugin ')}` : ''}`, actions: [act(`delete-${f.id}`, 'Delete', FILES_COMMANDS.delete, { owner: f.owner, id: f.id })] })),
       });
       out.push({
-        ...item('trash', 'Trash', trash.length ? `${trash.length} file${trash.length === 1 ? '' : 's'}, ${sayBytes(u.trash)}. A file stays ${FILES_TRASH_DAYS} days, then it is gone for good.` : `Empty. A deleted file stays here ${FILES_TRASH_DAYS} days.`, 'list', 'basic', String(trash.length)),
+        ...item('trash', 'Trash', trash.length ? `${trash.length} file${trash.length === 1 ? '' : 's'}, ${sayBytes(u.trash)}. A file stays ${FILES_TRASH_DAYS} days, then it is gone for good.` : `Empty. A deleted file stays here ${FILES_TRASH_DAYS} days.`, 'list', String(trash.length)),
         rows: [...trash].sort((a, b) => (b.trashedAt ?? '').localeCompare(a.trashedAt ?? '')).slice(0, 10).map((f) => ({
           id: f.id, label: f.name, text: `${sayBytes(f.size)} · goes ${String(f.goesAt ?? '').slice(0, 10)}`,
           actions: [act(`restore-${f.id}`, 'Restore', FILES_COMMANDS.restore, { owner: f.owner, id: f.id }), act(`purge-${f.id}`, 'Delete for good', FILES_COMMANDS.purge, { owner: f.owner, id: f.id }, { confirm: `"${f.name}" would be gone for good.` })],
@@ -376,30 +376,29 @@ export function createFilesCommands(o: { shell: AmberxShell; files: AmberxFiles;
       }
       const s = await files.admin.settings();
       out.push({
-        ...item('warn', 'Warn me at', 'A warning is told once when an app passes this much of its limit, or files pass this much of the room they may take on the server.', 'select', 'basic', String(s.warnAtPercent)),
+        ...item('warn', 'Warn me at', 'A warning is told once when an app passes this much of its limit, or files pass this much of the room they may take on the server.', 'select', String(s.warnAtPercent)),
         options: [...new Set([...FILES_CHOICES.warnAtPercent, s.warnAtPercent])].sort((a, b) => a - b).map((p) => ({ ...act(`warn-${p}`, `${p} %`, FILES_COMMANDS.warn, { percent: p }), on: p === s.warnAtPercent })),
       });
       const sp = await files.admin.space();
-      out.push(item('server', 'Server', `Files of every app take ${sayBytes(sp.used)}${sp.retired ? `, and ${sayBytes(sp.retired)} is set aside from uninstalled apps` : ''}.${sp.hold ? ' A backup is being taken now.' : ''}`, 'info', 'developer', `${sayBytes(sp.free)} free of ${sayBytes(sp.total)}`));
+      out.push(item('server', 'Server', `Files of every app take ${sayBytes(sp.used)}${sp.retired ? `, and ${sayBytes(sp.retired)} is set aside from uninstalled apps` : ''}.${sp.hold ? ' A backup is being taken now.' : ''}`, 'info', `${sayBytes(sp.free)} free of ${sayBytes(sp.total)}`));
       out.push({
-        ...item('reserve', 'Keep free on the server', 'An upload that would leave the server less room than this is refused and says why.', 'select', 'administrator', String(s.reserveBytes)),
+        ...item('reserve', 'Keep free on the server', 'An upload that would leave the server less room than this is refused and says why.', 'select', String(s.reserveBytes)),
         options: [...new Set([...FILES_CHOICES.reserveGb.map((g) => g * GB), s.reserveBytes])].sort((a, b) => a - b).map((bytes) => ({ ...act(`reserve-${bytes}`, sayBytes(bytes), FILES_COMMANDS.reserve, { gb: bytes / GB }), on: bytes === s.reserveBytes })),
       });
-      // (the two lists below ask the service to look through the volume: only when their level shows them)
-      const warned = shown('developer') ? await files.admin.warnings() : [];
+      const warned = await files.admin.warnings();
       out.push({
-        ...item('warnings', 'Warnings', warned.length ? 'The newest first.' : 'None.', 'list', 'developer', String(warned.length)),
+        ...item('warnings', 'Warnings', warned.length ? 'The newest first.' : 'None.', 'list', String(warned.length)),
         rows: warned.slice(0, 5).map((w) => ({ id: w.id, label: w.at.slice(0, 16).replace('T', ' '), text: w.message, actions: [] })),
         ...(warned.length ? { actions: [act('warnings-clear', 'Clear', FILES_COMMANDS.warningsClear, {})] } : {}),
       });
-      const lost = shown('administrator') ? await files.admin.orphans() : { orphans: [], missing: [] };
+      const lost = await files.admin.orphans();
       out.push({
-        ...item('orphans', 'Files nobody refers to', lost.orphans.length || lost.missing.length ? `${lost.orphans.length} with no record${lost.missing.length ? `, and ${lost.missing.length} record${lost.missing.length === 1 ? '' : 's'} whose file is not there` : ''}. They are listed, never removed by themselves.` : 'None.', 'list', 'administrator', String(lost.orphans.length)),
+        ...item('orphans', 'Files nobody refers to', lost.orphans.length || lost.missing.length ? `${lost.orphans.length} with no record${lost.missing.length ? `, and ${lost.missing.length} record${lost.missing.length === 1 ? '' : 's'} whose file is not there` : ''}. They are listed, never removed by themselves.` : 'None.', 'list', String(lost.orphans.length)),
         rows: lost.orphans.slice(0, 10).map((x) => ({ id: `${x.owner}/${x.id}`, label: x.id, text: `${sayBytes(x.bytes)} · ${x.owner} · ${x.why}`, actions: [act(`orphan-${x.id}`, 'Remove', FILES_COMMANDS.orphanRemove, { owner: x.owner, user: x.user, id: x.id }, { confirm: 'Those bytes have no record and would be gone for good.' })] })),
       });
     } catch (e) {
       // the store or its service is away: the section says so instead of the screen failing
-      return { id: FILES_SECTION, label: 'Files', part: settingsPart(FILES_SECTION), settings: [item('use', 'Space used', e instanceof Error ? e.message : 'The file store did not answer.', 'info', 'simple', 'Not available now')] };
+      return { id: FILES_SECTION, label: 'Files', part: settingsPart(FILES_SECTION), settings: [item('use', 'Space used', e instanceof Error ? e.message : 'The file store did not answer.', 'info', 'Not available now')] };
     }
     return { id: FILES_SECTION, label: 'Files', part: settingsPart(FILES_SECTION), settings: out };
   };

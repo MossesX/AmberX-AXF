@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------ an app's settings screen */
 
-/** What is unfolded: an app's "More settings" container, a section made to collapse. Gone when the page is loaded again. */
+/** What is unfolded: a section made to collapse. Gone when the page is loaded again. */
 const unfolded = new Set();
 
 /** A button for something the settings screen says can be pressed: the shell's command, with the screen's own address. */
@@ -21,4 +21,17 @@ function drawSwitch(item, commands) {
 }
 
 let fieldIds = 0;
+
+/**
+ * Every app's and every plugin's settings page ends with its Title bar section (desk/titlebar-settings.mjs), added
+ * here once for all of them: no app or plugin adds it itself, and none can leave it out. `body` is the page as
+ * drawn (settings-list@1); the desktop's own settings are no app's and have none.
+ */
+function withTitleBarSection(view, w, commands, body) {
+  const settings = view.appSettings?.[w.app];
+  const app = w.app;
+  const section = settings ? drawTitleBarSection(view, app, onDesktop.apps.get(app)?.label ?? w.label, commands, settings.address) : null;
+  if (section) (body.querySelector(':scope > .fx-stack') ?? body).append(section);
+  return body;
+}
 

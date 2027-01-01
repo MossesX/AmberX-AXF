@@ -7,12 +7,20 @@
  *
  * A manifest (amberx-app@1 `app.manifest.json`, amberx-plugin@1 `plugin.json`) holds one of:
  *
- *   settings     a list of entries: key, label (its plain name), type, default, level, and optionally hint, section,
+ *   settings     a list of entries: key, label (its plain name), type, default, and optionally hint, section,
  *                options (choice), min / max / step / unit (number), max (list), accept (file), preview
- *   noSettings   one plain sentence saying why it has none (its page still has, for a plugin with a screen, Opens
- *                in; and Appearance where the app is opened on its own, never on the desktop)
+ *   noSettings   one plain sentence saying why it has none (its page still has, for a plugin with a screen, Show on
+ *                desktop; and Appearance where the app is opened on its own, never on the desktop)
  *
- * The kinds, the levels, the sections every page has and the Opens in choices are data: `schemas/settings-list.json`.
+ * No levels (Brett, Dec 31 2026: "every settings interface has the simple basic developer and administrator. I don't
+ * want that anymore. I just want everything."): a setting names no level and every setting always shows. A manifest
+ * written before may still name one (`RETIRED_SETTING_LEVELS`): it is read, and the level is ignored. What only the
+ * owner may see or change is decided by the person's rights, never by a level.
+ *
+ * No Where it opens either (Brett, Dec 31 2026: "rip out the where it opens. In every settings"): everything opens in
+ * a floating window on the desktop, and no page has a setting for it.
+ *
+ * The kinds and the sections every page has are data: `schemas/settings-list.json`.
  *
  *   boolean  a switch                       color   #rrggbb                    file    a file of the owner's on axHub
  *   choice   one of its options             time    HH:MM, 24 hours            secret  a key kept on axHub, never
@@ -26,14 +34,16 @@ import doc from '../schemas/settings-list.json';
 export const SETTINGS_LIST_FRAME = 'settings-list@1';
 
 export type SettingKind = 'boolean' | 'choice' | 'number' | 'text' | 'color' | 'time' | 'list' | 'file' | 'secret';
+/** A level a setting could name before Dec 31 2026. Nothing reads it any more: it is only what an old manifest may still say. */
 export type SettingLevel = 'simple' | 'basic' | 'developer' | 'administrator';
 /** What a setting holds: on or off, a number, text (a choice, a color, a time, a file's id, a key) or a list of words. */
 export type SettingValue = boolean | number | string | string[];
 
 export const SETTING_KINDS = Object.freeze(Object.keys(doc.kinds)) as readonly SettingKind[];
-export const SETTING_LEVELS = Object.freeze([...doc.levels]) as readonly SettingLevel[];
-/** The level a setting shows from when a manifest names none (a loader is lenient; the CI check is not). */
-export const DEFAULT_SETTING_LEVEL: SettingLevel = 'basic';
+/** The levels an old manifest may still name (retired Dec 31 2026): read and ignored, never asked for, never shown. */
+export const RETIRED_SETTING_LEVELS = Object.freeze([...doc.retired.levels]) as readonly SettingLevel[];
+/** The same list under the name it had while levels were in use (the plugin contract still reads an old manifest by it). */
+export const SETTING_LEVELS = RETIRED_SETTING_LEVELS;
 /** The manifest keys: the list, and the sentence that says why there is none. */
 export const SETTINGS_LIST_KEY = doc.manifests.list as 'settings';
 export const NO_SETTINGS_KEY = doc.manifests.none as 'noSettings';
@@ -42,10 +52,14 @@ export const SETTING_CONTROLS = Object.freeze(Object.fromEntries(Object.entries(
 export const SETTING_KIND_LABELS = Object.freeze(Object.fromEntries(Object.entries(doc.kinds).map(([k, v]) => [k, v.label]))) as Readonly<Record<SettingKind, string>>;
 /** The section a setting sits in when it names none, and the sections every page gets. */
 export const SETTINGS_SECTIONS = doc.sections;
-/** Where a plugin with a screen may open, in the order the choice lists them. */
-export const OPENS_IN = Object.freeze(doc.placement.choices.map((c) => Object.freeze({ ...c }))) as ReadonlyArray<{ id: OpensIn; label: string; hint: string }>;
-export type OpensIn = 'window' | 'tab' | 'dialog' | 'app';
-export const OPENS_IN_KEYS = Object.freeze({ placement: doc.placement.key, icon: doc.placement.icon });
+/** The framework's own setting on the page of a plugin with a screen: its icon on the desktop, on or off. */
+export const DESKTOP_ICON_KEY = doc.desktopIcon.key;
+/**
+ * The key Where it opens was saved under before Dec 31 2026 (in a plugin's page document on axHub). A row still there
+ * is never read: everything opens in a floating window, and the row is removed when its owner's page is looked at.
+ * No manifest may list a setting by this key.
+ */
+export const RETIRED_PLACEMENT_KEY = doc.retired.placementKey;
 /** What the check reads as "it draws a settings page of its own". */
 export const OWN_PAGE_SIGNS = doc.ownPage;
 
@@ -60,8 +74,6 @@ export interface ListedSetting {
   label: string;
   type: SettingKind;
   default: SettingValue;
-  /** the level of the toolbar it shows from */
-  level: SettingLevel;
   /** one line under its name: what it does */
   hint?: string;
   /** the section it sits in; none = General */
@@ -175,7 +187,7 @@ export function plainNameProblem(label: unknown, key = ''): string {
 }
 
 export interface SettingEntryOptions {
-  /** the CI check: a level is required and the name must be plain. A loader is lenient: no level = basic. */
+  /** the CI check: the name must be plain. A loader is lenient. Neither asks for a level: one of the old four is ignored. */
   strict?: boolean;
 }
 
@@ -189,8 +201,8 @@ export function settingEntryProblems(raw: unknown, o: SettingEntryOptions = {}):
   if (named) add(named);
   if (!(SETTING_KINDS as readonly unknown[]).includes(raw.type)) { add(`is one of: ${SETTING_KINDS.join(', ')}`); return out; }
   const type = raw.type as SettingKind;
-  if (raw.level === undefined) { if (o.strict) add(`needs a level: ${SETTING_LEVELS.join(', ')}`); }
-  else if (!(SETTING_LEVELS as readonly unknown[]).includes(raw.level)) add(`has a level that is not one of: ${SETTING_LEVELS.join(', ')}`);
+  // a level an old manifest still names is read and ignored: the setting always shows. One that never was a level is a mistake
+  if (raw.level !== undefined && !(RETIRED_SETTING_LEVELS as readonly unknown[]).includes(raw.level)) add('names a level that never was one. There are no levels any more: take it out');
   if (type === 'choice' && (!Array.isArray(raw.options) || !raw.options.length || raw.options.some((x) => !isWords(x)) || new Set(raw.options).size !== raw.options.length)) { add('needs its options'); return out; }
   if (type !== 'choice' && raw.options !== undefined) add('has options, and only a choice has them');
   for (const k of ['min', 'max', 'step'] as const) if (raw[k] !== undefined && !isNum(raw[k])) add(`has a ${k} that is not a number`);
@@ -207,7 +219,7 @@ export function settingEntryProblems(raw: unknown, o: SettingEntryOptions = {}):
 export function listedSetting(raw: Record<string, unknown>): ListedSetting {
   const s = raw as unknown as ListedSetting;
   return {
-    key: s.key, label: String(s.label).trim(), type: s.type, default: Array.isArray(s.default) ? [...s.default] : s.default, level: s.level ?? DEFAULT_SETTING_LEVEL,
+    key: s.key, label: String(s.label).trim(), type: s.type, default: Array.isArray(s.default) ? [...s.default] : s.default,
     ...(s.hint ? { hint: s.hint.trim() } : {}), ...(s.section ? { section: s.section.trim() } : {}), ...(s.options ? { options: [...s.options] } : {}),
     ...(isNum(s.min) ? { min: s.min } : {}), ...(isNum(s.max) ? { max: s.max } : {}), ...(isNum(s.step) ? { step: s.step } : {}),
     ...(s.unit ? { unit: s.unit.trim() } : {}), ...(s.accept ? { accept: s.accept.trim() } : {}), ...(s.preview ? { preview: s.preview.trim() } : {}),
@@ -238,7 +250,7 @@ export function settingsListOf(manifest: unknown): SettingsList {
 
 /**
  * What in a manifest breaks the rule (empty = it keeps it): it lists its settings or says why it has none, never
- * both; every setting has a plain name, a default and a level. Pure.
+ * both; every setting has a plain name and a default. Pure.
  */
 export function settingsListProblems(manifest: unknown, o: SettingEntryOptions = { strict: true }): string[] {
   if (!isObj(manifest)) return ['the manifest is not an object'];
@@ -256,7 +268,8 @@ export function settingsListProblems(manifest: unknown, o: SettingEntryOptions =
     const key = isObj(raw) && typeof raw.key === 'string' ? raw.key : '';
     if (key && keys.has(key)) out.push(`setting "${key}" is there twice`);
     keys.add(key);
-    if (key === OPENS_IN_KEYS.placement || key === OPENS_IN_KEYS.icon) out.push(`setting "${key}" is the framework's own (Opens in): every plugin with a screen has it already`);
+    if (key === DESKTOP_ICON_KEY) out.push(`setting "${key}" is the framework's own (Show on desktop): every plugin with a screen has it already`);
+    if (key === RETIRED_PLACEMENT_KEY) out.push(`setting "${key}": there is no setting for where it opens. Everything opens in a floating window on the desktop`);
   }
   return out;
 }
