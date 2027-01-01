@@ -99,6 +99,7 @@ function page(host = 'devconsole.amberxai.com') {
   const document = {
     title: 'Desktop',
     head: { append: (l: Record<string, unknown>) => { link = l; head.push(l as unknown as FakeNode); } },
+    body: { appendChild: <T>(n: T) => n },
     documentElement: {},
     getElementById: (id: string) => (id === 'amberx-tab-icon' ? link : null),
     createElement: () => { const attrs: Record<string, string> = {}; return { attrs, setAttribute(k: string, v: string) { attrs[k] = v; } }; },
@@ -119,7 +120,10 @@ function page(host = 'devconsole.amberxai.com') {
   };
   const ctx = createContext({
     location: { hostname: host }, document, queueMicrotask, Object, String, Number, encodeURIComponent,
-    getComputedStyle: (n: FakeNode | object) => ('colors' in n && n.colors ? n.colors : { backgroundColor: '', color: '', getPropertyValue: (k: string) => ({ '--fx-accent': 'rgb(1, 2, 3)', '--fx-accent-text': 'rgb(4, 5, 6)', '--fx-surface': 'rgb(7, 8, 9)', '--fx-text': 'rgb(10, 11, 12)' } as Record<string, string>)[k] ?? '' }),
+    // (a tile made for the reading, when none of that tone is on screen, gets what the stylesheet gives a tile of
+    // its tone: the look's accent, or its surface and text for the Desktop's; the part names no token itself)
+    getComputedStyle: (n: FakeNode | object) => ('colors' in n && n.colors ? n.colors : 'probe' in n ? ((n as { attrs: Record<string, string> }).attrs['data-tone'] === 'system' ? { backgroundColor: 'rgb(7, 8, 9)', color: 'rgb(10, 11, 12)' } : { backgroundColor: 'rgb(1, 2, 3)', color: 'rgb(4, 5, 6)' }) : { backgroundColor: '', color: '' }),
+    el: (_tag: string, _cls: string, attrs: Record<string, string>) => ({ attrs, probe: true, remove() { /* stand-in */ } }),
     MutationObserver: class { constructor(cb: () => void) { observers.push(cb); } observe() { /* stand-in */ } },
     $: (id: string) => (id === 'amberx-windows' || id === 'amberx-dock' ? {} : null),
     toneOf, DEFAULT_ICON: 'grid', dark: { addEventListener() { /* stand-in */ } },

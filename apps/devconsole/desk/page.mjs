@@ -391,19 +391,17 @@ function pageBlocks(blocks, P) {
 /* ---- the dialogs of the desktop: drawn by the window and dialog library (framework/libs/windows) ---- */
 
 /**
- * The layer the desktop's dialogs are drawn in: the window and dialog library's own (`createWindows`, served whole as
- * /windows.mjs). It gives every dialog its title, its Close, its buttons row, Escape and Back, a press beside it, the
+ * The layer the desktop's dialogs are drawn in: the window and dialog library's own, the same one the windows are
+ * drawn in (served whole as /windows.mjs). It gives every dialog its title, its Close, its buttons row, Escape and Back, a press beside it, the
  * keyboard kept inside it and going back to where he was; what is inside a dialog is the page's. One per page.
  */
 let deskLayerMade = null;
 function deskWindowLayer() {
   if (deskLayerMade) return deskLayerMade;
-  deskLayerMade = createWindows({
-    doc: document, view: window, host: $('amberx-windows'),
-    // a press of a dialog's buttons row: the page's own press (it says why when it cannot be pressed, asks before it destroys)
-    run: (_command, _args, from) => pageDialogPress(from),
-    handlers: { icon: (name) => icon(name) },
-  });
+  // the page has one layer, the windows' own (`windowsLayer`, desk/windows.mjs): a press of a dialog's buttons row
+  // comes back from it as the page's own press (`pageDialogPress`: it says why when it cannot be pressed, asks
+  // before it destroys)
+  deskLayerMade = windowsLayer();
   // every draw puts back the dialogs it still has (pageOverlays); one a draw left out is closed, as the shell said
   new MutationObserver(() => pageDialogsSweep()).observe($('amberx-windows'), { childList: true });
   return deskLayerMade;

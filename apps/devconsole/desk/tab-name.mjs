@@ -75,18 +75,20 @@ function sawFront(front) {
 
 /**
  * The tab's picture: the glyph of the skin's icon pack on the app's tone, as a small image. Its two colours are the
- * look's, read from a tile of that tone on screen (the title bar of the window on top, the dock's Desktop button),
- * else from the look's accent (or surface and text for the Desktop): nothing is decided here.
+ * look's, read from a tile of that tone (one on screen: the title bar of the window on top, the dock's Desktop
+ * button; else one made for the reading): nothing is decided here.
  */
 function tabPicture({ glyph, tone }) {
   const g = icons?.glyphs?.[glyph] ?? icons?.glyphs?.[DEFAULT_ICON];
   if (!g || typeof g.d !== 'string') return '';
-  const tile = document.querySelector(`.amberx-art[data-tone="${tone}"]`);
-  const rootLook = getComputedStyle(document.documentElement);
-  const token = (name) => rootLook.getPropertyValue(name).trim();
-  const look = tile ? getComputedStyle(tile) : null;
-  const fill = look?.backgroundColor || token(tone === 'system' ? '--fx-surface' : '--fx-accent');
-  const ink = look?.color || token(tone === 'system' ? '--fx-text' : '--fx-accent-text');
+  // (with no tile of that tone on screen, one is made for the reading and taken away again: the stylesheet says its
+  // colours, the script names no token)
+  const onScreen = document.querySelector(`.amberx-art[data-tone="${tone}"]`);
+  const tile = onScreen ?? document.body.appendChild(el('span', 'amberx-art', { 'data-tone': tone, 'aria-hidden': 'true', hidden: '' }));
+  const look = getComputedStyle(tile);
+  const fill = look.backgroundColor;
+  const ink = look.color;
+  if (!onScreen) tile.remove();
   if (!fill || !ink) return '';
   // the glyph takes the same share of its tile as on the desktop (`.amberx-art > .fx-icon`), the tile's corners rounded like a tile's
   const grid = Number(icons.grid) || 24;

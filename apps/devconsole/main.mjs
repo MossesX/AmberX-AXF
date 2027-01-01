@@ -28,8 +28,9 @@ import { PAGE_ERROR_COMMAND, createPageErrorLog, retryDelay } from './page-error
 import { dropCell, layoutWidgets, widgetForm } from './desktop-widget-rules.mjs';
 // the framework's drop-down (dropdown@1), its file as it is: every drop-down on the desktop (desk/pick.mjs)
 import { closeOpenDropdown, createDropdown } from './dropdown.mjs';
-// the framework's window and dialog library (window-frame@1, framework/libs/windows), bundled whole: every dialog on the desktop (desk/page.mjs)
-import { createWindows } from './windows.mjs';
+// the framework's window and dialog library (window-frame@1, framework/libs/windows), bundled whole: every window on
+// the desktop (desk/windows.mjs) and every dialog (desk/page.mjs), in one layer
+import { createWindows, titleBarClockParts } from './windows.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -220,7 +221,6 @@ function drawSkins(screen, commands) {
 //@part desk/menus.mjs
 //@part desk/icons.mjs
 //@part desk/wallpaper.mjs
-//@part desk/window-place.mjs
 //@part desk/app-menus.mjs
 /** The app menu of the app in this window: a button per submenu, and the open submenu's items under the bar. A hold or right-click on either offers Edit this. */
 function drawAppMenu(w, menu, commands, editing, edited = null) {

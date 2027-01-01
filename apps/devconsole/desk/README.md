@@ -44,14 +44,13 @@ two builds that change different things on the desktop change different files.
 | `menus.mjs` | A right-click menu: only what works on what was clicked |
 | `icons.mjs` | The desktop: an icon per app |
 | `wallpaper.mjs` | The wallpaper (desktop-look@1) |
-| `window-place.mjs` | Where a window is (`place`: the one function that writes a rectangle on an element) |
 | `app-menus.mjs` | An app's own menu and nav: what is open, what is armed, pressing an item |
 | `app-settings.mjs` | An app's settings screen: an action's button and a switch |
 | `files.mjs` | Files (amberx-files@1): uploads in pieces |
 | `settings-list.mjs` | Listed settings (settings-list@1): a control per kind, what differs, Reset |
 | `panes.mjs` | An app's own screen (panes@1): filters, list, opened item, rows, the address |
 | `page.mjs` | A plugin's or an app's own page (page@1) |
-| `windows.mjs` | One open app in its window (`drawWindow`), and the nav of the app in it (`drawAppNav`) |
+| `windows.mjs` | Every open app and plugin as a floating window of the window library (`/windows.mjs`): the page's one layer for windows and dialogs (`windowsLayer`), what the shell and the library tell each other, places kept on axHub, what is inside a window (`drawWindow`), and the nav of the app in it (`drawAppNav`) |
 | `dock.mjs` | The dock: pinned and open apps |
 | `draw.mjs` | The screen the windows fit on, `draw` (asking the shell and drawing again), keeping one's place, `paint` |
 | `desk-menu.mjs` | The desktop's own menu (desktop-menu@1): right-click, hold, the menu key |
@@ -73,7 +72,7 @@ two builds that change different things on the desktop change different files.
 | `wallpaper.css` | The wallpaper, edge to edge, and each person's own (desktop-look@1) |
 | `icons.css` | The icon grid |
 | `dock.css` | The dock, and each person's own dock (dock-prefs@1) |
-| `windows.css` | Windows: the slim title bar with icon controls; the skin's title bar, window buttons and edge (desk-skin@1) |
+| `windows.css` | Where the library's layer sits among the desktop's layers, each person's bar size, what is inside a window; the small picture of a window in the skin preview's sample desktop |
 | `toolbar.css` | The one toolbar: a screen with its bar at the top or the bottom; icons, names or both, as the skin says |
 | `skin.css` | The skin's other parts (desk-skin@1): menus, dialogs, the status bar and badges, the phone's bars, and the skin preview's sample desktop |
 | `text-field.css` | The shared text field: it wraps and grows to eight lines; read-only names that wrap; code and logs with the Wrap switch |

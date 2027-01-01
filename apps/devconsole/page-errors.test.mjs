@@ -43,7 +43,11 @@ const pageModule = (load) => {
   const errors = new URL('./page-errors.mjs', import.meta.url).href;
   if (!whole.includes("from './page-errors.mjs';")) throw new Error('the page\'s script no longer imports ./page-errors.mjs as this test expects');
   // every file the script imports is beside it (`./<name>.mjs`: the page's error log, the desktop widgets' rules)
+  // the window and dialog library is a file the host bundles when it starts (/windows.mjs), not one beside the script:
+  // here it is a stand-in with the names the script imports. No window and no dialog is opened in this test
+  const windows = `data:text/javascript,${encodeURIComponent('export const createWindows = () => { throw new Error("the stand-in page has no window library"); };\nexport const titleBarClockParts = () => null;\n')}`;
   const named = whole.replace("from './page-errors.mjs';", `from ${JSON.stringify(errors)};`)
+    .replace("from './windows.mjs';", `from ${JSON.stringify(windows)};`)
     .replace(/from '(\.\/[\w-]+\.mjs)';/g, (_, rel) => `from ${JSON.stringify(new URL(rel, import.meta.url).href)};`);
   return `data:text/javascript;base64,${Buffer.from(`${named}\n// load ${load}\n`).toString('base64')}`;
 };
@@ -102,6 +106,8 @@ async function loadPage(shell) {
   const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, fetch: globalThis.fetch };
   const fakes = {
     document: doc, window: win, location: { pathname: '/', search: '?token=never-logged' },
+    // a browser always has one (the tab names watch the windows and the dock with it); here it watches nothing
+    MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, id: timers.length + 1 }); return timers.length; },
     clearTimeout: (id) => { const t = timers.find((x) => x.id === id); if (t) t.fn = null; },
     fetch: async (path, init = {}) => {

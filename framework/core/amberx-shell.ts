@@ -31,7 +31,7 @@
  * The old console does not use this file. Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
 import {
-  APP_TAB_KIND, movePin, DESKTOP_ADDRESS, DESKTOP_COMMANDS, DESKTOP_DOC, DESKTOP_SCREEN, DOCK_DOC, DOCK_GROUP, DOCK_PREFS_DOC, MAX_WINDOWS_PER_APP, WINDOW_SIZE, desktopModel, emptyArrangement, findApp, keyParts, normalizeDockPrefs, windowKey,
+  APP_TAB_KIND, movePin, DESKTOP_ADDRESS, DESKTOP_COMMANDS, DESKTOP_DOC, DESKTOP_SCREEN, DOCK_DOC, DOCK_GROUP, DOCK_PREFS_DOC, MAX_WINDOWS_PER_APP, WINDOW_MOVES, WINDOW_PLACES_DOC, WINDOW_SIZE, desktopModel, emptyArrangement, findApp, keyParts, normalizeDockPrefs, windowKey,
   forgetApp, hideTile, iconless, moveTile, normalizeArrangement, pinApp, pinnedIds, screenSize, showTile, unpinApp, workspaceModel,
   type DesktopArrangement, type DesktopModel, type OpenWindow, type WorkspaceModel,
 } from './amberx-desktop';
@@ -48,6 +48,16 @@ export type { OwnerFiles } from './amberx-files';
 export const SHELL_FRAME = 'amberx-shell@1';
 /** The shell's own id: the owner of the desktop and its commands. No app or plugin may take it. */
 export const SHELL_ID = 'amberx';
+/** The command a page runs to say where a window was left (window-float@1): `{ key, place }`, kept on axHub. */
+export const WINDOW_PLACE_COMMAND = 'amberx.window.place';
+/**
+ * The workspace as the shell says it: the windows and the dock, and for the page that draws the windows (the window
+ * library) where each was left (`places`, by the windows engine's key: person, window, screen size) and the move
+ * that was last asked for somewhere else (`asked`: done once by the page; `n` only ever grows).
+ */
+/** A window's place as the windows engine saves it (`savePlace` / `readPlace` of window-float@1). */
+export interface WindowPlace { $axf: string; x: number; y: number; width: number; height: number; fullScreen: boolean; screen: { width: number; height: number } }
+export type ShellWorkspace = WorkspaceModel & { places?: Record<string, WindowPlace>; asked?: { n: number; command: string; window: string } };
 /** The shell's part of the store on axHub. An app or plugin gets `plugins/<its id>`. */
 export const SHELL_STORE_OWNER = 'plugins/amberx-shell';
 export const SHELL_CODES = Object.freeze(['not_available', 'invalid', 'failed', 'not_signed_in'] as const);
@@ -201,7 +211,7 @@ export interface AmberxShell {
   ran(fn: (command: string, args: Record<string, unknown>, result: ShellSuccess) => void | Promise<void>): () => void;
   desktop(): Promise<DesktopModel>;
   /** the open windows and the dock (pinned and open apps), as a port draws them */
-  workspace(): Promise<WorkspaceModel>;
+  workspace(): Promise<ShellWorkspace>;
   /**
    * Let go of this shell: every app and plugin is stopped and every listener dropped, and nothing saved is touched (not
    * an uninstall). A host that keeps one shell per signed-in account (amberx-users@1) lets go of an idle one this way;
@@ -271,7 +281,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
   const { cleanPhrase } = engines.get('console-control-voice');
   const { parseAddress } = engines.get('console-control');
   // the desktop's windows are the framework's: one window manager, an app is the one tab of its floating window
-  const { WindowManager } = engines.get('windows');
+  const { WindowManager, readPlace } = engines.get('windows');
   // the pins are a dock@1 snapshot (one group, a tab per pinned app), written and checked by the dock engine
   const { serializeDock, restoreDock } = engines.get('dock');
 
@@ -546,7 +556,34 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     const group = { id: DOCK_GROUP, tabs, active: 0, windowId: DESKTOP_SCREEN };
     await mine.set(DOCK_DOC, serializeDock(tabs.length ? { tree: { kind: 'leaf', groupId: DOCK_GROUP }, groups: { [DOCK_GROUP]: group } } : { tree: null, groups: {} }));
   };
-  const workspace = async (): Promise<WorkspaceModel> => workspaceModel(installed(), await pins(), openWindows(), wm.state.focused, screen);
+  /* ---- floating windows (window-float@1): where each was left, and a move that was asked for ----
+   * A window is drawn, dragged and resized by the page (the window library, framework/libs/windows): how big the
+   * screen is and where a window floats on it is the page's to know. The shell keeps what has to outlive the page:
+   * each window's size, place and full screen, per screen size, in the signed-in person's rows on axHub; and it
+   * passes on a move that was asked for somewhere else (by voice, REST or MCP) to the page that draws the window. */
+  const PLACE_KEY = /^[a-z0-9._@-]{1,64}\/[a-z0-9._@-]{1,96}\/[a-z0-9._@-]{1,24}$/;
+  const PLACES_KEPT = 400;
+  let placesNow: Record<string, WindowPlace> | null = null;
+  const windowPlaces = async (): Promise<Record<string, WindowPlace>> => {
+    if (placesNow) return placesNow;
+    let raw: unknown = null;
+    try { raw = await mine.value(WINDOW_PLACES_DOC, null); } catch (e) {
+      // no store to read (signed out, the store away): nothing kept is known, and nothing is remembered as read
+      if (e instanceof ShellError && e.code === 'not_available') return {};
+      throw e;
+    }
+    const out: Record<string, WindowPlace> = {};
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) for (const [k, v] of Object.entries(raw as Record<string, unknown>)) { const place = PLACE_KEY.test(k) ? readPlace(v) : null; if (place) out[k] = place; }
+    placesNow = out;
+    return out;
+  };
+  /** The move last asked for: the page that draws the window does it once (`n` only ever grows). */
+  let asked: { n: number; command: string; window: string } | null = null;
+  const ask = (command: string, key: string) => { asked = { n: Math.max(Date.now(), (asked?.n ?? 0) + 1), command, window: key }; return asked.n; };
+  const workspace = async (): Promise<ShellWorkspace> => {
+    const places = await windowPlaces();
+    return { ...workspaceModel(installed(), await pins(), openWindows(), wm.state.focused, screen), ...(Object.keys(places).length ? { places } : {}), ...(asked ? { asked } : {}) };
+  };
   const repin = async (list: string[]) => { await savePins(list); return { workspace: await workspace() }; };
 
   /** What each desktop command does. Every id in DESKTOP_COMMANDS has one (checked at start). */
@@ -585,7 +622,9 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     },
     'amberx.window.minimize': (args) => { const { app, wid, key } = windowArg(args); wm.minimize(wid, 'corner-titlebar'); focusNext(); return { minimized: app.id, window: key }; },
     'amberx.window.maximize': (args) => {
-      const { app, wid } = windowArg(args);
+      const { app, wid, key } = windowArg(args);
+      // full screen and back is the page's to draw (the window library): it is passed on to it
+      ask('amberx.window.maximize', key);
       if (specOf(wid)?.minimized !== null) wm.restore(wid);
       // a screen too small for the window (a phone) keeps it full: it has no smaller size to go back to there
       const full = specOf(wid);
@@ -612,6 +651,31 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     'amberx.tile.last': async (args) => rearrange(moveTile(installed(), await arrangement(), iconArg(args).id, Number.MAX_SAFE_INTEGER)),
     'amberx.tiles.reset': () => rearrange(emptyArrangement()),
   };
+  // the moves of a floating window (bigger, smaller, left, right, up, down, full screen, put it back): said anywhere,
+  // done by the page that draws the window. The window comes to the top first, so what was asked is seen
+  for (const c of WINDOW_MOVES) {
+    register(SHELL_ID, { id: c.id, label: c.label, phrases: c.phrases, address: c.address, group: c.group, run: (args) => {
+      const { app, wid, key } = windowArg(args);
+      bringUp(wid);
+      return { app: app.id, window: key, asked: ask(c.id, key) };
+    } }, c.id);
+  }
+  // where a window was left (its size, place and full screen on a screen of this size): the page says it after a
+  // drag, a resize or full screen, and it is kept in the signed-in person's rows on axHub
+  register(SHELL_ID, { id: WINDOW_PLACE_COMMAND, label: 'Keep where a window was left', phrases: [], address: `${DESKTOP_ADDRESS}/function:window-place`, group: 'Windows', run: async (args) => {
+    const key = typeof args.key === 'string' ? args.key : '';
+    const place = readPlace(args.place);
+    if (!PLACE_KEY.test(key) || !place) throw new ShellError('invalid', 'A window place is { key, place }: the key the windows engine gives (person, window, screen size) and the place it saves.');
+    const now = { ...(await windowPlaces()) };
+    delete now[key];
+    now[key] = place;
+    // the oldest go first when there are very many (a key per window and screen size)
+    const keys = Object.keys(now);
+    for (const k of keys.slice(0, Math.max(0, keys.length - PLACES_KEPT))) delete now[k];
+    await mine.set(WINDOW_PLACES_DOC, now);
+    placesNow = now;
+    return { kept: key };
+  } }, WINDOW_PLACE_COMMAND);
   for (const c of DESKTOP_COMMANDS) {
     const runIt = desktopRuns[c.id];
     if (!runIt) throw new ShellError('invalid', `desktop command "${c.id}" has nothing to run`);
