@@ -147,11 +147,7 @@ function sameShape(now, was, what) {
 const SCREENS = [
   { id: 'desktop', open: async (c) => { await c.say('show the desktop'); }, close: async (c) => { await c.press({ command: `${APP}.open` }); } },
   { id: 'app', open: async () => {}, close: async () => {} },
-  ...['simple', 'basic', 'developer', 'administrator'].map((level) => ({
-    id: `settings-${level}`,
-    open: async (c) => { await c.press({ command: 'amberx.settings.open', args: { app: APP } }); await c.press({ command: 'amberx.settings.level', args: { app: APP, level } }); },
-    close: async (c) => { await c.press({ command: 'amberx.settings.level', args: { app: APP, level: 'basic' } }); await c.press((await c.view()).appSettings[APP].close); },
-  })),
+  { id: 'settings', open: async (c) => { await c.press({ command: 'amberx.settings.open', args: { app: APP } }); }, close: async (c) => { await c.press((await c.view()).appSettings[APP].close); } },
   { id: 'edit', open: async (c) => { await c.press((await c.view()).edit.toggle); }, close: async (c) => { await c.press((await c.view()).edit.toggle); } },
   { id: 'matrix', open: async (c) => { await c.press((await c.view()).landing.apps[APP].toggle); }, close: async (c) => { await c.press((await c.view()).landing.apps[APP].toggle); } },
 ];
@@ -219,7 +215,7 @@ test('the console starts as it ships: the page and its files, the starter skin, 
 
 test('every screen the host answers is a mapped asset, and names only parts its asset has', async () => {
   before = await walk(live);
-  const screen = before['settings-administrator'].view.appSettings[APP];
+  const screen = before.settings.view.appSettings[APP];
   assert.equal(screen.asset, SETTINGS);
   const parts = new Set(partIds(SETTINGS));
   const named = [...screen.sections.map((s) => s.part), ...screen.sections.flatMap((s) => s.settings.map((x) => x.part))];
@@ -245,9 +241,10 @@ test('everything that can be pressed, on every screen, is a command of the shell
   }
   // the screens differ from one another: the walk really stood on each
   assert.equal(new Set(Object.values(before).map((s) => s.shape)).size, SCREENS.length);
-  const levels = ['simple', 'basic', 'developer', 'administrator'].map((l) => before[`settings-${l}`].view.appSettings[APP]);
-  assert.deepEqual(levels.map((s) => s.level), ['simple', 'basic', 'developer', 'administrator']);
-  assert.ok(levels.every((s) => s.levelBar === true && s.levels.length === 4));
+  // no levels: the settings screen has no level toolbar, and every setting on it shows
+  const settingsScreen = before.settings.view.appSettings[APP];
+  assert.ok(!('levelBar' in settingsScreen) && !('levels' in settingsScreen) && !('level' in settingsScreen));
+  assert.ok(settingsScreen.sections.every((s) => s.settings.every((i) => !('level' in i) && !('shown' in i))));
   assert.equal(before.edit.view.edit.on, true);
   assert.ok(before.matrix.view.landing.apps[APP].matrix, 'the selection matrix opened');
 });
@@ -277,7 +274,7 @@ test('under every preset skin, light and dark, the app wears it and every screen
       // every screen as before
       const now = await walk(live);
       for (const s of SCREENS) sameShape(now[s.id].shape, before[s.id].shape, `${at}: ${s.id} is not what it was before`);
-      const picked = now['settings-basic'].view.appSettings[APP];
+      const picked = now.settings.view.appSettings[APP];
       assert.deepEqual([picked.skin, picked.mode], [skin, side], `${at}: the settings page says what is picked`);
     }
   }
@@ -375,7 +372,7 @@ test('a skin that carries an arrangement rearranges the settings page through th
     const skinned = await consoleHost({ assets, maps, layout });
     await skinned.say('dev console settings');
     const screen = (await skinned.view()).appSettings[APP];
-    const plain = before['settings-basic'].view.appSettings[APP];
+    const plain = before.settings.view.appSettings[APP];
     assert.deepEqual(screen.sections.map((s) => s.id), layout.sections.map((s) => s.id), `${id}: the page is in the skin's order`);
     assert.notDeepEqual(screen.sections.map((s) => s.id), plain.sections.map((s) => s.id), `${id}: which is not the asset's own`);
     assert.equal(screen.label.startsWith('Settings by '), true, `${id}: under the skin's title`);

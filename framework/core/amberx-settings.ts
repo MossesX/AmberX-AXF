@@ -6,8 +6,11 @@
  * "<app> settings". The app only lists what it has (its notification types, in its manifest); the framework makes
  * the page. The screen is data (`AppSettingsScreen`) a port draws with the framework's controls, kept lean:
  *
- *   level toolbar   Simple / Basic / Developer / Administrator (the framework's settings levels, `engines/settingsui`),
- *                   on by default and hideable. A setting shows from its level up; the rest are listed apart.
+ *   no levels       every setting always shows (Brett, Dec 31 2026: "every settings interface has the simple basic
+ *                   developer and administrator. I don't want that anymore. I just want everything."). There is no
+ *                   level toolbar, no level command and no saved level; a level or a hidden toolbar saved before is
+ *                   never read, and its row goes the next time the app's settings are saved. What only the owner
+ *                   may see or change is decided by the person's rights, never by a level.
  *   Appearance      exactly two things:
  *                     Skin            one compact dropdown listing every skin the host ships (`PRESET_SKINS`), with
  *                                     Default first: the skin axHub names. A pick applies at once.
@@ -47,7 +50,6 @@
 import { DESKTOP_ADDRESS, findApp, windowAddress } from './amberx-desktop';
 import { skinShips, type LookAssets } from './amberx-look';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellContext, type ShellStore, type ShellStoreSource } from './amberx-shell';
-import type { SettingsLevel } from './engines/settingsui';
 import { assetRef } from './engines/asset-map.mjs';
 import { APP_SETTINGS_LAYOUT, CONSOLE_ASSET_REFS, consoleAsset, type SettingsLayout } from './engines/console-assets.mjs';
 import {
@@ -73,15 +75,18 @@ export const APP_NOTIFICATIONS_DOC = NOTIFICATIONS_DOC;
  * nowhere (its file may stay, for the record).
  */
 export const PRESET_SKINS: readonly string[] = Object.freeze([...skinsLibrary.skins.presets].filter((id) => !(skinsLibrary.skins.declined as string[]).includes(id)));
-export const APP_SETTING_KEYS = Object.freeze({ skin: DEFAULT_SETTING_KEYS.skin, mode: DEFAULT_SETTING_KEYS.mode, level: 'level', levelBar: 'levelBar' } as const);
+export const APP_SETTING_KEYS = Object.freeze({ skin: DEFAULT_SETTING_KEYS.skin, mode: DEFAULT_SETTING_KEYS.mode } as const);
+/**
+ * The rows the level toolbar saved before Dec 31 2026 (the level picked, the toolbar hidden). Never read: every
+ * setting always shows. Never written: a save keeps only the settings there are now, so an old row goes with it.
+ */
+export const RETIRED_APP_SETTING_KEYS = Object.freeze(['level', 'levelBar'] as const);
 /** What the Override axHub switch and its theme grid saved before the dropdown (read once, never written again). */
 const LEGACY_KEYS = Object.freeze({ override: 'appearance.override', theme: 'appearance.theme' } as const);
-/** The level a settings screen opens at until one is picked. */
-export const APP_SETTINGS_LEVEL: SettingsLevel = 'basic';
 /** The shell's commands for settings (registered as `amberx.<id>`). */
 export const SETTINGS_COMMANDS = Object.freeze({
   open: 'settings.open', close: 'settings.close', skin: 'settings.skin', mode: 'settings.mode', notify: 'settings.notify',
-  reset: 'settings.reset', level: 'settings.level', levelBar: 'settings.levelbar',
+  reset: 'settings.reset',
 } as const);
 /** Words that confirm a reset when they are said in front of it ("confirm reset settings"). */
 export const SETTINGS_CONFIRM_WORDS = Object.freeze(['confirm', 'yes', 'really'] as const);
@@ -122,8 +127,6 @@ export interface AppSettingsValues {
   /** the skin the app picked for itself; '' = none: it wears the skin axHub names */
   skin: string;
   mode: AppSettingsMode;
-  level: SettingsLevel;
-  levelBar: boolean;
   /** on or off for every notification type the app lists (its notification store) */
   notifications: Record<string, boolean>;
 }
@@ -155,13 +158,15 @@ export interface SettingsItem {
    * `action` one button, `list` rows of words, each with its buttons
    */
   kind: 'select' | 'segmented' | 'switch' | 'info' | 'action' | 'list';
-  /** the level it shows from */
-  level: SettingsLevel;
-  /** whether it shows at the level picked; one that does not is listed apart, under "More settings" */
-  shown: boolean;
   /** a switch: on or off. A select or segmented: the id of the option picked ('' = none picked). Info: what it says. */
   value: boolean | string;
   address: string;
+  /**
+   * Retired Dec 31 2026 (settings levels). No settings screen sets or reads either: every setting always shows. The
+   * keys stay in the type only because the dock's own rows (desktop-dock@1) are still typed with them.
+   */
+  level?: 'simple' | 'basic' | 'developer' | 'administrator';
+  shown?: boolean;
   /** a switch: the command a flip runs (its `args.on` is the value it flips to) */
   flip?: SettingsAction;
   /** a select or segmented: one option per value */
@@ -196,10 +201,6 @@ export interface AppSettingsScreen {
   asset: string;
   /** whether the screen is showing in the app's window */
   open: boolean;
-  level: SettingsLevel;
-  /** the level toolbar: shown or hidden, and a button per level */
-  levelBar: boolean;
-  levels: SettingsOption[];
   /** Appearance, Notifications, About, Reset (the asset's order); on the desktop there is no Appearance */
   sections: SettingsSection[];
   close: SettingsAction;
@@ -249,28 +250,22 @@ const command = (id: string) => `amberx.${id}`;
 
 /**
  * The settings screen of one app, from its saved values. Pure: the same values always give the same screen.
- * `levels` are the framework's settings levels in rank order with their labels and hints (`engines/settingsui`);
  * `about` is what About shows (`aboutOf`); `types` are the app's notification types.
  */
 export function appSettingsScreen(
   app: { id: string; label: string }, values: AppSettingsValues, presets: readonly PresetTheme[], open: boolean,
-  levels: ReadonlyArray<{ id: SettingsLevel; label: string; hint: string }>,
   /** the settings-page asset's layout and words (default-settings@1); absent = the mapped default */
   layout: SettingsLayout = APP_SETTINGS_LAYOUT,
   types: readonly NotificationType[] = [],
   about: { name: string; version: string; build: string } = { name: app.label, version: '', build: '' },
 ): AppSettingsScreen {
-  const rank = (l: SettingsLevel) => levels.findIndex((x) => x.id === l);
-  const top = levels.length - 1;
-  // the last level shows everything, always
-  const shown = (l: SettingsLevel) => rank(values.level) >= top || rank(l) <= rank(values.level);
   const button = (id: string) => settingsButtonAddress(app.id, id);
   const say = (t: string | undefined, more: Record<string, unknown> = {}) => fillSettingsText(t ?? '', { app: app.label, ...more });
   const words = (key: string): Readonly<Record<string, string>> => layout.text[key] ?? APP_SETTINGS_LAYOUT.text[key] ?? {};
-  const item = (key: string, label: string, hint: string, kind: SettingsItem['kind'], level: SettingsLevel, value: boolean | string, part: string): SettingsItem =>
-    ({ key, label, hint, kind, level, shown: shown(level), value, address: settingAddress(app.id, key), part: assetRef('settings-page', SETTINGS_ASSET_ID, part) });
-  const info = (key: string, value: string, level: SettingsLevel, part: string): SettingsItem =>
-    item(key, say(words(key).label) || key, value ? '' : say(words(key).none), 'info', level, value, part);
+  const item = (key: string, label: string, hint: string, kind: SettingsItem['kind'], value: boolean | string, part: string): SettingsItem =>
+    ({ key, label, hint, kind, value, address: settingAddress(app.id, key), part: assetRef('settings-page', SETTINGS_ASSET_ID, part) });
+  const info = (key: string, value: string, part: string): SettingsItem =>
+    item(key, say(words(key).label) || key, value ? '' : say(words(key).none), 'info', value, part);
 
   // every fixed setting this screen can draw, by key; where each goes and what it says is the asset's
   const build: Record<string, (part: string) => SettingsItem> = {
@@ -280,7 +275,7 @@ export function appSettingsScreen(
         id, label, ...(hint ? { hint } : {}), on, command: command(SETTINGS_COMMANDS.skin), args: { app: app.id, skin: id }, address: button(`skin-${id}`),
       });
       return {
-        ...item(APP_SETTING_KEYS.skin, say(w.label), say(w.hint), 'select', 'simple', values.skin || DEFAULT_SKIN_OPTION, part),
+        ...item(APP_SETTING_KEYS.skin, say(w.label), say(w.hint), 'select', values.skin || DEFAULT_SKIN_OPTION, part),
         options: [pick(DEFAULT_SKIN_OPTION, say(w.default), say(w.defaultHint), !values.skin), ...presets.map((p) => pick(p.id, p.name, p.caption, p.id === values.skin))],
         ...(presets.length ? {} : { locked: say(w.none) }),
       };
@@ -288,20 +283,20 @@ export function appSettingsScreen(
     [APP_SETTING_KEYS.mode]: (part) => {
       const w = words(APP_SETTING_KEYS.mode);
       return {
-        ...item(APP_SETTING_KEYS.mode, say(w.label), say(w.hint), 'segmented', 'simple', values.mode, part),
+        ...item(APP_SETTING_KEYS.mode, say(w.label), say(w.hint), 'segmented', values.mode, part),
         options: DEFAULT_SETTINGS_MODES.map((m) => ({
           id: m, label: say(w[m]), hint: say(w[`${m}Hint`]), on: values.mode === m,
           command: command(SETTINGS_COMMANDS.mode), args: { app: app.id, mode: m }, address: button(`mode-${m}`),
         })),
       };
     },
-    [DEFAULT_SETTING_KEYS.aboutName]: (part) => info(DEFAULT_SETTING_KEYS.aboutName, about.name || app.label, 'simple', part),
-    [DEFAULT_SETTING_KEYS.aboutVersion]: (part) => info(DEFAULT_SETTING_KEYS.aboutVersion, about.version, 'simple', part),
-    [DEFAULT_SETTING_KEYS.aboutBuild]: (part) => info(DEFAULT_SETTING_KEYS.aboutBuild, about.build, 'basic', part),
+    [DEFAULT_SETTING_KEYS.aboutName]: (part) => info(DEFAULT_SETTING_KEYS.aboutName, about.name || app.label, part),
+    [DEFAULT_SETTING_KEYS.aboutVersion]: (part) => info(DEFAULT_SETTING_KEYS.aboutVersion, about.version, part),
+    [DEFAULT_SETTING_KEYS.aboutBuild]: (part) => info(DEFAULT_SETTING_KEYS.aboutBuild, about.build, part),
     [DEFAULT_SETTING_KEYS.reset]: (part) => {
       const w = words(DEFAULT_SETTING_KEYS.reset);
       return {
-        ...item(DEFAULT_SETTING_KEYS.reset, say(w.label), say(w.hint), 'action', 'simple', '', part),
+        ...item(DEFAULT_SETTING_KEYS.reset, say(w.label), say(w.hint), 'action', '', part),
         action: { id: 'reset', label: say(w.label), hint: say(w.hint), command: command(SETTINGS_COMMANDS.reset), args: { app: app.id }, address: button('reset'), confirm: say(w.confirm) },
       };
     },
@@ -313,7 +308,7 @@ export function appSettingsScreen(
       const key = notificationSettingKey(t.id);
       const on = values.notifications[t.id] ?? t.default;
       return {
-        ...item(key, t.label, t.hint || say(on ? w.on : w.off), 'switch', 'simple', on, part),
+        ...item(key, t.label, t.hint || say(on ? w.on : w.off), 'switch', on, part),
         flip: { id: `notify-${t.id}`, label: say(on ? w.flipOff : w.flipOn, { type: t.label }), command: command(SETTINGS_COMMANDS.notify), args: { app: app.id, type: t.id, on: !on }, address: settingAddress(app.id, key) },
       };
     });
@@ -334,12 +329,6 @@ export function appSettingsScreen(
     address: settingsAddress(app.id),
     asset: APP_SETTINGS_ASSET,
     open,
-    level: values.level,
-    levelBar: values.levelBar,
-    levels: levels.map((l) => ({
-      id: l.id, label: l.label, hint: l.hint, on: l.id === values.level,
-      command: command(SETTINGS_COMMANDS.level), args: { app: app.id, level: l.id }, address: button(`level-${l.id}`),
-    })),
     sections,
     close: { id: 'close', label: say(closeWords.label), hint: say(closeWords.hint), command: command(SETTINGS_COMMANDS.close), args: { app: app.id }, address: button('close') },
     skin: values.skin || null,
@@ -350,7 +339,8 @@ export function appSettingsScreen(
 /* ================================================================== the settings of every app */
 
 /** Sections other parts of the framework add to every app's settings screen (the file store's Files): after Appearance, or first where there is none. */
-export type AppSettingsSections = (app: ShellApp, shown: (level: SettingsLevel) => boolean) => Promise<SettingsSection[]>;
+export type AppSettingsSections = (app: ShellApp) => Promise<SettingsSection[]>;
+
 
 export function createAppSettings(o: {
   shell: AmberxShell; assets?: LookAssets; presets?: readonly string[]; store?: ShellStoreSource;
@@ -379,10 +369,8 @@ export function createAppSettings(o: {
   const whole = defaultSettingsLayoutOf(o.layout ?? consoleAsset(APP_SETTINGS_ASSET)) as SettingsLayout;
   // on the desktop the look is the desktop's: the two look settings are on no app's page, wherever the asset put them
   const layout = (onDesktop ? desktopSettingsLayoutOf(whole) : whole) as SettingsLayout;
-  // the shell's engines, never a copy: the levels are the framework's, phrases are cleaned the way the shell cleans them
-  const { SETTINGS_LEVELS, SETTINGS_LEVEL_LABEL, SETTINGS_LEVEL_HINT, settingsLevelOf } = shell.engines.get('settingsui');
+  // the shell's engines, never a copy: phrases are cleaned the way the shell cleans them
   const { cleanPhrase } = shell.engines.get('console-control-voice');
-  const levels = SETTINGS_LEVELS.map((id) => ({ id, label: SETTINGS_LEVEL_LABEL[id], hint: SETTINGS_LEVEL_HINT[id] }));
   const say = (t: string | undefined, app: ShellApp) => fillSettingsText(t ?? '', { app: app.label });
   const resetWords = layout.text.reset ?? APP_SETTINGS_LAYOUT.text.reset;
 
@@ -428,7 +416,7 @@ export function createAppSettings(o: {
   };
   const unavailable = (e: unknown) => (e instanceof ShellError && e.code === 'not_available') || (e as { code?: unknown } | null)?.code === 'unavailable';
 
-  const defaults = (types: readonly NotificationType[]): AppSettingsValues => ({ skin: '', mode: '', level: APP_SETTINGS_LEVEL, levelBar: true, notifications: notificationValues(types, null) });
+  const defaults = (types: readonly NotificationType[]): AppSettingsValues => ({ skin: '', mode: '', notifications: notificationValues(types, null) });
   /** Any saved value as settings: a key that is missing or not of its type is its default. */
   const read = (doc: unknown, notes: unknown, types: readonly NotificationType[]): AppSettingsValues => {
     const d = defaults(types);
@@ -441,8 +429,7 @@ export function createAppSettings(o: {
     return {
       skin,
       mode: mode === 'light' || mode === 'dark' ? mode : d.mode,
-      level: settingsLevelOf(row[APP_SETTING_KEYS.level]) ?? d.level,
-      levelBar: row[APP_SETTING_KEYS.levelBar] !== false,
+      // (a level or a hidden level toolbar saved before Dec 31 2026 is not read: every setting always shows)
       notifications: notificationValues(types, notes),
     };
   };
@@ -466,8 +453,6 @@ export function createAppSettings(o: {
     const rows: Record<string, unknown> = {};
     if (next.skin !== d.skin) rows[APP_SETTING_KEYS.skin] = next.skin;
     if (next.mode !== d.mode) rows[APP_SETTING_KEYS.mode] = next.mode;
-    if (next.level !== d.level) rows[APP_SETTING_KEYS.level] = next.level;
-    if (next.levelBar !== d.levelBar) rows[APP_SETTING_KEYS.levelBar] = next.levelBar;
     const s = store(appId);
     if (Object.keys(rows).length) await s.set(APP_SETTINGS_DOC, rows);
     else if ((await s.value(APP_SETTINGS_DOC, null)) !== null) await s.delete(APP_SETTINGS_DOC);
@@ -479,14 +464,13 @@ export function createAppSettings(o: {
   };
 
   // (on the desktop the screen says no look of the app's own: what was picked for it is kept on axHub, not worn here)
-  const plain = (app: ShellApp, v: AppSettingsValues) => appSettingsScreen(app, onDesktop ? { ...v, skin: '', mode: '' } : v, presets, open.has(app.id), levels, layout, typesOf(app.id), aboutFor(app));
+  const plain = (app: ShellApp, v: AppSettingsValues) => appSettingsScreen(app, onDesktop ? { ...v, skin: '', mode: '' } : v, presets, open.has(app.id), layout, typesOf(app.id), aboutFor(app));
   /** The screen with the sections others add (only while it shows: they ask the store and its service). */
   const screenOf = async (app: ShellApp, v: AppSettingsValues): Promise<AppSettingsScreen> => {
     const screen = plain(app, v);
     if (!o.sections || !open.has(app.id)) return screen;
-    const rank = (l: SettingsLevel) => levels.findIndex((x) => x.id === l);
     let extra: SettingsSection[] = [];
-    try { extra = await o.sections(app, (l) => rank(v.level) >= levels.length - 1 || rank(l) <= rank(v.level)); } catch { extra = []; }
+    try { extra = await o.sections(app); } catch { extra = []; }
     // after Appearance; where the page has none (the desktop), first
     const after = screen.sections.findIndex((s) => s.settings.some((i) => i.key === APP_SETTING_KEYS.skin || i.key === APP_SETTING_KEYS.mode)) + 1;
     return { ...screen, sections: [...screen.sections.slice(0, after), ...extra, ...screen.sections.slice(after)] };
@@ -513,11 +497,6 @@ export function createAppSettings(o: {
     await write(app.id, next, was);
     ctx.emit(APP_SETTINGS_EVENT, { app: app.id, values: next });
     return { app: app.id, ...more, settings: await screenOf(app, next) };
-  };
-  const yes = (v: unknown, fallback: boolean): boolean => {
-    if (typeof v === 'boolean') return v;
-    const w = cleanPhrase(v);
-    return ['on', 'true', 'yes', 'show', 'shown'].includes(w) ? true : ['off', 'false', 'no', 'hide', 'hidden'].includes(w) ? false : fallback;
   };
   /** The skin asked for: '' for Default (the skin axHub names), else one the host ships. */
   const skinOf = (asked: unknown): string => {
@@ -643,25 +622,6 @@ export function createAppSettings(o: {
         if (!confirmed) return { app: app.id, needsConfirm: true, message: `${say(resetWords.confirm, app)} Say "confirm reset settings" to do it.`, settings: await screenOf(app, was) };
         if (listed) await o.listed!.reset(app.id);
         return change(app, ctx, () => d, { reset: true, message: say(resetWords.done, app) });
-      },
-    },
-    {
-      id: SETTINGS_COMMANDS.level, label: 'Pick the settings level', group: 'Settings', address: at('level'),
-      phrases: ['settings level *', 'set the settings level to *', 'show * level settings'],
-      run: async (args, ctx) => {
-        const level = settingsLevelOf(args.level ?? args.words);
-        if (!level) throw new ShellError('invalid', `The settings level is one of: ${levels.map((l) => l.label).join(', ')}.`);
-        return change(target(args.app), ctx, (v) => ({ ...v, level }));
-      },
-    },
-    {
-      id: SETTINGS_COMMANDS.levelBar, label: 'Show or hide the level toolbar', group: 'Settings', address: at('levelbar'),
-      phrases: ['* the level toolbar', '* the settings level toolbar'],
-      run: async (args, ctx) => {
-        const app = target(args.app);
-        const now = (await values(app.id)).levelBar;
-        const show = yes(args.show ?? args.words, !now);
-        return change(app, ctx, (v) => ({ ...v, levelBar: show }));
       },
     },
   ];

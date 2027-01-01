@@ -254,9 +254,9 @@ check('…a desktop with no widgets has no such item; menu ids stay unique', wid
 await A.run('amberx.desktop.settings');
 const page = (await A.pages.desktop())!;
 const section = page.sections.find((s) => s.id === 'desktop-widgets');
-check('Desktop settings has a Widgets section with the same switches', !!section && section!.settings.length === 4 && section!.settings.every((s: any) => s.kind === 'switch' && s.level === 'simple' && cmds.has(s.flip.command)), JSON.stringify(section?.settings.map((s: any) => s.label)));
+check('Desktop settings has a Widgets section with the same switches', !!section && section!.settings.length === 4 && section!.settings.every((s: any) => s.kind === 'switch' && !('level' in s) && cmds.has(s.flip.command)), JSON.stringify(section?.settings.map((s: any) => s.label)));
 check('…what differs from how it started says so and can be reset', (() => { const s = section!.settings.find((x: any) => x.label === 'Note count') as any; return s.changed && s.default === 'Off' && s.reset.command === 'amberx.widget.remove'; })());
-check('…its switches are made by the same function a port can call', widgetsSettings((await A.view()).list, { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key) => ({ key, level: 'simple', shown: true, address: desktopSettingAddress(key), part: 'x' }) }).length === 4);
+check('…its switches are made by the same function a port can call', widgetsSettings((await A.view()).list, { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key) => ({ key, address: desktopSettingAddress(key), part: 'x' }) }).length === 4);
 await A.run('amberx.desktop.settings.close');
 
 /* a broken widget */

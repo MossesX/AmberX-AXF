@@ -220,7 +220,7 @@ async function main() {
   check('a user\'s list is in their own rows', samList.apps.map((m) => m.id).sort().join() === 'my-diary,todo');
 
   // the Dev Console's settings: the Users section, every press a command of Brett's
-  const sec = await usersSection({ app: { id: 'devconsole', label: 'Dev Console' }, policy: people.policy, catalog: () => CATALOG, shown: () => true });
+  const sec = await usersSection({ app: { id: 'devconsole', label: 'Dev Console' }, policy: people.policy, catalog: () => CATALOG });
   const commands = new Set(shell.commands().map((c) => c.id));
   const presses = sec.settings.flatMap((s) => [s.flip, ...(s.rows ?? []).flatMap((r) => r.actions), ...(s.actions ?? [])]).filter(Boolean);
   check('the Users section has the switch, the starter set and the shared apps', sec.settings.map((s) => s.key).join() === 'users.open,users.starter,users.shared' && sec.settings[0]!.value === true);

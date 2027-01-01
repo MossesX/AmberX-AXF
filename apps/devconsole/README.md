@@ -125,7 +125,7 @@ Not here yet: dragging or resizing a window by hand (a window is cascaded, maxim
 window of its own (brought to the front when it is already open, and in the dock), and the plugin stays in its app's nav.
 Build Studio's is on (`"desktop": true` in its `plugin.json`); a plugin without it starts off. Turning it off takes the
 icon away and nothing else (an open window stays open); the icon keeps its place for when it comes back. The switch is
-in the Opens in section of the plugin's settings page, on a right-click (or hold-down) of its nav entry, of its icon and
+in the Desktop section of the plugin's settings page, on a right-click (or hold-down) of its nav entry, of its icon and
 of its window's title bar, and by voice. A plugin with no page of its own is not offered it. Which plugins are on is in
 the desktop's arrangement on axHub (`desktop.json`: `hidden`, and `shown` for the ones put on by hand).
 
@@ -320,10 +320,10 @@ real console in `server/walls-proof.test.ts` and on every plugin and app manifes
 icon, show?: { command }, for?, where?, needs?, say? }]`. They show only while it is installed, run only its own
 commands (an app's: its plugins'), and are never among the first. Phone Connect ships one (send a test notice).
 
-Two switches. Each person's own: Desktop settings → Desktop → **Show tips when the desktop opens** (Simple, on by
+Two switches. Each person's own: Desktop settings → Desktop → **Show tips when the desktop opens** (on by
 default; the card's **Don't show tips** is the same switch), kept in their own row on axHub (`desk-tips.json`, with
-the tips seen and when the card last came up). Brett's: **Tips for users**, at the Administrator level of his own
-Desktop settings: Each user chooses, or Off for everybody (one row of the console's own, `desk-tips-users.json`, only
+the tips seen and when the card last came up). Brett's: **Tips for users**, on his own Desktop settings only (whose desktop it is decides it; a user's page
+does not have it and a user's desktop has no command for it): Each user chooses, or Off for everybody (one row of the console's own, `desk-tips-users.json`, only
 while off). Off there, a user's desktop opens with no card and their own switch is greyed out and says why; his own
 tips follow his own switch, and tips anybody asks for still come. A browser driven by a test (`navigator.webdriver`)
 gets no tips by themselves. Settings dialogs are as they were.
@@ -797,8 +797,10 @@ installed and the screen is there, inside its window. The app only lists what it
 makes the page. It opens from the window's Settings button, from <Name> → Settings in the app's menu, or by saying
 "notes settings".
 
-- **Level toolbar**: Simple / Basic / Developer / Administrator (the framework's settings levels), on by default and
-  hideable. A setting shows from its level up; the rest sit in a folded "More settings" container.
+- **No levels.** Every setting always shows (Brett, Dec 31 2026: "every settings interface has the simple basic
+  developer and administrator. I don't want that anymore. I just want everything."). There is no level toolbar, no
+  "More settings" container, no level command and no saved level; a level saved before is never read. What only
+  the owner may see or change is decided by who is signed in, never by a level.
 - **No Appearance on the desktop.** No app's and no plugin's settings show an Appearance section here (Brett, Dec 26
   2026): the look is set once, in the **Appearance** box at the top of the desktop's Settings (the dock's Settings
   button, "all settings" or "appearance" by voice; see The desktop), and everything on the desktop wears it. Each user's pick is their own. This host is the desktop, so it
@@ -830,8 +832,6 @@ makes the page. It opens from the window's Settings button, from <Name> → Sett
 | "dark mode" / "light mode" | `amberx.settings.mode` (the whole desktop: it hands over to `amberx.appearance.side`) | Settings → Appearance → Light or dark |
 | "turn off due today notifications" / "turn on all notifications" | `amberx.settings.notify` | a notification switch |
 | "reset settings", then "confirm reset settings" | `amberx.settings.reset` | Reset settings (press it twice) |
-| "settings level simple" | `amberx.settings.level` | the level toolbar |
-| "hide the level toolbar" / "show the level toolbar" | `amberx.settings.levelbar` | the level toolbar itself |
 
 A command that names no app means the app on top. What is picked is saved on axHub only, under the app's own owner
 `apps/<app id>`: one row per setting in `amberx_settings`, and the notification switches as the app's notification
@@ -839,27 +839,25 @@ store (`notifications.json`, a row in `amberx_docs`); a setting on its default h
 both. Which settings screen is open is the running shell's, like its windows. What the Override axHub switch saved
 before the dropdown still reads: an app that overrode keeps its theme as its skin.
 
-Not in this step: the level editor.
-
 ## Settings pages: every app and every plugin
 
 Rule (Brett, Dec 24 2026; `settings-page-from-the-list` in the rules store): every app and every plugin has a full
 settings page, and nobody builds one by hand. Each lists its settings in its manifest and the framework makes the page
-(settings-list@1 `framework/core/settings-list.ts`, settings-page@1 `framework/core/settings-page.ts`; the kinds, levels
-and Opens in choices are data in `framework/schemas/settings-list.json`).
+(settings-list@1 `framework/core/settings-list.ts`, settings-page@1 `framework/core/settings-page.ts`; the kinds and the
+sections every page has are data in `framework/schemas/settings-list.json`).
 
 **The list.** `app.manifest.json` and `plugin.json` hold `settings`, or `noSettings`: one plain sentence saying why
 there are none.
 
 ```json
 "settings": [
-  { "key": "rowHeight", "label": "Row height", "type": "choice", "options": ["compact", "comfortable"], "default": "compact", "level": "simple" },
-  { "key": "keep", "label": "History kept", "type": "number", "default": 20, "min": 1, "max": 500, "unit": "rows", "level": "administrator", "section": "History", "hint": "Older rows are forgotten.", "preview": "The newest {value} are kept." }
+  { "key": "rowHeight", "label": "Row height", "type": "choice", "options": ["compact", "comfortable"], "default": "compact" },
+  { "key": "keep", "label": "History kept", "type": "number", "default": 20, "min": 1, "max": 500, "unit": "rows", "section": "History", "hint": "Older rows are forgotten.", "preview": "The newest {value} are kept." }
 ]
 ```
 
-Every entry has `key`, `label` (its plain name), `type`, `default` and `level` (simple, basic, developer or
-administrator). Optional: `hint`, `section` (General when it names none), `options`, `min` / `max` / `step` / `unit`,
+Every entry has `key`, `label` (its plain name), `type` and `default`. It names no level: a manifest written before
+Dec 31 2026 may still say `"level"`, which is read and ignored. Optional: `hint`, `section` (General when it names none), `options`, `min` / `max` / `step` / `unit`,
 `accept`, `preview`.
 
 | `type` | Holds | Control on the page |
@@ -877,11 +875,11 @@ administrator). Optional: `hint`, `section` (General when it names none), `optio
 **The page** is the default settings interface (above) with what the list adds:
 
 - **Whose page.** An app, and a plugin that stands on its own (Rules), have it in their own window: their own
-  sections, then the rest. A plugin of an app (Sandbox) has a page of its own shown in its app's window, with the
-  app's level toolbar: its own sections, Opens in, Reset. An app's page lists its plugins, each with the way to its
+  sections, then the rest. A plugin of an app (Sandbox) has a page of its own shown in its app's window:
+  its own sections, then Reset. An app's page lists its plugins, each with the way to its
   page. None of them has Appearance on the desktop (above).
-- **Level toolbar.** A setting shows from its level up; the rest sit in "More settings".
-- **Search** filters every section a moment after the last key, through every level. **Changed only** shows the
+- **Every setting shows.** There are no levels and nothing is folded away.
+- **Search** filters every section a moment after the last key. **Changed only** shows the
   settings that differ from their defaults; the page says how many do.
 - **Differs from the default.** A setting that differs says so, with what the default is and its own **Reset**.
   Resetting one can be taken back (Undo); removing a key or a file asks first. **Reset settings** puts all of them
@@ -889,11 +887,11 @@ administrator). Optional: `hint`, `section` (General when it names none), `optio
 - **Live preview.** A color applies as it is picked (and, in the Appearance box of the Settings place, a skin and
   light or dark); a setting with `preview` says under
   it what the value typed would do, before it is saved.
-- **Opens in** (a plugin with a screen): its own window, a tab (it fills the desktop, with a tab for each screen
-  opened that way) or a dialog (in the middle, over whatever is open, which is dimmed; a press beside it or Escape closes it), and **Show on desktop**,
-  on or off (a plugin of an app with a page of its own has it too; see The desktop). A plugin of an app opens inside its app and says so. On a screen its window fills (a phone) all three look
-  the same. Brought over from the old console's placement@1 (`framework/core/engines/placement.ts`); a plugin on its
-  own cannot be placed inside an app yet, so that choice is not offered to it.
+- **Show on desktop** (a plugin with a screen of its own): its icon on the desktop, on or off, in the page's Desktop
+  section (a plugin of an app with a page of its own has it too; see The desktop).
+- **No Where it opens.** Every app and plugin opens in a floating window on the desktop (Brett, Dec 31 2026: "rip
+  out the where it opens. In every settings"). No page has the setting, there is no command or voice words for it,
+  and a choice saved before is never read (its row on axHub is removed the first time the page is looked at).
 
 **Where a page opens from:** the gear in its window; a right-click (or hold-down) on a window's title bar (its page,
 its plugins' pages in a submenu, all settings), on a desktop icon, and on a plugin's entry in its app's nav; the
@@ -908,20 +906,18 @@ its plugins' pages in a submenu, all settings), on a desktop icon, and on a plug
 | "reset the setting row height" | `amberx.settings.restore` | a setting's Reset; Reset <plugin> settings |
 | "search the settings for row" / "clear the settings search" | `amberx.settings.find` | the search field |
 | "show only changed settings" / "show every setting" | `amberx.settings.changed` | Changed only |
-| "opens in a dialog" / "opens in a tab" / "opens in its own window" | `amberx.settings.opens` | Where it opens |
 | "hide the desktop icon" / "show the desktop icon" | `amberx.settings.icon` | Show on desktop |
 | (a file is picked on the page) | `amberx.settings.file` | Choose a file |
 | "close the plugin settings" | `amberx.settings.hide` | Back, on a plugin's page |
 
 **Where it is saved.** On axHub only. A plugin's values are its own settings (`plugins/<id>`, a row per setting; the
 plugin hears every change as `<id>.settings.changed` and reads them through `ctx.settings`). An app's are a document
-under its own owner (`apps/<id>`, `listed-settings.json`). Where a plugin opens is a document of the plugin's
-(`settings-page.json`); whether its icon shows is the desktop's own arrangement. A setting on its default has no row.
+under its own owner (`apps/<id>`, `listed-settings.json`). Whether a plugin's icon shows is the desktop's own arrangement. A setting on its default has no row.
 Uninstalling removes them with their owner. Which page shows, and what is typed in its search, is the running shell's.
 
 **The check.** `npx -y tsx framework/core/settings-check.mjs` (CI: `settings-check`) fails an app or plugin of the new
-console that lists no settings and does not say why, has a setting without a plain name, a default of its kind and a
-level, draws a settings page of its own (a command of its own named settings, preferences or options, or code that
+console that lists no settings and does not say why, has a setting without a plain name and a default of its kind
+(no level is asked for), draws a settings page of its own (a command of its own named settings, preferences or options, or code that
 draws a settings screen), or puts Appearance on a page on the desktop: a listed setting in a section called
 Appearance, one that is the skin or light or dark itself, or a host of the desktop (`apps/<app>/server/`) that makes
 app settings without `desktop: true`. `--list` shows what each lists. Tests: `framework/core/settings-check.test.mjs`,

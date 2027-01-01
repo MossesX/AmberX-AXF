@@ -93,13 +93,11 @@ check('two windows: their list, New window, Close this one, Close all 2 (asked f
 
 /* ------------------------------------------------------------------ pure: the Dock section */
 
-const levels = [{ id: 'simple', label: 'Simple', hint: '' }, { id: 'basic', label: 'Basic', hint: '' }, { id: 'developer', label: 'Developer', hint: '' }, { id: 'administrator', label: 'Administrator', hint: '' }] as const;
 const tiles = [{ id: 'notes', label: 'Notes', shown: true, byDefault: true, pinned: true }];
-const sec = (p = d0) => desktopSettingsScreen({ tiles, opens: [], level: 'administrator', levelBar: true, dock: state(p) }, levels as never).sections.find((s) => s.label === 'Dock')!;
+const sec = (p = d0) => desktopSettingsScreen({ tiles, dock: state(p) }).sections.find((s) => s.label === 'Dock')!;
 const keys = sec().settings.map((s) => s.key);
 check('the Dock section: icon size, the four buttons, where they sit, the order, spacing, hides, animations, more than once, what is pinned, back as it was', same(keys, ['desktop.dock.size', 'desktop.dock.button.desktop', 'desktop.dock.button.edit', 'desktop.dock.button.skins', 'desktop.dock.button.settings', 'desktop.dock.side', 'desktop.dock.order', 'desktop.dock.spacing', 'desktop.dock.show', 'desktop.dock.motion', 'desktop.dock.multi', 'desktop.pin.notes', 'desktop.dock.reset']), JSON.stringify(keys));
-check('every one has a plain name, a level, an address and a part of the page', sec().settings.every((s) => /^[A-Z]/.test(s.label) && s.level && s.address.startsWith('view:amberx-desktop/dialog:desktop-settings/setting:') && s.part.includes('desktop-dock')));
-check('icon size is Simple, the rest of the look Basic', sec().settings.find((s) => s.key === 'desktop.dock.size')!.level === 'simple' && sec().settings.find((s) => s.key === 'desktop.dock.motion')!.level === 'basic');
+check('every one has a plain name, an address and a part of the page, and none has a level', sec().settings.every((s) => /^[A-Z]/.test(s.label) && !('level' in s) && !('shown' in s) && s.address.startsWith('view:amberx-desktop/dialog:desktop-settings/setting:') && s.part.includes('desktop-dock')));
 check('with Desktop off, the Settings switch is locked and says why', /Keep Desktop or Settings/.test(sec(noDesk).settings.find((s) => s.key === 'desktop.dock.button.settings')!.locked ?? '') && !sec(noDesk).settings.find((s) => s.key === 'desktop.dock.button.edit')!.locked);
 check('more than once names the apps it is never offered for', /Not offered for Mail: it runs in one window only/.test(sec().settings.find((s) => s.key === 'desktop.dock.multi')!.hint));
 check('a changed choice says what it was and has its Reset', (() => { const s = sec({ ...d0, size: 'large' }).settings.find((x) => x.key === 'desktop.dock.size') as unknown as { changed: boolean; default: string; reset?: { args: unknown } }; return s.changed && s.default === 'Medium' && same(s.reset?.args, { size: 'medium' }); })());

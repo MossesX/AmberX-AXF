@@ -82,10 +82,10 @@ check('the bridge\'s names: feature and call "leave", the page\'s Back answer', 
 check('nothing kept = the triple tap is on', same(normalizeDeskLeave(null), DESK_LEAVE_DEFAULTS) && normalizeDeskLeave({}).tripleTap === true && normalizeDeskLeave({ tripleTap: 'no' }).tripleTap === true && normalizeDeskLeave({ tripleTap: false }).tripleTap === false);
 const item = leaveMenuItem();
 check('the hold menu\'s Leave the desktop: its command, a plain name and hint, only inside the app', item.label === 'Leave the desktop' && item.command === 'amberx.desktop.leave' && item.onlyIn === 'app' && item.hint.length > 20);
-const at: LeaveAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key, level, section) => ({ key: `desktop.${key}`, level, shown: true, address: desktopSettingAddress(key), part: `settings-page:amberx.app-settings#desktop-${section}.${key}` }) };
+const at: LeaveAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key, section) => ({ key: `desktop.${key}`, address: desktopSettingAddress(key), part: `settings-page:amberx.app-settings#desktop-${section}.${key}` }) };
 const [onSet] = leaveSettings({ ...DESK_LEAVE_DEFAULTS }, at) as unknown as Array<Record<string, any>>;
 const [offSet] = leaveSettings({ ...DESK_LEAVE_DEFAULTS, tripleTap: false }, at) as unknown as Array<Record<string, any>>;
-check('the setting: a switch with a plain name, a default, a level and an address; only inside the app', onSet!.kind === 'switch' && onSet!.label === 'Triple tap leaves the desktop' && onSet!.default === 'On' && onSet!.level === 'basic'
+check('the setting: a switch with a plain name, a default and an address, and no level; only inside the app', onSet!.kind === 'switch' && onSet!.label === 'Triple tap leaves the desktop' && onSet!.default === 'On' && !('level' in onSet!)
   && onSet!.onlyIn === 'app' && onSet!.address === desktopSettingAddress('desktop.tripletap') && onSet!.value === true && !onSet!.changed && !onSet!.reset);
 check('…its switch runs the command with on / off', onSet!.flip.command === 'amberx.desktop.tripletap' && same(onSet!.flip.args, { on: false }) && same(offSet!.flip.args, { on: true }));
 check('…off shows it differs, with a Reset back to on, and says Back still works', offSet!.changed === true && same(offSet!.reset.args, { on: true }) && /Back/.test(offSet!.hint));

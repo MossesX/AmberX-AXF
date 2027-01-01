@@ -6,7 +6,7 @@
  *
  * Fails when:
  *   - an app or plugin that lists no settings and does not say why passes, or one that says why fails
- *   - a setting without a plain name, a default or a level passes
+ *   - a setting without a plain name or a default passes, or one with no level, or with one of the old four, fails
  *   - a plugin that draws a settings page of its own (a command, or code) passes; a word in a comment must not fail
  *   - a finding does not name the rule, what broke it, where, and how to fix it
  *   - a manifest that is not JSON is skipped instead of failed
@@ -41,15 +41,15 @@ ok('fails: no settings and no reason', kinds(plugin()).join() === 'no-list');
 ok('fails: an empty list and no reason', kinds(plugin({ settings: [] })).join() === 'no-list');
 ok('fails: a reason that is not a sentence', kinds(plugin({ noSettings: 'n/a' })).join() === 'no-list');
 ok('fails: a list and a reason at once', kinds(plugin({ settings: [setting()], noSettings: 'It only shows the time and has nothing to choose.' })).join() === 'no-list');
-ok('fails: a setting named after the framework\'s own Opens in', kinds(plugin({ settings: [setting({ key: 'placement' })] })).join() === 'no-list');
+ok('fails: a setting for where it opens (there is none any more), and one named after the framework\'s own Show on desktop', kinds(plugin({ settings: [setting({ key: 'placement' })] })).join() === 'entry' && kinds(plugin({ settings: [setting({ key: 'desktopIcon' })] })).join() === 'no-list');
 ok('an app is held to the same', kinds({ $axf: 'amberx-app@1', id: 'notes', name: 'Notes', plugins: [] }).join() === 'no-list' && kinds({ $axf: 'amberx-app@1', id: 'notes', name: 'Notes', plugins: [], settings: [setting()] }).length === 0);
 
-/* ---- every setting has a plain name, a default and a level ---- */
+/* ---- every setting has a plain name and a default; a level is never asked for, and one from before is ignored ---- */
 ok('fails: no plain name', kinds(plugin({ settings: [setting({ label: 'rowHeight' })] })).join() === 'entry' && kinds(plugin({ settings: [setting({ label: '' })] })).join() === 'entry' && kinds(plugin({ settings: [setting({ label: 'row_height' })] })).join() === 'entry');
 ok('fails: no default', (() => { const s = setting(); delete s.default; return kinds(plugin({ settings: [s] })).join() === 'entry'; })());
 ok('fails: a default of another kind', kinds(plugin({ settings: [setting({ default: 'huge' })] })).join() === 'entry');
-ok('fails: no level', (() => { const s = setting(); delete s.level; return kinds(plugin({ settings: [s] })).join() === 'entry'; })());
-ok('fails: a level that is not one', kinds(plugin({ settings: [setting({ level: 'expert' })] })).join() === 'entry');
+ok('passes: no level (a new manifest names none)', (() => { const s = setting(); delete s.level; return kinds(plugin({ settings: [s] })).length === 0; })());
+ok('passes: a level from before is read and ignored; one that never was a level fails', kinds(plugin({ settings: [setting({ level: 'administrator' })] })).length === 0 && kinds(plugin({ settings: [setting({ level: 'expert' })] })).join() === 'entry');
 ok('fails: a key shipped in the manifest', kinds(plugin({ settings: [{ key: 'apiKey', label: 'Service key', type: 'secret', default: 'sk-abc', level: 'administrator' }] })).join() === 'entry');
 ok('passes: one of every kind', kinds(plugin({ settings: [
   { key: 'a', label: 'Sound', type: 'boolean', default: true, level: 'simple' }, setting(),

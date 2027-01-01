@@ -102,6 +102,8 @@ async function loadPage(shell) {
   const real = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, fetch: globalThis.fetch };
   const fakes = {
     document: doc, window: win, location: { pathname: '/', search: '?token=never-logged' },
+    // a browser always has one (the tab names watch the windows and the dock with it); here it watches nothing
+    MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
     setTimeout: (fn, ms) => { timers.push({ fn, ms, id: timers.length + 1 }); return timers.length; },
     clearTimeout: (id) => { const t = timers.find((x) => x.id === id); if (t) t.fn = null; },
     fetch: async (path, init = {}) => {

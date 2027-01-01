@@ -172,16 +172,16 @@ check('tips is a key of both manifests', (MANIFEST_KEYS as readonly string[]).in
   const laid = layoutWidgets([{ id: 'tips', sizes: TIPS_WIDGET.sizes, size: 'tall', snug: true }], PHONE_UP, [{ col: 0, row: 0, w: 2, h: 1 }])[0]!;
   check('nobody placed it: it sits clear of the icons, inside the grid (which ends where the dock begins)', laid.col + laid.w <= 4 && laid.row + laid.h <= 8 && !(laid.col < 2 && laid.row < 1) && laid.placed === false);
 }
-const at: TipsAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key, level, section) => ({ key: `desktop.${key}`, level, shown: true, address: desktopSettingAddress(key), part: `settings-page:amberx.app-settings#desktop-${section}.${key}` }) };
+const at: TipsAt = { setting: desktopSettingAddress, button: desktopSettingsButton, base: (key, section) => ({ key: `desktop.${key}`, address: desktopSettingAddress(key), part: `settings-page:amberx.app-settings#desktop-${section}.${key}` }) };
 {
   const mine = tipsSettings({ on: true, who: 'user', users: 'choice' }, at) as unknown as Array<Record<string, any>>;
-  check('a user\'s settings: one switch, Show tips when the desktop opens, Simple level, on by default', mine.length === 1 && mine[0]!.kind === 'switch' && mine[0]!.label === 'Show tips when the desktop opens' && mine[0]!.level === 'simple' && mine[0]!.default === 'On' && mine[0]!.value === true && !mine[0]!.changed && same(mine[0]!.flip.args, { on: false }));
+  check('a user\'s settings: one switch, Show tips when the desktop opens, on by default, with no level', mine.length === 1 && mine[0]!.kind === 'switch' && mine[0]!.label === 'Show tips when the desktop opens' && !('level' in mine[0]!) && !('shown' in mine[0]!) && mine[0]!.default === 'On' && mine[0]!.value === true && !mine[0]!.changed && same(mine[0]!.flip.args, { on: false }));
   const off = tipsSettings({ on: false, who: 'user', users: 'choice' }, at) as unknown as Array<Record<string, any>>;
   check('…off shows it differs, with a Reset back to on', off[0]!.value === false && off[0]!.changed === true && same(off[0]!.reset.args, { on: true }) && /desktop's menu/.test(off[0]!.hint));
   const locked = tipsSettings({ on: true, who: 'user', users: 'off' }, at) as unknown as Array<Record<string, any>>;
   check('…greyed out, with why, while the owner has tips off for everybody', locked[0]!.locked === TIPS_WORDS.lockedByOwner && locked[0]!.value === false && !locked[0]!.reset);
   const boss = tipsSettings({ on: true, who: 'owner', users: 'choice' }, at) as unknown as Array<Record<string, any>>;
-  check('the owner\'s: his own switch, and Tips for users at the Administrator level', boss.length === 2 && boss[0]!.label === 'Show tips when the desktop opens' && boss[1]!.label === 'Tips for users' && boss[1]!.level === 'administrator' && boss[1]!.kind === 'segmented'
+  check('the owner\'s: his own switch, and Tips for users (his alone: whose desktop it is decides it, there is no level)', boss.length === 2 && boss[0]!.label === 'Show tips when the desktop opens' && boss[1]!.label === 'Tips for users' && !('level' in boss[1]!) && boss[1]!.kind === 'segmented'
     && same(boss[1]!.options.map((o: any) => [o.id, o.on, o.command]), [['choice', true, 'amberx.tips.users'], ['off', false, 'amberx.tips.users']]) && !boss[1]!.changed);
   const bossOff = tipsSettings({ on: true, who: 'owner', users: 'off' }, at) as unknown as Array<Record<string, any>>;
   check('…off for everybody does not grey his own, shows it differs, and resets to each chooses', !bossOff[0]!.locked && bossOff[0]!.value === true && bossOff[1]!.changed === true && same(bossOff[1]!.reset.args, { users: 'choice' }));
@@ -373,7 +373,7 @@ await A.run('amberx.tips.close');
 await A.run('amberx.desktop.settings');
 let page = await A.pages.desktop();
 let set = page!.sections.find((s) => s.id === 'desktop-desktop')!.settings.find((s) => s.key === 'desktop.desktop.tips') as unknown as Record<string, any> | undefined;
-check('Desktop settings → Desktop has "Show tips when the desktop opens", as kept', !!set && set.value === false && set.changed === true && set.level === 'simple', JSON.stringify(page!.sections.find((s) => s.id === 'desktop-desktop')!.settings.map((s) => s.key)));
+check('Desktop settings → Desktop has "Show tips when the desktop opens", as kept', !!set && set.value === false && set.changed === true && !('level' in set), JSON.stringify(page!.sections.find((s) => s.id === 'desktop-desktop')!.settings.map((s) => s.key)));
 check('…and Desktop settings has no Widgets section for the card', !page!.sections.some((s) => s.id === 'desktop-widgets'));
 r = await A.run(set!.reset.command, set!.reset.args);
 check('…its Reset turns them back on', r.ok && (await A.view()).on === true && A.row()?.on === undefined);
@@ -484,13 +484,9 @@ r = await A.arrive(LAPTOP);
 check('…the owner\'s own tips follow his own switch', r.tips.shown === true);
 await A.run('amberx.tips.close');
 await A.run('amberx.desktop.settings');
-await A.run('amberx.desktop.settings.level', { level: 'administrator' });
 page = await A.pages.desktop();
 set = page!.sections.find((s) => s.id === 'desktop-desktop')!.settings.find((s) => s.key === 'desktop.desktop.tips.users') as unknown as Record<string, any> | undefined;
-check('the owner\'s Desktop settings have Tips for users at the Administrator level, as kept', !!set && set.value === 'off' && set.shown === true && set.level === 'administrator' && set.changed === true);
-await A.run('amberx.desktop.settings.level', { level: 'basic' });
-page = await A.pages.desktop();
-check('…not shown at the Basic level', (page!.sections.find((s) => s.id === 'desktop-desktop')!.settings.find((s) => s.key === 'desktop.desktop.tips.users') as any)?.shown === false);
+check('the owner\'s Desktop settings have Tips for users, as kept, with no level on it', !!set && set.value === 'off' && !('shown' in set) && !('level' in set) && set.changed === true);
 r = await A.run(set!.reset.command, set!.reset.args);
 check('…Reset lets each user choose again, and the row is gone', r.ok && r.tipsForUsers === 'choice' && !data.has(`brett|${SHELL_STORE_OWNER}|${DESK_TIPS_USERS_DOC}`));
 await A.run('amberx.desktop.settings.close');

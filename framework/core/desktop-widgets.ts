@@ -40,7 +40,6 @@ import {
   normalizePlace, widgetAway, widgetContent, widgetForm,
   type DesktopWidget, type WidgetAnchor, type WidgetContent, type WidgetForm, type WidgetPlace, type WidgetSize,
 } from './engines/desktop-widget-rules.mjs';
-import type { SettingsLevel } from './engines/settingsui';
 
 export {
   DESKTOP_WIDGET_CONTRACT, DESKTOP_WIDGET_TYPE, WIDGET_ANCHORS, WIDGET_ICONS, WIDGET_SIZES, WIDGET_SIZE_IDS,
@@ -189,7 +188,7 @@ export function widgetsMenuItem(v: Pick<DeskWidgetsView, 'list' | 'changed'>): W
 export interface WidgetsAt {
   setting(key: string): string;
   button(id: string): string;
-  base(key: string, level: SettingsLevel, section: 'widgets'): Pick<SettingsItem, 'key' | 'level' | 'shown' | 'address' | 'part'> & Record<string, unknown>;
+  base(key: string, section: 'widgets'): Pick<SettingsItem, 'key' | 'address' | 'part'> & Record<string, unknown>;
 }
 
 /** Desktop settings → Widgets: a switch for each widget there is (the same as the menu's). Pure. */
@@ -199,7 +198,7 @@ export function widgetsSettings(list: readonly DeskWidgetListed[], at: WidgetsAt
     const flip = (on: boolean): SettingsAction => ({ id: `widget-${dashed(w.id)}`, label: on ? `Put ${w.name} on the desktop` : `Take ${w.name} off the desktop`, command: command(on ? DESK_WIDGETS_COMMANDS.add : DESK_WIDGETS_COMMANDS.remove), args: { widget: w.id }, address: at.setting(`desktop.${key}`) });
     const changed = w.on !== w.startsOn;
     return {
-      ...at.base(`desktop.${key}`, 'simple', 'widgets'), kind: 'switch', label: w.name, value: w.on, changed, default: w.startsOn ? 'On' : 'Off',
+      ...at.base(`desktop.${key}`, 'widgets'), kind: 'switch', label: w.name, value: w.on, changed, default: w.startsOn ? 'On' : 'Off',
       hint: `${w.on ? 'On the desktop, beside the icons.' : 'Off the desktop.'}${w.owner === WIDGET_DESKTOP_OWNER ? '' : ` It comes with ${w.ownerLabel}.`} Hold down on it (or right-click) for its size and its own settings.`,
       flip: flip(!w.on), ...(changed ? { reset: { ...flip(w.startsOn), id: `reset-widget-${dashed(w.id)}`, label: 'Reset', hint: w.startsOn ? `${w.name} is on the desktop again` : `${w.name} is off the desktop again`, address: at.button(`reset-widget-${dashed(w.id)}`) } } : {}),
     } as unknown as SettingsItem;

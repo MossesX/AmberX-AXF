@@ -14,8 +14,8 @@
  *     itself, or a switch is kept anywhere but the app's own notification store
  *   - About does not say the app's name, version and build number
  *   - Reset changes anything before it was confirmed, or leaves a setting off its default after
- *   - the screen has no level toolbar (Simple / Basic / Developer / Administrator), or a setting does not show from
- *     its level up
+ *   - the screen has a level toolbar (Simple / Basic / Developer / Administrator), a level command or its voice
+ *     words, or any setting that does not show; or a level or a hidden toolbar saved before breaks the screen
  *   - something on the screen is not a registered command with an address and words to say, or cannot be done by voice
  *   - one app's pick changes another app
  *   - a setting is saved anywhere but Postgres on axHub, under `apps/<app>`: a default has no row, and the database
@@ -33,7 +33,7 @@ import { standInWalls } from './amberx-db-standin';
 import { windowAddress } from './amberx-desktop';
 import { LOOK_ASSET_TYPES, STARTER_SKIN, lookCss, shellLook, skinShips, windowScope, type LookAsset, type LookAssets } from './amberx-look';
 import {
-  APP_NOTIFICATIONS_DOC, APP_SETTINGS_ASSET, APP_SETTINGS_DOC, APP_SETTINGS_EVENT, APP_SETTINGS_FRAME, APP_SETTINGS_LEVEL, APP_SETTING_KEYS, PRESET_SKINS, SETTINGS_COMMANDS,
+  APP_NOTIFICATIONS_DOC, APP_SETTINGS_ASSET, APP_SETTINGS_DOC, APP_SETTINGS_EVENT, APP_SETTINGS_FRAME, APP_SETTING_KEYS, PRESET_SKINS, RETIRED_APP_SETTING_KEYS, SETTINGS_COMMANDS,
   appSettingsOwner, appSettingsScreen, createAppSettings, settingAddress, settingsAddress, type AppSettingsScreen, type SettingsItem,
 } from './amberx-settings';
 import { createAmberxShell } from './amberx-shell';
@@ -135,7 +135,7 @@ const heard: any[] = [];
 shell.on(`amberx.${APP_SETTINGS_EVENT}`, (d) => heard.push(d));
 
 const { parseAddress } = shell.engines.get('console-control');
-const { SETTINGS_LEVELS, SETTINGS_LEVEL_LABEL } = shell.engines.get('settingsui');
+
 const parses = (address: string) => { try { parseAddress(address); return true; } catch { return false; } };
 const screenOf = async (app: string) => (await settings.screen(app)) as AppSettingsScreen;
 const itemOf = (s: AppSettingsScreen, key: string) => s.sections.flatMap((x) => x.settings).find((i) => i.key === key) as SettingsItem;
@@ -165,17 +165,17 @@ check('there is no Override axHub switch and no theme grid any more', !JSON.stri
 check('Notifications lists the types the app\'s manifest names, each on or off at its default', same(notes.sections[1]!.settings.map((i) => [i.key, i.kind, i.label, i.value]), [['notify.reminder', 'switch', 'Reminders', true], ['notify.shared', 'switch', 'Shared with me', false]]) && itemOf(notes, 'notify.reminder').hint === 'A note that is due.' && same(settings.notificationTypes('notes').map((t) => t.id), ['reminder', 'shared']));
 check('an app with no notification types says so, in its own name', todo.sections[1]!.settings.length === 0 && todo.sections[1]!.note === 'To Do sends no notifications.' && notes.sections[1]!.note === undefined);
 check('About says the app\'s name, version and build number', same(notes.sections[2]!.settings.map((i) => [i.label, i.kind, i.value]), [['Name', 'info', 'Notes'], ['Version', 'info', '2.4.1'], ['Build', 'info', '318']]));
-check('an app with no build of its own shows the build of the host it runs in; nothing is made up', same(todo.sections[2]!.settings.map((i) => i.value), ['To Do', '1.0.0', '0123456']) && (() => { const s = appSettingsScreen({ id: 'x', label: 'X' }, { skin: '', mode: '', level: 'basic', levelBar: true, notifications: {} }, [], false, notes.levels.map((l) => ({ id: l.id as any, label: l.label, hint: l.hint ?? '' }))); const v = s.sections[2]!.settings[1]!; return v.value === '' && v.hint === 'Not set' && s.sections[0]!.settings[0]!.locked !== undefined; })());
+check('an app with no build of its own shows the build of the host it runs in; nothing is made up', same(todo.sections[2]!.settings.map((i) => i.value), ['To Do', '1.0.0', '0123456']) && (() => { const s = appSettingsScreen({ id: 'x', label: 'X' }, { skin: '', mode: '', notifications: {} }, [], false); const v = s.sections[2]!.settings[1]!; return v.value === '' && v.hint === 'Not set' && s.sections[0]!.settings[0]!.locked !== undefined; })());
 const resetItem = itemOf(notes, 'reset');
 check('Reset is one button that asks first', same(notes.sections[3]!.settings.map((i) => i.kind), ['action']) && resetItem.action!.command === 'amberx.settings.reset' && /Reset the settings of Notes\?/.test(resetItem.action!.confirm ?? ''));
 check('every section and setting names its part of the settings-page asset', notes.asset === APP_SETTINGS_ASSET && notes.sections.every((x) => x.part === `${APP_SETTINGS_ASSET}#${x.id}` && x.settings.every((i) => i.part.startsWith(`${APP_SETTINGS_ASSET}#${x.id}.`))) && itemOf(notes, 'notify.shared').part === `${APP_SETTINGS_ASSET}#notifications.type`);
-check('the level toolbar is there, on by default: Simple / Basic / Developer / Administrator', notes.levelBar === true && same(notes.levels.map((l) => l.label), ['Simple', 'Basic', 'Developer', 'Administrator']) && same(notes.levels.map((l) => l.id), [...SETTINGS_LEVELS]) && notes.levels.every((l) => l.label === SETTINGS_LEVEL_LABEL[l.id as keyof typeof SETTINGS_LEVEL_LABEL]));
-check('it opens at Basic with every setting showing', notes.level === APP_SETTINGS_LEVEL && notes.levels.find((l) => l.on)!.id === 'basic' && notes.sections.every((s) => s.settings.every((i) => i.shown)));
+check('there is no level toolbar and no level on the screen', !('levelBar' in notes) && !('levels' in notes) && !('level' in notes));
+check('every setting shows, and none says a level', notes.sections.every((s) => s.settings.every((i) => !('shown' in i) && !('level' in i))) && !!itemOf(notes, 'about.build'));
 
 // every press on the screen is a registered command with an address and words to say
 const commands = new Map(shell.commands().map((c) => [c.id, c]));
-const presses = (s: AppSettingsScreen) => [s.close, ...s.levels, ...s.sections.flatMap((x) => x.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.action ? [i.action] : []), ...(i.options ?? [])]))];
-check('everything pressed on the screen is a registered command with words to say', presses(notes).length >= 10 && presses(notes).every((a) => (commands.get(a.command)?.phrases.length ?? 0) > 0 && commands.get(a.command)!.owner === 'amberx' && a.args.app === 'notes'), presses(notes).filter((a) => !commands.get(a.command)).map((a) => a.command).join(', '));
+const presses = (s: AppSettingsScreen) => [s.close, ...s.sections.flatMap((x) => x.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.action ? [i.action] : []), ...(i.options ?? [])]))];
+check('everything pressed on the screen is a registered command with words to say', presses(notes).length >= 6 && presses(notes).every((a) => (commands.get(a.command)?.phrases.length ?? 0) > 0 && commands.get(a.command)!.owner === 'amberx' && a.args.app === 'notes'), presses(notes).filter((a) => !commands.get(a.command)).map((a) => a.command).join(', '));
 check('every press and every setting has an address console-control@1 takes, each its own', (() => { const all = [notes.address, ...presses(notes).map((a) => a.address), ...notes.sections.flatMap((x) => x.settings.map((i) => i.address))]; return all.every(parses) && new Set(presses(notes).map((a) => a.address)).size === presses(notes).length; })());
 check('the settings commands are the shell\'s own, each with an address', Object.values(SETTINGS_COMMANDS).every((id) => commands.get(`amberx.${id}`)?.owner === 'amberx' && parses(commands.get(`amberx.${id}`)!.address)) && SETTINGS_OPEN_COMMAND === `amberx.${SETTINGS_COMMANDS.open}`);
 check('a setting\'s address is under its screen', itemOf(notes, APP_SETTING_KEYS.skin).address === settingAddress('notes', APP_SETTING_KEYS.skin) && settingAddress('notes', 'x').startsWith(`${settingsAddress('notes')}/setting:`));
@@ -263,19 +263,26 @@ check('what the Override axHub switch saved before still reads: an app that over
   return kept && none && same(rowsOf('todo'), [[APP_SETTING_KEYS.skin, 'clinic']]);
 })());
 
-/* ------------------------------------------------------------------ levels */
+/* ------------------------------------------------------------------ no levels */
 
 await say('notes settings');
-const simple = await say('settings level simple');
-check('by voice: "settings level simple" picks the level, saved as a row', simple.ok === true && simple.command === 'amberx.settings.level' && simple.settings.level === 'simple' && same(rowsOf('notes'), [[APP_SETTING_KEYS.level, 'simple']]));
-check('at Simple the skin, light or dark, the notifications and Reset show and the build number is listed apart', itemOf(simple.settings, APP_SETTING_KEYS.skin).shown && itemOf(simple.settings, APP_SETTING_KEYS.mode).shown && itemOf(simple.settings, 'notify.reminder').shown && itemOf(simple.settings, 'reset').shown && itemOf(simple.settings, 'about.build').shown === false);
-const admin = (await shell.run('amberx.settings.level', { app: 'notes', level: 'administrator' })) as any;
-check('Administrator shows them all', admin.settings.sections.every((s: any) => s.settings.every((i: any) => i.shown)));
-check('an older level name still reads; a level that is none is refused', ((await shell.run('amberx.settings.level', { app: 'notes', level: 'Pro' })) as any).settings.level === 'administrator' && (await shell.run('amberx.settings.level', { app: 'notes', level: 'wizard' })).ok === false);
-check('back on Basic there is no row', (await say('set the settings level to basic')).ok === true && rowsOf('notes').length === 0);
-const hidden = await say('hide the level toolbar');
-check('by voice: "hide the level toolbar" hides it', hidden.ok === true && hidden.command === 'amberx.settings.levelbar' && hidden.settings.levelBar === false && same(rowsOf('notes'), [[APP_SETTING_KEYS.levelBar, false]]));
-check('and "show the level toolbar" brings it back', (await say('show the level toolbar')).settings.levelBar === true && rowsOf('notes').length === 0);
+{
+  const ids = shell.commands().map((c) => c.id);
+  check('there is no level command and no level toolbar command', !ids.includes('amberx.settings.level') && !ids.includes('amberx.settings.levelbar') && !('level' in SETTINGS_COMMANDS) && !('levelBar' in SETTINGS_COMMANDS) && !('level' in APP_SETTING_KEYS));
+  check('no command is said with the words of a level', !shell.commands().some((c) => c.phrases.some((ph) => /\blevel\b/.test(ph))), shell.commands().filter((c) => c.phrases.some((ph) => /\blevel\b/.test(ph))).map((c) => c.id).join(' '));
+  const said = await say('settings level simple');
+  check('by voice: "settings level simple" picks no level: nothing is saved and every setting still shows', said.command !== 'amberx.settings.level' && rowsOf('notes').length === 0 && !!itemOf((await settings.screen('notes'))!, 'about.build'), JSON.stringify(said).slice(0, 200));
+  check('"hide the level toolbar" hides nothing', (await say('hide the level toolbar')).command !== 'amberx.settings.levelbar' && rowsOf('notes').length === 0);
+  // saved before Dec 31 2026: the page at Simple with its level toolbar hidden
+  const old = Object.fromEntries(RETIRED_APP_SETTING_KEYS.map((k) => [k, k === 'level' ? 'simple' : false]));
+  await db.store(appSettingsOwner('notes')).set(APP_SETTINGS_DOC, old);
+  const before = (await settings.screen('notes'))!;
+  check('a level and a hidden toolbar saved before break nothing: the screen is whole and every setting shows', same(rowsOf('notes').map((r) => r[0]).sort(), ['level', 'levelBar']) && !('level' in before) && !('levelBar' in before) && !!itemOf(before, 'about.build') && same(await settings.values('notes'), { skin: '', mode: '', notifications: (await settings.values('notes')).notifications }));
+  const kept = (await shell.run('amberx.settings.mode', { app: 'notes', mode: 'dark' })) as any;
+  check('the next save keeps only the settings there are: the old rows are gone', kept.ok === true && same(rowsOf('notes'), [[APP_SETTING_KEYS.mode, 'dark']]), JSON.stringify(rowsOf('notes')));
+  await shell.run('amberx.settings.reset', { app: 'notes', confirm: true });
+  check('and a reset leaves no row', rowsOf('notes').length === 0);
+}
 
 /* ------------------------------------------------------------------ the app menu, closing, a restart */
 
@@ -310,7 +317,7 @@ check('uninstalling an app removes its settings rows, its notification store and
 await shell.run('amberx.settings.mode', { app: 'notes', mode: 'dark' });
 await shell.run('amberx.settings.notify', { app: 'notes', type: 'shared', on: true });
 check('an app the shell removes itself leaves none either', (await shell.uninstall('notes')).ok === true && (await settings.leftovers('notes')).clean && pg.settings().length === 0 && pg.docs().every((d) => !String(d[0]).startsWith('apps/')));
-check('installed again, the app starts on the defaults', (await registry.install(TODO)).ok === true && same(await settings.values('todo'), { skin: '', mode: '', level: 'basic', levelBar: true, notifications: { due: true } }));
+check('installed again, the app starts on the defaults', (await registry.install(TODO)).ok === true && same(await settings.values('todo'), { skin: '', mode: '', notifications: { due: true } }));
 check('Postgres was sent only the database\'s own statements, each under the shell\'s or an app\'s own owner', pg.sent.length > 30 && pg.sent.every((x) => x.owner === 'plugins/amberx-shell' || /^apps\/(notes|todo)$/.test(x.owner)), [...new Set(pg.sent.map((x) => x.owner))].join(', '));
 check('settings rows and notification stores were only ever under apps/<app>', pg.sent.filter((x) => x.name.startsWith('settings')).every((x) => x.owner.startsWith('apps/')) && pg.docNames().filter((d) => d[1] === APP_NOTIFICATIONS_DOC).every((d) => String(d[0]).startsWith('apps/')));
 
@@ -354,7 +361,7 @@ check('a scope that is not an app\'s window writes nothing', lookCss(ownLook, { 
   check('desktop: the app\'s settings are Notifications, About and Reset: no Appearance', ds.onDesktop === true && same(scr.sections.map((x) => x.id), ['notifications', 'about', 'reset']) && !keysOf(scr).some((k) => k.startsWith('appearance.')) && !JSON.stringify(scr.sections).includes('Appearance'), scr.sections.map((x) => x.id).join(','));
   check('desktop: the app wears no look of its own, whatever it was given', scr.skin === null && scr.mode === null && same(await ds.looks(), {}) && same(await ds.skins(), {}));
   check('desktop: what it was given is kept, as it was saved', same(await ds.ownLooks(), { notes: { skin: 'clinic', mode: 'dark' } }) && same(rows2(), given));
-  check('desktop: Reset asks only about what it puts back', (() => { const c = itemOf(scr, 'reset').action!.confirm ?? ''; return /notifications and settings level/.test(c) && !/skin|light or dark/i.test(c); })());
+  check('desktop: Reset asks only about what it puts back', (() => { const c = itemOf(scr, 'reset').action!.confirm ?? ''; return /notifications and its own settings/.test(c) && !/skin|light or dark|level/i.test(c); })());
   check('desktop: with only its kept look saved, there is nothing to reset', (await desk.run('amberx.settings.reset', { app: 'notes', confirm: true }) as any).reset === false && same(rows2(), given));
 
   // by voice the skin and the side are the desktop's: with no desktop look commands here it says where the look is
@@ -377,10 +384,9 @@ check('a scope that is not an app\'s window writes nothing', lookCss(ownLook, { 
 
   // Reset on the desktop puts the app's other settings back and leaves the look it was given
   await desk.run('amberx.settings.notify', { app: 'notes', type: 'shared', on: true });
-  await desk.run('amberx.settings.level', { app: 'notes', level: 'developer' });
   const asked = (await desk.voice('reset settings')) as any;
   const wiped = (await desk.voice('confirm reset settings')) as any;
-  check('desktop: Reset asks first, then puts the level and the notifications back and keeps the look the app was given', asked.needsConfirm === true && !/skin/i.test(asked.message) && wiped.reset === true && wiped.settings.level === APP_SETTINGS_LEVEL && same(rows2(), given) && pg2.docs().filter((d) => d[0] === appSettingsOwner('notes')).length === 0, JSON.stringify(rows2()));
+  check('desktop: Reset asks first, then puts the notifications back and keeps the look the app was given', asked.needsConfirm === true && !/skin|level/i.test(asked.message) && wiped.reset === true && !('level' in wiped.settings) && same(rows2(), given) && pg2.docs().filter((d) => d[0] === appSettingsOwner('notes')).length === 0, JSON.stringify(rows2()));
   scr = (await ds.screen('notes')) as AppSettingsScreen;
   check('desktop: the page is the same after it all: no Appearance', same(scr.sections.map((x) => x.id), ['notifications', 'about', 'reset']));
 

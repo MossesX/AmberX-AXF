@@ -49,8 +49,9 @@ ok(surfaceFindings(css).length === 0, 'axf.css passes the surface rule');
 ok(/\.fx-window \.fx-tabgroup \{ background: transparent; \}/.test(css), 'tab group inside a window draws no background of its own');
 ok(/\.fx-window \.fx-tabgroup__bar \{[^}]*var\(--fx-opacity-settings\)/.test(css), 'window tab bar reads the settings token');
 ok(surfaceFindings('.fx-tabgroup { background: var(--fx-surface) }').length === 1, 'an opaque tab group is caught');
-const settingsLib = readFileSync(join(ROOT, 'framework/libs/settings/index.tsx'), 'utf8') + readFileSync(join(ROOT, 'framework/libs/settings/levels.tsx'), 'utf8');
-for (const c of ['.axf-settings__levelbar{', '.axf-settings__navlist{', '.axf-settings__gbody{', '.axf-levels__col{']) {
+const settingsLib = readFileSync(join(ROOT, 'framework/libs/settings/index.tsx'), 'utf8');
+// (the level toolbar and the level editor were taken out with the settings levels, Dec 31 2026)
+for (const c of ['.axf-settings__navlist{', '.axf-settings__gbody{']) {
   const line = settingsLib.split('\n').find((l) => l.trimStart().startsWith(c) && l.includes('background:')) ?? '';
   ok(line.includes('var(--fx-opacity-panel)'), `settings panel ${c.slice(0, -1)} reads the panel token`);
 }

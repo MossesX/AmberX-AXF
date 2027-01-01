@@ -7,7 +7,8 @@
  * `apps/<app>/plugins/<folder>/plugin.json` and `apps/<app>/src/plugins/<folder>/plugin.json`) and fails one that:
  *
  *   no-list     lists no settings and does not say why it has none (`noSettings`), or does both
- *   entry       has a setting without a plain name, a default of its kind, or a level
+ *   entry       has a setting without a plain name or a default of its kind (a level is not asked for: there are
+ *               none any more, and one an old manifest still names is ignored)
  *   own-page    draws a settings page of its own: a command of its own named settings, preferences or options, or
  *               code that draws a settings screen instead of listing settings
  *   desktop-look  puts the shared look back on a page on the desktop (Brett, Dec 26 2026: no app or plugin shows an
@@ -39,9 +40,9 @@ const CODE = /\.(ts|tsx|mts|cts|mjs|cjs|js|jsx)$/;
 const TEST = /(^|\/)(test\.[^/]+|[^/]+[._-](test|bench|drill)\.[^/]+)$|\.d\.(ts|mts|cts)$/;
 
 const FIX = Object.freeze({
-  'no-list': `List its settings in "${SETTINGS_LIST_KEY}" (key, label, type, default, level), or say in "${NO_SETTINGS_KEY}", in one plain sentence, why it has none. The framework makes the page.`,
-  entry: 'Give the setting a plain name (label), a default of its kind and a level (simple, basic, developer or administrator).',
-  'own-page': `Take the settings screen out and list the settings in "${SETTINGS_LIST_KEY}": the framework makes the page, with the level toolbar, search, reset and Opens in.`,
+  'no-list': `List its settings in "${SETTINGS_LIST_KEY}" (key, label, type, default), or say in "${NO_SETTINGS_KEY}", in one plain sentence, why it has none. The framework makes the page.`,
+  entry: 'Give the setting a plain name (label) and a default of its kind.',
+  'own-page': `Take the settings screen out and list the settings in "${SETTINGS_LIST_KEY}": the framework makes the page, with search and reset.`,
   'desktop-look': 'Take it out: on the desktop the skin and light or dark are set once, in the Appearance box at the top of Settings, and no app or plugin has them. A host of the desktop makes its app settings with `desktop: true`. A setting of the app\'s own that is only about looks (a row height, a chart\'s colours) goes in a section of its own name.',
 });
 
@@ -192,7 +193,7 @@ function main(argv) {
   if (argv.includes('--list')) {
     for (const o of owners) {
       const l = settingsListOf(o.manifest);
-      console.log(`${o.kind.padEnd(6)} ${String(o.id).padEnd(20)} ${l.settings.length ? `${l.settings.length} setting(s): ${l.settings.map((s) => `${s.key} (${s.type}, ${s.level})`).join(', ')}` : l.none ? `none: ${l.none}` : 'lists none and does not say why'}`);
+      console.log(`${o.kind.padEnd(6)} ${String(o.id).padEnd(20)} ${l.settings.length ? `${l.settings.length} setting(s): ${l.settings.map((s) => `${s.key} (${s.type})`).join(', ')}` : l.none ? `none: ${l.none}` : 'lists none and does not say why'}`);
     }
     return 0;
   }

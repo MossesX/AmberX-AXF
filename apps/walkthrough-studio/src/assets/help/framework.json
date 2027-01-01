@@ -639,51 +639,8 @@
       {
         "target": "level-toolbar",
         "title": "Level toolbar",
-        "text": "Shows or hides the Simple / Basic / Developer / Administrator bar at the top of every settings page.",
+        "text": "Shows or hides the Simple / Basic / Developer / Administrator picker at the top of this bar's own settings dialog.",
         "kind": "field"
-      },
-      {
-        "target": "level-toolbar-menu",
-        "title": "Level toolbar menu",
-        "text": "Pick a level, edit the levels, or hide the bar."
-      },
-      {
-        "target": "action:settings.levelbar:off",
-        "title": "Hide this toolbar",
-        "text": "Hides the settings level bar. Turn it back on under Settings → Appearance → Display."
-      },
-      {
-        "target": "edit-levels-pick-which-settings-each-level-shows",
-        "title": "Edit levels",
-        "text": "Opens the level editor: pick which settings each level (Simple, Basic, Developer, Administrator) shows."
-      },
-      {
-        "target": "interface-order",
-        "title": "Interface order",
-        "text": "Lists the settings in the order the page shows them.",
-        "kind": "tab"
-      },
-      {
-        "target": "a-z",
-        "title": "A–Z",
-        "text": "Lists the settings alphabetically.",
-        "kind": "tab"
-      },
-      {
-        "target": "by-level",
-        "title": "By level",
-        "text": "Groups the settings by the level that shows them.",
-        "kind": "tab"
-      },
-      {
-        "target": "add-to-visible",
-        "title": "Add to visible",
-        "text": "Makes the selected settings show at this level."
-      },
-      {
-        "target": "reset-mine",
-        "title": "Reset mine",
-        "text": "Throws away your own level choices and goes back to the defaults."
       },
       {
         "target": "text-size",
@@ -1716,10 +1673,6 @@
           {
             "say": "Every setting lives here, split into tabs: Appearance, Account, Connections, Plugins and About.",
             "target": ".axf-settings"
-          },
-          {
-            "say": "The level bar at the top picks how much you see: Simple hides the nerdy stuff, Administrator shows it all.",
-            "target": ".axf-settings-levelbar"
           },
           {
             "say": "Help mode has its own switch under About — or just hit F1 anywhere.",

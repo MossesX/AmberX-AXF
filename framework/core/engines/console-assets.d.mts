@@ -11,7 +11,7 @@ export const CONSOLE_ASSET_REFS: Readonly<{
   app: string; desktop: string; window: string; comingSoon: string; skinPreview: string; landing: string;
   sandbox: string; sandboxReview: string; sandboxReviews: string; sandboxHistory: string;
   settings: string; skinSample: string; toast: string;
-  dock: string; editBar: string; levelBar: string; changesBar: string; skinBar: string; skinBack: string; skinSampleBar: string;
+  dock: string; editBar: string; changesBar: string; skinBar: string; skinBack: string; skinSampleBar: string;
   tileArt: string; glyphs: string; dockDot: string; tweakState: string;
   settingsPlace: string; settingsSearch: string; contextMenu: string;
 }>;

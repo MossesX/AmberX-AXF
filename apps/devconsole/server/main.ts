@@ -253,7 +253,7 @@ async function main() {
   // time, so a type added later is there. Made before the apps are installed, so each app's menu has its Settings entry.
   let registry: ReturnType<typeof createAppRegistry> | null = null;
   // Every app and every plugin has a full settings page, made from the settings its manifest lists (settings-list@1,
-  // settings-page@1): its own sections, search, reset, Opens in for a plugin with a screen, and one Settings place
+  // settings-page@1): its own sections, search, reset, Show on desktop for a plugin with a screen, and one Settings place
   // that lists them all. The pages are made on top of the default interface, so they are handed to it late.
   let pages: SettingsPages | null = null;
   // Who may use AmberX besides Brett (amberx-users@1): one row of the console's own, read as the console.
@@ -266,11 +266,11 @@ async function main() {
   usersIn = async () => (await usersPolicy.get()).open;
   try { await usersPolicy.get(); } catch { /* read again on every request */ }
   const defaults = createAppSettings({ shell, desktop: true, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha,
-    sections: async (app, shown) => [
-      ...(pages ? await pages.sections(app, shown) : []), ...(filesUi ? [await filesUi.section(app, shown)] : []),
+    sections: async (app) => [
+      ...(pages ? await pages.sections(app) : []), ...(filesUi ? [await filesUi.section(app)] : []),
       // who else may use AmberX and what they start with: on the Users plugin's settings page (its own icon and gear),
       // and on the Dev Console's own, which has no icon on the desktop any more and opens by voice
-      ...(app.id === 'devconsole' || app.id === 'users' ? [await usersSection({ app, policy: usersPolicy, catalog: () => files.apps, shown })] : []),
+      ...(app.id === 'devconsole' || app.id === 'users' ? [await usersSection({ app, policy: usersPolicy, catalog: () => files.apps })] : []),
     ],
     listed: { changed: async (id) => (pages ? pages.listed.changed(id) : false), reset: async (id) => { await pages?.listed.reset(id); } },
   });
@@ -282,7 +282,7 @@ async function main() {
     shell, settings: defaults,
     // the Appearance box at the top of Settings picks the desktop's skin and side (the skin preview is made below)
     skins: () => skins,
-    // the owner's own tips switch, and his say for everybody else (Tips for users, Administrator level)
+    // the owner's own tips switch, and his say for everybody else (Tips for users: on the owner's desktop only)
     tips: { who: 'owner', policy: tipsPolicy, hub: hubAddress },
     // the desktop's own widgets: the assets of the type desktop-widget that ship (desktop-widget@1)
     widgets: { own: () => deskWidgets },

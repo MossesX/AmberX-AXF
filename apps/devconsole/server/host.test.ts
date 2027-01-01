@@ -587,10 +587,10 @@ async function main() {
   check('by voice: "dev console settings" opens the app\'s own settings screen in its window', setOpened.ok === true && setOpened.command === 'amberx.settings.open' && devScreen?.$axf === APP_SETTINGS_FRAME && devScreen.open === true && sv.workspace.focused === shipped.id, JSON.stringify(setOpened));
   check('on the desktop it is the default settings interface without Appearance: Notifications, About, Reset', devScreen.sections.map((s: { id: string }) => s.id).filter((x: string) => ['appearance', 'notifications', 'about', 'reset'].includes(x)).join() === 'notifications,about,reset' && noLook(devScreen), devScreen.sections.map((s: { id: string }) => s.id).join());
   check('About says what is running: the name, the version of its manifest and the build of this host', sectionOf(devScreen, 'about').settings.map((s) => s.value).join() === `${shipped.name},${shipped.version},${SET_SHA.slice(0, 7)}` && sectionOf(devScreen, 'notifications').note === `${shipped.name} sends no notifications.`, JSON.stringify(sectionOf(devScreen, 'about').settings.map((s) => s.value)));
-  check('it has the level toolbar', devScreen.levelBar === true && devScreen.levels.map((l: { label: string }) => l.label).join() === 'Simple,Basic,Developer,Administrator');
+  check('it has no level toolbar and no level: every setting shows', !('levelBar' in devScreen) && !('levels' in devScreen) && !('level' in devScreen) && devScreen.sections.every((x: SetSection) => x.settings.every((i) => !('level' in i) && !('shown' in i))) && !sv.commands.some((c: { id: string }) => ['amberx.settings.level', 'amberx.settings.levelbar', 'amberx.settings.opens'].includes(c.id)));
   const setCommands = new Map<string, { phrases: string[]; address: string }>(sv.commands.map((c: { id: string }) => [c.id, c]));
-  const setPresses = [devScreen.close, ...devScreen.levels, ...devScreen.sections.flatMap((s: SetSection) => s.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.action ? [i.action] : []), ...(i.options ?? [])]))] as Array<{ command: string; address: string }>;
-  check('everything pressed on the settings screen is one of the shell\'s commands, with words to say', setPresses.length >= 6 && setPresses.every((a) => (setCommands.get(a.command)?.phrases.length ?? 0) > 0 && a.address.startsWith(`${devScreen.address}/`)));
+  const setPresses = [devScreen.close, ...devScreen.sections.flatMap((s: SetSection) => s.settings.flatMap((i) => [...(i.flip ? [i.flip] : []), ...(i.action ? [i.action] : []), ...(i.options ?? [])]))] as Array<{ command: string; address: string }>;
+  check('everything pressed on the settings screen is one of the shell\'s commands, with words to say', setPresses.length >= 2 && setPresses.every((a) => (setCommands.get(a.command)?.phrases.length ?? 0) > 0 && a.address.startsWith(`${devScreen.address}/`)));
   check('the app\'s own menu has its Settings entry', sv.appViews[shipped.id].menu.menus[0].items.some((i: { id: string; command: string; args: { app: string } }) => i.id === 'settings' && i.command === 'amberx.settings.open' && i.args.app === shipped.id));
   check('nothing was saved by looking', settingRows().length === 0);
   // the look is set once, in the Appearance box at the top of the desktop's Settings
@@ -625,11 +625,15 @@ async function main() {
   check('axHub\'s skin is drawn everywhere, in every window', css2.includes(`--fx-bg: ${clinicBg};`) && !css2.includes('data-axf-window') && (await setView()).look.skin.id === 'clinic');
   const nothing = await setPost('/api/shell/voice', { text: 'confirm reset settings' });
   check('with only its kept look saved the app has nothing to reset', nothing.ok === true && nothing.reset === false && JSON.stringify(rows.get(ownRow)) === JSON.stringify(given));
-  await setPost('/api/shell/run', { command: 'amberx.settings.level', args: { app: shipped.id, level: 'developer' } });
+  // saved before Dec 31 2026: the page at Developer with its level toolbar hidden. Neither is read any more
+  rows.set(ownRow, { ...given, level: 'developer', levelBar: false });
+  const oldLevel = (await setView()).appSettings[shipped.id];
   const resetAsked = await setPost('/api/shell/voice', { text: 'reset settings' });
-  check('by voice: "reset settings" asks first and changes nothing, and does not speak of a skin', resetAsked.ok === true && resetAsked.needsConfirm === true && !/skin|light or dark/i.test(resetAsked.message) && settingRows().length === 1 && (rows.get(ownRow) as Record<string, unknown>).level === 'developer');
-  const followed = await setPost('/api/shell/voice', { text: 'confirm reset settings' });
-  check('"confirm reset settings" puts its settings back and leaves the look it was given as it is', followed.ok === true && followed.command === 'amberx.settings.reset' && followed.reset === true && JSON.stringify(rows.get(ownRow)) === JSON.stringify(given) && !(await setCss()).includes('data-axf-window') && JSON.stringify((await setView()).appLooks) === '{}', JSON.stringify(rows.get(ownRow)));
+  check('a level and a hidden toolbar saved before break nothing: the screen is whole with no level, and "reset settings" has nothing to put back', oldLevel?.open === true && !('level' in oldLevel) && !('levelBar' in oldLevel) && oldLevel.sections.length === devScreen.sections.length && resetAsked.ok === true && resetAsked.reset === false && !/skin|light or dark|level/i.test(resetAsked.message) && settingRows().length === 1, JSON.stringify(resetAsked).slice(0, 300));
+  const noLevel = await setPost('/api/shell/run', { command: 'amberx.settings.level', args: { app: shipped.id, level: 'simple' } });
+  check('the level command is gone, and nothing it is sent changes a row', noLevel.ok === false && (rows.get(ownRow) as Record<string, unknown>).level === 'developer');
+  rows.set(ownRow, given);
+  check('the look the app was given is as it was, and no app wears one of its own on the desktop', !(await setCss()).includes('data-axf-window') && JSON.stringify((await setView()).appLooks) === '{}', JSON.stringify(rows.get(ownRow)));
   // the same rows read by an app opened on its own, outside the desktop: it wears what it was given, and its settings keep Appearance
   {
     const alone = createAmberxShell({ db: rowDb as never });
@@ -643,7 +647,8 @@ async function main() {
   await setSettings.idle();
   sv = await setView();
   check('uninstalling the app removes its settings rows and its look', setGone.ok === true && settingRows().length === 0 && (await setSettings.leftovers(shipped.id)).clean && JSON.stringify(sv.appLooks) === '{}' && !sv.appSettings[shipped.id]);
-  check('the page draws the settings screen with the framework\'s controls', ['view.appSettings', 'view.appLooks', 'fx-switch__input', 'fx-input fx-field__input', 'fx-seg__opt', 'screen.levelBar', 'item.locked', 'section.note', 'pressItem(a)', "role: 'toolbar'"].every((w) => js.includes(w)) && /id="amberx-look"/.test(html));
+  check('the page draws the settings screen with the framework\'s controls', ['view.appSettings', 'view.appLooks', 'fx-switch__input', 'fx-input fx-field__input', 'fx-seg__opt', 'item.locked', 'section.note', 'pressItem(a)', "role: 'toolbar'"].every((w) => js.includes(w)) && /id="amberx-look"/.test(html));
+  check('the page draws no level toolbar and no More settings', !js.includes('screen.levelBar') && !js.includes('screen.levels') && !js.includes('-settings-level') && !js.includes("'More settings'"));
   check('the process gives every app its settings before the apps are installed, as the desktop\'s: no Appearance on any page', mainText.includes('createAppSettings({ shell, desktop: true, assets: files.assets, info: (id) => registry?.apps().find((a) => a.id === id) ?? null, build: () => info.sha') && mainText.indexOf('createAppSettings(') < mainText.indexOf('createAppRegistry(') && mainText.includes('createHost({ shell, apps, settings,'));
   check('every user\'s own desktop is made the same way', /createAppSettings\(\{\s*shell, desktop: true,/.test(read('apps/devconsole/server/user-desks.ts')));
   check('no host of this console makes app settings that are not the desktop\'s', ['apps/devconsole/server/main.ts', 'apps/devconsole/server/user-desks.ts'].every((f) => { const t = read(f); const made = t.split('createAppSettings({').length - 1; return made >= 1 && made === t.split(/createAppSettings\(\{\s*shell, desktop: true,/).length - 1; }));

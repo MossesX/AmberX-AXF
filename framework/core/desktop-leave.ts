@@ -29,7 +29,6 @@
  */
 import { DESKTOP_ADDRESS } from './amberx-desktop';
 import type { SettingsAction, SettingsItem } from './amberx-settings';
-import type { SettingsLevel } from './engines/settingsui';
 import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
 
 export const DESK_LEAVE_MODULE = 'desktop-leave@1';
@@ -171,14 +170,14 @@ export function leaveMenuItem(): LeaveMenuItem {
 export interface LeaveAt {
   setting(key: string): string;
   button(id: string): string;
-  base(key: string, level: SettingsLevel, section: 'desktop'): Pick<SettingsItem, 'key' | 'level' | 'shown' | 'address' | 'part'> & Record<string, unknown>;
+  base(key: string, section: 'desktop'): Pick<SettingsItem, 'key' | 'address' | 'part'> & Record<string, unknown>;
 }
 
 /** Desktop settings → Desktop → Triple tap leaves the desktop: a switch, on by default, offered only inside the app. Pure. */
 export function leaveSettings(p: DeskLeavePrefs, at: LeaveAt): SettingsItem[] {
   const flip = (on: boolean): SettingsAction => ({ id: 'desktop-tripletap', label: on ? 'Let a triple tap leave the desktop' : 'Stop a triple tap leaving the desktop', command: `amberx.${DESK_LEAVE_COMMANDS.tripleTap}`, args: { on }, address: at.setting('desktop.tripletap') });
   return [{
-    ...at.base('desktop.tripletap', 'basic', 'desktop'), kind: 'switch', label: 'Triple tap leaves the desktop', value: p.tripleTap, changed: !p.tripleTap, default: 'On', onlyIn: 'app',
+    ...at.base('desktop.tripletap', 'desktop'), kind: 'switch', label: 'Triple tap leaves the desktop', value: p.tripleTap, changed: !p.tripleTap, default: 'On', onlyIn: 'app',
     hint: p.tripleTap
       ? 'On: three quick taps on an empty spot put the app away. Back and Leave the desktop in the hold menu work either way.'
       : 'Off: taps on the desktop do nothing. Back and Leave the desktop in the hold menu still put the app away.',

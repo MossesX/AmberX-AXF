@@ -67,7 +67,8 @@ await test('on the desktop the layout has no Appearance: the look settings are g
   assert.deepEqual(moved.sections.map((s) => [s.id, s.settings]), [['about', ['about.name', 'about.version', 'about.build']], ['notifications', [NOTIFICATION_SETTINGS]], ['reset', ['reset']]]);
   for (const l of [desk, moved]) assert.ok(!l.sections.some((s) => s.settings.some((k) => DEFAULT_LOOK_SETTINGS.includes(k))));
   // Reset asks only about what it puts back there
-  assert.match(desk.text.reset.confirm, /notifications and settings level/);
+  assert.match(desk.text.reset.confirm, /notifications and its own settings/);
+  assert.doesNotMatch(desk.text.reset.confirm, /level/);
   assert.doesNotMatch(desk.text.reset.confirm, /skin|light or dark/i);
   assert.match(DEFAULT_SETTINGS_LAYOUT.text.reset.confirm, /skin, light or dark/);
 });

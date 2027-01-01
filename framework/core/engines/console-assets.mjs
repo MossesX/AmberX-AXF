@@ -16,7 +16,7 @@
  *   dialog         the skin preview's sample dialog
  *   pop-up         what the shell says back (the toast)
  *   toolbars       only those changed on their own (each carries its own Toolbars settings id): the dock, the edit bar,
- *                  the settings level bar, the changes bar of the selection matrix, the skin preview's bar and its
+ *                  the settings search bar, the changes bar of the selection matrix, the skin preview's bar and its
  *                  Back to desktop corner
  *   icons, badges  always assets of their own, even inside another asset: the app tile art, the shell's glyphs, the
  *                  dock's open dot and the state chip of a logged tweak
@@ -68,7 +68,6 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   toast: assetRef('popup', 'amberx.toast'),
   dock: assetRef('toolbar', 'amberx.dock'),
   editBar: assetRef('toolbar', 'amberx.edit-bar'),
-  levelBar: assetRef('toolbar', 'amberx.settings-level'),
   changesBar: assetRef('toolbar', 'amberx.edit-changes'),
   skinBar: assetRef('toolbar', 'amberx.skin-preview-bar'),
   skinBack: assetRef('toolbar', 'amberx.skin-preview-back'),
@@ -313,7 +312,7 @@ const ENTRIES = Object.freeze([
   {
     map: 'settings-page', id: 'amberx.app-settings', label: 'App settings', owner: SHELL, in: R.window,
     parts: settingsParts(APP_SETTINGS_LAYOUT),
-    holds: [R.levelBar],
+    holds: [R.settingsSearch],
     meta: { selector: '[data-axf-settings]', address: 'desktop/panel:{app}/tab:screen=settings', layout: APP_SETTINGS_LAYOUT },
   },
 
@@ -458,11 +457,6 @@ const ENTRIES = Object.freeze([
     map: 'toolbar', id: 'amberx.settings-search', label: 'Settings search', owner: SHELL, in: R.settings,
     parts: parts(['search', 'Search settings', 'field'], ['changed', 'Changed only', 'button']),
     meta: { selector: '[data-axf-toolbar$="-settings-search"]', address: 'desktop/panel:{app}/tab:screen=settings/toolbar:search' },
-  },
-  {
-    map: 'toolbar', id: 'amberx.settings-level', label: 'Settings level', owner: SHELL, in: R.settings,
-    parts: parts(['level', 'A level', 'button']),
-    meta: { selector: '[data-axf-toolbar$="-settings-level"]', address: 'desktop/panel:{app}/tab:screen=settings/toolbar:level' },
   },
   {
     map: 'toolbar', id: 'amberx.edit-changes', label: 'Changes bar', owner: SHELL, in: R.landing,
