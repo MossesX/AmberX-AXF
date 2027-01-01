@@ -51,7 +51,8 @@ const pageModule = (load) => {
     const body = [...new Set(names)].map((n) => `export const ${n} = ${own[n] ?? (/^[A-Z][A-Z0-9_]+$/.test(n) ? '[]' : '() => null')};`).join('\n');
     return `data:text/javascript,${encodeURIComponent(`${body}\n`)}`;
   };
-  const windows = standIn('windows.mjs', { createWindows: '() => { throw new Error("the stand-in page has no window library"); }' });
+  // (`createRedrawn` is what the page's own menus and dialogs come and go through: here one that moves nothing)
+  const windows = standIn('windows.mjs', { createWindows: '() => { throw new Error("the stand-in page has no window library"); }', createRedrawn: '() => ({ menu() {}, dialog() {}, done() {} })' });
   // the polish library is bundled by the host the same way (/polish.mjs): a stand-in that changes nothing on the page
   const polish = standIn('polish.mjs', { polishClass: '(c) => c', sweepControls: '() => {}' });
   const named = whole.replace("from './page-errors.mjs';", `from ${JSON.stringify(errors)};`)
