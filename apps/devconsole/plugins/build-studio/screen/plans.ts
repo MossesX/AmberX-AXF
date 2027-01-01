@@ -1,32 +1,77 @@
-/** Build Studio's screen: the plans (with the line for a new one), the plans by app, and the app list. */
+/**
+ * Build Studio's screen: the plans (with the line for a new one), the plans by app, and the app list.
+ *
+ * Sub builds and pieces (p-7955f404): every list here draws its rows through `pairedRows`, so a sub build is set in
+ * under the build it came from (joined by a line, the Sub build chip), the build's row has the fold arrow and its fold
+ * line ("1 sub build, waiting for you") and its status words ("Landed, 2 steps moved to a sub build"), and every build's
+ * row carries its pieces line ("7 plan steps, 25 pieces: 8 done, 6 running, 11 to go", or that it is being split).
+ * The row data is `../rows.ts` (`buildRows`), the drawn parts `./shared.ts` (`buildRow`); nothing is decided here.
+ */
 import * as A from '../apps';
 import { CONTRACT } from '../contract';
 import * as M from '../model';
+import * as R from '../rows';
+import * as SB from '../subbuilds';
 import { itemRow } from './plan-detail';
-import { PLAN_FILTERS, FILTER_LABEL, NONE, defaultView, str, s, safe, ms, act, statusChip, typeLabel, appName, mut, inFilter, container } from './shared';
-import type { Rec, Draw } from './shared';
+import { PLAN_FILTERS, FILTER_LABEL, NONE, defaultView, str, s, safe, ms, act, statusChip, typeLabel, appName, mut, inFilter, container, buildRow } from './shared';
+import type { Rec, Draw, Section } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+export interface PairedOptions {
+  /** whether one plan or build is in the list on its own (its filters and search); none = every one */
+  match?: (it: M.Item) => boolean;
+  /** a search or a filter other than the list's default is on: a hit on one of a pair shows the other, folded, whatever the fold */
+  searching?: boolean;
+  /** the list's sort (none = the list's order); each pair moves as one */
+  compare?: (a: M.Item, b: M.Item) => number;
+  /** the row the list makes for one plan or build (default: `itemRow(d, it, where)`) */
+  rowFor?: (it: M.Item) => Rec;
+}
+
+/**
+ * The rows of a list of plans or builds (Plans, By app; Builds can call it the same way), each sub build set in under
+ * the build it came from. Without a search, a build whose sub builds he folded away shows only its own row (its fold
+ * line still says how many and how they stand); folded or open is read from the document (`subbuilds.ts`, kept on
+ * axHub), so it lasts over a reload. With a search or filter, a hit on one of a pair shows the other, folded; when both
+ * are hits the fold holds. Each row
+ * keeps its own status, PR, CI and open press: a tap on a sub build's row opens the sub build.
+ */
+export function pairedRows(d: Draw, items: readonly M.Item[], where: Section, o: PairedOptions = {}): Rec[] {
+  const data = R.buildRows(items, { doc: d.doc, ...(o.match ? { match: o.match } : {}), ...(o.compare ? { compare: o.compare } : {}) });
+  const all = items as unknown as SB.SubItem[];
+  // a folded build hides the sub builds under it; only a search or filter hit shows one anyway: a sub build that is a hit
+  // under a build that is not (the build is there for it), or, while searching, the partner of a build that is a hit
+  const hit = new Map(data.map((r) => [r.id, r.hit]));
+  const shown = data.filter((r) => {
+    if (!r.joined || SB.subsOpen(d.doc, all, r.parentId!)) return true;
+    if (!hit.get(r.parentId!)) return true;
+    return !!o.searching && !r.hit;
+  });
+  // the joining line ends at the last sub build still shown under its build
+  const lined = shown.map((r, i) => (r.joined ? { ...r, last: shown[i + 1]?.parentId !== r.parentId } : r));
+  const rowFor = o.rowFor ?? ((it: M.Item) => itemRow(d, it, where));
+  return lined.map((r) => buildRow(d, rowFor(r.item), r, where));
+}
 
 export function plansSection(d: Draw): Rec[] {
   const { doc, view, live } = d;
   const f = view.plans;
   const words = M.fold(live.q.plans ?? '').split(' ').filter(Boolean);
-  let rows = doc.items.filter((it) => M.laneOf(it) !== 'test' || M.EDITABLE.has(it.status)).filter((it) => inFilter(it, f.status))
-    .filter((it) => !f.type.length || f.type.includes(it.type || NONE)).filter((it) => !f.app.length || f.app.includes(it.app || NONE))
-    .filter((it) => words.every((w) => M.fold(`${it.title} ${it.notes}`).includes(w)));
-  if (f.sort) {
-    const key = (it: M.Item): string | number => (f.sort === 'title' ? M.fold(it.title) : f.sort === 'status' ? M.STATUSES.indexOf(it.status) : ms(it.updatedAt));
-    rows = [...rows].sort((a, b) => { const x = key(a); const y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * (f.dir === 'desc' ? -1 : 1); });
-  }
+  const base = doc.items.filter((it) => M.laneOf(it) !== 'test' || M.EDITABLE.has(it.status));
   // an opened plan stays in the list while it is open, whatever the filters say
-  const open = live.item ? doc.items.find((it) => it.id === live.item) : null;
-  if (open && !rows.includes(open) && live.section === 'plans') rows = [open, ...rows];
+  const keepOpen = (it: M.Item) => live.section === 'plans' && live.item === it.id;
+  const match = (it: M.Item) => keepOpen(it) || (inFilter(it, f.status) && (!f.type.length || f.type.includes(it.type || NONE)) && (!f.app.length || f.app.includes(it.app || NONE))
+    && words.every((w) => M.fold(`${it.title} ${it.notes}`).includes(w)));
+  const key = (it: M.Item): string | number => (f.sort === 'title' ? M.fold(it.title) : f.sort === 'status' ? M.STATUSES.indexOf(it.status) : ms(it.updatedAt));
+  const compare = (a: M.Item, b: M.Item) => { const x = key(a); const y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * (f.dir === 'desc' ? -1 : 1); };
   const count = (st: string) => doc.items.filter((it) => inFilter(it, [st])).length;
   const types = [...CONTRACT.types.list.map((t) => ({ id: t.id as string, label: t.label as string })), { id: NONE, label: 'No type' }];
   const appIds = [...new Set(doc.items.map((it) => (it.app as string) || NONE))];
   const appsHere = [...d.apps.filter((a) => appIds.includes(a.id)).map((a) => ({ id: a.id as string, label: a.name as string })), ...appIds.filter((id) => id !== NONE && !d.apps.some((a) => a.id === id)).map((id) => ({ id, label: id })), ...(appIds.includes(NONE) ? [{ id: NONE, label: 'No app' }] : [])];
   const filtered = f.type.length + f.app.length > 0 || words.length > 0 || f.status.join() !== defaultView().plans.status.join();
+  // a sub build stands under its build; search, filters and sorting keep the pair together
+  const rows = pairedRows(d, base, 'plans', { match, searching: filtered, ...(f.sort ? { compare } : {}) });
   const sortCol = (col: string, text: string, size?: string) => ({ id: col, label: text, ...(size ? { size } : {}), sort: act(`sort-${col}`, `Sort by ${text.toLowerCase()}`, 'sort', { list: 'plans', by: col }), ...(f.sort === col ? { sorted: f.dir } : {}) });
   const undo = (doc.undo ?? []).length;
   const draft = live.draft ?? { type: '', app: '' };
@@ -56,7 +101,7 @@ export function plansSection(d: Draw): Rec[] {
     ] },
     { kind: 'grid', id: 'plans', label: 'Plans',
       columns: d.narrow ? [sortCol('title', 'Plan', 'main'), sortCol('status', 'Status', 'narrow')] : [sortCol('title', 'Plan', 'main'), sortCol('status', 'Status', 'narrow'), { id: 'steps', label: 'Steps', size: 'narrow' }, { id: 'model', label: 'Model', size: 'narrow' }, sortCol('updated', 'Changed', 'narrow')].filter((c) => !f.hidden.includes(c.id)),
-      rows: rows.map((it) => itemRow(d, it, 'plans')),
+      rows,
       count: `${rows.length} of ${doc.items.length} plan${s(doc.items.length)} and build${s(doc.items.length)}`,
       empty: doc.items.length
         ? { kind: 'state', state: 'empty', title: 'Nothing matches', text: 'No plan fits these filters. Clear them to see every plan that is not sent yet.', actions: [act('clear', 'Clear filters', 'filter.clear', { list: 'plans' }, { tone: 'primary' })] }
@@ -85,7 +130,7 @@ export function byAppSection(d: Draw): Rec[] {
           action: act('open', open ? 'Close' : 'Open', 'app.show', { id: g.id }), menu: [act('open', open ? 'Close' : 'Open', 'app.show', { id: g.id }), ...add],
           ...(open ? { detail: [
             { kind: 'grid', id: `app-${safe(g.id)}`, label: `Plans of ${g.name}`, columns: [{ id: 'plan', label: 'Plan', size: 'main' }, { id: 'status', label: 'Status', size: 'narrow' }],
-              rows: g.items.map((it) => ({ id: it.id, cells: [{ text: it.title, sub: [typeLabel(it.type), M.designSaid(it) || `${(it.steps as Rec[]).length} step${s((it.steps as Rec[]).length)}`].filter(Boolean).join(' · ') }, { chip: statusChip(it, d.at) }], action: act('open', 'Open the plan', 'plan', { id: it.id }) })),
+              rows: pairedRows(d, g.items, 'plans', { rowFor: (it) => ({ id: it.id, cells: [{ text: it.title, sub: [typeLabel(it.type), M.designSaid(it) || `${(it.steps as Rec[]).length} step${s((it.steps as Rec[]).length)}`].filter(Boolean).join(' · ') }, { chip: statusChip(it, d.at) }], action: act('open', 'Open the plan', 'plan', { id: it.id }) }) }),
               empty: { kind: 'state', state: 'empty', title: 'No plans for this app', text: 'Add a feature starts one.', actions: add } },
             ...(add.length ? [{ kind: 'actions', id: `app-acts-${safe(g.id)}`, items: add }] : []),
           ] } : {}),

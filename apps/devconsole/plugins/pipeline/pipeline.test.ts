@@ -20,6 +20,10 @@
  *     the VPS said, can be cancelled half way, or can be pressed in the sandbox
  *   - Build Studio missing breaks anything
  *   - its page is not a page@1 document in any state or size, or a press on it is not a registered command
+ *   - a sub build is not set in under its build (joined, Sub build chip, fold line), a landed parent reads just Landed,
+ *     a moved step is not greyed with a tap to the sub build, or a fold is lost after a reload
+ *   - the splitter's pieces are not set in under their plan step (count, tick, "Getting ready", a piece for two steps
+ *     counted once), can be edited, or are lost on a stopped or landed build; phone and wide, live updates
  *   - anything is kept outside its own tables and settings on axHub, or one row or command is left after an uninstall
  */
 import { createAmberxShell } from '../../../../framework/core/amberx-shell';
@@ -30,7 +34,10 @@ import { pageActions, pageProblems } from '../../../../framework/core/engines/pa
 import { readPluginFolders } from '../../server/files';
 import { pluginSource, standaloneFolders } from '../../server/plugins';
 import { alertRow, cleanPass, SILENT_MS } from './index';
-import { looks } from './screen';
+import * as PAGE from '../../../../framework/core/engines/page';
+import { looks, buildsOf, screenOf, OPEN_COMMAND, PIECES_FOLD_COMMAND, SUBS_FOLD_COMMAND, type BuildsView } from './screen';
+// the test only (never the plugin's code): Build Studio's own row data, as its `pipeline.rows` hands it through the shell
+import * as BR from '../build-studio/rows';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const proc: any = (globalThis as any).process;
@@ -224,6 +231,148 @@ async function shots(dir: string) {
   server.close();
 }
 
+/*
+ * The builds section of the page: Build Studio's row data (rows.ts, build-studio-rows@1) drawn the way Build Studio
+ * draws it. The rows go through JSON, as they do through the shell; a "reload" is the same document read again.
+ */
+type Check = (name: string, ok: unknown, detail?: unknown) => void;
+async function buildsChecks(check: Check) {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const plan = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `q${i + 1}`, title: `Plan step ${i + 1}`, text: '', status: 'todo' }));
+  const piece = (id: string, covers: string[], extra: Record<string, unknown> = {}) => ({ id, title: `Piece ${id}`, text: '', covers, status: 'todo', minutes: 10, after: [], ...extra });
+  const parent = (extra: Record<string, unknown> = {}): any => ({
+    id: 'p-1', kind: 'plan', title: 'Desktop windows', status: 'landed',
+    steps: [{ id: 'q1', title: 'Windows', text: '', status: 'done' }, { id: 'q2', title: 'Title bar', text: '', status: 'failed', movedTo: 'p-2', movedWhy: 'CI red on the banner test' }, { id: 'q3', title: 'Snap', text: '', status: 'failed', movedTo: 'p-2', movedWhy: 'CI red on the banner test' }],
+    moved: ['q2', 'q3'], ...extra,
+  });
+  const sub = (extra: Record<string, unknown> = {}): any => ({
+    id: 'p-2', kind: 'plan', title: 'Desktop windows: title bar', status: 'pending', parentId: 'p-1', subWaiting: true,
+    origin: { failedStep: 'q2', why: 'CI red on the banner test', branch: 'claude/pv1-p-1', tries: [{ n: 1, did: 'Drew it', stopped: 'CI red', next: 'Banner frame' }] },
+    steps: plan(1), ...extra,
+  });
+  const other = (extra: Record<string, unknown> = {}): any => ({ id: 'p-9', kind: 'plan', title: 'Another build', status: 'queued', steps: plan(2), ...extra });
+  /** Build Studio's answer for these builds, through JSON as the shell carries it. */
+  const viewOf = (items: any[], doc: Record<string, unknown> = {}, folds?: Record<string, Record<string, boolean>>): BuildsView => JSON.parse(JSON.stringify({
+    there: true, rows: BR.buildRows(items, { doc: { items, ...doc } as any }), steps: Object.fromEntries(items.map((it) => [it.id, BR.stepRows(it, { doc: { items, ...doc } as any, ...(folds ? { folds } : {}) })])),
+  }));
+  const ctx: any = { engines: { get: () => PAGE } };
+  const st: any = { state: 'working', label: 'Working', on: true, sw: { on: true }, studio: { there: true, driverOn: true, epoch: 1, pipeline: {}, active: 1, queued: 0, paused: false, message: '' }, passes: { live: null, test: null }, alerts: [], said: 'The pipeline is working: idle.' };
+  const held: any = { run: null };
+  const pageOf = (view: BuildsView | undefined, width: number) => screenOf({ width }, ctx, st, { held, sides: { studio: { driverOn: true }, sw: { on: true }, sandbox: false } as any, ...(view ? { builds: view } : {}) });
+  const section = (pg: any) => pg.blocks.find((b: any) => b.id === 'builds');
+  const grid = (pg: any) => section(pg)?.blocks[0];
+  const row = (pg: any, id: string) => grid(pg)?.rows.find((r: any) => r.id === `build-${id}`);
+  const stepsOf = (r: any) => r?.detail?.[0];
+  const stepRow = (r: any, id: string) => stepsOf(r)?.rows.find((x: any) => x.id === `step-${r.id.slice(6)}-${id}`);
+  const ours = new Set([OPEN_COMMAND, SUBS_FOLD_COMMAND, PIECES_FOLD_COMMAND]);
+
+  check('without builds handed in, the page has no builds section (as before)', !section(pageOf(undefined, 1200)));
+
+  for (const [w, width] of [['wide', 1600], ['phone', 390]] as Array<[string, number]>) {
+    const narrow = width < 600;
+    /* the parent landed, with its sub build waiting, running, failed and landed */
+    for (const [name, over, line, shown] of [
+      ['waiting', { status: 'pending', subWaiting: true }, '1 sub build, waiting for you', true],
+      ['running', { status: 'building', subWaiting: false }, '1 sub build, running', false],
+      ['failed', { status: 'failed', subWaiting: false }, '1 sub build, failed', false],
+      ['landed', { status: 'landed', subWaiting: false }, '1 sub build, landed', false],
+    ] as Array<[string, Record<string, unknown>, string, boolean]>) {
+      const pg = pageOf(viewOf([parent(), sub(over), other()]), width);
+      const p = row(pg, 'p-1');
+      check(`${w}, sub build ${name}: the page is a valid page@1 document with the builds section`, pageProblems(pg).length === 0 && grid(pg).columns.length === (narrow ? 2 : 3), pageProblems(pg));
+      check(`${w}, sub build ${name}: the parent's row folds its sub builds and says "${line}"`, p && new RegExp(`^${shown ? '▾' : '▸'} ${line}`).test(p.cells[0].sub) && p.menu.some((m: any) => m.command === SUBS_FOLD_COMMAND && m.args.id === 'p-1' && m.args.open === !shown), p?.cells[0]);
+      check(`${w}, sub build ${name}: the parent says "Landed, 2 steps moved to a sub build", never just Landed`, p.cells[p.cells.length - 1].chip.label === 'Landed, 2 steps moved to a sub build' && p.cells[p.cells.length - 1].chip.tone === 'success', p.cells);
+      const rows = grid(pg).rows.map((r: any) => r.id);
+      check(`${w}, sub build ${name}: the sub build is ${shown ? 'right under its build' : 'folded away'}`, shown ? rows.indexOf('build-p-2') === rows.indexOf('build-p-1') + 1 : !rows.includes('build-p-2'), rows);
+      if (shown) {
+        const s = row(pg, 'p-2');
+        check(`${w}: the sub build is set in, joined by a line, with the Sub build chip, its own status and a press to its build`,
+          s.depth === 1 && s.sub && s.joined && s.cells[0].text.startsWith('└─ ') && s.cells[0].chips.some((c: any) => c.label === 'Sub build') && s.cells[s.cells.length - 1].chip.label !== p.cells[p.cells.length - 1].chip.label
+          && s.menu.some((m: any) => m.id === 'parent-open' && m.command === OPEN_COMMAND && m.args.id === 'p-1'), s);
+      }
+      const moved = stepRow(p, 'q2');
+      check(`${w}, sub build ${name}: a moved step stays in the list, greyed, "Moved to the sub build" and why; a tap opens the sub build`,
+        moved && moved.greyed && moved.movedTo === 'p-2' && moved.cells[0].sub.startsWith('Moved to the sub build · Failed: CI red') && moved.action.command === OPEN_COMMAND && moved.action.args.id === 'p-2'
+        && moved.cells[0].chips.some((c: any) => c.label === 'Moved to the sub build') && !stepRow(p, 'q1').greyed, moved);
+      check(`${w}, sub build ${name}: every press is one of Build Studio's or the pipeline's commands`, pageActions(pg).every((a) => ours.has(a.command) || a.command.startsWith('pipeline.')), pageActions(pg).map((a) => a.command));
+    }
+
+    /* folded and open kept after a reload (Build Studio keeps the folds on axHub) */
+    const items = [parent(), sub({ status: 'building', subWaiting: false }), other({ status: 'building', buildSteps: [piece('a', ['q1']), piece('b', ['q2'])] })];
+    const kept = { subFold: { open: ['p-1'], shut: [] } };
+    const before = pageOf(viewOf(items, kept, { 'p-9': { q1: false } }), width);
+    const reloaded = pageOf(viewOf(JSON.parse(JSON.stringify(items)), JSON.parse(JSON.stringify(kept)), JSON.parse(JSON.stringify({ 'p-9': { q1: false } }))), width);
+    check(`${w}: a build he opened shows its running sub build, and still does after a reload`, !!row(before, 'p-2') && same(grid(before), grid(reloaded)), grid(before).rows.map((r: any) => r.id));
+    const b9 = row(reloaded, 'p-9');
+    check(`${w}: a plan step he folded stays folded after a reload; the other stays open while it runs`, b9.open === true && stepRow(b9, 'q1').cells[0].sub.startsWith('▸ 0 of 1 piece done') && !stepsOf(b9).rows.some((r: any) => r.id === 'p-9-piece-q1-a') && stepsOf(b9).rows.some((r: any) => r.id === 'p-9-piece-q2-b'), stepsOf(b9).rows.map((r: any) => r.id));
+    const shut = pageOf(viewOf(items, { subFold: { open: [], shut: ['p-1'] } }), width);
+    check(`${w}: a build he folded hides its sub build; the fold line still names it`, !row(shut, 'p-2') && row(shut, 'p-1').cells[0].sub.startsWith('▸ 1 sub build, running'));
+
+    /* a piece that covers two plan steps; the splitter's own pieces under "Getting ready" */
+    const two = other({ status: 'building', steps: plan(3), buildSteps: [piece('a', ['q2', 'q1'], { status: 'running', model: 'opus', slot: 1 }), piece('b', ['q2'], { status: 'done' }), piece('c', ['q3'], { status: 'done' }), piece('shape', [])] });
+    const tp = pageOf(viewOf([two]), width);
+    const tr = row(tp, 'p-9');
+    const ids = stepsOf(tr).rows.map((r: any) => r.id);
+    check(`${w}: "Getting ready" on top, then each plan step with its pieces set in under it`, same(ids, ['step-p-9-getting-ready', 'p-9-piece-getting-ready-shape', 'step-p-9-q1', 'p-9-piece-q1-a', 'step-p-9-q2', 'p-9-piece-q2-b', 'p-9-named-q2-a', 'step-p-9-q3', 'p-9-piece-q3-c']), ids);
+    const named = stepsOf(tr).rows.find((r: any) => r.id === 'p-9-named-q2-a');
+    check(`${w}: a piece for two plan steps stands under the first and is named under the other, counted once`, named.named && /stands under plan step 1/.test(named.cells[0].sub) && stepRow(tr, 'q2').cells[0].sub.startsWith('▾ ✓ 1 of 1 piece done')
+      && stepsOf(tr).count === '3 plan steps, 4 pieces: 2 done, 1 running, 1 to go' && (narrow ? tr.cells[0].sub : tr.cells[1].text).includes('3 plan steps, 4 pieces: 2 done, 1 running, 1 to go'), [named, stepsOf(tr).count]);
+    const ticked = stepRow(tr, 'q3');
+    check(`${w}: a plan step with all its pieces done is ticked off`, ticked.cells[0].chips.some((c: any) => c.label === 'All pieces done') && !stepRow(tr, 'q1').cells[0].chips, ticked);
+    const pieceRows = stepsOf(tr).rows.filter((r: any) => r.kind === 'piece');
+    check(`${w}: piece rows are read only: no open, edit, move or drag, only the fold`, pieceRows.length === 5 && pieceRows.every((r: any) => r.readOnly && !r.action && !r.drag && r.menu.length === 1 && r.menu[0].command === PIECES_FOLD_COMMAND), pieceRows);
+    const a = stepsOf(tr).rows.find((r: any) => r.id === 'p-9-piece-q1-a');
+    check(`${w}: a running piece has its state, slot, model and what else it does`, a.anim === 'running' && a.cells[a.cells.length - 1].chip.label === 'Running' && /slot 1/.test(JSON.stringify(a.cells)) && /Opus/.test(JSON.stringify(a.cells)) && /also does plan step 2/.test(a.cells[0].sub), a);
+    check(`${w}: the steps grid is as wide as the page allows`, stepsOf(tr).columns.length === (narrow ? 2 : 3) && stepsOf(tr).rows.every((r: any) => r.cells.length === (narrow ? 2 : 3)));
+
+    /* a build with one step and one piece */
+    const one = pageOf(viewOf([other({ status: 'building', steps: plan(1), buildSteps: [piece('only', ['q1'], { status: 'running', model: 'opus', minutes: 25, slot: 2 })] })]), width);
+    const o = row(one, 'p-9');
+    check(`${w}: one step, one piece: open while it runs, singular words, slot, model and minutes`, o.open && stepsOf(o).count === '1 plan step, 1 piece: 0 done, 1 running, 0 to go' && stepsOf(o).rows.length === 2 && /slot [1-9]/.test(JSON.stringify(stepsOf(o).rows[1])) && /25 min/.test(stepsOf(o).rows[1].cells[0].sub), stepsOf(o));
+
+    /* a stopped and a landed build keep their pieces, with how each one ended */
+    const keptPieces = [piece('a', ['q1'], { status: 'done', ended: 'Done' }), piece('b', ['q2'], { status: 'running', ended: 'Stopped while running' }), piece('c', ['q2'])];
+    const stopped = pageOf(viewOf([other({ status: 'failed', stop: true, steps: plan(2), keptPieces })], {}, { 'p-9': { q2: true } }), width);
+    const so = row(stopped, 'p-9');
+    const ended = stepsOf(so).rows.filter((r: any) => r.kind === 'piece').map((r: any) => (r.cells[0].sub.match(/ended: (.*)$/) ?? [])[1]);
+    check(`${w}: a stopped build keeps its pieces, folded unless he opened them, each saying how it ended`, !so.open && stepsOf(so).count === '2 plan steps, 3 pieces: 1 done, 1 running, 1 to go' && stepRow(so, 'q1').cells[0].sub.startsWith('▸') && same(ended, ['Stopped while running', 'Never started']), [stepsOf(so).count, ended]);
+    const landed = pageOf(viewOf([other({ status: 'landed', steps: plan(2), keptPieces: [piece('a', ['q1'], { status: 'done' }), piece('b', ['q2'], { status: 'done' })] })], {}, { 'p-9': { q1: true } }), width);
+    const lo = row(landed, 'p-9');
+    check(`${w}: a landed build keeps its pieces, every plan step ticked off, readable with how they ended`, lo.cells[lo.cells.length - 1].chip.label === 'Landed' && stepsOf(lo).count === '2 plan steps, 2 pieces: 2 done, 0 running, 0 to go'
+      && stepsOf(lo).rows.filter((r: any) => r.kind === 'plan-step').every((r: any) => r.cells[0].chips?.some((c: any) => c.label === 'All pieces done')) && /ended: Done/.test(JSON.stringify(stepsOf(lo).rows)), stepsOf(lo));
+    const splitting = pageOf(viewOf([other({ status: 'splitting', steps: plan(7) })]), width);
+    check(`${w}: while a build is being split its row says so`, JSON.stringify(row(splitting, 'p-9').cells).includes('7 plan steps, being split into pieces') && row(splitting, 'p-9').anim === 'splitting');
+
+    /* live updates while a row is open */
+    const live = other({ status: 'building', steps: plan(2), buildSteps: [piece('a', ['q1']), piece('b', ['q1'], { after: ['a'] }), piece('c', ['q2'])] });
+    const at0 = row(pageOf(viewOf([live]), width), 'p-9');
+    live.buildSteps[0].status = 'done'; live.buildSteps[1].status = 'running';
+    const at1 = row(pageOf(viewOf([live]), width), 'p-9');
+    live.buildSteps[1].status = 'done';
+    const at2 = row(pageOf(viewOf([live]), width), 'p-9');
+    check(`${w}: live updates while the row is open: the count, the wait and the line follow, the row stays open`,
+      at0.open && at1.open && at2.open && /Waits for piece 1/.test(stepsOf(at0).rows.find((r: any) => r.id === 'p-9-piece-q1-b').cells[0].sub)
+      && stepRow(at1, 'q1').cells[0].sub.startsWith('▾ 1 of 2 pieces done') && stepsOf(at1).count === '2 plan steps, 3 pieces: 1 done, 1 running, 1 to go'
+      && stepRow(at2, 'q1').cells[0].chips.some((c: any) => c.label === 'All pieces done') && !stepRow(at2, 'q2').cells[0].chips, [stepsOf(at1).count, stepRow(at2, 'q1').cells[0]]);
+    const folded = row(pageOf(viewOf([live], {}, { 'p-9': { q1: false } }), width), 'p-9');
+    check(`${w}: a step he folded stays folded through a live update`, !stepsOf(folded).rows.some((r: any) => r.under === 'q1') && stepsOf(folded).rows.some((r: any) => r.under === 'q2'));
+
+    /* a search hit shows its partner folded */
+    const searched: BuildsView = JSON.parse(JSON.stringify({ there: true, rows: BR.buildRows([parent(), sub()], { match: (it) => it.id === 'p-2' }), steps: { 'p-1': BR.stepRows(parent()), 'p-2': BR.stepRows(sub()) } }));
+    const sp = pageOf(searched, width);
+    check(`${w}: a hit on the sub build shows its build too, drawn folded`, row(sp, 'p-1').folded && row(sp, 'p-1').open === false && !row(sp, 'p-2').folded, grid(sp).rows.map((r: any) => [r.id, r.folded]));
+    check(`${w}: no builds: the grid says so`, grid(pageOf({ there: true, rows: [], steps: {} }, width)).empty.title === 'No builds in the pipeline');
+  }
+
+  /* what the page asks Build Studio, through the shell */
+  const away = await buildsOf({ run: async () => ({ ok: false, code: 'not_available', message: 'No such command: build-studio.pipeline.rows' }) } as any);
+  const awayPage = pageOf(away, 1200);
+  check('Build Studio not handing its rows: the section says so in words and the page still draws', !away.there && pageProblems(awayPage).length === 0 && section(awayPage).blocks[0].state === 'away' && /cannot be shown here/.test(section(awayPage).blocks[0].title), section(awayPage));
+  const asked: string[] = [];
+  const given = await buildsOf({ run: async (cmd: string) => { asked.push(cmd); return { ok: true, ...viewOf([parent(), sub()]), steps: { ...viewOf([parent(), sub()]).steps, junk: { rows: 'no' } } }; } } as any);
+  check('it asks Build Studio once, through the shell, and keeps only row tables it can read', same(asked, ['build-studio.pipeline.rows']) && given.there && given.rows.length === 2 && Object.keys(given.steps).sort().join() === 'p-1,p-2', [asked, Object.keys(given.steps)]);
+}
+
 async function main() {
   let failed = 0;
   let passed = 0;
@@ -259,7 +408,7 @@ async function main() {
   /* ---------------------------------------------------------------- it stays off until the switch */
 
   const first = await run('pipeline.switch');
-  check('it starts off', first.ok && first.on === false && first.settings.stuckAlertMinutes === 15 && first.settings.testLane === true && first.settings.hangMinutes === 15 && first.settings.throttle === true, first);
+  check('it starts off', first.ok && first.on === false && first.settings.stuckAlertMinutes === 15 && first.settings.testLane === true && first.settings.hangMinutes === 5 && first.settings.throttle === true, first);
   const how0 = await shell.voice('how is the pipeline') as any;
   check('by voice: "how is the pipeline" says it is off and why it cannot start yet', how0.ok && how0.command === 'pipeline.status' && how0.state === 'off' && /driver is off here/.test(how0.said), how0);
   const early = await run('pipeline.on', { confirm: true });
@@ -531,6 +680,10 @@ async function main() {
   check('by voice: "cancel the proof build" takes an ask back before it is made, and the VPS is then refused', rCancelAsk.asked === true && rCancel.ok && rCancel.cancelled === true && (await reh.run('pipeline.proof.step', { id: rCancelAsk.run.id, state: 'building' })).code === 'invalid', rCancel);
   const sbxProof = await sbx.run('pipeline.proof', { confirm: true });
   check('in the sandbox a proof build is refused (it would prove nothing about the live pipeline); a switch rehearsal asks for none', (sbxProof.code === 'invalid') && (await sbx.run('pipeline.proof.status')).run === null, sbxProof);
+
+  /* ---------------------------------------------------------------- builds: sub builds under their build, pieces under each plan step */
+
+  await buildsChecks(check);
 
   /* ---------------------------------------------------------------- Build Studio missing breaks nothing */
 

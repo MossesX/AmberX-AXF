@@ -31,7 +31,7 @@ next queued build is taken in the same pass.
 
 **Never skip a queued build, never silent.** Anything else that can't move holds the line (the cap keeps the queue
 waiting behind it) and is listed in `stuck`: a step that has run longer than STEP_MAX_S, a run still reported quiet for
-over QUIET_MAX_S (a fallback: `collect` stops a run that has written nothing for jam.HANG_S and re-runs it like a crash,
+over QUIET_MAX_S (a fallback: `collect` stops a run that shows no sign of work for jam.HANG_S, host/hang.py, and re-runs it like a crash,
 so it is listed in `fixing`, never left waiting), a re-run that could not start, CI waiting longer than CI_MAX_S, or a piece that refused or failed
 (anything but a brake refusal). Every `stuck` and `fixing` entry is {id, title, why, reason, doing, since?}: `reason`
 is a short stable word for the cause (one alert per build and reason), `doing` says what the driver is already doing
@@ -227,7 +227,7 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
                 fixing[bid] = {"id": bid, "title": title, "reason": f"step-{w.get('step')}", "why": f"step {step}: {w.get('why') or ''}"[:300],
                                "doing": "waiting to re-run it: the pipeline is paused" if w.get("held") else _doing(w.get("try"))}
             if not w.get("held") and not w.get("throttled") and (w.get("quietS") or 0) > QUIET_MAX_S:
-                hold(f"quiet-{w.get('step')}", f"step {step}: its run ({w.get('name')}) has written nothing for {int(w['quietS']) // 60} min",
+                hold(f"quiet-{w.get('step')}", f"step {step}: its run ({w.get('name')}) has shown no sign of work for {int(w['quietS']) // 60} min",
                      "nothing yet: the run may be waiting for a Claude account or may have died without a word; look at it in the Terminal, or give up on the build",
                      now - float(w["quietS"]))
         plan = pv.next_steps(bid)
@@ -287,13 +287,21 @@ def drive(pv: Any, now: float | None = None, lane: str = "live") -> dict[str, An
     [the same, for builds the jam fix is working on], signin: [{id, title, account, state, why, doing}: accounts that
     need a sign-in], events: [{kind: landed | failed | splitter-fallback | more-slots, id, title, note}], idle: [{id,
     title, free, total, steps, round, running, why}: step slots free while a step that could start waits], paused, note}."""
-    use = getattr(pv, "use_lane", None)
-    if use is None:
-        if lane != "live":
-            raise ValueError("this pipeline has no lanes")
-        return _drive(pv, now, lane)
-    with use(lane):
-        return _drive(pv, now, lane)
+    # the hang check's own timer (pv.hang_timer, host/hang.py): while this pass is busy with something slow (a split,
+    # a merge, GitHub) every run it left going is still looked at, and a dead one stopped, at least every two minutes
+    timer = getattr(pv, "hang_timer", None)
+    end = timer() if timer is not None else None
+    try:
+        use = getattr(pv, "use_lane", None)
+        if use is None:
+            if lane != "live":
+                raise ValueError("this pipeline has no lanes")
+            return _drive(pv, now, lane)
+        with use(lane):
+            return _drive(pv, now, lane)
+    finally:
+        if end is not None:
+            end()
 
 
 def _emergency_head(s: Any) -> bool:

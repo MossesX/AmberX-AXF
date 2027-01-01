@@ -4,16 +4,35 @@ build is ever reported failed.
 The ladder for one step (STAGES, in order):
 
     t1    the step's first run, on its own model (launcher.launch_plan)
-    t2    a fresh session on Fable, its brief = the step's brief + what went wrong last time + the last log tail
-    t3    the same again (TRIES = 3 tries in all)
+    t2    a fresh session on Fable, its brief = why the last try failed and which way to go now (another way, or keep
+          the work and finish it), every try so far, the last log tail, then the step's brief (tries.next_brief)
+    t3    the same again, with both earlier tries (TRIES = 3 tries in all)
     fix   a Fable fix run: it reads every failure so far (and the fix library when there is one), finds why the step
           keeps failing and repairs the cause in the build's worktree; it does not do the step
     t4    the step re-runs once more, with what the fix run said
 
-**A hung run is stopped, never waited on.** A run that has written nothing to its log or raw stream for HANG_S (or never
-wrote a word since it was launched) is stopped (`stop_run`: its tmux session is killed) and read as a run that ended
-with exit HUNG_EXIT, so it takes the same ladder as a crash: the next try starts with "it wrote nothing for n min and
-was stopped" as its failure. Not while the pipeline is paused, and not a run that waits for an account.
+**A dead run is stopped, never waited on; a working one never is** (host/hang.py, Dec 31 2026). A run is dead when
+all three signs show nothing for HANG_S (hangMinutes: 5 unless Brett set it, 2 at the least): no output in its log or
+raw stream, no file written in its worktree, and no processor time used by it or by anything it started. The time
+the pipeline is paused, the run waits for an account or the runs are slowed down because the server is busy never
+counts. A dead run is stopped with everything it started (`hang.stop`), the step's line is left as the last line of
+its log (`hung_mark`, read back by `hung_note`: the log is the record, so a stop made by the pass's own timer is read
+by the next pass) and it is read as a run that ended with exit HUNG_EXIT, so it takes the same ladder as a crash: the
+next try starts with how long it was silent, what it was doing last and that it was stopped (`hung_line`). Every brief says how to
+run tests so this does not happen (`with_tests`).
+
+**Finished work is done, a death that is not the step's is no failed try, and every try goes another way**
+(host/tries.py, Jan 1 2027). Before a run counts as a failed try (it ended badly, the hang check stopped it, it ended
+with its tests still going) `collect` looks at what it left (`tries.left`): work that is committed and whose own tests
+pass is the step done, and nothing is built again. How a run ended is sorted by `tries.sort_end`: a sign-in or a usage
+limit runs the same stage again on another account (below), a run stopped from outside (a server restart) runs the same
+stage again (`restarts`, RESTARTS times in a row at the most, never a spin); neither is a failed try. The brief of
+every stage past t1 is `tries.next_brief` (`try_brief`): it starts with why the last try failed, says whether to take
+another way or to keep the work and finish it, holds every try so far with what it did and why it stopped, and tells
+the run to name what it does differently in its try file. The record of a try is kept where the run's own note is, its
+try file in the step's worktree (`keep_try`: why it stopped, whether that was the step's own doing, what it left), so
+it lasts over a restart with no data file; `try_records` reads the tries back as {"n", "did", "stopped", "next"}, and
+`collect` puts them on the step's record (`tries`) with a line for each (`tries.step_lines`).
 
 Only a failed `t4` is reported as a failed step, and the driver then reports the build failed, which frees the line.
 Until then the step stays `running` in Build Studio and its result says which try it is on ("try 2 of 3 on fable: …").
@@ -57,7 +76,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import launcher
+from . import hang, launcher
+from . import tries   # it reads this module too, inside its functions only: neither needs the other while loading
 
 TRIES = 3
 MODEL = "fable"
@@ -70,8 +90,14 @@ AUTH_WAIT_S = 10 * 60  # how long a dead login stays out before it gets another 
 USAGE_MARK_S = 15 * 60     # a usage limit is marked out only this soon after its run ended (never pushed out later)
 USAGE_BACKOFF_S = 30 * 60  # never start again on the account that just hit its limit sooner than this after the run
 PROBE_S = 5 * 60       # a run that is still going this long after its login was dead: the login works again
-HANG_S = 15 * 60       # a run that has written nothing this long is hung: it is stopped and counts as a failed try
+HANG_S = hang.hang_s(None)   # all three signs of host/hang.py show nothing this long (5 min unless hangMinutes is set): the run is stopped and counts as a failed try
+HUNG_MARK = "[pipeline] hang stop: "   # the last line of a stopped run's log: the step's line (hung_mark / hung_note)
 HUNG_EXIT = 124        # the exit a stopped hung run is read as (timeout's own code)
+RESTARTS = 2           # a run stopped from outside is started again this often in a row; after that it is a failed try
+RESTART_RE = re.compile(r"no try was used \(restart (\d+) of \d+\)")
+LEFT_TEST_S = 10 * 60  # one test file's time limit when what a run left is checked (tries.left)
+TRY_FILES = "/*.try.md"   # a try's own note in its worktree (tries.try_file): kept out of git, so it is never a step's file
+KEPT_RE = {k: re.compile(rf"^{k.upper()}:[ \t]*(.+)$", re.M) for k in ("stopped", "own", "left", "fine")}   # the pipeline's lines in a try file
 ACCT = r"[a-z0-9][a-z0-9-]{0,31}"
 ACCT_RE = re.compile(f"^{ACCT}$")
 NEEDS_RE = re.compile(rf"\b({ACCT}) needs a sign-in")
@@ -212,6 +238,51 @@ def quiet_s(wt: Path, name: str, now: float | None = None, start: float = 0.0) -
     return max(0.0, (time.time() if now is None else now) - last) if last else 0.0
 
 
+def with_tests(brief: str) -> str:
+    """A brief with the lines every run gets on its tests (hang.BRIEF_LINES: in the foreground, with a time limit,
+    never end on "still running"); a brief that has them is left as it is."""
+    if not brief.strip() or hang.BRIEF_LINES in brief:
+        return brief
+    return brief.rstrip() + "\n\n" + hang.BRIEF_LINES + "\n"
+
+
+def hung_line(res: dict[str, Any], stopped: dict[str, Any] | None = None) -> str:
+    """The step's line for a run the hang check stopped, short enough for a step's result: how long it was silent,
+    what it was doing last, and that it was stopped (`res` = hang.check's answer, `stopped` = hang.stop's)."""
+    s = int(res.get("silentS") or 0)
+    doing = str(res.get("doing") or "").strip()
+    return (f"the run was silent for {f'{s // 60} min' if s >= 60 else f'{s} s'} (no output, no file written, no processor time used); "
+            f"the last thing it did: {doing[:160] if doing else 'nothing, it never wrote a word'}; "
+            f"it was stopped" + (f" ({stopped['text']})" if stopped and stopped.get("text") else ""))
+
+
+def hung_mark(wt: Path, name: str, line: str) -> bool:
+    """Leave the step's line as the last line of a stopped run's log (no data file: the log is the record). The next
+    pass, a new process, reads it with `hung_note`, and the next try's brief gets it with the log's tail."""
+    try:
+        with open(wt / f"{name}.log", "a", encoding="utf-8") as fh:
+            fh.write("\n" + HUNG_MARK + " ".join(line.split()) + "\n")
+        return True
+    except OSError:
+        return False
+
+
+def hung_note(wt: Path, name: str, launched: float = 0.0) -> str:
+    """The step's line of a run the hang check stopped ('' when it did not): the last line of its log, when that is
+    the hang stop's and was written after this run was launched (a run of the same name sent again is not the old one)."""
+    f = wt / f"{name}.log"
+    try:
+        if f.stat().st_mtime < launched - 1:
+            return ""
+        with open(f, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            fh.seek(max(0, fh.tell() - 4000))
+            lines = [x for x in fh.read().decode("utf-8", "replace").splitlines() if x.strip()]
+    except OSError:
+        return ""
+    return lines[-1][len(HUNG_MARK):].strip() if lines and lines[-1].startswith(HUNG_MARK) else ""
+
+
 def stop_run(name: str) -> str:
     """Stop a hung run: kill its tmux session (the launcher's `axf-<name>`, or `axf-<name>-HHMMSS` when that name was
     taken), which ends the claude process under it. Never touches another run's session. Returns what it did."""
@@ -257,18 +328,20 @@ def _failures(history: list[dict[str, str]]) -> str:
     return "\n\n".join(parts)
 
 
-def retry_brief(brief: str, stage: str, history: list[dict[str, str]], since: str) -> str:
-    """A re-run's brief: the step's own brief, then what the last run did wrong and how the worktree stands."""
-    last = history[-1:]
-    said = ("A fix run looked at why this step kept failing and repaired what it found. What it said last:\n```\n"
-            f"{last[0].get('log') or '(it left no log)'}\n```") if last and last[0]["stage"] == "fix" else "What went wrong:\n\n" + _failures(last)
-    return "\n\n".join([
-        brief.rstrip(),
-        f"This is a re-run ({label(stage)}). The run before this one did not finish the step. {said}",
-        f"The worktree still holds what earlier runs left (the step started from commit {since}: `git status`, `git diff {since}`). "
-        "Look at it first: keep what is right, finish what is missing, and put back any file outside this step's list exactly "
-        f"as it was (`git checkout {since} -- <file>`, or delete a file that was not there). Then meet every line of Done means.",
-    ])
+def retry_brief(brief: str, stage: str, history: list[dict[str, str]], since: str, records: list[dict[str, Any]] | None = None,
+                try_path: str | Path = "", last: dict[str, Any] | None = None, work: dict[str, Any] | None = None) -> str:
+    """A re-run's brief (tries.next_brief): it starts with why the last try failed, says whether to take another way
+    or to keep the work and finish it, holds every try so far (`records`, else made from `history`) with what it did
+    and why it stopped, and tells the run to name what it does differently in `try_path`. Then the step's own brief
+    (with what the fix run said when the last run was the fix run) and how the worktree stands."""
+    recs = records if records is not None else [tries.record(try_n(h["stage"]), "", h["why"]) for h in history]
+    prev = history[-1] if history else {}
+    body = with_tests(brief).rstrip()
+    if prev.get("stage") == "fix":
+        body += ("\n\nThe run before this one was the fix run: it looked at why this step kept failing and repaired what it "
+                 "found. It did not do the step; what it said last is at the end of its log, above.")
+    return tries.next_brief(body, try_n(stage), recs, since, try_path or "<this run's name>.try.md in the worktree",
+                            last=last, work=work, log=prev.get("log") or "")
 
 
 def fix_brief(item: dict[str, Any], step: dict[str, Any], history: list[dict[str, str]], since: str, library: list[str], known: str = "") -> str:
@@ -289,19 +362,38 @@ def fix_brief(item: dict[str, Any], step: dict[str, Any], history: list[dict[str
         "2. The cause is repaired where it can be: a broken or half-set-up environment, a stale lock, leftovers of the tries, "
         f"a file outside the step's list that a try changed (put it back as it was at {since}).\n"
         "3. Nothing outside the step's files is left changed, and no check, test, rule or baseline is weakened, skipped or deleted.\n"
-        "4. Your work is left in this worktree; never commit, push or open a PR yourself.\n"
+        "4. What you repaired is left in this worktree, committed (where this brief says to commit your work it means your "
+        "repair, never the step); never push or open a PR yourself.\n"
         "5. If the step cannot be done as written, say exactly why in your last lines and change nothing else.",
+        hang.BRIEF_LINES,
     ] if x)
+
+
+def try_brief(item: dict[str, Any], step: dict[str, Any], lp: dict[str, Any], stage: str, history: list[dict[str, str]], since: str,
+              library: str = "") -> str:
+    """The brief of a stage past t1, built by tries.next_brief from the tries kept in the step's worktree: the fix
+    run's (its own brief as the body) and every re-run's (the step's brief as the body)."""
+    wt = Path(lp["worktree"])
+    prev = STAGES[STAGES.index(stage) - 1]
+    recs = try_records(wt, lp["name"], prev, history[-1]["why"] if history else "", told=False)
+    hist = [{**h, "why": next((r["stopped"] for r in recs if r["n"] == try_n(h["stage"])), h["why"])} for h in history]
+    k = kept(wt, run_name(lp["name"], prev))
+    last = {"own": k["own"] != "no", "kind": "step" if k["own"] != "no" else "died", "why": recs[-1]["stopped"]}
+    work = {"why": k["left"], "committed": ["the work it left"] if k["fine"] == "yes" else [], "uncommitted": []} if k["left"] or k["fine"] else None
+    path = tries.try_file(wt, run_name(lp["name"], stage))
+    if stage == "fix":
+        body = fix_brief(item, step, hist, since, fix_library(wt), library)
+        return tries.next_brief(body, try_n(stage), recs, since, path, last=last, work=work, log=hist[-1].get("log", "") if hist else "")
+    return retry_brief(lp["brief"], stage, hist, since, records=recs, try_path=path, last=last, work=work)
 
 
 def plan(item: dict[str, Any], step_id: str, stage: str, history: list[dict[str, str]], since: str, library: str = "") -> dict[str, Any]:
     """The launch plan of a stage past t1: the step's own plan on Fable, with the stage's run name, brief and log."""
     lp = launcher.launch_plan(item, step_id)
     step = next(s for s in item.get("steps") or [] if s.get("id") == step_id)
-    wt = Path(lp["worktree"])
     pol = launcher.policy()
     name, bf = run_name(lp["name"], stage), brief_file(lp["briefFile"], stage)
-    brief = fix_brief(item, step, history, since, fix_library(wt), library) if stage == "fix" else retry_brief(lp["brief"], stage, history, since)
+    brief = try_brief(item, step, lp, stage, history, since, library)
     argv = ["bash", str(launcher.headless()), "--name", name, "--brief", str(bf), "--log", f"{name}.log",
             "--", "--model", pol["ids"][MODEL], *launcher.CLAUDE_ARGS]
     return {**lp, "stage": stage, "model": MODEL, "modelId": pol["ids"][MODEL], "name": name, "briefFile": str(bf), "brief": brief,
@@ -321,6 +413,11 @@ def start(item: dict[str, Any], step_id: str, stage: str, why: str, since: str, 
     lp = launcher.launch_plan(item, step_id)
     wt = Path(lp["worktree"])
     prev = STAGES[STAGES.index(stage) - 1]
+    keep_out(wt)   # the try file this run is told to write is never a file of the step
+    try:
+        tries.try_file(wt, run_name(lp["name"], stage)).unlink()   # a note an earlier trip of this stage left is not this run's
+    except OSError:
+        pass
     p = plan(item, step_id, stage, history(wt, lp["name"], prev, why), since, library)
     launcher._git(wt, "update-ref", ref(step_id, stage), since)
     try:
@@ -329,6 +426,110 @@ def start(item: dict[str, Any], step_id: str, stage: str, why: str, since: str, 
         launcher._git(wt, "update-ref", "-d", ref(step_id, stage))
         raise
     return {**p, **run}
+
+
+# ── the tries: one record each, kept in the run's own try file ─────────────────────────────────────────────────────
+
+def try_n(stage: str) -> int:
+    """The number of a stage's try: t1 = 1, t2 = 2, t3 = 3, the fix run = 4, the run after it = 5."""
+    return STAGES.index(stage) + 1
+
+
+def keep_out(wt: Path) -> None:
+    """Keep the tries' own notes (TRY_FILES) out of git for every worktree of the repo (its common info/exclude), the
+    way the launcher keeps its logs out: a try file is never a file the step changed. Raises RuntimeError / OSError."""
+    common = Path(launcher._git(wt, "rev-parse", "--git-common-dir")[0])
+    f = (common if common.is_absolute() else wt / common) / "info" / "exclude"
+    have = f.read_text().splitlines() if f.is_file() else []
+    if TRY_FILES not in have:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("\n".join([*have, "# pipeline: a try's own note (host/tries.py)", TRY_FILES]) + "\n")
+
+
+def kept(wt: Path, name: str) -> dict[str, str]:
+    """The pipeline's own lines in a run's try file: {stopped: why the try stopped, own: yes | no (a death that was not
+    the step's), left: what it left, fine: yes | no (its work is kept and finished, or another way is taken)}; '' for
+    a line that is not there."""
+    try:
+        text = tries.try_file(wt, name).read_text(errors="replace")[-20000:]
+    except OSError:
+        text = ""
+    out = {}
+    for k, rx in KEPT_RE.items():
+        got = rx.findall(text)
+        v = " ".join(got[-1].split()) if got else ""
+        out[k] = "" if v == "-" else v
+    return out
+
+
+def keep_try(wt: Path, base: str, stage: str, stopped: str, last: dict[str, Any] | None = None, work: dict[str, Any] | None = None,
+             fine: bool | None = None) -> bool:
+    """Write down a try that stopped, in its own try file in the step's worktree (no data file: the run's note is the
+    record, and it lasts over a restart): why it stopped, whether that was the step's own doing (`last` = its
+    tries.sort_end), what it left (`work` = its tries.left) and whether that work is kept (`fine`; worked out from the
+    two when not given). Written once: the same lines are never added twice. False when it could not be written (the
+    next brief then has the reason it is handed, and no more)."""
+    name = run_name(base, stage)
+    died = bool(last) and not last.get("own", True)
+    if fine is None:
+        fine = died or bool(work and work.get("committed") and not work.get("uncommitted"))
+    one = lambda x: " ".join(str(x or "").split())[:tries.WORDS]  # noqa: E731
+    lines = {"stopped": one(stopped), "own": "no" if died else "yes", "left": one((work or {}).get("why")), "fine": "yes" if fine else "no"}
+    if kept(wt, name) == lines:
+        return True
+    try:
+        keep_out(wt)
+        with open(tries.try_file(wt, name), "a", encoding="utf-8") as fh:
+            fh.write("\n" + "".join(f"{k.upper()}: {v or '-'}\n" for k, v in lines.items()))
+        return True
+    except (RuntimeError, OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def _did(wt: Path, name: str) -> str:
+    """What a try did: its own DID line, else the last line of its log that is the run's (never the hang stop's)."""
+    did = tries.read_try(wt, name)["did"]
+    if did:
+        return did
+    tail = [x for x in log_tail(wt, name).splitlines() if x.strip() and not x.lstrip().startswith(("#", "──", "```", HUNG_MARK))]
+    return " ".join(tail[-1].split())[:200] if tail else "it left no word of what it did"
+
+
+def _way(stage: str, fine: bool) -> str:
+    """What the next try does differently, until it has said so itself."""
+    if stage == "fix":
+        return "a fix run looks for why the step keeps failing and repairs the cause; it does not do the step"
+    return f"{label(stage)} on {MODEL}: " + ("it keeps the work and finishes it" if fine else "it takes another way than the tries before it")
+
+
+def try_records(wt: Path, base: str, upto: str, why: str = "", told: bool = True) -> list[dict[str, Any]]:
+    """The records of the tries that stopped, t1 up to `upto`, read back from their try files: each exactly {"n",
+    "did", "stopped", "next"} (tries.record). "stopped" is what was kept for the try (`keep_try`), else `why` for the
+    last one, else that it did not finish the step; "did" is what the try wrote, else its log's last line; "next" is
+    what the try after it wrote it does differently, else (with `told`, for the step's record) what it was told to
+    do; '' after the last stage, and in a brief for a try that has not said it (a brief never puts words in its mouth)."""
+    out = []
+    for s in STAGES[:STAGES.index(upto) + 1]:
+        name, k = run_name(base, s), kept(wt, run_name(base, s))
+        nxt = next_stage(s)
+        nx = (tries.read_try(wt, run_name(base, nxt))["different"] or (_way(nxt, k["fine"] == "yes") if told else "")) if nxt else ""
+        out.append(tries.record(try_n(s), _did(wt, name), k["stopped"] or (why if s == upto else "") or "it did not finish the step", nx))
+    return out
+
+
+def clear_tries(wt: Path, base: str) -> None:
+    """Remove the try files an earlier trip of a step left in its worktree: its next first try starts with none."""
+    for s in STAGES:
+        try:
+            tries.try_file(wt, run_name(base, s)).unlink()
+        except OSError:
+            pass
+
+
+def restarts(result: str) -> int:
+    """How often in a row the step's run was started again after a stop from outside, read from its result text."""
+    m = RESTART_RE.search(result or "")
+    return int(m.group(1)) if m else 0
 
 
 def launch_try(result: str) -> int:
