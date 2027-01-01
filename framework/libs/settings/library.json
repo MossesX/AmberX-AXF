@@ -1,0 +1,55 @@
+{
+  "$axf": "library@1",
+  "id": "ai.amberx.axf.settings",
+  "module": "lib-settings",
+  "version": "0.1.0",
+  "name": "Settings interfaces (the settings page every app gets, and the interfaces it can be drawn with)",
+  "description": "The framework's settings code as one library (Brett, Dec 31 2026). An app only supplies its sections and settings; the library draws the page. It lists the settings interfaces it offers (interfaces below): each is a settings asset in framework/assets/settings (one copy, never a second), with a layout and a look. The long page (settings-long-page@1, framework/core/engines/settings-iface-rules.mjs) is the shared behaviour of the new ones: one long page, a search bar on top, every section a collapsible container; a click on a section's title opens it as a tab of the same settings window, expanded and in focus; its arrow only opens or closes it in place; a setting another section owns shows as a hook, never edited in place, that opens the owning section's tab with that setting in focus; the tab header names the tabs that are linked. The behaviour is apart from the look: a style (pills today) only says how the same page is drawn, so a new interface is one more asset, one more line here and, for a new look, one more entry where it is drawn (framework/libs/settings/iface.tsx, LONG_PAGE_LOOKS). There are no levels and no \"Where it opens\": every setting always shows. Colours, corners, fonts and spacing are the skin's tokens, light and dark. Checked by framework/spec/check-settings-iface.mjs (CI): the validator knows the long page and refuses any other layout, every interface listed here has its asset and a look that is drawn, and the behaviour above. Kotlin twin deferred (Android on hold, framework/spec/PORTING.md).",
+  "features": [],
+  "dependsOn": [],
+  "manifestKey": "libraries.settings",
+  "params": [],
+  "settings": [],
+  "settingsNone": "The settings library has nothing of its own to set: which interface an app's settings are drawn with is the app's (its settings asset), and the look is the skin's. Plan p-d7ffb158 (Library settings) lets a library list settings; until then this panel says so.",
+  "interfaces": [
+    {
+      "id": "replay",
+      "label": "Replay",
+      "asset": "settings/replay",
+      "file": "framework/assets/settings/replay.json",
+      "layout": "long-page",
+      "style": "pills",
+      "aliases": ["agent-x"],
+      "for": "The Replay app; any app may use it.",
+      "description": "One long page with search; tabs are pills on top, the sub tabs of a section are one bar inside it."
+    }
+  ],
+  "layouts": {
+    "known": ["tabs-top", "tabs-side", "list", "long-page"],
+    "long-page": { "contract": "settings-long-page@1", "styles": ["pills"], "fallback": "list" }
+  },
+  "parts": [
+    { "id": "page", "label": "One long page", "description": "Every section on one page, each a collapsible container, with a search bar on top that finds a setting by its name, its words or its section." },
+    { "id": "tabs", "label": "Section tabs", "description": "A click on a section's title opens it as a tab of the same settings window, expanded and in focus; the arrow only opens or closes it in place. A tab closes; All settings is always there." },
+    { "id": "hooks", "label": "Hooks", "description": "A setting another section owns shows as a link, never as a control: it opens the owning section's tab with that setting in focus. A setting is edited in one place only." },
+    { "id": "links", "label": "Linked tabs", "description": "The tab header names the sections the open one is linked to by a hook, either way; a press goes there." },
+    { "id": "looks", "label": "Looks", "description": "One behaviour, several looks: a style says how the tabs and sub tabs are drawn (pills: pills on top, one bar inside the section). All of it from the skin's tokens." },
+    { "id": "classic", "label": "Tabs and list", "description": "The three layouts the settings asset type had before: tabs on top, tabs at the side, a list you tap into." }
+  ],
+  "engines": {
+    "rules": "framework/core/engines/settings-iface-rules.mjs",
+    "asset": "framework/core/engines/settingsui.ts",
+    "draw": "framework/libs/settings/iface.tsx",
+    "page": "framework/libs/settings/index.tsx",
+    "shell": "framework/core/amberx-settings.ts",
+    "check": "framework/spec/check-settings-iface.mjs"
+  },
+  "ports": {
+    "web": { "status": "compiled", "dir": "libs/settings", "core": "core/engines/settings-iface-rules.mjs" },
+    "android": { "status": "deferred", "note": "Android on hold (Oct 21 2026): framework/android/lib-settings keeps the page it has; the long page's Compose twin is a deferred gap (framework/spec/PORTING.md)." }
+  },
+  "placeholders": [
+    { "capability": "axf.settings.library-manager", "note": "The Library Manager is not built on AmberX yet; this library lists no settings of its own (settingsNone says why), and its panel shows the interfaces it offers when it is." },
+    { "capability": "axf.settings.desktop-interface", "note": "The Desktop interface (the second long-page interface) is the next step of the same build; six more looks of the same behaviour follow in a later step." }
+  ]
+}

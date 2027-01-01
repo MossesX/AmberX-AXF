@@ -1,0 +1,27 @@
+{
+  "$axf": "asset@1",
+  "type": "settings",
+  "id": "replay",
+  "name": "Replay",
+  "version": "1.0.0",
+  "description": "One long page with a search bar on top; every section is a collapsible container. A section's title opens it as a tab of the same settings window, its arrow only opens or closes it in place. Tabs are pills on top; the sub tabs of a section are one bar inside it. A setting another section owns shows as a hook that opens the owning section's tab. Made for the Replay app; any app can use it, and only supplies its sections and settings.",
+  "author": "AmberX AXF",
+  "tags": [
+    "amberx-only",
+    "settings-long-page@1",
+    "agent-x",
+    "pills",
+    "search"
+  ],
+  "data": {
+    "layout": "list",
+    "header": "compact",
+    "search": true,
+    "descriptions": true,
+    "builtFor": "app",
+    "page": {
+      "layout": "long-page",
+      "style": "pills"
+    }
+  }
+}
