@@ -1,0 +1,7 @@
+{
+  "id": "polish-loading",
+  "job": "engine",
+  "what": "the polish library's loading looks (framework/libs/polish/loading.ts): every loading piece registered by name and held to the token contract (no literal time, length or colour, no var() fallback); a load faster than the skeleton delay never shows a shimmer, a slower one shows the shapes that held the real thing's space from the start; row, card, picture and page shapes take the caller's size; a picture goes from its blurred small copy to sharp (no small copy = the picture shimmer; failed; cached = sharp at once); a long wait shows the caller's text over the first shape; empty has its text and an add button that calls add, error has what happened and Try again that calls retry; loadInto gives content, empty or error and loads again; motion off and reduced motion stand the sweep still and fade pictures in shortly. With AXF_PLAYWRIGHT set it also checks every shipped skin in a browser",
+  "run": "npx -y tsx framework/libs/polish/loading.test.ts",
+  "paths": ["framework/libs/polish/", "framework/core/engines/polish.mjs", "framework/core/amberx-look.ts", "framework/ui/axf.css", "framework/assets/skin/", "framework/cli/ci-checks.d/polish-loading.json"]
+}
