@@ -363,6 +363,7 @@ function drawWindow(view, commands, w) {
   const navCell = () => el('div', 'fx-split__cell', {}, drawAppNav(w, own.nav, commands, editing, side));
   const screenCell = () => el('div', 'fx-split__cell fx-grow', {}, screen);
   // what is inside the frame: the edit bar, the app's menu bar, then its screen (beside or under its nav)
+  // axf-asset: page:amberx.window
   win.body.replaceChildren(el('div', 'amberx-winpage', {},
     ...(editing?.bar ? [drawEditBar(w, editing, commands, landing?.toggle)] : []),
     ...(own?.menu?.menus?.length && edited?.layout?.showMenubar !== false ? drawAppMenu(w, own.menu, commands, editing, edited) : []),
@@ -391,6 +392,7 @@ function drawWindow(view, commands, w) {
 
 /** The nav of the app in this window: its plugins' entries, a section per group. Every entry runs its command. */
 function drawAppNav(w, nav, commands, editing, side) {
+  // axf-asset: page:amberx.window#nav
   const node = el('nav', 'fx-nav fx-nav--list', { 'aria-label': `${w.label} navigation`, 'data-axf-nav': nav.id, 'data-orient': side === 'top' ? 'horizontal' : undefined });
   for (const section of nav.sections) {
     const box = el('div', 'fx-nav__section', {});
