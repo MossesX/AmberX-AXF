@@ -317,23 +317,27 @@ export const phases: Phases = {
         if (size === WIDE) check('its Steps cell counts the build steps', r.cells.some((c: any) => c.text === '0 of 3'), r.cells);
         const fact = r.detail.find((b: any) => b.kind === 'facts').items.find((f: any) => f.label === 'Build steps');
         check(`${where}: opened, it says the same in words, with the slots it was cut for`, /made 3 build steps from the plan's 2 steps\. 2 start at once \(cut for 6 step slots\); they run in 2 groups/.test(fact?.value ?? ''), fact);
-        const bg = block(pg, 'grid', 'build-steps');
+        // the build steps the splitter made stand as pieces under the plan step each does (plan-detail.ts): no grid of their own
         const pgrid = block(pg, 'grid', 'steps');
-        check(`${where}: the build steps are listed first, each with the plan's steps it does, its model and who picked it`, same(bg.rows.map((x: any) => x.id), bids) && /Does the plan's step 1/.test(bg.rows[0].cells[0].sub) && /the splitter picked/.test(bg.rows[0].cells[0].sub + JSON.stringify(bg.rows[0].cells[1])) && /Waits for step 1/.test(bg.rows[1].cells[0].sub)
-          && bg.rows[0].anim === 'running' && bg.rows[0].menu.some((m: any) => m.id === 'kill'), bg.rows.map((x: any) => x.cells[0]));
-        check(`${where}: the plan's own steps are below, as written, each with the build steps that do its work; nothing on them runs or is edited`, same(pgrid.rows.map((x: any) => x.id), [q1, q2]) && /Built by build steps 1, 2 \(0 of 2 done\)/.test(pgrid.rows[0].cells[0].sub) && /Built by build step 3/.test(pgrid.rows[1].cells[0].sub)
-          && pgrid.rows.every((x: any) => x.menu.length === 1 && x.menu[0].id === 'open') && !blocksOf(pg).some((b) => b.kind === 'form' && b.id === 'step-add'), pgrid.rows.map((x: any) => x.cells[0]));
+        const planRows = pgrid.rows.filter((x: any) => !x.kind);
+        const pieceRows = pgrid.rows.filter((x: any) => x.kind === 'piece');
+        check(`${where}: no separate build steps grid; each build step is a piece under the plan step it does, with its model, what it waits for, read only`, !blocksOf(pg).some((b) => b.kind === 'grid' && b.id === 'build-steps')
+          && same(pieceRows.map((x: any) => x.id.replace(/^piece-[^-]+-[^-]+-/, '')), bids) && pieceRows[0].id.startsWith(`piece-${q1}-`) && pieceRows[2].id.startsWith(`piece-${q2}-`)
+          && /Fable/.test(JSON.stringify(pieceRows[0].cells)) && /Opus/.test(JSON.stringify(pieceRows[1].cells)) && /Waits for piece 1/.test(pieceRows[1].cells[0].sub)
+          && pieceRows[0].anim === 'running' && pieceRows.every((x: any) => x.readOnly === true && x.menu.every((m: any) => m.id === 'pieces-fold')), pieceRows.map((x: any) => x.cells[0]));
+        check(`${where}: the plan's own steps are as written, each with the build steps that do its work and its pieces' fold; nothing on them runs or is edited`, same(planRows.map((x: any) => x.id), [q1, q2]) && /Built by build steps 1, 2 \(0 of 2 done\)/.test(planRows[0].cells[0].sub) && /Built by build step 3/.test(planRows[1].cells[0].sub)
+          && planRows.every((x: any) => same(x.menu.map((m: any) => m.id), ['open', 'pieces-fold'])) && !blocksOf(pg).some((b) => b.kind === 'form' && b.id === 'step-add'), planRows.map((x: any) => x.cells[0]));
         const sl = blocksOf(pg).find((b) => b.kind === 'section' && b.id === 'split-log');
         check(`${where}: and the split log is on the build`, sl?.badge >= 2 && /design: Fable made 3 build steps/.test(sl.blocks[0].text) && /step 1 model: Fable/.test(sl.blocks[0].text) && sl.blocks[0].mono === true, sl);
       }
       const said1 = await say('show step 2 of Designed build');
       const pg = await page();
-      check('by voice: "show step 2 of …" opens the build step and reads it', said1.ok && /^Build step 2 of Designed build: Grid screen\. It is /.test(said1.said) && block(pg, 'grid', 'build-steps').rows[1].open === true, said1.said);
-      const facts2 = block(pg, 'grid', 'build-steps').rows[1].detail.find((b: any) => b.kind === 'facts').items;
-      check('an open build step says which of the plan\'s steps it does, its planned time and why it waits', /It does the plan's step 1: 1\. Make the grid/.test(facts2.find((f: any) => f.label === 'From the plan')?.value ?? '') && facts2.find((f: any) => f.label === 'Planned time')?.value === '25 minutes'
-        && /it reads the model/.test(facts2.find((f: any) => f.label === 'Waiting')?.value ?? ''), facts2);
+      // a build step is a read-only piece under its plan step now (no open detail of its own): the voice answer reads it all
+      const piece2 = block(pg, 'grid', 'steps').rows.find((x: any) => x.kind === 'piece' && x.id.endsWith(`-${bids[1]}`));
+      check('by voice: "show step 2 of …" reads the build step: its title, state and why it waits', said1.ok && /^Build step 2 of Designed build: Grid screen\. It is /.test(said1.said) && /Waits for step 1/.test(said1.said), said1.said);
+      check('its piece stands under the plan step it does, with its planned time and why it waits', !!piece2 && piece2.under === q1 && /25 min/.test(piece2.cells[0].sub) && /it reads the model/.test(piece2.cells[0].sub), piece2?.cells);
       const said2 = await run('step.show', { id: dp.plan.id, step: q2 });
-      check('a step of the plan opens too and says which build step does its work', said2.ok && /^Step 2 of the plan Designed build: Make the help page\. Build step 3 of the splitter's do its work/.test(said2.said) && block(await page(), 'grid', 'steps').rows[1].open === true, said2.said);
+      check('a step of the plan opens too and says which build step does its work', said2.ok && /^Step 2 of the plan Designed build: Make the help page\. Build step 3 of the splitter's do its work/.test(said2.said) && block(await page(), 'grid', 'steps').rows.find((x: any) => x.id === q2)?.open === true, said2.said);
       const slot = (await run('pipeline.slots')).slots.slots.find((x: any) => x.id === dp.plan.id);
       check('the slot shows the build step that runs', slot?.step === bids[0] && slot.stepTitle === 'Grid model' && slot.n === 1, slot);
       check('the list of builds counts the build steps', (await run('plans', { status: 'all' })).plans.find((x: any) => x.id === dp.plan.id)?.steps === 3 && (await run('plans', { status: 'all' })).plans.find((x: any) => x.id === dp.plan.id)?.design === '3 build steps from 2, 2 start at once');

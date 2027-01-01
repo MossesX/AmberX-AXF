@@ -159,5 +159,29 @@ for (const status of ['failed', 'landed'] as const) {
   check(`a ${word} build answers from its kept pieces`, out.pieces.source === 'kept' && out.pieces.totals.pieces === 2 && out.said.startsWith('The port: 2 plan steps, 2 pieces:') && out.said.endsWith(`As they ended, when it ${word}.`), out);
 }
 
+/* ---------------------------------------------------------------- the fold presses: sub builds and pieces */
+{
+  const w = world([parent(), sub('p-a-sub1', 'Port fix one')]);
+  // waiting for him, the sub builds show; his press folds them, the words say so, and it is kept in the document
+  const folded = await w.run('subs.fold', { id: 'p-a', open: false });
+  check('subs.fold: his press folds the sub builds away and says so', folded.open === false && folded.said === 'Folded away the sub builds of "The port".' && w.writes() === 1, folded);
+  check('and the fold is kept (it lasts over a reload)', (await import('../subbuilds')).subsOpen(w.doc(), w.doc().items as any, 'p-a') === false);
+  const spoken = await w.run('subs.fold', { words: 'the port' });
+  check('by voice, "show the sub builds of the port" turns them the other way round, naming how they stand', spoken.open === true && /^The sub builds of "The port" show: 1 sub build/.test(spoken.said) && w.writes() === 2, spoken);
+  const agent = await w.run('subs.fold', { id: 'p-a', open: false, by: 'pipeline' });
+  check('asked by someone else (by), nothing is folded on his screen', agent.open === true && w.writes() === 2, agent);
+  check('a build with no sub build says so', (await w.codeOf(() => w.run('subs.fold', { id: 'p-a-sub1' }))) === 'not_found');
+}
+{
+  const w = world([parent({ status: 'building', steps: plan(2), buildSteps: [piece('a', ['q1'], 'running'), piece('b', ['q2'])] })]);
+  const shut = await w.run('pieces.fold', { id: 'p-a', step: 'q1', open: false });
+  check('pieces.fold: his press folds the pieces of a plan step and says so', shut.open === false && shut.step === 'q1' && /^Folded the pieces of step 1 of The port/.test(shut.said), shut);
+  const spoken = await w.run('pieces.fold', { words: 'step 1 of the port' });
+  check('by voice, "show the pieces of step 1 of the port" opens them again and says how many stand there', spoken.open === true && spoken.step === 'q1' && spoken.said === "The pieces of step 1 of The port are open: 0 of 1 piece done.", spoken);
+  check('folding pieces changes no record (it is how his screen stands)', w.writes() === 0);
+  check('a step the build does not have is refused', (await w.codeOf(() => w.run('pieces.fold', { words: 'step 9 of the port' }))) === 'not-found');
+  check('words that name no step are refused, saying how to say it', (await w.codeOf(() => w.run('pieces.fold', { words: 'the port' }))) === 'invalid');
+}
+
 console.log(`commands.test: ${passed} passed, ${failed} failed`);
 if (failed) proc.exit(1);

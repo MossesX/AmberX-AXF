@@ -15,7 +15,7 @@ import * as R from '../rows';
 import * as SB from '../subbuilds';
 import { itemRow } from './plan-detail';
 import { itemMenu } from './plan-menu';
-import { PLUGIN, BUILD_FILTERS, FILTER_LABEL, str, s, cut, ms, span, act, statusChip, typeLabel, appName, mut, inFilter, buildRow, stepRow, piecesLineNote } from './shared';
+import { PLUGIN, BUILD_FILTERS, FILTER_LABEL, str, s, cut, ms, span, act, statusChip, typeLabel, appName, mut, safe, inFilter, buildRow, stepRow, piecesLineNote } from './shared';
 import type { Rec, Draw, Section } from './shared';
 import { stepsGrid, tablePieces } from './steps';
 
@@ -66,7 +66,7 @@ function withWaitChip(row: Rec, it: M.Item): Rec {
  * checks of screen/steps.test.ts expect the piece rows under the plan's own steps; both are outside this file. The
  * pieces line on every build's row, and the moved steps, are drawn whatever this says.
  */
-export const PIECES_IN_OPEN_BUILD = false;
+export const PIECES_IN_OPEN_BUILD = true;
 
 export interface OrchestratorOptions {
   /** set the pieces in under an open build's plan steps (default `PIECES_IN_OPEN_BUILD`) */
@@ -79,6 +79,9 @@ export interface OrchestratorOptions {
  * it (steps.ts, read only). A build with none of these is left as it was.
  */
 export function withPieces(d: Draw, it: M.Item, detail: Rec[], pieces = PIECES_IN_OPEN_BUILD): Rec[] {
+  // the build's page (plan-detail.ts) already sets the pieces and the moved steps in: never twice; on the
+  // Orchestrator its pieces line is lifted to the top of the open build
+  if (hasPiecesIn(detail, it.id)) return liftLine(detail, `pieces-line-${safe(it.id)}`);
   const bp = pieces ? tablePieces(d, it) : null;
   const moved = SB.movedSteps(it as SB.SubItem).length > 0;
   const swapIn = !!bp && (bp.pieces.length > 0 || bp.splitting);
@@ -91,6 +94,24 @@ export function withPieces(d: Draw, it: M.Item, detail: Rec[], pieces = PIECES_I
   const swap = (bs: Rec[]): Rec[] => bs.map((b) => (b.kind === 'section' && Array.isArray(b.blocks) ? { ...b, blocks: swap(b.blocks) } : b.kind === 'grid' && b.id === 'steps' ? mark(swapIn ? stepsGrid(d, it, 'plan', bp) : b) : b));
   const line = R.piecesLineOf(it, d.doc);
   return [...(swapIn && (line.totals.pieces || line.splitting) ? [piecesLineNote(line, it.id)] : []), ...swap(detail)];
+}
+
+/** The page with its pieces line (`lineId`) taken from where it stands and put first. */
+function liftLine(blocks: Rec[], lineId: string): Rec[] {
+  let line: Rec | null = null;
+  const take = (bs: Rec[]): Rec[] => bs.flatMap((b) => {
+    if (b.kind === 'note' && b.id === lineId) { line ??= b; return []; }
+    return Array.isArray(b.blocks) ? [{ ...b, blocks: take(b.blocks as Rec[]) }] : [b];
+  });
+  const rest = take(blocks);
+  return line ? [line, ...rest] : blocks;
+}
+
+/** Whether a page's blocks already carry the pieces line or a piece row of this build (at any depth). */
+function hasPiecesIn(blocks: Rec[], id: string): boolean {
+  return blocks.some((b) => (b.kind === 'note' && b.id === `pieces-line-${safe(id)}`)
+    || (b.kind === 'grid' && b.id === 'steps' && (b.rows as Rec[] | undefined)?.some((r) => r.kind === 'piece' || r.kind === 'piece-group'))
+    || (Array.isArray(b.blocks) && hasPiecesIn(b.blocks as Rec[], id)));
 }
 
 /** One build's row in the Orchestrator or the queue: the plan-detail row with what sub builds and pieces add to it. */

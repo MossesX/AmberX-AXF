@@ -8,7 +8,7 @@ import * as PC from '../pieces';
 import * as SB from '../subbuilds';
 import { VIEW_PART, SECTIONS, isSection, SECTION_WORDS, PLAN_FILTERS, BUILD_FILTERS, FILTER_LABEL, NONE, COLUMNS, ARCHIVE_PAGE, defaultView, savedView, liveOf, str, cut, ms, span, STEP_LABEL, label } from './shared';
 import type { Rec, Args, SavedView, ScreenDeps } from './shared';
-import { setEditing, stopEditing, setSubOpen, rehomeSub } from './steps';
+import { setEditing, stopEditing, setSubOpen, rehomeSub, foldPieces } from './steps';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -389,7 +389,44 @@ export function screenCommands(deps: ScreenDeps) {
     return { build: it.id, pieces: { source: bp.source, splitting: bp.splitting, running: bp.running, over: bp.over, totals: bp.totals, line: bp.line }, said: `${it.title}: ${bp.line}.${kept}` };
   };
 
-  return { go, filter, 'filter.clear': filterClear, sort, search, 'step.show': stepShow, 'steps.expand': stepsExpand, 'steps.collapse': stepsCollapse, 'step.editing': stepEditing(true), 'step.reading': stepEditing(false), 'app.show': appShow, 'app.open': appOpen, slots, 'slot.show': slotShow, dialog, 'dialog.close': dialogClose, 'archive.more': archiveMore, 'column.show': columnSet(true), 'column.hide': columnSet(false), 'sub-build.open': subBuildOpen, 'sub-build.queue': subBuildQueue, 'build.answer': buildStatus, pieces: piecesCount } as Record<string, PluginRun>;
+  /**
+   * The arrow of a build's sub builds (`subs.fold` { id, open? }): folds them away or shows them (no `open`: the other
+   * way round). Kept on axHub with the view, so it lasts over a reload. A command that names who asked never folds.
+   */
+  const subsFold: PluginRun = async (args, ctx) => {
+    const doc = await deps.read(ctx);
+    const it = buildOf(doc, args, ctx);
+    const items = doc.items as M.Item[];
+    const subs = SB.subsOf(items, it.id);
+    if (!subs.length) throw new M.Refused(`"${it.title}" has no sub build`, 'not_found');
+    if (str(args.by)) { const now = SB.subsOpen(doc, items, it.id); return { id: it.id, open: now, said: `The sub builds of "${it.title}" are left as they are: only his own press folds them.` }; }
+    const on = typeof args.open === 'boolean' ? args.open : undefined;
+    const open = await deps.change(ctx, (d) => SB.setSubsOpen(d, d.items as M.Item[], it.id, on), 'own');
+    return { id: it.id, open, said: open ? `The sub builds of "${it.title}" show: ${SB.foldLine(items, it.id)}.` : `Folded away the sub builds of "${it.title}".` };
+  };
+
+  /** The arrow of a plan step's pieces (`pieces.fold` { id, step, open? }): the splitter's pieces under it open or folded. */
+  const piecesFold: PluginRun = async (args, ctx) => {
+    const doc = await deps.read(ctx);
+    let step = str(args.step);
+    let rest = args;
+    if (!step && str(args.words)) { // by voice: "show the pieces of step 2 of the port", "… of getting ready"
+      const m = str(args.words).match(/^(?:step\s+)?(\d+|getting ready)(?:\s+(?:of|in)\s+(.+))?$/i);
+      if (!m) throw new M.Refused('say which plan step: "show the pieces of step 2 of the port"', 'invalid');
+      rest = { ...args, words: m[2] ?? '' };
+      step = /^getting ready$/i.test(m[1]!) ? PC.GETTING_READY_ID : m[1]!;
+    }
+    const it = buildOf(doc, rest, ctx);
+    if (/^\d+$/.test(step)) {
+      const st = (it.steps as Rec[])[Number(step) - 1];
+      if (!st) throw new M.Refused(`${it.title} has no step ${step}`, 'not-found');
+      step = String(st.id);
+    }
+    step ||= PC.GETTING_READY_ID;
+    return { id: it.id, step, ...foldPieces(liveOf(ctx), it, step, typeof args.open === 'boolean' ? args.open : undefined) };
+  };
+
+  return { go, filter, 'filter.clear': filterClear, sort, search, 'step.show': stepShow, 'steps.expand': stepsExpand, 'steps.collapse': stepsCollapse, 'step.editing': stepEditing(true), 'step.reading': stepEditing(false), 'app.show': appShow, 'app.open': appOpen, slots, 'slot.show': slotShow, dialog, 'dialog.close': dialogClose, 'archive.more': archiveMore, 'column.show': columnSet(true), 'column.hide': columnSet(false), 'sub-build.open': subBuildOpen, 'sub-build.queue': subBuildQueue, 'build.answer': buildStatus, pieces: piecesCount, 'subs.fold': subsFold, 'pieces.fold': piecesFold } as Record<string, PluginRun>;
 }
 
 const PIPELINE_PART = 'pipeline';
