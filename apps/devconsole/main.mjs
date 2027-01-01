@@ -41,6 +41,7 @@ const root = document.documentElement;
 //@part desk/commands.mjs
 //@part desk/pick.mjs
 //@part desk/toolbar.mjs
+//@part desk/text-field.mjs
 //@part desk/states.mjs
 //@part desk/edit.mjs
 //@part desk/skins.mjs
