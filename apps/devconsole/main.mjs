@@ -33,6 +33,9 @@ import { closeOpenDropdown, createDropdown } from './dropdown.mjs';
 // the same bundle carries the one layout engine (desktop-layout@1: where a window's pieces go) and the title bar's
 // own merge of the person's edits (desk/windows.mjs, desk/titlebar-settings.mjs)
 import { TITLE_BAR_SLOTS, createWindows, decideLayout, mergeTitleBarEdits, titleBarClockParts, titleBarOwnLayout } from './windows.mjs';
+// the framework's polish library (polish@1, framework/libs/polish), bundled whole: every control's press, lift and
+// glow, page slides, collapsible sections, badges, done / failed / waiting, the page shimmer and the little sounds
+import { pageLoaded, pageLoading, polishClass, sweepControls } from './polish.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -44,6 +47,7 @@ const root = document.documentElement;
 //@part desk/shell.mjs
 //@part desk/look.mjs
 //@part desk/commands.mjs
+//@part desk/polish.mjs
 //@part desk/pick.mjs
 //@part desk/toolbar.mjs
 //@part desk/text-field.mjs

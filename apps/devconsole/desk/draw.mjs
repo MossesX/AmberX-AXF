@@ -330,6 +330,8 @@ function paint() {
   putBack();
   // (after the scroll is back where it was: the open drop-down's list is placed from where its field is now)
   pickBack();
+  // (after the scroll is back: what moves is measured where it really is)
+  polishDraw();
   syncMenuHistory();
   if (focusNext) {
     // where the keyboard goes next is kept until that control is really there and has it: a draw that lands in

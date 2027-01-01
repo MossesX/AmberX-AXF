@@ -252,7 +252,23 @@ function pageGrid(b, P) {
 }
 
 function pageState(b, P, address) {
-  return stateBlock(b.state === 'loading' ? 'empty' : b.state, b.title, b.text, (b.actions ?? []).map((a) => pageButton(a, P, pageButtonClass(a), { scope: 'state' })), { address: address ?? `${P.base}/button:state`, detail: b.detail });
+  const at = address ?? `${P.base}/button:state`;
+  // a page that loads (polish@1): the page shimmer in the real page's shape, only past a blink, saying what it is doing
+  // on a long wait; drawn again while it loads it keeps its time, so a live update never makes it flash
+  if (b.state === 'loading') {
+    const { node } = pageLoading(document, { key: at, label: b.title, doing: b.text || b.title });
+    node.setAttribute('data-axf-target', at);
+    return node;
+  }
+  pageLoaded(at);
+  const acts = (b.actions ?? []).map((a) => pageButton(a, P, pageButtonClass(a), { scope: 'state' }));
+  // a page that failed says what happened and has Try again: the page is read again (the plugin's own press, when it gave one)
+  if (b.state === 'error' && !acts.length) {
+    const again = el('button', 'fx-btn fx-btn--primary', { type: 'button', 'data-axf-target': `${at}/button:try-again`, title: 'Read this page again' }, words('Try again'));
+    again.addEventListener('click', (e) => { e.stopPropagation(); again.disabled = true; void draw(); });
+    acts.push(again);
+  }
+  return stateBlock(b.state, b.title, b.text, acts, { address: at, detail: b.detail });
 }
 
 /**

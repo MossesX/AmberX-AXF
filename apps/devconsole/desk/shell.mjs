@@ -11,10 +11,14 @@ const pageErrors = createPageErrorLog({
 });
 pageErrors.watch(window);
 
-/** A framework-classed element: `el('button', 'fx-btn', { type: 'button' }, 'Open')`. */
+/**
+ * A framework-classed element: `el('button', 'fx-btn', { type: 'button' }, 'Open')`. A control gets its polish looks
+ * as it is made (polish@1 `polishClass`: a button's lift and focus glow, a toolbar's layer, a header's and a
+ * divider's accent), so they cost the draw nothing more.
+ */
 function el(tag, className, attrs = {}, ...children) {
   const node = document.createElement(tag);
-  if (className) node.className = className;
+  if (className) node.className = polishClass(className);
   for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) node.setAttribute(k, String(v));
   for (const c of children) node.append(c);
   return node;
