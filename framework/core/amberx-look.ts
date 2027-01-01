@@ -28,6 +28,7 @@ import { normalizeAppearance } from './engines/appearance';
 import { normalizeIconPack } from './engines/brand-rules.mjs';
 import { componentTokenDefaults } from './engines/component-tokens.mjs';
 import { DESK_WALL_SIDE, deskSkin } from './engines/desk-skin.mjs';
+import { polishSkin } from './engines/polish.mjs';
 import { desktopLayout } from './desktop-layout';
 import skinFonts from '../libs/skins/fonts/fonts.json';
 import { appMenuStyle, buttonStyle, containerStyle, contextMenuStyle, dialogStyle, navMenuStyle, popupStyle, tabGroupStyle, toolbarStyle } from './engines/components';
@@ -211,6 +212,10 @@ export function shellLook(assets: LookAssets, appearance: unknown = null, own: s
   const desk = deskSkin(skin);
   Object.assign(base, desk.vars);
   Object.assign(attrs, desk.attrs);
+  // motion, depth, glow, loading looks and sounds (polish@1, the polish library): the skin's own, the middle where it
+  // says nothing; the tokens join the look, so every app and plugin has them with nothing to add
+  const polish = polishSkin(skin);
+  Object.assign(base, polish.base);
 
   const packAsset = assets('icon-pack', text(skin.data.iconPack));
   const pack = normalizeIconPack(packAsset?.data);
@@ -232,7 +237,7 @@ export function shellLook(assets: LookAssets, appearance: unknown = null, own: s
     phone: phoneTheme(base, { light: colorThemeVars(light.data as never), dark: colorThemeVars(dark.data as never) }),
     fonts: fontsOf(style.data),
     // each side lays its own wallpaper (desk-skin@1), with its own colours
-    vars: { base, light: { ...colorThemeVars(light.data as never), ...DESK_WALL_SIDE.light }, dark: { ...colorThemeVars(dark.data as never), ...DESK_WALL_SIDE.dark } },
+    vars: { base, light: { ...colorThemeVars(light.data as never), ...DESK_WALL_SIDE.light, ...polish.light }, dark: { ...colorThemeVars(dark.data as never), ...DESK_WALL_SIDE.dark, ...polish.dark } },
   };
 }
 

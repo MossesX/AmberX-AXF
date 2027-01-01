@@ -14,6 +14,7 @@
  *   GET  /desktop-widget-rules.mjs   what the script imports to lay out the desktop's widgets (desktop-widget@1)
  *   GET  /dropdown.mjs      what the script imports to draw every drop-down: the framework's (dropdown@1)
  *   GET  /windows.mjs       what the script imports to draw every dialog: the framework's window and dialog library, bundled whole
+ *   GET  /polish.mjs        what the script imports for the controls' motion, depth, glow, loading looks and sounds: the polish library, bundled whole
  *   GET  /api/shell         the shell as data: the desktop, its windows and dock, the installed apps, every command,
  *                           the engine ids, the look; with an app registry also the nav and app menu of every open
  *                           app (`appViews`) and the apps that can be installed (`available`); with app settings
@@ -243,7 +244,7 @@ export interface HostResponse { status: number; headers: Record<string, string>;
 export interface HostCaller { name: string; role: 'admin' | 'user'; uid?: string }
 
 /** The page, as text (read from the image when the process starts; the host itself opens no file). */
-export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; /** what the script imports to lay out the desktop's widgets: the framework's desktop-widget rules (desktop-widget@1) */ widgetRules?: string; /** what the script imports to draw every drop-down: the framework's core/dropdown.mjs (dropdown@1) */ dropdown?: string; /** what the script imports to draw every dialog: the framework's window and dialog library (framework/libs/windows), bundled into one module */ windows?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string; /** the fonts the skins wear (skin-fonts@1), by their path under /fonts/ (`<family>/<file>.woff2`), and each family's licence (`<family>/OFL.txt`) */ fonts?: Record<string, Uint8Array> }
+export interface HostPage { html: string; script: string; /** what the script imports to log the page's errors on axHub (amberx-page-errors@1) */ errorsScript?: string; /** what the script imports to lay out the desktop's widgets: the framework's desktop-widget rules (desktop-widget@1) */ widgetRules?: string; /** what the script imports to draw every drop-down: the framework's core/dropdown.mjs (dropdown@1) */ dropdown?: string; /** what the script imports to draw every dialog: the framework's window and dialog library (framework/libs/windows), bundled into one module */ windows?: string; /** what the script imports for motion, depth and glow, loading looks and little sounds on every control: the framework's polish library (framework/libs/polish), bundled into one module */ polish?: string; baseCss: string; /** the desktop's own layout (wallpaper, icon grid, dock): tokens of the look only */ desktopCss?: string; /** the fonts the skins wear (skin-fonts@1), by their path under /fonts/ (`<family>/<file>.woff2`), and each family's licence (`<family>/OFL.txt`) */ fonts?: Record<string, Uint8Array> }
 
 /** What one desktop is drawn from: the owner's (the options below), or one account's own (amberx-users@1). */
 export interface HostWorld {
@@ -285,6 +286,8 @@ export interface HostOptions {
     desktop?: () => Promise<unknown>;
     /** the desktop's right-click menu (desktop-menu@1): only what works on an empty spot of it */
     desktopMenu?: () => Promise<unknown>;
+    /** the person's Polish (polish-panel@1): what the page's root wears (`root`), the person's own, on every draw */
+    polish?: () => Promise<{ root: { attrs: Record<string, string>; vars: Record<string, string> } } | null>;
     /** the dock (desktop-dock@1): how it looks and behaves, its own menu and each app's menu on it */
     dock?: () => Promise<{ $axf: string; prefs: unknown; menu?: unknown; items?: unknown }>;
     /** how the windows, icons and wallpaper look (desktop-look@1), each person's own; a picture wallpaper's link only for its owner */
@@ -371,7 +374,7 @@ function fontFile(page: HostPage | undefined, path: string): HostResponse | null
  * the framework's stylesheet and the desktop's layout). The fonts are `fontFile`. Served by the host that has the
  * page, and by the console role in front of the back end (backend-proxy.ts) from the same bytes.
  */
-export const PAGE_FILES = Object.freeze(['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/dropdown.mjs', '/windows.mjs', '/axf.css', '/desktop.css'] as const);
+export const PAGE_FILES = Object.freeze(['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/dropdown.mjs', '/windows.mjs', '/polish.mjs', '/axf.css', '/desktop.css'] as const);
 /** One of the page's own files or a bundled font, by its path, or null: not one of them. */
 export function pageFile(page: HostPage, path: string): HostResponse | null {
   switch (path) {
@@ -384,6 +387,8 @@ export function pageFile(page: HostPage, path: string): HostResponse | null {
     case '/dropdown.mjs': return file('js', page.dropdown ?? '');
     // the framework's window and dialog library, bundled into one module: every dialog on the desktop is drawn with it
     case '/windows.mjs': return file('js', page.windows ?? '');
+    // the framework's polish library, bundled into one module: every control's press, glow, page slide and sound
+    case '/polish.mjs': return file('js', page.polish ?? '');
     case '/axf.css': return file('css', page.baseCss);
     case '/desktop.css': return file('css', page.desktopCss ?? '');
     default: return path.startsWith('/fonts/') ? fontFile(page, path) : null;
@@ -813,6 +818,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         ...(w.settings.desktop ? { desktopSettings: await w.settings.desktop() } : {}),
         // what a right-click, a hold or the menu key on an empty spot of the desktop offers (nothing while only looking)
         ...(w.settings.desktopMenu && !guard?.viewer ? { desktopMenu: await w.settings.desktopMenu() } : {}),
+        // the person's Polish: what the page's root wears (calm to loud, motion, glow, sounds), so the whole desktop follows at once
+        ...(w.settings.polish ? { polish: await (async () => { const p = await w.settings.polish!(); return p ? { root: p.root } : null; })() } : {}),
         // how the dock looks and behaves (each user's own), and what a hold on it or on one of its icons offers
         // (while only looking: how it looks, and no menu)
         ...(w.settings.dock ? { dock: await (async () => { const d = await w.settings.dock!(); return guard?.viewer ? { $axf: d.$axf, prefs: d.prefs } : d; })() } : {}),

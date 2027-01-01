@@ -87,7 +87,8 @@ export function sharedSet(root = ROOT) {
 /** The tag that keeps a framework asset out of the shared set: it is the AmberX shell's alone. */
 export const AMBERX_ONLY_TAG = 'amberx-only';
 
-export const SHELL_ONLY_FIELDS = Object.freeze({ skin: ['desktop'] });
+// `polish` (polish@1, the polish library): motion, depth, glow, loading looks and sounds, compiled by the shell's look only
+export const SHELL_ONLY_FIELDS = Object.freeze({ skin: ['desktop', 'polish'] });
 /** The bytes an app is baked with for one shared asset: the file, less the fields only the AmberX shell reads. */
 export function bakedBytes(ref, file) {
   const raw = readFileSync(file);

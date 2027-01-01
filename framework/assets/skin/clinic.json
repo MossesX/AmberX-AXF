@@ -46,6 +46,81 @@
         "app-menu": false
       }
     },
-    "iconPack": "amberx-outline"
+    "iconPack": "amberx-outline",
+    "polish": {
+      "level": "soft",
+      "motion": {
+        "short": 120,
+        "medium": 200,
+        "long": 280,
+        "spring": 0.1,
+        "travel": 1,
+        "press": 0.02,
+        "scale": 0.025,
+        "hoverScale": 0.01,
+        "stagger": 16
+      },
+      "depth": {
+        "pageShadow": "none",
+        "pageBg": "bg",
+        "cardShadow": "sm",
+        "cardBg": "surface",
+        "raisedShadow": "md",
+        "raisedBg": "surface2",
+        "menuShadow": "md",
+        "menuBg": "surface",
+        "windowShadow": "lg",
+        "windowBg": "surface",
+        "lift": 0.125,
+        "sink": 0.0625
+      },
+      "glow": {
+        "size": 1.25,
+        "focus": 0.6,
+        "picked": 0.25,
+        "running": 0.3,
+        "fresh": 0.35,
+        "focusColor": "accent",
+        "pickedColor": "accent",
+        "runningColor": "info",
+        "freshColor": "success"
+      },
+      "loading": {
+        "bg": "tint",
+        "radius": "md",
+        "speed": 2000,
+        "angle": 100,
+        "delay": 250,
+        "blur": 1
+      },
+      "sound": {
+        "set": "clinic",
+        "volume": 0.3
+      },
+      "light": {
+        "depth": {
+          "pageEdge": "none",
+          "cardEdge": "paper",
+          "raisedEdge": "paper",
+          "menuEdge": "paper",
+          "windowEdge": "paper"
+        },
+        "loading": {
+          "shine": "surface"
+        }
+      },
+      "dark": {
+        "depth": {
+          "pageEdge": "none",
+          "cardEdge": "soft",
+          "raisedEdge": "soft",
+          "menuEdge": "soft",
+          "windowEdge": "soft"
+        },
+        "loading": {
+          "shine": "tint"
+        }
+      }
+    }
   }
 }

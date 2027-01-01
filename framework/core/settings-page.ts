@@ -54,6 +54,7 @@ import type { TitleBarEdits } from './desktop-titlebar';
 import type { DeskLeaveView } from './desktop-leave';
 import { shippedTips, type DeskTipsView, type TipPerson, type TipsPolicy } from './desktop-tips';
 import { shippedWidgets, type DeskWidgetsView, type DesktopWidget } from './desktop-widgets';
+import type { PolishPanel } from '../libs/polish/settings-panel';
 import { DESKTOP_SETTINGS_COMMANDS, DESKTOP_SETTINGS_OWNER, createDesktopSettings, matches, type DeskSkins, type DesktopMenu, type DesktopSettingsScreen, type PlaceAppearance } from './desktop-settings';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
 import {
@@ -199,6 +200,8 @@ export interface SettingsPages extends AppSettings {
   desktop(): Promise<DesktopSettingsScreen | null>;
   /** the desktop's right-click menu as it is now (desktop-menu@1): only what works on an empty spot of the desktop */
   desktopMenu(): Promise<DesktopMenu>;
+  /** the signed-in person's Polish (polish-panel@1): the section and what the page's root wears; null = the store does not answer */
+  polish(): Promise<PolishPanel | null>;
   /** the dock's settings, its own menu and each app's menu on it (desktop-dock@1) */
   dock(): Promise<DockView>;
   /** how the windows, icons and wallpaper look (desktop-look@1); `noPictures` while somebody else only looks */
@@ -932,7 +935,7 @@ export function createSettingsPages(o: {
     // Appearance comes first of all, in a box of its own; a search hides it, and every row, that does not have what is typed
     const look = await desk.appearance();
     const text = placeFind.trim();
-    const lookShown = matches({ label: look.label, hint: look.hint, words: 'skin theme light dark device colour color mode look' }, text);
+    const lookShown = matches({ label: look.label, hint: look.hint, words: 'skin theme light dark device colour color mode look polish motion glow sounds sound volume mute quiet hours buzz calm loud' }, text);
     const found = rows.filter((r) => matches({ label: r.label, hint: `${r.kind} ${r.where} ${r.words}` }, text));
     const nothing = text && !found.length && !lookShown;
     return {
@@ -1003,6 +1006,7 @@ export function createSettingsPages(o: {
       return pageView(page as unknown as SettingsPageScreen, f, DESKTOP_SETTINGS_OWNER, { find: DESKTOP_SETTINGS_COMMANDS.find, changed: DESKTOP_SETTINGS_COMMANDS.changed }) as unknown as DesktopSettingsScreen;
     },
     desktopMenu: () => desk.menu(),
+    polish: () => desk.polish(),
     dock: () => desk.dock(),
     deskLook: (v?: { noPictures?: boolean }) => desk.look(v),
     titleBarEdits: () => desk.titleBars(),

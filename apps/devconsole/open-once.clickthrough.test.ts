@@ -8,7 +8,7 @@
  *   AXF_PLAYWRIGHT=<a playwright-core folder> npx -y tsx apps/devconsole/open-once.clickthrough.test.ts [--skins a,b] [--must-run]
  *
  * In a real browser, on the real host and page (the same in-memory stage as the tips click-through):
- *   - computer: Desktop settings opens with its animation once; a redraw then leaves the dialog and its backdrop solid
+ *   - computer: Desktop settings opens with one entrance (the polish library's move); a redraw then leaves the dialog and its backdrop solid
  *     on every frame (never below full opacity, never moved), in every skin of the skins library, light and dark, and
  *     with every dialog, drawer and pop-up animation the behaviour themes can pick; the same for a right-click menu
  *   - phone: a hold on the desktop opens its menu solid from its first frame while the finger is still down, and it
@@ -119,7 +119,10 @@ async function computer(skin: string, side: 'light' | 'dark', variants: boolean)
   await page.evaluate(() => window.dispatchEvent(new Event('resize')));
   await page.waitForSelector('[data-axf-settings-dialog-of] .fx-dialog', { timeout: 5000 });
   const first = await page.evaluate(() => { const d = document.querySelector('[data-axf-settings-dialog-of] .fx-dialog'); return { marked: d?.hasAttribute('data-fx-shown'), anims: d ? d.getAnimations().length : -1 }; });
-  check(`[${tag}] Desktop settings opens with its animation once (not marked as shown)`, first.marked === false, first);
+  // (since the polish library, build p-61bbc6a4: it grows in from what was tapped, by one move of the library; it is
+  // marked as shown from the start so the stylesheet's own opening animation does not play as well)
+  // (no move at all is right too: the library does less by itself when frames drop, as on a busy box)
+  check(`[${tag}] Desktop settings opens with one entrance: the polish library's move, the stylesheet's own animation not on top of it`, first.marked === true && first.anims <= 1, first);
   await sleep(800);
 
   const combos: Array<Record<string, string | null>> = variants
@@ -138,8 +141,11 @@ async function computer(skin: string, side: 'light' | 'dark', variants: boolean)
   // a right-click menu on the desktop: pops in once, then every draw leaves it as it is, with each pop-up animation
   await page.mouse.click(1180, 420, { button: 'right' });
   await page.waitForSelector('[data-axf-ctxmenu]');
-  const menuFirst = await watch(page, 300, 'none');
-  check(`[${tag}] the desktop's menu is solid from its first frame`, menuFirst.least >= 0.999, menuFirst);
+  // (since the polish library, build p-61bbc6a4: a menu unfolds from where it was asked, once, inside the cap of
+  // about a third of a second; from then on it is solid and in place)
+  const menuFirst = await watch(page, 400, 'none');
+  const menuThen = await watch(page, 300, 'none');
+  check(`[${tag}] the desktop's menu unfolds once and is solid and in place from then on`, menuFirst.count === 1 && menuFirst.marked && menuThen.least >= 0.999 && !menuThen.moved && !menuThen.redrawn, [menuFirst, menuThen]);
   for (const pop of variants ? [null, 'none', 'fade', 'scale', 'slide'] : [null]) {
     await setLook(page, { 'data-fx-popup-open': pop });
     const w = await watch(page, 500, 'redraw');

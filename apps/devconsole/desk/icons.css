@@ -34,9 +34,8 @@
 /* an icon is never wider than its own place in the grid (a skin with big controls, five to a row): it gets smaller,
    still square, rather than lie over the next one */
 .amberx-tile > .amberx-art { max-width: calc(100% + var(--fx-dens-gap-sm) * 2); height: auto; aspect-ratio: 1; }
-/* the lift is for a pointer that hovers: on a touch screen a hover sticks after the tap */
-@media (hover: hover) { .amberx-tile[data-fx-row]:hover .amberx-art { transform: translateY(calc(var(--fx-border-w) * -2)); box-shadow: var(--fx-shadow-lg); } }
-.amberx-tile[data-fx-row]:active .amberx-art { transform: scale(0.94); }
+/* the lift under a pointer that hovers and the press in and spring back are the polish library's (polish@1, /polish.mjs:
+   depth.lift on the tile's art, motion.press on the tile), on the skin's motion and depth tokens */
 /* a dock icon's focus ring follows its tile's corners */
 .amberx-dock__item[data-fx-row]:focus-visible { border-radius: calc(var(--amberx-tile) * var(--fx-desk-tile-round)); }
 .amberx-tile__label {
@@ -73,7 +72,6 @@
     linear-gradient(160deg, color-mix(in srgb, var(--fx-accent-text) calc(var(--fx-opacity-tint) * 100%), transparent), transparent 60%),
     var(--amberx-tone);
   box-shadow: var(--fx-desk-tile-shadow), inset 0 0 0 var(--fx-border-w) color-mix(in srgb, var(--fx-accent-text) calc(var(--fx-opacity-tint) * 100%), transparent);
-  transition: transform var(--fx-motion) ease, box-shadow var(--fx-motion) ease;
 }
 .amberx-art > .fx-icon { width: 52%; height: 52%; }
 .amberx-art[data-tone='info'] { --amberx-tone: var(--fx-info); }

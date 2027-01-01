@@ -1,0 +1,7 @@
+{
+  "id": "polish-library",
+  "job": "engine",
+  "what": "the polish library (ai.amberx.axf.polish, polish@1, framework/libs/polish): listed like the skins library; one complete token contract (motion, depth, glow, loading looks, sound, one loudness from calm to loud) with a middle for light and for dark, every token in the token registry and no one-off motion over about a third of a second; a skin that says nothing gets the middle, a skin's own value wins, a value off its list is the middle, and the look of every shipped skin carries every token; an app's manifest turns a piece up or down and cannot define one of its own; setPolish puts the person's level and switches on the root, everything off included; the keyframes exist once and the customize and look tokens engines write what they wrote before; pieces register by name and never bring a token or keyframes of their own; signals reach listeners",
+  "run": "npx -y tsx framework/libs/polish/polish.test.ts",
+  "paths": ["framework/libs/polish/", "framework/core/engines/polish.mjs", "framework/core/engines/polish.d.mts", "framework/core/engines/customize.ts", "framework/core/engines/looktokens.ts", "framework/core/amberx-look.ts", "framework/core/amberx-apps.ts", "framework/libs/skins/library.json", "framework/schemas/token-registry.json", "framework/cli/ci-checks.d/polish-library.json"]
+}

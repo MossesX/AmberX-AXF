@@ -6,7 +6,7 @@
  * Read only: this file opens files that ship in the image and never makes or changes one (the container's file
  * system is read-only). Nothing here is data, a setting or a credential; those are rows in Postgres on axHub.
  *
- *   image    <host.mjs's folder>/web/{index.html,main.mjs,page-errors.mjs,desktop-widget-rules.mjs,dropdown.mjs,windows.mjs,windows.css,desktop.css,axf.css,desk/},  /assets/<type>/<id>.json,  /apps/<id>.json,
+ *   image    <host.mjs's folder>/web/{index.html,main.mjs,page-errors.mjs,desktop-widget-rules.mjs,dropdown.mjs,windows.mjs,polish.mjs,windows.css,desktop.css,axf.css,desk/},  /assets/<type>/<id>.json,  /apps/<id>.json,
  *            /plugins/<folder>/{plugin.json,<code>}  and  /landed/<type>/<id>.json
  *   checkout apps/devconsole/{index.html,main.mjs,page-errors.mjs,desktop.css,desk/,app.manifest.json,plugins/,assets/}, framework/ui/axf.css, framework/assets/<type>/<id>.json
  *
@@ -112,6 +112,19 @@ export function readPluginFolders(root: string): HostPluginFiles[] {
  * built with. No esbuild in a checkout stops the host from starting: a page without its dialogs is never served.
  */
 export function bundleWindowsLibrary(root: string): string {
+  return bundleLibrary(root, 'framework/libs/windows/index.ts', 'the window and dialog library');
+}
+
+/**
+ * The polish library (framework/libs/polish, polish@1: motion, depth and glow, loading looks, little sounds and the
+ * controls' polish) as one module the page imports (`/polish.mjs`), bundled like the window library: in the image when
+ * it was built, in a checkout here, once.
+ */
+export function bundlePolishLibrary(root: string): string {
+  return bundleLibrary(root, 'framework/libs/polish/page.ts', 'the polish library');
+}
+
+function bundleLibrary(root: string, entry: string, what: string): string {
   type Esbuild = { buildSync: (o: Record<string, unknown>) => { outputFiles?: Array<{ text: string }> } };
   // where esbuild may be: named outright, this app's own (npm ci in apps/devconsole), the repo's, or the one tsx
   // brought with it (a run of `npx tsx`: its loader is named in the process's own arguments)
@@ -125,8 +138,8 @@ export function bundleWindowsLibrary(root: string): string {
     }
     if (esbuild) break;
   }
-  if (!esbuild) throw new Error('the window and dialog library cannot be bundled: no esbuild here (npm ci in apps/devconsole, or set AXF_ESBUILD)');
-  const out = esbuild.buildSync({ entryPoints: [join(root, 'framework/libs/windows/index.ts')], bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, write: false, logLevel: 'silent' });
+  if (!esbuild) throw new Error(`${what} cannot be bundled: no esbuild here (npm ci in apps/devconsole, or set AXF_ESBUILD)`);
+  const out = esbuild.buildSync({ entryPoints: [join(root, entry)], bundle: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, write: false, logLevel: 'silent' });
   return out.outputFiles?.[0]?.text ?? '';
 }
 
@@ -171,7 +184,7 @@ export function loadHostFiles(): HostFiles {
     apps, widgets,
     landed: readLanded(image ? join(here, 'landed') : resolve(here, '../assets')),
     plugins: readPluginFolders(image ? join(here, 'plugins') : resolve(here, '../plugins')),
-    page: { fonts: readFonts(image ? join(web, 'fonts') : resolve(here, '../../../framework/libs/skins/fonts')), html: read(join(web, 'index.html')), script: whole('main.mjs'), widgetRules: read(image ? join(web, 'desktop-widget-rules.mjs') : resolve(here, '../../../framework/core/engines/desktop-widget-rules.mjs')), dropdown: read(image ? join(web, 'dropdown.mjs') : resolve(here, '../../../framework/core/dropdown.mjs')), windows: image ? read(join(web, 'windows.mjs')) : bundleWindowsLibrary(resolve(here, '../../..')), errorsScript: read(join(web, 'page-errors.mjs')), baseCss: read(css), desktopCss: `${whole('desktop.css')}\n${read(image ? join(web, 'windows.css') : resolve(here, '../../../framework/libs/windows/windows.css'))}` },
+    page: { fonts: readFonts(image ? join(web, 'fonts') : resolve(here, '../../../framework/libs/skins/fonts')), html: read(join(web, 'index.html')), script: whole('main.mjs'), widgetRules: read(image ? join(web, 'desktop-widget-rules.mjs') : resolve(here, '../../../framework/core/engines/desktop-widget-rules.mjs')), dropdown: read(image ? join(web, 'dropdown.mjs') : resolve(here, '../../../framework/core/dropdown.mjs')), windows: image ? read(join(web, 'windows.mjs')) : bundleWindowsLibrary(resolve(here, '../../..')), polish: image ? read(join(web, 'polish.mjs')) : bundlePolishLibrary(resolve(here, '../../..')), errorsScript: read(join(web, 'page-errors.mjs')), baseCss: read(css), desktopCss: `${whole('desktop.css')}\n${read(image ? join(web, 'windows.css') : resolve(here, '../../../framework/libs/windows/windows.css'))}` },
     assets: (type, id) => byRef.get(`${type}/${id}`) ?? null,
     assetCount: byRef.size,
   };
