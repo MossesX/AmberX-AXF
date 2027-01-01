@@ -321,6 +321,8 @@ function paint() {
     paintView();
     if (hung && ctxMenu === hung && !menuFor(hung.owner)) { ctxMenu = null; paintView(); }
     markShown(wasOpen); painted = true; fitRoom(); fitRows();
+    // the draw is over: a menu or a dialog that is new comes in, one this draw no longer has goes out (lib-polish)
+    deskPolish.done();
   } catch (e) {
     pageErrors.report('draw', e);
     // (the grey shapes of the first load are no page: they go too)

@@ -79,6 +79,8 @@ function windowsLayer() {
     buttons: () => (shown?.deskLook?.prefs?.buttons === 'right' ? 'right' : 'left'),
     phone: () => root.hasAttribute('data-fx-narrow'),
     now: () => titleBarClockParts(new Date()),
+    // where a window goes when it is put away, and comes back from: its app's icon in the dock (the dock itself when it has none)
+    dock: (key, app) => [...$('amberx-dock').querySelectorAll('[data-amberx-dock-app]')].find((n) => n.getAttribute('data-amberx-dock-app') === app) ?? $('amberx-dock'),
     // the person's own edits of each app's bar (Settings → the app → Title bar): merged over the app's own, in place
     edits: (app) => shown?.titleBarEdits?.[app] ?? null,
     // everything pressed on a bar that is not the window's own (the gear, Pin, Desktop, an app's own button): the
@@ -290,7 +292,8 @@ function winLayoutAssets(view) {
  * window says. Never the skin: switching skins moves nothing.
  */
 function winLayoutOf(view, w, win, edited) {
-  const measured = Math.round(win.body.getBoundingClientRect?.().width ?? 0);
+  // (its laid-out width: a window that is still growing in is drawn smaller than it is)
+  const measured = Math.round(win.body.clientWidth ?? 0);
   return decideLayout({
     setting: view.layout?.id ?? view.look?.layout,
     assets: winLayoutAssets(view),
@@ -365,7 +368,8 @@ function drawWindow(view, commands, w) {
   const app = { id: w.app, name: w.label, icon: shownIcon, ...(info?.titleBar ? { titleBar: info.titleBar } : {}), ...(info?.window ? { window: info.window } : {}), ...(typeof info?.dialog === 'string' ? { dialog: info.dialog } : {}) };
   const host = { ...(gear ? { gear } : {}), extras };
   const values = { pin: { pressed: Boolean(w.pinned), label: w.pinned ? 'Unpin' : 'Pin' } };
-  const win = have ?? deskWindows.open({ id: key, app, address: w.address, host, values });
+  // (a window the shell already had when the page was loaded is only drawn again: it is just there, no move, no sound)
+  const win = have ?? deskWindows.open({ id: key, app, address: w.address, host, values, still: winAskSeen === null });
   if (have) win.update({ app, host, values });
   else {
     // right-click (or hold down) on the title bar: its settings page, its plugins' pages, every settings page, New window

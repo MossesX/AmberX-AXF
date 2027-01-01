@@ -70,6 +70,18 @@
  * is a container (`container-type: inline-size`, named `axf-window`), and its width is stamped on it
  * (`data-axf-window-width`: phone, tablet, laptop or wide).
  *
+ * HOW IT MOVES AND SITS IN DEPTH (lib-polish, framework/libs/polish/windows-polish.ts; nothing of its own here)
+ *
+ *   A window and a dialog grow and fade in from what was tapped (the icon, tile or button: the page's last tap, or
+ *   `from` on what is opened) and shrink back to it when closed; when it is gone or off screen, from and to their own
+ *   center. Minimize slides to the dock (`options.dock`) and comes back from it; full screen and back stretches. They
+ *   wear the window layer, the focused window the glow. `window-open` and `window-close` are signalled, with
+ *   `userCaused` true only when he did it. The window is usable the moment it is opened; closing, minimizing or
+ *   tapping again cuts a move short; `values`, `update` and `dialog(...)` on one that is open never replay an entrance
+ *   and never close anything; dragging and resizing are not animated. A window or a dialog that was closed stays on
+ *   the page for the length of its way out, marked `data-axf-polish-leaving` and `inert`: it is closed for
+ *   everything else at once.
+ *
  * The library keeps nothing in the browser: places are read from and written to the `places` the page hands in (the
  * shell keeps them on axHub). It sets no colour, size or font: the frame wears the skin through the tokens. The one
  * thing it writes on an element is where a window is (the rectangle and stacking order the windows engine gave it).
@@ -88,6 +100,12 @@ import {
 import { DESKTOP_ADDRESS, DESKTOP_COMMANDS, WINDOW_MIN_SIZE, WINDOW_MIN_SIZE_MOST, WINDOW_MOVES, WINDOW_SIZE, type DesktopCommandSpec } from '../../core/amberx-desktop';
 import { dialogStyle } from '../../core/engines/components';
 import type { ClockParts } from '../../core/engines/banner';
+// how a window, a dialog and a menu move and sit in depth: the polish library's pieces (lib-polish), nothing of its own here
+import {
+  LAYER_ATTR, WINDOW_LAYER, fadeAway, focusGlow, installPolishCss, originOf, originRect, userDid, watchTaps, windowClosing, windowMinimizing, windowOpened, windowRestored, windowStretching,
+  type Origin, type PolishDoc, type PolishNode,
+} from '../polish/windows-polish';
+import type { RectLike as PolishRect } from '../polish/motion';
 
 export * from '../../core/desktop-titlebar';
 // the one layout engine (desktop-layout@1): where a window's toolbar, nav, inspector, status and menu bar go, by its width
@@ -99,6 +117,10 @@ export {
   type NudgeSide, type OpenPlan, type Rect, type ResizeEdge, type SizeLimits, type WindowPlace, type WindowSpec,
 } from '../../core/engines/windows';
 export { WINDOW_MIN_SIZE, WINDOW_MIN_SIZE_MOST, WINDOW_MOVES, WINDOW_SIZE, windowFieldProblems, windowMinSize } from '../../core/amberx-desktop';
+// what a page that draws its own menus and the framework's drop-down are handed (lib-polish, windows-polish.ts)
+export { createRedrawn, dropdownDress, installPolishCss, menuClosing, menuOpened, type Redrawn } from '../polish/windows-polish';
+// the person's level and switches (calm to loud, motion, glow, sounds): what a page's settings call
+export { getPolish, setPolish } from '../polish/index';
 
 /* ------------------------------------------------------------------ the assets: window frame, dialog */
 
@@ -336,6 +358,11 @@ export interface WindowsOptions {
   now?: () => ClockParts | null | undefined;
   /** the clock, for double taps (tests hand in their own) */
   clock?: () => number;
+  /**
+   * Where a window goes when it is minimized and comes back from: its icon in the dock (an element or a rectangle).
+   * Left out, or nothing answered: the middle of the bottom edge of the room windows float in.
+   */
+  dock?: (window: string, app: string) => PolishRect | null | undefined;
   onChange?(event: WindowsEvent): void;
 }
 
@@ -359,6 +386,15 @@ export interface WindowOpen {
   place?: unknown;
   /** asked before it closes: answer false to keep it open (something is not saved) */
   onClose?(): boolean | void;
+  /**
+   * What it opens from and closes back to: the icon, tile or button that was tapped (an element or a rectangle).
+   * Left out: what was tapped on the page a moment ago; when nothing was, or it is gone, the window's own center.
+   */
+  from?: PolishRect | null;
+  /** he opened it himself (a tap, a key, a word said). Left out: whether a tap a moment ago did */
+  userCaused?: boolean;
+  /** it was open already and is only drawn again (the page was loaded again): it is just there, no move and no sound */
+  still?: boolean;
 }
 export interface WindowState { id: string; app: string; rect: Rect; fullScreen: boolean; minimized: boolean; focused: boolean; z: number; title: string }
 export interface WindowHandle {
@@ -410,6 +446,12 @@ export interface DialogOpen {
   closeLabel?: string;
   /** asked before it closes: answer false to keep it open */
   onClose?(how: DialogCloseHow, button?: string): boolean | void;
+  /** what it opens from and closes back to (as a window's `from`) */
+  from?: PolishRect | null;
+  /** he opened it himself. Left out: whether a tap a moment ago did */
+  userCaused?: boolean;
+  /** it was open already and is only drawn again: no move and no sound */
+  still?: boolean;
 }
 export interface DialogHandle {
   readonly id: string;
@@ -451,8 +493,12 @@ interface Win {
   values: TitleBarValues; minimized: boolean; handle: WindowHandle; barWidth: number; lastTap: { at: number; x: number; y: number } | null; swallow: boolean;
   /** ends the press that is going on (a drag or a resize), if any */
   stop: (() => void) | null;
+  /** what it opened from: where it closes back to */
+  origin: Origin | null;
+  /** put away, and still on its way to the dock: hidden when it gets there */
+  sliding: boolean;
 }
-interface Dlg { id: string; spec: DialogOpen; node: WinNode; box: WinNode; body: WinNode; heading: WinNode; text: WinNode | null; foot: WinNode; closeButton: WinNode; buttons: Map<string, { node: WinNode; spec: DialogButton }>; before: WinNode | null; open: boolean; handle: DialogHandle }
+interface Dlg { id: string; spec: DialogOpen; node: WinNode; box: WinNode; body: WinNode; heading: WinNode; text: WinNode | null; foot: WinNode; closeButton: WinNode; buttons: Map<string, { node: WinNode; spec: DialogButton }>; before: WinNode | null; open: boolean; handle: DialogHandle; origin: Origin | null }
 
 /**
  * The layer a page's windows and dialogs are drawn in. One per page. It owns a `WindowManager` (the framework's
@@ -468,6 +514,20 @@ export function createWindows(options: WindowsOptions): Windows {
   let lastClass = '';
 
   const settings = (): WindowsSettings => ({ ...WINDOWS_SETTINGS, ...(options.settings?.() ?? {}) });
+  /* -- polish: what was tapped is remembered (a window grows from it and shrinks back to it), and the pieces' stylesheet is on the page -- */
+  const pdoc = doc as unknown as PolishDoc;
+  const asNode = (n: WinNode) => n as unknown as PolishNode;
+  offs.push(watchTaps(pdoc));
+  installPolishCss(pdoc);
+  const moveKey = (id: string) => `window:${id}`;
+  /** Where a window is put away to: its icon in the dock; else the middle of the bottom edge of the room. */
+  const dockOf = (w: Win): PolishRect => {
+    let named: PolishRect | null | undefined = null;
+    try { named = options.dock?.(w.id, w.spec.app.id); } catch { named = null; }
+    if (named) return named;
+    const a = area();
+    return { x: a.x + a.width / 2, y: a.y + a.height, width: 0, height: 0 };
+  };
   const clock = () => (options.clock ? options.clock() : Date.now());
   const screen = () => {
     const s = options.screen?.() ?? { width: options.view?.innerWidth ?? 0, height: options.view?.innerHeight ?? 0 };
@@ -546,7 +606,12 @@ export function createWindows(options: WindowsOptions): Windows {
     const cls = `fx-window axf-windows-frame${focused ? ' is-focused' : ''}${full ? ' is-maximized is-fullscreen' : ''}`;
     if (w.node.className !== cls) w.node.className = cls;
     setAttr(w.node, 'data-axf-window-full-screen', full ? '' : undefined);
-    setAttr(w.node, 'hidden', w.minimized ? '' : undefined);
+    // (one that is put away stays in sight while it slides to the dock)
+    setAttr(w.node, 'hidden', w.minimized && !w.sliding ? '' : undefined);
+    // (put away: it takes no tap and no key, on its way to the dock too)
+    setAttr(w.node, 'inert', w.minimized ? '' : undefined);
+    // the soft glow of the window that has the focus (the skin's tokens say how strong)
+    focusGlow(asNode(w.node), focused);
     // a full-screen window has no edges to pull; one that is put away has none either
     setAttr(w.grips, 'hidden', full || w.minimized || w.frame.resize === 'none' ? '' : undefined);
     setAttr(w.body, 'data-axf-window-width', WIDTH_CLASS(s.width));
@@ -570,9 +635,12 @@ export function createWindows(options: WindowsOptions): Windows {
 
   const focus = (w: Win, say = true) => {
     const was = wm.state.focused;
+    const back = w.minimized;
     if (w.minimized) { w.minimized = false; emit({ kind: 'restored', window: w.id }); }
     wm.focus(w.wid);
     paintAll();
+    // brought back: it grows out of the dock again (it is there and usable already)
+    if (back) windowRestored(asNode(w.node), dockOf(w), { key: moveKey(w.id) });
     if (say && was !== w.wid) emit({ kind: 'focused', window: w.id });
   };
   const changed = (w: Win, kind: 'moved' | 'resized' | 'full-screen' | 'put-back') => {
@@ -593,19 +661,26 @@ export function createWindows(options: WindowsOptions): Windows {
     if (!s) return;
     const want = on ?? !isFullScreen(s);
     if (want === isFullScreen(s)) return;
-    measure();
-    if (want) wm.enterFullScreen(w.wid); else { wm.putBack(w.wid); wm.refit(); }
-    if (w.minimized) w.minimized = false;
-    wm.focus(w.wid);
-    paintAll();
+    const change = () => {
+      measure();
+      if (want) wm.enterFullScreen(w.wid); else { wm.putBack(w.wid); wm.refit(); }
+      if (w.minimized) w.minimized = false;
+      wm.focus(w.wid);
+      paintAll();
+    };
+    // it is in its new place at once, and stretches there from where it was (one that was put away just appears)
+    if (w.minimized) change(); else windowStretching(asNode(w.node), change);
     changed(w, want ? 'full-screen' : 'put-back');
   };
   const minimize = (w: Win) => {
     if (w.minimized) return;
     w.minimized = true;
+    w.sliding = true;
     const next = top();
     if (next) wm.focus(next.wid);
     paintAll();
+    // it slides to the dock and is hidden when it gets there; brought back or closed on the way, it is not
+    windowMinimizing(asNode(w.node), dockOf(w), { key: moveKey(w.id), then: () => { w.sliding = false; if (w.minimized && wins.get(w.id) === w) setAttr(w.node, 'hidden', ''); } });
     emit({ kind: 'minimized', window: w.id });
     // the keyboard goes to the window that is on top now
     next?.node.focus?.({ preventScroll: true });
@@ -614,8 +689,12 @@ export function createWindows(options: WindowsOptions): Windows {
     if (w.spec.onClose?.() === false) return false;
     for (const d of [...dlgs]) if (d.spec.owner === w.id) closeDialog(d, 'command');
     wm.close(w.wid);
-    takeOut(w.node); takeOut(w.grips);
+    takeOut(w.grips);
     wins.delete(w.id);
+    // closed for everything from here on; what is left of it shrinks back to what it was opened from and is taken away
+    // (one that was put away is not in sight: it is just gone, without a sound of its own way out)
+    if (w.minimized && !w.sliding) { takeOut(w.node); windowClosing(asNode(w.node), { key: moveKey(w.id), userCaused: userDid(pdoc) }); }
+    else windowClosing(asNode(w.node), { key: moveKey(w.id), to: originRect(pdoc, w.origin), userCaused: userDid(pdoc), then: () => takeOut(w.node) });
     const next = top();
     if (next) wm.focus(next.wid);
     paintAll();
@@ -778,9 +857,11 @@ export function createWindows(options: WindowsOptions): Windows {
     const node = make(doc, 'section', 'fx-window axf-windows-frame', {
       role: 'dialog', tabindex: '-1', 'data-axf-window': o.app.id, 'data-axf-window-key': o.id, 'data-axf-window-frame': names.windowFrame,
       'data-axf-asset': `${WINDOW_FRAME_TYPE}:${names.windowFrame}`, 'data-axf-target': o.address ?? `${DESKTOP_ADDRESS}/panel:${o.id}`,
+      // the window layer (lib-polish depth): its own shadow, edge light and background
+      [LAYER_ATTR]: WINDOW_LAYER,
     });
     const grips = make(doc, 'div', 'fx-window__grips axf-windows-grips', { 'data-axf-window-grips': o.id, 'aria-hidden': 'true' });
-    const w: Win = { id: o.id, wid, spec: o, frame, node, bar: node, body, grips, values: { ...(o.values ?? {}) }, minimized: false, handle: null as unknown as WindowHandle, barWidth: -1, lastTap: null, swallow: false, stop: null };
+    const w: Win = { id: o.id, wid, spec: o, frame, node, bar: node, body, grips, values: { ...(o.values ?? {}) }, minimized: false, handle: null as unknown as WindowHandle, barWidth: -1, lastTap: null, swallow: false, stop: null, origin: null, sliding: false };
     const spc = spec(w)!;
     // the banner title bar: made once, by the framework's one shared piece (core/desktop-titlebar.ts)
     const bar = drawTitleBar(doc, barModel(w, spc), {
@@ -837,6 +918,8 @@ export function createWindows(options: WindowsOptions): Windows {
     if (typeof o.content === 'function') o.content(body, handle); else if (o.content) body.append(o.content);
     lastClass = screenClass(s);
     paintAll();
+    // it grows and fades in from what was tapped; it is there and usable already, the move is only how it looks
+    if (!o.still) { w.origin = originOf(pdoc, o.from, o.userCaused); windowOpened(asNode(node), { key: moveKey(o.id), origin: w.origin }); }
     emit({ kind: 'opened', window: o.id });
     return handle;
   }
@@ -880,7 +963,9 @@ export function createWindows(options: WindowsOptions): Windows {
     if (d.spec.onClose?.(how, button) === false) return false;
     d.open = false;
     dlgs.splice(dlgs.indexOf(d), 1);
-    takeOut(d.node);
+    // closed for everything from here on; the box shrinks back to what it was opened from, the dimmed screen goes with it
+    windowClosing(asNode(d.box), { key: `dialog:${d.id}`, to: originRect(pdoc, d.origin), userCaused: how !== 'command' || userDid(pdoc) });
+    fadeAway(asNode(d.node), () => takeOut(d.node));
     emit({ kind: 'dialog-closed', dialog: d.id, how, ...(button ? { button } : {}) });
     // back to where he was: the thing that had the keyboard, else the window the dialog belongs to
     const owner = d.spec.owner ? wins.get(d.spec.owner) : null;
@@ -913,7 +998,7 @@ export function createWindows(options: WindowsOptions): Windows {
       for (const [k, v] of Object.entries(style.vars)) node.style?.setProperty(k, String(v));
     }
     const before = (doc.activeElement as WinNode | null | undefined) ?? null;
-    const d: Dlg = { id: o.id, spec: o, node, box, body, heading, text, foot, closeButton, buttons: new Map(), before: before && typeof before.focus === 'function' ? before : null, open: true, handle: null as unknown as DialogHandle };
+    const d: Dlg = { id: o.id, spec: o, node, box, body, heading, text, foot, closeButton, buttons: new Map(), before: before && typeof before.focus === 'function' ? before : null, open: true, handle: null as unknown as DialogHandle, origin: null };
     const handle: DialogHandle = {
       id: o.id, node, box, body,
       get open() { return d.open; },
@@ -945,6 +1030,9 @@ export function createWindows(options: WindowsOptions): Windows {
     const fields = under(body).filter((n) => FIELD_TAGS.has(tagOf(n)) && !n.disabled);
     const main = [...d.buttons.values()].find((b) => b.spec.kind === 'primary' && !b.spec.disabled)?.node;
     (fields[0] ?? main ?? closeButton).focus?.({ preventScroll: true });
+    // the window layer, and it grows from what was tapped (a sheet or a drawer keeps the way in its asset gives it)
+    if (o.still) box.setAttribute(LAYER_ATTR, WINDOW_LAYER);
+    else { d.origin = originOf(pdoc, o.from, o.userCaused); windowOpened(asNode(box), { key: `dialog:${o.id}`, origin: d.origin, plain: !!data && data.variant !== 'modal' }); }
     emit({ kind: 'dialog-opened', dialog: o.id });
     return handle;
   }

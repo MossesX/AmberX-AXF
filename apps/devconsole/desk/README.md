@@ -42,7 +42,7 @@ two builds that change different things on the desktop change different files.
 | `edit.mjs` | Edit mode (tap a piece, change it there) and the selection matrix |
 | `skins.mjs` | The skin preview's own state and its sample card and field |
 | `settings.mjs` | The Settings place (every app and plugin) and a settings page in a dialog |
-| `menus.mjs` | A right-click menu: only what works on what was clicked |
+| `menus.mjs` | A right-click menu: only what works on what was clicked; `deskPolish` (lib-polish): how the page's menus and the dialogs it draws itself come in once and go out once, however often they are drawn; the drop-down's dress |
 | `icons.mjs` | The desktop: an icon per app |
 | `wallpaper.mjs` | The wallpaper (desktop-look@1) |
 | `app-menus.mjs` | An app's own menu and nav: what is open, what is armed, pressing an item |

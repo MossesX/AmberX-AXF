@@ -15,6 +15,7 @@ every app wears.
 | The named pieces | files beside these (`motion.ts`, `depth.ts`, `loading.ts`, `sounds.ts`); each calls `registerPiece` |
 | The keyframes | one set: `POLISH_KEYFRAMES` in the engine, `registerKeyframes` adds to it. The customize and look tokens engines read theirs from it |
 | Signals | `signals.ts`: `signal(kind, { userCaused })`, `onSignal(handler)` |
+| Windows, dialogs, menus, drop-downs | `windows-polish.ts`: what the shared drawing code calls (the window and dialog library, the framework's drop-down, a page's own menus). See below |
 | Tests | `npx -y tsx framework/libs/polish/polish.test.ts` (CI) |
 
 ## The order
@@ -119,3 +120,39 @@ keyframes they use, once. An edge light and a shadow share one `box-shadow`, the
 
 `signal(kind, { userCaused })` with kind `window-open`, `window-close`, `switch`, `done`, `failed`, `notice` or
 `removed`. `onSignal(handler)` listens and returns what stops it. A signal with no listener does nothing.
+
+## Windows, dialogs, menus and drop-downs
+
+`windows-polish.ts` is what the shared drawing code calls; it has no move, time or sound of its own. Every app gets
+it through the window and dialog library (`framework/libs/windows`), which uses it for every window and dialog, and
+through the framework's drop-down (`framework/core/dropdown.mjs`), which a page hands its dress
+(`setDropdownDress(dropdownDress)`; the drop-down file still imports nothing).
+
+| What happens | What is called | What he sees |
+| --- | --- | --- |
+| A window or a dialog opens | `windowOpened(el, { key, origin })` | It grows and fades in from what was tapped; nothing tapped, or it is gone: from its own center. `window-open` is signalled |
+| It closes | `windowClosing(el, { key, to, userCaused, then })` | It shrinks back to what was tapped; `then` takes it away. `window-close` is signalled |
+| It is minimized, and brought back | `windowMinimizing(el, dock, { then })`, `windowRestored(el, dock)` | It slides to the dock, and grows out of it again |
+| Full screen and back | `windowStretching(el, change)` | It stretches there from where it was |
+| A menu or a drop-down opens, closes | `menuOpened(el, button)`, `menuClosing(el, button, { then })` | It unfolds from its button and folds back |
+| The window with the focus | `focusGlow(el, on)` | The soft glow of what is focused (glow.focus) |
+
+What was tapped: `watchTaps(doc)` remembers the rectangle and the address of the last thing tapped (pointer, key or
+click); `originOf(doc)` is what a thing that opens now opens from, and whether he did it; `originRect(doc, origin)`
+is where that is when it closes (the page may have drawn it again, as another element with the same address).
+
+Layers: a window and a dialog carry `data-fx-depth="window"`, a menu and a drop-down's list `data-fx-depth="menu"`
+(the depth pieces' attributes). The window library's stylesheet keeps the skin's own window shadow under the layer's
+edge light.
+
+A page that draws its menus and dialogs again with every update uses `createRedrawn(doc)`: `menu(el, button, key)`
+or `dialog(el, key, { backdrop })` for each as it is drawn, `done()` when the draw is over. A thing comes in the
+first time its key is drawn, stays put however often it is drawn again, and goes out when a draw has it no more.
+
+What holds for all of it: the thing is usable the moment it is opened; an entrance starts at the end of the turn it
+was opened in (a page that fills a window and measures it right away sees it whole); a press during a move goes to
+what was pressed, unless the thing was still too small to aim at; what leaves takes no tap and is not found by its
+address (`data-axf-polish-leaving`, `inert`); dragging and resizing are never animated. `installPolishCss(doc)` puts
+the pieces' stylesheet on the page as a constructed stylesheet, so a page that allows no inline style takes it.
+
+Tests: `npx -y tsx framework/libs/polish/windows-polish.test.ts` (CI: `polish-windows`).

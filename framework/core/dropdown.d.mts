@@ -93,6 +93,14 @@ export interface DropdownHandle {
   destroy(): void;
 }
 export declare function createDropdown(o?: CreateDropdownOptions): DropdownHandle;
+/** What dresses a list as it opens and closes (the polish library's `dropdownDress`); null takes it off. */
+export interface DropdownDress {
+  opened?(panel: unknown, field: unknown, o: { sheet?: boolean }): void;
+  closing?(panel: unknown, field: unknown, then: () => void, o: { sheet?: boolean; scrim?: unknown }): void;
+  asked?(box: unknown, doc?: unknown): unknown;
+  answered?(box: unknown, back: unknown, then: () => void, o: { doc?: unknown; origin?: unknown }): void;
+}
+export declare function setDropdownDress(dress: DropdownDress | null): void;
 export declare function closeOpenDropdown(): boolean;
 export declare function dropdownAt(address: string): DropdownHandle | null;
 export declare function listDropdowns(): { address: string; label: string; value: DropdownValue }[];
