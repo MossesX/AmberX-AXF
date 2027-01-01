@@ -35,7 +35,6 @@
 import { DESKTOP_ADDRESS } from './amberx-desktop';
 import { isFileId, isFileOwner } from './amberx-files';
 import type { SettingsAction, SettingsItem, SettingsOption } from './amberx-settings';
-import type { SettingsLevel } from './engines/settingsui';
 import { SHELL_STORE_OWNER, ShellError, type AmberxShell, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
 
 export const DESK_LOOK_MODULE = 'desktop-look@1';
@@ -236,7 +235,7 @@ export interface DeskLookState {
 export interface DeskLookAt {
   setting(key: string): string;
   button(id: string): string;
-  base(key: string, level: SettingsLevel, section: 'desktop' | 'windows' | 'wallpaper'): Pick<SettingsItem, 'key' | 'level' | 'shown' | 'address' | 'part'> & Record<string, unknown>;
+  base(key: string, section: 'desktop' | 'windows' | 'wallpaper'): Pick<SettingsItem, 'key' | 'address' | 'part'> & Record<string, unknown>;
 }
 
 const command = (id: string) => `amberx.${id}`;
@@ -251,12 +250,12 @@ const C = DESK_LOOK_COMMANDS;
 
 /** A choice among a few (`segmented`) or many (`select`), with what differs and its Reset. Pure. */
 function choiceItem(o: {
-  at: DeskLookAt; section: 'desktop' | 'windows' | 'wallpaper'; key: string; level: SettingsLevel; kind?: 'segmented' | 'select';
+  at: DeskLookAt; section: 'desktop' | 'windows' | 'wallpaper'; key: string; kind?: 'segmented' | 'select';
   label: string; hint: string; words: WordKey; list: readonly string[]; now: string; byDefault: string; cmd: string; arg: string; args?: Record<string, unknown>;
 }): SettingsItem {
   const changed = o.now !== o.byDefault;
   return {
-    ...o.at.base(o.key, o.level, o.section), kind: o.kind ?? 'segmented', label: o.label, hint: o.hint, value: o.now, changed, default: words(o.words, o.byDefault)[0],
+    ...o.at.base(o.key, o.section), kind: o.kind ?? 'segmented', label: o.label, hint: o.hint, value: o.now, changed, default: words(o.words, o.byDefault)[0],
     options: o.list.map((v): SettingsOption => ({ id: v, label: words(o.words, v)[0], hint: words(o.words, v)[1], on: v === o.now, command: command(o.cmd), args: { ...(o.args ?? {}), [o.arg]: v }, address: o.at.button(`${dashed(o.key)}-${v}`) })),
     ...(changed ? { reset: { id: `reset-${dashed(o.key)}`, label: 'Reset', hint: `Back to ${words(o.words, o.byDefault)[0].toLowerCase()}`, command: command(o.cmd), args: { ...(o.args ?? {}), [o.arg]: o.byDefault }, address: o.at.button(`reset-${dashed(o.key)}`) } } : {}),
   } as unknown as SettingsItem;
@@ -265,8 +264,8 @@ function choiceItem(o: {
 /** The Windows section's first settings: where the window's buttons sit, and how tall its bar is. Pure. */
 export function windowLookSettings(p: DeskLook, at: DeskLookAt): SettingsItem[] {
   return [
-    choiceItem({ at, section: 'windows', key: 'window.buttons', level: 'simple', label: 'Close, Minimize and Maximize', hint: `${words('buttons', p.buttons)[1]}. The way back to the desktop is on the dock.`, words: 'buttons', list: WINDOW_BUTTON_SIDES, now: p.buttons, byDefault: DESK_LOOK_DEFAULTS.buttons, cmd: C.buttons, arg: 'side' }),
-    choiceItem({ at, section: 'windows', key: 'window.bar', level: 'simple', label: 'Window bar', hint: `${words('bar', p.bar)[1]}. Its buttons and name grow with it; on a phone a button is never smaller than a finger.`, words: 'bar', list: WINDOW_BAR_SIZES, now: p.bar, byDefault: DESK_LOOK_DEFAULTS.bar, cmd: C.bar, arg: 'size' }),
+    choiceItem({ at, section: 'windows', key: 'window.buttons', label: 'Close, Minimize and Maximize', hint: `${words('buttons', p.buttons)[1]}. The way back to the desktop is on the dock.`, words: 'buttons', list: WINDOW_BUTTON_SIDES, now: p.buttons, byDefault: DESK_LOOK_DEFAULTS.buttons, cmd: C.buttons, arg: 'side' }),
+    choiceItem({ at, section: 'windows', key: 'window.bar', label: 'Window bar', hint: `${words('bar', p.bar)[1]}. Its buttons and name grow with it; on a phone a button is never smaller than a finger.`, words: 'bar', list: WINDOW_BAR_SIZES, now: p.bar, byDefault: DESK_LOOK_DEFAULTS.bar, cmd: C.bar, arg: 'size' }),
   ];
 }
 
@@ -274,9 +273,9 @@ export function windowLookSettings(p: DeskLook, at: DeskLookAt): SettingsItem[] 
 export function iconLookSettings(p: DeskLook, at: DeskLookAt): SettingsItem[] {
   const flip = (on: boolean): SettingsAction => ({ id: 'desktop-names', label: on ? 'Show the names under the icons' : 'Hide the names under the icons', command: command(C.names), args: { on }, address: at.setting('desktop.names') });
   return [
-    choiceItem({ at, section: 'desktop', key: 'desktop.icons', level: 'simple', label: 'Icon size', hint: `${words('icons', p.icons)[1]}. The icons make room for each other by themselves.`, words: 'icons', list: DESK_ICON_SIZES, now: p.icons, byDefault: DESK_LOOK_DEFAULTS.icons, cmd: C.icons, arg: 'size' }),
+    choiceItem({ at, section: 'desktop', key: 'desktop.icons', label: 'Icon size', hint: `${words('icons', p.icons)[1]}. The icons make room for each other by themselves.`, words: 'icons', list: DESK_ICON_SIZES, now: p.icons, byDefault: DESK_LOOK_DEFAULTS.icons, cmd: C.icons, arg: 'size' }),
     {
-      ...at.base('desktop.names', 'basic', 'desktop'), kind: 'switch', label: 'Names under the icons', value: p.names, changed: !p.names, default: 'On',
+      ...at.base('desktop.names', 'desktop'), kind: 'switch', label: 'Names under the icons', value: p.names, changed: !p.names, default: 'On',
       hint: p.names ? 'Each icon has its name under it.' : 'Icons only. A name still shows on a long press or when the pointer is over it, and a screen reader says it.',
       flip: flip(!p.names), ...(!p.names ? { reset: { ...flip(true), id: 'reset-desktop-names', label: 'Reset', hint: 'Show the names again', address: at.button('reset-desktop-names') } } : {}),
     } as unknown as SettingsItem,
@@ -293,30 +292,30 @@ function wallItems(s: DeskLookState, at: DeskLookAt, side: WallSide | 'both'): S
   const out: SettingsItem[] = [];
   const gone = s.gone[side === 'dark' ? 'dark' : 'light'];
   out.push(choiceItem({
-    at, section: 'wallpaper', key: `${pre}.kind`, level: 'simple', label: name('Wallpaper'),
+    at, section: 'wallpaper', key: `${pre}.kind`, label: name('Wallpaper'),
     hint: gone ?? `${words('kind', w.kind)[1]}. A pick shows on the desktop at once.`,
     words: 'kind', list: WALL_KINDS, now: w.kind, byDefault: WALL_DEFAULT.kind, cmd, arg: 'kind', args,
   }));
-  if (w.kind === 'color') out.push(choiceItem({ at, section: 'wallpaper', key: `${pre}.color`, level: 'simple', kind: 'select', label: name('Colour'), hint: `${words('color', w.color)[1]}. Another skin brings its own colour.`, words: 'color', list: WALL_COLORS, now: w.color, byDefault: WALL_DEFAULT.color, cmd, arg: 'color', args: { ...args, kind: 'color' } }));
-  if (w.kind === 'gradient') out.push(choiceItem({ at, section: 'wallpaper', key: `${pre}.gradient`, level: 'simple', kind: 'select', label: name('Gradient'), hint: `${words('gradient', w.gradient)[1]}. Another skin brings its own colours.`, words: 'gradient', list: WALL_GRADIENTS, now: w.gradient, byDefault: WALL_DEFAULT.gradient, cmd, arg: 'gradient', args: { ...args, kind: 'gradient' } }));
+  if (w.kind === 'color') out.push(choiceItem({ at, section: 'wallpaper', key: `${pre}.color`, kind: 'select', label: name('Colour'), hint: `${words('color', w.color)[1]}. Another skin brings its own colour.`, words: 'color', list: WALL_COLORS, now: w.color, byDefault: WALL_DEFAULT.color, cmd, arg: 'color', args: { ...args, kind: 'color' } }));
+  if (w.kind === 'gradient') out.push(choiceItem({ at, section: 'wallpaper', key: `${pre}.gradient`, kind: 'select', label: name('Gradient'), hint: `${words('gradient', w.gradient)[1]}. Another skin brings its own colours.`, words: 'gradient', list: WALL_GRADIENTS, now: w.gradient, byDefault: WALL_DEFAULT.gradient, cmd, arg: 'gradient', args: { ...args, kind: 'gradient' } }));
   if (w.kind === 'picture' || (gone && w.picture)) {
     const pics = s.pictures ?? [];
     const now = w.picture ? `${w.picture.owner}:${w.picture.id}` : '';
     if (!pics.length && !w.picture) {
-      out.push({ ...at.base(`${pre}.picture`, 'simple', 'wallpaper'), kind: 'info', label: name('Picture'), value: 'None yet', changed: false, default: '',
+      out.push({ ...at.base(`${pre}.picture`, 'wallpaper'), kind: 'info', label: name('Picture'), value: 'None yet', changed: false, default: '',
         hint: s.pictures === null ? 'There is no file store here, so there is no picture to pick.' : 'No picture is in your files on axHub yet. Keep a photo with any app that keeps files, then pick it here.' } as unknown as SettingsItem);
     } else {
       const list = [...pics];
       if (w.picture && !list.some((x) => x.owner === w.picture!.owner && x.id === w.picture!.id)) list.unshift(w.picture);
       out.push({
-        ...at.base(`${pre}.picture`, 'simple', 'wallpaper'), kind: 'select', label: name('Picture'), value: now, changed: false, default: '',
+        ...at.base(`${pre}.picture`, 'wallpaper'), kind: 'select', label: name('Picture'), value: now, changed: false, default: '',
         hint: gone ?? `From your files on axHub${pics.length ? ` (${pics.length} picture${pics.length === 1 ? '' : 's'})` : ''}. Only you see it.`,
         options: list.map((x) => ({ id: `${x.owner}:${x.id}`, label: x.name, hint: x.owner, on: `${x.owner}:${x.id}` === now, command: command(cmd), args: { ...args, kind: 'picture', owner: x.owner, picture: x.id }, address: at.button(`${dashed(pre)}-picture-${dashed(x.id)}`) })),
       } as unknown as SettingsItem);
     }
-    if (w.kind === 'picture') out.push(choiceItem({ at, section: 'wallpaper', key: `${pre}.fit`, level: 'basic', label: name('How it fills the screen'), hint: words('fit', w.fit)[1], words: 'fit', list: WALL_FITS, now: w.fit, byDefault: WALL_DEFAULT.fit, cmd: C.fit, arg: 'fit', args }));
+    if (w.kind === 'picture') out.push(choiceItem({ at, section: 'wallpaper', key: `${pre}.fit`, label: name('How it fills the screen'), hint: words('fit', w.fit)[1], words: 'fit', list: WALL_FITS, now: w.fit, byDefault: WALL_DEFAULT.fit, cmd: C.fit, arg: 'fit', args }));
   }
-  if (w.kind !== 'look') out.push(choiceItem({ at, section: 'wallpaper', key: `${pre}.dim`, level: 'basic', label: name('How dim'), hint: `${words('dim', w.dim)[1]}. The icons and their names stay readable whatever is picked.`, words: 'dim', list: WALL_DIMS, now: w.dim, byDefault: WALL_DEFAULT.dim, cmd: C.dim, arg: 'dim', args }));
+  if (w.kind !== 'look') out.push(choiceItem({ at, section: 'wallpaper', key: `${pre}.dim`, label: name('How dim'), hint: `${words('dim', w.dim)[1]}. The icons and their names stay readable whatever is picked.`, words: 'dim', list: WALL_DIMS, now: w.dim, byDefault: WALL_DEFAULT.dim, cmd: C.dim, arg: 'dim', args }));
   return out;
 }
 
@@ -326,19 +325,19 @@ export function wallpaperSettings(s: DeskLookState, at: DeskLookAt): SettingsIte
   const split = Boolean(p.dark);
   const out: SettingsItem[] = [
     // what it looks like with a sample icon on it, before the dialog is closed (a phone covers the desktop)
-    { ...at.base('wall.preview', 'simple', 'wallpaper'), kind: 'info', label: 'Preview', value: '', changed: false, default: '', hint: 'How the wallpaper looks with an icon on it, on the side the desktop wears now (light or dark).', preview: { light: wallOn(p, 'light'), dark: wallOn(p, 'dark') } } as unknown as SettingsItem,
+    { ...at.base('wall.preview', 'wallpaper'), kind: 'info', label: 'Preview', value: '', changed: false, default: '', hint: 'How the wallpaper looks with an icon on it, on the side the desktop wears now (light or dark).', preview: { light: wallOn(p, 'light'), dark: wallOn(p, 'dark') } } as unknown as SettingsItem,
     ...wallItems(s, at, split ? 'light' : 'both'),
   ];
   const flip = (on: boolean): SettingsAction => ({ id: 'wall-split', label: on ? 'A different wallpaper for dark' : 'The same wallpaper for light and dark', command: command(C.split), args: { on }, address: at.setting('wall.split') });
   out.push({
-    ...at.base('wall.split', 'basic', 'wallpaper'), kind: 'switch', label: 'A different one for dark', value: split, changed: split, default: 'Off',
+    ...at.base('wall.split', 'wallpaper'), kind: 'switch', label: 'A different one for dark', value: split, changed: split, default: 'Off',
     hint: split ? 'On: the desktop wears the dark wallpaper whenever it is dark.' : 'Off: the same wallpaper for light and dark.',
     flip: flip(!split), ...(split ? { reset: { ...flip(false), id: 'reset-wall-split', label: 'Reset', hint: 'The same wallpaper for light and dark', address: at.button('reset-wall-split') } } : {}),
   } as unknown as SettingsItem);
   if (split) out.push(...wallItems(s, at, 'dark'));
   const any = Boolean(deskLookDiff(p).wall || deskLookDiff(p).dark);
   out.push({
-    ...at.base('wall.reset', 'simple', 'wallpaper'), kind: 'action', label: 'Put the wallpaper back as it was', value: '', changed: false, default: '',
+    ...at.base('wall.reset', 'wallpaper'), kind: 'action', label: 'Put the wallpaper back as it was', value: '', changed: false, default: '',
     hint: any ? 'The look\'s own wallpaper, for light and dark.' : 'The desktop wears the look\'s own wallpaper.',
     action: { id: 'wall-reset', label: 'Put the wallpaper back as it was', hint: 'The look\'s own wallpaper, for light and dark', command: command(C.wallReset), args: {}, address: at.button('wall-reset'), confirm: WALL_RESET_CONFIRM },
   } as unknown as SettingsItem);

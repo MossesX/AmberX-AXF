@@ -4,19 +4,24 @@
  * Brett, Dec 24 2026: "every app and every plugin has a full settings page. Nobody builds one by hand: each lists
  * its settings in its manifest, and the framework makes the page." The list is settings-list@1 (`settings-list.ts`);
  * this file makes the page from it, on top of the default settings interface every app already has
- * (amberx-app-settings@1, `amberx-settings.ts`: the level toolbar, Appearance, Notifications, About, Reset).
+ * (amberx-app-settings@1, `amberx-settings.ts`: Appearance, Notifications, About, Reset).
  *
  *   whose page     an app's and a plugin's that stands on its own: the settings screen of its own window, with the
  *                  settings it lists as further sections. A plugin of an app: a page of its own, shown in its app's
- *                  window (it has no window), with the app's level toolbar.
+ *                  window (it has no window).
  *   sections       the list's own (`section` on a setting; General when it names none), and for a plugin with a
- *                  screen Opens in: its own window, a tab, a dialog or inside an
- *                  app (what the plugin can do), and Show on desktop: its icon on the desktop, on or off (a plugin of an
- *                  app has it when it has a screen of its own; the icon opens it in its own window). An app's page also lists its
+ *                  screen Show on desktop: its icon on the desktop, on or off (a plugin of an app has it when it
+ *                  has a screen of its own; the icon opens it in its own window). An app's page also lists its
  *                  plugins, each with the way to its page.
+ *   no levels      every setting always shows (Brett, Dec 31 2026: "I just want everything."). A level an old
+ *                  manifest still names is read and ignored. What only the owner may see or change is decided by the
+ *                  person's rights: a user's shell is never given the section or the command.
+ *   no Where it    everything opens in a floating window on the desktop (Brett, Dec 31 2026: "rip out the where it
+ *   opens          opens. In every settings"). A choice saved before is never read, and its row on axHub is removed
+ *                  the first time the owner's page is looked at.
  *   controls       by kind: switch, choice, number, text, color, time, list, file, key kept on axHub. A key is never
  *                  sent to a screen: the page says Set or Not set.
- *   search         what is typed filters every section of the page, through every level
+ *   search         what is typed filters every section of the page
  *   differs        each setting says whether it differs from its default and has its own Reset; the page counts
  *                  them and can show only those. Reset settings (the app's) puts all of them back, after a question.
  *   no Appearance  on the desktop no page has it: not an app's, not a plugin's on its own, not a plugin's of an app
@@ -32,8 +37,7 @@
  * Everything is a command of the shell (`amberx.settings.*`), so it works by a tap, by voice, REST and MCP.
  *
  * Saved on axHub only. A plugin's values are its own settings (`plugins/<id>`, through the loader's commands, so the
- * plugin hears every change); an app's are a document under its own owner (`apps/<id>`, `LISTED_DOC`); where a
- * plugin opens is a document of the plugin's (`PAGE_DOC`). Only what differs from a default is kept. Uninstalling
+ * plugin hears every change); an app's are a document under its own owner (`apps/<id>`, `LISTED_DOC`). Only what differs from a default is kept. Uninstalling
  * removes them with their owner. Which page shows, and what is typed in its search, is the running shell's.
  *
  * The page is the mapped asset of the default settings interface (`settings-page:amberx.app-settings`); the sections
@@ -51,21 +55,24 @@ import { shippedTips, type DeskTipsView, type TipPerson, type TipsPolicy } from 
 import { shippedWidgets, type DeskWidgetsView, type DesktopWidget } from './desktop-widgets';
 import { DESKTOP_SETTINGS_COMMANDS, DESKTOP_SETTINGS_OWNER, createDesktopSettings, matches, type DeskSkins, type DesktopMenu, type DesktopSettingsScreen, type PlaceAppearance } from './desktop-settings';
 import { ShellError, type AmberxShell, type ShellApp, type ShellCommandSpec, type ShellStore, type ShellStoreSource } from './amberx-shell';
-import type { SettingsLevel } from './engines/settingsui';
 import {
-  OPENS_IN, OPENS_IN_KEYS, SETTINGS_SECTIONS, SETTING_CONTROLS, coerceListedValue, listedValueProblem, sameSettingValue, settingSections,
-  settingValueWords, settingsListOf, type ListedSetting, type OpensIn, type SettingValue,
+  DESKTOP_ICON_KEY, SETTINGS_SECTIONS, SETTING_CONTROLS, coerceListedValue, listedValueProblem, sameSettingValue, settingSections,
+  settingValueWords, settingsListOf, type ListedSetting, type SettingValue,
 } from './settings-list';
 
 export const SETTINGS_PAGE_FRAME = 'settings-page@1';
 /** Where an app keeps the values of the settings it lists: a document under its own owner on axHub. */
 export const LISTED_DOC = 'listed-settings.json';
-/** Where a plugin with a screen keeps where it opens: a document under its own owner on axHub. */
-export const PAGE_DOC = 'settings-page.json';
+/**
+ * Where a plugin with a screen kept where it opens before Dec 31 2026: a document under its own owner on axHub. It
+ * is never read for a choice any more and nothing writes it; one still there is removed when its owner's page is
+ * looked at (`RETIRED_PLACEMENT_KEY` in `settings-list.ts` is the row it held).
+ */
+export const RETIRED_PAGE_DOC = 'settings-page.json';
 /** The shell's commands for settings pages (registered as `amberx.<id>`). */
 export const PAGE_COMMANDS = Object.freeze({
   show: 'settings.show', hide: 'settings.hide', set: 'settings.set', restore: 'settings.restore', find: 'settings.find', changed: 'settings.changed',
-  opens: 'settings.opens', icon: 'settings.icon', file: 'settings.file', all: 'settings.all', allClose: 'settings.all.close', allFind: 'settings.all.find',
+  icon: 'settings.icon', file: 'settings.file', all: 'settings.all', allClose: 'settings.all.close', allFind: 'settings.all.find',
 } as const);
 /** The event told when a listed setting of an app changes (`amberx.settings.listed.changed`: `{ owner, key }`). */
 export const LISTED_EVENT = 'settings.listed.changed';
@@ -142,8 +149,6 @@ export interface SettingsPageScreen extends AppSettingsScreen {
   search?: PageSearch;
   /** how many settings differ from their defaults, in words */
   differs?: { count: number; words: string };
-  /** where the owner's window opens (a plugin with a window of its own may pick) */
-  placement: OpensIn;
   /** why it lists no settings of its own, when it says so */
   none?: string;
   /** what a right-click on the window offers about settings: its own page, its plugins' pages in a submenu, the Settings place */
@@ -184,7 +189,7 @@ export interface SettingsPages extends AppSettings {
   /** everything that has a settings page */
   owners(): SettingsOwner[];
   /** the sections this file adds to an app's (or a standalone plugin's) own settings screen */
-  sections(app: ShellApp, shown: (level: SettingsLevel) => boolean): Promise<SettingsSection[]>;
+  sections(app: ShellApp): Promise<SettingsSection[]>;
   /** what Reset settings asks: whether a listed setting differs, and all of them back */
   readonly listed: { changed(appId: string): Promise<boolean>; reset(appId: string): Promise<void> };
   /** the Settings place: its button and, while it shows, every app and plugin with the way to its page (`covered`: something else took the desktop, so it closes) */
@@ -209,8 +214,6 @@ export interface SettingsPages extends AppSettings {
   deskWidgets(): Promise<DeskWidgetsView>;
   /** a listed setting's value, for the host's own code (an app's key comes back as it is: never hand it to a screen; a plugin reads its own key through `ctx.settings`) */
   value(ownerId: string, key: string): Promise<SettingValue>;
-  /** where an owner's window opens */
-  placement(ownerId: string): Promise<OpensIn>;
   /** what an app that left still has saved here (null = no store here to hold any) */
   listedLeft(appId: string): Promise<boolean | null>;
 }
@@ -224,9 +227,6 @@ export const pageWindow = (o: SettingsOwner) => (o.kind === 'plugin' && o.app ? 
 export const pageStoreOwner = (o: SettingsOwner) => (o.kind === 'app' ? appSettingsOwner(o.id) : `plugins/${o.id}`);
 /** A plugin has a screen when it has a window of its own or a place in its app's nav. */
 export const hasScreen = (o: SettingsOwner) => o.kind === 'plugin' && (!o.app || (isObj(o.manifest) && isObj(o.manifest.nav)));
-/** Where a plugin can open: one on its own in a window, a tab or a dialog; one of an app inside that app. */
-export const opensChoices = (o: SettingsOwner): OpensIn[] => (o.kind !== 'plugin' ? ['window'] : o.app ? ['app'] : ['window', 'tab', 'dialog']);
-export const opensDefault = (o: SettingsOwner): OpensIn => opensChoices(o)[0]!;
 
 /** What is saved of one listed setting: its value (a key: never the key, only whether one is set). */
 export interface HeldValue { value: SettingValue; set?: boolean }
@@ -236,7 +236,7 @@ export interface HeldValue { value: SettingValue; set?: boolean }
  * `can` says which of the shell's commands are there (a file needs the file store).
  */
 export function listedItem(
-  o: SettingsOwner, spec: ListedSetting, held: HeldValue, shown: boolean, sectionId: string,
+  o: SettingsOwner, spec: ListedSetting, held: HeldValue, sectionId: string,
   more: { fileName?: string; canFile?: boolean } = {},
 ): ListedItem {
   const win = pageWindow(o);
@@ -250,7 +250,7 @@ export function listedItem(
   const def = settingValueWords(spec, spec.default);
   const set = (label: string, v?: SettingValue): SettingsAction => ({ id: `set-${dashed(id)}`, label, command: command(PAGE_COMMANDS.set), args: v === undefined ? args : { ...args, value: v }, address });
   const base = {
-    key: id, label: spec.label, hint: spec.hint ?? '', level: spec.level as SettingsLevel, shown, address, part: settingsPart(sectionId, spec.key),
+    key: id, label: spec.label, hint: spec.hint ?? '', address, part: settingsPart(sectionId, spec.key),
     owner: o.id, setting: spec.key, changed, default: def,
     ...(spec.preview ? { preview: spec.preview.replace(/\{value\}/g, settingValueWords(spec, value)), previewOf: spec.preview } : {}),
     ...(changed ? {
@@ -300,7 +300,7 @@ export function itemMatches(item: { label: string; hint?: string; value?: unknow
 
 /**
  * A page as it shows with a search or with only what differs: sections that hold nothing are left out, a setting
- * found shows whatever its level, and the page says how many differ. Pure.
+ * and the page says how many differ. Pure.
  */
 export function pageView(
   screen: SettingsPageScreen, find: { text: string; changedOnly: boolean }, win: string,
@@ -315,7 +315,7 @@ export function pageView(
   for (const s of screen.sections) {
     const all = s.settings as unknown as ListedItem[];
     count += all.filter((i) => i.changed === true).length;
-    const hits = !filtering ? all : all.filter((i) => (!find.changedOnly || i.changed === true) && itemMatches(i, s.label, text)).map((i) => ({ ...i, shown: true }));
+    const hits = !filtering ? all : all.filter((i) => (!find.changedOnly || i.changed === true) && itemMatches(i, s.label, text));
     found += hits.length;
     if (filtering && !hits.length) continue;
     sections.push({ ...s, settings: hits as unknown as SettingsItem[] });
@@ -362,8 +362,8 @@ export function createSettingsPages(o: {
   const showing = new Map<string, string>();
   /** what is typed in a window's settings search, and whether only what differs shows */
   const finds = new Map<string, { text: string; changedOnly: boolean }>();
-  /** where each plugin opens, as last read from axHub */
-  const opens = new Map<string, OpensIn>();
+  /** owners whose saved Where it opens (retired) was looked for and removed, so it is looked for once */
+  const placementDropped = new Set<string>();
   let placeOpen = false;
   /**
    * The pages that came up by themselves, by window: whether the window was made for the page (else it was put away
@@ -471,17 +471,19 @@ export function createSettingsPages(o: {
     await save(ow, LISTED_DOC, rows);
   };
 
-  /* ---------------- where a plugin opens ---------------- */
+  /* ---------------- a plugin's icon on the desktop ---------------- */
 
-  const placement = async (ow: SettingsOwner): Promise<OpensIn> => {
-    const choices = opensChoices(ow);
-    if (choices.length === 1) return choices[0]!;
-    const known = opens.get(ow.id);
-    if (known) return known;
-    const saved = (await doc(ow, PAGE_DOC))[OPENS_IN_KEYS.placement];
-    const pick = choices.includes(saved as OpensIn) ? (saved as OpensIn) : opensDefault(ow);
-    opens.set(ow.id, pick);
-    return pick;
+  /**
+   * Where it opens is gone (Dec 31 2026): a choice saved before is never read, and its row on axHub is removed the
+   * first time its owner's page is looked at. A store that is away is asked again next time.
+   */
+  const dropPlacement = async (ow: SettingsOwner): Promise<void> => {
+    if (placementDropped.has(ow.id)) return;
+    try {
+      const s = store(ow);
+      if ((await s.value(RETIRED_PAGE_DOC, null)) !== null) await s.delete(RETIRED_PAGE_DOC);
+      placementDropped.add(ow.id);
+    } catch { /* no store here, or it is away: nothing reads the row meanwhile */ }
   };
   const iconShown = async (ow: SettingsOwner): Promise<boolean> => {
     const desk = await shell.desktop();
@@ -494,20 +496,20 @@ export function createSettingsPages(o: {
   /** Its icon is on unless it was taken off: a plugin on its own, or one whose manifest says `desktop`. */
   const iconDefault = (ow: SettingsOwner) => !ow.app || shell.apps().some((a) => a.id === ow.id && a.desktop === true);
   /** The Show on desktop switch of an owner. */
-  const iconItem = async (ow: SettingsOwner, base: { level: SettingsLevel; shown: boolean; owner: string }, id: string): Promise<ListedItem> => {
+  const iconItem = async (ow: SettingsOwner, id: string): Promise<ListedItem> => {
     const win = pageWindow(ow);
     const on = await iconShown(ow);
     const def = iconDefault(ow);
-    const iconKey = `${ow.id}.${OPENS_IN_KEYS.icon}`;
+    const iconKey = `${ow.id}.${DESKTOP_ICON_KEY}`;
     const host = ow.app ? ownerOf(ow.app)?.label ?? ow.app : '';
     return {
-      ...base, key: iconKey, setting: OPENS_IN_KEYS.icon, kind: 'switch', label: 'Show on desktop', value: on, changed: on !== def, default: def ? 'On' : 'Off',
+      owner: ow.id, key: iconKey, setting: DESKTOP_ICON_KEY, kind: 'switch', label: 'Show on desktop', value: on, changed: on !== def, default: def ? 'On' : 'Off',
       hint: on
         ? `${ow.label} has its icon on the desktop${host ? `: it opens in its own window, and stays in the nav of ${host}` : ''}.`
         : host
           ? `${ow.label} has no icon on the desktop. It still opens from the nav of ${host} and by voice.`
           : `${ow.label} has no icon on the desktop. It still opens by voice, from the dock when it is pinned, and from Settings.`,
-      address: settingAddress(win, iconKey), part: settingsPart(id, OPENS_IN_KEYS.icon),
+      address: settingAddress(win, iconKey), part: settingsPart(id, DESKTOP_ICON_KEY),
       flip: { id: `icon-${ow.id}`, label: on ? `Take ${ow.label} off the desktop` : `Put ${ow.label} on the desktop`, command: command(PAGE_COMMANDS.icon), args: { owner: ow.id, on: !on }, address: settingAddress(win, iconKey) },
       ...(on !== def ? { reset: { id: `reset-${dashed(iconKey)}`, label: 'Reset', hint: def ? `Put ${ow.label} back on the desktop` : `Take ${ow.label} off the desktop again`, command: command(PAGE_COMMANDS.icon), args: { owner: ow.id, on: def }, address: settingsButtonAddress(win, 'reset-icon') } } : {}),
     };
@@ -521,7 +523,7 @@ export function createSettingsPages(o: {
     return r.ok && isObj(r.file) && typeof r.file.name === 'string' ? r.file.name : '';
   };
   /** The sections of the settings an owner lists itself. */
-  const listedSections = async (ow: SettingsOwner, shown: (l: SettingsLevel) => boolean): Promise<SettingsSection[]> => {
+  const listedSections = async (ow: SettingsOwner): Promise<SettingsSection[]> => {
     const specs = listOf(ow).settings;
     if (!specs.length) return [];
     const h = await held(ow);
@@ -532,48 +534,23 @@ export function createSettingsPages(o: {
       const items: ListedItem[] = [];
       for (const spec of sec.settings) {
         const v = h[spec.key] ?? { value: spec.default };
-        items.push(listedItem(ow, spec, v, shown(spec.level as SettingsLevel), id, { canFile, ...(spec.type === 'file' ? { fileName: await fileName(ow, v.value) } : {}) }));
+        items.push(listedItem(ow, spec, v, id, { canFile, ...(spec.type === 'file' ? { fileName: await fileName(ow, v.value) } : {}) }));
       }
       out.push({ id, label: sec.label, part: settingsPart(id), settings: items as unknown as SettingsItem[] });
     }
     return out;
   };
-  /** Opens in: where a plugin with a screen opens, and its icon on the desktop. */
-  const opensSection = async (ow: SettingsOwner, shown: (l: SettingsLevel) => boolean): Promise<SettingsSection[]> => {
+  /** Desktop: the icon of a plugin with a screen of its own, on the desktop or not. */
+  const desktopSection = async (ow: SettingsOwner): Promise<SettingsSection[]> => {
     if (!hasScreen(ow)) return [];
-    const win = pageWindow(ow);
-    const sec = SETTINGS_SECTIONS.opens;
+    await dropPlacement(ow);
+    if (!iconOffered(ow)) return [];
+    const sec = SETTINGS_SECTIONS.desktop;
     const id = `${ow.id}-${sec.id}`;
-    const key = `${ow.id}.${OPENS_IN_KEYS.placement}`;
-    const choices = opensChoices(ow);
-    const now = await placement(ow);
-    const words = (c: OpensIn) => OPENS_IN.find((x) => x.id === c)!;
-    const base = { level: 'simple' as SettingsLevel, shown: shown('simple'), owner: ow.id };
-    if (choices.length === 1) {
-      const host = ownerOf(ow.app ?? '')?.label ?? ow.app ?? '';
-      const own = iconOffered(ow);
-      const item: ListedItem = {
-        ...base, key, setting: OPENS_IN_KEYS.placement, kind: 'info', label: 'Where it opens', value: `Inside ${host}`, changed: false, default: `Inside ${host}`,
-        hint: own
-          ? `${ow.label} is a screen of ${host}, reached from its nav. With Show on desktop on, its icon opens it in a window of its own too.`
-          : `${ow.label} is a screen of ${host}, reached from its menu. It has no window or desktop icon of its own.`,
-        address: settingAddress(win, key), part: settingsPart(id, OPENS_IN_KEYS.placement),
-      };
-      const list: ListedItem[] = own ? [item, await iconItem(ow, base, id)] : [item];
-      return [{ id, label: sec.label, part: settingsPart(id), settings: list as unknown as SettingsItem[] }];
-    }
-    const changed = now !== opensDefault(ow);
-    const pick: ListedItem = {
-      ...base, key, setting: OPENS_IN_KEYS.placement, kind: 'segmented', label: 'Where it opens', hint: words(now).hint, value: now, changed, default: words(opensDefault(ow)).label,
-      address: settingAddress(win, key), part: settingsPart(id, OPENS_IN_KEYS.placement),
-      options: choices.map((c) => ({ id: c, label: words(c).label, hint: words(c).hint, on: c === now, command: command(PAGE_COMMANDS.opens), args: { owner: ow.id, in: c }, address: settingsButtonAddress(win, `opens-${c}`) })),
-      ...(changed ? { reset: { id: `reset-${dashed(key)}`, label: 'Reset', hint: `Open ${ow.label} in ${words(opensDefault(ow)).label.toLowerCase()} again`, command: command(PAGE_COMMANDS.opens), args: { owner: ow.id, in: opensDefault(ow) }, address: settingsButtonAddress(win, 'reset-opens') } } : {}),
-    };
-    const icon = await iconItem(ow, base, id);
-    return [{ id, label: sec.label, part: settingsPart(id), settings: [pick, icon] as unknown as SettingsItem[] }];
+    return [{ id, label: sec.label, part: settingsPart(id), settings: [await iconItem(ow, id)] as unknown as SettingsItem[] }];
   };
   /** An app's page lists its plugins, each with the way to its own page. */
-  const pluginsSection = (ow: SettingsOwner, shown: (l: SettingsLevel) => boolean): SettingsSection[] => {
+  const pluginsSection = (ow: SettingsOwner): SettingsSection[] => {
     if (ow.kind !== 'app') return [];
     const mine = owners().filter((p) => p.kind === 'plugin' && p.app === ow.id);
     if (!mine.length) return [];
@@ -583,7 +560,7 @@ export function createSettingsPages(o: {
       const list = listOf(p);
       const key = `${p.id}.page`;
       return {
-        key, owner: p.id, setting: 'page', kind: 'action', label: `${p.label} settings`, value: '', changed: false, default: '', level: 'simple', shown: shown('simple'),
+        key, owner: p.id, setting: 'page', kind: 'action', label: `${p.label} settings`, value: '', changed: false, default: '',
         hint: list.settings.length ? `${p.label}: ${plural(list.settings.length, 'setting')} of its own.` : `${p.label}: ${list.none || 'no settings of its own.'}`,
         address: settingAddress(pageWindow(ow), key), part: settingsPart(id, p.id),
         action: { id: `page-${p.id}`, label: `${p.label} settings`, hint: `Open the settings of ${p.label}`, command: command(PAGE_COMMANDS.show), args: { owner: p.id }, address: settingsButtonAddress(pageWindow(ow), `page-${p.id}`) },
@@ -592,25 +569,20 @@ export function createSettingsPages(o: {
     return [{ id, label: sec.label, part: settingsPart(id), settings: items as unknown as SettingsItem[] }];
   };
 
-  const sections = async (app: ShellApp, shown: (l: SettingsLevel) => boolean): Promise<SettingsSection[]> => {
+  const sections = async (app: ShellApp): Promise<SettingsSection[]> => {
     const ow = ownerOf(app.id);
     if (!ow) return [];
-    return [...await listedSections(ow, shown), ...pluginsSection(ow, shown), ...await opensSection(ow, shown)];
+    return [...await listedSections(ow), ...pluginsSection(ow), ...await desktopSection(ow)];
   };
 
   /* ---------------- pages ---------------- */
 
-  const levelShown = (screen: AppSettingsScreen) => {
-    const rank = (l: string) => screen.levels.findIndex((x) => x.id === l);
-    return (l: SettingsLevel) => rank(screen.level) >= screen.levels.length - 1 || rank(l) <= rank(screen.level);
-  };
-  /** The page of a plugin of an app: its own sections, in its app's window, with the app's level toolbar. */
+  /** The page of a plugin of an app: its own sections, in its app's window. */
   const pluginPage = async (ow: SettingsOwner, host: AppSettingsScreen): Promise<SettingsPageScreen> => {
     const win = pageWindow(ow);
     const hostLabel = ownerOf(win)?.label ?? win;
-    const shown = levelShown(host);
     const list = listOf(ow);
-    const listed = await listedSections(ow, shown);
+    const listed = await listedSections(ow);
     // on the desktop it has no Appearance: its app has none there. Where its app is opened on its own it wears its
     // app's look: the app's two Appearance settings are here, and a change changes the app
     const look = host.sections.find((s) => s.id === SETTINGS_SECTIONS.appearance.id);
@@ -621,16 +593,16 @@ export function createSettingsPages(o: {
     const reset: SettingsSection[] = list.settings.length ? [{
       id: `${ow.id}-reset`, label: 'Reset', part: settingsPart(`${ow.id}-reset`),
       settings: [{
-        key: `${ow.id}.reset`, owner: ow.id, setting: 'reset', kind: 'action', label: `Reset ${ow.label} settings`, value: '', changed: false, default: '', level: 'simple', shown: shown('simple'),
+        key: `${ow.id}.reset`, owner: ow.id, setting: 'reset', kind: 'action', label: `Reset ${ow.label} settings`, value: '', changed: false, default: '',
         hint: `Every setting of ${ow.label} back to its default.`, address: settingAddress(win, `${ow.id}.reset`), part: settingsPart(`${ow.id}-reset`, 'reset'),
         action: { id: `reset-${ow.id}`, label: `Reset ${ow.label} settings`, hint: `Every setting of ${ow.label} back to its default`, command: command(PAGE_COMMANDS.restore), args: { owner: ow.id }, address: settingsButtonAddress(win, `reset-${ow.id}`), confirm: `Put every setting of ${ow.label} back to its default?` },
       } as ListedItem as unknown as SettingsItem],
     }] : [];
     return {
       ...host, open: true, label: `${ow.label} settings`,
-      sections: [...listed, ...appearance, ...await opensSection(ow, shown), ...reset],
+      sections: [...listed, ...appearance, ...await desktopSection(ow), ...reset],
       close: { id: 'close', label: 'Back', hint: `Back to ${hostLabel}`, command: command(PAGE_COMMANDS.hide), args: { app: win }, address: settingsButtonAddress(win, 'close') },
-      owner: { id: ow.id, label: ow.label, kind: ow.kind, app: win }, placement: await placement(ow), menu: [],
+      owner: { id: ow.id, label: ow.label, kind: ow.kind, app: win }, menu: [],
       ...(list.settings.length ? {} : { none: list.none || `${ow.label} has no settings of its own.` }),
     };
   };
@@ -646,7 +618,7 @@ export function createSettingsPages(o: {
       { id: 'all', label: 'All settings', command: command(PAGE_COMMANDS.all), args: {}, address: settingsButtonAddress(win, 'menu-all') },
     ];
     const page: SettingsPageScreen = shownPlugin ? { ...await pluginPage(shownPlugin, base), menu } : {
-      ...base, menu, owner: { id: win, label: ow?.label ?? win, kind: ow?.kind ?? 'app' }, placement: ow ? await placement(ow) : 'window',
+      ...base, menu, owner: { id: win, label: ow?.label ?? win, kind: ow?.kind ?? 'app' },
       ...(ow && !listOf(ow).settings.length && listOf(ow).none ? { none: listOf(ow).none } : {}),
     };
     if (!page.open) return page;
@@ -835,28 +807,6 @@ export function createSettingsPages(o: {
       },
     },
     {
-      id: PAGE_COMMANDS.opens, label: 'Pick where a plugin opens', group: 'Settings', address: at('opens'),
-      phrases: ['opens in *', 'open it in *', 'open this in *'],
-      run: async (args) => {
-        const ow = target(args.owner);
-        const choices = opensChoices(ow);
-        const w = cleanPhrase(args.in ?? args.words).replace(/^(?:a|an|its|the)\s+/, '').replace(/^own\s+/, '');
-        const pick = OPENS_IN.find((c) => c.id === args.in) ?? OPENS_IN.find((c) => c.id === w || cleanPhrase(c.label).replace(/^(?:a|an|its own|inside an)\s+/, '') === w || (w && cleanPhrase(c.label).includes(w)));
-        if (!pick) throw new ShellError('invalid', `It opens in one of: ${choices.map((c) => OPENS_IN.find((x) => x.id === c)!.label.toLowerCase()).join(', ')}.`);
-        if (!hasScreen(ow)) throw new ShellError('not_available', `${ow.label} has no screen of its own to place.`);
-        if (!choices.includes(pick.id)) {
-          throw new ShellError('not_available', ow.app
-            ? `${ow.label} is a screen of ${ownerOf(ow.app)?.label ?? ow.app}: it opens inside it and nowhere else.`
-            : `${ow.label} stands on its own, so there is no app to open it inside. It opens in: ${choices.map((c) => OPENS_IN.find((x) => x.id === c)!.label.toLowerCase()).join(', ')}.`);
-        }
-        const rows = await doc(ow, PAGE_DOC);
-        if (pick.id === opensDefault(ow)) delete rows[OPENS_IN_KEYS.placement]; else rows[OPENS_IN_KEYS.placement] = pick.id;
-        await save(ow, PAGE_DOC, rows);
-        opens.set(ow.id, pick.id);
-        return { owner: ow.id, placement: pick.id, message: `${ow.label} opens in ${pick.label.toLowerCase()}.`, settings: await pageNow(pageWindow(ow)) };
-      },
-    },
-    {
       id: PAGE_COMMANDS.icon, label: 'Show or hide a plugin\'s icon on the desktop', group: 'Settings', address: at('icon'),
       phrases: ['* the desktop icon', 'desktop icon *'],
       run: async (args) => {
@@ -933,14 +883,6 @@ export function createSettingsPages(o: {
 
   const desk = createDesktopSettings({
     shell, store: o.store, ...(o.skins ? { skins: o.skins } : {}),
-    // how a window opens, where the desktop has a choice: a plugin on its own with a screen picks its own window, a tab or a dialog
-    opens: async () => {
-      const out = [];
-      for (const ow of owners().filter((x) => isStandalone(x) && hasScreen(x) && opensChoices(x).length > 1)) {
-        out.push({ id: ow.id, label: ow.label, now: await placement(ow), choices: opensChoices(ow), byDefault: opensDefault(ow) });
-      }
-      return out;
-    },
     openPlace: async () => { const r = await shell.run(command(PAGE_COMMANDS.all), {}); if (!r.ok) throw new ShellError(r.code, r.message); return r; },
     // the tips an app or plugin on this desktop lists in its manifest come after the desktop's own; none over the Settings place
     tips: { ...(o.tips ?? {}), shipped: () => owners().flatMap((ow) => shippedTips(ow.id, ow.manifest)), covered: () => placeOpen },
@@ -1017,7 +959,7 @@ export function createSettingsPages(o: {
     shell.on('app.installed', () => { for (const x of owners()) if (x.kind === 'app') known.set(x.id, x); }),
     shell.on('app.uninstalled', (d) => {
       const id = idOf(d);
-      opens.delete(id);
+      placementDropped.delete(id);
       for (const [win, plugin] of [...showing]) if (win === id || plugin === id) showing.delete(win);
       finds.delete(id);
       const app = known.get(id);
@@ -1041,12 +983,11 @@ export function createSettingsPages(o: {
     owners,
     sections,
     listed: Object.freeze({
-      changed: async (appId: string) => { const ow = ownerOf(appId); return ow ? differs(ow, await held(ow)).length > 0 || (await placement(ow)) !== opensDefault(ow) : false; },
+      changed: async (appId: string) => { const ow = ownerOf(appId); return ow ? differs(ow, await held(ow)).length > 0 : false; },
       reset: async (appId: string) => {
         const ow = ownerOf(appId);
         if (!ow) return;
         await resetValues(ow);
-        if (opensChoices(ow).length > 1) { const rows = await doc(ow, PAGE_DOC); delete rows[OPENS_IN_KEYS.placement]; await save(ow, PAGE_DOC, rows); opens.delete(ow.id); }
       },
     }),
     views,
@@ -1074,7 +1015,6 @@ export function createSettingsPages(o: {
       const rows = await appRows(ow);
       return spec.key in rows ? rows[spec.key]! : spec.default;
     },
-    placement: async (ownerId: string) => { const ow = ownerOf(ownerId); return ow ? placement(ow) : 'window'; },
     listedLeft: async (appId: string) => {
       await clearing;
       try {

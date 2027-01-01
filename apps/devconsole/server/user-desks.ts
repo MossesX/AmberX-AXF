@@ -101,7 +101,7 @@ export function createUserHost(o: {
       // (a user's desktop is a desktop too: no app or plugin of theirs has Appearance, their look is their own box's)
       const defaults = createAppSettings({
         shell, desktop: true, assets: o.assets, info: (id) => apps?.apps().find((a) => a.id === id) ?? null, build: o.build,
-        sections: async (app, shown) => [...(pages ? await pages.sections(app, shown) : []), ...(filesUi ? [await filesUi.section(app, shown)] : [])],
+        sections: async (app) => [...(pages ? await pages.sections(app) : []), ...(filesUi ? [await filesUi.section(app)] : [])],
         listed: { changed: async (id) => (pages ? pages.listed.changed(id) : false), reset: async (id) => { await pages?.listed.reset(id); } },
       });
       const reg = createAppRegistry({ shell, catalog: userApps, loader, starter: () => starterOf(policy.last(), userApps()) });

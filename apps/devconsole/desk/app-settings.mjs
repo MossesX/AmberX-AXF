@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------ an app's settings screen */
 
-/** What is unfolded: an app's "More settings" container, a section made to collapse. Gone when the page is loaded again. */
+/** What is unfolded: a section made to collapse. Gone when the page is loaded again. */
 const unfolded = new Set();
 
 /** A button for something the settings screen says can be pressed: the shell's command, with the screen's own address. */

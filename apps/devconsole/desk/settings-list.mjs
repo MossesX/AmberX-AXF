@@ -144,9 +144,9 @@ function drawSettingsSearch(screen, commands) {
 }
 
 /**
- * The settings screen of the app in this window: the level toolbar, then a container per section (Appearance,
- * Notifications, About, Reset: the asset's order)
- * with the settings of the level picked, then the rest in a container of their own, folded until it is asked for.
+ * The settings screen of the app in this window: its search, then a container per section (Appearance,
+ * Notifications, About, Reset: the asset's order) with every setting of it. There are no levels: nothing is held
+ * back or folded away under More settings (Brett, Dec 31 2026: "I just want everything.").
  */
 function drawSettings(w, screen, commands, edited, editing, o = {}) {
   // in a dialog the dialog's own head has the name and the way back
@@ -154,24 +154,13 @@ function drawSettings(w, screen, commands, edited, editing, o = {}) {
     el('h2', 'fx-heading fx-heading--3', {}, screen.label),
     actionButton(screen.close, commands, 'fx-btn fx-btn--ghost', { label: screen.close.hint }, words(screen.close.label)))];
 
-  if (screen.levelBar) {
-    const seg = el('div', 'fx-seg', { role: 'group', 'aria-label': 'Settings level' });
-    for (const level of screen.levels) {
-      const b = actionButton(level, commands, `fx-seg__opt${level.on ? ' is-on' : ''}`, { pressed: level.on }, level.label);
-      seg.append(b);
-    }
-    nodes.push(el('div', 'fx-toolbar', { role: 'toolbar', 'aria-label': `${screen.label}: level`, 'data-axf-toolbar': `${screen.app}-settings-level`, 'data-axf-target': `${screen.address}/toolbar:level` }, seg));
-  }
-
   // a page made from a settings list (settings-page@1): its search, and why it lists nothing of its own when it says so
   if (screen.search) nodes.push(drawSettingsSearch(screen, commands));
   if (screen.none && !screen.search?.text && !screen.search?.changedOnly) nodes.push(el('p', 'fx-text fx-muted', { 'data-axf-settings-none': screen.owner?.id }, `No settings of its own. ${screen.none}`));
   if (screen.search?.none) nodes.push(stateBlock('empty', 'Nothing to show', screen.search.none, [settingsAction(screen.search.clear, commands, 'fx-btn fx-btn--primary')], { address: `${screen.address}/part:nothing-found` }));
 
-  const more = [];
   for (const section of screen.sections) {
-    const here = section.settings.filter((s) => s.shown);
-    more.push(...section.settings.filter((s) => !s.shown));
+    const here = section.settings;
     // a section that holds nothing says so in its own words (an app with no notifications); else it is not drawn
     if (!here.length && !(section.note && !section.settings.length)) continue;
     // a section made to collapse (an asset change) is folded under its heading; Show opens it until the page is loaded again
@@ -187,14 +176,6 @@ function drawSettings(w, screen, commands, edited, editing, o = {}) {
     nodes.push(asPiece(el('section', 'fx-card', { 'aria-label': section.label, 'data-axf-settings-section': section.id, 'data-fx-collapsible': made?.collapsed ? (folded ? 'closed' : 'open') : undefined },
       el('div', 'fx-card__head', {}, ...head),
       ...(folded ? [] : [el('div', 'fx-card__body fx-stack', {}, ...(here.length ? here.map((s) => drawSetting(s, commands)).filter(Boolean) : [el('p', 'fx-text fx-muted', {}, section.note)]))])), editing, made?.piece, commands));
-  }
-  if (more.length) {
-    const isOpen = unfolded.has(screen.app);
-    const fold = el('button', 'fx-btn fx-btn--ghost', { type: 'button', 'aria-expanded': String(isOpen), 'data-axf-target': `${screen.address}/button:more` }, words(isOpen ? 'Hide' : `Show ${more.length}`));
-    fold.addEventListener('click', (e) => { e.stopPropagation(); if (isOpen) unfolded.delete(screen.app); else unfolded.add(screen.app); paint(); });
-    nodes.push(el('section', 'fx-card', { 'aria-label': 'More settings', 'data-fx-collapsible': isOpen ? 'open' : 'closed', 'data-axf-settings-section': 'more' },
-      el('div', 'fx-card__head', {}, el('h3', 'fx-heading', {}, 'More settings'), fold),
-      ...(isOpen ? [el('div', 'fx-card__body fx-stack', {}, ...more.map((s) => drawSetting(s, commands)).filter(Boolean))] : [])));
   }
   return el('div', 'fx-tabgroup__body', { 'data-axf-target': screen.address, 'data-axf-settings': screen.app }, el('div', 'fx-stack', {}, ...nodes));
 }
