@@ -48,7 +48,7 @@ export interface TabNameOptions { sandbox?: boolean }
 export function toneOf(id: string): (typeof TAB_TONES)[number] {
   let h = 0;
   for (const ch of String(id)) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
-  return TAB_TONES[h % TAB_TONES.length];
+  return TAB_TONES[h % TAB_TONES.length] ?? TAB_TONES[0];
 }
 
 /** One line of plain words: spaces folded, ends trimmed, no " · " (it would cut the name on the app's tab strip). */

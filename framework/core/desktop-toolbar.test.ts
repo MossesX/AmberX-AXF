@@ -14,6 +14,7 @@
  * open menu; icons, names or both are the skin's (the stylesheet reads the look's stamp); every tool is reached by
  * keyboard and carries the command voice presses.
  */
+// @ts-nocheck -- node built-ins are typed by tsx at run time; the framework has no @types/node
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

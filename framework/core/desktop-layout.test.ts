@@ -9,6 +9,7 @@
  * other; the decisions change by the width of the window, not of the screen; the desktop is laid out the same as
  * before with the default setting; the setting's key, default and list of layouts match the layout assets there are.
  */
+// @ts-nocheck -- node built-ins are typed by tsx at run time; the framework has no @types/node
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

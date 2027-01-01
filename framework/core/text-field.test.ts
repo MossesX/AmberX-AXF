@@ -16,6 +16,7 @@
  * pasted paragraph wrap and never push the page sideways; the field is as high as today's when empty, grows to eight
  * lines and then scrolls inside; Enter; a reload; typing during a live update; code with its Wrap switch; names.
  */
+// @ts-nocheck -- node built-ins are typed by tsx at run time; the framework has no @types/node
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';

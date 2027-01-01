@@ -4,6 +4,7 @@
  *
  *   npx -y tsx framework/core/desktop-titlebar-edits.test.ts
  */
+// @ts-nocheck -- node built-ins are typed by tsx at run time; the framework has no @types/node
 import { SHELL_STORE_OWNER, createAmberxShell, type ShellStore } from './amberx-shell';
 import { TITLE_BAR_EDITS_DOC, TITLE_BAR_SLOTS, mergeTitleBarEdits, titleBarModel, titleBarOwnLayout } from './desktop-titlebar';
 import { TITLE_BAR_EDITS_MODULE, TITLE_BAR_EDIT_COMMANDS, createTitleBarEdits } from './desktop-titlebar-edits';

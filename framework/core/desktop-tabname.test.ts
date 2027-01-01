@@ -12,6 +12,7 @@
  * first in the sandbox, the tab's picture the app's icon in the look's colours; the page starts as Desktop and the
  * script carries the part.
  */
+// @ts-nocheck -- node built-ins are typed by tsx at run time; the framework has no @types/node
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

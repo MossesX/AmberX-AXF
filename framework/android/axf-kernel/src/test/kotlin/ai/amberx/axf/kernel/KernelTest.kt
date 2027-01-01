@@ -16,7 +16,11 @@ import kotlin.test.assertTrue
 /** Loads every shared framework asset (framework/assets) and drives the kernel the way the shell does. */
 class KernelTest {
     private val assetsDir = File("../../assets")
-    private fun assets() = assetsDir.walkTopDown().filter { it.isFile && it.extension == "json" }.mapNotNull { it.readText().parseJsonObject() }.toList()
+    // Asset types only the AmberX shell draws (framework/schemas/asset-types.amberx.json) never reach this port: the
+    // axf-assets module leaves their folders out of the APK, the way shared-assets.mjs keeps them out of the old apps.
+    private val shellOnlyTypes = (File("../../schemas/asset-types.amberx.json").readText().parseJsonObject()?.get("types") as? kotlinx.serialization.json.JsonObject)?.keys.orEmpty()
+    private fun assets() = assetsDir.walkTopDown().filter { it.isFile && it.extension == "json" }.mapNotNull { it.readText().parseJsonObject() }
+        .filter { (it["type"] as? kotlinx.serialization.json.JsonPrimitive)?.content !in shellOnlyTypes }.toList()
     private val manifest = AxfManifest.parse("""{"${'$'}axf":"manifest@1","app":{"id":"test","name":"Test","version":"0.1.0"},"framework":{"version":"0.2.0","template":"android-compose"},"targets":["android"],"startView":"home","defaults":${File("../../defaults.json").readText()}}""")!!
 
     @Test fun `every shared asset validates and loads`() {

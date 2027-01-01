@@ -15,6 +15,7 @@
  *   - a pack is fetched before one of its icons is asked for, or more than once
  *   - the check's lists differ from the ones the drawer reads
  */
+// @ts-nocheck -- node built-ins are typed by tsx at run time; the framework has no @types/node
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';

@@ -187,7 +187,7 @@ const wrongShapes: Array<[string, string, Record<string, unknown>, RegExp]> = [
   ['settings', 'a settings style that is not a name', { settingsStyle: ['agent-x'] }, /is not a settings style/],
   ['settings', 'a settings style in other letters', { settingsStyle: 'Agent X' }, /is not a settings style/],
   ['manifest', 'an icon that is not a name', { icon: 3 }, /icon is a name/],
-  ['manifest', 'where it opens', { opensIn: 'tab' }, /"opensIn" is not part of the contract/],
+  ['manifest', 'where it opens', { opensIn: 'tab' }, /"opensIn" is not part of the contract/], // settings-open-ok: proves the contract refuses it
   ['manifest', 'a frame of its own', { frame: { titleBar: 'mine' } }, /"frame" is not part of the contract/],
 ];
 for (const [rule, what, fields, says] of wrongShapes) {

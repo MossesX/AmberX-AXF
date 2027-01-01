@@ -11,6 +11,7 @@
  *   - the check (framework/spec/check-icon-packs.mjs) reads another list than this one
  *   - the format is no longer written down at the top of icon-names.ts
  */
+// @ts-nocheck -- node built-ins are typed by tsx at run time; the framework has no @types/node
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
