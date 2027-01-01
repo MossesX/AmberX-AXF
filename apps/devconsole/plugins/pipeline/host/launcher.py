@@ -32,6 +32,10 @@ hook (claude-sync) does not pour the hub's `_claude/` files into the build's wor
 files and fail the step). The launcher's own files (`pv1-*.log`, `pv1-*.jsonl`, the watch-live log) are kept out of
 git through the repo's `info/exclude` (`exclude_own_files`), so a step's diff and the PR's commit never carry them.
 A run name is at most 48 characters: the launcher's session-end line carries the name cut to 48.
+**The wake-up** (Jan 1 2027): inside a pass of drive.py (`AXF_PIPELINE_WAKE=on`) `start_step` also starts the run's
+waker (`start_waker`: `drive.py wake-after <name> <since>`), which waits for the run's session-end line (`wait_end`)
+and then wakes the pipeline (`drive.py wake`: one normal pass, queued behind a running one). `ends_since(offset)` is
+the cheap look the driver makes while a pass is busy with a split: which of the pipeline's runs ended since then.
 `host_ready()` says why this process can't run the pipeline's hands (no `gh`, no launcher script): the console
 container answers plans and reports, the driver on the VPS host (drive.py) does the git, gh and headless work.
 """
@@ -41,6 +45,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -286,7 +291,109 @@ def start_step(plan: dict[str, Any]) -> dict[str, Any]:
         os.utime(brief, (t, t))
     proc = subprocess.Popen(plan["argv"], cwd=wt, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL, start_new_session=True)
-    return {"since": since, "name": plan["name"], "pid": proc.pid}
+    waker = start_waker(plan["name"], brief.stat().st_mtime)
+    return {"since": since, "name": plan["name"], "pid": proc.pid, **({"waker": waker} if waker else {})}
+
+
+# ── the wake-up: a run that ends wakes the pipeline at once ─────────────────────────────────────────────────────────
+#
+# The headless launcher (deploy/claude-headless.sh) is shared with every other Claude run on the server and has no
+# hook of its own, so the pipeline watches its own runs: `start_step` starts, beside every run it launches, a small
+# waker (`drive.py wake-after <run name> <since>`) that waits for that run's session-end line and then asks for one
+# normal pass (`drive.py wake`). Only a run started by a pass of this pipeline gets one: drive.py sets WAKE_ENV for the
+# length of a pass, so tests, the console and every other caller of start_step start none. The cron sweep (every
+# minute) is the backup for a wake-up that got lost (a crash, a server restart).
+
+WAKE_ENV = "AXF_PIPELINE_WAKE"            # "on" while a pass of drive.py runs: the runs it starts get a waker
+WAKE_MAX_ENV = "AXF_PIPELINE_WAKE_MAX_S"  # how long a waker waits for its run at the most (tests: a short time)
+WAKE_MAX_S = 4 * 3600                     # past the driver's STEP_MAX_S (3 h): a run that long is the sweep's
+WAKE_OWNER_ENV = "AXF_PIPELINE_WAKE_OWNER"  # a pid: the waker also ends once it is gone (a test's own process)
+WAKE_POLL_S = 0.5                         # a waker looks at the launcher's events file this often (a stat; read only when it grew)
+DRIVE = Path(__file__).resolve().parents[1] / "drive.py"
+
+
+def events_file() -> Path:
+    """The launcher's own events file: a session-start and a session-end line per run."""
+    return Path(os.environ.get("AXF_HEADLESS_DIR") or "/var/tmp/axf-headless") / "events.jsonl"
+
+
+def start_waker(name: str, since: float) -> int | None:
+    """Start the waker of one run (only inside a pass of this pipeline: WAKE_ENV is "on"). Detached in a session of
+    its own, so the end of the pass (or its `timeout`) never takes it along; its output goes where the pass's goes
+    (the pipeline's log). → its pid, or None when none was started. A waker that cannot start changes nothing: the
+    sweep collects the run."""
+    if os.environ.get(WAKE_ENV) != "on" or not DRIVE.is_file():
+        return None
+    env = {k: v for k, v in os.environ.items() if k not in (WAKE_ENV, "AXF_PIPELINE_PASS_ENDS")}
+    try:
+        p = subprocess.Popen([sys.executable, str(DRIVE), "wake-after", name, f"{since:.3f}"], stdin=subprocess.DEVNULL,
+                             env=env, start_new_session=True, close_fds=True)
+    except OSError:
+        return None
+    return p.pid
+
+
+def ends_since(offset: int) -> tuple[int, list[str]]:
+    """The pipeline's runs (names `pv1-…`) whose session-end line was written after byte `offset` of the events file,
+    and the new offset. Cheap: a stat, and only what was added is read. A file that got shorter is read from the
+    start. offset -1 = where the file ends now (nothing is reported)."""
+    f = events_file()
+    try:
+        size = f.stat().st_size
+    except OSError:
+        return 0, []
+    if offset < 0 or size == offset:
+        return size, []
+    if size < offset:
+        offset = 0
+    try:
+        with f.open("rb") as fh:
+            fh.seek(offset)
+            chunk = fh.read(size - offset)
+    except OSError:
+        return offset, []
+    cut = chunk.rfind(b"\n") + 1   # a line still being written is read next time, whole
+    names = []
+    for line in chunk[:cut].decode(errors="replace").splitlines():
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict) and e.get("event") == "session-end" and str(e.get("name") or "").startswith("pv1-"):
+            names.append(str(e["name"]))
+    return offset + cut, names
+
+
+def wait_end(name: str, since: float, max_s: float | None = None, poll_s: float = WAKE_POLL_S) -> dict[str, Any] | None:
+    """Wait for the session-end line of run `name` (at or after `since`). → the line, or None when the wait ended
+    without one: after `max_s` (WAKE_MAX_ENV, else WAKE_MAX_S), once the launcher's events folder is gone (a test's
+    temp folder), or once the process WAKE_OWNER_ENV names is gone (a test's own). It only reads: it never touches the
+    run."""
+    import time
+    if max_s is None:
+        try:
+            max_s = float(os.environ.get(WAKE_MAX_ENV) or WAKE_MAX_S)
+        except ValueError:
+            max_s = WAKE_MAX_S
+    until = time.time() + max_s
+    owner = os.environ.get(WAKE_OWNER_ENV, "")
+    seen = -2
+    while True:
+        f = events_file()
+        if not f.parent.is_dir() or (owner.isdigit() and not Path(f"/proc/{owner}").exists()):
+            return None
+        try:
+            size = f.stat().st_size
+        except OSError:
+            size = -1
+        if size != seen:
+            seen = size
+            end = run_end(name, since)
+            if end is not None:
+                return end
+        if time.time() >= until:
+            return None
+        time.sleep(poll_s)
 
 
 def _at(iso: Any) -> float:
