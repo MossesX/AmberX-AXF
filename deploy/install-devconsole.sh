@@ -33,9 +33,10 @@
 #      by the console's update script; this never pulls)
 #      and /etc/cron.d/devconsole-land: every 5 minutes, the landing tick (deploy/devconsole-land.mjs --tick), which
 #      turns a landing asked in the selection matrix into a pull request and never merges anything itself
-#      and /etc/cron.d/devconsole-pipeline: every 2 minutes, on the odd minutes, one pass of the pipeline's driver on
-#      this host. The old pipeline's line runs on the even minutes and shares the driver's lock, so the two never
-#      start together, and a pass waits up to 45 seconds for the lock before it starts
+#      and /etc/cron.d/devconsole-pipeline: every minute, one pass of the pipeline's driver on this host (the sweep: a
+#      run of the pipeline that ends wakes it at once by itself, drive.py wake; the sweep picks up a wake-up that got
+#      lost). It shares the old pipeline's lock, so two passes never run together, and it waits up to 45 seconds for
+#      the lock before it starts
 #      and /etc/cron.d/devconsole-build-studio-copy: every 5 minutes until the switch, Build Studio's store read from
 #      the old one into this console (deploy/build-studio-copy.mjs; it only reads the old rows, and removes itself)
 #      and /etc/cron.d/devconsole-switch: every minute, one look of the switch from the old pipeline and back
@@ -443,13 +444,15 @@ if [ -d "$CRON_DIR" ] && [ "$CRON" != off ]; then
     printf '%s\n' "*/5 * * * * root flock -n /run/$NAME-land.lock $LAND_NODE $DIR/deploy/devconsole-land.mjs --tick >> $LAND_LOG 2>&1" > "$CRON_DIR/$NAME-land"
     chmod 644 "$CRON_DIR/$NAME-land"
   fi
-  # The pipeline's driver (the Pipeline plugin's host part): one pass every two minutes. Never for the sandbox (a
-  # sandbox builds nothing), and it does nothing until the plugin is switched on in the console. One pass at a time
-  # and never beside the old pipeline's: the driver takes the old pipeline's own lock file itself. The old pipeline's
-  # line runs on the even minutes (*/2) and takes that lock without waiting, so this one runs on the odd minutes
+  # The pipeline's driver (the Pipeline plugin's host part): the sweep, one pass every minute (Jan 1 2027; every two
+  # minutes before). A run of the pipeline that ends wakes it at once by itself (drive.py wake, started by the run's
+  # waker), so this line is the backup for a wake-up that got lost (a crash, a server restart); a sweep with nothing
+  # to do only reads. Never for the sandbox (a sandbox builds nothing), and it does nothing until the plugin is
+  # switched on in the console. One pass at a time and never beside the old pipeline's: the driver takes the old
+  # pipeline's own lock file itself. The sweep first waits up to $PIPE_LOCK_WAIT seconds for a pass that is still
+  # going (a wake-up's, or the old pipeline's on the even minutes) to let the lock go, instead of giving up at once
   # (two timers on the same minute made this pipeline lose the lock and skip its passes, 40 minutes of them on
-  # Dec 28 2026), and it first waits up to $PIPE_LOCK_WAIT seconds for a pass that is still going to let the lock go,
-  # instead of giving up at once. The wait only waits (it holds nothing afterwards); a pass that outlasts it is left
+  # Dec 28 2026, before it waited). The wait only waits (it holds nothing afterwards); a pass that outlasts it is left
   # alone and this pass says so and ends, as before.
   if [ "$SANDBOX" != 1 ] && [ -f "$PIPE_DRIVE" ] && command -v python3 >/dev/null 2>&1; then
     {
@@ -457,7 +460,7 @@ if [ -d "$CRON_DIR" ] && [ "$CRON" != off ]; then
       echo "SHELL=/bin/sh"
       echo "PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
       echo "HOME=/root"
-      echo "1-59/2 * * * * root if [ -f $PIPE_DRIVE ]; then flock -w $PIPE_LOCK_WAIT $PIPE_LOCK true; AXF_DEVCONSOLE_CONTAINER=$NAME AXF_DEVCONSOLE_DOMAIN=$DOMAIN timeout 900 python3 $PIPE_DRIVE pass >> $PIPE_LOG 2>&1; else rm -f $CRON_DIR/$NAME-pipeline; fi"
+      echo "* * * * * root if [ -f $PIPE_DRIVE ]; then flock -w $PIPE_LOCK_WAIT $PIPE_LOCK true; AXF_DEVCONSOLE_CONTAINER=$NAME AXF_DEVCONSOLE_DOMAIN=$DOMAIN timeout 900 python3 $PIPE_DRIVE pass >> $PIPE_LOG 2>&1; else rm -f $CRON_DIR/$NAME-pipeline; fi"
     } > "$CRON_DIR/$NAME-pipeline"
     chmod 644 "$CRON_DIR/$NAME-pipeline"
   else

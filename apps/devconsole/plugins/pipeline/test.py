@@ -1296,6 +1296,264 @@ check(plan_of(subid).get("status") == "landed" and not kept_left and not own_ref
       "sub build: it lands by itself when it is fixed, and then its kept branch and every marker are gone", [plan_of(subid).get("status"), kept_left, own_refs])
 os.environ.update(STUB_TOUCH="m.py", STUB_CMD="", STUB_HOLD="1")
 
+# 9c. the wake-up (Jan 1 2027): a run that ends wakes the pipeline at once; the sweep every minute is the backup ──────────
+# The host's own passes here are processes of their own (`drive.py pass`, what cron runs), with the real one-pass lock;
+# the runs they start get their wakers, which make `drive.py wake` passes by themselves. Everything goes to one log.
+check(run("pipeline.settings.set", {"key": "throttle", "value": False}).get("ok") is True,
+      "(the throttle is switched off for the host's own passes that follow: they never renice this host's real runs)")
+os.environ.update(AXF_PIPELINE_WAKE_MAX_S="900", AXF_PIPELINE_WAKE_WAIT_S="120", AXF_PIPELINE_WAKE_OWNER=str(os.getpid()), STUB_TOUCH="", STUB_HOLD="1",
+                  STUB_CMD='f="$AXF_HEADLESS_DIR/touch-$name"; [ -f "$f" ] && for x in $(cat "$f"); do echo "by $name" >> "$x"; done')
+WLOG = TMP / "host-passes.log"
+
+
+def host(*argv: str) -> int:
+    """One pass the way cron makes it: `drive.py pass`, a process of its own. Its wakers write to the same log."""
+    with WLOG.open("a") as f:
+        return subprocess.run([sys.executable, str(HERE / "drive.py"), *(argv or ("pass",))], stdout=f, stderr=subprocess.STDOUT, timeout=300).returncode
+
+
+def said_n(words: str) -> int:
+    return WLOG.read_text().count(words) if WLOG.exists() else 0
+
+
+def wait_for(cond, secs: float = 30) -> bool:
+    until = time.time() + secs
+    while time.time() < until:
+        if cond():
+            return True
+        time.sleep(0.1)
+    return bool(cond())
+
+
+def wakers() -> list[int]:
+    out = []
+    for pid in own_standins():
+        try:
+            if b"wake-after" in Path(f"/proc/{pid}/cmdline").read_bytes():
+                out.append(pid)
+        except OSError:
+            pass
+    return out
+
+
+def quiet(secs: float = 60) -> bool:
+    """No pass is going and no wake-up is in line (the one-pass lock and the wake-up's own are both free)."""
+    def free() -> bool:
+        for path in (os.environ["AXF_PIPELINE_LOCK"], os.environ["AXF_PIPELINE_LOCK"] + ".wake"):
+            h = D.lock(path)
+            if h is None:
+                return False
+            D.unlock(h)
+        return True
+    return wait_for(lambda: free() and free(), secs)
+
+
+def wake_build(title: str, files: list[list[str]], after_last: bool = True) -> tuple[str, list[str], dict[str, str]]:
+    """A build of len(files) steps, each changing its own files; the last one waits for all the others."""
+    pid_, ids_ = new_plan(title, [{"title": f"edit {' and '.join(fs)}", "files": fs} for fs in files])
+    names_ = {k: f"pv1-{pid_}-{k}"[:48] for k in ids_}
+    for k, fs in zip(ids_, files):
+        (HD / f"touch-{names_[k]}").write_text(" ".join(fs[:1] if k == ids_[-1] else fs))
+    return pid_, ids_, names_
+
+
+def wait_all(pid_: str, ids_: list[str]) -> None:
+    """The last step waits for every other one (Build Studio's own `after` names only the nearest step on a shared file)."""
+    s_ = ST.ShellStudio(ST.Door())
+    s_.driving()
+    s_.report({"id": pid_, "steps": [{"id": ids_[-1], "status": "todo", "after": ids_[:-1]}]}, "test")
+
+
+def let_end(*names_: str) -> None:
+    for n_ in names_:
+        (HD / f"go-{n_}").write_text("")
+
+
+def give_up(pid_: str) -> None:
+    run("pipeline.give-up", {"id": pid_, "confirm": True, "by": "Brett", "why": "wake-up drill done"})
+
+
+def statuses(pid_: str) -> list[str]:
+    return [x["status"] for x in plan_of(pid_)["steps"]]
+
+
+slots0 = (bs("pipeline.slots").get("slots") or {}).get("total") or 0
+bs("step-slots", {"value": max(slots0, 6), "by": "test"})
+# a step that waits for two others starts within seconds of the second one's end, not of the first's
+pw, (wa, wb, wc), nw = wake_build("Wake me", [["wa.py"], ["wb.py"], ["wa.py", "wb.py"]])
+bs("queue", {"id": pw})
+host()
+wait_all(pw, [wa, wb, wc])
+after_c = next((x.get("after") for x in plan_of(pw)["steps"] if x["id"] == wc), None)
+check(nw[wa] in launches() and nw[wb] in launches() and nw[wc] not in launches() and sorted(after_c or []) == sorted([wa, wb]) and len(wakers()) == 2,
+      "wake-up: the host's pass starts the two steps that wait for nothing, each with a waker; the third waits for both", [launches()[-3:], after_c, wakers()])
+n0 = said_n("drive: woken (")
+let_end(nw[wa])
+check(ended(nw[wa]) and wait_for(lambda: statuses(pw)[0] == "done", 30) and quiet(),
+      "wake-up: the first one ends and its waker makes a pass at once, which checks it off", [statuses(pw), said_n("drive: woken (") - n0])
+check(nw[wc] not in launches() and statuses(pw)[2] == "todo" and said_n("drive: woken (") - n0 == 1,
+      "wake-up: the step that waits for both does not start after the first", [statuses(pw), WLOG.read_text()[-600:]])
+let_end(nw[wb])
+ended(nw[wb])
+t_end = time.time()
+started_c = wait_for(lambda: nw[wc] in launches(), 30)
+took_c = time.time() - t_end
+check(started_c and took_c < 15, f"wake-up: it starts within seconds of the second one's end ({took_c:.1f} s; before: up to two minutes)", [statuses(pw), WLOG.read_text()[-800:]])
+quiet()
+check(re.search(rf"run-step started \({re.escape(wc)}\)[^\"]*; ready \d+ s before it started", WLOG.read_text()) is not None,
+      "wake-up: the step's line in the pipeline's log says how long it was ready before it started", WLOG.read_text()[-900:])
+
+# two that end at the same moment: one pass, and the step that needs both starts
+pw2, (wd, we, wf), nw2 = wake_build("Wake both", [["wd.py"], ["we.py"], ["wd.py", "we.py"]])
+bs("queue", {"id": pw2})
+host()
+wait_all(pw2, [wd, we, wf])
+check(nw2[wd] in launches() and nw2[we] in launches(), "wake-up: two more steps run", launches()[-3:])
+n0, q0 = said_n("drive: woken ("), said_n("one is already in line")
+let_end(nw2[wd], nw2[we])
+check(wait_for(lambda: nw2[wf] in launches(), 30) and quiet(), "wake-up: two that end at the same moment: the step that needs both starts", [statuses(pw2)])
+check(said_n("drive: woken (") - n0 == 1 and said_n("one is already in line") - q0 == 1,
+      "wake-up: two ends at the same moment make one pass, not one each", [said_n("drive: woken (") - n0, said_n("one is already in line") - q0])
+
+# ends during a pass: not lost, one more pass right after it, never two at once
+pw3, (wg, wh, wi), nw3 = wake_build("Wake later", [["wg.py"], ["wh.py"], ["wg.py", "wh.py"]])
+bs("queue", {"id": pw3})
+host()
+wait_all(pw3, [wg, wh, wi])
+check(nw3[wg] in launches() and nw3[wh] in launches(), "wake-up: two more steps run", launches()[-3:])
+busy = D.lock()   # a pass is going (this test holds the one-pass lock for it)
+n0, q0 = said_n("drive: woken ("), said_n("one is already in line")
+let_end(nw3[wg])
+ended(nw3[wg])
+time.sleep(2.5)
+let_end(nw3[wh])
+ended(nw3[wh])
+time.sleep(3)
+check(busy is not None and nw3[wi] not in launches() and said_n("drive: woken (") == n0 and said_n("one is already in line") - q0 == 1,
+      "wake-up: two ends while a pass is going: no second pass starts beside it, one wake-up waits in line, the other leaves it to that one",
+      [said_n("drive: woken (") - n0, said_n("one is already in line") - q0, WLOG.read_text()[-600:]])
+D.unlock(busy)
+check(wait_for(lambda: nw3[wi] in launches(), 30) and quiet() and said_n("drive: woken (") - n0 == 1 and statuses(pw3)[:2] == ["done", "done"],
+      "wake-up: the moment that pass ends one more pass runs: both are checked off and the step that needs them starts", [statuses(pw3), said_n("drive: woken (") - n0])
+
+let_end(nw[wc], nw2[wf], nw3[wi])
+check(quiet() and wait_for(lambda: not wakers(), 30) and all(statuses(x)[2] == "done" for x in (pw, pw2, pw3)),
+      "wake-up: the last steps end and are checked off; every waker has ended by itself", [[statuses(x) for x in (pw, pw2, pw3)], wakers()])
+for x in (pw, pw2, pw3):
+    give_up(x)
+host(); quiet()
+
+# no free slot, then one comes free
+used = (bs("pipeline.slots").get("slots") or {}).get("used") or 0
+bs("step-slots", {"value": used + 1, "by": "test"})
+pw4, (wj, wk), nw4 = wake_build("Wake for a slot", [["wj.py"], ["wk.py"]])
+(HD / f"touch-{nw4[wk]}").write_text("wk.py")
+bs("queue", {"id": pw4})
+host()
+check(nw4[wj] in launches() and nw4[wk] not in launches() and statuses(pw4) == ["running", "todo"], "wake-up: one slot free: one step runs, the other waits for a slot",
+      [statuses(pw4), bs("pipeline.slots").get("slots")])
+let_end(nw4[wj])
+ended(nw4[wj])
+t_end = time.time()
+check(wait_for(lambda: nw4[wk] in launches(), 30) and time.time() - t_end < 15, "wake-up: the run ends, its slot comes free, and the waiting step starts at once", statuses(pw4))
+let_end(nw4[wk])
+quiet(); wait_for(lambda: not wakers(), 30); give_up(pw4)
+bs("step-slots", {"value": max(slots0, 6), "by": "test"})
+host(); quiet()
+
+# a lost wake-up (the waker died: a crash, a restart) is picked up by the sweep; runs with no waker are collected as usual
+pw5, (wl, wm), nw5 = wake_build("Wake lost", [["wl.py"], ["wl.py", "wm.py"]])
+bs("queue", {"id": pw5})
+host()
+for w in wakers():
+    os.kill(w, signal.SIGKILL)
+let_end(nw5[wl])
+ended(nw5[wl])
+time.sleep(3)
+check(nw5[wm] not in launches() and statuses(pw5)[0] == "running", "wake-up: a waker that died wakes nothing (the run's end waits)", statuses(pw5))
+host()   # the sweep: cron's pass every minute
+check(nw5[wm] in launches() and statuses(pw5) == ["done", "running"], "wake-up: the next sweep checks it off and starts the step that waited", statuses(pw5))
+let_end(nw5[wm])
+quiet(); wait_for(lambda: not wakers(), 30); give_up(pw5)
+host(); quiet()
+
+# paused, and switched off: the wake-up's pass starts nothing
+pw6, (wn, wo), nw6 = wake_build("Wake paused", [["wn.py"], ["wn.py", "wo.py"]])
+bs("queue", {"id": pw6})
+host()
+check(nw6[wn] in launches(), "wake-up: a step runs", statuses(pw6))
+bs("pause", {"by": "test", "why": "wake-up drill"})
+n0 = said_n("drive: woken (")
+let_end(nw6[wn])
+ended(nw6[wn])
+check(wait_for(lambda: said_n("drive: woken (") > n0, 30) and quiet() and nw6[wo] not in launches() and statuses(pw6) == ["done", "todo"],
+      "wake-up: paused: the wake-up's pass checks the step off and starts nothing", statuses(pw6))
+bs("resume", {"by": "test"})
+host()
+check(nw6[wo] in launches(), "wake-up: resumed: the next pass starts it", statuses(pw6))
+check(run("pipeline.off", {"confirm": True, "by": "Brett"}).get("switched") is True, "wake-up: the pipeline is switched off with a run going")
+n0 = said_n("drive: woken (")
+let_end(nw6[wo])
+ended(nw6[wo])
+check(wait_for(lambda: said_n("drive: woken (") > n0, 30) and quiet() and statuses(pw6)[1] == "running" and "the pipeline is switched off" in WLOG.read_text().split("drive: woken (")[-1],
+      "wake-up: switched off: the wake-up's pass does nothing at all (the run's end is not even collected)", statuses(pw6))
+check(run("pipeline.on", {"confirm": True, "by": "Brett"}).get("switched") is True, "wake-up: switched on again")
+host()
+check(statuses(pw6) == ["done", "done"] and wait_for(lambda: not wakers(), 30), "wake-up: the next pass collects it; no waker is left", [statuses(pw6), wakers()])
+give_up(pw6)
+host(); quiet()
+
+# the waker ends by itself: its folder gone, its time up, its test process gone; and only this pipeline's runs count
+_wd = Path(tempfile.mkdtemp(prefix="waker-", dir=TMP))
+_keep = os.environ["AXF_HEADLESS_DIR"]
+try:
+    os.environ["AXF_HEADLESS_DIR"] = str(_wd)
+    t0 = time.time()
+    check(PV.launcher.wait_end("pv1-none-s", 0, max_s=1) is None and time.time() - t0 < 3, "a waker ends by itself after its time limit (15 minutes in these tests; 1 s here)")
+    import threading  # noqa: E402
+    threading.Timer(0.5, lambda: __import__("shutil").rmtree(_wd, ignore_errors=True)).start()
+    t0 = time.time()
+    check(PV.launcher.wait_end("pv1-none-s", 0, max_s=30) is None and time.time() - t0 < 3, "a waker ends by itself when its test's folder is gone")
+    _wd.mkdir()
+    os.environ["AXF_PIPELINE_WAKE_OWNER"] = str(_dead.pid)
+    t0 = time.time()
+    check(PV.launcher.wait_end("pv1-none-s", 0, max_s=30) is None and time.time() - t0 < 3, "a waker ends by itself when its test process is gone")
+    os.environ["AXF_PIPELINE_WAKE_OWNER"] = str(os.getpid())
+    # a slow split does not hold back a ready step: a pipeline run's end is seen while split_next still runs
+    ev = _wd / "events.jsonl"
+    ev.write_text("")
+    seen: list = []
+    t_line = [0.0]
+
+    def _slow_split() -> dict:
+        time.sleep(1)
+        with ev.open("a") as f:   # another Claude run on this server ends: not this pipeline's, nothing moves
+            f.write(json.dumps({"event": "session-end", "name": "some-other-session", "exit": 0, "at": "2027-01-01T00:00:00Z"}) + "\n")
+        time.sleep(3)
+        t_line[0] = time.time()
+        with ev.open("a") as f:
+            f.write(json.dumps({"event": "session-end", "name": "pv1-p-x-s-y", "exit": 0, "at": "2027-01-01T00:00:00Z"}) + "\n")
+        time.sleep(6)
+        return {"took": "p-new", "ok": True}
+
+    import types as _types  # noqa: E402
+    fake = _types.SimpleNamespace(launcher=PV.launcher, split_next=_slow_split)
+    got = DRV._split(fake, PV.launcher.ends_since, PV.launcher.ends_since(-1)[0], lambda names_: seen.append((time.time(), names_)))
+    check(got == {"took": "p-new", "ok": True} and len(seen) == 1 and seen[0][1] == ["pv1-p-x-s-y"] and seen[0][0] - t_line[0] < 3.5,
+          "a split that takes long: a pipeline run's end is seen within seconds while it still runs, and the ready steps start then (another session's end moves nothing)",
+          [got, seen, t_line])
+    check(DRV._split(_types.SimpleNamespace(split_next=lambda: {"took": ""}), None, -1, None) == {"took": ""}, "a pipeline with no launcher look splits as before")
+finally:
+    os.environ["AXF_HEADLESS_DIR"] = _keep
+    import shutil as _sh  # noqa: E402
+    _sh.rmtree(_wd, ignore_errors=True)
+check(not wakers(), "wake-up: no waker is left behind", wakers())
+check(run("pipeline.settings.set", {"key": "throttle", "value": True}).get("ok") is True, "(the throttle is switched back on)")
+bs("step-slots", {"value": slots0 or 4, "by": "test"})
+os.environ.update(STUB_TOUCH="m.py", STUB_CMD="", STUB_HOLD="1")
+for k in ("AXF_PIPELINE_WAKE_MAX_S", "AXF_PIPELINE_WAKE_WAIT_S", "AXF_PIPELINE_WAKE_OWNER"):
+    os.environ.pop(k, None)
+
 # 10. the test lane; off; the driver handed back ────────────────────────────────────────────────────────────────────────
 pt, (st_,) = new_plan("Drill", [{"title": "edit f", "files": ["f.py"]}])
 os.environ.update(STUB_TOUCH="f.py")

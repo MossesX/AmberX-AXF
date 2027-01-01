@@ -44,6 +44,13 @@ left (`open_pr`'s second look): a finished step that turns out to need the faile
 nothing left to land is reported failed. A move that git could not finish is held under reason `move` and finished
 on the next pass (never left half).
 
+**A ready step never waits behind something slow** (Jan 1 2027). In every round the building builds move first
+(collect, then start what is ready), before builds that wait on GitHub or a merge. A split of a new build can take
+many minutes (the splitter's model call): it runs on a thread of its own (`_split`) while the pass looks every
+SPLIT_LOOK_S whether a run of the pipeline ended (launcher.ends_since), and when one did the builds that were building
+move at once, in the same pass. A step that starts says in its `did` line how long it was ready before it started
+(since the last step of its wait list ended: that run's own end line when it was collected now).
+
 **Never skip a queued build, never silent.** Anything else that can't move holds the line (the cap keeps the queue
 waiting behind it) and is listed in `stuck`: a step that has run longer than STEP_MAX_S, a run still reported quiet for
 over QUIET_MAX_S (a fallback: `collect` stops a run that shows no sign of work for jam.HANG_S, host/hang.py, and re-runs it like a crash,
@@ -85,10 +92,14 @@ waits on the test lane, and the other way round.
 """
 from __future__ import annotations
 
+import contextvars
+import threading
+import time
 from datetime import datetime, timezone
 from typing import Any, Callable
 
 PASSES = 8
+SPLIT_LOOK_S = 2.0   # while a split runs, the pass looks this often whether a run of the pipeline ended (a stat of the launcher's events file)
 STEP_MAX_S = 3 * 3600
 CI_MAX_S = 2 * 3600
 QUIET_MAX_S = 15 * 60
@@ -298,8 +309,14 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
         if paused:
             return moved
         if plan.get("state") == "run":
+            ended = _ended_at(pv, r.get("finished") or [])
             for sid in plan.get("run") or []:
-                account(call("run-step", pv.run_step, bid, sid), f"step {names.get(sid, sid)}")
+                got = call("run-step", pv.run_step, bid, sid)
+                account(got, f"step {names.get(sid, sid)}")
+                if got.get("state") == "started" and did:   # the step's log line says how long it was ready before it started
+                    waited = _ready_for(b, sid, ended, time.time())
+                    if waited is not None:
+                        did[-1] = f"{did[-1]}; ready {_took(waited)} before it started"
         elif plan.get("state") == "all-done":
             left(call("open-pr", pv.open_pr, bid).get("moved"))   # the tests ran on what is left: a finished step that needs the failed one moved too
         return moved
@@ -361,7 +378,6 @@ def _emergency_head(s: Any) -> bool:
 
 
 def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
-    import time
     now = time.time() if now is None else now
     s = pv.studio()
     did: list[str] = []
@@ -374,11 +390,14 @@ def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
     paused = False
     thr = _throttle(pv, did)
     _kills(pv, did)   # steps Build Studio asks to stop (the time cap's Stop, the loop check): stopped first
+    look = getattr(getattr(pv, "launcher", None), "ends_since", None)
     for _ in range(PASSES):
+        mark = _mark(look)   # where the launcher's events file ends now: a run that ends from here on is seen during a split
         c = s.control()
         paused = bool(c.get("paused"))
         moved = False
-        running = s.running()
+        # building builds first: starting a step that is ready is quick, and never waits behind a slow merge or GitHub
+        running = sorted(s.running(), key=lambda b: b.get("status") != "building")
         for gone in [k for k in (*stuck, *fixing) if k not in {b["id"] for b in running}]:  # it failed or landed in this pass
             stuck.pop(gone, None), fixing.pop(gone, None)
         signin.clear()  # each round says afresh who needs a sign-in
@@ -391,7 +410,16 @@ def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
         # every slot full (or the line held by a stuck build): an emergency send at the head still starts at once, in
         # the emergency lane (Build Studio's model.take; `startable` counts it)
         if not paused and c.get("startable", c.get("room", 0)) > 0 and not waiting and (not stuck or _emergency_head(s)):
-            r = pv.split_next()
+            building = {b["id"] for b in running if b.get("status") == "building"}
+
+            def quick(ended: list[str]) -> None:
+                """A run ended while the split runs: the building builds move at once (collect, then start what is ready)."""
+                for b in s.running():
+                    if b["id"] in building:
+                        stuck.pop(b["id"], None), fixing.pop(b["id"], None)
+                        advance(pv, b, bool(s.control().get("paused")), time.time(), did, stuck, events, fixing, signin, parked)
+
+            r = _split(pv, look, mark, quick if building else None)
             if r.get("took") and r.get("ok") and r.get("state") == "failed":   # an empty plan: failed at once, the line moves on
                 moved = True
                 did.append(f"{r.get('title') or r['took']}: failed from the queue, {r.get('note')}")
@@ -427,6 +455,96 @@ def _drive(pv: Any, now: float | None, lane: str) -> dict[str, Any]:
             "stuck": list(stuck.values()), "fixing": list(fixing.values()), "signin": list(signin.values()), "parked": list(parked.values()), "events": events, "idle": idle, "paused": bool(c.get("paused")), "note": note,
             **({"throttle": thr} if thr else {}),
             **({"stepSlots": {k: sl.get(k) for k in ("total", "used", "free")}} if sl else {})}
+
+
+def _mark(look: Callable[[int], tuple[int, list[str]]] | None) -> int:
+    if look is None:
+        return -1
+    try:
+        return look(-1)[0]
+    except Exception:  # noqa: BLE001 — no look during the split: the next round collects, as before
+        return -1
+
+
+def _split(pv: Any, look: Callable[[int], tuple[int, list[str]]] | None, mark: int, quick: Callable[[list[str]], None] | None) -> dict[str, Any]:
+    """split_next, without holding back a step that is ready. A split can take many minutes (the splitter's model
+    call); when a run of the pipeline ends meanwhile (launcher.ends_since, looked at every SPLIT_LOOK_S from where the
+    round began), `quick` moves the builds that were building at once: the step is checked off and every step that
+    waited for it starts, in this same pass. The split runs on a thread of its own in the lane it was asked in; the
+    pass waits for it before it goes on. With no look (a pipeline without the launcher's) it is a plain call."""
+    if look is None or quick is None or mark < 0:
+        return pv.split_next()
+    box: dict[str, Any] = {}
+    ctx = contextvars.copy_context()   # the lane (use_lane) goes with it
+
+    def work() -> None:
+        try:
+            box["r"] = ctx.run(pv.split_next)
+        except BaseException as e:  # noqa: BLE001 — raised again in the pass
+            box["e"] = e
+
+    t = threading.Thread(target=work, name="axf-pipeline-split", daemon=True)
+    t.start()
+    try:
+        while True:
+            t.join(SPLIT_LOOK_S)
+            try:
+                mark, ended = look(mark)
+            except Exception:  # noqa: BLE001 — looked at again in a moment
+                ended = []
+            if ended:
+                quick(ended)
+            if not t.is_alive():
+                break
+    finally:
+        t.join()
+    if "e" in box:
+        raise box["e"]
+    return box.get("r") or {}
+
+
+def _ended_at(pv: Any, finished: list[dict[str, Any]]) -> dict[str, float]:
+    """When the runs of the steps collected now really ended (their session-end line): step id -> epoch seconds."""
+    end = getattr(getattr(pv, "launcher", None), "run_end", None)
+    out: dict[str, float] = {}
+    for f in finished:
+        if f.get("status") == "done" and f.get("name") and end is not None:
+            try:
+                e = end(f["name"], 0)
+                if e:
+                    out[str(f.get("step"))] = datetime.fromisoformat(str(e.get("at")).replace("Z", "+00:00")).timestamp()
+            except (ValueError, OSError, TypeError):
+                continue
+    return out
+
+
+def _ready_for(b: dict[str, Any], sid: str, ended: dict[str, float], now: float) -> float | None:
+    """How long a step was ready before it started: since the last step of its wait list ended (the run's own end
+    when it was collected in this round, else when Build Studio took it as done), or, with no wait list, since the
+    build went building. None when it cannot be told."""
+    steps = {x["id"]: x for x in b.get("steps") or []}
+    st = steps.get(sid) or {}
+    times = []
+    for a in st.get("after") or []:
+        if a in ended:
+            times.append(ended[a])
+        elif a in steps:
+            t = steps[a].get("updatedAt") or ""
+            if t:
+                times.append(now - _age(t, now))
+    if not times and not st.get("after"):
+        t = b.get("statusAt") or ""
+        if t:
+            times.append(now - _age(t, now))
+    return max(0.0, now - max(times)) if times else None
+
+
+def _took(secs: float) -> str:
+    secs = int(round(secs))
+    if secs < 60:
+        return f"{secs} s"
+    m, sec = divmod(secs, 60)
+    return f"{m} min" + (f" {sec} s" if sec else "") if m < 60 else f"{m // 60} h {m % 60} min"
 
 
 def _idle(pv: Any, s: Any, skip: set[str]) -> list[dict[str, Any]]:
