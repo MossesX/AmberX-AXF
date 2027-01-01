@@ -1098,6 +1098,17 @@
         "data-fx-dialog-header": "plain"
       }
     },
+    "default": {
+      "vars": {
+        "--fx-dialog-w": "520px"
+      },
+      "attrs": {
+        "data-fx-dialog": "modal",
+        "data-fx-backdrop": "dim",
+        "data-fx-dialog-anim": "fade",
+        "data-fx-dialog-header": "plain"
+      }
+    },
     "dense-ops": {
       "vars": {
         "--fx-dialog-w": "440px"

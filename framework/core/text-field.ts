@@ -149,7 +149,7 @@ export function ownTextFields(source: string): Array<{ line: number; what: strin
   lines.forEach((text, i) => {
     if (/^\s*(?:\/\/|\*|\/\*)/.test(text)) return;
     for (const m of text.matchAll(/(?:el\(\s*|createElement\(\s*)['"](input|textarea)['"]([^\n]*)|<(input|textarea)\b([^>\n]*)/g)) {
-      const tag = (m[1] ?? m[3]).toLowerCase();
+      const tag = (m[1] ?? m[3] ?? '').toLowerCase();
       // (what is made may go on over the next lines: its type is looked for there too)
       const rest = `${m[2] ?? m[4] ?? ''}${/[{(,]\s*$/.test(text) ? ` ${lines.slice(i + 1, i + 4).join(' ')}` : ''}`;
       if (tag === 'textarea') { out.push({ line: i + 1, what: 'a text box of its own (textarea): use the shared text field' }); continue; }

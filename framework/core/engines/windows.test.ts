@@ -13,6 +13,7 @@
  *   - a resize from any edge or corner, or "smaller" by voice, takes a window under its app's smallest size
  *   - the voice moves (bigger, smaller, left, right, full screen, put it back) do not do what they say
  */
+// @ts-nocheck -- node built-ins are typed by tsx at run time; the framework has no @types/node
 import assert from 'node:assert/strict';
 import {
   CASCADE_STEP, FLOAT_GAP_MAX, FLOAT_GAP_MIN, NUDGE_SIDES, RESIZE_EDGES, WINDOW_FLOAT_CONTRACT, WINDOW_MIN, WindowManager,
