@@ -177,6 +177,8 @@ export const STARTING_LINES: ReadonlyArray<{ id: string; name: string; text: str
     text: 'It works on Brett\'s phone as well as on a computer: laid out for a narrow screen, nothing runs off the side, and everything can be tapped with a finger.' },
   { id: 'l-text-wraps', group: 'Look', name: 'Text always wraps',
     text: 'Every text box and text field wraps its words onto the next line, so a long name never runs off the side. It uses the framework\'s shared text field, never a one-line field of its own.' },
+  { id: 'l-edit-mode', group: 'Look', name: 'Every piece of the screen can be changed in edit mode',
+    text: 'In edit mode every piece of its screen (each tab, toolbar, panel, list and field) can be picked and changed, because every piece has an id of its own. A piece that must stay as it is is named in its manifest under "edit": { "fixed": [{ "piece": "<id>", "reason": "<why>" }] }, with the reason in plain words.' },
 ]);
 export const STARTED_BY = 'The first build of Every App';
 

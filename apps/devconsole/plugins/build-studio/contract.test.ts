@@ -109,6 +109,23 @@ async function main() {
     check('what a pipeline is sent holds them where the contract says, under its heading line', sentStep.text === `T\n\n${sub.brief.head}\n\n3.1 A\nB\n\n3.2 C` && P.stepBrief('', sentStep).includes(`${sub.brief.head}\n\n3.1 A\nB\n\n3.2 C`) && M.SUB_STEPS_HEAD === sub.brief.head, sentStep.text);
     check('the model keeps the contract\'s cap and undo kind', M.SUB_STEPS_MAX === sub.max && M.SUB_STEP_UNDO === sub.undoKind
       && M.subStepCount(M.normStep({ id: 's-d', title: 'S', [sub.field]: Array.from({ length: sub.max + 5 }, (_x, i) => ({ title: `u${i}` })) })) === sub.max);
+
+    // a step tests only what it touched (Brett, Jan 1 2027): the brief's Done means names `ci-scope.mjs tests --step`,
+    // the old line (`tests --run`, "exactly what CI runs") is gone, and the framework rules say the same words
+    const done = CONTRACT.stepBrief.doneMeans as readonly string[];
+    const sent = P.stepBrief('', { title: 'T', text: 'Do it', files: ['a.ts'] });
+    check('the Done means line sends a step to its own tests only: tests --step, in the foreground, once, never the whole set, what CI runs or a second copy of main',
+      done.some((c) => c.includes('`node framework/cli/ci-scope.mjs tests --step --run <the files this step touched>` and nothing more, in the foreground, once') && c.includes('Never the whole set, never what CI runs, never against a second copy of main'))
+      && sent.includes('ci-scope.mjs tests --step --run'), done.join('\n'));
+    check('the old line is out of the brief', !sent.includes('ci-scope.mjs tests --run') && !sent.includes('exactly what CI runs') && done.every((c) => !c.includes('ci-scope.mjs tests --run')), sent);
+    const { readFileSync } = await import('node:fs');
+    const rules = JSON.parse(readFileSync(new URL('../../../../framework/schemas/framework-rules.json', import.meta.url), 'utf8')).store.rows as Array<Record<string, any>>;
+    const dm = rules.find((r) => r.id === 'pipeline-step-done-means');
+    const only = rules.find((r) => r.id === 'pipeline-step-tests-only-what-it-touched');
+    check('the framework rule pipeline-step-done-means holds the same Done means words', !!dm && dm.owner === 'pipeline' && JSON.stringify(dm.value?.doneMeans) === JSON.stringify(done), JSON.stringify(dm?.value));
+    check('and the rule "A step tests only what it touched" sits next to it: on, for all builds, Brett\'s words as the why',
+      !!only && only.title === 'A step tests only what it touched' && only.owner === 'pipeline' && only.state === 'on' && JSON.stringify(only.appliesTo) === '["all"]'
+      && String(only.why).includes('I want all builds to only run any tests on what was touched, except the end.') && rules.indexOf(only) === rules.indexOf(dm!) + 1, JSON.stringify(only));
   }
 
   /* ---------------------------------------------------------------- through the shell only */

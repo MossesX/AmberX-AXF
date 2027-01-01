@@ -235,6 +235,13 @@ async function main() {
   const brief = stepBrief('Rules every build follows:\n1. One', { title: 'T', text: 'Do it', files: ['a.ts'], checks: ['It is fast'] });
   check('a brief is the rules, the step, its files, then Done means with the step\'s own checks first', brief.startsWith('Rules every build follows:') && brief.includes('Step: T\n\nDo it') && brief.includes('Files this step may touch:\n- a.ts')
     && brief.includes('Done means:\n1. It is fast\n2. Only the files this step lists changed'), brief);
+  // a step tests only what it touched (Brett, Jan 1 2027): the brief names `tests --step`, never CI's whole set
+  const OLD_TEST_LINE = 'The plugin or app tests that cover those files pass (`node framework/cli/ci-scope.mjs tests --run` runs exactly what CI runs for this change; never a whole-repo sweep), and nothing that passed before fails now.';
+  check('the brief a step is sent tells it to run only the tests of the files it touched (ci-scope tests --step), in the foreground, once, never the whole set or what CI runs',
+    brief.includes('3. Only the tests of the files this step touched pass: run `node framework/cli/ci-scope.mjs tests --step --run <the files this step touched>` and nothing more, in the foreground, once')
+    && brief.includes('Never the whole set, never what CI runs, never against a second copy of main: the whole set runs once, on the PR, when every step is in.'), brief);
+  check('and no longer the old line: no `ci-scope.mjs tests --run`, no "exactly what CI runs"',
+    !brief.includes(OLD_TEST_LINE) && !brief.includes('ci-scope.mjs tests --run') && !brief.includes('exactly what CI runs') && CONTRACT.stepBrief.doneMeans.every((c) => !c.includes('ci-scope.mjs tests --run')), brief);
 
   // sub-steps under a step (Dec 30 2026): part of the brief, and of the plan as text; a step with none is as it was
   {

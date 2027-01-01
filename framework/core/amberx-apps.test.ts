@@ -23,6 +23,7 @@ import {
 } from './amberx-apps';
 import { DESKTOP_DOC, DOCK_DOC, windowAddress } from './amberx-desktop';
 import { SHELL_STORE_OWNER, createAmberxShell, type ShellStore } from './amberx-shell';
+import { editFixedOf, pluginManifestProblems } from './amberx-plugin-contract';
 import { PLUGIN_FRAME, createPluginLoader, type PluginFolder, type PluginManifest, type PluginModule, type PluginStore } from './amberx-plugin-loader';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -94,6 +95,15 @@ const wrong: Array<[string, unknown]> = [
   ['itself as a plugin', { ...NOTES, plugins: ['notes'] }], ['a key the contract does not name', { ...NOTES, commands: [] }], ['a bad icon', { ...NOTES, icon: '<svg>' }],
 ];
 for (const [name, m] of wrong) check(`a manifest with ${name} is refused`, appManifestProblems(m).length > 0);
+
+// edit mode: the pieces that may not be moved, read the same as a plugin's manifest reads them
+check('an app manifest without "edit" is fine, and fixes nothing', !('edit' in NOTES) && same(appManifestProblems(NOTES), []) && same(editFixedOf(NOTES), []));
+const FIXED = { ...NOTES, edit: { fixed: [{ piece: 'id', reason: 'why' }] } };
+check('an app manifest with a fixed piece and its reason is accepted, and the list is read back', same(appManifestProblems(FIXED), []) && same(editFixedOf(FIXED), [{ piece: 'id', reason: 'why' }]) && (APP_MANIFEST_KEYS as readonly string[]).includes('edit'), JSON.stringify(appManifestProblems(FIXED)));
+const unreasoned = appManifestProblems({ ...NOTES, edit: { fixed: [{ piece: 'record-button' }] } });
+check('an app\'s piece without a reason is refused in plain words: it names the piece and says a reason is needed', unreasoned.length === 1 && unreasoned[0]!.includes('"record-button"') && /needs a reason/.test(unreasoned[0]!), JSON.stringify(unreasoned));
+const sameWords = (edit: unknown) => same(appManifestProblems({ ...NOTES, edit }), pluginManifestProblems({ $axf: PLUGIN_FRAME, id: 'p', label: 'P', version: '1.0.0', edit }));
+check('an app and a plugin refuse the same edit with the same words', [{ fixed: [{ piece: 'a' }] }, { fixed: 'a' }, { locked: [] }, [], { fixed: [{ piece: 'a b', reason: 'x' }] }, { fixed: [{ piece: 'a', reason: 'x' }, { piece: 'a', reason: 'y' }] }].every((e) => sameWords(e) && appManifestProblems({ ...NOTES, edit: e }).length > 0));
 
 /* ------------------------------------------------------------------ install: everything comes with the manifest */
 

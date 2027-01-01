@@ -39,6 +39,7 @@ import { settingsListOf, settingsListProblems, type ListedSetting } from './sett
 import { manifestTipProblems } from './tips-list';
 import { manifestWidgetProblems } from './widgets-list';
 import { manifestPolishProblems, type PolishTurn } from './engines/polish.mjs';
+import { editFixedOf, editProblems, type EditManifest } from './amberx-plugin-contract';
 
 export const APP_FRAME = 'amberx-app@1';
 /** The file an app is: its manifest. */
@@ -46,7 +47,7 @@ export const APP_MANIFEST = 'app.manifest.json';
 /** Where the shell keeps the list of installed apps, relative to its part of the store. */
 export const APPS_DOC = 'apps.json';
 /** Every key a manifest may hold. Anything else is refused. */
-export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications', 'settings', 'noSettings', 'audience', 'desktop', 'single', 'tips', 'widgets', 'polish'] as const);
+export const APP_MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'name', 'icon', 'version', 'build', 'description', 'plugins', 'notifications', 'settings', 'noSettings', 'audience', 'desktop', 'single', 'tips', 'widgets', 'polish', 'edit'] as const);
 /**
  * Who an app is for (amberx-users@1). `owner`, the default: Brett's own tools (the Dev Console and everything like it),
  * never offered to a user, and refused to one by command and by address. `everyone`: an app any signed-in account may
@@ -128,6 +129,8 @@ export interface AppManifest {
    * group or the name of a piece, each off, down, normal or up. An app never writes a piece of its own.
    */
   polish?: Record<string, PolishTurn>;
+  /** edit mode: the pieces of its screens that may not be moved, each with the reason (read as a plugin's is: `editProblems`, `editFixedOf`) */
+  edit?: EditManifest;
 }
 
 /** What is wrong with an app manifest (empty = it may be installed). Pure. */
@@ -161,6 +164,8 @@ export function appManifestProblems(raw: unknown): string[] {
   if (typeof raw.id === 'string') out.push(...manifestWidgetProblems(raw.id, raw));
   // the polish library's pieces it turns up or down (polish@1); never a piece of its own
   out.push(...manifestPolishProblems(raw.polish));
+  // what edit mode may not move: the plugin contract's own reading of it, so an app and a plugin say it the same way
+  if (raw.edit !== undefined) out.push(...editProblems(raw.edit));
   return out;
 }
 
@@ -175,6 +180,7 @@ const clean = (m: AppManifest): AppManifest => ({
   ...(m.single === true ? { single: true as const } : {}),
   ...(Array.isArray(m.tips) && m.tips.length ? { tips: JSON.parse(JSON.stringify(m.tips)) as unknown[] } : {}),
   ...(Array.isArray(m.widgets) && m.widgets.length ? { widgets: JSON.parse(JSON.stringify(m.widgets)) as unknown[] } : {}),
+  ...(editFixedOf(m).length ? { edit: { fixed: editFixedOf(m) } } : {}),
 });
 
 /* ================================================================== nav and app menu */

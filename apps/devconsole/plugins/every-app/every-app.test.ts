@@ -155,6 +155,8 @@ async function main() {
   }
   const wraps = all.find((l) => l.name === 'Text always wraps');
   check('"text always wraps" is a line, for every app and plugin, on', wraps && wraps.for === 'both' && wraps.on === true && /shared text field/.test(wraps.text), wraps);
+  const editLine = all.find((l) => l.id === 'l-edit-mode');
+  check('"Every piece of the screen can be changed in edit mode" is a shipped line, in those words, for every app and plugin, on', editLine && editLine.name === 'Every piece of the screen can be changed in edit mode' && editLine.for === 'both' && editLine.on === true && /"edit": \{ "fixed"/.test(editLine.text), editLine);
   const settingsLine = all.find((l) => l.id === 'l-settings-style');
   check('the settings line says the drop-down, the sections that fold, search and no levels', /Settings style drop-down/.test(settingsLine.text) && /fold/.test(settingsLine.text) && /search/.test(settingsLine.text) && /no levels/.test(settingsLine.text));
   check('the page shows them under their groups', ['g-window', 'g-settings', 'g-tools', 'g-look', 'g-voice', 'g-phone'].every((g) => p.blocks.some((b: any) => b.kind === 'section' && b.id === g)), p.blocks.map((b: any) => b.id));

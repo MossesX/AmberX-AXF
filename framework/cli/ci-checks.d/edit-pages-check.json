@@ -1,0 +1,7 @@
+{
+  "id": "edit-pages-check",
+  "job": "engine",
+  "what": "edit-pages check: every app and plugin of the new console (apps/devconsole, found by its manifest) is wired for edit mode: its pages, drawn in the states its own tests make, have an id and a name on every block, tab and tool, with the fixed pieces its manifest names (edit.fixed, read the way the plugin contract gives it); one that is not fails with its name, the piece and what to do; the apps and plugins there were on Jan 1 2027 are on the not-wired-yet list and skipped, and that list may only get shorter (a new name on it fails); a new plugin and a new app made by the create commands pass without being on it",
+  "run": "node framework/spec/check-edit-pages.mjs\nnode framework/spec/check-edit-pages.test.mjs",
+  "paths": ["framework/spec/check-edit-pages.mjs", "framework/spec/check-edit-pages.test.mjs", "framework/cli/ci-checks.d/edit-pages-check.json", "framework/core/edit-pages.ts", "framework/core/engines/page.ts", "framework/core/amberx-plugin-contract.ts", "framework/templates/amberx-plugin/", "framework/templates/react-ts/src/page.ts", "apps/devconsole/app.manifest.json", "apps/devconsole/plugins/"]
+}

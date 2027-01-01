@@ -89,7 +89,7 @@ export const CONTRACT = Object.freeze({
   stepBrief: {
     doneMeans: [
       'Only the files this step lists changed (or, if it lists none, only what the step text needs).',
-      'The plugin or app tests that cover those files pass (`node framework/cli/ci-scope.mjs tests --run` runs exactly what CI runs for this change; never a whole-repo sweep), and nothing that passed before fails now.',
+      'Only the tests of the files this step touched pass: run `node framework/cli/ci-scope.mjs tests --step --run <the files this step touched>` and nothing more, in the foreground, once (each test has a time limit), and nothing that passed before fails now. Never the whole set, never what CI runs, never against a second copy of main: the whole set runs once, on the PR, when every step is in.',
       "Every rule above is kept; anything a rule's check enforces still passes (`node framework/cli/framework-rules.mjs check` runs the framework rules' checks for this change and names any rule it breaks).",
       'The result says in one or two lines what changed and how it was tested.',
     ],
