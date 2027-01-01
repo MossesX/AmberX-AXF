@@ -163,6 +163,23 @@ async function main() {
   const [samPage, kimPage, brettPage] = [await pageOf(SAM), await pageOf(KIM), await pageOf(BRETT)];
   check('that side is theirs alone', samPage.side === 'dark' && kimPage.side !== 'dark' && brettPage.side !== 'dark', `${samPage.side} ${kimPage.side} ${brettPage.side}`);
   check('no app on anybody\'s desktop has a look or an Appearance section of its own', !!samPage.app && !!kimPage.app && [samPage, kimPage, brettPage].every((x) => x.looks === '{}' && (!x.app || (x.app.mode === null && x.app.skin === null && !(x.app.sections as Array<{ id: string; settings: Array<{ key: string }> }>).some((sec) => sec.id === 'appearance' || sec.settings.some((i) => i.key.startsWith('appearance.')))))));
+  // no levels (Dec 31 2026): what only the owner may see or change is decided by who is signed in, never by a level
+  {
+    type Item = { key: string; label: string };
+    const itemsOf = (page: { sections: Array<{ id: string; settings: Item[] }> } | undefined) => (page?.sections ?? []).flatMap((sec) => sec.settings);
+    const ownerOnly = (i: Item) => /^(?:files\.(?:server|reserve|warn|warnings|orphans)|users\.)/.test(i.key) || /tips\.users$/.test(i.key) || /tips for users/i.test(i.label);
+    check('no settings page of anybody has a level toolbar, a level or a setting held back', !!samPage.app && !!kimPage.app && [samPage, kimPage, brettPage].every((x) => !x.app || (!('levelBar' in x.app) && !('levels' in x.app) && !('level' in x.app) && itemsOf(x.app).every((i) => !('level' in i) && !('shown' in i)))));
+    check('a user sees no owner-only setting on an app\'s page', !itemsOf(samPage.app).some(ownerOnly) && !itemsOf(kimPage.app).some(ownerOnly), itemsOf(samPage.app).filter(ownerOnly).map((i) => i.key).join(' '));
+    await run(SAM, 'amberx.desktop.settings');
+    const samDesk = (await view(SAM)).desktopSettings;
+    check('nor on their Desktop settings: they have their own tips switch, and not Tips for users', !!samDesk && itemsOf(samDesk).some((i) => i.key === 'desktop.desktop.tips') && !itemsOf(samDesk).some(ownerOnly) && !('level' in samDesk) && !('levelBar' in samDesk), itemsOf(samDesk).map((i) => i.key).join(' '));
+    const samCommands = ((await view(SAM)).commands as Array<{ id: string }>).map((c) => c.id);
+    const ownersOwn = ['amberx.tips.users', 'amberx.files.reserve', 'amberx.files.warn', 'amberx.files.orphans.remove', `amberx.${USERS_COMMANDS.open}`];
+    check('and has no command that changes one, nor a level or a Where it opens command', !samCommands.some((id) => ownersOwn.includes(id) || ['amberx.settings.level', 'amberx.settings.levelbar', 'amberx.settings.opens', 'amberx.desktop.settings.level'].includes(id)), samCommands.filter((id) => ownersOwn.includes(id)).join(' '));
+    const tried = await run(SAM, 'amberx.tips.users', { users: 'off' });
+    check('a user who sends the owner\'s command anyway changes nothing', tried.status !== 200 || tried.data.ok === false, JSON.stringify(tried.data).slice(0, 160));
+    await run(SAM, 'amberx.desktop.settings.close');
+  }
   await run(SAM, 'amberx.appearance.side', { side: 'system' });
   const skin = files.assets ? ['marine', 'graphite', 'meadow', 'ember'].find((id) => files.assets!('skin', id)) : undefined;
   if (skin) {
