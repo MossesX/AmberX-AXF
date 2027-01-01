@@ -1,0 +1,7 @@
+{
+  "id": "desktop-layout-test",
+  "job": "console",
+  "what": "desktop-layout@1: one layout engine for the new desktop decides toolbar place and shown or not, navigation side, inspector, status bar, menu bar and content width in every window by the window's width; one layout setting (its key, default and the list of layout assets); his edit wins, then an app's keep with its reason, then his layout rules, then the setting; a skin picks no layout (switching skins moves nothing, the look's layout sizes come from the setting); the default lays the desktop out as before",
+  "run": "npx -y tsx framework/core/desktop-layout.test.ts",
+  "paths": ["framework/core/desktop-layout.ts", "framework/core/desktop-layout.test.ts", "framework/core/amberx-look.ts", "framework/core/amberx-edit.ts", "framework/core/engines/layout.ts", "framework/core/engines/layout-rules.mjs", "framework/assets/layout", "framework/assets/skin"]
+}
