@@ -567,7 +567,8 @@ const near = (a: { x: number; y: number } | null, b: { x: number; y: number }) =
   check('a letter typed is not a tap', lastTap(doc) === null);
   doc.send(b, 'keydown', { key: 'Enter' });
   check('Enter is', lastTap(doc)?.el === b);
-  check('watching twice listens once, and stops when the last one has', doc.listeners.length === 3 && (off(), doc.listeners.length === 3) && (off2(), doc.listeners.length === 0));
+  const heard = (): number => doc.listeners.length;
+  check('watching twice listens once, and stops when the last one has', heard() === 3 && (off(), heard() === 3) && (off2(), heard() === 0));
   check('the center of a thing has no size', JSON.stringify(centerOf({ x: 10, y: 20, width: 100, height: 60 })) === JSON.stringify({ x: 60, y: 50, width: 0, height: 0 }));
   check('a page with no constructed stylesheets is left alone (the pieces\' stylesheet is not forced on it)', installPolishCss(doc) === false);
 }

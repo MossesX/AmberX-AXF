@@ -10,7 +10,10 @@
  * without losing what another device saved meanwhile; a change on one device reaching the other; quiet hours and the
  * sound / buzz helpers; the page's one set (getPrefs / setPrefs / onPrefsChange).
  */
-import assert from 'node:assert/strict';
+// Node is reached through a computed import, so this file type-checks inside an app that bakes the framework.
+type StrictAssert = { equal(actual: unknown, expected: unknown, message?: string): void; deepEqual(actual: unknown, expected: unknown, message?: string): void; ok(value: unknown, message?: string): void };
+let assert: StrictAssert; // loaded before the first case runs (the runner at the end)
+const proc = (globalThis as unknown as { process: { exitCode?: number } }).process;
 import {
   POLISH_PREFS_DEFAULTS, POLISH_PREFS_DOC, POLISH_PREFS_FRAME, POLISH_SOUND_KINDS, buzzAllowed, createPolishPrefs, getPrefs, isQuietNow,
   normalizePolishPrefs, onPrefsChange, polishLevel, setPrefs, soundAllowed, startPolishPrefs, type PolishPrefs, type PolishPrefsWhy,
@@ -277,8 +280,9 @@ test('the page\'s one set: getPrefs / setPrefs / onPrefsChange, and a new person
 });
 
 void (async () => {
+  assert = ((await import('node:' + 'assert/strict')) as { default: StrictAssert }).default;
   for (const [name, run] of cases) {
-    try { await run(); passed += 1; console.log(`ok  ${name}`); } catch (e) { console.error(`FAIL ${name}`); console.error(e); process.exitCode = 1; }
+    try { await run(); passed += 1; console.log(`ok  ${name}`); } catch (e) { console.error(`FAIL ${name}`); console.error(e); proc.exitCode = 1; }
   }
   console.log(`\npolish-prefs@1: ${passed}/${cases.length} passed`);
 })();

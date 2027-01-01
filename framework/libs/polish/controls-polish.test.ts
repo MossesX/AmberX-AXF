@@ -93,10 +93,10 @@ class El implements CtlEl {
   get parentElement() { return this.parent; }
   get parentNode() { return this.parent; }
   get children() { return this.kids; }
-  get firstElementChild() { return this.kids[0] ?? null; }
-  get nextElementSibling() { const s = this.parent?.kids ?? []; return s[s.indexOf(this) + 1] ?? null; }
+  get firstElementChild(): El | null { return this.kids[0] ?? null; }
+  get nextElementSibling(): El | null { const s = this.parent?.kids ?? []; return s[s.indexOf(this) + 1] ?? null; }
   get isConnected() { let n: El | null = this; while (n.parent) n = n.parent; return n === body; }
-  get textContent() { return this.own + this.kids.map((k) => k.textContent).join(''); }
+  get textContent(): string { return this.own + this.kids.map((k): string => k.textContent).join(''); }
   add(...kids: El[]) { for (const k of kids) { k.parent = this; this.kids.push(k); } return this; }
   height(): number { return this.hidden ? 0 : this.autoHeight ? this.kids.reduce((n, k) => n + k.height(), 0) : this.rect.height; }
   getBoundingClientRect() { return { left: this.rect.x, top: this.rect.y, width: this.rect.width, height: this.height() }; }
@@ -179,7 +179,7 @@ const argv: string[] = proc.argv.slice(2);
 const here = path.dirname(url.fileURLToPath(import.meta.url));
 const fw = path.join(here, '..', '..');
 const repo = path.join(fw, '..');
-const read = (p: string) => fs.readFileSync(path.join(repo, p), 'utf8');
+const read = (p: string): string => fs.readFileSync(path.join(repo, p), 'utf8');
 
 let failed_ = 0;
 let passed = 0;
@@ -486,7 +486,7 @@ const drawSection = (open: boolean) => {
     style = { setProperty: () => {}, removeProperty: () => undefined, getPropertyValue: () => '' };
     setAttribute(n: string, v: string) { this.attrs.set(n, v); } getAttribute(n: string) { return this.attrs.get(n) ?? null; } removeAttribute(n: string) { this.attrs.delete(n); }
     append(...n: unknown[]) { this.kids.push(...(n as N[])); } replaceChildren(...n: unknown[]) { this.kids = n as N[]; } addEventListener() {}
-    get firstChild() { return this.kids[0] ?? null; }
+    get firstChild(): N | null { return this.kids[0] ?? null; }
     all(): N[] { return this.kids.flatMap((k) => [k, ...k.all()]); }
   }
   const ldoc: LoadingDoc = { createElement: () => new N() };

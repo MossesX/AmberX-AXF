@@ -132,10 +132,6 @@ export interface PolishEnv {
   canBuzz?: boolean;
 }
 
-const LEVEL_WORDS: Record<string, string> = {
-  calm: 'Calm: small, quiet moves, little depth and glow', soft: 'Soft: a little calmer than the skin',
-  middle: 'As the skin says', lively: 'Lively: a little more than the skin', loud: 'Loud: big moves, deep shadows, strong glow',
-};
 const levelId = (value: number) => levelAt(levelOfSlider(value)).id;
 const levelLabel = (value: number) => POLISH_LEVELS.find((l) => l.id === levelId(value))?.label ?? 'Middle';
 const stopsOf = (min: number, max: number, step: number) => {

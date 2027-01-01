@@ -92,7 +92,9 @@ class FNode implements LoadingNode {
     return VOID.has(this.tag) ? open : `${open}${esc(this.own)}${this.kids.map((k) => k.html()).join('')}</${this.tag}>`;
   }
 }
-const doc: LoadingDoc & { createElement(tag: string): FNode } = { createElement: (tag: string) => new FNode(tag) };
+const doc: { createElement(tag: string): FNode } = { createElement: (tag: string) => new FNode(tag) };
+const asLoadingDoc: LoadingDoc = doc; // the stand-in is a LoadingDoc (checked here, once)
+void asLoadingDoc;
 
 /** A clock the test moves by hand. */
 function clock() {

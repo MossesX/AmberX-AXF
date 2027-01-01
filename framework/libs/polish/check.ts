@@ -18,8 +18,9 @@
  *                 an AudioContext, or `navigator.vibrate(...)`
  * Each finding names the file, the line, what was found and what to use instead.
  *
- * Allowed: the polish library itself (framework/libs/polish/) and the framework's looktokens and customize engines
- * (framework/core/engines/looktokens.ts, customize.ts), which the library shares its keyframes with. The old console
+ * Allowed: the polish library itself (framework/libs/polish/), its engine (framework/core/engines/polish.mjs), which
+ * holds the framework's one keyframe set, and the looktokens and customize engines (framework/core/engines/looktokens.ts,
+ * customize.ts), which read their keyframes from it. The old console
  * (apps/console-web) is not looked at.
  *
  * Known offenders: the units that wrote their own when this check landed are in KNOWN_OFFENDERS below, each with the
@@ -66,9 +67,10 @@ const USE_MOTION = `use a motion piece of ${LIB}; turn it up or down in the app'
 const USE_TIMES = `use the tokens (var(--fx-motion), var(--fx-ease) and the library's motion tokens) or a piece of ${LIB}; turn it up or down in the app's manifest`;
 const USE_SOUND = `use a sound piece of ${LIB} (it also owns vibration); turn it up or down, or off, in the app's manifest`;
 
-/** Allowed to write their own: the library, and the two engines it shares its keyframes with. */
+/** Allowed to write their own: the library, its engine (the one keyframe set), and the two engines that read it. */
 export const POLISH_ALLOWED: readonly string[] = Object.freeze([
   'framework/libs/polish/',
+  'framework/core/engines/polish.mjs',
   'framework/core/engines/looktokens.ts',
   'framework/core/engines/customize.ts',
 ]);
