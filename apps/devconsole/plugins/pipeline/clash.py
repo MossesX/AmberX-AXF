@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -31,10 +32,38 @@ cp "$brief" "$d/$name.brief"; pwd > "$d/$name.cwd"; echo "$name" >> "$d/launches
 ex=0
 if [ -f "$d/cmd-$name" ]; then bash "$d/cmd-$name" >/dev/null 2>&1 || ex=$?; fi
 echo "$name ran (exit $ex)" > "$log"
-while [ ! -f "$d/go-$name" ]; do sleep 0.05; done
+t0=$SECONDS   # ends by itself when its test or its folder is gone, or after 15 minutes (a test killed outright)
+while [ ! -f "$d/go-$name" ]; do
+  { [ -d "$d" ] && kill -0 "${STUB_OWNER_PID:-$$}" 2>/dev/null && [ $((SECONDS - t0)) -lt "${STUB_MAX_S:-900}" ]; } || exit 0
+  sleep 0.05
+done
 printf '{"event":"session-end","name":"%s","exit":%s,"at":"%s"}\\n' "$name" "$ex" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$d/events.jsonl"
 """
 SHARED = "".join(f"line {n}\n" for n in range(1, 21))
+
+
+def end_standins(hd: Path) -> list[int]:
+    """End this run's stand-ins, and only those: every process whose environment names this run's own launcher folder
+    (a fresh folder under the test's temp dir), so never a real build, a session or another test's run."""
+    mark, ended = f"AXF_HEADLESS_DIR={hd}".encode(), []
+    for _ in range(20):   # a stand-in may start a child between the scan and the kill: scan again until none is left
+        pids = []
+        for p in Path("/proc").glob("[0-9]*"):
+            try:
+                if int(p.name) != os.getpid() and mark in (p / "environ").read_bytes().split(b"\0"):
+                    pids.append(int(p.name))
+            except OSError:
+                continue
+        if not pids:
+            break
+        for pid in pids:
+            try:
+                os.kill(pid, signal.SIGKILL)
+                ended.append(pid)
+            except ProcessLookupError:
+                pass
+        time.sleep(0.05)
+    return ended
 
 
 def sh(*args: str, cwd: Path) -> str:
@@ -84,7 +113,7 @@ def run(PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
     gh.chmod(0o755)
     env = {"AXF_PIPELINE_V1_DIR": str(data), "AXF_PIPELINE_REPO": str(seed), "AXF_PIPELINE_HEADLESS": str(stub), "AXF_HEADLESS_DIR": str(hd),
            "AXF_PIPELINE_GH": str(gh), "AXF_PIPELINE_WORKERS": "off", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
-           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t", "STUB_OWNER_PID": str(os.getpid())}
     before = {k: os.environ.get(k) for k in env}
     os.environ.update(env)
 
@@ -433,6 +462,7 @@ def run(PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
            "a step sent again starts from a first try: an earlier trip's clash re-runs are not counted against it", got)
         end(n("p-two", "t3"))
     finally:
+        end_standins(hd)   # every stand-in this run started, passed, failed or cut off (one is still held: p-fence, t2)
         PV.studio = old_studio
         for k, v in before.items():
             if v is None:

@@ -30,6 +30,17 @@ const readJ = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch
 const tmp = mkdtempSync(join(tmpdir(), 'axf-shared-login-'));
 const SERVER = join(tmp, 'server.json');
 
+// ── this test's own fake claudes, and only those ─────────────────────────────────────────────────────────────────────
+// Every fake this test starts is kept here and ended on the way out, however the test ends (passed, failed, threw,
+// Ctrl-C, SIGTERM); nothing else is ever signalled. A fake also ends by itself when this process or the temp folder is
+// gone, or after 15 minutes, for when the test is killed outright (Jan 1 2027: two fakes of ended runs were still looping).
+const fakes = new Set();
+const endFakes = () => { for (const c of fakes) { try { c.kill('SIGKILL'); } catch { /* already gone */ } } fakes.clear(); };
+process.on('exit', () => { endFakes(); try { rmSync(tmp, { recursive: true, force: true }); } catch { /* best effort */ } });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(128 + ({ SIGHUP: 1, SIGINT: 2, SIGTERM: 15 })[sig]));
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const fakeEnv = () => ({ FAKE_SERVER: SERVER, FAKE_OWNER_PID: String(process.pid), FAKE_TMP: tmp });
+
 // ── the fake claude: one long-lived process per build, driven by command files in its build folder ───────────────────
 const FAKE = join(tmp, 'fake-claude.mjs');
 writeFileSync(FAKE, String.raw`
@@ -42,6 +53,9 @@ const lock = (d) => { for (let i = 0; i < 400; i++) { try { mkdirSync(d); return
 const unlock = (d) => { try { rmdirSync(d); } catch {} };
 const srv = (fn) => { lock(server + '.lock'); try { const s = JSON.parse(readFileSync(server, 'utf8')); const r = fn(s); writeFileSync(server, JSON.stringify(s)); return r; } finally { unlock(server + '.lock'); } };
 const disk = () => JSON.parse(readFileSync(file, 'utf8')).claudeAiOauth;
+// ends by itself when its test or the test's folder is gone, or after 15 minutes
+const owner = Number(process.env.FAKE_OWNER_PID) || 0, home = process.env.FAKE_TMP || process.cwd(), until = Date.now() + (Number(process.env.FAKE_MAX_MS) || 900e3);
+const orphaned = () => { if (owner) { try { process.kill(owner, 0); } catch { return true; } } return !existsSync(home) || Date.now() > until; };
 let mem = disk(), mtime = statSync(file).mtimeMs;
 const reloadIfChanged = () => { const m = statSync(file).mtimeMs; if (m !== mtime) { mtime = m; mem = disk(); return true; } return false; };
 const refresh = () => {
@@ -70,6 +84,7 @@ const call = () => {
 };
 let i = 0;
 for (;;) {
+  if (orphaned()) process.exit(0);
   const c = join(process.cwd(), 'cmd-' + i);
   if (!existsSync(c)) { sleep(20); continue; }
   const what = readFileSync(c, 'utf8').trim(); i++;
@@ -96,7 +111,8 @@ const setup = (tag) => {
 function startBuild(t, name) {
   const dir = join(t.root, name); mkdirSync(dir, { recursive: true });
   const snap = snapshot({ dir, session: name, account: 'acct', env: t.env });
-  const child = spawn(process.execPath, [FAKE], { cwd: dir, env: { ...childEnv(snap, t.env), FAKE_SERVER: SERVER }, stdio: 'ignore' });
+  const child = spawn(process.execPath, [FAKE], { cwd: dir, env: { ...childEnv(snap, t.env), ...fakeEnv() }, stdio: 'ignore' });
+  fakes.add(child); child.on('exit', () => fakes.delete(child));
   watchCopy(snap.dir, child.pid);
   let k = 0;
   const lines = () => (existsSync(join(dir, 'out.jsonl')) ? readFileSync(join(dir, 'out.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
@@ -146,6 +162,30 @@ console.log('control: private copies (the old behaviour) strand the second build
   ok(rb?.res === 'auth-failed', `build B fails on the spent refresh token (${rb?.res}): the scenario reproduces the bug`);
   await a.stop(); await b.stop();
 }
+
+console.log('a fake claude left running ends by itself');
+{
+  // one fake on its own (a folder of its own, a login it can read), not driven: only its own guard can end it
+  const alone = async (env, removeFolder = false) => {
+    const home = mkdtempSync(join(tmp, 'alone-')); const cfg = join(home, 'cfg'); mkdirSync(cfg);
+    writeFileSync(join(cfg, '.credentials.json'), JSON.stringify({ claudeAiOauth: { accessToken: 'a', refreshToken: 'r', expiresAt: 0 } }));
+    const c = spawn(process.execPath, [FAKE], { cwd: home, env: { PATH: process.env.PATH, CLAUDE_CONFIG_DIR: cfg, ...fakeEnv(), FAKE_TMP: home, ...env }, stdio: 'ignore' });
+    fakes.add(c); const gone = new Promise((r) => c.on('exit', () => { fakes.delete(c); r(); }));
+    await new Promise((r) => setTimeout(r, 400));
+    if (removeFolder) rmSync(home, { recursive: true, force: true });
+    const ended = await Promise.race([gone.then(() => true), new Promise((r) => setTimeout(() => r(false), 5000))]);
+    if (!ended) { c.kill('SIGKILL'); await gone; }
+    return ended;
+  };
+  const dead = spawn(process.execPath, ['-e', '0']); await new Promise((r) => dead.on('exit', r));
+  ok(await alone({ FAKE_OWNER_PID: String(dead.pid) }), 'it ends when its test process is gone');
+  ok(await alone({}, true), 'it ends when its test\'s folder is gone');
+  ok(await alone({ FAKE_MAX_MS: '1000' }), 'it ends after its time limit (15 minutes; 1 s here)');
+  ok(!(await alone({})), 'while its test and folder are there it keeps waiting (until the test ends it)');
+}
+const left = [...fakes].filter((c) => alive(c.pid)).length;
+endFakes();
+ok(left === 0, `every fake claude this test started has ended (${left} still running before the clean-up)`);
 
 rmSync(tmp, { recursive: true, force: true });
 console.log(failed ? `\nFAILED ${failed}/${n}` : `\nOK: ${n} checks`);
