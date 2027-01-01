@@ -171,7 +171,7 @@
       "dark": {
         "depth": {
           "pageEdge": "none",
-          "cardEdge": "none",
+          "cardEdge": "soft",
           "raisedEdge": "soft",
           "menuEdge": "soft",
           "windowEdge": "soft"

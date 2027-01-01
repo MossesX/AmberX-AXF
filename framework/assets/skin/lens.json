@@ -172,12 +172,12 @@
         "depth": {
           "pageEdge": "none",
           "cardEdge": "soft",
-          "raisedEdge": "bright",
-          "menuEdge": "bright",
-          "windowEdge": "bright"
+          "raisedEdge": "soft",
+          "menuEdge": "soft",
+          "windowEdge": "soft"
         },
         "loading": {
-          "shine": "surface"
+          "shine": "tint"
         }
       }
     }

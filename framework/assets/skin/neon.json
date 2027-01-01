@@ -159,16 +159,16 @@
           "windowEdge": "bright"
         },
         "loading": {
-          "shine": "accent"
+          "shine": "surface"
         }
       },
       "dark": {
         "depth": {
           "pageEdge": "none",
           "cardEdge": "bright",
-          "raisedEdge": "bright",
+          "raisedEdge": "soft",
           "menuEdge": "bright",
-          "windowEdge": "bright"
+          "windowEdge": "soft"
         },
         "loading": {
           "shine": "accent"

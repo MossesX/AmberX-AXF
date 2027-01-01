@@ -171,10 +171,10 @@
       "dark": {
         "depth": {
           "pageEdge": "none",
-          "cardEdge": "bright",
-          "raisedEdge": "bright",
-          "menuEdge": "bright",
-          "windowEdge": "bright"
+          "cardEdge": "soft",
+          "raisedEdge": "soft",
+          "menuEdge": "soft",
+          "windowEdge": "soft"
         },
         "loading": {
           "shine": "tint"

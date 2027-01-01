@@ -69,6 +69,12 @@ check('the skins library has skins, and every preset and the starter are among t
   check(`every skin (${skins.length}) sets every polish token (${POLISH_TOKENS.length}) itself, light and dark`, short.length === 0, short);
 }
 
+{
+  // what the middle keeps per side (the look compiles a token into its light and dark sides only when they differ)
+  const perSide = POLISH_TOKENS.filter((t) => t.middle.light !== t.middle.dark).map((t) => t.id);
+  const flat = skins.flatMap((s) => { const l = polishValues(s as never, 'light').values; const d = polishValues(s as never, 'dark').values; return perSide.filter((id) => l[id] === d[id]).map((id) => `${s.id}: ${id}`); });
+  check('every skin gives a day and a night value wherever the middle does (edge lights, the shimmer\'s light)', perSide.length > 0 && flat.length === 0, flat);
+}
 check('and nothing in any skin\'s block is wrong', skins.every((s) => polishProblems(s as never).length === 0), skins.flatMap((s) => polishProblems(s as never).map((x) => `${s.id}: ${x}`)));
 
 /* ================================================================== the limits */
