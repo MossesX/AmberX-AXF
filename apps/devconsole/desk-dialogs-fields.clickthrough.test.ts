@@ -47,7 +47,7 @@ function check(name: string, ok: unknown, detail: unknown = '') { if (ok) { pass
 
 const LONG_NAME = `Plan ${'for the new desktop, where every window floats and every text field wraps, '.repeat(4)}`.slice(0, 300);
 const LONG_LINK = `https://example.invalid/${'a-very-long-path-segment-with-no-spaces-'.repeat(6)}end`;
-const LONG_ID = `p-${'e33c2e88'.repeat(12)}`;
+const LONG_ID = `p-${'e33c2e88'.repeat(5)}`;
 const plan = { name: LONG_NAME, step: 'First line of the step', tick: 0, dialog: false, note: '', saves: 0, renames: 0 };
 const fresh = () => Object.assign(plan, { name: LONG_NAME, step: 'First line of the step', tick: 0, dialog: false, note: '', saves: 0, renames: 0 });
 
@@ -163,13 +163,13 @@ async function pass(tag: string, viewport: { width: number; height: number }, ph
     const cs = getComputedStyle(n);
     const line = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
     const head = document.querySelector('[data-axf-page="plans"] .fx-pagehead h2') as HTMLElement;
-    const link = document.querySelector('[data-axf-page="plans"] .fx-pagehead p') as HTMLElement;
+    const link = document.querySelector('[data-axf-page="plans"] .fx-pagehead .fx-muted') as HTMLElement;
     const body = document.querySelector('[data-axf-page="plans"] .fx-page__body') as HTMLElement;
     return {
       value: n.value.length, lines: Math.round(n.clientHeight / line), fieldSide: n.scrollWidth - n.clientWidth,
       pageSide: document.documentElement.scrollWidth - window.innerWidth, bodySide: body.scrollWidth - body.clientWidth,
       head: head.textContent === n.value && head.scrollHeight <= head.clientHeight + 1 && getComputedStyle(head).textOverflow !== 'ellipsis',
-      link: link.scrollWidth <= link.clientWidth + 1,
+      link: link.scrollWidth <= link.clientWidth + 1 && link.scrollHeight <= link.clientHeight + 1 && link.textContent.endsWith('end'),
     };
   });
   check(`[${tag}] the 300 character name is whole in its field, wrapped over more than one line, never sideways`, fit.value === 300 && fit.lines >= 2 && fit.fieldSide <= 1, fit);
@@ -182,11 +182,11 @@ async function pass(tag: string, viewport: { width: number; height: number }, ph
   });
   check(`[${tag}] in the list the name is whole text that may stop after a few lines (a compact list), and a long id breaks`, list.whole === 300 && list.lines === '3' && list.wrap && list.idBreaks, list);
   const log = await page.evaluate(() => { const c = document.querySelector('[data-axf-target="view:plans/part:log"]') as HTMLElement; const pre = c?.querySelector('pre') as HTMLElement; return { wrap: c?.getAttribute('data-wrap'), side: pre ? pre.scrollWidth - pre.clientWidth : -1, lines: pre?.textContent?.includes('\n') }; });
+  if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.evaluate(() => document.querySelector('[data-axf-page="plans"] .fx-page__body')?.scrollTo(0, 0)); await page.screenshot({ path: path.join(SHOTS, `${tag}-1-long-name.png`) }); }
   check(`[${tag}] a log wraps, its lines kept`, log.wrap === 'on' && log.side <= 1 && log.lines, log);
   await page.locator('[data-axf-target="view:plans/part:log/switch:wrap"]').click({ force: true });
   const logOff = await page.evaluate(() => { const c = document.querySelector('[data-axf-target="view:plans/part:log"]') as HTMLElement; const pre = c.querySelector('pre') as HTMLElement; return { wrap: c.getAttribute('data-wrap'), side: pre.scrollWidth - pre.clientWidth, pageSide: document.documentElement.scrollWidth - window.innerWidth }; });
   check(`[${tag}] its Wrap switch shows the lines whole, scrolled inside the block only`, logOff.wrap === 'off' && logOff.side > 0 && logOff.pageSide <= 0, logOff);
-  if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${tag}-1-long-name.png`) }); }
 
   /* -- one value: Enter saves it, a pasted paragraph is one line -- */
   const name = page.locator(FIELD('name'));

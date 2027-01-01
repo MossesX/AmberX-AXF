@@ -357,7 +357,7 @@ function pageBlocks(blocks, P) {
     if (b.kind === 'nav') out.push(pageNav(b, P));
     else if (b.kind === 'head') {
       out.push(el('header', 'fx-pagehead', { 'data-axf-part': 'head' },
-        el('div', '', {}, ...(b.eyebrow ? [el('p', 'fx-eyebrow', {}, b.eyebrow)] : []), deskName(b.title, { tag: 'h2', className: 'fx-heading fx-heading--3' }), ...(b.text ? [deskName(b.text, { tag: 'p', className: 'fx-text fx-muted', lines: true })] : [])),
+        el('div', '', {}, ...(b.eyebrow ? [el('p', 'fx-eyebrow', {}, b.eyebrow)] : []), deskName(b.title, { tag: 'h2', className: 'fx-heading fx-heading--3' }), ...(b.text ? [deskName(b.text, { tag: 'div', className: 'fx-text fx-muted', lines: true })] : [])),
         ...acts(b.actions, 'head')));
     } else if (b.kind === 'note') {
       out.push(el('div', `fx-note${b.tone && b.tone !== 'accent' && b.tone !== 'muted' ? ` is-${b.tone}` : ''}`, { role: b.tone === 'danger' ? 'alert' : 'status', 'data-axf-part': b.id ? `note-${b.id}` : 'note' },
