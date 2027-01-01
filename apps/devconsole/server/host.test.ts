@@ -156,12 +156,16 @@ async function bodyLimits() {
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
   const port = (server.address() as AddressInfo).port;
   // streams `total` bytes (chunked, no Content-Length) and answers what came back, or why nothing did
+  // A write that fails because the server already answered and closed (EPIPE / ECONNRESET while still streaming)
+  // does not end the wait: the answer the server sent is still read and is what is checked; only when no answer
+  // comes at all does the write error stand as the result.
   const post = (path: string, body: string | { total: number }) => new Promise<{ status: number; text: string }>((done) => {
     const req = httpRequest({ host: '127.0.0.1', port, path, method: 'POST', headers: { ...signed(), 'content-type': 'application/json' } }, (res) => {
       let text = ''; res.setEncoding('utf8'); res.on('data', (d) => { text += d; }); res.on('end', () => done({ status: res.statusCode ?? 0, text }));
       res.on('error', () => done({ status: res.statusCode ?? 0, text }));
+      res.on('close', () => done({ status: res.statusCode ?? 0, text }));
     });
-    req.on('error', (e) => done({ status: 0, text: String(e) }));
+    req.on('error', (e) => { setTimeout(() => done({ status: 0, text: String(e) }), 1_000).unref(); });
     if (typeof body === 'string') { req.end(body); return; }
     let sent = 0;
     const more = () => { while (sent < body.total) { sent += CHUNK; if (!req.write(Buffer.alloc(CHUNK, 120))) { req.once('drain', more); return; } } req.end(); };

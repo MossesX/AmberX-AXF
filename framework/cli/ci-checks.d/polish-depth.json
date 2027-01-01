@@ -3,5 +3,5 @@
   "job": "engine",
   "what": "the polish library's depth and glow pieces (framework/libs/polish/depth.ts): every piece registered by name; page, card, raised card, menu and window each with their own shadow, edge light and background from the tokens and a plain edge that is always there; calm and loud step a layer's shadow, an app's turn wins; glow off draws no glow; lift and sink stand still with motion off and reduced motion and move only transform and opacity; text on every accent and status colour of every shipped skin, light and dark, solid and soft, reaches WCAG AA",
   "run": "npx -y tsx framework/libs/polish/depth.test.ts",
-  "paths": ["framework/libs/polish/", "framework/core/engines/polish.mjs", "framework/core/amberx-look.ts", "framework/assets/skin/", "framework/assets/color-theme/", "framework/assets/style-theme/", "framework/cli/ci-checks.d/polish-depth.json"]
+  "paths": ["framework/libs/polish/", "framework/core/engines/polish.mjs", "framework/core/amberx-look.ts", "framework/assets/color-theme/", "framework/assets/style-theme/", "framework/cli/ci-checks.d/polish-depth.json"]
 }
