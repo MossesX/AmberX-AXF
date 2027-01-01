@@ -1,7 +1,7 @@
 {
   "id": "create-plugin",
   "job": "engine",
-  "what": "create-plugin: a new AmberX plugin or app is born from the plugin template with no frame of its own (the window and dialog library draws it), the default banner title bar, the Agent X settings style with the seven listed, no level and no Where it opens; and a plugin made from the template keeps the plugin contract",
+  "what": "create-plugin: a new AmberX plugin or app is born from the plugin template with no frame of its own (the window and dialog library draws it), the default banner title bar, the Agent X settings style with the seven listed, no level and no Where it opens; and a plugin made from the template keeps the plugin contract; the page a new app and a new plugin start with has an id and a name on every block, tab and tool (edit-pages@1), and the test each is made with asks editPageProblems and passes",
   "run": "node framework/spec/check-create-app.mjs\nnpx -y tsx framework/core/amberx-plugin-contract.test.ts",
-  "paths": ["framework/templates/amberx-plugin/", "framework/core/amberx-plugin-contract.ts", "framework/core/amberx-plugin-contract.test.ts", "framework/core/amberx-test-plugin.ts", "framework/core/AMBERX-PLUGIN-CONTRACT.md"]
+  "paths": ["framework/templates/amberx-plugin/", "framework/core/amberx-plugin-contract.ts", "framework/core/amberx-plugin-contract.test.ts", "framework/core/amberx-test-plugin.ts", "framework/core/AMBERX-PLUGIN-CONTRACT.md", "framework/core/edit-pages.ts", "framework/core/engines/page.ts", "framework/templates/react-ts/src/page.ts", "framework/templates/react-ts/src/page.test.ts.tpl", "framework/templates/react-ts/src/views/Home.tsx"]
 }
