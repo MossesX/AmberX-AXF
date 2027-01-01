@@ -1271,11 +1271,11 @@
     {
       "id": "--fx-depth-amount",
       "element": "page",
-      "area": "style",
+      "area": "behaviour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth amount.",
+      "description": "What depth multiplies its effect by: skin × app × person.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1289,7 +1289,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth card background.",
+      "description": "Card: background.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1299,11 +1299,11 @@
     {
       "id": "--fx-depth-card-edge",
       "element": "page",
-      "area": "layout",
+      "area": "colour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth card edge.",
+      "description": "Card: edge light.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1317,7 +1317,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth card shadow.",
+      "description": "Card: shadow.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1331,7 +1331,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth lift.",
+      "description": "How far a card lifts under the pointer.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1345,7 +1345,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth menu background.",
+      "description": "Menu: background.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1355,11 +1355,11 @@
     {
       "id": "--fx-depth-menu-edge",
       "element": "page",
-      "area": "layout",
+      "area": "colour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth menu edge.",
+      "description": "Menu: edge light.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1373,7 +1373,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth menu shadow.",
+      "description": "Menu: shadow.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1387,7 +1387,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth page background.",
+      "description": "Page: background.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1397,11 +1397,11 @@
     {
       "id": "--fx-depth-page-edge",
       "element": "page",
-      "area": "layout",
+      "area": "colour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth page edge.",
+      "description": "Page: edge light.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1415,7 +1415,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth page shadow.",
+      "description": "Page: shadow.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1429,7 +1429,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth raised background.",
+      "description": "Raised card: background.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1439,11 +1439,11 @@
     {
       "id": "--fx-depth-raised-edge",
       "element": "page",
-      "area": "layout",
+      "area": "colour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth raised edge.",
+      "description": "Raised card: edge light.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1457,7 +1457,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth raised shadow.",
+      "description": "Raised card: shadow.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1471,7 +1471,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth sink.",
+      "description": "How far a card sinks when pressed.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1485,7 +1485,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth window background.",
+      "description": "Window: background.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1495,11 +1495,11 @@
     {
       "id": "--fx-depth-window-edge",
       "element": "page",
-      "area": "layout",
+      "area": "colour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth window edge.",
+      "description": "Window: edge light.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -1513,7 +1513,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: depth window shadow.",
+      "description": "Window: shadow.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -2375,11 +2375,11 @@
     {
       "id": "--fx-glow-amount",
       "element": "palette",
-      "area": "colour",
+      "area": "behaviour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Colour palette: glow amount.",
+      "description": "What a glow multiplies its strength by: skin × app × person, 0 when glow is off.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -2389,11 +2389,11 @@
     {
       "id": "--fx-glow-focus",
       "element": "palette",
-      "area": "colour",
+      "area": "style",
       "state": "focus",
       "scheme": "both",
       "level": "pro",
-      "description": "Colour palette: glow when focus.",
+      "description": "Glow of what has the focus.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -2407,7 +2407,7 @@
       "state": "focus",
       "scheme": "both",
       "level": "pro",
-      "description": "Colour palette: glow colour when focus.",
+      "description": "Colour of the focus glow.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -2417,11 +2417,11 @@
     {
       "id": "--fx-glow-new",
       "element": "palette",
-      "area": "colour",
+      "area": "style",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Colour palette: glow new.",
+      "description": "Glow of what is new.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -2435,7 +2435,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Colour palette: glow new colour.",
+      "description": "Colour of the glow of something new.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -2445,11 +2445,11 @@
     {
       "id": "--fx-glow-picked",
       "element": "palette",
-      "area": "colour",
+      "area": "style",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Colour palette: glow picked.",
+      "description": "Glow of what is picked.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -2463,7 +2463,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Colour palette: glow picked colour.",
+      "description": "Colour of the picked glow.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -2473,11 +2473,11 @@
     {
       "id": "--fx-glow-running",
       "element": "palette",
-      "area": "colour",
+      "area": "style",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Colour palette: glow running.",
+      "description": "Glow of what is running.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -2491,7 +2491,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Colour palette: glow running colour.",
+      "description": "Colour of the running glow.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -2501,11 +2501,11 @@
     {
       "id": "--fx-glow-size",
       "element": "palette",
-      "area": "colour",
+      "area": "style",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Colour palette: glow size.",
+      "description": "How wide a glow spreads.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -3673,7 +3673,7 @@
       "state": "any",
       "scheme": "both",
       "level": "advanced",
-      "description": "Motion: amount.",
+      "description": "What a motion multiplies its effect by: skin × app × person, 0 when motion is off.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -3687,7 +3687,7 @@
       "state": "any",
       "scheme": "both",
       "level": "advanced",
-      "description": "Motion: long.",
+      "description": "Long motion (a window, a page).",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -3701,7 +3701,7 @@
       "state": "any",
       "scheme": "both",
       "level": "advanced",
-      "description": "Motion: medium.",
+      "description": "Medium motion (a menu, a card).",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -3715,7 +3715,7 @@
       "state": "any",
       "scheme": "both",
       "level": "advanced",
-      "description": "Motion: press.",
+      "description": "How deep a press shrinks.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -3729,7 +3729,7 @@
       "state": "any",
       "scheme": "both",
       "level": "advanced",
-      "description": "Motion: scale.",
+      "description": "How much a thing grows as it opens.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -3743,7 +3743,7 @@
       "state": "hover",
       "scheme": "both",
       "level": "advanced",
-      "description": "Motion: scale when hover.",
+      "description": "How much a thing grows under the pointer.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -3757,7 +3757,7 @@
       "state": "any",
       "scheme": "both",
       "level": "advanced",
-      "description": "Motion: short.",
+      "description": "Short motion (a press, a hover).",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -3771,7 +3771,7 @@
       "state": "any",
       "scheme": "both",
       "level": "advanced",
-      "description": "Motion: spring.",
+      "description": "How springy.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -3785,7 +3785,7 @@
       "state": "any",
       "scheme": "both",
       "level": "advanced",
-      "description": "Motion: stagger.",
+      "description": "The gap between the rows of a list coming in.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -3799,7 +3799,7 @@
       "state": "any",
       "scheme": "both",
       "level": "advanced",
-      "description": "Motion: travel.",
+      "description": "How far a thing slides in.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -4389,11 +4389,11 @@
     {
       "id": "--fx-polish-app-depth",
       "element": "page",
-      "area": "style",
+      "area": "behaviour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: polish app depth.",
+      "description": "An app's turn of depth (1 = as it is).",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -4403,11 +4403,11 @@
     {
       "id": "--fx-polish-app-glow",
       "element": "page",
-      "area": "colour",
+      "area": "behaviour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: polish app glow.",
+      "description": "An app's turn of glow (1 = as it is).",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -4417,11 +4417,11 @@
     {
       "id": "--fx-polish-app-loading",
       "element": "page",
-      "area": "style",
+      "area": "behaviour",
       "state": "loading",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: polish app while loading.",
+      "description": "An app's turn of the loading looks (1 = as it is).",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -4435,7 +4435,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: polish app motion.",
+      "description": "An app's turn of motion (1 = as it is).",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -4445,11 +4445,11 @@
     {
       "id": "--fx-polish-app-sound",
       "element": "page",
-      "area": "style",
+      "area": "behaviour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: polish app sound.",
+      "description": "An app's turn of the sounds (1 = as it is).",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -4459,11 +4459,11 @@
     {
       "id": "--fx-polish-glow-on",
       "element": "page",
-      "area": "colour",
+      "area": "behaviour",
       "state": "on",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: polish glow when on.",
+      "description": "The person's glow switch: 1 on, 0 off.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -4473,11 +4473,11 @@
     {
       "id": "--fx-polish-level",
       "element": "page",
-      "area": "style",
+      "area": "behaviour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: polish level.",
+      "description": "The skin's overall loudness, calm to loud (1 = the middle).",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -4491,7 +4491,7 @@
       "state": "on",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: polish motion when on.",
+      "description": "The person's motion switch: 1 on, 0 off.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -4501,11 +4501,11 @@
     {
       "id": "--fx-polish-person",
       "element": "page",
-      "area": "style",
+      "area": "behaviour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: polish person.",
+      "description": "The person's level, calm to loud (1 = as the skin says).",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -4515,11 +4515,11 @@
     {
       "id": "--fx-polish-sound-on",
       "element": "page",
-      "area": "style",
+      "area": "behaviour",
       "state": "on",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: polish sound when on.",
+      "description": "The person's sounds switch: 1 on, 0 off.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -5421,11 +5421,11 @@
     {
       "id": "--fx-skeleton-amount",
       "element": "skeleton",
-      "area": "style",
+      "area": "behaviour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Loading placeholder: amount.",
+      "description": "What a loading look multiplies its effect by: skin × app × person.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -5439,7 +5439,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Loading placeholder: angle.",
+      "description": "Loading placeholder: the angle of the sweep.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -5453,7 +5453,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Loading placeholder: background.",
+      "description": "Loading placeholder: its fill.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -5463,11 +5463,11 @@
     {
       "id": "--fx-skeleton-blur",
       "element": "skeleton",
-      "area": "behaviour",
+      "area": "style",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Loading placeholder: blur.",
+      "description": "How blurred a picture starts before it sharpens in.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -5481,7 +5481,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Loading placeholder: delay.",
+      "description": "How long a wait is before a shimmer shows.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -5495,7 +5495,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Loading placeholder: motion.",
+      "description": "Loading placeholder: the time of one sweep.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -5509,7 +5509,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Loading placeholder: corner radius.",
+      "description": "Loading placeholder: corners.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -5523,7 +5523,7 @@
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Loading placeholder: shine colour.",
+      "description": "Loading placeholder: the light that sweeps over it.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -5603,11 +5603,11 @@
     {
       "id": "--fx-sound-amount",
       "element": "page",
-      "area": "style",
+      "area": "behaviour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: sound amount.",
+      "description": "How loud a sound plays: the skin's volume × skin × app × person, 0 when sounds are off.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -5617,11 +5617,11 @@
     {
       "id": "--fx-sound-set",
       "element": "page",
-      "area": "style",
+      "area": "behaviour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: sound set.",
+      "description": "The skin's sound set.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
@@ -5631,11 +5631,11 @@
     {
       "id": "--fx-sound-volume",
       "element": "page",
-      "area": "style",
+      "area": "behaviour",
       "state": "any",
       "scheme": "both",
       "level": "pro",
-      "description": "Page: sound volume.",
+      "description": "How loud the skin's sounds are.",
       "default": "",
       "source": "engine:framework/core/engines/polish.mjs",
       "sources": [
