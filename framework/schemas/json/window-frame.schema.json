@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "axf/window-frame.schema.json",
+  "title": "AmberX AXF Window frame asset",
+  "type": "object",
+  "required": [
+    "$axf",
+    "type",
+    "id",
+    "name",
+    "version",
+    "data"
+  ],
+  "properties": {
+    "$axf": {
+      "const": "asset@1"
+    },
+    "type": {
+      "const": "window-frame"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,47}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "version": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "titleBar",
+        "buttons",
+        "resize"
+      ],
+      "properties": {
+        "titleBar": {},
+        "buttons": {},
+        "resize": {
+          "enum": [
+            "all",
+            "none"
+          ]
+        }
+      }
+    }
+  }
+}

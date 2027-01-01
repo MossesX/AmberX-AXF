@@ -1,0 +1,36 @@
+{
+  "$axf": "asset@1",
+  "type": "window-frame",
+  "id": "default",
+  "name": "Window frame (default)",
+  "version": "1.0.0",
+  "description": "The frame every window on the desktop is drawn in by the window and dialog library (window-frame@1, framework/libs/windows). It wears the default title bar, has Close, Minimize and Maximize, is dragged by its title bar and resized from every edge and corner, and a double tap on its title bar fills the screen and puts it back. A window opens floating at the size that fits the screen it is on and is never maximized by itself; its size, place and full screen are remembered per app, per person and per screen size. Its look is the skin's: the edge, corners, shadow and see-through come from the skin's window edge part.",
+  "author": "AmberX AXF",
+  "tags": [
+    "default",
+    "desktop",
+    "window"
+  ],
+  "data": {
+    "titleBar": "default",
+    "buttons": [
+      "close",
+      "minimize",
+      "maximize"
+    ],
+    "resize": "all",
+    "move": true,
+    "doubleTap": "full-screen",
+    "keep": "reachable",
+    "snap": true,
+    "preferred": {
+      "w": 960,
+      "h": 640
+    },
+    "minSize": {
+      "w": 280,
+      "h": 200
+    },
+    "remember": true
+  }
+}
