@@ -39,6 +39,7 @@ two builds that change different things on the desktop change different files.
 | `toolbar.mjs` | The one toolbar (desktop-toolbar@1): an app's tools in groups, at the top, the bottom or down a side of its screen, as the layout engine says; what does not fit goes into More; a bar outlives a draw |
 | `text-field.mjs` | The shared text field (text-field@1): `deskField` (one value that wraps, lines, or one line), `deskCode` (code and logs with the Wrap switch), `deskName` and `deskShort` (names that are only read) |
 | `states.mjs` | States that are not the usual content: a state's block, the grey shapes while something loads |
+| `polish-lists.mjs` | The polish library on lists, grids, cards and pictures (framework/libs/polish `lists.ts`, through the page's one `/polish.mjs`): the watcher of the page's lists (`polishBefore` and `polishAfter` around `paint`: a list comes in once, added rows pop, moved rows glide); a card's layer as it is made (`polishMade`, called by `el`); a loading row in the real row's shape (`polishOwnShape`) and a state block in the library's look (`polishState`) |
 | `edit.mjs` | Edit mode (tap a piece, change it there) and the selection matrix |
 | `skins.mjs` | The skin preview's own state and its sample card and field |
 | `settings.mjs` | The Settings place (every app and plugin) and a settings page in a dialog |

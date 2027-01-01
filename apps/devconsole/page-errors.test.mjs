@@ -54,7 +54,15 @@ const pageModule = (load) => {
   // (`createRedrawn` is what the page's own menus and dialogs come and go through: here one that moves nothing)
   const windows = standIn('windows.mjs', { createWindows: '() => { throw new Error("the stand-in page has no window library"); }', createRedrawn: '() => ({ menu() {}, dialog() {}, done() {} })' });
   // the polish library is bundled by the host the same way (/polish.mjs): a stand-in that changes nothing on the page
-  const polish = standIn('polish.mjs', { polishClass: '(c) => c', sweepControls: '() => {}' });
+  // (the pieces of lists, grids, cards and pictures do nothing here either: a list watcher that sees no list, shapes that are plain elements)
+  const polish = standIn('polish.mjs', {
+    polishClass: '(c) => c', sweepControls: '() => {}',
+    polishStartLists: '() => () => {}', polishDelay: '() => 150',
+    polishLists: '() => ({ before() {}, after() { return { entered: [], added: [], removed: [], signalled: null, moves: [] }; }, change(root, draw) { draw(); }, touched() {}, scrolled() {}, forget() {}, lastTouched: "" })',
+    polishListEmpty: '() => document.createElement("div")', polishLineBone: '() => document.createElement("span")',
+    polishLoadingGroup: '(doc, shapes) => { const n = doc.createElement("div"); n.append(...shapes); return n; }',
+    polishWear: '(x) => x', polishMarkList: '(x) => x', polishMarkRow: '(x) => x', polishLoadingIn: '(x) => x', polishSayIn: '(x) => x',
+  });
   const named = whole.replace("from './page-errors.mjs';", `from ${JSON.stringify(errors)};`)
     .replace("from './windows.mjs';", `from ${JSON.stringify(windows)};`)
     .replace("from './polish.mjs';", `from ${JSON.stringify(polish)};`)
@@ -82,6 +90,7 @@ class FakeNode {
   get classList() { return { toggle: () => {}, add: () => {}, remove: () => {} }; }
   all(match, out = []) { for (const c of this.children) if (c instanceof FakeNode) { if (match(c)) out.push(c); c.all(match, out); } return out; }
   querySelector(sel) { return this.all((n) => n.className.split(' ').includes(sel.replace(/^\./, '')))[0] ?? null; }
+  querySelectorAll(sel) { return this.all((n) => n.className.split(' ').includes(sel.replace(/^\./, ''))); }
   scrollIntoView() {}
   getBoundingClientRect() { return { left: 0, top: 0, width: 412, height: 800 }; }
   get said() { return this.children.map((c) => (c instanceof FakeNode ? c.said : String(c))).join(' '); }

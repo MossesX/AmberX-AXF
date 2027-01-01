@@ -48,7 +48,7 @@ async function run(command, args = {}, quiet = false, say = false, after = null)
   $('amberx-view').setAttribute('aria-busy', 'true');
   const fill = quiet ? null : fills(command, args);
   clearTimeout(loadTimer);
-  if (fill) loadTimer = setTimeout(() => { focusAfterLoad = document.activeElement?.getAttribute?.('data-axf-target') ?? ''; loading = fill; paint(); }, LOAD_AFTER_MS);
+  if (fill) loadTimer = setTimeout(() => { focusAfterLoad = document.activeElement?.getAttribute?.('data-axf-target') ?? ''; loading = fill; paint(); }, loadAfterMs());
   try {
     // what was typed into a rule and not sent yet goes first: no press ever leaves typed words behind
     const typed = await flushEdit();
