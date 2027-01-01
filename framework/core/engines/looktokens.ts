@@ -14,6 +14,7 @@
  *
  * Kotlin twin deferred (Android on hold, spec/PORTING.md).
  */
+import { POLISH_KEYFRAMES, keyframesOf } from './polish.mjs';
 
 export type LookLevel = 'simple' | 'basic' | 'pro' | 'advanced';
 export type LookScope = 'app' | 'banner';
@@ -241,10 +242,7 @@ export function lookCss(raw: unknown, opts: { scope: string; base: string; p: st
   if (decl.length) out.push(`${S}{${decl.join(';')}}`);
   if (kids.length) out.push(`${S} > *{${kids.join(';')}}`);
   out.push(...rules);
-  if (on.includes('entrance')) {
-    out.push('@keyframes axf-look-fade{from{opacity:0}to{opacity:1}}');
-    out.push('@keyframes axf-look-slide{from{opacity:0;transform:translateY(calc(var(--fx-space) * -2))}to{opacity:1;transform:none}}');
-    out.push('@keyframes axf-look-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}');
-  }
+  // the framework's one keyframe set (polish@1, engines/polish.mjs)
+  if (on.includes('entrance')) out.push(...keyframesOf('axf-look-').map((n) => POLISH_KEYFRAMES[n]!));
   return out.join('\n');
 }

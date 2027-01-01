@@ -1,7 +1,7 @@
 {
   "$axf": "token-registry@1",
   "version": 1,
-  "updatedAt": "2026-12-28",
+  "updatedAt": "2027-01-01",
   "tokens": [
     {
       "id": "--fx-accent",
@@ -1269,6 +1269,258 @@
       ]
     },
     {
+      "id": "--fx-depth-amount",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth amount.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-card-bg",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth card background.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-card-edge",
+      "element": "page",
+      "area": "layout",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth card edge.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-card-shadow",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth card shadow.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-lift",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth lift.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-menu-bg",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth menu background.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-menu-edge",
+      "element": "page",
+      "area": "layout",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth menu edge.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-menu-shadow",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth menu shadow.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-page-bg",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth page background.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-page-edge",
+      "element": "page",
+      "area": "layout",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth page edge.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-page-shadow",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth page shadow.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-raised-bg",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth raised background.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-raised-edge",
+      "element": "page",
+      "area": "layout",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth raised edge.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-raised-shadow",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth raised shadow.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-sink",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth sink.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-window-bg",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth window background.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-window-edge",
+      "element": "page",
+      "area": "layout",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth window edge.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-depth-window-shadow",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: depth window shadow.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
       "id": "--fx-desk-badge-radius",
       "element": "page",
       "area": "style",
@@ -2118,6 +2370,146 @@
       "source": "engine:framework/core/engines/components.ts",
       "sources": [
         "engine:framework/core/engines/components.ts"
+      ]
+    },
+    {
+      "id": "--fx-glow-amount",
+      "element": "palette",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Colour palette: glow amount.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-glow-focus",
+      "element": "palette",
+      "area": "colour",
+      "state": "focus",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Colour palette: glow when focus.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-glow-focus-color",
+      "element": "palette",
+      "area": "colour",
+      "state": "focus",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Colour palette: glow colour when focus.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-glow-new",
+      "element": "palette",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Colour palette: glow new.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-glow-new-color",
+      "element": "palette",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Colour palette: glow new colour.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-glow-picked",
+      "element": "palette",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Colour palette: glow picked.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-glow-picked-color",
+      "element": "palette",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Colour palette: glow picked colour.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-glow-running",
+      "element": "palette",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Colour palette: glow running.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-glow-running-color",
+      "element": "palette",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Colour palette: glow running colour.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-glow-size",
+      "element": "palette",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Colour palette: glow size.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
       ]
     },
     {
@@ -3275,6 +3667,146 @@
       }
     },
     {
+      "id": "--fx-motion-amount",
+      "element": "motion",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "advanced",
+      "description": "Motion: amount.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-motion-long",
+      "element": "motion",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "advanced",
+      "description": "Motion: long.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-motion-medium",
+      "element": "motion",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "advanced",
+      "description": "Motion: medium.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-motion-press",
+      "element": "motion",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "advanced",
+      "description": "Motion: press.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-motion-scale",
+      "element": "motion",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "advanced",
+      "description": "Motion: scale.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-motion-scale-hover",
+      "element": "motion",
+      "area": "behaviour",
+      "state": "hover",
+      "scheme": "both",
+      "level": "advanced",
+      "description": "Motion: scale when hover.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-motion-short",
+      "element": "motion",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "advanced",
+      "description": "Motion: short.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-motion-spring",
+      "element": "motion",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "advanced",
+      "description": "Motion: spring.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-motion-stagger",
+      "element": "motion",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "advanced",
+      "description": "Motion: stagger.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-motion-travel",
+      "element": "motion",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "advanced",
+      "description": "Motion: travel.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
       "id": "--fx-muted",
       "element": "palette",
       "area": "colour",
@@ -3852,6 +4384,146 @@
       "source": "framework/ui/axf.css",
       "sources": [
         "framework/ui/axf.css"
+      ]
+    },
+    {
+      "id": "--fx-polish-app-depth",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: polish app depth.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-polish-app-glow",
+      "element": "page",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: polish app glow.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-polish-app-loading",
+      "element": "page",
+      "area": "style",
+      "state": "loading",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: polish app while loading.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-polish-app-motion",
+      "element": "page",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: polish app motion.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-polish-app-sound",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: polish app sound.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-polish-glow-on",
+      "element": "page",
+      "area": "colour",
+      "state": "on",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: polish glow when on.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-polish-level",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: polish level.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-polish-motion-on",
+      "element": "page",
+      "area": "behaviour",
+      "state": "on",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: polish motion when on.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-polish-person",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: polish person.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-polish-sound-on",
+      "element": "page",
+      "area": "style",
+      "state": "on",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: polish sound when on.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
       ]
     },
     {
@@ -4747,6 +5419,118 @@
       }
     },
     {
+      "id": "--fx-skeleton-amount",
+      "element": "skeleton",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Loading placeholder: amount.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-skeleton-angle",
+      "element": "skeleton",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Loading placeholder: angle.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-skeleton-bg",
+      "element": "skeleton",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Loading placeholder: background.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-skeleton-blur",
+      "element": "skeleton",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Loading placeholder: blur.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-skeleton-delay",
+      "element": "skeleton",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Loading placeholder: delay.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-skeleton-motion",
+      "element": "skeleton",
+      "area": "behaviour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Loading placeholder: motion.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-skeleton-radius",
+      "element": "skeleton",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Loading placeholder: corner radius.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-skeleton-shine-color",
+      "element": "skeleton",
+      "area": "colour",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Loading placeholder: shine colour.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
       "id": "--fx-slider-thumb",
       "element": "slider",
       "area": "style",
@@ -4817,6 +5601,48 @@
       ]
     },
     {
+      "id": "--fx-sound-amount",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: sound amount.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-sound-set",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: sound set.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
+      "id": "--fx-sound-volume",
+      "element": "page",
+      "area": "style",
+      "state": "any",
+      "scheme": "both",
+      "level": "pro",
+      "description": "Page: sound volume.",
+      "default": "",
+      "source": "engine:framework/core/engines/polish.mjs",
+      "sources": [
+        "engine:framework/core/engines/polish.mjs"
+      ]
+    },
+    {
       "id": "--fx-space",
       "element": "page",
       "area": "style",
@@ -4829,6 +5655,7 @@
       "sources": [
         "engine:framework/core/amberx-look.ts",
         "engine:framework/core/engines/navstyle.ts",
+        "engine:framework/core/engines/polish.mjs",
         "engine:framework/core/engines/theme.ts",
         "engine:framework/core/engines/token-registry.mjs",
         "framework/ui/axf.css"
@@ -6079,8 +6906,9 @@
       "level": "pro",
       "description": "Toolbar: vertical padding.",
       "default": "",
-      "source": "engine:framework/core/engines/components.ts",
+      "source": "engine:framework/core/desktop-toolbar.ts",
       "sources": [
+        "engine:framework/core/desktop-toolbar.ts",
         "engine:framework/core/engines/components.ts"
       ]
     },
@@ -6093,8 +6921,9 @@
       "level": "pro",
       "description": "Page: toolbtn height.",
       "default": "",
-      "source": "engine:framework/core/engines/components.ts",
+      "source": "engine:framework/core/desktop-toolbar.ts",
       "sources": [
+        "engine:framework/core/desktop-toolbar.ts",
         "engine:framework/core/engines/components.ts"
       ]
     },
