@@ -41,6 +41,11 @@ with AXF_PIPELINE_ALERT_ARGS), once each, as a second road. The first road is th
 plugin hears a loud alert and sends it to the phone (deploy/devconsole-phone.mjs carries it). With no tool set
 that is the only road; a tool that is set and fails is told once, as an alert.
 
+**A step that failed once and moved to a sub build** (Dec 31 2026, host/subbuild.py) is told once per sub build, as a
+warning with one phone notice: what goes on, what moved and why it failed. Nothing is stuck and nothing needs his
+hands but his word: the sub build waits for it in Build Studio. Its alert's key is the sub build's id, so a move that
+is told again (after a restart) is never said twice.
+
 **A build that could use more slots than it does** (Dec 29 2026) is told as a warning with one phone notice and no
 second road (it is advice, nothing is stuck): after a split, a build of three or more steps that never runs two side
 by side (`more-slots`, with what ties its steps together), and step slots that stayed free for IDLE_SLOTS_S while a
@@ -385,6 +390,8 @@ def tell(t: Teller, out: dict, now: float | None = None, back=None, stuck_s: int
             body = f"{e['note']}\nWhat the pipeline is doing: the build goes on with the plan's own steps. Recall it and send it again to have its steps designed."
             how = t.other_way(title, body)
             t.alert("error", f"{SOURCE}:splitter-fallback:{e['id']}", title, body, {"otherWay": how} if how else None)
+        elif e["kind"] == "moved":   # one failed try: the step left for a sub build and the rest goes on. Told once per sub build (its id is the key)
+            t.alert("warning", f"{SOURCE}:moved:{e.get('sub') or e['id']}", f"A step moved to a sub build: {e['title']}", e["note"], phone=True)
         elif e["kind"] == "more-slots":   # three or more steps and never two side by side: advice, told once (a warning, one phone notice)
             t.alert("warning", f"{SOURCE}:more-slots:{e['id']}", f"Could use more slots: {e['title']}", f"{e['note']}\n{MORE_SLOTS_DOING}", phone=True)
         else:
@@ -405,6 +412,8 @@ def tell_test(t: Teller, out: dict) -> None:
         elif e["kind"] == "splitter-fallback":
             t.alert("warning", f"{SOURCE}:test:splitter-fallback:{e['id']}", f"Test lane: the splitter fell back on {e['title']}",
                     f"{e['note']}\nThe test build goes on with the plan's own steps.")
+        elif e["kind"] == "moved":   # a drill: said on the Pipeline's screen, never sent to the phone
+            t.alert("info", f"{SOURCE}:test:moved:{e.get('sub') or e['id']}", f"Test lane: a step of {e['title']} moved to a sub build", e["note"])
         elif e["kind"] == "more-slots":   # a drill: said on the Pipeline's screen, never sent to the phone
             t.alert("info", f"{SOURCE}:test:more-slots:{e['id']}", f"Test lane: {e['title']} could use more slots", e["note"])
 

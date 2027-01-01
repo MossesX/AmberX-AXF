@@ -925,12 +925,28 @@ def leave(build: dict[str, Any], step_id: str, why: str, stage: str = "t1", tell
     return {**got, "record": rec}
 
 
+def failed_here(build: dict[str, Any]) -> str:
+    """The step of a sub build that carries the step that failed in the build it came from ('' = not a sub build): the
+    step of that id (the steps moved with their ids); else, when the sub build's steps were designed again at its split
+    and have ids of their own, the first step made from it (`covers`: the plan's steps a build step covers); else the
+    sub build's first step, which every other step of a sub build needs."""
+    if not is_sub(build):
+        return ""
+    failed = str(origin(build).get("failedStep") or "")
+    steps = [s for s in build.get("steps") or [] if isinstance(s, dict)]
+    ids = [str(s.get("id")) for s in steps]
+    if failed in ids:
+        return failed
+    made = next((str(s.get("id")) for s in steps if failed and failed in [str(c) for c in s.get("covers") or []]), "")
+    return made or (ids[0] if failed and ids else "")
+
+
 def sub_stage(build: dict[str, Any], step_id: str) -> str | None:
     """The stage a step's first run in this build is. t1, except in a sub build for the step that failed in the build
-    it came from: its next try (t2 after one failed try: tries 2 and 3 on Fable, the fix run and the run after it are
-    taken here). None = every try was used before it came here: the sub build fails and says why."""
+    it came from (`failed_here`): its next try (t2 after one failed try: tries 2 and 3 on Fable, the fix run and the
+    run after it are taken here). None = every try was used before it came here: the sub build fails and says why."""
     o = origin(build)
-    if not is_sub(build) or str(o.get("failedStep") or "") != str(step_id):
+    if not is_sub(build) or failed_here(build) != str(step_id):
         return STAGES[0]
     from . import subbuild
     return subbuild.next_stage({"tries": o.get("tries") or []})
@@ -942,7 +958,7 @@ def with_origin(build: dict[str, Any], brief: str) -> str:
     o = origin(build)
     if not is_sub(build) or not brief.strip() or "This build is a sub build" in brief:
         return brief
-    title = next((str(s.get("title") or s.get("id")) for s in build.get("steps") or [] if str(s.get("id")) == str(o.get("failedStep"))), str(o.get("failedStep") or "a step"))
+    title = next((str(s.get("title") or s.get("id")) for s in build.get("steps") or [] if str(s.get("id")) == failed_here(build)), str(o.get("failedStep") or "a step"))
     br = str(o.get("branch") or "")
     return (brief.rstrip() + "\n\n" + f"This build is a sub build: step {title!r} failed once in the build it came from ({str(o.get('why') or 'it failed')[:400]}) "
             "and moved here with the steps that need it. That build has landed without them; this one starts from main."
@@ -1009,7 +1025,10 @@ def sub_worktree(build: dict[str, Any]) -> dict[str, Any]:
     elif br:
         note = f"the branch {br} with the unfinished work is not on this host"
     if merged:
-        mine = {str(s.get("id")) for s in build.get("steps") or []}
+        # the steps that moved here, under the ids they had in that build: this build's steps, and, when its steps
+        # were designed again at its split, the plan's steps they were made from (`planSteps`, `covers`)
+        mine = ({str(s.get("id")) for s in [*(build.get("steps") or []), *(build.get("planSteps") or [])] if isinstance(s, dict)}
+                | {str(c) for s in build.get("steps") or [] if isinstance(s, dict) for c in s.get("covers") or []})
         try:
             log = launcher._git(wt, "log", "-n", "5000", "--format=%H %s%n%b%x00", launcher.BASE)
         except RuntimeError:

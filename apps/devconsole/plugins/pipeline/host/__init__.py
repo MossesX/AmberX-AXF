@@ -1136,7 +1136,9 @@ def _settle(s: Any, b: dict[str, Any], by: str) -> tuple[dict[str, Any], list[di
     for r in recs:
         behind = [x for x in r["steps"] if x in by_id and (by_id[x].get("status") or "todo") != "skipped"]
         if behind or (got and got.get("state") == "moved" and got["record"]["subId"] == r["subId"]):
-            out.append({"id": b["id"], "step": r["failedStep"], **_report_move(s, b, r, by), **_told(told, r["subId"])})
+            # told again with its text: the alert is kept under the sub build's id, so he never hears it twice
+            out.append({"id": b["id"], "step": r["failedStep"], **_report_move(s, b, r, by),
+                        **(_told(told, r["subId"]) or {"tell": subbuild.message(jam.with_moves(b), r)})})
     return (_gone(b, recs) if recs else b), out
 
 
@@ -1245,7 +1247,8 @@ def _second_look(s: Any, b: dict[str, Any], wt: Path, by: str) -> dict[str, Any]
                      if len(red) == len(added) else f"a finished step's tests are red without {title.get(rec['failedStep'], rec['failedStep'])!r}, or it needs one that is ({why})")
     note = (f"the tests ran on what is left: {len(added)} more step{'' if len(added) == 1 else 's'} moved to the sub build {rec['subId']} "
             f"({', '.join(repr(title.get(x, x)) for x in added)[:200]}): {why}")
-    out = {"ok": "refused" not in m, "id": bid, "state": "moved", "reported": "moved", "moved": [{"id": bid, "step": rec["failedStep"], **m}], "note": note[:400],
+    out = {"ok": "refused" not in m, "id": bid, "state": "moved", "reported": "moved", "note": note[:400],
+           "moved": [{"id": bid, "step": rec["failedStep"], **m, "tell": subbuild.message(jam.with_moves(b), got["record"])}],
            **({"refused": m["refused"]} if "refused" in m else {})}
     if not got["left"] and "refused" not in m:
         why_failed = f"nothing is left to land: every step moved to the sub build {rec['subId']} ({note})"[:400]
@@ -1407,8 +1410,9 @@ def fail_blocked(item_id: str, by: str = "pipeline") -> dict[str, Any]:
     note = "; ".join(f"step {x.get('title') or x['id']}: {x.get('result') or 'failed'}" for x in failed)[:400]
     if jam.is_sub(b):   # a sub build fails after the last try, and says why: every try, the first in the build it came from
         o = jam.origin(b)
-        note = "; ".join(f"step {x.get('title') or x['id']}: " + (subbuild.last_word({"tries": x.get("tries") or (o.get("tries") if x["id"] == o.get("failedStep") else []) or [], "why": x.get("result")})
-                                                                   if (x.get("tries") or x["id"] == o.get("failedStep")) else (x.get("result") or "failed")) for x in failed)[:400]
+        first = jam.failed_here(b)   # the step that failed in the build it came from, as this build holds it
+        note = "; ".join(f"step {x.get('title') or x['id']}: " + (subbuild.last_word({"tries": x.get("tries") or (o.get("tries") if x["id"] == first else []) or [], "why": x.get("result")})
+                                                                   if (x.get("tries") or x["id"] == first) else (x.get("result") or "failed")) for x in failed)[:400]
     try:
         s.report({"id": b["id"], "status": "failed", "note": note}, by)
     except Exception as e:  # noqa: BLE001

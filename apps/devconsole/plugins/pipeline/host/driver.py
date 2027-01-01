@@ -11,8 +11,10 @@ Order, per build already in the pipeline (Build Studio's cap is 1, so normally o
                   step whose `after` steps are finished, never waiting for a group to end; a build that was already
                   running without `noRounds: true` still gets its current group's todo steps), each only in a
                   free step slot (Build Studio's stepSlots, across every build; with none free it waits its turn), or
-                  open the PR when every step is done. A failed step of a no-rounds build starts nothing new and the
-                  build is reported failed once its running steps have ended
+                  open the PR when every step is done. A step that failed once has left for a sub build by then
+                  (below) and the rest goes on; a failed step that could not leave (everything left needs it, it was
+                  the only one, or the build is a sub build) starts nothing new, and the build is reported failed
+                  once its running steps have ended
     testing    -> a green fix PR is merged in (merge_fix), else the CI is read (check_ci: green -> built, red -> fix-pr)
     fix-pr     -> an ended fix run becomes its own PR (collect_fix), else the next fix run starts (fix_pr; past the
                   fix cap the build is reported failed)
@@ -28,6 +30,19 @@ three tries, the second and third on Fable with the failure and the last log tai
 run); while that goes on the build is listed in `fixing` with what the driver is doing. Only when the last run fails
 too is the step failed, and the driver then reports the **build failed** (`fail_blocked`), which frees the line: the
 next queued build is taken in the same pass.
+
+**One failed try moves the step to a sub build, and the rest lands** (host/subbuild.py, Dec 31 2026). `collect`
+answers `moved`: the steps that left the build after one failed try (the step and every step that needs it), each
+entry with what goes on. The pass says so in `did`, and Brett is told once per move: the event `moved` carries the
+sub build's id (`sub`) and the text for him (what goes on, what moved, why it failed); drive.py keeps one alert per sub
+build, so a move told again after a restart is never said twice. The build is not stuck and not failed: its runner
+plan reads the steps that left as no longer its own, so the rest starts, goes through CI and lands without waiting
+for the sub build, which waits for Brett's word in Build Studio (the driver never queues it). A step that failed
+without a run of its own being read (a launch that failed three times, a step stopped by hand) leaves the same way
+(`move_failed`, asked before the build is ever reported failed). Before the PR is opened the tests run on what is
+left (`open_pr`'s second look): a finished step that turns out to need the failed one moves too, and a build with
+nothing left to land is reported failed. A move that git could not finish is held under reason `move` and finished
+on the next pass (never left half).
 
 **Never skip a queued build, never silent.** Anything else that can't move holds the line (the cap keeps the queue
 waiting behind it) and is listed in `stuck`: a step that has run longer than STEP_MAX_S, a run still reported quiet for
@@ -169,9 +184,32 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
         elif state in ("started", "opened", "merged", "landed", "abandoned") or r.get("reported") or (name in ("fix-pr", "fail", "run-step") and state == "failed"):
             moved = True
             did.append(f"{title}: {name} {state or r.get('reported')}" + (f" ({r.get('step') or r.get('note') or ''})"[:160] if r.get("step") or r.get("note") else ""))
-            if events is not None and ((name == "land" and state == "landed") or (name in ("fix-pr", "fail") and state == "failed")):
+            if events is not None and ((name == "land" and state == "landed") or (name in ("fix-pr", "fail") and state == "failed")
+                                       or (name == "open-pr" and state == "failed" and r.get("reported") == "failed")):
                 events.append({"kind": state, "id": bid, "title": title, "note": str(r.get("note") or "")[:300]})
         return r
+
+    def left(entries: Any) -> bool:
+        """Steps that left the build for a sub build (collect's, move_failed's and open_pr's `moved`): a line each,
+        and Brett is told once per move (the event carries the sub build's id: one alert per sub build). A move that
+        could not be finished yet, or that Build Studio refused, is held: it is finished, or told again, next pass."""
+        nonlocal moved
+        any_held = False
+        for m in entries or []:
+            if m.get("held"):
+                hold("move", m["held"], "the move is finished (or undone) on the next pass, never left half; the rest of the build goes on after it")
+                any_held = True
+                continue
+            moved = True
+            n = len(m.get("steps") or [])
+            did.append(f"{title}: step {names.get(m.get('failedStep'), m.get('failedStep'))} failed once and moved to the sub build {m.get('sub')}"
+                       f"{f' with {n - 1} more' if n > 1 else ''}; {len(m.get('left') or [])} step{'' if len(m.get('left') or []) == 1 else 's'} go on"[:300])
+            if m.get("refused"):
+                hold("move", f"Build Studio did not take the move to the sub build {m.get('sub')}: {m['refused']}",
+                     "it is told again every pass; the steps that left are not started or waited for meanwhile")
+            if events is not None and m.get("tell"):
+                events.append({"kind": "moved", "id": bid, "title": title, "sub": str(m.get("sub") or ""), "note": str(m["tell"])[:1400]})
+        return any_held
 
     if b.get("stop") and hasattr(pv, "stop"):   # recalled while running: stop and clear it, even while paused; nothing else
         r = pv.stop(bid)
@@ -207,6 +245,7 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
         for f in r.get("requeued") or []:  # a restart cut the launch off: the step starts again
             moved = True
             did.append(f"{title}: step {f.get('step')} {f.get('note')}"[:300])
+        left(r.get("moved"))   # one failed try: the step and what needs it left for a sub build, the rest goes on
         waits = set()  # steps that wait for an account: not long-running, not quiet, not stuck
         for f in r.get("retried") or []:  # the jam fix: the step is being re-run or fixed, nothing is stuck
             moved = True
@@ -232,10 +271,20 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
                      now - float(w["quietS"]))
         plan = pv.next_steps(bid)
         if plan.get("state") == "blocked":
-            # a step is only failed after every try, the fix run and the re-run: the build fails, the line is free
+            # a failed step leaves for a sub build at once when something is left to land, and the build goes on. One
+            # that cannot leave is only failed after every try, the fix run and the re-run: the build fails, the line is free
             if paused:
-                hold("blocked", plan.get("note"), "nothing while the pipeline is paused; once resumed the build is reported failed and the next one starts")
-            elif plan.get("noRounds") and plan.get("running"):
+                hold("blocked", plan.get("note"), "nothing while the pipeline is paused; once resumed the failed step moves to a sub build and the rest goes on, "
+                                                  "or, when nothing would be left to land, the build is reported failed and the next one starts")
+                return moved
+            mv = (pv.move_failed(bid) or {}) if hasattr(pv, "move_failed") else {}
+            if left(mv.get("moved")) or mv.get("state") == "held":
+                if mv.get("state") == "held" and bid not in stuck:
+                    hold("move", mv.get("note"), "the move is finished (or undone) on the next pass, never left half")
+                return moved
+            if mv.get("state") == "moved":
+                return True   # the rest goes on in the next round of this pass
+            if plan.get("noRounds") and plan.get("running"):
                 pass   # no rounds: no new step starts, the running ones finish (collect, next pass) before the build is failed
             else:
                 call("fail", pv.fail_blocked, bid)
@@ -252,7 +301,7 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
             for sid in plan.get("run") or []:
                 account(call("run-step", pv.run_step, bid, sid), f"step {names.get(sid, sid)}")
         elif plan.get("state") == "all-done":
-            call("open-pr", pv.open_pr, bid)
+            left(call("open-pr", pv.open_pr, bid).get("moved"))   # the tests ran on what is left: a finished step that needs the failed one moved too
         return moved
 
     if st == "testing":
@@ -285,7 +334,8 @@ def advance(pv: Any, b: dict[str, Any], paused: bool, now: float, did: list[str]
 def drive(pv: Any, now: float | None = None, lane: str = "live") -> dict[str, Any]:
     """One pass over one lane. Returns {at, lane, did: [lines], stuck: [{id, title, why, reason, doing, since?}], fixing:
     [the same, for builds the jam fix is working on], signin: [{id, title, account, state, why, doing}: accounts that
-    need a sign-in], events: [{kind: landed | failed | splitter-fallback | more-slots, id, title, note}], idle: [{id,
+    need a sign-in], events: [{kind: landed | failed | moved | splitter-fallback | more-slots, id, title, note; a
+    `moved` one also `sub`, the sub build's id}], idle: [{id,
     title, free, total, steps, round, running, why}: step slots free while a step that could start waits], paused, note}."""
     # the hang check's own timer (pv.hang_timer, host/hang.py): while this pass is busy with something slow (a split,
     # a merge, GitHub) every run it left going is still looked at, and a dead one stopped, at least every two minutes
