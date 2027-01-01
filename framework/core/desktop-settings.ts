@@ -52,6 +52,8 @@ import { createDockPrefs, dockResetItem, dockSettings, type DockState, type Dock
 import { createDeskLeave, leaveMenuItem, leaveSettings, type DeskLeavePrefs, type DeskLeaveView } from './desktop-leave';
 import { createDeskWidgets, widgetsMenuItem, widgetsSettings, type DeskWidgetListed, type DeskWidgetsView, type DesktopWidget } from './desktop-widgets';
 import { createDeskTips, tipsMenuItem, tipsSettings, type DeskTip, type DeskTipsView, type TipPerson, type TipsPolicy, type TipsSettingsState } from './desktop-tips';
+import { createTitleBarEdits } from './desktop-titlebar-edits';
+import type { TitleBarEdits } from './desktop-titlebar';
 import { DESK_ICON_SIZES, DESK_LOOK_COMMANDS, DESK_LOOK_WORDS, createDeskLook, iconLookSettings, type DeskLook, wallpaperSettings, windowLookSettings, type DeskLookAt, type DeskLookState, type DeskLookView } from './desktop-look';
 
 export const DESKTOP_SETTINGS_FRAME = 'desktop-settings@1';
@@ -413,6 +415,8 @@ export interface DesktopSettings {
   dock(): Promise<DockView>;
   /** how the windows, icons and wallpaper look (desktop-look@1), each side's wallpaper ready to show */
   look(o?: { noPictures?: boolean }): Promise<DeskLookView>;
+  /** the signed-in person's own title bars (desktop-titlebar-edits@1): app or plugin id -> their edits of its bar */
+  titleBars(): Promise<TitleBarEdits>;
   /** leaving the desktop (desktop-leave@1): whether a triple tap does, and the last leave asked by a command */
   leave(): Promise<DeskLeaveView>;
   /** tips when the desktop opens (desktop-tips@1): the card while it is on the desktop, and whether they come up by themselves */
@@ -455,6 +459,8 @@ export function createDesktopSettings(o: {
     shell: o.shell, ...(o.store ? { store: o.store } : {}),
     openSettings: async () => { const r = await o.shell.run(command(DESKTOP_SETTINGS_COMMANDS.open), {}); if (!r.ok) throw new ShellError(r.code, r.message); return r; },
   });
+  // each person's own title bar of each app (desktop-titlebar-edits@1, `amberx.titlebar.*`): the Title bar section of every app's settings
+  const titleBars = createTitleBarEdits({ shell: o.shell, ...(o.store ? { store: o.store } : {}) });
   // the way out of the desktop in the app: a triple tap, Back, the hold menu, voice (`amberx.desktop.leave|tripletap`)
   const deskLeave = createDeskLeave({ shell: o.shell, ...(o.store ? { store: o.store } : {}) });
   const { shell } = o;
@@ -616,12 +622,13 @@ export function createDesktopSettings(o: {
     },
     dock: () => dockPrefs.view(),
     look: (v?: { noPictures?: boolean }) => deskLook.view(v),
+    titleBars: () => titleBars.all(),
     leave: () => deskLeave.view(),
     tips: () => deskTips.view(),
     tipsOpen: () => deskTips.isOpen(),
     tipsShowing: () => deskTips.showing(),
     widgets: () => deskWidgets.view(),
     reset: () => { open = false; finding = { text: '', changedOnly: false }; deskTips.reset(); },
-    dispose: () => { for (const off of offs) off(); dockPrefs.dispose(); deskLook.dispose(); deskLeave.dispose(); deskTips.dispose(); deskWidgets.dispose(); },
+    dispose: () => { for (const off of offs) off(); dockPrefs.dispose(); deskLook.dispose(); titleBars.dispose(); deskLeave.dispose(); deskTips.dispose(); deskWidgets.dispose(); },
   });
 }

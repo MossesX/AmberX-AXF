@@ -16,6 +16,13 @@
  *
  * What is inside a window is drawn again with every answer of the shell, as before; its frame is made once and then
  * only brought up to date, so a drag, a resize or a menu of the bar outlives a draw.
+ *
+ * Where the pieces inside a window go (its toolbar, navigation, inspector, status bar, menu bar and how wide its
+ * content may get) is the one layout engine's to say (desktop-layout@1, `decideLayout` from the window library), by
+ * the width of that window: what the person changed in edit mode wins, then what the app's manifest keeps where it
+ * is (with its reason), then the layout rules, then the desktop's layout setting. The skin is never asked, so a skin
+ * switch moves nothing. The title bar is the person's own too: their edits of each app's bar (desktop-titlebar-edits@1,
+ * kept on axHub, in the view as `titleBarEdits`) are merged over the app's own by the library, in place.
  */
 
 /**
@@ -72,6 +79,8 @@ function windowsLayer() {
     buttons: () => (shown?.deskLook?.prefs?.buttons === 'right' ? 'right' : 'left'),
     phone: () => root.hasAttribute('data-fx-narrow'),
     now: () => titleBarClockParts(new Date()),
+    // the person's own edits of each app's bar (Settings → the app → Title bar): merged over the app's own, in place
+    edits: (app) => shown?.titleBarEdits?.[app] ?? null,
     // everything pressed on a bar that is not the window's own (the gear, Pin, Desktop, an app's own button): the
     // shell's command; a press of a dialog's buttons row is the page's own press (desk/page.mjs)
     run: (command, args, from) => { if (from?.dialog) pageDialogPress(from); else void run(command, args ?? {}); },
@@ -268,10 +277,59 @@ function drawWindows(view, commands, open) {
   winSayFront();
 }
 
+/* ---- where the pieces of a window go: the one layout engine (desktop-layout@1) ---- */
+
+/** The layout asset the desktop's layout setting names, as the shell hands it over (none: the default layout's own values). */
+function winLayoutAssets(view) {
+  const l = view.layout;
+  return l && typeof l.id === 'string' && l.data && typeof l.data === 'object' ? (type, id) => (type === 'layout' && id === l.id ? { type, id, data: l.data } : null) : null;
+}
+/**
+ * Where every piece of this window goes, by its width: edit mode's choice first, then what the app keeps (its
+ * manifest's `layout.keep`), then the layout rules, then the layout setting. A phone's screen is narrow whatever the
+ * window says. Never the skin: switching skins moves nothing.
+ */
+function winLayoutOf(view, w, win, edited) {
+  const measured = Math.round(win.body.getBoundingClientRect?.().width ?? 0);
+  return decideLayout({
+    setting: view.layout?.id ?? view.look?.layout,
+    assets: winLayoutAssets(view),
+    // (a phone's screen: every window on it is laid out as a phone's)
+    width: root.hasAttribute('data-fx-narrow') ? 1 : measured > 0 ? measured : null,
+    app: { id: w.app, keep: onDesktop.apps.get(w.app)?.layout ?? null },
+    edit: winEditChoice(edited),
+    rules: Array.isArray(view.layoutRules) ? view.layoutRules : [],
+  });
+}
+/**
+ * What the person changed in edit mode, as a choice of the layout engine: the edited layout says where the nav sits
+ * and whether the menu bar shows even where nothing was changed (it says the app's own then), so only what differs
+ * from the shipped layout counts as his (a piece he never touched stays the layout's and the rules').
+ */
+const WIN_EDIT_SHIPPED = { nav: 'left', showMenubar: true };
+function winEditChoice(edited) {
+  const l = edited?.changed ? edited.layout : null;
+  if (!l) return null;
+  return Object.fromEntries(Object.entries(WIN_EDIT_SHIPPED).filter(([k, v]) => l[k] !== undefined && l[k] !== v).map(([k]) => [k, l[k]]));
+}
+
+/** What the engine decided, on the window, so its stylesheet, a test and a skin read it (and who decided each piece). */
+function winStampLayout(node, d) {
+  const stamp = {
+    'data-axf-layout': d.layout, 'data-axf-layout-size': d.size, 'data-axf-nav-side': d.nav.side,
+    'data-axf-toolbar-place': d.toolbar.shown ? d.toolbar.place : 'none', 'data-axf-inspector-side': d.inspector.side,
+    'data-axf-status': d.status.shown ? 'shown' : 'none', 'data-axf-menubar': d.menubar.shown ? 'shown' : 'none',
+    'data-axf-content-max': String(d.content.maxWidth),
+    'data-axf-layout-from': ['nav', 'toolbarPosition', 'showToolbar', 'showMenubar'].map((f) => `${f}:${d.why[f].from}${d.why[f].fitted ? '+fit' : ''}`).join(' '),
+  };
+  for (const [k, v] of Object.entries(stamp)) if (node.getAttribute(k) !== v) node.setAttribute(k, v);
+}
+
 /** The settings page of the app or plugin in a window: a dialog over everything, never the window's own body. */
 function drawWindowSettings(view, commands, w) {
   const settings = view.appSettings?.[w.app];
-  if (settings?.open) pageOverlays.push(settingsDialog(settings, commands, drawSettings(w, settings, commands, editedOf(view, w.app), editingOf(view, w.app), { bare: true })));
+  // every app's and plugin's page ends with its Title bar section (desk/app-settings.mjs adds it, once, for all of them)
+  if (settings?.open) pageOverlays.push(settingsDialog(settings, commands, withTitleBarSection(view, w, commands, drawSettings(w, settings, commands, editedOf(view, w.app), editingOf(view, w.app), { bare: true }))));
 }
 
 /**
@@ -356,22 +414,26 @@ function drawWindow(view, commands, w) {
       : onDesktop.apps.get(w.app)?.desktop === false ? `Each part of ${w.label} opens in its own window. Pick one from the list in this window, or use its icon on the desktop.`
         : `${w.label} is still being built. Its screen will open right here as soon as it is ready.`),
     commandButton(home, {}, 'fx-btn fx-btn--primary', { address: address('back-to-desktop'), title: 'Show the desktop', inert: Boolean(editing) }, ...parts(icon('home'), words('Back to the desktop')))), editing, edited?.layout?.piece, commands);
-  // where the nav sits is the layout's to say; in a window as narrow as a phone (whatever the screen) the nav is a
-  // strip above the screen: what is inside follows the width of its window, not of the screen
-  const narrow = root.hasAttribute('data-fx-narrow') || win.body.getAttribute('data-axf-window-width') === 'phone';
-  const side = narrow ? 'top' : edited?.layout?.nav ?? 'left';
+  // where every piece goes is the layout engine's to say, by the width of this window (a window as narrow as a phone,
+  // whatever the screen, has its nav as a strip above its screen and a side toolbar on top); his own edit wins
+  const layout = winLayoutOf(view, w, win, edited);
+  const side = layout.nav.side;
+  // the app's toolbar (desktop-toolbar@1, handed over with its screen): the engine says where it sits and whether it
+  // shows, the skin how it looks; the bar is the same one wherever it goes, so what is typed in it stays
+  const bar = own0?.ok && own0.toolbar && Array.isArray(own0.toolbar.groups) ? { ...own0.toolbar, place: layout.toolbar.shown ? layout.toolbar.place : 'none' } : null;
+  const shownScreen = bar ? withDeskToolbar(bar, commands, screen, { window: key }) : screen;
   const navCell = () => el('div', 'fx-split__cell', {}, drawAppNav(w, own.nav, commands, editing, side));
-  const screenCell = () => el('div', 'fx-split__cell fx-grow', {}, screen);
+  const screenCell = () => el('div', 'fx-split__cell fx-grow', {}, shownScreen);
   // what is inside the frame: the edit bar, the app's menu bar, then its screen (beside or under its nav)
   // axf-asset: page:amberx.window
   win.body.replaceChildren(el('div', 'amberx-winpage', {},
     ...(editing?.bar ? [drawEditBar(w, editing, commands, landing?.toggle)] : []),
-    ...(own?.menu?.menus?.length && edited?.layout?.showMenubar !== false ? drawAppMenu(w, own.menu, commands, editing, edited) : []),
+    ...(own?.menu?.menus?.length && layout.menubar.shown ? drawAppMenu(w, own.menu, commands, editing, edited) : []),
     el('div', 'fx-window__body', {}, landing?.matrix ? drawMatrix(w, landing.matrix, commands) : own?.nav && !own.nav.empty
       ? el('div', `fx-split ${side === 'top' ? 'fx-split--v' : 'fx-split--h'}`, {}, ...(side === 'right' ? [screenCell(), navCell()] : [navCell(), screenCell()]))
-      : screen)));
+      : shownScreen)));
   const node = win.node;
-  node.setAttribute('data-axf-nav-side', side);
+  winStampLayout(node, layout);
   // how tall its bar is: the skin's, until the person picks Small or Large for themselves (desktop-look@1)
   node.setAttribute('data-amberx-bar', view.deskLook?.prefs?.bar ?? 'medium');
   // its settings page (the app's or a plugin's) is a dialog over everything, never the window's own body

@@ -130,6 +130,10 @@ export interface ShellAppSpec {
   desktop?: boolean;
   /** it runs in one window only: New window is never offered for it, whatever the dock says */
   single?: boolean;
+  /** its manifest's `titleBar` (desktop-titlebar@1): what its window's title bar holds; handed to the page as it is */
+  titleBar?: Record<string, unknown>;
+  /** its manifest's `layout` (desktop-layout@1): the pieces it keeps where they are (`keep: [{ piece, reason }]`); handed to the page as it is */
+  layout?: Record<string, unknown>;
   commands?: ShellCommandSpec[];
   /** called once the app is installed, with everything it may use */
   start?(ctx: ShellContext): void;
@@ -145,6 +149,9 @@ export interface ShellApp {
   desktop?: boolean;
   /** it runs in one window only (its manifest says so): never opened twice */
   single?: boolean;
+  /** its manifest's `titleBar` and `layout`, where it has them (the page's window and layout engine read them) */
+  titleBar?: Record<string, unknown>;
+  layout?: Record<string, unknown>;
 }
 /** The command a plugin of an app answers with its own screen; one that has it may be on the desktop (`<id>.screen`). */
 export const OWN_SCREEN_COMMAND = 'screen';
@@ -358,6 +365,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
     commands.set(fullId, { id: fullId, owner, label: spec.label.trim(), address, phrases, ...(spec.group ? { group: spec.group } : {}), ...(spec.effect ? { effect: spec.effect } : {}), ...(spec.takes ? { takes: spec.takes } : {}), run: spec.run });
   };
 
+  const isPlain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
   const installed = (): ShellApp[] => [...apps.values()].map((a) => {
     const screen = a.kind === 'plugin' && commands.has(`${a.id}.${OWN_SCREEN_COMMAND}`);
     // a plugin's icon is on when its manifest says so; one that says nothing has it when its app has no icon of its own
@@ -367,6 +375,8 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
       ...(screen ? { screen: true, ...(on ? { desktop: true } : {}) } : {}),
       ...((a.kind ?? 'app') === 'app' && a.desktop === false ? { desktop: false } : {}),
       ...(a.single === true ? { single: true } : {}),
+      ...(isPlain(a.titleBar) ? { titleBar: a.titleBar } : {}),
+      ...(isPlain(a.layout) ? { layout: a.layout } : {}),
     };
   });
 

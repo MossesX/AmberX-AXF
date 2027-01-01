@@ -22,3 +22,16 @@ function drawSwitch(item, commands) {
 
 let fieldIds = 0;
 
+/**
+ * Every app's and every plugin's settings page ends with its Title bar section (desk/titlebar-settings.mjs), added
+ * here once for all of them: no app or plugin adds it itself, and none can leave it out. `body` is the page as
+ * drawn (settings-list@1); the desktop's own settings are no app's and have none.
+ */
+function withTitleBarSection(view, w, commands, body) {
+  const settings = view.appSettings?.[w.app];
+  const app = w.app;
+  const section = settings ? drawTitleBarSection(view, app, onDesktop.apps.get(app)?.label ?? w.label, commands, settings.address) : null;
+  if (section) (body.querySelector(':scope > .fx-stack') ?? body).append(section);
+  return body;
+}
+

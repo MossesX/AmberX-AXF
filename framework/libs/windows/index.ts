@@ -90,6 +90,8 @@ import { dialogStyle } from '../../core/engines/components';
 import type { ClockParts } from '../../core/engines/banner';
 
 export * from '../../core/desktop-titlebar';
+// the one layout engine (desktop-layout@1): where a window's toolbar, nav, inspector, status and menu bar go, by its width
+export { DESKTOP_LAYOUT_DEFAULT, DESKTOP_LAYOUT_SETTING, decideLayout, layoutKeeps, type LayoutDecision, type LayoutRule } from '../../core/desktop-layout';
 export {
   WINDOW_FLOAT_CONTRACT, FLOAT_GAP_SHARE, FLOAT_GAP_MIN, FLOAT_GAP_MAX, FLOAT_STEP_MIN, FLOAT_GROW, FLOAT_NUDGE, FLOAT_REACH, NUDGE_SIDES, RESIZE_EDGES, RESIZE_HANDLE, RESIZE_HANDLE_TOUCH, SCREEN_CLASSES, WINDOW_MIN,
   WindowManager, cascadePlace, cascadeStep, enterFullScreen, floatGap, floatRect, growRect, hitResizeEdge, isFullScreen, keepInView, keepReachable, leaveFullScreen, limitsOf, limitsOn, nudgeRect, openingSize,

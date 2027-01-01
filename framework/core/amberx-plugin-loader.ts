@@ -312,6 +312,8 @@ export function createPluginLoader(o: { shell: AmberxShell; source: PluginSource
       id: m.id, label: m.label, ...(m.icon ? { icon: m.icon } : {}),
       ...(m.app ? { kind: 'plugin' as const, app: m.app, ...(m.desktop !== undefined ? { desktop: m.desktop } : {}) } : { kind: 'app' as const }),
       ...(m.single === true ? { single: true } : {}),
+      ...(m.titleBar && typeof m.titleBar === 'object' ? { titleBar: m.titleBar as unknown as Record<string, unknown> } : {}),
+      ...(m.layout && typeof m.layout === 'object' ? { layout: m.layout as unknown as Record<string, unknown> } : {}),
       commands: [
         ...(m.commands ?? []).map((c): ShellCommandSpec => {
           const runIt = (mod.commands ?? {})[c.id] as PluginRun;

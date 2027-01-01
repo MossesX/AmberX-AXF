@@ -74,6 +74,7 @@ import { PAUSED_CODE, PEOPLE_COMMANDS, VIEW_ENDED_CODE, VIEW_ONLY_CODE, pausedPa
 import { NOT_ALLOWED_CODE, ownerRefusal, ownerVoiceRefusal, userDeskEmpty, type RefusalSides } from '../../../framework/core/amberx-users';
 import type { AppEdit } from '../../../framework/core/amberx-edit';
 import type { EditLand } from '../../../framework/core/amberx-edit-land';
+import { desktopLayoutId } from '../../../framework/core/desktop-layout';
 import { LOOK_DOC, lookCss, lookSummary, previewLook, shellLook, windowScope, type LookAssets, type ShellLook } from '../../../framework/core/amberx-look';
 import type { AppSettings } from '../../../framework/core/amberx-settings';
 import type { SkinPreview } from '../../../framework/core/amberx-skins';
@@ -268,6 +269,12 @@ export interface HostUsers {
 
 export interface HostOptions {
   shell: AmberxShell;
+  /**
+   * the desktop's layout setting (`desktop.layout`, the id of a layout asset) and the person's layout rules
+   * (desktop-layout@1 `LayoutRule`s, in their order), where the host keeps them: the page's layout engine places every
+   * window's pieces from them. None = the default layout and no rules.
+   */
+  layout?: () => Promise<{ setting?: unknown; rules?: unknown } | null> | { setting?: unknown; rules?: unknown } | null;
   /** the app registry (amberx-app@1): apps installed from a manifest get their nav and app menu from it */
   apps?: AppRegistry;
   /** every app's settings screen (amberx-app-settings@1): the default settings interface (Notifications, About, Reset; on the desktop no Appearance) */
@@ -282,6 +289,8 @@ export interface HostOptions {
     dock?: () => Promise<{ $axf: string; prefs: unknown; menu?: unknown; items?: unknown }>;
     /** how the windows, icons and wallpaper look (desktop-look@1), each person's own; a picture wallpaper's link only for its owner */
     deskLook?: (o?: { noPictures?: boolean }) => Promise<unknown>;
+    /** each person's own title bar of each app (desktop-titlebar-edits@1): app or plugin id -> their edits of its bar */
+    titleBarEdits?: () => Promise<unknown>;
     /** leaving the desktop in the AXF Console app (desktop-leave@1): whether a triple tap does, and the last leave a command asked */
     deskLeave?: () => Promise<unknown>;
     /** tips when the desktop opens (desktop-tips@1): the card while it is on the desktop, and whether they come up by themselves */
@@ -809,6 +818,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         ...(w.settings.dock ? { dock: await (async () => { const d = await w.settings.dock!(); return guard?.viewer ? { $axf: d.$axf, prefs: d.prefs } : d; })() } : {}),
         // how the windows, icons and wallpaper look (each user's own); while only looking, a picture of theirs is not handed on
         ...(w.settings.deskLook ? { deskLook: await w.settings.deskLook(guard?.viewer ? { noPictures: true } : {}) } : {}),
+        // each app's title bar as the person changed it (their own; while only looking, the owner's, as they see it)
+        ...(w.settings.titleBarEdits ? { titleBarEdits: await w.settings.titleBarEdits() } : {}),
         // leaving the desktop in the app: the triple tap's setting, and the last leave asked (nothing while only looking)
         ...(w.settings.deskLeave && !guard?.viewer ? { deskLeave: await w.settings.deskLeave() } : {}),
         // tips when the desktop opens: the dialog while it is open (never while only looking at somebody's desktop)
@@ -817,6 +828,12 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         ...(w.settings.deskWidgets ? { deskWidgets: await (async () => { const v = await w.settings.deskWidgets!() as { widgets?: Array<Record<string, unknown>> }; return guard?.viewer ? { ...v, list: [], widgets: (v.widgets ?? []).map((x) => ({ ...x, menu: [], again: undefined })) } : v; })() } : {}),
         // what a window needs of its app's own look besides the stylesheet: the root attributes, stamped on the window
         appLooks: Object.fromEntries(Object.entries(own).map(([app, x]) => [app, { skin: x.skin, source: x.source, mode: x.mode, attrs: x.attrs }])),
+        // the layout the desktop's layout setting names (desktop-layout@1): the page's layout engine places every window's pieces from it
+        ...(await (async () => {
+          const said = (await o.layout?.()) ?? null;
+          const id = desktopLayoutId(said?.setting ?? l?.layout);
+          return { layout: { id, data: o.assets?.('layout', id)?.data ?? null }, ...(Array.isArray(said?.rules) ? { layoutRules: said!.rules } : {}) };
+        })()),
         ...(l ? { look: lookSummary(l), lookKey: [l.skin.id, l.source, l.mode, l.themes.light, l.themes.dark, ...(w.skinLibrary ? [`r${w.skinLibrary.rev()}`] : []), ...Object.entries(own).map(([app, x]) => `${app}=${x.skin.id}:${x.mode}`)].join(' ') } : {}),
       });
     }

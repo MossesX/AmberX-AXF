@@ -4,8 +4,9 @@
  * The desktop's one toolbar. An app lists its tools in groups; the shell answers what the bar is now
  * (framework/core/desktop-toolbar.ts, `toolbarView`: the groups in order, what each tool says, where the layout
  * engine put the bar, the order tools go into More) and this part draws exactly that. No app places buttons of its
- * own above its list: it hands its screen to `withDeskToolbar` and the bar is put at the top or at the bottom of it,
- * or left out, as the view says. How it looks (icons, names or both, the spacing) is the skin's: the look stamps the
+ * own above its list: it hands its screen to `withDeskToolbar` and the bar is put at the top, the bottom, the left or
+ * the right of it, or left out, as the layout engine says (desktop-layout@1: the window's own layout decides it, by the
+ * window's width; desk/windows.mjs hands the place in). How it looks (icons, names or both, the spacing) is the skin's: the look stamps the
  * skin's toolbar on the page and `toolbar.css` reads it; nothing here sets a colour or a size.
  *
  * Every draw makes the page again, and a bar would lose what is being typed into its search box and close its open
@@ -37,14 +38,19 @@ function deskToolbar(view, commands, o = {}) {
   return bar.el;
 }
 
+/** Where a bar may sit: on top, under, or down a side of its screen (a side bar is a column). */
+const DESK_BAR_PLACES = ['top', 'bottom', 'left', 'right'];
+const deskBarSide = (place) => place === 'left' || place === 'right';
+
 /**
- * A screen with its bar: at the top the bar comes first, at the bottom last (the order the keyboard walks them too),
- * and a bar that is not shown leaves the screen as it is. The same list of tools, wherever the layout engine put it.
+ * A screen with its bar: at the top or on the left the bar comes first, at the bottom or on the right last (the order
+ * the keyboard walks them too), and a bar that is not shown leaves the screen as it is. The same bar, with the same
+ * words in its search box, wherever the layout engine put it.
  */
 function withDeskToolbar(view, commands, body, o = {}) {
   const bar = deskToolbar(view, commands, o);
-  const place = bar ? view.place : 'none';
-  return el('div', 'amberx-toolframe', { 'data-place': place }, ...(place === 'bottom' ? parts(body, bar) : parts(bar, body)));
+  const place = bar && DESK_BAR_PLACES.includes(view.place) ? view.place : bar ? 'top' : 'none';
+  return el('div', 'amberx-toolframe', { 'data-place': place }, ...(place === 'bottom' || place === 'right' ? parts(body, bar) : parts(bar, body)));
 }
 
 /** What a tool is drawn as: its kind, and whether it opens a list (a value with options does). A tool that changes shape is made again. */
@@ -239,6 +245,8 @@ function makeDeskBar() {
   /** What does not fit goes into More, in the view's order, by the room the bar has now; with room it comes back. */
   function fit() {
     if (!view) return;
+    // a bar down a side runs out of room downwards, one on top or under sideways
+    const fits = () => (deskBarSide(bar.getAttribute('data-place')) ? bar.scrollHeight <= bar.clientHeight : bar.scrollWidth <= bar.clientWidth);
     const tools = byId();
     const before = [...folded].join();
     folded.clear();
@@ -247,7 +255,7 @@ function makeDeskBar() {
     arrange();
     if (bar.isConnected) {
       for (const id of view.fold) {
-        if (bar.scrollWidth <= bar.clientWidth) break;
+        if (fits()) break;
         if (folded.has(id) || !tools.has(id)) continue;
         folded.add(id);
         moreBox.hidden = false;
@@ -269,14 +277,18 @@ function makeDeskBar() {
   const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (bar.isConnected) fit(); }) : null;
   watch?.observe(bar);
 
-  // Left and Right walk the tools (Tab does too); inside the search box and an open list they are the box's own
+  // Left and Right walk the tools (Up and Down on a bar down a side; Tab does too); inside the search box and an open
+  // list they are the box's own
   bar.addEventListener('keydown', (e) => {
-    if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.altKey || e.ctrlKey || e.metaKey) return;
+    const side = deskBarSide(bar.getAttribute('data-place'));
+    const back = side ? 'ArrowUp' : 'ArrowLeft';
+    const ahead = side ? 'ArrowDown' : 'ArrowRight';
+    if ((e.key !== ahead && e.key !== back) || e.altKey || e.ctrlKey || e.metaKey) return;
     const at = e.target;
     if (!at || at.tagName === 'INPUT' || at.classList?.contains('is-open')) return;
     const stops = [...bar.querySelectorAll('button, input')].filter((n) => !n.disabled && !n.closest('[hidden]'));
     const i = stops.indexOf(at);
-    const next = i < 0 ? null : stops[i + (e.key === 'ArrowRight' ? 1 : -1)];
+    const next = i < 0 ? null : stops[i + (e.key === ahead ? 1 : -1)];
     if (!next) return;
     e.preventDefault();
     placeFocus(next);
@@ -303,7 +315,7 @@ function makeDeskBar() {
           if (caret && typeof had.setSelectionRange === 'function') had.setSelectionRange(Math.min(caret[0], had.value.length), Math.min(caret[1], had.value.length));
         });
       }
-      for (const [k, v] of [['aria-label', view.label], ['data-axf-toolbar', view.id], ['data-axf-target', view.address], ['data-place', view.place]]) if (bar.getAttribute(k) !== v) bar.setAttribute(k, v);
+      for (const [k, v] of [['aria-label', view.label], ['data-axf-toolbar', view.id], ['data-axf-target', view.address], ['data-place', view.place], ['aria-orientation', deskBarSide(view.place) ? 'vertical' : 'horizontal']]) if (bar.getAttribute(k) !== v) bar.setAttribute(k, v);
       const tools = byId();
       for (const [id, p] of pieces) if (!tools.has(id) || deskToolShape(tools.get(id)) !== p.shape) { p.destroy(); p.node.remove(); pieces.delete(id); folded.delete(id); }
       for (const t of tools.values()) {

@@ -7,6 +7,14 @@
 .amberx-toolframe > :not(.amberx-toolbar) { flex: 1 1 auto; min-width: 0; min-height: 0; }
 .amberx-toolbar { flex: none; min-width: 0; flex-wrap: nowrap; overflow: hidden; border-block-end: var(--fx-border-w) solid var(--fx-border); }
 .amberx-toolbar[data-place='bottom'] { border-block-end: 0; border-block-start: var(--fx-border-w) solid var(--fx-border); }
+/* a bar down a side of its screen (the layout engine put it there): a column, with its line on the screen's side */
+.amberx-toolframe:is([data-place='left'], [data-place='right']) { flex-direction: row; }
+.amberx-toolbar:is([data-place='left'], [data-place='right']) { flex-direction: column; align-items: stretch; border-block-end: 0; }
+.amberx-toolbar[data-place='left'] { border-inline-end: var(--fx-border-w) solid var(--fx-border); }
+.amberx-toolbar[data-place='right'] { border-inline-start: var(--fx-border-w) solid var(--fx-border); }
+.amberx-toolbar:is([data-place='left'], [data-place='right']) > .fx-toolbar__group, .amberx-toolbar:is([data-place='left'], [data-place='right']) > .fx-toolbar__group:has(> .amberx-toolbar__search) { flex: none; flex-direction: column; align-items: stretch; }
+.amberx-toolbar:is([data-place='left'], [data-place='right'])[data-more] > .fx-toolbar__group:last-of-type { border-right: 0; border-bottom: var(--fx-border-w) solid var(--fx-border); }
+.amberx-toolbar:is([data-place='left'], [data-place='right']) .amberx-toolbar__search { min-width: 0; max-width: none; }
 .amberx-toolbar > .fx-toolbar__group { flex: none; align-items: center; }
 .amberx-toolbar > .fx-toolbar__group[hidden], .amberx-toolbar [hidden] { display: none; }
 /* the last group before More keeps its line: More is the bar's last piece */
