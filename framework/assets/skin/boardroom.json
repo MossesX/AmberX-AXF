@@ -105,6 +105,81 @@
         "edge": "asset",
         "labels": "caps"
       }
+    },
+    "polish": {
+      "level": "soft",
+      "motion": {
+        "short": 110,
+        "medium": 190,
+        "long": 260,
+        "spring": 0.1,
+        "travel": 1,
+        "press": 0.02,
+        "scale": 0.025,
+        "hoverScale": 0.01,
+        "stagger": 16
+      },
+      "depth": {
+        "pageShadow": "none",
+        "pageBg": "bg",
+        "cardShadow": "sm",
+        "cardBg": "surface",
+        "raisedShadow": "md",
+        "raisedBg": "surface2",
+        "menuShadow": "md",
+        "menuBg": "surface",
+        "windowShadow": "lg",
+        "windowBg": "surface",
+        "lift": 0.125,
+        "sink": 0.0625
+      },
+      "glow": {
+        "size": 1,
+        "focus": 0.4,
+        "picked": 0.2,
+        "running": 0.3,
+        "fresh": 0.3,
+        "focusColor": "accent",
+        "pickedColor": "accent",
+        "runningColor": "info",
+        "freshColor": "accent"
+      },
+      "loading": {
+        "bg": "tint",
+        "radius": "sm",
+        "speed": 1800,
+        "angle": 100,
+        "delay": 150,
+        "blur": 1
+      },
+      "sound": {
+        "set": "boardroom",
+        "volume": 0.3
+      },
+      "light": {
+        "depth": {
+          "pageEdge": "none",
+          "cardEdge": "paper",
+          "raisedEdge": "paper",
+          "menuEdge": "paper",
+          "windowEdge": "paper"
+        },
+        "loading": {
+          "shine": "surface"
+        }
+      },
+      "dark": {
+        "depth": {
+          "pageEdge": "none",
+          "cardEdge": "soft",
+          "raisedEdge": "soft",
+          "menuEdge": "soft",
+          "windowEdge": "soft"
+        },
+        "loading": {
+          "shine": "tint"
+        }
+      }
     }
   }
 }
