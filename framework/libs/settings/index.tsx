@@ -23,10 +23,11 @@ import { FollowHubSwitch, SKIN_WHERE_CSS, SKIN_WHERE_DIALOG, SkinWhere, SkinWher
 import { hasSkinConfigProvider, SKIN_CONFIG_CSS, SKIN_CONFIG_TAB, SkinConfigPanel as SkinConfigView } from './SkinConfigPanel';
 export { SkinConfigPanel, hasSkinConfigProvider, SKIN_CONFIG_LAYOUT_KEY, SKIN_CONFIG_SERVICE, SKIN_CONFIG_TAB, skinConfigLayout, skinConfigService, type SkinConfigLayout, type SkinConfigService } from './SkinConfigPanel';
 import { SkinScope } from '../../react/components/SkinScope';
-import { ASSET_TYPES_TAB, AssetTypesIfacePanel, isAppIface, ownerSettingsUi, registerIfaceActions, SETTINGS_IFACE_CSS, SETTINGS_IFACE_DIALOG, SettingsIfaceDialog, SettingsIfaceRow, syncIfaceDefaults, tabIfaceOwner } from './iface';
+import { ASSET_TYPES_TAB, AssetTypesIfacePanel, isAppIface, LONG_PAGE_ACTIONS, LONG_PAGE_CSS, LongPageSettings, longPageOfAsset, ownerSettingsUi, registerIfaceActions, SETTINGS_IFACE_CSS, SETTINGS_IFACE_DIALOG, SettingsIfaceDialog, SettingsIfaceRow, syncIfaceDefaults, tabIfaceOwner, type LongPageSection } from './iface';
 import { APP_MENUS_DIALOG, AppMenuDialog, AppMenuRow, menuAppOf, registerMenuActions } from './menus';
 export { APP_MENUS_ACTIONS, APP_MENUS_DIALOG, AppMenuRow, appMenusState, menuAppOf, setAppMenu } from './menus';
 export { SETTINGS_IFACE_ACTIONS, SETTINGS_IFACE_DIALOG, SettingsIfaceRow, setOwnerIface, tabIfaceOwner } from './iface';
+export { LONG_PAGE_ACTIONS, LONG_PAGE_LOOKS, LONG_PAGE_SCOPE, LongPageSettings, SETTINGS_INTERFACES, longPageOfAsset, type LongPageSection } from './iface';
 import { SwatchFan, Swatches } from '../../react/components/Swatches';
 import { consoleFieldValue } from '../../core/engines/console-commands.mjs';
 import { RETIRED_SETTINGS_OPEN_KEYS, SETTINGS_ALL_DIALOG, SETTINGS_TAB_DIALOG, settingsOpenRoute } from '../../core/engines/settingsopen';
@@ -409,7 +410,102 @@ function NavRow({ id, icon, label, desc, active, onClick }: { id?: string; icon?
 /** Sections with more sub-pages than this list them as rows instead of a tab row. */
 const SUB_LIST_FROM = 5;
 
+/**
+ * The settings page. An interface whose asset asks for the long page (settings-long-page@1: `data.page`, e.g. Replay)
+ * is drawn as one long page; every other asset, and no asset, as the tabs or the list it names.
+ */
 export function SettingsView() {
+  const rt = useRuntime();
+  useAxfState();
+  const page = longPageOfAsset(rt.assetOrNull('settings')?.data);
+  return page ? <LongSettingsView style={page.style} hooks={page.hooks} /> : <ClassicSettingsView />;
+}
+
+/**
+ * The long page of this app's settings: every top tab is a section, its sub-tabs are the section's sub tabs (one bar
+ * inside it), its groups' settings are the rows and its panels come under them. The app supplies nothing new: what
+ * it and its plugins registered as tabs, groups and panels is what the page shows. What the page does (tabs from a
+ * title, the arrow, hooks, linked tabs, search) is `LongPageSettings` on the rules; there is no level bar here.
+ */
+function LongSettingsView({ style, hooks }: { style: Parameters<typeof LongPageSettings>[0]['style']; hooks: Record<string, string[]> | null }) {
+  const rt = useRuntime();
+  useSettingsRevision(rt);
+  const ui = useSettingsUi();
+  const pluginLock = rt.hostLockNote('plugins');
+  const banners = useKnownBanners();
+  const folded = banners.length ? bannerSettingsTabs(rt) : new Set<string>();
+  const skinConfig = hasSkinConfigProvider(rt);
+  const all = arrangeSettingsTabs(rt.settings.listTabs(), ui);
+  const byId = new Map(all.map((t) => [t.id, t]));
+  const childrenOf = (id: string) => all.filter((t) => t.parent === id && !folded.has(t.id) && (t.id !== 'banners' || banners.length > 0) && (t.id !== SKIN_CONFIG_TAB || skinConfig));
+  const tops = all.filter((t) => !t.parent || !byId.has(t.parent)).filter((t) => !(pluginLock && t.id === 'plugins' && !childrenOf('plugins').length));
+  const specs = new Map<string, SettingSpec>();
+  const heads = new Map<string, string>();
+  /** a tab's settings as the long page lists them: every group's, with the words the search finds them by */
+  const settingsOf = (tabId: string) => {
+    const groups = rt.settings.groupsIn(tabId).map((g) => filterSettingsGroup(g, ui)).filter((g): g is SettingsGroup => !!g);
+    return groups.flatMap((g) => g.settings.filter((sp) => sp.kind !== 'section').map((sp, i) => {
+      specs.set(sp.key, sp);
+      if (i === 0 && groups.length > 1) heads.set(sp.key, g.label);
+      return { key: sp.key, label: sp.label, description: sp.description ?? '', text: g.label };
+    }));
+  };
+  const sections: LongPageSection[] = tops.map((t) => {
+    const subs = childrenOf(t.id);
+    const own = settingsOf(t.id);
+    return {
+      id: t.id, label: t.label, icon: t.icon, description: ui.descriptions ? t.description : undefined,
+      ...(subs.length
+        ? { subs: [{ id: t.id, label: t.id === 'plugins' ? 'All plugins' : 'Overview', icon: t.icon, settings: own }, ...subs.map((c) => ({ id: c.id, label: c.label, icon: c.icon, settings: settingsOf(c.id) }))] }
+        : { settings: own }),
+      body: (sub: string) => <TabPanels id={sub || t.id} />,
+    };
+  });
+  // `settings.open:<tab>` on a long page: that section's tab (a sub-tab: its section's tab, on that sub tab)
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      const t = id ? rt.settings.getTab(id) : undefined;
+      if (!t) return;
+      if (t.parent && rt.settings.getTab(t.parent)) { rt.dispatch(`${LONG_PAGE_ACTIONS.open}:${t.parent}`); rt.dispatch(`${LONG_PAGE_ACTIONS.sub}:${t.parent}:${t.id}`); } else rt.dispatch(`${LONG_PAGE_ACTIONS.open}:${t.id}`);
+    };
+    globalThis.addEventListener?.('axf:settings-tab', onOpen);
+    return () => globalThis.removeEventListener?.('axf:settings-tab', onOpen);
+  }, [rt]);
+  const cls = ['fx-stack', 'fx-stack--lg', 'axf-settings', 'axf-settings--long-page', ui.descriptions ? '' : 'axf-settings--nodesc'].filter(Boolean).join(' ');
+  return (
+    <div className={cls}>
+      {ui.header === 'full' && <header className="fx-pagehead"><div><p className="fx-eyebrow">{rt.manifest.app.name}</p><h1>Settings</h1></div></header>}
+      {ui.header === 'compact' && <h2 className="axf-settings__title">Settings</h2>}
+      <LongPageSettings sections={sections} style={style} hooks={hooks} row={(key) => {
+        const spec = specs.get(key);
+        if (!spec) return null;
+        const head = heads.get(key);
+        return <>{head && <div className="axf-settings__ghead"><span className="axf-settings__gtitle">{head}</span></div>}{spec.kind === 'asset_slot' ? <AssetSlotCard spec={spec} /> : <SettingRow spec={spec} />}</>;
+      }} />
+    </div>
+  );
+}
+
+/** One tab's panels (its custom UI) with a plugin's settings interface row on top: what a long-page section shows under its settings. */
+function TabPanels({ id }: { id: string }) {
+  const rt = useRuntime();
+  useSettingsRevision(rt);
+  const ui = ownerSettingsUi(rt, tabIfaceOwner(rt, id), useSettingsUi());
+  const tab = rt.settings.getTab(id);
+  const owner = tabIfaceOwner(rt, id);
+  const panels = rt.settings.panelsIn(id).filter((p) => settingsShown(ui, p.id)).sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
+  if (!owner && !panels.length) return null;
+  const body = (
+    <>
+      {owner && <SettingsIfaceRow owner={owner} label={tab?.label ?? id} />}
+      {panels.map((p) => <FlatSection key={p.id} anchor={`settings-panel:${p.id}`} title={p.title} icon={p.icon ?? tab?.icon ?? 'settings'} collapsible={COLLAPSIBLE_PANELS.has(p.id)} defaultOpen={!COLLAPSIBLE_PANELS.has(p.id)}><div className="axf-settings__panel">{p.render() as ReactNode}</div></FlatSection>)}
+    </>
+  );
+  return tab?.plugin ? <SkinScope kind="plugin" id={tab.plugin} className="fx-plugin-scope">{body}</SkinScope> : body;
+}
+
+function ClassicSettingsView() {
   const rt = useRuntime();
   useSettingsRevision(rt);
   const ui = useSettingsUi();
@@ -1003,7 +1099,7 @@ function injectStyles(): void {
   if (!doc || doc.getElementById('axf-settings-css')) return;
   const el = doc.createElement('style');
   el.id = 'axf-settings-css';
-  el.textContent = CSS + SKIN_WHERE_CSS + SKIN_CONFIG_CSS + SETTINGS_IFACE_CSS;
+  el.textContent = CSS + SKIN_WHERE_CSS + SKIN_CONFIG_CSS + SETTINGS_IFACE_CSS + LONG_PAGE_CSS;
   doc.head.appendChild(el);
 }
 

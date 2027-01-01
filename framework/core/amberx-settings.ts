@@ -20,6 +20,14 @@
  *   About           the app's name, version and build number.
  *   Reset           every setting of the app back to its default, after a question.
  *
+ * Which interface draws the screen is the app's to name (Brett, Dec 31 2026): its manifest's `settingsInterface` is
+ * the id of one the settings library offers (`SETTINGS_INTERFACES`: framework/libs/settings/library.json, each a
+ * settings asset in framework/assets/settings). The screen then says so (`interface`), and a port draws the same
+ * sections and settings with it: the long page (settings-long-page@1) is one long page with a search bar, every
+ * section a collapsible container whose title opens it as a tab of the same settings window. `longPageSections` hands
+ * the screen's sections to that behaviour. An app that names none, or one nobody offers, keeps the default page. The
+ * app only supplies its sections and settings.
+ *
  * On the desktop no app has Appearance (Brett, Dec 26 2026: "when I'm using the desktop, I don't need the appearance
  * sections in every settings interface"). A host that is the desktop makes these settings with `desktop: true`:
  *
@@ -57,6 +65,7 @@ import {
   desktopSettingsLayoutOf, fillSettingsText, notificationSettingKey,
 } from './engines/default-settings.mjs';
 import skinsLibrary from '../libs/skins/library.json';
+import { SETTINGS_INTERFACES, settingsInterface, type LongPageSectionIn, type SettingsInterface } from './engines/settings-iface-rules.mjs';
 import { NOTIFICATIONS_DOC, notificationRows, notificationTypesOf, notificationValues, type NotificationType } from './engines/notification-store.mjs';
 
 export const APP_SETTINGS_FRAME = 'amberx-app-settings@1';
@@ -101,6 +110,18 @@ export const SETTINGS_PAGE_SHOW = 'amberx.settings.show';
 /** The desktop's own look commands (desktop-settings@1): what "use the * skin" and "* mode" hand over to on the desktop. */
 export const DESKTOP_LOOK_COMMANDS = Object.freeze({ skin: 'amberx.appearance.skin', side: 'amberx.appearance.side' } as const);
 
+/**
+ * The settings interfaces an app may name (the settings library's: framework/libs/settings/library.json), registered
+ * here for every app on the shell. A new interface is one more entry in the library and its asset; nothing here changes.
+ */
+export { SETTINGS_INTERFACES, settingsInterface, type SettingsInterface };
+/** The key of an app's manifest that names the interface its settings are drawn with. */
+export const SETTINGS_INTERFACE_KEY = 'settingsInterface';
+/** The interface an app's manifest names, or null: none named, or one the library does not offer (the default page). */
+export function settingsInterfaceOf(info: unknown): SettingsInterface | null {
+  return isObj(info) ? settingsInterface(info[SETTINGS_INTERFACE_KEY]) : null;
+}
+
 /** console-control@1 addresses: the settings screen inside an app's window, a setting on it, a button of it. */
 export const settingsAddress = (appId: string) => `${windowAddress(appId)}/tab:screen=settings`;
 export const settingAddress = (appId: string, key: string) => `${settingsAddress(appId)}/setting:${key}`;
@@ -135,7 +156,11 @@ export interface AppSettingsValues {
 export interface PresetTheme { id: string; name: string; caption: string }
 
 /** What the framework knows about an app besides its id and label: what its manifest says. */
-export interface AppSettingsInfo { name?: string; version?: string; build?: string; notifications?: unknown }
+export interface AppSettingsInfo {
+  name?: string; version?: string; build?: string; notifications?: unknown;
+  /** the id of the settings interface the app's settings are drawn with (`SETTINGS_INTERFACES`); absent = the default page */
+  settingsInterface?: string;
+}
 
 /** Something on the screen that is pressed: the registered command it runs, and where it is addressed. */
 export interface SettingsAction {
@@ -208,6 +233,8 @@ export interface AppSettingsScreen {
   skin: string | null;
   /** the side it wears by its own pick, or null: it follows the device (on the desktop always null) */
   mode: 'light' | 'dark' | null;
+  /** the settings interface the app named (its id, asset, layout and look); absent = the default page */
+  interface?: { id: string; asset: string; layout: string; style: string };
 }
 
 export interface AppSettingsLeftovers { id: string; clean: boolean; open: boolean; /** rows still saved (null = no store here to hold any) */ saved: boolean | null }
@@ -258,6 +285,8 @@ export function appSettingsScreen(
   layout: SettingsLayout = APP_SETTINGS_LAYOUT,
   types: readonly NotificationType[] = [],
   about: { name: string; version: string; build: string } = { name: app.label, version: '', build: '' },
+  /** the settings interface the app named (`settingsInterfaceOf`); null = the default page */
+  iface: SettingsInterface | null = null,
 ): AppSettingsScreen {
   const button = (id: string) => settingsButtonAddress(app.id, id);
   const say = (t: string | undefined, more: Record<string, unknown> = {}) => fillSettingsText(t ?? '', { app: app.label, ...more });
@@ -333,7 +362,24 @@ export function appSettingsScreen(
     close: { id: 'close', label: say(closeWords.label), hint: say(closeWords.hint), command: command(SETTINGS_COMMANDS.close), args: { app: app.id }, address: button('close') },
     skin: values.skin || null,
     mode: values.mode || null,
+    ...(iface ? { interface: { id: iface.id, asset: iface.asset, layout: iface.layout, style: iface.style } } : {}),
   };
+}
+
+/**
+ * A settings screen's sections as the long page reads them (settings-long-page@1, `longPageIndex`): every section
+ * with its settings, and the words its search finds a setting by (its label, its hint, what it is set to). A setting
+ * two sections list is owned by the first and is a hook in the other, so it is edited in one place only.
+ */
+export function longPageSections(screen: Pick<AppSettingsScreen, 'sections'>): LongPageSectionIn[] {
+  return screen.sections.map((s) => ({
+    id: s.id,
+    label: s.label,
+    settings: s.settings.map((i) => ({
+      key: i.key, label: i.label, description: i.hint,
+      text: [typeof i.value === 'string' ? i.value : '', ...(i.options ?? []).map((o) => o.label), ...(i.rows ?? []).map((r) => `${r.label} ${r.text}`)].filter(Boolean).join(' '),
+    })),
+  }));
 }
 
 /* ================================================================== the settings of every app */
@@ -464,7 +510,7 @@ export function createAppSettings(o: {
   };
 
   // (on the desktop the screen says no look of the app's own: what was picked for it is kept on axHub, not worn here)
-  const plain = (app: ShellApp, v: AppSettingsValues) => appSettingsScreen(app, onDesktop ? { ...v, skin: '', mode: '' } : v, presets, open.has(app.id), layout, typesOf(app.id), aboutFor(app));
+  const plain = (app: ShellApp, v: AppSettingsValues) => appSettingsScreen(app, onDesktop ? { ...v, skin: '', mode: '' } : v, presets, open.has(app.id), layout, typesOf(app.id), aboutFor(app), settingsInterfaceOf(infoOf(app.id)));
   /** The screen with the sections others add (only while it shows: they ask the store and its service). */
   const screenOf = async (app: ShellApp, v: AppSettingsValues): Promise<AppSettingsScreen> => {
     const screen = plain(app, v);
