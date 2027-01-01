@@ -10,7 +10,7 @@ Nothing here imports, asks or needs the old console.
 | Part | Where | What it does |
 | --- | --- | --- |
 | In the console | `index.ts`, `screen.ts`, `shared.ts`, `plugin.json` | the switch, what the last pass did, what it has to tell, its page. Builds nothing: the container can start no process and write no file |
-| On the VPS host | `drive.py`, `host/` | the hands: git worktrees, `gh`, headless Claude runs (`deploy/claude-headless.sh`). One pass every two minutes from `/etc/cron.d/devconsole-pipeline` (written by `deploy/install-devconsole.sh`; never for the sandbox) |
+| On the VPS host | `drive.py`, `host/` | the hands: git worktrees, `gh`, headless Claude runs (`deploy/claude-headless.sh`). A pass the moment one of its runs ends (the wake-up, below), and a sweep every minute from `/etc/cron.d/devconsole-pipeline` (written by `deploy/install-devconsole.sh`; never for the sandbox) |
 | The door between them | `host/door.py` | Build Studio's commands through the shell (`POST /api/shell/run`), asked inside the console's own container so the wall secret never leaves it |
 
 ## The contract (PIPELINE.md), as it is spoken
@@ -134,6 +134,27 @@ On Dec 27 2026 it was run on copies of three real plans, and what that found was
   round): the pass keeps a quiet alert from the moment it is seen (`pipeline:idle-slots:<build>`), and once it has
   lasted Brett is told once and the line is written into the build's split log with the time (`split_log_add`). The
   alert closes when the step starts. Nothing is started early by this: the rounds stay as the split set them.
+- **A step that fails once moves to a sub build, and the rest lands** (Dec 31 2026, Brett: "If a step fails, I want
+  the rest to still land, and if other steps depend on it, they can move to the new build too." "if it fails once,
+  it's going to its own build."). After one failed try (finished work is done, and a death that is not the step's is
+  no failed try: `host/tries.py`) the step and every step that needs it, directly or through another one, leave the
+  build at once (`host/subbuild.py`, wired in `collect`, `move_failed`, `open_pr` and `host/driver.py`). Their runs are
+  stopped with everything they started, what they changed is taken out of the build and kept on a branch of its own
+  (`claude/pv1-<sub id>-kept`), and the move is written on the build's record as the list `moved`, one entry per failed
+  step: `{subId, steps, failedStep, why, branch, texts, tries: [{n, did, stopped, next}]}`. Build Studio makes the sub
+  build from it. The build goes on with the rest through CI and lands as soon as it is green; it never waits for the
+  sub build. Before its PR is opened the tests of the finished steps run on what is left: a finished step whose tests
+  are red without the failed one moves too, into the same entry. Brett is told once per sub build (alert
+  `pipeline:moved:<sub id>`, a warning marked for the phone): what goes on, what moved and why it failed. The sub build
+  waits for his word (Build Studio's `sub-build.queue`); the pipeline never queues it. Then it starts from main once
+  the build it came from has landed, with the unfinished work merged in, and its failed step starts on its next try
+  (tries 2 and 3 on Fable, the fix run and the run after it) with every failure so far in its brief. A step that fails
+  in a sub build keeps its tries there: never a sub build of a sub build; after the last one the sub build fails and
+  says why. When everything left needs the failed step, or it was the only one, there is nothing to land: the step
+  keeps its tries in its build and only after the last one the build fails, as before. A stop or a restart in the
+  middle of a move finishes it or undoes it on the next pass, never half (a journal in the repo,
+  `refs/pv1-move/<build>`). Tests: `host/test_subbuild.py` (the move), `host/test_subbuild_move.py` (the wiring, through
+  the pipeline's own passes), section 9c of `test.py` (end to end with the real Build Studio).
 - **No step that only tries out what the others built** (Dec 31 2026, Brett: "Do we need to prove it in every single
   build? … I don't ask for it"). The splitter never makes a separate build step whose only work is to prove, try out,
   drill or check again what other steps built. Each step tests its own work in its own step, and CI checks the whole.
@@ -171,8 +192,10 @@ step is covered by no build step, and a design that fell back is shown as no des
 (`AXF_PIPELINE_PASS_ENDS`, `PASS_CAP_S` = the `timeout 900` of its cron line) and a model call gets what is left of
 it, less a minute to report (`splitter.budget`); with under a minute to give, the model is not asked and the reason
 says so. So a pass is never cut off in the middle of a call, which would ask the same thing again on every pass. A
-plan too big to design in that time falls back, loudly, as any other. While a design is asked the pass holds the
-line: nothing else is collected or started until it answers. `dry_split.py --ask-timeout <s>` measures a real answer.
+plan too big to design in that time falls back, loudly, as any other. While a design is asked the builds already
+building are not held back (Jan 1 2027; before, nothing else was collected or started until it answered): the split
+runs on a thread of its own and a run that ends meanwhile is collected, and what waited for it started, at once (see
+the wake-up, below). `dry_split.py --ask-timeout <s>` measures a real answer.
 
 A build step of a design waits on what Fable said it waits on (`after`), and on a step before it that changes the same
 file. Its words are not read for "step 2" or "Then …": they are the plan's, carried in word for word, and name the
@@ -188,6 +211,48 @@ design brief may not carry that instruction in any wording; a take asks the desi
 goes out for a plan's own steps only behind the loud fallback (SPLITTER FELL BACK: note, split log, alert); and the
 places in `host/__init__.py` that call `split` are pinned (the file pass over Fable's own build steps, the loud
 fallback, the files of a build still in the queue), so a new one fails the test until it is looked at.
+
+## A finished step wakes the pipeline at once; the sweep every minute is the backup
+
+Jan 1 2027, Brett: "each step knows what it has to wait for. And as soon as that shit's done, it starts." Every step
+already has its own wait list (`after`) and starts as soon as the whole list is done, as far as the step slots go
+(host/runner.py, no rounds). What was slow was the timing: an ended run was seen only by the next cron pass, every two
+minutes, longer when a pass was busy. Now:
+
+- **The wake-up.** Every run a host pass starts (a step, a re-run, a fix run; `launcher.start_step`) gets a waker of
+  its own, `drive.py wake-after <run> <since>`: a small process in a session of its own that looks at the launcher's
+  events file (a stat every half second, read only when it grew) until the run's session-end line is there, done,
+  failed or stopped. Then it runs `drive.py wake`: **one normal pass**, with its switch, pause, throttle and lock,
+  which checks the step off and starts every step whose whole wait list is done. There is no second way to start a
+  step. Only runs of this pipeline get a waker (drive.py sets `AXF_PIPELINE_WAKE=on` for the length of its own passes
+  only): every other Claude run on the server that uses the same launcher is as it was.
+- **Never lost, never doubled, never two at once.** A wake-up takes its own lock first (`<pass lock>.wake`, never
+  waiting). Who has it is the one wake-up in line: it waits 1.5 s (runs that end at the same moment make one pass),
+  then up to 16 minutes for the pass lock, lets its place in line go the moment it has that, and makes the pass. A
+  wake-up that finds the place in line taken ends at once: the one in line has not started its pass yet, so that pass
+  sees this run's end too. So a run that ends during a pass makes one more pass right after it, and many at once make
+  one; the pass lock (the old pipeline's own file) keeps any two passes apart.
+- **A slow split holds back nothing.** In each round the building builds move first (collect, then start what is
+  ready), before builds that wait on GitHub or a merge. A split is asked on a thread of its own, and while it runs the
+  pass looks every 2 s (`launcher.ends_since`) whether a run of this pipeline ended: if one did, the building builds
+  move at once, in the same pass.
+- **The sweep.** The cron line runs a pass every minute (every two minutes before): the backup for a wake-up that got
+  lost (a crash, a server restart, a waker that died). With nothing to do a pass only reads. Runs that were going when
+  the wake-up went live have no waker: the sweep collects them as before.
+- **It says how long a step waited.** A step that starts says in its line of the pass log (`did`, on the Pipeline's
+  screen and in `/var/log/devconsole-pipeline.log`) how long it was ready before it started: `…; ready 2 s before it
+  started`, counted from the end of the last step of its wait list (that run's own end line when it was collected in
+  this pass).
+- **A waker ends by itself**: at its run's end, after 4 hours (`AXF_PIPELINE_WAKE_MAX_S`; past a step's 3 hours, the
+  sweep's after that), once the launcher's events folder is gone, or once the process `AXF_PIPELINE_WAKE_OWNER` names
+  is gone (the tests' own). It only reads: it never touches the run.
+
+`test.py` (9c) proves it with the host's real passes as processes of their own, the real lock and the real wakers: a
+step that waits for two starts within seconds of the second one's end and not after the first; two that end at the
+same moment make one pass; two ends during a pass make one more pass right after it and none beside it; a step
+waiting for a slot starts when a run frees one; a waker that died is made up for by the next sweep; paused, the
+wake-up's pass checks the step off and starts nothing, and switched off it does nothing at all; a slow split sees a
+pipeline run's end within seconds (another session's end moves nothing); every waker has ended by itself.
 
 ## It stays off until the switch, and there are never two
 
@@ -219,7 +284,7 @@ is the switch" show how far it is.
 | Last copy | backs both stores up, then reads the old Build Studio whole | the old pipeline is switched on again |
 | Check | every plan, step, archived row and test run compared with the old store, then counted in Postgres | the same |
 | Driver | one more reading, then `driver.take` | the same |
-| New pipeline on | `pipeline.on`; the first pass comes within two minutes | the driver is handed back, the old pipeline switched on |
+| New pipeline on | `pipeline.on`; the first pass comes within a minute | the driver is handed back, the old pipeline switched on |
 
 A build in progress is not touched: its run goes on in its session on the VPS, and this pipeline is handed it with the
 same status and steps (worktrees, briefs, run names, branches and markers are where Pipeline v1 kept them).

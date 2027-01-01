@@ -11,13 +11,14 @@ shell lines the test gives each run, and ends when the test says so) and a Build
 Covers: steps side by side each in a worktree of their own; a clean merge in one file (both kept, the quick checks);
 a real conflict (the step that finished first is kept, the other runs again on top of it with what clashed in its
 brief, counted apart from its tries, its first work kept); two conflicts in one round; a step that fails while another
-is being run again; a clash past the cap; the quick checks themselves; what a step changed beyond its forecast; and
+is being run again (it leaves for a sub build after its one failed try, host/subbuild.py; the re-run goes on); a clash past the cap; the quick checks themselves; what a step changed beyond its forecast; and
 that nothing is left behind afterwards.
 """
 from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -31,10 +32,38 @@ cp "$brief" "$d/$name.brief"; pwd > "$d/$name.cwd"; echo "$name" >> "$d/launches
 ex=0
 if [ -f "$d/cmd-$name" ]; then bash "$d/cmd-$name" >/dev/null 2>&1 || ex=$?; fi
 echo "$name ran (exit $ex)" > "$log"
-while [ ! -f "$d/go-$name" ]; do sleep 0.05; done
+t0=$SECONDS   # ends by itself when its test or its folder is gone, or after 15 minutes (a test killed outright)
+while [ ! -f "$d/go-$name" ]; do
+  { [ -d "$d" ] && kill -0 "${STUB_OWNER_PID:-$$}" 2>/dev/null && [ $((SECONDS - t0)) -lt "${STUB_MAX_S:-900}" ]; } || exit 0
+  sleep 0.05
+done
 printf '{"event":"session-end","name":"%s","exit":%s,"at":"%s"}\\n' "$name" "$ex" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$d/events.jsonl"
 """
 SHARED = "".join(f"line {n}\n" for n in range(1, 21))
+
+
+def end_standins(hd: Path) -> list[int]:
+    """End this run's stand-ins, and only those: every process whose environment names this run's own launcher folder
+    (a fresh folder under the test's temp dir), so never a real build, a session or another test's run."""
+    mark, ended = f"AXF_HEADLESS_DIR={hd}".encode(), []
+    for _ in range(20):   # a stand-in may start a child between the scan and the kill: scan again until none is left
+        pids = []
+        for p in Path("/proc").glob("[0-9]*"):
+            try:
+                if int(p.name) != os.getpid() and mark in (p / "environ").read_bytes().split(b"\0"):
+                    pids.append(int(p.name))
+            except OSError:
+                continue
+        if not pids:
+            break
+        for pid in pids:
+            try:
+                os.kill(pid, signal.SIGKILL)
+                ended.append(pid)
+            except ProcessLookupError:
+                pass
+        time.sleep(0.05)
+    return ended
 
 
 def sh(*args: str, cwd: Path) -> str:
@@ -84,7 +113,7 @@ def run(PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
     gh.chmod(0o755)
     env = {"AXF_PIPELINE_V1_DIR": str(data), "AXF_PIPELINE_REPO": str(seed), "AXF_PIPELINE_HEADLESS": str(stub), "AXF_HEADLESS_DIR": str(hd),
            "AXF_PIPELINE_GH": str(gh), "AXF_PIPELINE_WORKERS": "off", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
-           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t", "STUB_OWNER_PID": str(os.getpid())}
     before = {k: os.environ.get(k) for k in env}
     os.environ.update(env)
 
@@ -303,44 +332,49 @@ def run(PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
         for x in ("f1", "f2", "f3"):
             end(n("p-fail", x))
         cmd(n("p-fail", "f2", 1), "sed -i 's/^line 7 by f1$/line 7 by f1 f2/' src/shared.txt")
-        cmd(n("p-fail", "f3", 0, "t2"), "echo 'c = 9' > src/c.py")
+        c_before = read("p-fail", "src/c.py")
         r = PV.collect("p-fail")
         by = {x["step"]: x for x in r["retried"]}
-        ck([f["step"] for f in r["finished"]] == ["f1"] and by.get("f2", {}).get("clash") == 1 and "clash" not in by.get("f3", {}) and by.get("f3", {}).get("next") == "t2",
-           "a failure during a re-run: the clashing step runs again as a clash re-run, the failed step takes its normal second try", r)
-        ck(T.clashes("f3") == 0 and J.stage_of(wt("p-fail"), "f3") == "t2" and J.stage_of(wt("p-fail"), "f2") == "t1" and T.clashes("f2") == 1,
-           "a failure during a re-run: the two counts stay apart (one a try, the other a clash re-run)")
-        ck(launched(n("p-fail", "f3", 0, "t2")) and (hd / f"{n('p-fail', 'f3', 0, 't2')}.cwd").read_text().strip() == str(T.step_dir("p-fail", "f3")),
-           "a failure during a re-run: the failed step's next try runs in its own worktree, with what its first try left")
-        end(n("p-fail", "f3", 0, "t2")); end(n("p-fail", "f2", 1))
+        # one failed try is enough (Dec 31 2026, host/subbuild.py): the failed step leaves for a sub build at once, with
+        # its unfinished work kept on a branch of its own; it takes no second try here. The clash re-run is not touched
+        mv = {x["step"]: x for x in r.get("moved") or []}
+        ck([f["step"] for f in r["finished"]] == ["f1"] and by.get("f2", {}).get("clash") == 1 and "f3" not in by and mv.get("f3", {}).get("steps") == ["f3"],
+           "a failure during a re-run: the clashing step runs again as a clash re-run, the failed step leaves for a sub build after its one failed try", r)
+        ck(T.clashes("f3") == 0 and J.stage_of(wt("p-fail"), "f3") == "t1" and J.stage_of(wt("p-fail"), "f2") == "t1" and T.clashes("f2") == 1
+           and n("p-fail", "f3", 0, "t2") not in ((hd / "launches").read_text().split()),
+           "a failure during a re-run: the two counts stay apart (no clash re-run for the one that failed, no try used by the one that clashed)")
+        kept_on = mv.get("f3", {}).get("branch") or "HEAD"
+        ck(not T.step_dir("p-fail", "f3").exists() and sh("show", f"{kept_on}:src/c.py", cwd=seed) == "half" and kept_on != "claude/pv1-p-fail"
+           and step(s, "f3")["status"] == "skipped" and "moved to the sub build" in step(s, "f3")["result"],
+           "a failure during a re-run: the failed step's unfinished work is kept on a branch of its own, not in the build", [kept_on, step(s, "f3")])
+        end(n("p-fail", "f2", 1))
         r = PV.collect("p-fail")
-        ck(sorted(f["step"] for f in r["finished"]) == ["f2", "f3"] and all(step(s, x)["status"] == "done" for x in ("f1", "f2", "f3")), "a failure during a re-run: both end done", r)
-        ck("line 7 by f1 f2\n" in read("p-fail", "src/shared.txt") and read("p-fail", "src/c.py") == "c = 9\n" and clean("p-fail")
-           and step(s, "f3")["result"].startswith("try 2 of") and step(s, "f2")["result"].startswith("try 1 of"),
-           "a failure during a re-run: all the work is in the build's branch; the results say try 2 for the one, try 1 and a clash re-run for the other",
+        ck([f["step"] for f in r["finished"]] == ["f2"] and all(step(s, x)["status"] == "done" for x in ("f1", "f2")) and not r.get("moved"), "a failure during a re-run: the re-run ends done", r)
+        ck("line 7 by f1 f2\n" in read("p-fail", "src/shared.txt") and read("p-fail", "src/c.py") == c_before != "half\n" and clean("p-fail")
+           and step(s, "f2")["result"].startswith("try 1 of"),
+           "a failure during a re-run: the work of the steps that stayed is in the build's branch, nothing of the failed one; the re-run used no try",
            [step(s, x)["result"] for x in ("f2", "f3")])
 
-        # a step that fails for good while another is being run again: the build's branch keeps the others' work
+        # a step that fails and leaves while another is being run again: the build's branch keeps the others' work
         s = build("p-dead", [{"id": "d1", "files": ["src/a.py"], "filesFrom": "splitter"}, {"id": "d2", "files": ["src/b.py"], "filesFrom": "splitter"},
                              {"id": "d3", "files": ["src/c.py"], "filesFrom": "splitter"}], [["d1", "d2", "d3"]])
         cmd(n("p-dead", "d1"), "sed -i 's/^line 7$/line 7 by d1/' src/shared.txt")
         cmd(n("p-dead", "d2"), "sed -i 's/^line 7$/line 7 by d2/' src/shared.txt")
-        for stage in ("", "t2", "t3", "fix", "t4"):
-            cmd(n("p-dead", "d3", 0, stage), "exit 1")
+        cmd(n("p-dead", "d3", 0), "exit 1")
         start(s, "d1", "d2", "d3")
         for x in ("d1", "d2", "d3"):
             end(n("p-dead", x))
         cmd(n("p-dead", "d2", 1), "sed -i 's/^line 7 by d1$/line 7 by d1 d2/' src/shared.txt")
-        PV.collect("p-dead")
-        for stage in ("t2", "t3", "fix", "t4"):
-            end(n("p-dead", "d3", 0, stage))
-            r = PV.collect("p-dead")
-        ck(step(s, "d3")["status"] == "failed" and step(s, "d2")["status"] == "running" and step(s, "d1")["status"] == "done",
-           "a step that fails for good while another is being run again: only that step is failed; the re-run goes on", [step(s, x)["status"] for x in ("d1", "d2", "d3")])
+        r = PV.collect("p-dead")
+        r = {**r, "again": PV.collect("p-dead")}   # a second pass changes nothing: the step that left is not collected, retried or moved again
+        ck(step(s, "d3")["status"] == "skipped" and step(s, "d2")["status"] == "running" and step(s, "d1")["status"] == "done"
+           and [x["step"] for x in r.get("moved") or []] == ["d3"] and not r["again"].get("moved") and not r["again"]["retried"] and not r["again"]["finished"]
+           and not any(x.get("status") == "failed" for x in s.b["steps"]),
+           "a step that fails and leaves while another is being run again: only that step leaves, nothing is failed; the re-run goes on", [[step(s, x)["status"] for x in ("d1", "d2", "d3")], r])
         end(n("p-dead", "d2", 1))
         r = PV.collect("p-dead")
-        ck(step(s, "d2")["status"] == "done" and "line 7 by d1 d2\n" in read("p-dead", "src/shared.txt") and clean("p-dead") and T.step_dir("p-dead", "d3").is_dir(),
-           "a step that fails for good while another is being run again: the re-run still lands in the build's branch, and the failed step's worktree stays for a look")
+        ck(step(s, "d2")["status"] == "done" and "line 7 by d1 d2\n" in read("p-dead", "src/shared.txt") and clean("p-dead") and not T.step_dir("p-dead", "d3").exists(),
+           "a step that fails and leaves while another is being run again: the re-run still lands in the build's branch, and nothing of the step that left stays in the build")
 
         # ── 5. more than CLASH_MAX clashes: the step is failed with the reason, nothing overwritten ─────────────────
         s = build("p-cap2", [{"id": "k1", "files": ["src/a.py"], "filesFrom": "splitter"}, {"id": "k2", "files": ["src/b.py"], "filesFrom": "splitter"}], [["k1", "k2"]])
@@ -376,9 +410,9 @@ def run(PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
         start(s, "e1", "e2")
         end(n("p-fence", "e1")); end(n("p-fence", "e2"))
         r = PV.collect("p-fence")
-        ck([f["step"] for f in r["finished"]] == ["e2"] and [x["step"] for x in r["retried"]] == ["e1"] and "outside its list" in (r["retried"][0].get("why") or "")
-           and not (wt("p-fence") / "src/stray.py").exists(),
-           "the fence stands: a step with the plan's own list that touched a file outside it is not brought in; it takes its normal retry", r)
+        ck([f["step"] for f in r["finished"]] == ["e2"] and not r["retried"] and [x["step"] for x in r.get("moved") or []] == ["e1"] and "outside its list" in (r["moved"][0].get("why") or "")
+           and not (wt("p-fence") / "src/stray.py").exists() and "src/stray.py" in sh("ls-tree", "-r", "--name-only", r["moved"][0]["branch"], cwd=seed).split(),
+           "the fence stands: a step with the plan's own list that touched a file outside it is not brought in; it failed once, so it leaves for a sub build with its work kept apart", r)
         s = build("p-lone", [{"id": "l1", "files": ["src/a.py"], "filesFrom": "splitter"}, {"id": "l2", "files": ["src/b.py"], "filesFrom": "splitter"}], [["l1"], ["l2"]])
         cmd(n("p-lone", "l1"), "echo 'a = 7' > src/a.py; echo extra >> src/c.py")
         start(s, "l1")
@@ -422,17 +456,19 @@ def run(PV: Any, check: Callable[..., None], tmp: Path) -> dict[str, Any]:
         long = T.run_base("p-" + "x" * 30, "s-" + "y" * 30, 2)
         ck(len(long) <= L.NAME_MAX and J.run_name(long, "fix").endswith("-c2-fix") and len(J.run_name(long, "fix")) <= L.NAME_MAX,
            "names: the clash mark and a retry stage both survive the launcher's name limit", J.run_name(long, "fix"))
-        left_before = [str(p) for p in (data / "worktrees").glob("p-dead-step-*")]
-        gone = L.cleanup("p-dead") + T.clear_build({"id": "p-dead", "steps": [{"id": x} for x in ("d1", "d2", "d3")]}) + L.remove_briefs("p-dead")
-        ck(left_before and L.leftovers("p-dead") == [] and not T.markers({"id": "p-dead", "steps": [{"id": x} for x in ("d1", "d2", "d3")]})
-           and not list((data / "briefs").glob("p-dead-*")),
-           "cleanup: a build's step worktrees, step branches, clash refs and clash notes all go with it", [left_before, L.leftovers("p-dead"), gone[:6]])
         s = build("p-two", [{"id": "t3", "files": ["src/c.py"], "filesFrom": "splitter"}, {"id": "t9", "files": ["src/b.py"], "filesFrom": "splitter"}], [["t3", "t9"]])
         got = start(s, "t3")
         ck(got["t3"].get("state") == "started" and got["t3"].get("name") == n("p-two", "t3", 0) and T.clashes("t3") == 0,
            "a step sent again starts from a first try: an earlier trip's clash re-runs are not counted against it", got)
         end(n("p-two", "t3"))
+        # its step's own worktree is still there (the run ended, nothing collected it): the build's cleanup takes it all
+        left_before = [str(p) for p in (data / "worktrees").glob("p-two-step-*")]
+        gone = L.cleanup("p-two") + T.clear_build({"id": "p-two", "steps": [{"id": x} for x in ("t1", "t2", "t3", "t9")]}) + L.remove_briefs("p-two")
+        ck(left_before and L.leftovers("p-two") == [] and not T.markers({"id": "p-two", "steps": [{"id": x} for x in ("t1", "t2", "t3", "t9")]})
+           and not list((data / "briefs").glob("p-two-*")),
+           "cleanup: a build's step worktrees, step branches, clash refs and clash notes all go with it", [left_before, L.leftovers("p-two"), gone[:6]])
     finally:
+        end_standins(hd)   # every stand-in this run started, passed, failed or cut off
         PV.studio = old_studio
         for k, v in before.items():
             if v is None:

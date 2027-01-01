@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -43,7 +44,11 @@ stub = HD / "stub.sh"
 stub.write_text("""#!/usr/bin/env bash
 # stand-in for deploy/claude-headless.sh: writes a file named after its run, waits until the test lets it end, writes the end line
 name="$2"; echo "by $name" > "made-$name.txt"; echo "$name said: all fine" > "$6"; echo "$name" >> "$AXF_HEADLESS_DIR/launches"
-while [ ! -f "$AXF_HEADLESS_DIR/go-$name" ]; do sleep 0.05; done
+t0=$SECONDS   # ends by itself when its test or its folder is gone, or after 15 minutes (a test killed outright)
+while [ ! -f "$AXF_HEADLESS_DIR/go-$name" ]; do
+  { [ -d "$AXF_HEADLESS_DIR" ] && kill -0 "${STUB_OWNER_PID:-$$}" 2>/dev/null && [ $((SECONDS - t0)) -lt 900 ]; } || exit 0
+  sleep 0.05
+done
 printf '{"event":"session-end","name":"%s","exit":0,"at":"%s"}\\n' "$name" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$AXF_HEADLESS_DIR/events.jsonl"
 """)
 ghs = HD / "gh.sh"
@@ -52,7 +57,34 @@ stub.chmod(0o755); ghs.chmod(0o755)  # noqa: E702
 os.environ.update(
     AXF_PIPELINE_V1_DIR=str(PV1), AXF_PIPELINE_REPO=str(SCR), AXF_PIPELINE_HEADLESS=str(stub), AXF_HEADLESS_DIR=str(HD), AXF_PIPELINE_GH=str(ghs),
     AXF_PIPELINE_SPLITTER="off", AXF_PIPELINE_WORKERS="off", AXF_RULES_URL="off",
-    GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+    GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t",
+    STUB_OWNER_PID=str(os.getpid()), AXF_TEST_STANDIN_OF=str(TMP))
+
+
+def end_standins() -> None:
+    """End this test's stand-ins, and only those: every process carrying AXF_TEST_STANDIN_OF=<this run's own TMP>
+    (never a real build, a session or another test). Run on the way out, however the test ends."""
+    mark = f"AXF_TEST_STANDIN_OF={TMP}".encode()
+    for _ in range(20):   # a stand-in may start a child between the scan and the kill: scan again until none is left
+        pids = []
+        for p in Path("/proc").glob("[0-9]*"):
+            try:
+                if int(p.name) != os.getpid() and mark in (p / "environ").read_bytes().split(b"\0"):
+                    pids.append(int(p.name))
+            except OSError:
+                continue
+        if not pids:
+            break
+        for pid in pids:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        time.sleep(0.05)
+
+
+for _s in (signal.SIGTERM, signal.SIGHUP):   # SystemExit: the `finally` below ends the stand-ins (Ctrl-C does the same)
+    signal.signal(_s, lambda n, _f: sys.exit(128 + n))
 
 import host as pv  # noqa: E402
 from host import driver, together  # noqa: E402
@@ -264,6 +296,7 @@ finally:
         for st in it["steps"]:
             (HD / f"go-{together.run_base(it['id'], st['id'])}").write_text("")
     time.sleep(0.3)
+    end_standins()
     shutil.rmtree(TMP, ignore_errors=True)
 
 print(f"host/test_own_worktree.py: {passed} passed, {fails} failed")

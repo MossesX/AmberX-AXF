@@ -13,6 +13,7 @@ import type { PluginContext } from '../../../../../framework/core/amberx-plugin-
 import * as A from '../apps';
 import { CONTRACT } from '../contract';
 import * as M from '../model';
+import * as R from '../rows';
 import type { BuildStudioStore } from '../store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -303,3 +304,174 @@ export const modelOptions = (auto = 'Splitter picks') => [{ id: '', label: auto 
 
 /** Whether a plan or build is in the picked status filters (none picked = all). */
 export const inFilter = (it: M.Item, picked: string[]) => !picked.length || picked.some((f) => (f === 'pipeline' ? stageOf(it) === 'pipeline' : f === 'done' ? stageOf(it) === 'done' : it.status === f));
+
+/* ------------------------------------------------------------------ sub builds and the splitter's pieces, drawn (every table) */
+
+/*
+ * The drawn parts every table of Build Studio reuses for sub builds and pieces, on the page@1 grid the port draws
+ * (phone and wide alike: the port lays the cells out; a narrow drawing has two columns). They wear the row data of
+ * `../rows.ts` (`buildRows`, `stepRows`) and never decide anything of their own.
+ *
+ *   buildRow         a build's row: a sub build set in under its build, joined to it by a line, with a Sub build chip;
+ *                    the build's own row with the arrow that folds its sub builds away and the fold line, its status
+ *                    words ("Landed, 2 steps moved to a sub build") and its pieces line
+ *   stepTableRows    a plan step's row with its count, fold arrow and tick (a moved step greyed, a tap opens the sub
+ *                    build), and the splitter's pieces set in under it, read only: no edit, move or drag on them
+ *   piecesLineNote   the pieces line as a block of a build's page
+ *
+ * The fold presses are commands: `SUBS_FOLD` ({ id, open }) and `PIECES_FOLD_COMMAND` ({ id, step, open }, the one
+ * screen/steps.ts names). commands.ts registers them (a later step of the build that made these).
+ */
+
+/** The command that folds a build's sub builds away or opens them: { id: the build's id, open }. */
+export const SUBS_FOLD = 'subs.fold';
+/** The command that folds a plan step's pieces: { id: the build's id, step: the plan step's id or "getting-ready", open }. */
+export const PIECES_FOLD_COMMAND = 'pieces.fold';
+export const SUB_BUILD_CHIP: Rec = Object.freeze({ label: 'Sub build', tone: 'accent' });
+export const PIECES_TICKED_CHIP: Rec = Object.freeze({ label: 'All pieces done', tone: 'success' });
+export const MOVED_CHIP: Rec = Object.freeze({ label: 'Moved to the sub build', tone: 'muted' });
+/** The arrow of a fold: open or folded, as words a screen reader and a phone both read. */
+export const foldArrow = (open: boolean) => (open ? '▾' : '▸');
+/** The line that joins a sub build to its build: the last one under it ends the line. */
+export const joinLine = (last: boolean) => (last ? '└─' : '├─');
+const joinSub = (...bits: unknown[]) => bits.filter((x) => typeof x === 'string' && x).join(' · ');
+
+/** The arrow press that folds a build's sub builds away, or opens them; it says the fold line. */
+export function subsFoldPress(r: R.BuildRowData): Rec {
+  const what = r.foldLine || 'its sub builds';
+  return act('subs-fold', r.subsOpen ? `Fold away ${what}` : `Show ${what}`, SUBS_FOLD, { id: r.id, open: !r.subsOpen }, { hint: r.subsOpen ? 'Hide the sub builds under it' : 'Show the sub builds under it' });
+}
+
+/**
+ * A build's row in Plans, Builds, the queue or the Pipeline page, with what sub builds and pieces add to it.
+ *
+ * A screen passes the row it already made for the build (`itemRow(d, it, where)`), that build's row data (the one of
+ * `R.buildRows(items, { doc: d.doc, match, compare })` with its id) and the section it is in (what a tap opens in).
+ * It answers the row to draw: a sub build set in under its build (joined by a line, the Sub build chip, a press to
+ * open the build it came from); a build with sub builds with its fold arrow and fold line first on its row and the
+ * arrow press in its menu; the status chip saying the status words; the pieces line on the row. A row shown only
+ * because its partner was a search hit is drawn folded. The cells keep the grid's columns as the screen made them.
+ */
+export function buildRow(d: Draw, row: Rec, r: R.BuildRowData, where: Section = 'builds'): Rec {
+  const cells: Rec[] = (Array.isArray(row.cells) ? row.cells : []).map((c: Rec) => ({ ...c }));
+  const head: Rec = cells[0] ?? { text: r.item.title };
+  const pieces = r.pieces.totals.pieces || r.pieces.splitting ? r.pieces.line : '';
+  if (r.sub) {
+    head.text = `${r.joined ? `${joinLine(r.last)} ` : ''}${str(head.text, 400)}`;
+    head.chips = [...(Array.isArray(head.chips) ? head.chips : []), SUB_BUILD_CHIP];
+    head.sub = joinSub(r.joined ? '' : `sub build of ${r.parentId}`, head.sub, pieces);
+  } else {
+    head.sub = joinSub(r.subs.length ? `${foldArrow(r.subsOpen)} ${r.foldLine}` : '', head.sub, pieces);
+  }
+  cells[0] = head;
+  // the status chip says the status words ("Landed, 2 steps moved to a sub build"), never just the label
+  if (r.statusWords !== r.statusLabel) for (const c of cells) if (c.chip && c.chip.label === r.statusLabel) c.chip = { ...c.chip, label: r.statusWords };
+  const menu: Rec[] = Array.isArray(row.menu) ? [...row.menu] : [];
+  if (r.subs.length) menu.unshift(subsFoldPress(r));
+  if (r.sub && r.joined) menu.unshift(act('parent-open', 'Open the build it came from', 'plan', { id: r.parentId!, in: where }, { hint: 'Open the build this sub build came from' }));
+  const out: Rec = {
+    ...row, cells, menu, kind: r.kind, depth: r.depth, ...(r.sub ? { sub: true, parentId: r.parentId, joined: r.joined } : {}),
+    ...(r.subs.length ? { subs: { count: r.subs.length, open: r.subsOpen, line: r.foldLine } } : {}),
+  };
+  if (r.partner) { delete out.detail; out.open = false; out.folded = true; }
+  return out;
+}
+
+/** The arrow press that folds a plan step's pieces (or "Getting ready"). */
+export function piecesFoldPress(buildId: string, st: R.StepRowData): Rec {
+  const where = st.gettingReady ? '"Getting ready"' : `step ${st.n}`;
+  const open = !!st.pieces?.open;
+  return act('pieces-fold', open ? `Fold the pieces of ${where}` : `Show the pieces of ${where}`, PIECES_FOLD_COMMAND, { id: buildId, step: st.id, open: !open }, { hint: open ? 'Hide the pieces under it' : 'Show the pieces under it' });
+}
+
+/** What a plan step's row says about its pieces: the arrow and the count, ticked off when all are done. */
+export function piecesCountWords(st: R.StepRowData): string {
+  const c = st.pieces;
+  if (!c) return '';
+  if (!c.total) return `${foldArrow(c.open)} no pieces of its own, ${c.named} named here`;
+  return `${foldArrow(c.open)} ${c.ticked ? '✓ ' : ''}${c.count}`;
+}
+
+/** Cells for a row of a grid with `columns` columns: the head first, the chip last, what is between in the middle. */
+function fitCells(d: Draw, columns: number, head: Rec, middle: Rec, chip: Rec): Rec[] {
+  const n = d.narrow ? Math.min(2, Math.max(1, columns)) : Math.max(1, columns);
+  if (n === 1) return [{ ...head, chips: [...(head.chips ?? []), chip] }];
+  if (n === 2) return [head, { chip }];
+  return [head, middle, ...Array.from({ length: n - 3 }, () => ({ text: '' })), { chip }];
+}
+
+/**
+ * The rows the splitter's pieces set in under one plan step (or "Getting ready"), the way the sub-steps look there:
+ * "↳ Piece 2: …" with its state, what it waits for, its slot, model and minutes, and how it ended. Read only: the
+ * only press is the fold. A screen passes the build's id, the step's row data (one of `R.stepRows(it, …).rows`) and
+ * how many columns its grid has. Nothing while the step is folded.
+ */
+export function pieceRows(d: Draw, buildId: string, st: R.StepRowData, columns: number): Rec[] {
+  if (!st.pieceRows.length) return [];
+  const fold = piecesFoldPress(buildId, st);
+  return st.pieceRows.map((p) => {
+    const chip = stepChip({ status: p.state });
+    if (p.named) {
+      const head = { text: `↳ Piece ${p.n}: ${p.title}`, sub: `Also does this step; it stands under plan step ${p.standsUnderN} and is counted there` };
+      return { id: p.id, kind: p.kind, readOnly: true, named: true, piece: p.piece, under: p.under, cells: fitCells(d, columns, head, { text: '' }, chip), menu: [fold] };
+    }
+    const sub = joinSub(p.waits, p.slot ? `slot ${p.slot}` : '', d.narrow || columns < 3 ? M.modelLabel(p.model) : '', p.minutes ? `${p.minutes} min` : '',
+      p.alsoFor.length ? `also does plan step${s(p.alsoFor.length)} ${p.alsoFor.join(', ')}` : '', p.ended ? `ended: ${p.ended}` : '');
+    const head = { text: `↳ Piece ${p.n}: ${p.title}`, sub };
+    return {
+      id: p.id, kind: p.kind, readOnly: true, piece: p.piece, under: p.under, ...(p.state === 'running' && !p.ended ? { anim: 'running' } : {}),
+      cells: fitCells(d, columns, head, { text: M.modelLabel(p.model), sub: p.slot ? `slot ${p.slot}` : 'piece' }, chip), menu: [fold],
+    };
+  });
+}
+
+/**
+ * A plan step's row with what the pieces and a sub build add: the count and the fold arrow first on its row (ticked
+ * off when all are done, the arrow press in its menu); a step that moved stays, greyed, saying "Moved to the sub
+ * build" and why it failed, and a tap on it opens the sub build. A screen passes the row it made for the step, the
+ * step's row data and the build's id. The "Getting ready" row has no row of the screen's: pass null and the grid's
+ * column count, and it is made here.
+ */
+export function stepRow(d: Draw, row: Rec | null, st: R.StepRowData, buildId: string, columns = 2): Rec {
+  if (!row) {
+    const head = { text: st.title, sub: joinSub(piecesCountWords(st), 'pieces the splitter made by itself'), ...(st.pieces?.ticked ? { chips: [PIECES_TICKED_CHIP] } : {}) };
+    return { id: `${R.GROUP_ROW_KIND}-${safe(st.id)}`, kind: st.kind, readOnly: true, cells: fitCells(d, columns, head, { text: '' }, stepChip({ status: st.status })), menu: st.pieces ? [piecesFoldPress(buildId, st)] : [] };
+  }
+  const cells: Rec[] = (Array.isArray(row.cells) ? row.cells : []).map((c: Rec) => ({ ...c }));
+  const head: Rec = cells[0] ?? { text: st.title };
+  const chips: Rec[] = Array.isArray(head.chips) ? [...head.chips] : [];
+  if (st.pieces?.ticked) chips.push(PIECES_TICKED_CHIP);
+  if (st.moved) chips.push(MOVED_CHIP);
+  head.sub = joinSub(st.moved ? `${st.moved.label} · ${st.moved.why}` : '', piecesCountWords(st), head.sub);
+  if (chips.length) head.chips = chips;
+  cells[0] = head;
+  const menu: Rec[] = Array.isArray(row.menu) ? [...row.menu] : [];
+  if (st.pieces) menu.unshift(piecesFoldPress(buildId, st));
+  const out: Rec = { ...row, cells, menu, kind: st.kind, ...(st.pieces ? { pieces: { ...st.pieces } } : {}) };
+  if (st.moved) {
+    out.greyed = true;
+    out.movedTo = st.moved.opens;
+    out.action = act('open-sub', 'Open the sub build', 'plan', { id: st.moved.opens, in: 'builds' }, { hint: `${st.moved.label}. ${st.moved.why}` });
+    menu.unshift(out.action);
+  }
+  return out;
+}
+
+/**
+ * Every row of a build's steps table with the pieces set in: for each step of `R.stepRows(it, …)` its own row
+ * (`rowFor(step)` is the row the screen makes for a plan step; "Getting ready" is made here) followed by its piece
+ * rows while it is open. A screen passes the build's id, the step table, its row maker and its grid's column count.
+ */
+export function stepTableRows(d: Draw, buildId: string, table: R.StepTable, rowFor: (st: R.StepRowData) => Rec | null, columns: number): Rec[] {
+  const out: Rec[] = [];
+  for (const st of table.rows) {
+    out.push(stepRow(d, st.gettingReady ? null : rowFor(st), st, buildId, columns));
+    out.push(...pieceRows(d, buildId, st, columns));
+  }
+  return out;
+}
+
+/** The pieces line as a block of a build's page ("7 plan steps, 25 pieces: 8 done, 6 running, 11 to go"). A screen passes the line data (`R.piecesLineOf(it, d.doc)`) and the build's id. */
+export function piecesLineNote(line: R.PiecesLineData, buildId: string): Rec {
+  return { kind: 'note', id: `pieces-line-${safe(buildId)}`, text: line.line, ...(line.splitting ? { tone: 'accent' } : {}) };
+}

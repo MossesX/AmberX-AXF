@@ -26,10 +26,12 @@ Fails when:
 """
 from __future__ import annotations
 
+import atexit
 import importlib.util
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -55,21 +57,74 @@ def check(ok, name: str, detail="") -> None:
 
 
 # ── the console (the real shell, Build Studio and the Pipeline plugin) ─────────────────────────────────────────────
-console = subprocess.Popen(["npx", "-y", "tsx", str(HERE / "pipeline.test.ts"), "serve", "0"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=str(REPO),
-                           start_new_session=True)   # its own process group: all of it is ended with the test, however the test ends
+# Its own process group, ended with the test however the test ends (_leave); the shell at its head also ends the group
+# by itself once the console, this test process or its folder is gone (a test killed outright, Jan 1 2027).
+console = subprocess.Popen(["bash", "-c", 'npx -y tsx "$1" serve 0 & c=$!; while kill -0 "$c" 2>/dev/null && kill -0 "$2" 2>/dev/null && [ -d "$3" ]; do sleep 1; done; kill -- -$$', "console",
+                            str(HERE / "pipeline.test.ts"), str(os.getpid()), str(TMP)],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=str(REPO), start_new_session=True)
 
 
 def _end_console() -> None:
-    import signal
     try:
         os.killpg(console.pid, signal.SIGTERM)
     except (ProcessLookupError, PermissionError):
         pass
 
 
-import atexit  # noqa: E402
+# ── this test's own stand-ins, and only those ──────────────────────────────────────────────────────────────────────
+# The launcher starts each stand-in in a session of its own, so it outlives the test unless something ends it (Jan 1
+# 2027: 108 stand-ins of ended runs were still looping). Every process this test starts carries OWN in its environment
+# (TMP is this run's own mkdtemp folder), so a scan of /proc finds exactly this run's stand-ins and their children:
+# never a real build, a session, an app or another test's. They are ended on the way out, however the test ends; a
+# stand-in also ends by itself when this process or its folder is gone, or after 15 minutes (the stub's loop), for when
+# the test is killed outright.
+OWN = f"AXF_TEST_STANDIN_OF={TMP}"
+os.environ["AXF_TEST_STANDIN_OF"] = str(TMP)
 
-atexit.register(_end_console)
+
+def own_standins() -> list[int]:
+    mark, found = OWN.encode(), []
+    for p in Path("/proc").glob("[0-9]*"):
+        if int(p.name) == os.getpid():
+            continue
+        try:
+            if mark in (p / "environ").read_bytes().split(b"\0"):
+                found.append(int(p.name))
+        except OSError:
+            continue   # gone, or not ours to read
+    return found
+
+
+def end_standins() -> int:
+    ended_n = 0
+    for _ in range(20):   # a stand-in may start a child between the scan and the kill: scan again until none is left
+        pids = own_standins()
+        if not pids:
+            break
+        for pid in pids:
+            try:
+                os.kill(pid, signal.SIGKILL)
+                ended_n += 1
+            except ProcessLookupError:
+                pass
+        time.sleep(0.05)
+    return ended_n
+
+
+def _leave() -> None:
+    end_standins()
+    _end_console()
+    import shutil
+    shutil.rmtree(TMP, ignore_errors=True)
+
+
+def _on_signal(n, _frame) -> None:
+    sys.exit(128 + n)   # SystemExit: the atexit handlers run (Ctrl-C raises KeyboardInterrupt, which runs them too)
+
+
+for _s in (signal.SIGTERM, signal.SIGHUP):
+    signal.signal(_s, _on_signal)
+atexit.register(_leave)
 line = ""
 for _ in range(600):
     line = console.stdout.readline()
@@ -126,7 +181,11 @@ for f in $STUB_TOUCH; do echo "changed by $name" > "$f"; done
 [ -n "$STUB_CMD" ] && eval "$STUB_CMD" >/dev/null 2>&1
 echo "$name" >> "$AXF_HEADLESS_DIR/launches"
 if [ "$ex" = 0 ]; then echo "$name said: all fine" > "$6"; else echo "$name said: boom, exit $ex" > "$6"; fi
-while [ -n "$STUB_HOLD" ] && [ ! -f "$AXF_HEADLESS_DIR/go-$name" ]; do sleep 0.05; done   # held until the test lets it end
+t0=$SECONDS   # held until the test lets it end; ends by itself when its test or its folder is gone, or after 15 minutes
+while [ -n "$STUB_HOLD" ] && [ ! -f "$AXF_HEADLESS_DIR/go-$name" ]; do
+  { [ -d "$AXF_HEADLESS_DIR" ] && kill -0 "${STUB_OWNER_PID:-$$}" 2>/dev/null && [ $((SECONDS - t0)) -lt "${STUB_MAX_S:-900}" ]; } || exit 0
+  sleep 0.05
+done
 printf '{"event":"session-end","name":"%s","exit":%s,"at":"%s"}\\n' "$name" "$ex" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$AXF_HEADLESS_DIR/events.jsonl"
 """)
 ghs = HD / "gh.sh"
@@ -154,8 +213,40 @@ os.environ.update(
     AXF_PIPELINE_DOOR=URL, AXF_PIPELINE_OLD=URL, AXF_PIPELINE_ENV=str(TMP / "no.env"), AXF_PIPELINE_LOCK=str(TMP / "pass.lock"),
     AXF_PIPELINE_V1_DIR=str(PV1), AXF_PIPELINE_REPO=str(SCR), AXF_PIPELINE_HEADLESS=str(stub), AXF_HEADLESS_DIR=str(HD), AXF_PIPELINE_GH=str(ghs),
     AXF_PIPELINE_SPLITTER="off", AXF_PIPELINE_WORKERS="off", AXF_RULES_URL="off", AXF_PIPELINE_ALERT_TOOL="", AXHUB_TOKEN="",
-    STUB_TOUCH="m.py", STUB_EXIT="0", STUB_HOLD="", STUB_CMD="",
+    STUB_TOUCH="m.py", STUB_EXIT="0", STUB_HOLD="", STUB_CMD="", STUB_OWNER_PID=str(os.getpid()),
     GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+
+
+def stub_alone(gone: str = "", **env: str) -> bool:
+    """One held stand-in on its own, in a folder of its own under TMP: True when it ended by itself within 5 s of `gone`
+    (folder = its folder is removed; otherwise the env alone must end it)."""
+    d = Path(tempfile.mkdtemp(prefix="alone-", dir=TMP))
+    (d / "b").write_text("")
+    p = subprocess.Popen([str(stub), "-", "alone", "-", str(d / "b"), "-", str(d / "log")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         env={**os.environ, "AXF_HEADLESS_DIR": str(d), "STUB_HOLD": "1", "STUB_TOUCH": "", **env}, start_new_session=True)
+    for _ in range(100):
+        if (d / "log").exists():
+            break
+        time.sleep(0.05)
+    if gone == "folder":
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+    try:
+        p.wait(timeout=5)
+        return True
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+        time.sleep(0.2)   # its last `sleep 0.05` ends by itself
+        return False
+
+
+_dead = subprocess.Popen(["true"])
+_dead.wait()
+check(stub_alone(STUB_OWNER_PID=str(_dead.pid)), "a held stand-in ends by itself when its test process is gone")
+check(stub_alone("folder"), "a held stand-in ends by itself when its test's folder is gone")
+check(stub_alone(STUB_MAX_S="1"), "a held stand-in ends by itself after its time limit (15 minutes; 1 s here)")
+check(not stub_alone(STUB_MAX_S="900") and not own_standins(), "while its test and folder are there it stays held (until the test ends it)")
 
 
 def load_drive():
@@ -792,6 +883,12 @@ SW.run(PV.splitter, check, TMP)
 for _side in ("test_runner_slots.py", "test_own_worktree.py", "test_fill_slots.py"):
     _r = subprocess.run([sys.executable, str(HERE / "host" / _side)], capture_output=True, text=True, timeout=600)
     check(_r.returncode == 0, f"no rounds: host/{_side} passes", (_r.stdout + _r.stderr)[-900:])
+# one failed try moves a step to a sub build, and the rest lands (Dec 31 2026): the move itself on a scratch repo
+# (host/test_subbuild.py) and its wiring through the pipeline's own passes (host/test_subbuild_move.py). Each ends its
+# own stand-ins however it ends; the real Build Studio's side of it is section 9c below
+for _side in ("test_subbuild.py", "test_subbuild_move.py"):
+    _r = subprocess.run([sys.executable, str(HERE / "host" / _side)], capture_output=True, text=True, timeout=900)
+    check(_r.returncode == 0, f"sub builds: host/{_side} passes", (_r.stdout + _r.stderr)[-900:])
 asked_at_take = (TMP / "design-prompts.log").read_text()
 check(asked_at_take.count("You are the AmberX AXF build pipeline's splitting stage.") == 1 and "Design the build steps for the plan below" in asked_at_take
       and "p1. Make the list and its sorting" in asked_at_take and not SV.KEEP_RE.search(asked_at_take),
@@ -1083,6 +1180,380 @@ check(tl["state"] != "stuck" and not tl["stuck"] and not left and not any(x["id"
       "made-up build: over at built it is no longer the pipeline's to move (the test lane is free, not stuck), and no step worktree is left", [tl.get("note"), tl.get("stuck"), left])
 os.environ.update(STUB_TOUCH="m.py", STUB_CMD="", STUB_HOLD="1")
 
+# 9c. one failed try moves the step to a sub build, and the rest lands (Dec 31 2026, Brett: "If a step fails, I want the
+# rest to still land, and if other steps depend on it, they can move to the new build too." "if it fails once, it's
+# going to its own build."), with the real Build Studio and real passes. Four steps: the second fails once and the
+# third needs it (the same file). Those two leave at once; the other two go through CI and land without waiting. The
+# sub build waits for Brett's word; given, it starts from main with the unfinished work and the failed step on try 2.
+psb, (sb1, sb2, sb3, sb4) = new_plan("Sub build plan", [{"title": "Add the header", "files": ["sx.py"]}, {"title": "Add the grid", "files": ["sy.py"]},
+                                                         {"title": "Sort the grid", "files": ["sy.py"]}, {"title": "Add the footer", "files": ["sz.py"]}])
+nsb = {k: f"pv1-{psb}-{k}"[:48] for k in (sb1, sb2, sb3, sb4)}
+subid = f"sub1-{psb}"
+os.environ.update(STUB_TOUCH="", STUB_HOLD="1", SB1=sb1, SB2=sb2, SB4=sb4, SG1="not made yet", SG2="not made yet", STUB_CMD='case "$name" in '
+                  '*"$SG1"*-t2) echo "grid, whole" > sy.py;; *"$SG1"*) echo "a first try, which must never run" > sy.py;; *"$SG2"*) echo "sorted" >> sy.py;; '
+                  '*"$SB1"*) echo header > sx.py;; *"$SB2"*) echo "grid, half" > sy.py; ex=1;; *"$SB4"*) echo footer > sz.py;; esac')
+gh_before = (HD / "gh.log").read_text()
+check(bs("queue", {"id": psb}).get("ok") is True, "sub build: a plan of four steps is queued")
+passes_until(lambda: all(nsb[k] in launches() for k in (sb1, sb2, sb4)), 6)
+p = plan_of(psb)
+check([x["status"] for x in p["steps"]] == ["running", "running", "todo", "running"] and p["steps"][2].get("after") == [sb2],
+      "sub build: three steps start side by side; the third waits for the second (the same file)", [[x["status"] for x in p["steps"]], p["steps"][2].get("after")])
+(HD / f"go-{nsb[sb2]}").write_text("")
+check(ended(nsb[sb2]), "sub build: the second step's run ends with exit 1")
+a_pass()
+p, sub = plan_of(psb), plan_of(subid)
+check([x.get("movedTo") for x in p["steps"]] == [None, subid, subid, None] and p["status"] == "building" and [p["steps"][i]["status"] for i in (0, 3)] == ["running", "running"]
+      and "failed" not in [x["status"] for x in p["steps"]],
+      "sub build: after ONE failed try the step and the step that needs it leave the build; it goes on with the other two and is not failed", [[(x["status"], x.get("movedTo")) for x in p["steps"]], p["status"]])
+check(sub.get("parentId") == psb and sub.get("status") == "planned" and sub.get("subWaiting") is True and [x["title"] for x in sub.get("steps") or []] == ["Add the grid", "Sort the grid"]
+      and (sub.get("origin") or {}).get("failedStep") == sb2 and (sub.get("origin") or {}).get("branch") == f"claude/pv1-{subid}-kept"
+      and [sorted(t) for t in (sub.get("origin") or {}).get("tries") or []] == [["did", "n", "next", "stopped"]] and "exit 1" in (sub.get("origin") or {}).get("why", ""),
+      "sub build: the real Build Studio made the sub build from the host's record: both steps, the failure, the tries, the kept branch; planned, waiting", sub)
+check(f"{nsb[sb2]}-t2" not in launches() and nsb[sb3] not in launches() and not [r for r in refs("refs/pv1-jam") if sb2 in r] and sh("show", f"claude/pv1-{subid}-kept:sy.py", cwd=SCR) == "grid, half"
+      and not (PV1 / "worktrees" / f"{psb}-step-{sb2}").exists(),
+      "sub build: no second try starts in the build, the step behind it is never started, and the unfinished work is kept on its own branch", [launches()[-4:], [r for r in refs("refs/pv1-jam") if sb2 in r]])
+mkey = f"pipeline:moved:{subid}"
+told = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == mkey]
+live_now = run("pipeline.status")["passes"]["live"]
+check(len(told) == 1 and told[0]["severity"] == "warning" and told[0].get("phone") is True and "Goes on: 2 steps (Add the header; Add the footer)" in told[0]["body"]
+      and "Add the grid, which failed, and 1 step that needs it (Sort the grid)" in told[0]["body"] and "Why it failed:" in told[0]["body"] and "waits for your word" in told[0]["body"]
+      and not any(a["key"] == f"pipeline:failed:{psb}" for a in run("pipeline.alerts")["alerts"]) and psb not in [x["id"] for x in live_now["stuck"]],
+      "sub build: Brett is told once (one warning, marked for the phone): what goes on, what moved and why it failed; the build is not stuck and not given up on", told or live_now)
+first_at = told[0]["firstAt"] if told else 0
+a_pass(); a_pass()
+told = [a for a in run("pipeline.alerts", {"open": True})["alerts"] if a["key"] == mkey]
+check(len(told) == 1 and told[0]["firstAt"] == first_at and plan_of(subid).get("status") == "planned" and not any(subid in n_ for n_ in launches()),
+      "sub build: later passes do not tell it again, and the host never queues or starts the sub build: it waits for his word", [told, plan_of(subid).get("status")])
+for k in (sb1, sb4):
+    (HD / f"go-{nsb[k]}").write_text("")
+    ended(nsb[k])
+os.environ["STUB_HOLD"] = ""
+passes_until(lambda: plan_of(psb)["status"] == "testing", 8)
+p = plan_of(psb)
+n_pr = ((p.get("build") or {}).get("pr") or {}).get("number")
+tip = (sh("ls-remote", str(ORIGIN), f"refs/heads/claude/pv1-{psb}").split() or [""])[0]
+sh("fetch", "-q", "origin", f"refs/heads/claude/pv1-{psb}", cwd=SCR)
+changed = sorted(sh("diff", "--name-only", f"origin/main...{tip}", cwd=SCR).split()) if tip else []
+check(p["status"] == "testing" and n_pr and changed == ["sx.py", "sz.py"] and plan_of(subid).get("status") == "planned",
+      "sub build: the rest goes to its PR without waiting: the PR holds the two steps that stayed and nothing half done, while the sub build is not even queued", [p["status"], changed])
+green(psb); pr_view(n_pr, psb)
+passes_until(lambda: plan_of(psb)["status"] == "built", 8)
+gate_says("success", "No screen changed (notes, tests or server code only): not waiting for Brett, it merges once CI is green")
+a_pass()
+(HD / f"landed-{n_pr}").write_text("")   # the gate merged it
+(TMP / "design-answer.json").write_text(json.dumps({"steps": [
+    {"title": "Finish the grid", "text": "edit sy.py", "files": ["sy.py"], "dependsOn": [], "minutes": 10, "model": "Opus", "modelWhy": "one small file", "covers": ["p1"]},
+    {"title": "Sort the finished grid", "text": "edit sy.py", "files": ["sy.py"], "dependsOn": [1], "why": "it sorts what the first one makes", "minutes": 5, "model": "Opus", "modelWhy": "one small file", "covers": ["p2"]}]}))
+passes_until(lambda: plan_of(psb)["status"] == "landed", 4)
+(HD / "gh-statuses").unlink()
+a_pass(); a_pass()
+p = plan_of(psb)
+check(p["status"] == "landed" and any(a["key"] == f"pipeline:landed:{psb}" for a in run("pipeline.alerts")["alerts"]) and not refs("refs/pv1-moved") and not refs("refs/pv1-move/")
+      and sh("show", f"claude/pv1-{subid}-kept:sy.py", cwd=SCR) == "grid, half",
+      "sub build: the rest LANDED while the failed step was still not fixed; the build's own markers are gone, the kept branch is not", [p["status"], refs("refs/pv1-moved")])
+check(plan_of(subid).get("status") == "planned" and not any(subid in n_ for n_ in launches()),
+      "sub build: the build it came from has landed and passes went by: the sub build still waits for his word (nothing queues or starts it)", plan_of(subid).get("status"))
+word = bs("sub-build.queue", {"id": psb})
+check(word.get("queued") is True and plan_of(subid).get("status") == "queued" and bs("sub-build.queue", {"id": psb, "by": "pipeline"}).get("ok") is False,
+      "sub build: Brett's word queues it (Build Studio's sub-build.queue, his only); nobody else's does", word)
+os.environ["AXF_PIPELINE_SPLITTER"] = f"cat > /dev/null; cat '{TMP}/design-answer.json'"   # the sub build's steps are designed again at its split: ids of their own
+try:
+    rsub = PV.split_next(by="test")
+finally:
+    os.environ["AXF_PIPELINE_SPLITTER"] = "off"
+sub = plan_of(subid)
+made = sub.get("buildSteps") or []
+check(rsub.get("took") == subid and sub["status"] == "building" and len(made) == 2 and [x.get("covers") for x in made] == [[sb2], [sb3]] and not {x["id"] for x in made} & {sb2, sb3},
+      "sub build: with his word, and the build it came from landed, it is taken from the queue and split like any build (its steps designed again)", [rsub, sub["status"], made])
+g1, g2 = (made[0]["id"], made[1]["id"]) if len(made) == 2 else ("not made", "not made")
+os.environ.update(SG1=g1, SG2=g2)
+base1 = f"pv1-{subid}-{g1}"[:48]
+t2 = PV.jam.run_name(base1, "t2")
+passes_until(lambda: plan_of(subid).get("status") == "testing", 16)
+sub = plan_of(subid)
+ran = [n_ for n_ in launches() if subid in n_]
+brief2 = (HD / f"{t2}.brief").read_text() if (HD / f"{t2}.brief").exists() else ""
+check(ran[:1] == [t2] and base1 not in ran and ran[1:] == [f"pv1-{subid}-{g2}"[:48]] and (sub.get("buildSteps") or [{}])[0].get("result", "").startswith("try 2 of 3"),
+      "sub build: the step that failed starts there on try 2 (never on a first try again), then the step that needs it runs", [ran, [x.get("result") for x in sub.get("buildSteps") or []]])
+check(brief2.startswith("Try 2. Why the last try (try 1) failed") and "exit 1" in brief2 and "This build is a sub build" in brief2 and f"claude/pv1-{subid}-kept" in brief2 and "--model" in (HD / f"{t2}.argv").read_text(),
+      "sub build: its brief starts with why the first try failed and says where the unfinished work is", brief2[:600])
+n_sub = ((sub.get("build") or {}).get("pr") or {}).get("number")
+tip = (sh("ls-remote", str(ORIGIN), f"refs/heads/claude/pv1-{subid}").split() or [""])[0]
+sh("fetch", "-q", "origin", f"refs/heads/claude/pv1-{subid}", cwd=SCR)
+check(sub["status"] == "testing" and n_sub and n_sub != n_pr and tip and sh("show", f"{tip}:sy.py", cwd=SCR).splitlines() == ["grid, whole", "sorted"]
+      and not any(x.get("movedTo") for x in sub.get("buildSteps") or []) and not [k for k in (x["id"] for x in bs("plans").get("plans") or []) if k.endswith(subid) and k != subid],
+      "sub build: fixed, it goes to a PR of its own, with the finished work of both steps; it made no sub build of its own", [sub["status"], n_sub, tip])
+green(subid); pr_view(n_sub, subid)
+passes_until(lambda: plan_of(subid).get("status") == "built", 8)
+gate_says("success", "No screen changed (notes, tests or server code only): not waiting for Brett, it merges once CI is green")
+a_pass()
+(HD / f"landed-{n_sub}").write_text("")
+passes_until(lambda: plan_of(subid).get("status") == "landed", 4)
+(HD / "gh-statuses").unlink()
+kept_left = sh("branch", "--list", f"claude/pv1-{subid}-kept", cwd=SCR)
+own_refs = [r for r in refs() if any(k in r for k in (psb, sb1, sb2, sb3, sb4, g1, g2))]
+check(plan_of(subid).get("status") == "landed" and not kept_left and not own_refs and not (PV1 / "worktrees" / subid).exists(),
+      "sub build: it lands by itself when it is fixed, and then its kept branch and every marker are gone", [plan_of(subid).get("status"), kept_left, own_refs])
+os.environ.update(STUB_TOUCH="m.py", STUB_CMD="", STUB_HOLD="1")
+
+# 9c. the wake-up (Jan 1 2027): a run that ends wakes the pipeline at once; the sweep every minute is the backup ──────────
+# The host's own passes here are processes of their own (`drive.py pass`, what cron runs), with the real one-pass lock;
+# the runs they start get their wakers, which make `drive.py wake` passes by themselves. Everything goes to one log.
+check(run("pipeline.settings.set", {"key": "throttle", "value": False}).get("ok") is True,
+      "(the throttle is switched off for the host's own passes that follow: they never renice this host's real runs)")
+os.environ.update(AXF_PIPELINE_WAKE_MAX_S="900", AXF_PIPELINE_WAKE_WAIT_S="120", AXF_PIPELINE_WAKE_OWNER=str(os.getpid()), STUB_TOUCH="", STUB_HOLD="1",
+                  STUB_CMD='f="$AXF_HEADLESS_DIR/touch-$name"; [ -f "$f" ] && for x in $(cat "$f"); do echo "by $name" >> "$x"; done')
+WLOG = TMP / "host-passes.log"
+
+
+def host(*argv: str) -> int:
+    """One pass the way cron makes it: `drive.py pass`, a process of its own. Its wakers write to the same log."""
+    with WLOG.open("a") as f:
+        return subprocess.run([sys.executable, str(HERE / "drive.py"), *(argv or ("pass",))], stdout=f, stderr=subprocess.STDOUT, timeout=300).returncode
+
+
+def said_n(words: str) -> int:
+    return WLOG.read_text().count(words) if WLOG.exists() else 0
+
+
+def wait_for(cond, secs: float = 30) -> bool:
+    until = time.time() + secs
+    while time.time() < until:
+        if cond():
+            return True
+        time.sleep(0.1)
+    return bool(cond())
+
+
+def wakers() -> list[int]:
+    out = []
+    for pid in own_standins():
+        try:
+            if b"wake-after" in Path(f"/proc/{pid}/cmdline").read_bytes():
+                out.append(pid)
+        except OSError:
+            pass
+    return out
+
+
+def quiet(secs: float = 60) -> bool:
+    """No pass is going and no wake-up is in line (the one-pass lock and the wake-up's own are both free)."""
+    def free() -> bool:
+        for path in (os.environ["AXF_PIPELINE_LOCK"], os.environ["AXF_PIPELINE_LOCK"] + ".wake"):
+            h = D.lock(path)
+            if h is None:
+                return False
+            D.unlock(h)
+        return True
+    return wait_for(lambda: free() and free(), secs)
+
+
+def wake_build(title: str, files: list[list[str]], after_last: bool = True) -> tuple[str, list[str], dict[str, str]]:
+    """A build of len(files) steps, each changing its own files; the last one waits for all the others."""
+    pid_, ids_ = new_plan(title, [{"title": f"edit {' and '.join(fs)}", "files": fs} for fs in files])
+    names_ = {k: f"pv1-{pid_}-{k}"[:48] for k in ids_}
+    for k, fs in zip(ids_, files):
+        (HD / f"touch-{names_[k]}").write_text(" ".join(fs[:1] if k == ids_[-1] else fs))
+    return pid_, ids_, names_
+
+
+def wait_all(pid_: str, ids_: list[str]) -> None:
+    """The last step waits for every other one (Build Studio's own `after` names only the nearest step on a shared file)."""
+    s_ = ST.ShellStudio(ST.Door())
+    s_.driving()
+    s_.report({"id": pid_, "steps": [{"id": ids_[-1], "status": "todo", "after": ids_[:-1]}]}, "test")
+
+
+def let_end(*names_: str) -> None:
+    for n_ in names_:
+        (HD / f"go-{n_}").write_text("")
+
+
+def give_up(pid_: str) -> None:
+    run("pipeline.give-up", {"id": pid_, "confirm": True, "by": "Brett", "why": "wake-up drill done"})
+
+
+def statuses(pid_: str) -> list[str]:
+    return [x["status"] for x in plan_of(pid_)["steps"]]
+
+
+slots0 = (bs("pipeline.slots").get("slots") or {}).get("total") or 0
+bs("step-slots", {"value": max(slots0, 6), "by": "test"})
+# a step that waits for two others starts within seconds of the second one's end, not of the first's
+pw, (wa, wb, wc), nw = wake_build("Wake me", [["wa.py"], ["wb.py"], ["wa.py", "wb.py"]])
+bs("queue", {"id": pw})
+host()
+wait_all(pw, [wa, wb, wc])
+after_c = next((x.get("after") for x in plan_of(pw)["steps"] if x["id"] == wc), None)
+check(nw[wa] in launches() and nw[wb] in launches() and nw[wc] not in launches() and sorted(after_c or []) == sorted([wa, wb]) and len(wakers()) == 2,
+      "wake-up: the host's pass starts the two steps that wait for nothing, each with a waker; the third waits for both", [launches()[-3:], after_c, wakers()])
+n0 = said_n("drive: woken (")
+let_end(nw[wa])
+check(ended(nw[wa]) and wait_for(lambda: statuses(pw)[0] == "done", 30) and quiet(),
+      "wake-up: the first one ends and its waker makes a pass at once, which checks it off", [statuses(pw), said_n("drive: woken (") - n0])
+check(nw[wc] not in launches() and statuses(pw)[2] == "todo" and said_n("drive: woken (") - n0 == 1,
+      "wake-up: the step that waits for both does not start after the first", [statuses(pw), WLOG.read_text()[-600:]])
+let_end(nw[wb])
+ended(nw[wb])
+t_end = time.time()
+started_c = wait_for(lambda: nw[wc] in launches(), 30)
+took_c = time.time() - t_end
+check(started_c and took_c < 15, f"wake-up: it starts within seconds of the second one's end ({took_c:.1f} s; before: up to two minutes)", [statuses(pw), WLOG.read_text()[-800:]])
+quiet()
+check(re.search(rf"run-step started \({re.escape(wc)}\)[^\"]*; ready \d+ s before it started", WLOG.read_text()) is not None,
+      "wake-up: the step's line in the pipeline's log says how long it was ready before it started", WLOG.read_text()[-900:])
+
+# two that end at the same moment: one pass, and the step that needs both starts
+pw2, (wd, we, wf), nw2 = wake_build("Wake both", [["wd.py"], ["we.py"], ["wd.py", "we.py"]])
+bs("queue", {"id": pw2})
+host()
+wait_all(pw2, [wd, we, wf])
+check(nw2[wd] in launches() and nw2[we] in launches(), "wake-up: two more steps run", launches()[-3:])
+n0, q0 = said_n("drive: woken ("), said_n("one is already in line")
+let_end(nw2[wd], nw2[we])
+check(wait_for(lambda: nw2[wf] in launches(), 30) and quiet(), "wake-up: two that end at the same moment: the step that needs both starts", [statuses(pw2)])
+check(said_n("drive: woken (") - n0 == 1 and said_n("one is already in line") - q0 == 1,
+      "wake-up: two ends at the same moment make one pass, not one each", [said_n("drive: woken (") - n0, said_n("one is already in line") - q0])
+
+# ends during a pass: not lost, one more pass right after it, never two at once
+pw3, (wg, wh, wi), nw3 = wake_build("Wake later", [["wg.py"], ["wh.py"], ["wg.py", "wh.py"]])
+bs("queue", {"id": pw3})
+host()
+wait_all(pw3, [wg, wh, wi])
+check(nw3[wg] in launches() and nw3[wh] in launches(), "wake-up: two more steps run", launches()[-3:])
+busy = D.lock()   # a pass is going (this test holds the one-pass lock for it)
+n0, q0 = said_n("drive: woken ("), said_n("one is already in line")
+let_end(nw3[wg])
+ended(nw3[wg])
+time.sleep(2.5)
+let_end(nw3[wh])
+ended(nw3[wh])
+time.sleep(3)
+check(busy is not None and nw3[wi] not in launches() and said_n("drive: woken (") == n0 and said_n("one is already in line") - q0 == 1,
+      "wake-up: two ends while a pass is going: no second pass starts beside it, one wake-up waits in line, the other leaves it to that one",
+      [said_n("drive: woken (") - n0, said_n("one is already in line") - q0, WLOG.read_text()[-600:]])
+D.unlock(busy)
+check(wait_for(lambda: nw3[wi] in launches(), 30) and quiet() and said_n("drive: woken (") - n0 == 1 and statuses(pw3)[:2] == ["done", "done"],
+      "wake-up: the moment that pass ends one more pass runs: both are checked off and the step that needs them starts", [statuses(pw3), said_n("drive: woken (") - n0])
+
+let_end(nw[wc], nw2[wf], nw3[wi])
+check(quiet() and wait_for(lambda: not wakers(), 30) and all(statuses(x)[2] == "done" for x in (pw, pw2, pw3)),
+      "wake-up: the last steps end and are checked off; every waker has ended by itself", [[statuses(x) for x in (pw, pw2, pw3)], wakers()])
+for x in (pw, pw2, pw3):
+    give_up(x)
+host(); quiet()
+
+# no free slot, then one comes free
+used = (bs("pipeline.slots").get("slots") or {}).get("used") or 0
+bs("step-slots", {"value": used + 1, "by": "test"})
+pw4, (wj, wk), nw4 = wake_build("Wake for a slot", [["wj.py"], ["wk.py"]])
+(HD / f"touch-{nw4[wk]}").write_text("wk.py")
+bs("queue", {"id": pw4})
+host()
+check(nw4[wj] in launches() and nw4[wk] not in launches() and statuses(pw4) == ["running", "todo"], "wake-up: one slot free: one step runs, the other waits for a slot",
+      [statuses(pw4), bs("pipeline.slots").get("slots")])
+let_end(nw4[wj])
+ended(nw4[wj])
+t_end = time.time()
+check(wait_for(lambda: nw4[wk] in launches(), 30) and time.time() - t_end < 15, "wake-up: the run ends, its slot comes free, and the waiting step starts at once", statuses(pw4))
+let_end(nw4[wk])
+quiet(); wait_for(lambda: not wakers(), 30); give_up(pw4)
+bs("step-slots", {"value": max(slots0, 6), "by": "test"})
+host(); quiet()
+
+# a lost wake-up (the waker died: a crash, a restart) is picked up by the sweep; runs with no waker are collected as usual
+pw5, (wl, wm), nw5 = wake_build("Wake lost", [["wl.py"], ["wl.py", "wm.py"]])
+bs("queue", {"id": pw5})
+host()
+for w in wakers():
+    os.kill(w, signal.SIGKILL)
+let_end(nw5[wl])
+ended(nw5[wl])
+time.sleep(3)
+check(nw5[wm] not in launches() and statuses(pw5)[0] == "running", "wake-up: a waker that died wakes nothing (the run's end waits)", statuses(pw5))
+host()   # the sweep: cron's pass every minute
+check(nw5[wm] in launches() and statuses(pw5) == ["done", "running"], "wake-up: the next sweep checks it off and starts the step that waited", statuses(pw5))
+let_end(nw5[wm])
+quiet(); wait_for(lambda: not wakers(), 30); give_up(pw5)
+host(); quiet()
+
+# paused, and switched off: the wake-up's pass starts nothing
+pw6, (wn, wo), nw6 = wake_build("Wake paused", [["wn.py"], ["wn.py", "wo.py"]])
+bs("queue", {"id": pw6})
+host()
+check(nw6[wn] in launches(), "wake-up: a step runs", statuses(pw6))
+bs("pause", {"by": "test", "why": "wake-up drill"})
+n0 = said_n("drive: woken (")
+let_end(nw6[wn])
+ended(nw6[wn])
+check(wait_for(lambda: said_n("drive: woken (") > n0, 30) and quiet() and nw6[wo] not in launches() and statuses(pw6) == ["done", "todo"],
+      "wake-up: paused: the wake-up's pass checks the step off and starts nothing", statuses(pw6))
+bs("resume", {"by": "test"})
+host()
+check(nw6[wo] in launches(), "wake-up: resumed: the next pass starts it", statuses(pw6))
+check(run("pipeline.off", {"confirm": True, "by": "Brett"}).get("switched") is True, "wake-up: the pipeline is switched off with a run going")
+n0 = said_n("drive: woken (")
+let_end(nw6[wo])
+ended(nw6[wo])
+check(wait_for(lambda: said_n("drive: woken (") > n0, 30) and quiet() and statuses(pw6)[1] == "running" and "the pipeline is switched off" in WLOG.read_text().split("drive: woken (")[-1],
+      "wake-up: switched off: the wake-up's pass does nothing at all (the run's end is not even collected)", statuses(pw6))
+check(run("pipeline.on", {"confirm": True, "by": "Brett"}).get("switched") is True, "wake-up: switched on again")
+host()
+check(statuses(pw6) == ["done", "done"] and wait_for(lambda: not wakers(), 30), "wake-up: the next pass collects it; no waker is left", [statuses(pw6), wakers()])
+give_up(pw6)
+host(); quiet()
+
+# the waker ends by itself: its folder gone, its time up, its test process gone; and only this pipeline's runs count
+_wd = Path(tempfile.mkdtemp(prefix="waker-", dir=TMP))
+_keep = os.environ["AXF_HEADLESS_DIR"]
+try:
+    os.environ["AXF_HEADLESS_DIR"] = str(_wd)
+    t0 = time.time()
+    check(PV.launcher.wait_end("pv1-none-s", 0, max_s=1) is None and time.time() - t0 < 3, "a waker ends by itself after its time limit (15 minutes in these tests; 1 s here)")
+    import threading  # noqa: E402
+    threading.Timer(0.5, lambda: __import__("shutil").rmtree(_wd, ignore_errors=True)).start()
+    t0 = time.time()
+    check(PV.launcher.wait_end("pv1-none-s", 0, max_s=30) is None and time.time() - t0 < 3, "a waker ends by itself when its test's folder is gone")
+    _wd.mkdir()
+    os.environ["AXF_PIPELINE_WAKE_OWNER"] = str(_dead.pid)
+    t0 = time.time()
+    check(PV.launcher.wait_end("pv1-none-s", 0, max_s=30) is None and time.time() - t0 < 3, "a waker ends by itself when its test process is gone")
+    os.environ["AXF_PIPELINE_WAKE_OWNER"] = str(os.getpid())
+    # a slow split does not hold back a ready step: a pipeline run's end is seen while split_next still runs
+    ev = _wd / "events.jsonl"
+    ev.write_text("")
+    seen: list = []
+    t_line = [0.0]
+
+    def _slow_split() -> dict:
+        time.sleep(1)
+        with ev.open("a") as f:   # another Claude run on this server ends: not this pipeline's, nothing moves
+            f.write(json.dumps({"event": "session-end", "name": "some-other-session", "exit": 0, "at": "2027-01-01T00:00:00Z"}) + "\n")
+        time.sleep(3)
+        t_line[0] = time.time()
+        with ev.open("a") as f:
+            f.write(json.dumps({"event": "session-end", "name": "pv1-p-x-s-y", "exit": 0, "at": "2027-01-01T00:00:00Z"}) + "\n")
+        time.sleep(6)
+        return {"took": "p-new", "ok": True}
+
+    import types as _types  # noqa: E402
+    fake = _types.SimpleNamespace(launcher=PV.launcher, split_next=_slow_split)
+    got = DRV._split(fake, PV.launcher.ends_since, PV.launcher.ends_since(-1)[0], lambda names_: seen.append((time.time(), names_)))
+    check(got == {"took": "p-new", "ok": True} and len(seen) == 1 and seen[0][1] == ["pv1-p-x-s-y"] and seen[0][0] - t_line[0] < 3.5,
+          "a split that takes long: a pipeline run's end is seen within seconds while it still runs, and the ready steps start then (another session's end moves nothing)",
+          [got, seen, t_line])
+    check(DRV._split(_types.SimpleNamespace(split_next=lambda: {"took": ""}), None, -1, None) == {"took": ""}, "a pipeline with no launcher look splits as before")
+finally:
+    os.environ["AXF_HEADLESS_DIR"] = _keep
+    import shutil as _sh  # noqa: E402
+    _sh.rmtree(_wd, ignore_errors=True)
+check(not wakers(), "wake-up: no waker is left behind", wakers())
+check(run("pipeline.settings.set", {"key": "throttle", "value": True}).get("ok") is True, "(the throttle is switched back on)")
+bs("step-slots", {"value": slots0 or 4, "by": "test"})
+os.environ.update(STUB_TOUCH="m.py", STUB_CMD="", STUB_HOLD="1")
+for k in ("AXF_PIPELINE_WAKE_MAX_S", "AXF_PIPELINE_WAKE_WAIT_S", "AXF_PIPELINE_WAKE_OWNER"):
+    os.environ.pop(k, None)
+
 # 10. the test lane; off; the driver handed back ────────────────────────────────────────────────────────────────────────
 pt, (st_,) = new_plan("Drill", [{"title": "edit f", "files": ["f.py"]}])
 os.environ.update(STUB_TOUCH="f.py")
@@ -1120,6 +1591,8 @@ try:
     console.wait(timeout=10)
 except subprocess.TimeoutExpired:
     pass   # ended with its whole group at exit (_end_console)
+end_standins()   # the ones still held (a stopped step: no tmux here to end it) and any a failed check left
+check(not own_standins(), "every stand-in this test started is ended when it is done", own_standins())
 import shutil  # noqa: E402
 
 shutil.rmtree(TMP, ignore_errors=True)

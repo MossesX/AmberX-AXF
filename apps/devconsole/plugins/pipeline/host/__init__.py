@@ -55,7 +55,23 @@ done | failed with the files from its worktree's diff, failing a step that touch
 `run_step()` launches one step the runner plan says runs now (exactly the launch plan, refused while the brake is on),
 reports it running, and `collect()` reports every running step whose headless run has ended (finish_step), and re-runs the ones that crashed or
 failed instead of reporting them failed (host/jam.py, the jam fix: three tries, a Fable fix run, one more run);
+work a stopped or failed run left finished (committed, its own tests passing) is the step done, a run that died for a
+reason that is not the step's is no failed try, and every later try is told why the last one failed, what every try
+did, and to go another way or keep the work (host/tries.py, wired in `collect` and host/jam.py);
 `fail_blocked()` reports a build failed once a step of it is failed for good, which frees the line.
+**One failed try moves the step to a sub build, and the rest lands** (host/subbuild.py, wired in `collect`,
+`move_failed`, `open_pr` and host/jam.py; Dec 31 2026): after one failed try the step and every step that needs it
+leave the build at once when something is left to land (`_leave`): their runs are stopped with everything they
+started, what they changed is taken out of the build and kept on its own branch, and the move is written on the
+build's record as the list `moved` ({subId, steps, failedStep, why, branch, texts, tries}; Build Studio makes the sub
+build from it, and only Brett queues it: the host never does). The build goes on with the rest through CI and lands
+as soon as it is green; it never waits for the sub build. Before its PR is opened the tests of the finished steps
+run on what is left (`_second_look`): a finished step whose tests are red without the failed one moves too. Brett
+is told once per move (the driver's event `moved`). When everything left needs the failed step, or it was the only
+one, the step keeps its tries in its build and only after the last one the build fails (`fail_blocked`, for this
+case only). A build with `parentId` is a sub build: it starts from main once the build it came from has landed, with
+the unfinished work from `origin.branch` (jam.sub_worktree), its failed step starts on its next try with every
+failure so far (jam.start_sub), and it never makes a sub build of a sub build.
 A dead login is not a crash: a run that ended on a sign-in failure uses no try; it runs again on the next account the
 routing allows for the same model, or the build waits (its note says which account needs a sign-in) and runs again by
 itself when the account is back (`_login_dead`, host/jam.py); nothing behind it is failed.
@@ -122,13 +138,14 @@ from __future__ import annotations
 import contextvars
 import re
 import subprocess
+import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import fixer, jam, launcher, notes, prci, splitter, throttle, together
-from .runner import no_rounds, plan_steps
+from . import fixer, hang, jam, launcher, notes, prci, splitter, subbuild, throttle, together, tries
+from .runner import left_out, no_rounds, plan_steps
 
 FOLDER = "pipeline"
 ADAPTER_ID = "pipeline"
@@ -218,7 +235,10 @@ NO_ROUNDS = {"noRounds": True}   # reported with the move that starts a build: i
 def _rule(b: dict[str, Any]) -> dict[str, Any]:
     """The build as runner.plan_steps reads its rule: `noRounds: true` on the record Build Studio hands out, or on its
     `build` part (where Build Studio keeps what the pipeline reported), means no rounds. Any other build (one that was
-    already running when the rule landed) finishes in rounds, in the worktrees it chose then."""
+    already running when the rule landed) finishes in rounds, in the worktrees it chose then. The build carries its
+    `moved` list as the host knows it (jam.with_moves): the steps that left for a sub build are not waited for, not
+    started and not counted as blocking."""
+    b = jam.with_moves(b)
     if not no_rounds(b) and isinstance(b.get("build"), dict) and b["build"].get("noRounds") is True:
         return {**b, "noRounds": True}
     return b
@@ -721,6 +741,22 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline") -> dict
         return full
     if (busy := _files_busy(s, b["id"], step_id)):
         return busy
+    sub = jam.is_sub(b)
+    if sub:
+        # a sub build starts from main once the build it came from has landed: while that one is still in the
+        # pipeline nothing of this one starts. Then its worktree is made off main, with the unfinished work merged in
+        if any(x.get("id") == b.get("parentId") for x in s.running()):
+            return {"ok": True, "id": b["id"], "step": step_id, "state": "parent",
+                    "note": f"a sub build starts from main once the build it came from ({b['parentId']}) has landed; it waits for that"}
+        try:
+            made = jam.sub_worktree(b)
+        except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+            return {"ok": False, "id": b["id"], "step": step_id, "state": "failed", "note": f"the sub build's worktree could not be made, trying again on the next pass: {str(e)[:200]}"}
+        if made.get("note"):
+            try:
+                s.report({"id": b["id"], "note": made["note"][:400]}, by)
+            except Exception:  # noqa: BLE001 — the step's brief says where the work is either way
+                pass
     # a worktree of its own (host/together.py): every step of a no-rounds build with more than one step, since another
     # may start beside it at any moment; in rounds, a step whose round holds another step
     side = together.apart(b, next((g for g in s.parallel_groups(b["id"]) if step_id in g), []), no_rounds(_rule(b)))
@@ -728,6 +764,8 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline") -> dict
         together.clear_step(b["id"], step_id)
     try:
         lp = launcher.launch_plan(b, step_id, apart=side)   # side by side: a worktree of its own (host/together.py)
+        if sub:
+            lp = {**lp, "brief": jam.with_origin(b, lp["brief"])}
     except ValueError as e:
         # bad input (a model the policy refuses, no brief): no run starts and no try is used; the step is failed with
         # the reason, so the next pass reports the build failed (fail_blocked) and the line moves on
@@ -746,8 +784,27 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline") -> dict
             except Exception:  # noqa: BLE001 — the answer says it either way
                 pass
         return {"ok": True, "id": b["id"], "step": step_id, "state": "account", "accounts": g["needs"], "kinds": _kinds(g), "note": note}
+    # a sub build's failed step starts on its next try (tries 2 and 3 on Fable, the fix run and the run after it are
+    # taken here), with every failure so far; every other step, and every step of any other build, on its first
+    stage = jam.sub_stage(b, step_id) if sub else jam.STAGES[0]
+    if stage is None:   # every try was used before it came here: the sub build fails and says why
+        note = subbuild.last_word({"tries": jam.origin(b).get("tries") or [], "why": jam.origin(b).get("why")})
+        try:
+            s.report({"id": b["id"], "steps": [{"id": step_id, "status": "failed", "result": note[:500], "tries": jam.origin(b).get("tries") or []}]}, by)
+        except Exception as e2:  # noqa: BLE001
+            return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e2)}
+        return {"ok": True, "id": b["id"], "step": step_id, "state": "failed", "note": note}
+    first = stage == jam.STAGES[0]
+    model = lp["model"] if first else jam.MODEL
+    if not first:
+        g2 = jam.account_for(launcher.policy()["ids"][jam.MODEL])
+        if not g2["go"]:
+            return {"ok": True, "id": b["id"], "step": step_id, "state": "account", "accounts": g2["needs"], "kinds": _kinds(g2),
+                    "note": f"waiting for an account: {_needs(g2['needs'], g2.get('out'))} ({g2['why']}). It starts by itself when the account is back"}
+    started_as = lp["name"] if first else jam.run_name(lp["name"], stage)
     try:
-        s.report({"id": b["id"], "steps": [{"id": step_id, "status": "running", "result": f"{jam.label('t1')}: started on {lp['model']} as {lp['name']}"}]}, by)
+        s.report({"id": b["id"], "steps": [{"id": step_id, "status": "running", "result": f"{jam.label(stage)}: started on {model} as {started_as}"
+                                            + ("" if first else " (the first try failed in the build this sub build came from)")}]}, by)
     except Exception as e:  # noqa: BLE001 — refused: nothing starts
         if _refusal(e).startswith((SLOTS_TAKEN, SLOTS_AHEAD)):   # another run took the last slot first, or a build ahead gets it: the step waits its turn
             return {"ok": True, "id": b["id"], "step": step_id, "state": "slots", "note": _refusal(e)}
@@ -755,17 +812,19 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline") -> dict
             return {"ok": True, "id": b["id"], "step": step_id, "state": "files", "note": _refusal(e)}
         return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e)}
     jam.clear_step(step_id)   # a first try: whatever an earlier, stopped trip of this step left behind is not this run's
+    jam.clear_tries(Path(lp["worktree"]), lp["name"])   # nor are the tries it wrote down
+    lp = {**lp, "brief": jam.with_tests(lp["brief"])}   # every run is told: tests in the foreground with a time limit, never end on "still running"
     try:
-        run = launcher.start_step(lp)
-    except (RuntimeError, OSError) as e:
+        run = launcher.start_step(lp) if first else jam.start_sub(b, step_id, stage, apart=side, library=fix_library(b) if stage == "fix" else "")
+    except (RuntimeError, OSError, ValueError) as e:
         # jam fix: a launch that failed is tried again on the next pass, and reported failed only after the third
         n = jam.launch_try(next((x.get("result") or "" for x in b.get("steps") or [] if x["id"] == step_id), ""))
         last = n >= jam.TRIES
         note = f"launch failed (try {n} of {jam.TRIES}){'' if last else ', trying again on the next pass'}: {e}"
         s.report({"id": b["id"], "steps": [{"id": step_id, "status": "failed" if last else "todo", "result": note[:500]}]}, by)
         return {"ok": True, "id": b["id"], "step": step_id, "state": "failed" if last else "retry", "try": n, "note": note}
-    return {"ok": True, "id": b["id"], "step": step_id, "state": "started", "model": lp["model"], "branch": lp["branch"],
-            "since": run["since"], "name": run["name"], "note": f"started {lp['name']} on {lp['model']} in {lp['worktree']}"}
+    return {"ok": True, "id": b["id"], "step": step_id, "state": "started", "model": model, "branch": lp["branch"], **({} if first else {"stage": stage, "try": jam.label(stage)}),
+            "since": run["since"], "name": run["name"], "note": f"started {run['name']} on {model} in {run.get('worktree') or lp['worktree']}"}
 
 
 def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
@@ -774,19 +833,35 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
     (finish_step). One that crashed or failed is not reported failed: the step re-runs in a fresh session on Fable with
     the failure and the last log tail (tries 2 and 3), then a Fable fix run, then one more run; only when that one fails
     too is the step reported failed. While it is being re-run the step stays running and its result says the try.
-    While paused nothing is re-run (the step waits). A run that has written nothing for jam.HANG_S (or never wrote a word
-    since it was launched) is hung: it is stopped (jam.stop_run) and read as a failed run, so it takes the same ladder
-    (never while the VPS is under heavy load: host/throttle.py slows every run evenly and nothing is stopped then)
-    and never holds the line (its entry carries `hung` = what was stopped). A run that ended on a dead login uses no try: the same stage runs
+    While paused nothing is re-run (the step waits). A run that is dead (host/hang.py: no output, no file written in its
+    worktree and no processor time used by it or anything it started, all three for jam.HANG_S; the time the pipeline
+    is paused, the run waits for an account or the server is busy never counts) is stopped with everything it started
+    and read as a failed run, so it takes the same ladder and never holds the line (its entry carries `hung` = what was
+    stopped; the step's line says how long it was silent, what it was doing last and that it was stopped). The same
+    look is made by the pass's own timer while the pass is busy (`watch_hangs`); a stop it made is read here from the
+    run's log. A run that ended its turn well while its own tests go on is waited for (its entry carries `tests`), up
+    to hang.TESTS_MAX_S; no try is counted, and what is still going then is stopped before the run is read.
+    Before a run counts as a failed try, what it left is looked at (host/tries.py `left`): work that is committed and
+    whose own tests pass is the step done (`took` on its entry says so) and nothing is built again. How it ended is
+    sorted (`tries.sort_end`): a run stopped from outside (a server restart) runs the same stage again, no try counted
+    (`restart` on its entry; jam.RESTARTS in a row at the most). Every try that stopped is written down in the step's
+    worktree (jam.keep_try) and goes on the step's record as `tries`: [{"n", "did", "stopped", "next"}], with the
+    step's line for each on the entry (`lines`); the next try's brief is built from them (jam.try_brief). A run that ended on a dead login uses no try: the same stage runs
     again on another account, or waits for one (`accounts` / `account` on its entry say who needs a sign-in). A running step with no start ref here was not launched by this
     plugin and is left alone. Returns {ok, finished: [...], retried: [...], waiting: [...]}."""
     s = studio()
     builds = [b for b in s.running() if b.get("status") == "building" and (not item_id or b["id"] == item_id)]
-    finished, retried, waiting, requeued = [], [], [], []
+    finished, retried, waiting, requeued, moved_out = [], [], [], [], []
     paused = bool(s.control().get("paused")) if builds else False
     for b in builds:
         wt = launcher.data_dir() / "worktrees" / b["id"]
+        # a move that was cut off in the middle (a stop, a restart) is finished or undone first, never left half, and
+        # a move Build Studio does not have yet is told again; the steps that left are not collected and not waited for
+        b, told_now = _settle(s, b, by)
+        moved_out += told_now
         for st in _by_end(b, wt):   # in the order the runs ended: the step that finished first is brought in first
+            if st["id"] in left_out(b.get("steps") or [], b):
+                continue   # it left with a step that failed earlier in this pass
             since = launcher.started(wt, st["id"]) if wt.is_dir() else ""
             if not since:
                 # reported running, but nothing of a run is here (the pass that started it was cut off between the
@@ -823,18 +898,41 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
                 # the step's own run is not there at all: read as a failed run (it takes the ladder), never waited on
                 end = {"exit": jam.MISSING_EXIT, "kind": "missing",
                        "note": "the run this step was waiting on was never started (no brief, no log and no session)"}
-            if end is None:
-                on = jam.waits_on(st.get("result") or "", launched)
-                quiet = jam.quiet_s(swt, name, start=launched)
-                if on or paused or throttle.ACTIVE or quiet <= jam.HANG_S:  # throttled: a slowed run is never stopped
-                    waiting.append({**here, "quietS": int(quiet), "why": st.get("result") or "", **({"throttled": True} if throttle.ACTIVE else {}),
-                                    **({"accounts": [on["account"]], "account": on["state"], "kinds": {on["account"]: on.get("kind") or "auth"}} if on else {})})
-                    continue
-                # a hung run is stopped, never waited on: it is read as a failed run and takes the jam-fix ladder
-                end = {"exit": jam.HUNG_EXIT, "kind": "hung", "stopped": jam.stop_run(name),
-                       "note": f"the run wrote nothing for {int(quiet) // 60} min and was stopped"}
+            run = hang.Run(name, swt, launched)
+            with _HANG_LOCK:   # the pass's timer (watch_hangs) never looks at, or stops, this run at the same moment
+                hung = "" if end is not None and end.get("kind") == "missing" else jam.hung_note(swt, name, launched)
+                if hung and not (end is not None and end.get("exit") == 0):
+                    # the hang check stopped it (this pass's timer, or a pass before): read as a failed run
+                    _WATCH.pop(name, None)
+                    end = {"exit": jam.HUNG_EXIT, "kind": "hung", "stopped": "stopped by the hang check", "note": hung}
+                elif end is None:
+                    on = jam.waits_on(st.get("result") or "", launched)
+                    held = "paused" if paused else "account" if on else "throttled" if throttle.ACTIVE else ""   # time that never counts
+                    res = hang.check(run, jam.HANG_S, held)
+                    if res["verdict"] != "stop":
+                        _WATCH[name] = {"run": run, "held": "" if held == "throttled" else held}
+                        waiting.append({**here, "quietS": int(res["silentS"]), "doing": res.get("doing") or "", "why": st.get("result") or "",
+                                        **({"throttled": True} if throttle.ACTIVE else {}),
+                                        **({"accounts": [on["account"]], "account": on["state"], "kinds": {on["account"]: on.get("kind") or "auth"}} if on else {})})
+                        continue
+                    # a dead run is stopped with everything it started, never waited on: it takes the jam-fix ladder
+                    end = _hang_stop(run, res)
+                elif end.get("kind") != "missing":
+                    # the run ended its turn; what it left going (its own tests) is not a dead run and not a failed try
+                    _WATCH.pop(name, None)
+                    res = hang.check(run, jam.HANG_S, "paused" if paused else "throttled" if throttle.ACTIVE else "",
+                                     ended_at=launcher._at(end.get("at")) or time.time(), tests_max=hang.TESTS_MAX_S)
+                    if res["verdict"] == "tests" and end.get("exit") == 0:
+                        waiting.append({**here, "quietS": 0, "tests": True, "doing": res.get("doing") or "", "why": res["why"]})
+                        continue
+                    if res["verdict"] in ("tests", "over"):   # past its limit, or the run itself failed: they are stopped, the run is read as it ended
+                        left = hang.stop(run, only_loose=True)
+                        here["left"] = hang.line(res, left) if res["verdict"] == "over" else f"the run ended with exit {end.get('exit')} and what it left going was stopped ({left['text']})"
+                    hang.forget(run)
             code = end.get("exit")
-            dl = _login_dead(swt, jam.stage_plan(b, st["id"], stage, since), end, paused) if code and end.get("kind") not in ("hung", "missing") else None
+            # how the run ended (host/tries.py): the step's own failure, or a reason that is not the step's
+            srt = tries.sort_end(swt, name, end) if code else {"own": True, "kind": "step", "why": ""}
+            dl = _login_dead(swt, jam.stage_plan(b, st["id"], stage, since), end, paused) if srt["kind"] in ("sign-in", "usage") else None
             if dl:  # a dead login is not a crash: no try is counted, the same stage runs again or waits for an account
                 acc = {"accounts": dl["accounts"], "kinds": dl.get("kinds") or {}, "account": dl.get("kind") or dl["state"]}
                 if dl["state"] == "again":
@@ -856,10 +954,44 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
             why = ""  # why this run did not finish the step ('' = it did, or it was the fix run: the step runs next)
             if end.get("kind") == "hung":
                 here["hung"] = end["stopped"]
+            # before a run counts as a failed try (it ended badly, the hang check stopped it, it ended with its tests
+            # still going), what it left is looked at: work that is committed and whose own tests pass is the step
+            # done, and nothing is built again. Not while paused (the look runs the tests: once, when it may go on)
+            work, took = None, ""
+            if code and stage != "fix" and not paused and end.get("kind") != "missing":
+                work = tries.left(swt, since, files=(list(st.get("files") or []) or None) if swt == wt else None, timeout_s=jam.LEFT_TEST_S)
+                if work["done"]:
+                    took = (f"{'the hang check stopped the run' if end.get('kind') == 'hung' else f'the run ended with exit {code}'}, "
+                            f"but {work['why']}: taken as done, nothing is built again")
+                    here["took"] = took
+            prev = jam.STAGES[jam.STAGES.index(stage) - 1] if stage != jam.STAGES[0] else ""
+            if not took and srt["kind"] == "restart" and jam.restarts(st.get("result") or "") < jam.RESTARTS:
+                # stopped from outside (a server or service restart): not the step's, no try is counted, the same
+                # stage runs again; never a spin (after jam.RESTARTS in a row it is read as a failed try)
+                if paused:
+                    waiting.append({**here, "held": "paused", "why": srt["why"]})
+                    continue
+                n = jam.restarts(st.get("result") or "") + 1
+                note = f"{jam.label(stage)}{'' if stage == 't1' else ' on ' + jam.MODEL}: {srt['why']}; started again, no try was used (restart {n} of {jam.RESTARTS})"
+                try:
+                    jam.again(jam.stage_plan(b, st["id"], stage, since), end)
+                except (RuntimeError, OSError, ValueError) as e:
+                    waiting.append({**here, "held": f"the run could not start again, trying on the next pass: {str(e)[:200]}", "why": srt["why"]})
+                    continue
+                out = {**here, "exit": code, "restart": n, "why": note, "note": note}
+                try:
+                    s.report({"id": b["id"], "note": note[:400], "steps": [{"id": st["id"], "status": "running", "result": note[:500], **_tries(swt, lp["name"], prev)}]}, by)
+                except Exception as e:  # noqa: BLE001
+                    out.update(refused=_refusal(e))
+                retried.append(out)
+                continue
+            ok = code == 0 or bool(took)
             if stage != "fix":
-                r = finish_step(b["id"], st["id"], since, ok=code == 0, result="" if code == 0 else end.get("note") or f"the run ended with exit {code} ({end.get('kind') or 'crash'})", dry_run=True, by=by)
+                r = finish_step(b["id"], st["id"], since, ok=ok, result="" if ok else end.get("note") or f"the run ended with exit {code} ({end.get('kind') or 'crash'})", dry_run=True, by=by)
                 rep = r.get("report") or {"id": b["id"], "steps": [{"id": st["id"], "status": "failed", "result": r.get("note") or "the step could not be read"}]}
                 sr = rep["steps"][0]
+                if took and sr["status"] == "done":
+                    sr["result"] = f"{sr['result']} ({took})"
                 if sr["status"] == "done" and swt != wt:
                     # a step that ran side by side: its work is brought into the build's branch, and what it really
                     # changed is compared with what is there (host/together.py). A real conflict keeps the step that
@@ -868,11 +1000,28 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
                     if got:
                         (retried if got[0] == "retried" else finished if got[0] == "finished" else waiting).append(got[1])
                         continue
+                if sr["status"] != "done" and not paused:
+                    # one failed try is enough: when something is left to land, the step and every step that needs it
+                    # leave the build at once for a sub build, and the build goes on with the rest. When everything
+                    # left needs it, or it was the only one (or this is a sub build), it keeps its tries here
+                    jam.keep_try(swt, lp["name"], stage, sr["result"], srt if code else None, work)   # read by the move: its worktree goes
+                    gone = _leave(s, b, st["id"], stage, sr["result"], by, _tries(swt, lp["name"], stage, sr["result"]).get("tries"))
+                    if gone is not None:
+                        if gone.get("held"):
+                            waiting.append({**here, "held": gone["held"], "why": sr["result"]})
+                        else:
+                            moved_out.append({**here, "exit": code, **gone})
+                            b = _gone(b, [gone["record"]])
+                        continue
                 nxt = jam.next_stage(stage)
                 if sr["status"] == "done" or nxt is None:
+                    if sr["status"] != "done":   # the last try failed too: it is written down with the others
+                        jam.keep_try(swt, lp["name"], stage, sr["result"], srt if code else None, work)
+                    kept = _tries(swt, lp["name"], prev if sr["status"] == "done" else stage, "" if sr["status"] == "done" else sr["result"])
+                    sr.update(kept)   # the step's record: a line for each try that stopped
                     sr["result"] = ((f"{jam.label(stage)}: " if sr["status"] == "done" or stage == "t1" else
                                      f"failed after {jam.TRIES} tries, a fix run and a re-run: ") + sr["result"])[:500]
-                    out = {**here, "exit": code, "status": sr["status"], "ok": True}
+                    out = {**here, "exit": code, "status": sr["status"], "ok": True, **_lines(kept)}
                     try:
                         s.report(rep, by)
                     except Exception as e:  # noqa: BLE001 — a refused report is answered, not raised
@@ -883,8 +1032,13 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
                     continue
                 why = sr["result"]
             nxt = jam.next_stage(stage)
+            # the try is written down before the next one starts (its try file, in the step's worktree: it lasts over
+            # a restart): why it stopped, whether that was the step's own doing, what it left. The next brief reads it
+            stopped = why or end.get("note") or (f"the fix run ended with exit {code}" if code else "the fix run ended: it looked for the cause, it does not do the step")
+            jam.keep_try(swt, lp["name"], stage, stopped, srt if code else None, work, fine=True if stage == "fix" else None)
+            kept = _tries(swt, lp["name"], stage, stopped)
             if paused:
-                waiting.append({**here, "held": "paused", "why": why or "the fix run ended"})
+                waiting.append({**here, "held": "paused", "why": why or "the fix run ended", **_lines(kept)})
                 continue
             what = f"{jam.label(nxt)} on {jam.MODEL}"
             try:
@@ -894,15 +1048,270 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
                 waiting.append({**here, "held": f"{what} could not start, trying again on the next pass: {str(e)[:200]}", "why": why})
                 continue
             note = f"{what}: {('the fix run hung' if end.get('kind') == 'hung' else 'the fix run ended') if stage == 'fix' else '' + jam.label(stage) + ' failed'}" + (f" ({why or end.get('note') or ''})" if why or end.get("note") else "")
-            out = {**here, "exit": code, "next": nxt, "try": jam.label(nxt), "name": run["name"], "why": why, "note": note}
+            out = {**here, "exit": code, "next": nxt, "try": jam.label(nxt), "name": run["name"], "why": why, "note": note, **_lines(kept)}
             try:
-                s.report({"id": b["id"], "steps": [{"id": st["id"], "status": "running", "result": note[:500]}]}, by)
+                s.report({"id": b["id"], "steps": [{"id": st["id"], "status": "running", "result": note[:500], **kept}]}, by)
             except Exception as e:  # noqa: BLE001
                 out.update(refused=_refusal(e))
             retried.append(out)
-    return {"ok": True, "finished": finished, "retried": retried, "waiting": waiting, "requeued": requeued,
+    return {"ok": True, "finished": finished, "retried": retried, "waiting": waiting, "requeued": requeued, "moved": moved_out,
             "note": f"{len(finished)} finished, {len(retried)} re-run, {len(waiting)} still running" + (f", {len(requeued)} put back to start again" if requeued else "")
-            if finished or retried or waiting or requeued else "no launched step is running"}
+                    + (f", {len(moved_out)} moved to a sub build" if moved_out else "")
+            if finished or retried or waiting or requeued or moved_out else "no launched step is running"}
+
+
+# ── one failed try: the step leaves for a sub build, and the rest lands (host/subbuild.py, host/jam.py) ────────────
+
+def _gone(b: dict[str, Any], records: list[dict[str, Any]]) -> dict[str, Any]:
+    """The build as it stands once these moves are made: their records in its `moved` list, and the steps that left
+    read as no longer its own (Build Studio's next hand-out says the same once it has the report)."""
+    ids = {str(x) for r in records for x in r.get("steps") or []}
+    have = {str(m.get("subId")): m for m in b.get("moved") or [] if isinstance(m, dict)}
+    for r in records:
+        have[str(r["subId"])] = r
+    sub_of = {str(x): str(r["subId"]) for r in records for x in r.get("steps") or []}
+    return {**b, "moved": list(have.values()),
+            "steps": [{**st, "status": "skipped", "movedTo": st.get("movedTo") or sub_of[str(st["id"])]} if str(st.get("id")) in ids else st for st in b.get("steps") or []]}
+
+
+def _told(told: list[dict[str, str]], sub: str) -> dict[str, Any]:
+    text = next((t["text"] for t in told if t["key"] == sub), "")
+    return {"tell": text} if text else {}
+
+
+def _report_move(s: Any, b: dict[str, Any], record: dict[str, Any], by: str, only: list[str] | None = None, why_too: str = "") -> dict[str, Any]:
+    """Write a move on the build's record: the list `moved` (every move of the build, each entry exactly {subId,
+    steps, failedStep, why, branch, texts, tries}; Build Studio takes each once and makes the sub build from it) and
+    the steps that left, no longer running or due in this build. The host never queues the sub build: it waits for
+    Brett's word. `only` = the steps to tell now (the second look's); `why_too` = why those moved.
+    → {sub, steps, failedStep, left, branch, why, note, record, refused?}"""
+    bid = str(b["id"])
+    title = {str(x.get("id")): str(x.get("title") or x.get("id")).strip()[:80] for x in b.get("steps") or []}
+    failed, sub = str(record["failedStep"]), str(record["subId"])
+    left = subbuild.left_of(jam.with_moves(b), record["steps"])
+    others = [x for x in record["steps"] if x != failed]
+    note = (f"step {title.get(failed, failed)!r} failed once and moved to the sub build {sub}"
+            + (f", with {len(others)} step{'' if len(others) == 1 else 's'} that need{'s' if len(others) == 1 else ''} it" if others else "")
+            + f": {str(record['why'])[:160]}. " + (f"The other {len(left)} step{'' if len(left) == 1 else 's'} go{'es' if len(left) == 1 else ''} on and land{'s' if len(left) == 1 else ''} without waiting for it"
+                                                   if left else "No step is left to land")
+            + "; the sub build waits for Brett's word")
+    def result(x: str) -> str:
+        if x == failed:
+            return f"moved to the sub build {sub} after one failed try: {record['why']}"
+        if only and x in only:
+            return f"moved to the sub build {sub}: {why_too or 'its tests are red without ' + repr(title.get(failed, failed))}"
+        return f"moved to the sub build {sub}: it needs {title.get(failed, failed)!r}, which failed"
+    recs = {str(m["subId"]): m for m in jam.moves(bid)}
+    recs[sub] = record
+    keys = ("subId", "steps", "failedStep", "why", "branch", "texts", "tries")
+    rep = {"id": bid, "note": note[:400], "moved": [{k: m[k] for k in keys if k in m} for m in recs.values()],
+           "steps": [{"id": x, "status": "skipped", "result": result(x)[:500]} for x in (only or record["steps"]) if x in title]}
+    out = {"sub": sub, "steps": list(only or record["steps"]), "failedStep": failed, "left": left, "branch": record["branch"], "why": record["why"],
+           "note": note, "record": record}
+    for x in record["steps"]:   # their runs are over: the pass's hang timer has nothing of them to look at
+        for base in together.names(bid, x):
+            for stg in jam.STAGES:
+                _WATCH.pop(jam.run_name(base, stg), None)
+    try:
+        s.report(rep, by)
+    except Exception as e:  # noqa: BLE001 — refused: the host's record stays, and it is told again on the next pass
+        out["refused"] = _refusal(e)
+    return out
+
+
+def _settle(s: Any, b: dict[str, Any], by: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """Before a build's runs are read: a move that was begun and cut off in the middle (a stop, a restart) is finished,
+    or undone when it can no longer go through (jam.settle: subbuild's journal; never half), and every move the host
+    wrote down that Build Studio does not have yet (a step of it is still running, due or failed there) is told again.
+    Brett is told once per move: the text goes out with the pass that made the move whole, never again.
+    → (the build as it stands now, the entries for collect's `moved`)."""
+    told: list[dict[str, str]] = []
+    out: list[dict[str, Any]] = []
+    try:
+        got = jam.settle(b, tell=lambda text, key: told.append({"key": key, "text": text}))
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return b, [{"id": b["id"], "held": f"a move to a sub build was cut off and could not be finished yet, trying again on the next pass: {str(e)[:200]}"}]
+    recs = jam.moves(str(b["id"]))
+    by_id = {str(x.get("id")): x for x in b.get("steps") or []}
+    for r in recs:
+        behind = [x for x in r["steps"] if x in by_id and (by_id[x].get("status") or "todo") != "skipped"]
+        if behind or (got and got.get("state") == "moved" and got["record"]["subId"] == r["subId"]):
+            # told again with its text: the alert is kept under the sub build's id, so he never hears it twice
+            out.append({"id": b["id"], "step": r["failedStep"], **_report_move(s, b, r, by),
+                        **(_told(told, r["subId"]) or {"tell": subbuild.message(jam.with_moves(b), r)})})
+    return (_gone(b, recs) if recs else b), out
+
+
+def _leave(s: Any, b: dict[str, Any], step_id: str, stage: str, why: str, by: str, tries_so_far: list[dict[str, Any]] | None = None) -> dict[str, Any] | None:
+    """One failed try of a step: ask who leaves (jam.leave → host/subbuild.py) and, when something is left to land,
+    move the step and every step that needs it out and write the move on the build's record.
+    → None: no move (everything left needs it, it was the only step, this is a sub build, or its work can't be taken
+      out cleanly): the step keeps its tries in the build it is in;
+      {held}: git failed in the middle: the journal stays and the next pass finishes the move (nothing else is done);
+      else the entry for collect's `moved`: {sub, steps, failedStep, left, branch, why, note, record, tell?, refused?}."""
+    told: list[dict[str, str]] = []
+    try:
+        got = jam.leave(b, step_id, why, stage, tell=lambda text, key: told.append({"key": key, "text": text}), tries_so_far=tries_so_far)
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return {"held": f"the move to a sub build could not be finished yet, trying again on the next pass: {str(e)[:200]}"}
+    if got["state"] == "none":
+        return None
+    return {**_report_move(s, b, got["record"], by), **_told(told, got["record"]["subId"])}
+
+
+def move_failed(item_id: str, by: str = "pipeline") -> dict[str, Any]:
+    """A building build with a failed step (one that failed without a run of its own being read by collect: a launch
+    that failed three times, a refusal before it started, a step stopped by hand or by the time cap, a clash past its
+    cap): the step and every step that needs it leave for a sub build when something is left to land, and the build
+    goes on. Nothing is ever reported failed from here. Not while paused.
+    → {ok, id, state: moved | none | held, moved: [entries], note}"""
+    s = studio()
+    b = _building(s, item_id) if item_id else None
+    if b is None:
+        return {"ok": True, "state": "none", "moved": [], "note": f"{item_id or '(no id)'} is not building"}
+    if s.control().get("paused") or _no_hands(b["id"]):
+        return {"ok": True, "id": b["id"], "state": "none", "moved": [], "note": "nothing moves while paused, or without the host's hands"}
+    plan = plan_steps(s.parallel_groups(b["id"]), b.get("steps") or [], _rule(b))
+    wt = launcher.data_dir() / "worktrees" / b["id"]
+    out, held = [], ""
+    for x in [x for x in b.get("steps") or [] if x["id"] in (plan.get("failed") or [])]:
+        stage, recs = jam.STAGES[0], None
+        try:
+            swt = together.place(b["id"], x["id"])
+            if wt.is_dir() and launcher.started(wt, x["id"]):
+                stage = jam.stage_of(wt, x["id"])
+                recs = _tries(swt, launcher.launch_plan(b, x["id"])["name"], stage, x.get("result") or "").get("tries")
+        except (ValueError, RuntimeError, OSError):
+            pass
+        got = _leave(s, b, x["id"], stage, x.get("result") or "it failed", by, recs)
+        if got is None:
+            continue
+        if got.get("held"):
+            held = got["held"]
+            break
+        out.append({"id": b["id"], "step": x["id"], **got})
+        b = _gone(b, [got["record"]])
+    if held:
+        return {"ok": False, "id": b["id"], "state": "held", "moved": out, "note": held}
+    return {"ok": True, "id": b["id"], "state": "moved" if out else "none", "moved": out, **({"reported": "moved"} if out else {}),
+            "note": "; ".join(m["note"] for m in out)[:400] if out else f"no failed step of {b['id']} can leave: there would be nothing left to land"}
+
+
+def _second_look(s: Any, b: dict[str, Any], wt: Path, by: str) -> dict[str, Any] | None:
+    """After steps left a build, before its PR is opened: the build's tests run on what is left. The finished steps'
+    own tests (the test files among the files each changed) run in the build's worktree, in the foreground with a time
+    limit; a finished step whose tests are red without the failed one moves too, with every step that needs it, into
+    the same move (subbuild.second_look: its work is taken out of the build and added to the kept branch).
+    → None: nothing moved (no step left the build, the tests are green, or this head was looked at before): the PR
+      is opened; else the answer open_pr gives instead: {state: moved} (the look runs again on what is left now) or
+      {state: failed} (nothing is left to land: the build is reported failed, with why)."""
+    bid = str(b["id"])
+    recs = jam.moves(bid)
+    if not recs:
+        return None
+    try:
+        head = together.checkpoint(wt, "Work so far, before the tests run on what is left")
+    except RuntimeError:
+        return None
+    if jam._rev(launcher.root(), jam.look_ref(bid)) == head:
+        return None
+    gone = set(left_out(b.get("steps") or [], jam.with_moves(b)))
+    red: dict[str, str] = {}
+    for st in b.get("steps") or []:
+        if st["id"] in gone or (st.get("status") or "todo") != "done":
+            continue
+        tests = tries.own_tests([f for f in st.get("files") or [] if isinstance(f, str)], wt)
+        if not tests:
+            continue
+        r = tries.run_tests(wt, tests, jam.LEFT_TEST_S)
+        if not r["ok"]:
+            red[st["id"]] = r["why"]
+    seen = lambda: launcher._git(launcher.root(), "update-ref", jam.look_ref(bid), head)  # noqa: E731
+    if not red:
+        seen()
+        return None
+    rec = recs[-1]
+    try:
+        got = subbuild.second_look(jam.with_moves(b), rec, list(red), stop=jam.stop_whole)
+    except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+        return {"ok": False, "id": bid, "state": "failed", "note": f"a finished step's tests are red without the step that moved out, and it could not be moved yet (trying again on the next pass): {str(e)[:200]}"}
+    if got["state"] != "moved":   # it can't be taken out cleanly (or is out already): the PR opens, and CI says what is red
+        seen()
+        return None
+    jam.keep_move(bid, got["record"])
+    subbuild.close(jam.with_moves(b))
+    added = list(got.get("added") or [])
+    title = {str(x.get("id")): str(x.get("title") or x.get("id")) for x in b.get("steps") or []}
+    why = "; ".join(f"{title.get(x, x)!r}: {red[x]}" for x in red)[:300]
+    m = _report_move(s, b, got["record"], by, only=added, why_too=f"its tests are red without {title.get(rec['failedStep'], rec['failedStep'])!r} ({why})"
+                     if len(red) == len(added) else f"a finished step's tests are red without {title.get(rec['failedStep'], rec['failedStep'])!r}, or it needs one that is ({why})")
+    note = (f"the tests ran on what is left: {len(added)} more step{'' if len(added) == 1 else 's'} moved to the sub build {rec['subId']} "
+            f"({', '.join(repr(title.get(x, x)) for x in added)[:200]}): {why}")
+    out = {"ok": "refused" not in m, "id": bid, "state": "moved", "reported": "moved", "note": note[:400],
+           "moved": [{"id": bid, "step": rec["failedStep"], **m, "tell": subbuild.message(jam.with_moves(b), got["record"])}],
+           **({"refused": m["refused"]} if "refused" in m else {})}
+    if not got["left"] and "refused" not in m:
+        why_failed = f"nothing is left to land: every step moved to the sub build {rec['subId']} ({note})"[:400]
+        try:
+            s.report({"id": bid, "status": "failed", "note": why_failed}, by)
+        except Exception as e:  # noqa: BLE001
+            return {**out, "ok": False, "refused": _refusal(e)}
+        return {**out, "state": "failed", "reported": "failed", "note": why_failed}
+    return out
+
+
+def _tries(wt: Path, base: str, upto: str, why: str = "") -> dict[str, Any]:
+    """What a step's report carries about its tries: {"tries": [{"n", "did", "stopped", "next"}]} for the tries that
+    stopped, t1 up to `upto`, read back from their try files (jam.try_records); {} when none stopped."""
+    recs = jam.try_records(wt, base, upto, why) if upto else []
+    return {"tries": recs} if recs else {}
+
+
+def _lines(kept: dict[str, Any]) -> dict[str, Any]:
+    """The same tries on collect's own entry, with the step's line for each (what it did, why it stopped, what the
+    next one does differently)."""
+    return {**kept, "lines": tries.step_lines(kept["tries"])} if kept.get("tries") else {}
+
+
+_HANG_LOCK = threading.RLock()            # one look or stop of a run at a time: the pass (collect) and its timer (watch_hangs)
+_WATCH: dict[str, dict[str, Any]] = {}    # run name -> {run: hang.Run, held}: the runs collect left going in this pass, for the timer
+
+
+def _hang_stop(run: hang.Run, res: dict[str, Any]) -> dict[str, Any]:
+    """Stop a dead run with everything it started (hang.stop) and leave the step's line as the last line of its log
+    (jam.hung_mark), so whoever reads the run next (this pass, or the next one) reads it as stopped. → the run's end."""
+    stopped = hang.stop(run)
+    note = jam.hung_line(res, stopped)
+    jam.hung_mark(Path(run.worktree), run.name, note)
+    _WATCH.pop(run.name, None)
+    return {"exit": jam.HUNG_EXIT, "kind": "hung", "stopped": stopped["text"], "note": note, "silentS": res.get("silentS")}
+
+
+def watch_hangs() -> list[dict[str, Any]]:
+    """One look of the pass's timer at every run collect left going: the same verdict (hang.check, with what never
+    counts: paused or waiting for an account as collect saw it, throttled as it is now), and a dead run is stopped on
+    the spot. Nothing is reported from here and no try is started: the stop is left in the run's log, and collect
+    (this pass or the next) reads it and takes the ladder. A run that ended by itself is collect's. → the runs stopped."""
+    out = []
+    for name in list(_WATCH):
+        with _HANG_LOCK:
+            w = _WATCH.get(name)
+            if w is None:
+                continue
+            run = w["run"]
+            if launcher.run_end(name, run.launched) is not None or jam.hung_note(Path(run.worktree), name, run.launched):
+                _WATCH.pop(name, None)
+                continue
+            res = hang.check(run, jam.HANG_S, w["held"] or ("throttled" if throttle.ACTIVE else ""))
+            if res["verdict"] == "stop":
+                out.append({"name": name, **_hang_stop(run, res)})
+    return out
+
+
+def hang_timer(seconds: float | None = None) -> Any:
+    """Start the pass's hang timer: `watch_hangs` on a thread of its own, hang.CHECK_S apart, so the check goes on
+    while the pass is busy with something slow (a split, a merge, GitHub). Returns the function that ends it."""
+    return hang.every(watch_hangs, hang.CHECK_S if seconds is None else seconds)
 
 
 def _by_end(b: dict[str, Any], wt: Path) -> list[dict[str, Any]]:
@@ -977,9 +1386,11 @@ def _bring_in(s: Any, b: dict[str, Any], st: dict[str, Any], since: str, end: di
 
 
 def fail_blocked(item_id: str, by: str = "pipeline") -> dict[str, Any]:
-    """Report a building build failed when a step of it is failed (the runner plan says blocked). A step is only
-    reported failed after the whole jam-fix ladder (collect), so there is nothing left to try: failed frees the line
-    and the next queued build starts. Refused while paused. Returns {ok, id, state: failed | none | refused, note}."""
+    """Report a building build failed when a step of it is failed (the runner plan says blocked) and cannot leave for
+    a sub build: everything left needs it, it was the only step, or the build is a sub build itself (`move_failed` is
+    asked first; when a step left, the build goes on and the answer is state `moved`). Such a step is only reported
+    failed after the whole jam-fix ladder (collect), so there is nothing left to try: failed frees the line and the
+    next queued build starts. A sub build's note says why, with every try. Refused while paused. Returns {ok, id, state: failed | none | refused, note}."""
     s = studio()
     b = _building(s, item_id) if item_id else None
     if b is None:
@@ -990,8 +1401,18 @@ def fail_blocked(item_id: str, by: str = "pipeline") -> dict[str, Any]:
     c = s.control()
     if c.get("paused"):
         return {"ok": False, "id": b["id"], "state": "refused", "note": f"paused{': ' + c['why'] if c.get('why') else ''}: nothing is reported failed"}
+    # a failed step leaves for a sub build when something is left to land, and the build goes on: only when everything
+    # left needs it, or it was the only one (or this is a sub build), is the build reported failed
+    mv = move_failed(b["id"], by)
+    if mv.get("state") in ("moved", "held"):
+        return mv
     failed = [x for x in b.get("steps") or [] if x["id"] in plan["failed"]]
     note = "; ".join(f"step {x.get('title') or x['id']}: {x.get('result') or 'failed'}" for x in failed)[:400]
+    if jam.is_sub(b):   # a sub build fails after the last try, and says why: every try, the first in the build it came from
+        o = jam.origin(b)
+        first = jam.failed_here(b)   # the step that failed in the build it came from, as this build holds it
+        note = "; ".join(f"step {x.get('title') or x['id']}: " + (subbuild.last_word({"tries": x.get("tries") or (o.get("tries") if x["id"] == first else []) or [], "why": x.get("result")})
+                                                                   if (x.get("tries") or x["id"] == first) else (x.get("result") or "failed")) for x in failed)[:400]
     try:
         s.report({"id": b["id"], "status": "failed", "note": note}, by)
     except Exception as e:  # noqa: BLE001
@@ -1077,6 +1498,14 @@ def open_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> d
     if dry_run:
         return {"ok": True, "id": b["id"], "state": "plan", "branch": f"claude/pv1-{b['id']}", "dryRun": True,
                 "note": f"would commit, push claude/pv1-{b['id']}, open one PR against main and dispatch CI once"}
+    # steps left this build for a sub build: its tests run on what is left first, and a finished step that turns out
+    # to need the failed one (its tests are red without it) moves too. The PR is only for what stays
+    look = _second_look(s, b, wt, by)
+    if look is not None:
+        return look
+    gone = set(left_out(b.get("steps") or [], jam.with_moves(b)))
+    if gone:
+        b = {**b, "steps": [x for x in b.get("steps") or [] if x["id"] not in gone]}
     try:
         # the steps are brought together: each step's notes go into the shared status and notes files once, in step
         # order, before the PR's commit takes the worktree (notes.fold; a pass that runs it again finds nothing to add)
@@ -1542,6 +1971,8 @@ def land(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> dict
         out.update(ok=False, refused=_refusal(e))
     try:
         out["removed"] = launcher.cleanup(b["id"]) + prci.delete_branches(b, launcher.root()) + jam.clear_build(b) + together.clear_build(b)
+        if jam.is_sub(b) and subbuild.drop_kept({"branch": jam.origin(b).get("branch")}):   # its unfinished work is on main now
+            out["removed"].append(str(jam.origin(b).get("branch")))
     except (ValueError, RuntimeError, OSError, subprocess.TimeoutExpired) as e:
         out["removed"] = [f"clean-up failed: {str(e)[:200]}"]
     return out
@@ -1565,7 +1996,8 @@ def give_up(item_id: str, why: str = "", by: str = "pipeline") -> dict[str, Any]
 def kill_steps(by: str = "pipeline") -> dict[str, Any]:
     """Stop every running step Build Studio asks to stop (`pipeline.kills`: the time cap's Stop, a person's Stop, the
     loop check). The run's session is ended, exactly that one (the stage it is on), and the step is reported failed
-    with who asked and why: it then takes its normal path (the build fails, or Brett re-plans it). Works while paused.
+    with who asked and why: it then takes its normal path (it leaves for a sub build when something is left to land,
+    `move_failed`; else the build fails, or Brett re-plans it). Works while paused.
     A kill of a build in the other lane is left for that lane's pass. Returns {ok, killed: [...], left: [...]}."""
     s = studio()
     asked = s.kills() if hasattr(s, "kills") else []

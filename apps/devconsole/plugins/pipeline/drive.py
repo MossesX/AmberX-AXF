@@ -1,9 +1,19 @@
 #!/usr/bin/env python3
-"""The new console's pipeline, on the VPS host: one pass of host/driver.py per lane, run every two minutes by the cron
-line deploy/install-devconsole.sh installs.
+"""The new console's pipeline, on the VPS host: one pass of host/driver.py per lane, made at once when a run of the
+pipeline ends (the wake-up), and every minute by the cron line deploy/install-devconsole.sh installs (the sweep).
 
     python3 apps/devconsole/plugins/pipeline/drive.py pass [--dry-run]   one pass (dry run: say what is there, move nothing)
     python3 apps/devconsole/plugins/pipeline/drive.py status             the switch, who drives, what is running
+    python3 apps/devconsole/plugins/pipeline/drive.py wake [why]         one pass now, queued behind a running one
+    python3 apps/devconsole/plugins/pipeline/drive.py wake-after <run> <since>   a run's waker: wait for its end, then wake
+
+**The wake-up** (Jan 1 2027, Brett: "as soon as that shit's done, it starts"). Every run a pass starts (a step, a re-run,
+a fix run) gets a waker (host/launcher.py `start_waker`) that waits for the run's session-end line and then runs
+`wake`: one normal pass, with its switch, pause, throttle and lock, which checks the step off and starts every step
+whose whole wait list is done, as far as the slots go. There is no second way to start a step. A wake-up during a
+pass makes one more pass right after it; many at once make one (`wake`); never two passes at once. The cron line is
+the sweep, every minute, for a wake-up that got lost (a crash, a restart). Runs that were going before the wake-up
+landed have no waker: the sweep collects them as before.
 
 Why on the host: the pipeline's hands are git worktrees off the checkout, `gh`, and headless Claude runs through
 deploy/claude-headless.sh with the Claude logins and tmux the host has; the console's container has none of them (it
@@ -41,6 +51,11 @@ with AXF_PIPELINE_ALERT_ARGS), once each, as a second road. The first road is th
 plugin hears a loud alert and sends it to the phone (deploy/devconsole-phone.mjs carries it). With no tool set
 that is the only road; a tool that is set and fails is told once, as an alert.
 
+**A step that failed once and moved to a sub build** (Dec 31 2026, host/subbuild.py) is told once per sub build, as a
+warning with one phone notice: what goes on, what moved and why it failed. Nothing is stuck and nothing needs his
+hands but his word: the sub build waits for it in Build Studio. Its alert's key is the sub build's id, so a move that
+is told again (after a restart) is never said twice.
+
 **A build that could use more slots than it does** (Dec 29 2026) is told as a warning with one phone notice and no
 second road (it is advice, nothing is stuck): after a split, a build of three or more steps that never runs two side
 by side (`more-slots`, with what ties its steps together), and step slots that stayed free for IDLE_SLOTS_S while a
@@ -51,7 +66,9 @@ Env (names only; each from the environment, else AXF_PIPELINE_ENV, default /etc/
 printed): AXF_PIPELINE_DOOR, AXF_DEVCONSOLE_CONTAINER, AXF_DEVCONSOLE_DOMAIN (host/door.py), AXF_PIPELINE_V1_DIR
 (worktrees and briefs, default /root/axf-builds/pv1), AXF_PIPELINE_REPO (the checkout worktrees are made from, default
 this checkout), AXF_PIPELINE_LOCK, AXF_PIPELINE_OLD (the old pipeline's switch: `off` = do not look), AXHUB_URL /
-AXHUB_TOKEN, AXF_PIPELINE_ALERT_TOOL, AXF_PIPELINE_ALERT_ARGS, AXF_RULES_URL.
+AXHUB_TOKEN, AXF_PIPELINE_ALERT_TOOL, AXF_PIPELINE_ALERT_ARGS, AXF_RULES_URL, AXF_PIPELINE_WAKE_LOCK (the wake-up's place
+in line, default the pass lock + `.wake`), AXF_PIPELINE_WAKE_WAIT_S (how long a wake-up waits for a running pass,
+WAKE_WAIT_S), AXF_PIPELINE_WAKE_MAX_S / AXF_PIPELINE_WAKE_OWNER (host/launcher.py: when a waker stops waiting).
 """
 from __future__ import annotations
 
@@ -77,6 +94,10 @@ OLD_CRON = "/etc/cron.d/axf-pipeline-v1"
 OLD_ENV = "/opt/axf/.axf-console/env"
 OLD_URL = "https://console.amberxai.com"
 
+WAKE_ENV = "AXF_PIPELINE_WAKE"   # launcher.WAKE_ENV: "on" for the length of a pass, so the runs it starts get a waker
+WAKE_SETTLE_S = 1.5   # a wake-up waits this long in line first: runs that end at the same moment make one pass
+WAKE_WAIT_S = 960     # a wake-up waits this long at the most for a running pass to end (a pass is cut off at PASS_CAP_S)
+WAKE_LOCK_POLL_S = 0.25
 PASS_CAP_S = 900   # a pass is cut off after this long: the `timeout 900` of the cron line deploy/install-devconsole.sh installs
 STUCK_ALERT_S = 15 * 60
 IDLE_SLOTS_S = 10 * 60   # step slots free this long while a step that could start waits: Brett is told once
@@ -114,20 +135,81 @@ def load_pipeline():
     return pv, importlib.import_module(name + ".driver"), importlib.import_module(name + ".door")
 
 
-def lock():
-    """The one-pass lock, or None when another pass holds it (this pipeline's, or the old pipeline's on this host)."""
+def lock(path: str = "", wait_s: float = 0) -> Any:
+    """The one-pass lock, or None when another pass holds it (this pipeline's, or the old pipeline's on this host).
+    `wait_s`: wait that long for it to come free first (a wake-up queued behind a running pass). `path`: another lock
+    file (the wake-up's own, WAKE_LOCK)."""
     import fcntl
-    path = setting("AXF_PIPELINE_LOCK") or LOCK
+    path = path or setting("AXF_PIPELINE_LOCK") or LOCK
     try:
         fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o644)
     except OSError:
         return types.SimpleNamespace(fd=None)   # nowhere to lock (not root, a scratch box): the pass runs
+    until = time.time() + wait_s
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return types.SimpleNamespace(fd=fd)
+        except OSError:
+            if time.time() >= until:
+                os.close(fd)
+                return None
+            time.sleep(WAKE_LOCK_POLL_S)
+
+
+def unlock(held: Any) -> None:
+    if held is not None and held.fd is not None:
+        os.close(held.fd)
+        held.fd = None
+
+
+# ── the wake-up ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def wake(why: str = "") -> int:
+    """One normal pass, now, because a run of this pipeline ended (`drive.py wake`, started by the run's waker).
+
+    Never two passes at once, and never a wake-up lost: the wake-up first takes its own lock (WAKE_LOCK, never waiting).
+    Who has it is the one wake-up in line: it waits up to WAKE_WAIT_S for the one-pass lock (a pass that is running
+    ends first), lets its place in line go the moment it has the pass lock, and makes one pass. A wake-up that finds
+    the place in line taken ends at once: the one in line has not started its pass yet, so that pass sees this run's
+    end too. So a wake-up during a pass makes one more pass right after it, and many at once make one, not one each.
+    It waits WAKE_SETTLE_S in line first, so runs that end at the same moment are one pass. A wait that runs out
+    (a pass that hangs) leaves it to the sweep."""
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        os.close(fd)
-        return None
-    return types.SimpleNamespace(fd=fd)
+        wait_s = float(setting("AXF_PIPELINE_WAKE_WAIT_S") or WAKE_WAIT_S)
+    except ValueError:
+        wait_s = WAKE_WAIT_S
+    queued = lock(setting("AXF_PIPELINE_WAKE_LOCK") or (setting("AXF_PIPELINE_LOCK") or LOCK) + ".wake")
+    if queued is None:
+        print(f"drive: wake-up ({why or 'a run ended'}): one is already in line for the next pass; it sees this one too")
+        return 0
+    try:
+        time.sleep(WAKE_SETTLE_S)
+        held = lock(wait_s=wait_s)
+    finally:
+        unlock(queued)   # from here a new wake-up makes one more pass after this one
+    if held is None:
+        print(f"drive: wake-up ({why or 'a run ended'}): the pass lock stayed taken for {int(wait_s)} s; the sweep picks it up")
+        return 0
+    import signal
+    signal.alarm(PASS_CAP_S)   # cut off like the cron line's `timeout 900`: a wake-up's pass that hangs never holds the lock for good
+    try:
+        print(f"drive: woken ({why or 'a run ended'}) at {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}")
+        sys.stdout.flush()
+        return one_pass(wakers=True)
+    finally:
+        signal.alarm(0)
+        unlock(held)
+
+
+def wake_after(name: str, since: float) -> int:
+    """The waker of one run (host/launcher.py start_waker): wait for the run's end, then wake the pipeline. It ends by
+    itself: at the run's end, after launcher.WAKE_MAX_S, or once the launcher's events folder is gone."""
+    pv, _driver, _studio = load_pipeline()
+    end = pv.launcher.wait_end(name, since)
+    if end is None:
+        return 0
+    return wake(f"{name} ended, exit {end.get('exit')}")
 
 
 def old_pipeline_on() -> str:
@@ -385,6 +467,8 @@ def tell(t: Teller, out: dict, now: float | None = None, back=None, stuck_s: int
             body = f"{e['note']}\nWhat the pipeline is doing: the build goes on with the plan's own steps. Recall it and send it again to have its steps designed."
             how = t.other_way(title, body)
             t.alert("error", f"{SOURCE}:splitter-fallback:{e['id']}", title, body, {"otherWay": how} if how else None)
+        elif e["kind"] == "moved":   # one failed try: the step left for a sub build and the rest goes on. Told once per sub build (its id is the key)
+            t.alert("warning", f"{SOURCE}:moved:{e.get('sub') or e['id']}", f"A step moved to a sub build: {e['title']}", e["note"], phone=True)
         elif e["kind"] == "more-slots":   # three or more steps and never two side by side: advice, told once (a warning, one phone notice)
             t.alert("warning", f"{SOURCE}:more-slots:{e['id']}", f"Could use more slots: {e['title']}", f"{e['note']}\n{MORE_SLOTS_DOING}", phone=True)
         else:
@@ -405,6 +489,8 @@ def tell_test(t: Teller, out: dict) -> None:
         elif e["kind"] == "splitter-fallback":
             t.alert("warning", f"{SOURCE}:test:splitter-fallback:{e['id']}", f"Test lane: the splitter fell back on {e['title']}",
                     f"{e['note']}\nThe test build goes on with the plan's own steps.")
+        elif e["kind"] == "moved":   # a drill: said on the Pipeline's screen, never sent to the phone
+            t.alert("info", f"{SOURCE}:test:moved:{e.get('sub') or e['id']}", f"Test lane: a step of {e['title']} moved to a sub build", e["note"])
         elif e["kind"] == "more-slots":   # a drill: said on the Pipeline's screen, never sent to the phone
             t.alert("info", f"{SOURCE}:test:more-slots:{e['id']}", f"Test lane: {e['title']} could use more slots", e["note"])
 
@@ -441,10 +527,8 @@ def state_of(out: dict) -> str:
 def apply_settings(pv: Any, sw: dict) -> dict:
     """The plugin's settings, where the host reads them: the hang stop, the throttle, the alert's age, the test lane."""
     cfg = sw.get("settings") if isinstance(sw.get("settings"), dict) else {}
-    try:
-        pv.jam.HANG_S = max(5, min(int(cfg.get("hangMinutes", 15)), 240)) * 60
-    except (TypeError, ValueError):
-        pass
+    # hangMinutes: 5 unless Brett set it, 2 at the least (host/hang.py); a value he set is used as it is stored
+    pv.jam.HANG_S = pv.hang.hang_s(cfg)
     if cfg.get("throttle") is False:
         pv.throttle.check = lambda *a, **k: {"on": False, "runs": 0, "note": "the throttle is switched off in the Pipeline's settings"}
         pv.throttle.ACTIVE = False
@@ -453,20 +537,26 @@ def apply_settings(pv: Any, sw: dict) -> dict:
     return cfg
 
 
-def one_pass(dry_run: bool = False) -> int:
+def one_pass(dry_run: bool = False, wakers: bool = False) -> int:
     """One pass. It says when it must be over (PASS_CAP_S from now, the cron line's own `timeout`), so a model call of
     the splitter never outlives it (host/splitter.py `budget`): a pass cut off in the middle of one would ask it again
-    on the next pass, and the one after."""
-    name = "AXF_PIPELINE_PASS_ENDS"   # splitter.PASS_ENDS
-    was = os.environ.get(name)
-    os.environ[name] = str(time.time() + PASS_CAP_S)
+    on the next pass, and the one after. `wakers`: every run it starts gets a waker (WAKE_ENV, host/launcher.py), so a
+    run of this pipeline, and only one of this pipeline, wakes it when it ends. Only the host's own passes (`pass` and
+    `wake`, which hold the one-pass lock) ask for them; a pass made inside another process (a test) starts none."""
+    keep = {n: os.environ.get(n) for n in ("AXF_PIPELINE_PASS_ENDS", WAKE_ENV)}   # splitter.PASS_ENDS, launcher.WAKE_ENV
+    os.environ["AXF_PIPELINE_PASS_ENDS"] = str(time.time() + PASS_CAP_S)
+    if wakers and not dry_run:
+        os.environ[WAKE_ENV] = "on"
+    else:
+        os.environ.pop(WAKE_ENV, None)
     try:
         return _one_pass(dry_run)
     finally:
-        if was is None:
-            os.environ.pop(name, None)
-        else:
-            os.environ[name] = was
+        for n, was in keep.items():
+            if was is None:
+                os.environ.pop(n, None)
+            else:
+                os.environ[n] = was
 
 
 def _one_pass(dry_run: bool = False) -> int:
@@ -565,22 +655,30 @@ def status() -> int:
 
 def main(argv: list[str]) -> int:
     cmd = argv[0] if argv else "pass"
-    if cmd not in ("pass", "status"):
+    if cmd not in ("pass", "status", "wake", "wake-after") or (cmd == "wake-after" and len(argv) < 3):
         print(__doc__)
         return 2
     _pv, _driver, studio = load_pipeline()
     try:
         if cmd == "status":
             return status()
+        if cmd == "wake-after":
+            try:
+                since = float(argv[2])
+            except ValueError:
+                print(__doc__)
+                return 2
+            return wake_after(argv[1], since)
+        if cmd == "wake":
+            return wake(" ".join(argv[1:]))
         held = lock()
         if held is None:
             print("drive: another pass is running on this host (this pipeline's, or the old pipeline's); nothing to do")
             return 0
         try:
-            return one_pass("--dry-run" in argv)
+            return one_pass("--dry-run" in argv, wakers=True)
         finally:
-            if held.fd is not None:
-                os.close(held.fd)
+            unlock(held)
     except studio.Unreachable as e:
         print(f"drive: {e}; trying again on the next pass")
         return 0

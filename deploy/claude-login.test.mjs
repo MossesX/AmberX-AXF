@@ -135,13 +135,18 @@ printf '%s' "\${CLAUDE_CODE_OAUTH_TOKEN:-}" | sha256sum | cut -c1-64 > "$out/tok
 f="\${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.credentials.json"
 sha256sum < "$f" 2>/dev/null | cut -c1-64 > "$out/creds1"
 touch "$out/started"
-while [ ! -f "$PWD/go" ]; do sleep 0.1; done
+t0=$SECONDS   # ends by itself when its test or the test's folder is gone, or after 15 minutes (a test killed outright)
+while [ ! -f "$PWD/go" ]; do { kill -0 ${process.pid} 2>/dev/null && [ -d "${tmp}" ] && [ $((SECONDS - t0)) -lt 900 ]; } || exit 0; sleep 0.1; done
 printf '%s' '${credsOf('fake-refreshed-by-build')}' > "$f.tmp" && mv "$f.tmp" "$f"
 sha256sum < "$f" 2>/dev/null | cut -c1-64 > "$out/creds2"
 echo '{"type":"result","result":"done"}'
 `);
   chmodSync(join(bin, 'claude'), 0o755);
   const sock = mkdtempSync(join(tmpdir(), 'axf-login-tmux-'));
+  // this test's own tmux server (its own socket folder) and the fake claudes in it end with the test, however it ends
+  // (passed, failed, threw, Ctrl-C, SIGTERM); nothing outside that socket is touched
+  process.on('exit', () => { spawnSync('tmux', ['-S', join(sock, `tmux-${process.getuid()}`, 'default'), 'kill-server']); /* by its socket path: never $TMUX's server */ try { rmSync(sock, { recursive: true, force: true }); } catch { /* best effort */ } });
+  for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(128 + ({ SIGHUP: 1, SIGINT: 2, SIGTERM: 15 })[sig]));
   const runEnv = { ...env, PATH: `${bin}:${process.env.PATH}`, TMUX_TMPDIR: sock, AXF_SLOTS: 'off', AXF_AGENT_BOOK: 'off', AXF_WATCH_LIVE: 'off', AXF_LOOK_GATE: 'off',
     AXF_ORIGIN: 'off', AXF_LOGIN_NOTE: 'off', AXF_ACCOUNT_SWITCHES: '0', AXF_WORKERS: 'off', /* own login of the active account, not worker routing */ AXF_HEADLESS_DIR: join(tmp, 'headless'), CLAUDE_CODE_OAUTH_TOKEN: INHERITED };
   // HOME is a temp folder too: the launcher puts ~/.local/bin first on PATH, where the real claude lives

@@ -20,6 +20,13 @@
  *   - a sub-step cannot be added, edited, moved up or down, moved to another step, removed and brought back by undo
  *     where it was; a sub-step can hold sub-steps; moving, copying, archiving or removing a step (and undoing it)
  *     leaves its sub-steps behind; or a plan saved without sub-steps is rewritten, or reads differently, when opened
+ *   - a move entry in the host's record of a build does not make exactly one sub build (parentId, origin, the moved
+ *     steps' full text, waiting for Brett's word), or a second read, a restart or a write cut off in the middle makes a
+ *     second one or half of one; the parent is held back by its sub build; a sub build is queued by anything but the
+ *     queue call, or starts before its parent has landed; a sub build makes a sub build; half-done work could land
+ *     with the parent; archiving a build with a sub build that has not landed does not ask, or does not do what was
+ *     answered; a stopped or landed build loses its pieces or how each ended, or they can be edited; or a record
+ *     saved before any of this reads differently
  *   - a number Brett sets is saved outside its range, or a change of one is not recorded
  *   - uninstalling the plugin leaves a row or a setting behind
  *   - a row of any table is not an object, uses the field kept for its owner's user id, or a store made for an owner
@@ -40,6 +47,7 @@ import * as plugin from './index';
 import * as M from './model';
 import { ARCHIVE_SCHEMA } from './model';
 import { fixId } from './importer';
+import { forPipeline } from './pipeline';
 import * as Relay from './relay';
 import { KNOBS, OWNER_FIELD, SETTINGS, TABLES, knobRead, knobValue, mark as textMark, partRow, rowKey, sumOf, type Row } from './rows';
 import { StoreError, createStore, type StoreContext } from './store';
@@ -832,6 +840,217 @@ async function main() {
     check('a design over the rules\' most steps is refused in words that name the limit, never cut short', tooMany.ok === false && /at most \d+ build steps/.test(String(tooMany.message))
       && ((await createStore(ctx3, { now }).load()).items.find((it: Row) => it.id === big.plan?.id) as any)?.buildSteps?.every((st: any, i: number) => st.text === texts[i]), JSON.stringify(tooMany).slice(0, 300));
     await loader3.uninstall(ID);
+  }
+
+  /* ---------------------------------------------------------------- sub builds: made from a move, once; queued on Brett's word; pieces kept */
+  {
+    const S = () => createStore(real, { now });
+    const st = S();
+    const work = <T>(fn: (doc: M.Doc) => T): Promise<T> => st.change(async (doc) => { M.openDoc(doc, await st.knobs()); const r = fn(doc); M.closeDoc(doc); return r; });
+    const item = async (id: string): Promise<any> => (await S().load()).items.find((i) => i.id === id);
+    const liveIds = async (): Promise<string[]> => (await S().load()).items.map((i) => i.id);
+    await st.change((doc) => { doc.items = []; delete doc.control; delete doc.laneControl; });
+
+    // a record saved before there were sub builds or kept pieces
+    const old = { id: 'p-old', kind: 'plan', title: 'An old landed build', status: 'landed', notes: '', type: '', app: '', createdAt: now(), steps: [{ id: 'p-old-s1', title: 'Its step', text: 'as written', done: true, status: 'done' }],
+      buildSteps: [{ id: 'p-old-b1', title: 'Its piece', text: 'as made', status: 'done', done: true, covers: ['p-old-s1'] }], build: { branch: 'claude/old', pr: { number: 7 } } };
+    await fresh().change((doc) => { doc.items.push(JSON.parse(JSON.stringify(old))); });
+    await st.change(() => undefined); // the model's fill-ins are written once
+    const oldRead = await item('p-old');
+    mark = sent.length;
+    await S().change(() => undefined);
+    check('a record saved before sub builds loads as before: no new field on it or its steps, its pieces and steps as they were, and it is not written again',
+      !['parentId', 'origin', 'subWaiting', 'subQueue', 'keptPieces'].some((k) => k in oldRead) && ![...oldRead.steps, ...oldRead.buildSteps].some((x: any) => 'movedTo' in x || 'movedWhy' in x || 'ended' in x)
+      && oldRead.steps[0].text === 'as written' && oldRead.buildSteps[0].text === 'as made' && same(oldRead.buildSteps[0].covers, ['p-old-s1']) && oldRead.status === 'landed' && oldRead.build.pr.number === 7
+      && !writesSince(mark).some((w) => w.a === 'items') && same(await st.subBuilds('p-old'), []) && (await st.parent('p-old')) === null && same(await st.keptPieces('p-old'), []),
+      JSON.stringify({ keys: Object.keys(oldRead), writes: writesSince(mark) }).slice(0, 400));
+
+    /** A build with `n` steps, split into `n` pieces (piece i does step i; `after` = which earlier pieces each waits for), building. Returns its pieces' ids. */
+    const start = async (id: string, title: string, n: number, after: Record<number, number[]> = {}): Promise<string[]> => {
+      await work((doc) => {
+        M.addPlan(doc, title, { steps: Array.from({ length: n }, (_x, i) => ({ id: `${id}-s${i + 1}`, title: `Step ${i + 1} of ${title}`, text: `the plan's words for step ${i + 1}` })), by: 'brett' }).id = id;
+        M.send(doc, id, 'queued', { by: 'brett' });
+      });
+      await st.takeHostRecord({ id, status: 'splitting', branch: `claude/${id}` });
+      const got = await st.takeHostRecord({ id, design: { steps: Array.from({ length: n }, (_x, i) => ({ id: `d${i + 1}`, title: `Piece ${i + 1} of ${title}`, text: `piece ${i + 1}`, covers: [`${id}-s${i + 1}`], after: (after[i + 1] ?? []).map((j) => `d${j}`) })) } });
+      await st.takeHostRecord({ id, status: 'building' });
+      return (got.build.buildSteps as any[]).map((x) => String(x.id));
+    };
+    const land = async (id: string) => {
+      for (const status of ['testing', 'built', 'landing', 'landed']) await st.takeHostRecord({ id, status, ...(status === 'testing' ? { pr: { number: 41, url: 'https://example.test/pr/41' }, ci: { state: 'running' } } : {}) });
+    };
+    const tries = [{ n: 1, did: 'ran the step', stopped: 'the type check failed', next: 'a second try in the sub build' }];
+
+    /* -- a failed step with two steps behind it: they move together, once; the rest lands */
+    const a = await start('p-sa', 'Sub builds A', 4, { 3: [2], 4: [3] });
+    await st.takeHostRecord({ id: 'p-sa', steps: [{ id: a[0], status: 'running' }] });
+    await st.takeHostRecord({ id: 'p-sa', steps: [{ id: a[0], status: 'done', result: 'ok' }, { id: a[1], status: 'failed', result: 'tsc: 3 errors' }] });
+    const fullText = (i: number) => `The whole text of piece ${i}, as the step was given it.\n${'Every word of it. '.repeat(400)}`;
+    const moveA = { id: 'p-sa', moved: [{ subId: 'p-sa-sub1', steps: [a[1], a[2], a[3]], failedStep: a[1], why: 'the type check failed three times', branch: 'claude/p-sa-sub1', texts: { [a[1]!]: fullText(2), [a[2]!]: fullText(3), [a[3]!]: fullText(4) }, tries }] };
+    const before = await liveIds();
+    const took = await st.takeHostRecord(moveA);
+    const subA = await item('p-sa-sub1');
+    const parA = await item('p-sa');
+    check('a move entry makes one sub build, right under its build: its parent\'s id, where it came from, and waiting for Brett\'s word',
+      took.subBuilds.length === 1 && same(await liveIds(), [...before.slice(0, before.indexOf('p-sa') + 1), 'p-sa-sub1', ...before.slice(before.indexOf('p-sa') + 1)])
+      && subA.parentId === 'p-sa' && subA.subWaiting === true && subA.status === 'planned'
+      && same(subA.origin, { failedStep: a[1], why: 'the type check failed three times', branch: 'claude/p-sa-sub1', tries }), JSON.stringify({ ids: await liveIds(), subA }).slice(0, 500));
+    check('the sub build holds the moved steps with their full text, in order, each still waiting only for steps that came with it',
+      same(subA.steps.map((x: any) => x.id), [a[1], a[2], a[3]]) && subA.steps.every((x: any, i: number) => x.text === fullText(i + 2) && x.status === 'todo' && !x.done)
+      && same(subA.steps.map((x: any) => x.after), [[], [a[1]], [a[2]]]), JSON.stringify(subA.steps.map((x: any) => [x.id, x.text.length, x.after])));
+    check('the steps that moved stay in the parent\'s list, marked with the sub build and why; nothing else of the parent changed',
+      parA.buildSteps.length === 4 && same(parA.buildSteps.map((x: any) => x.movedTo ?? ''), ['', 'p-sa-sub1', 'p-sa-sub1', 'p-sa-sub1']) && parA.buildSteps[1].movedWhy === 'the type check failed three times'
+      && /which failed: the type check failed three times/.test(parA.buildSteps[2].movedWhy) && !('movedWhy' in parA.buildSteps[0]) && parA.status === 'building' && parA.build.branch === 'claude/p-sa' && parA.steps.length === 4 && !('parentId' in parA),
+      JSON.stringify(parA.buildSteps.map((x: any) => [x.movedTo, x.movedWhy])));
+    check('Brett is told once: what goes on, what moved and why it failed', took.tell.length === 1 && took.tell[0]!.id === 'p-sa-sub1' && took.tell[0]!.parent === 'p-sa' && took.tell[0]!.why === 'the type check failed three times'
+      && (took.tell[0]!.moved as string[]).length === 3 && same(took.tell[0]!.goesOn, ['Piece 1 of Sub builds A']) && took.tell[0]!.waiting === true, JSON.stringify(took.tell));
+    const twice = await st.takeHostRecord(moveA);
+    const restarted = await S().takeHostRecord(JSON.parse(JSON.stringify(moveA)));
+    check('the same record read a second time, and again after a restart, makes no second sub build and tells nobody again', twice.subBuilds.length === 0 && twice.tell.length === 0 && restarted.subBuilds.length === 0 && restarted.tell.length === 0
+      && same(await liveIds(), [...before.slice(0, before.indexOf('p-sa') + 1), 'p-sa-sub1', ...before.slice(before.indexOf('p-sa') + 1)]) && same((await item('p-sa-sub1')).steps, subA.steps) && same((await st.subBuilds('p-sa')).map((x) => x.id), ['p-sa-sub1'])
+      && (await st.parent('p-sa-sub1'))?.item.id === 'p-sa' && (await st.parent('p-sa-sub1'))?.archived === false && (await st.parent('p-sa')) === null);
+
+    await land('p-sa');
+    const landedA = await item('p-sa');
+    const waitingA = await item('p-sa-sub1');
+    check('the parent goes on through CI and lands while its sub build waits: it is never held back, and the sub build is not queued by itself',
+      landedA.status === 'landed' && landedA.build.pr.number === 41 && waitingA.status === 'planned' && waitingA.subWaiting === true && !waitingA.build.pr && !waitingA.pr
+      && same(await st.queueLandedSubBuilds(), []) && (await item('p-sa-sub1')).status === 'planned', JSON.stringify({ a: landedA.status, sub: waitingA.status }));
+    check('a landed build keeps its pieces, each with how it ended', same((await st.keptPieces('p-sa')).map((x) => [x.ref, x.ended]), [['d1', 'done'], ['d2', 'moved to a sub build'], ['d3', 'moved to a sub build'], ['d4', 'moved to a sub build']])
+      && (await st.keptPieces('p-sa')).every((x, i) => same(x.covers, [`p-sa-s${i + 1}`]) && x.text === `piece ${i + 1}`), JSON.stringify((await st.keptPieces('p-sa')).map((x) => [x.ref, x.ended, x.covers])));
+    const sendCode = await codeOf(() => work((doc) => M.send(doc, 'p-sa-sub1', 'queued', { by: 'someone' })));
+    check('a plain send does not queue a sub build that waits for Brett\'s word', sendCode === 'invalid' && (await item('p-sa-sub1')).status === 'planned' && (await item('p-sa-sub1')).subWaiting === true, sendCode);
+    const queuedA = await st.queueSubBuild('p-sa-sub1', { by: 'brett' });
+    const sentA: any = forPipeline((await item('p-sa-sub1')) as M.Item);
+    check('the queue call queues it like any build, and what the host gets still says it is a sub build', queuedA.status === 'queued' && !('subWaiting' in queuedA) && (await item('p-sa-sub1')).status === 'queued'
+      && sentA.parentId === 'p-sa' && same(sentA.origin, subA.origin) && sentA.steps.length === 3 && sentA.steps[0].text === fullText(2) && (await codeOf(() => st.queueSubBuild('p-sa-sub1'))) === 'conflict'
+      && (await codeOf(() => st.queueSubBuild('p-sa'))) === 'conflict', JSON.stringify({ status: queuedA.status, parentId: sentA.parentId }));
+
+    // a step that fails in a sub build gets its later tries there: no sub build of a sub build; after the last one it fails and says why
+    await st.takeHostRecord({ id: 'p-sa-sub1', status: 'building', branch: 'claude/p-sa-sub1-run' });
+    const nested = await codeOf(() => st.takeHostRecord({ id: 'p-sa-sub1', moved: [{ subId: 'p-sa-sub1-sub1', steps: [a[1]], failedStep: a[1], why: 'again', branch: 'claude/x', texts: {}, tries: [] }] }));
+    await st.takeHostRecord({ id: 'p-sa-sub1', status: 'failed', note: 'Step 2 failed on its third try: the type check still fails', steps: [{ id: a[1], status: 'failed', result: 'tsc: 1 error' }] });
+    const failedSub = await item('p-sa-sub1');
+    check('a sub build never makes a sub build; after its last try it fails and says why, and its parent stays landed', nested === 'conflict' && !(await liveIds()).includes('p-sa-sub1-sub1') && failedSub.status === 'failed'
+      && /third try/.test(String(failedSub.history.at(-1)?.why)) && failedSub.parentId === 'p-sa' && (await item('p-sa')).status === 'landed', JSON.stringify({ nested, status: failedSub.status }));
+
+    /* -- a failed step with nothing behind it; Brett's word before the parent has landed */
+    const b = await start('p-sb', 'Sub builds B', 3);
+    await st.takeHostRecord({ id: 'p-sb', steps: [{ id: b[1], status: 'failed', result: 'no such file' }] });
+    const tookB = await st.takeHostRecord({ id: 'p-sb', moved: [{ subId: 'p-sb-sub1', steps: [b[1]], failedStep: b[1], why: '', branch: 'claude/p-sb-sub1', tries }] });
+    const subB = await item('p-sb-sub1');
+    check('a failed step with nothing behind it moves alone, with its own text when the host sent none, and its own result as the reason', tookB.subBuilds.length === 1 && same(subB.steps.map((x: any) => [x.id, x.text]), [[b[1], 'piece 2']])
+      && subB.origin.why === 'no such file' && same((await item('p-sb')).buildSteps.map((x: any) => x.movedTo ?? ''), ['', 'p-sb-sub1', '']), JSON.stringify(subB.steps));
+    const early = await st.queueSubBuild('p-sb-sub1', { by: 'brett' });
+    check('queued before its parent has landed, it keeps waiting for the landing: not in the queue, nothing for the pipeline to take', early.status === 'planned' && !('subWaiting' in early) && !!early.subQueue
+      && !(await work((doc) => M.queue(doc).map((x) => x.id))).includes('p-sb-sub1') && (await codeOf(() => work((doc) => M.send(doc, 'p-sb-sub1', 'queued', {})))) === 'invalid'
+      && (await codeOf(() => st.takeHostRecord({ id: 'p-sb-sub1', status: 'splitting' }))) === 'conflict', JSON.stringify({ status: early.status, subQueue: early.subQueue }));
+    await st.takeHostRecord({ id: 'p-sb', steps: [{ id: b[0], status: 'done' }, { id: b[2], status: 'done' }] });
+    await land('p-sb');
+    const startedB = await item('p-sb-sub1');
+    check('once the parent has landed, the sub build Brett gave his word for is queued, and starts from main', (await item('p-sb')).status === 'landed' && startedB.status === 'queued' && !('subQueue' in startedB) && startedB.parentId === 'p-sb'
+      && (await work((doc) => M.queue(doc).map((x) => x.id))).includes('p-sb-sub1'), JSON.stringify({ status: startedB.status }));
+
+    /* -- a step that joined a move later: the host ran the build's tests on what was left, and a finished piece needs the failed one after all */
+    const j = await start('p-sj', 'Sub builds J', 3);
+    await st.takeHostRecord({ id: 'p-sj', steps: [{ id: j[2], status: 'done', result: 'ok' }, { id: j[1], status: 'failed', result: 'no such file' }] });
+    const entryJ = { subId: 'p-sj-sub1', steps: [j[1]], failedStep: j[1], why: 'no such file', branch: 'claude/p-sj-sub1', texts: { [j[1]!]: 'all of piece 2' }, tries };
+    await st.takeHostRecord({ id: 'p-sj', moved: [entryJ] });
+    const joinedJ = { ...entryJ, steps: [j[1], j[2]], texts: { ...entryJ.texts, [j[2]!]: 'all of piece 3' } };
+    const tookJ = await st.takeHostRecord({ id: 'p-sj', moved: [joinedJ], steps: [{ id: j[2], status: 'skipped', result: 'moved to the sub build: its tests are red without piece 2' }] });
+    const againJ = await st.takeHostRecord({ id: 'p-sj', moved: [joinedJ] });
+    const subJ = await item('p-sj-sub1');
+    const parJ = await item('p-sj');
+    check('a step that joined a move later goes to the same sub build, once: no second sub build, its full text, marked on its build like the others',
+      tookJ.subBuilds.length === 0 && againJ.subBuilds.length === 0 && same(subJ.steps.map((x: any) => [x.id, x.text, x.status]), [[j[1], 'all of piece 2', 'todo'], [j[2], 'all of piece 3', 'todo']])
+      && same(parJ.buildSteps.map((x: any) => x.movedTo ?? ''), ['', 'p-sj-sub1', 'p-sj-sub1']) && /does not work without step 'Piece 2 of Sub builds J', which failed: no such file/.test(parJ.buildSteps[2].movedWhy)
+      && (await liveIds()).filter((x) => x.startsWith('p-sj')).length === 2 && subJ.status === 'planned' && subJ.subWaiting === true && parJ.status === 'building',
+      JSON.stringify({ sub: subJ.steps.map((x: any) => [x.id, x.text]), par: parJ.buildSteps.map((x: any) => [x.movedTo, x.movedWhy]) }));
+    await st.takeHostRecord({ id: 'p-sj', steps: [{ id: j[0], status: 'done' }] });
+    await land('p-sj');
+    await st.queueSubBuild('p-sj-sub1', { by: 'brett' });
+    await st.takeHostRecord({ id: 'p-sj-sub1', status: 'splitting' });
+    const lateJ = await codeOf(() => st.takeHostRecord({ id: 'p-sj', moved: [{ ...joinedJ, steps: [j[1], j[2], j[0]] }] }));
+    check('a sub build that has started takes no more steps: the record is refused whole, nothing is half moved', lateJ === 'conflict' && (await item('p-sj-sub1')).steps.length === 2
+      && !(await item('p-sj')).buildSteps[0].movedTo, lateJ);
+
+    /* -- a failed step that everything needs; half-done work that must not land; a stop in the middle */
+    const c = await start('p-sc', 'Sub builds C', 3, { 2: [1], 3: [1] });
+    await st.takeHostRecord({ id: 'p-sc', steps: [{ id: c[0], status: 'failed', result: 'the schema is wrong' }] });
+    const sameBranch = await codeOf(() => st.takeHostRecord({ id: 'p-sc', moved: [{ subId: 'p-sc-sub1', steps: [...c], failedStep: c[0], why: 'the schema is wrong', branch: 'claude/p-sc', tries }] }));
+    const strange = await codeOf(() => st.takeHostRecord({ id: 'p-sc', moved: [{ subId: 'p-sc-sub1', steps: [c[0], 'no-such-step'], failedStep: c[0], why: 'x', branch: 'claude/p-sc-sub1', tries }] }));
+    check('half-done work left on the build\'s own branch is refused, as is a step the build does not have: nothing moves, so it cannot land with the build',
+      sameBranch === 'conflict' && strange === 'invalid' && !(await liveIds()).includes('p-sc-sub1') && !(await item('p-sc')).buildSteps.some((x: any) => x.movedTo), `${sameBranch} ${strange}`);
+    await st.takeHostRecord({ id: 'p-sc', moved: [{ subId: 'p-sc-sub1', steps: [...c], failedStep: c[0], why: 'the schema is wrong', branch: 'claude/p-sc-sub1', texts: { [c[0]!]: 'all of piece 1' }, tries }] });
+    const subC = await item('p-sc-sub1');
+    check('a failed step that everything needs takes every step with it; the unfinished work is on the sub build\'s own branch, never the parent\'s', subC.steps.length === 3 && subC.origin.branch === 'claude/p-sc-sub1'
+      && (await item('p-sc')).build.branch === 'claude/p-sc' && (await item('p-sc')).buildSteps.every((x: any) => x.movedTo === 'p-sc-sub1') && same(subC.steps.map((x: any) => x.after), [[], [c[0]], [c[0]]])
+      && same(subC.steps.map((x: any) => x.text), ['all of piece 1', 'piece 2', 'piece 3']) && (await item('p-sc')).status === 'building', JSON.stringify(subC.steps.map((x: any) => [x.text, x.after])));
+    await work((doc) => M.recall(doc, 'p-sc', 'planned', { by: 'brett', why: 'stop it' }));
+    await st.takeHostRecord({ id: 'p-sc', status: 'planned', stopped: { closed: ['#52'] } });
+    const stoppedC = await item('p-sc');
+    check('a stopped build keeps its pieces with how each one ended, instead of dropping them; its sub build is still a build of its own', stoppedC.status === 'planned' && !('buildSteps' in stoppedC)
+      && same(stoppedC.keptPieces.map((x: any) => [x.ref, x.ended, x.covers]), [['d1', 'moved to a sub build', ['p-sc-s1']], ['d2', 'moved to a sub build', ['p-sc-s2']], ['d3', 'moved to a sub build', ['p-sc-s3']]])
+      && (await item('p-sc-sub1')).parentId === 'p-sc' && (await item('p-sc-sub1')).status === 'planned', JSON.stringify(stoppedC.keptPieces?.map((x: any) => [x.ref, x.ended])));
+    const piece = stoppedC.keptPieces[0].id as string;
+    const editCodes = [await codeOf(() => work((doc) => M.editPlan(doc, 'p-sc', { keptPieces: [] }))), await codeOf(() => work((doc) => M.addSubStep(doc, 'p-sc', piece, 'Mine'))),
+      await codeOf(() => work((doc) => M.editStep(doc, 'p-sc', piece, { title: 'Changed' }))), await codeOf(() => work((doc) => M.removeStep(doc, 'p-sc', piece)))];
+    await work((doc) => { M.addSubStep(doc, 'p-sc', 'p-sc-s1', 'A sub-step Brett wrote', { text: 'his own' }); M.editStep(doc, 'p-sc', 'p-sc-s1', { title: 'Step 1, reworded' }); });
+    check('the kept pieces are only read: no edit path for a plan, a step or a sub-step reaches them, and his own sub-steps never mix with them', editCodes.every((x) => x !== 'ok')
+      && same((await item('p-sc')).keptPieces, stoppedC.keptPieces) && (await item('p-sc')).steps[0].subSteps.length === 1 && !(await item('p-sc')).keptPieces.some((x: any) => 'subSteps' in x), editCodes.join(' '));
+    // a running build stopped with a piece half way
+    const e = await start('p-se', 'Sub builds E', 3);
+    await st.takeHostRecord({ id: 'p-se', steps: [{ id: e[0], status: 'done' }, { id: e[1], status: 'running' }] });
+    check('while a build runs, the copy of its pieces is the host\'s last word on them, with no ending yet', same((await st.keptPieces('p-se')).map((x) => [x.status, x.ended ?? '']), [['done', ''], ['running', ''], ['todo', '']]));
+    await work((doc) => M.recall(doc, 'p-se', 'pending', { by: 'brett' }));
+    await st.takeHostRecord({ id: 'p-se', status: 'pending', stopped: {} });
+    check('stopped in the middle, each piece says how it ended: done, stopped while it ran, not started', same((await st.keptPieces('p-se')).map((x) => x.ended), ['done', 'stopped while it ran', 'not started']) && (await item('p-se')).status === 'pending'
+      && same((await S().keptPieces('p-se')).map((x) => x.ref), ['d1', 'd2', 'd3']), JSON.stringify((await st.keptPieces('p-se')).map((x) => x.ended)));
+
+    /* -- a stop or a restart in the middle of the move: the sub build and its parent's marks are one write */
+    const d = await start('p-sd', 'Sub builds D', 4);
+    for (const cut of [0, 1, 2]) {
+      const subId = `p-sd-sub${cut + 1}`;
+      const rec = { id: 'p-sd', moved: [{ subId, steps: [d[cut]], failedStep: d[cut], why: `cut off after ${cut}`, branch: `claude/${subId}`, texts: { [d[cut]!]: `whole text ${cut}` }, tries }] };
+      const broken = createStore(failing(cut), { now });
+      const code = await codeOf(() => broken.takeHostRecord(rec));
+      const next = S(); // the restart: a store that remembers nothing
+      const after = await next.load();
+      const subs = after.items.filter((x) => x.id === subId);
+      const marked = (after.items.find((x) => x.id === 'p-sd') as any).buildSteps.filter((x: any) => x.movedTo === subId).length;
+      const again = await next.takeHostRecord(rec);
+      const then = await S().load();
+      check(`a move cut off after ${cut} row${cut === 1 ? '' : 's'} is finished from its journal: one sub build, its step marked on the parent, and reading the record again makes no second one`,
+        code === 'threw' && subs.length === 1 && marked === 1 && (subs[0] as any).steps[0].text === `whole text ${cut}` && again.subBuilds.length === 0 && again.tell.length === 0
+        && then.items.filter((x) => x.id === subId).length === 1 && then.items.filter((x) => x.parentId === 'p-sd').length === cut + 1 && !(await rowsNow()).includes('state/journal'), JSON.stringify({ code, subs: subs.length, marked }));
+    }
+    {
+      const none: StoreContext = { settings: real.settings, table: (id: string) => ({ ...real.table(id), put: async () => { throw new Error('the connection was lost'); } }) };
+      const code = await codeOf(() => createStore(none, { now }).takeHostRecord({ id: 'p-sd', moved: [{ subId: 'p-sd-sub9', steps: [d[3]], failedStep: d[3], why: 'never arrived', branch: 'claude/p-sd-sub9', tries }] }));
+      const after = await S().load();
+      check('a move that never reached Postgres changed nothing: no sub build, no mark on the parent', code === 'threw' && !after.items.some((x) => x.id === 'p-sd-sub9') && !(after.items.find((x) => x.id === 'p-sd') as any).buildSteps.some((x: any) => x.movedTo === 'p-sd-sub9'));
+    }
+    await work((doc) => M.recall(doc, 'p-sd', 'planned', { by: 'brett' }));
+    await st.takeHostRecord({ id: 'p-sd', status: 'planned', stopped: {} });
+
+    /* -- archiving a build with a sub build that has not landed: the screen asks, and both answers */
+    const ask = await codeOf(() => st.archiveBuild('p-sa', { by: 'brett' }));
+    check('archiving a build with a sub build that has not landed, with no answer, is refused so the screen asks: nothing moved', ask === 'conflict' && (await liveIds()).includes('p-sa') && !(await S().archiveGet('bs-p-sa')), ask);
+    const keptOut = await st.archiveBuild('p-sa', { subBuilds: 'keep', by: 'brett', reason: 'done with it' });
+    const keptParent = await S().parent('p-sa-sub1');
+    check('answer "keep": the build is archived, its sub build stays a build of its own and still finds its parent, in the archive',
+      same(keptOut.keptSubBuilds, ['p-sa-sub1']) && same(keptOut.archived.map((r) => r.id), ['bs-p-sa']) && !(await liveIds()).includes('p-sa') && (await liveIds()).includes('p-sa-sub1') && ((await S().archiveGet('bs-p-sa')) as any)?.item?.status === 'landed'
+      && (await item('p-sa-sub1')).parentId === 'p-sa' && keptParent?.archived === true && keptParent.item.id === 'p-sa' && ((await S().archiveGet('bs-p-sa')) as any).item.keptPieces.length === 4, JSON.stringify(keptOut));
+    const lost = await work((doc) => { M.recall(doc, 'p-sa-sub1', 'planned', { by: 'brett' }); return M.queueSubBuild(doc, 'p-sa-sub1', { by: 'brett' }).status; });
+    check('a kept sub build whose parent was archived after landing is queued on Brett\'s word at once', lost === 'queued');
+    const bothOut = await st.archiveBuild('p-sb', { subBuilds: 'archive', by: 'brett' });
+    check('answer "archive": the sub build goes to the archive with its parent, in one write; neither is live, both are read back whole',
+      same(bothOut.archived.map((r) => r.id).sort(), ['bs-p-sb', 'bs-p-sb-sub1']) && same(bothOut.keptSubBuilds, []) && !(await liveIds()).some((x) => x === 'p-sb' || x === 'p-sb-sub1')
+      && ((await S().archiveGet('bs-p-sb-sub1')) as any)?.item?.parentId === 'p-sb' && ((await S().archiveGet('bs-p-sb-sub1')) as any).item.origin.failedStep === b[1] && (await S().archiveList()).rows.filter((r) => /^bs-p-sb/.test(String(r.id))).length === 2, JSON.stringify(bothOut));
+    await st.queueSubBuild('p-sc-sub1', { by: 'brett' });
+    check('Brett\'s word for a sub build whose parent was stopped and has not landed is kept: it waits for the landing', (await item('p-sc-sub1')).status === 'planned' && !!(await item('p-sc-sub1')).subQueue);
+    for (const x of ['p-sd-sub1', 'p-sd-sub2', 'p-sd-sub3']) await work((doc) => { doc.items = doc.items.filter((i) => i.id !== x); });
+    check('a build with no sub build left is archived without a question', (await codeOf(() => st.archiveBuild('p-sd', { by: 'brett' }))) === 'ok' && !(await liveIds()).includes('p-sd') && ((await S().archiveGet('bs-p-sd')) as any)?.item?.keptPieces?.length === 4);
   }
 
   /* ---------------------------------------------------------------- nothing anywhere but the plugin's own rows in Postgres */

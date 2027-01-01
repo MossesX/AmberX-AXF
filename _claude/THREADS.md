@@ -1404,3 +1404,11 @@ One line per veto pass grant, change made under it, revoke, undo and end (Token 
 - Build p-e33c2e88, step s-064075c8 (Move every desktop window onto the library: floating, banner title bar, no Where it opens): done on `claude/pv1-p-e33c2e88-step-s-064075c8`. Screen change: waits for Brett in the sandbox. Report `_claude/builds/reports/floating-windows.md`. This branch holds the dialogs step's two commits (s-b71953a4) as well: its plumbing for the library is used here, and its layer is the windows' layer now.
 
 - p-e33c2e88 step s-794bbc97 (layout engine in every window + Title bar section): built and tested on branch claude/pv1-p-e33c2e88-step-s-794bbc97. Rules version d28-b55a7c63.
+
+- p-4c0211cb (Pipeline fix, finish it), step 1 s-a0a55885: tests end their own stand-ins: done on branch claude/pv1-p-4c0211cb-step-s-a0a55885 (also covers step 1 of plan p-38c012de; its watchdog steps are still open there).
+
+- p-4c0211cb (Pipeline fix, finish it), step 2 s-2e3707e2: the 16 saved steps of p-7955f404 merged (no clashes) plus the fold-press seam fix; done on branch claude/pv1-p-4c0211cb-step-s-2e3707e2. The sub build wiring step (s-35fd9925) is still to build.
+
+- Build p-4c0211cb (Pipeline fix, finish it), step s-25ff40b9 (step 3 of 4: the last step of plan p-7955f404, a step that fails once moves to a sub build and the rest lands): done on `claude/pv1-p-4c0211cb-step-s-25ff40b9`. No screen change. Rules version d29-d4c4995a.
+
+- p-4c0211cb step 4 (wake-up + one-minute sweep): done on branch claude/pv1-p-4c0211cb-step-s-6ffaa8eb. The live cron file on the VPS changes on the next run of deploy/install-devconsole.sh (not edited by hand). Also changed outside the step's list: deploy/dryrun/devconsole.sh (the installer's dry run pins the cron line).

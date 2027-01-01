@@ -23,6 +23,13 @@
  * text, like a step, and a stable id. One level only: a sub-step holds none. They live inside their step, so whatever
  * moves, copies, archives or removes the step takes them with it.
  *
+ * A sub build is a build of its own, made when steps of a build moved out of it after one failed (`takeMoved`). It
+ * carries `parentId` (the id of the build it came from: the one field everything reads), `origin` (the failed step,
+ * why, the branch that keeps the unfinished work, the tries) and `subWaiting` (true until Brett gives his word to queue
+ * it). The steps that moved stay in the parent's list, marked `movedTo` (the sub build's id) and `movedWhy`. A build
+ * also keeps the splitter's pieces after they are dropped (`keptPieces`: the build steps, each with `ended` once the
+ * build is over); they are only read.
+ *
  * Who may move the status is the contract: `studio` (a person: a tap, voice, REST, MCP) and `pipeline` (its reports).
  * While a command runs, `doc._log` collects test-log events and `doc._notify` what others should hear about; the
  * store writes the first and the plugin emits the second, then both are dropped.
@@ -40,6 +47,24 @@ export type Step = Rec;
  */
 export interface SubStep { id: string; title: string; text: string; createdAt: string; updatedAt: string; subSteps?: never }
 export interface Doc { rev: number; items: Item[]; [key: string]: any }
+/** One try at a step that failed: what it did, what stopped it, what comes next. */
+export interface Try { n: number; did: string; stopped: string; next: string }
+/** Where a sub build came from: the step that failed, why, the branch that keeps its unfinished work, and the tries. */
+export interface Origin { failedStep: string; why: string; branch: string; tries: Try[] }
+/** One entry of the list `moved` in the pipeline host's record of a build: the steps that left it for a sub build. */
+export interface MovedEntry { subId: string; steps: string[]; failedStep: string; why: string; branch: string; texts: Record<string, string>; tries: Try[] }
+/** A piece the splitter made (a build step, with `covers`), kept to be read; `ended` = how it ended, once the build is over. */
+export type KeptPiece = Step & { ended?: string };
+/**
+ * What this file adds to a plan or build (an Item) and to a step, every field optional, so a record saved before
+ * them loads as it was:
+ *   on a plan or build   parentId?: string          the id of the build it came from (sub builds are found by it)
+ *   on a sub build       origin?: Origin, subWaiting?: boolean (true until Brett gives his word to queue it),
+ *                        subQueue?: { by, at, … }   his word was given before the parent landed: queued at the landing
+ *   on a moved step      movedTo?: string (the sub build's id), movedWhy?: string (why it failed)
+ *   on a build           keptPieces?: KeptPiece[]
+ */
+export interface SubBuildFields { parentId?: string; origin?: Origin; subWaiting?: boolean; keptPieces?: KeptPiece[] }
 /** One test-log event a change left on the document (`doc._log`); the store writes it into its run's row. */
 export interface LogEntry { run: string; build: string; title: string; start: boolean; event: Rec; state: string; at: string; by: string; steps: number }
 
@@ -259,6 +284,16 @@ export function normItem(it: Rec): Item {
   // the build steps the splitter made (beside the plan's own steps, which stay as written): only on a build that has started
   const made = NOT_STARTED.has(status) ? [] : (Array.isArray(it.buildSteps) ? it.buildSteps : []).filter(isObj).map(normBuildStep);
   if (made.length) item.buildSteps = made; else delete item.buildSteps;
+  // sub builds and kept pieces: each field only when it was saved, so an old record reads, and is written back, as it was
+  for (const k of ['parentId', 'origin', 'subWaiting', 'subQueue', 'keptPieces']) delete item[k];
+  if (typeof it.parentId === 'string' && it.parentId) item.parentId = text(it.parentId, 80);
+  if (item.parentId && isObj(it.origin)) {
+    item.origin = originOf(it.origin);
+    if (it.subWaiting === true) item.subWaiting = true;
+    if (isObj(it.subQueue) && status !== 'queued' && NOT_STARTED.has(status)) item.subQueue = it.subQueue;
+  }
+  const kept = (Array.isArray(it.keptPieces) ? it.keptPieces : []).filter(isObj).map(normKeptPiece);
+  if (kept.length) item.keptPieces = kept;
   delete item.stop;
   if (isObj(it.stop) && IN_PIPELINE.has(status) && STOP_TO.includes(it.stop.to)) {
     item.stop = { to: it.stop.to, by: text(it.stop.by, 120), at: text(it.stop.at, 40), why: text(it.stop.why, 400), from: text(it.stop.from, 40) };
@@ -430,6 +465,19 @@ export function normBuildStep(s: Rec): Step {
   };
 }
 
+const TRIES_MAX = 20;
+/** The tries of a failed step, cleaned: numbered, each with what it did, what stopped it and what comes next. */
+const triesOf = (v: unknown): Try[] => (Array.isArray(v) ? v : []).filter(isObj).slice(0, TRIES_MAX).map((t, i) => ({
+  n: Number.isInteger(t.n) && t.n > 0 ? t.n : i + 1, did: text(t.did, 2000), stopped: text(t.stopped, 2000), next: text(t.next, 2000),
+}));
+/** A sub build's origin, cleaned. */
+const originOf = (o: Rec): Origin => ({ failedStep: text(o.failedStep, 80), why: text(o.why, 2000), branch: text(o.branch, 200), tries: triesOf(o.tries) });
+/** A kept piece as it is read: a build step, with how it ended when that was written down. */
+function normKeptPiece(s: Rec): KeptPiece {
+  const { ended: _e, ...rest } = normBuildStep(s);
+  return typeof s.ended === 'string' && s.ended ? { ...rest, ended: text(s.ended, 200) } : rest;
+}
+
 /**
  * The steps that run: the build steps the splitter made from the plan when there are some, else the plan's own steps
  * (a plan not yet split, a build split the old way, a build that was running before build steps were kept). Everything
@@ -442,6 +490,7 @@ export const designed = (it: Rec): boolean => Array.isArray(it.buildSteps) && it
 const modelSteps = (it: Rec): Step[] => (EDITABLE.has(it.status) ? it.steps ?? [] : runSteps(it));
 /** Drop a build's build steps: the plan is back as it was written, nothing of the split left over. */
 function dropBuildSteps(it: Item): void {
+  keepPieces(it, true); // what the last run's pieces were, and how each ended, stays readable
   delete it.buildSteps;
   if (it.build?.design) { const { design: _d, ...rest } = it.build; it.build = rest; }
 }
@@ -564,8 +613,9 @@ export function duplicatePlan(doc: Doc, ref: unknown, by = ''): Item {
   delete it.stop;
   delete it.pr;
   delete it.buildSteps; // a copy is the plan, as written
+  for (const k of ['parentId', 'origin', 'subWaiting', 'subQueue', 'keptPieces']) delete it[k]; // and a plan of its own: no parent, no pieces of a run
   it.steps = it.steps.map((s: Step) => {
-    const { runAt: _r, overtime: _o, kill: _k, watch: _w, stuck: _s, ...rest } = s;
+    const { runAt: _r, overtime: _o, kill: _k, watch: _w, stuck: _s, movedTo: _m, movedWhy: _y, ...rest } = s;
     return {
       ...rest, id: newId('s'), status: 'todo', done: false, result: '', createdAt: at, updatedAt: at,
       // the copy's sub-steps go with it, each under an id of its own
@@ -820,7 +870,7 @@ function rank(doc: Doc, front: boolean, lane = 'live'): number {
 
 export const allowedStudio = (status: string): string[] => [...(STUDIO_MOVES[status] ?? [])];
 
-export interface Send { emergency?: boolean; by?: string; why?: string; lane?: unknown; land?: boolean }
+export interface Send { emergency?: boolean; by?: string; why?: string; lane?: unknown; land?: boolean; /** from `queueSubBuild` only: the sub build's own way into the queue */ sub?: boolean }
 
 /**
  * planned → pending | queued, pending → queued; `emergency` (queued only) puts it at the front of the queue. A send to
@@ -843,6 +893,11 @@ export function send(doc: Doc, ref: unknown, to: unknown, o: Send = {}): Item {
     throw new Refused(`${q(it.title)} is ${from}: it can go to ${allowedStudio(from).join(', ') || 'nothing from here (only the pipeline moves it)'}`, 'conflict');
   }
   if (to === 'queued' && !it.steps.length) throw new Refused(`${q(it.title)} has no steps: add at least one before queueing it`, 'invalid');
+  if (to === 'queued' && isSubBuild(it) && !o.sub) {
+    // a sub build is queued on Brett's word, and starts from main once the build it came from has landed
+    const parent = parentOf(doc, it);
+    if (it.subWaiting || (parent && !parentLanded(parent))) throw new Refused(`${q(it.title)} is a sub build${parent ? ` of ${q(parent.title)}` : ''}: queue it with "queue sub build" (it starts once that build has landed)`, 'conflict');
+  }
   if (to === 'queued' && from !== 'queued' && lane === 'live') {
     const ql = queueLimit(doc);
     if (ql.full) throw new Refused(`${QUEUE_FULL} (${ql.count} of ${ql.limit}): ${q(it.title)} was not queued. Raise the queue limit to queue it.`, 'conflict');
@@ -916,6 +971,7 @@ function stopped(doc: Doc, it: Item, report: Rec, by: string): Item {
   const note = text(report.note, 400) || `stopped and cleared: back to ${stop.to}`;
   Object.assign(it, { status: stop.to, statusAt: at, emergency: false, emergencyLane: false, queueRank: 0, startedAt: '', finishedAt: '' });
   if (stop.to === 'planned') it.sentAt = '';
+  keepPieces(it, true); // the pieces stay readable, each with how it ended
   if (designed(it)) delete it.buildSteps; // the plan's own steps were never run or changed: they are the plan again, nothing left over
   else for (const st of it.steps as Step[]) { // split the old way: the plan's steps ran, so they are put back to do
     Object.assign(st, { status: 'todo', done: false, result: '', updatedAt: at });
@@ -1594,6 +1650,8 @@ export function pipelineReport(doc: Doc, report: unknown, by = 'pipeline'): Item
     delete b.resplit; // a fresh split from the pipeline's splitter answers a re-split asked before it
   }
   if (report.note) b.pipeline = { ...(b.pipeline ?? {}), note: text(report.note, 400), at };
+  if (report.moved !== undefined && report.moved !== null) takeMoved(doc, it, report.moved, by, text(report.branch ?? b.branch, 200)); // steps that left for a sub build: each entry once
+  keepPieces(it, !IN_PIPELINE.has(it.status) || endsOf(it).has(it.status)); // a copy of the pieces as the host last reported them
   const cl = clashOf(it, report);
   if (cl) { // two steps changed the same file anyway: kept on the build, and a line of its history in plain words
     b.clashes = [...(Array.isArray(b.clashes) ? b.clashes : []), { at, ...cl }].slice(-CLASHES_MAX);
@@ -1603,6 +1661,7 @@ export function pipelineReport(doc: Doc, report: unknown, by = 'pipeline'): Item
   if (moved) log(doc, it, 'status', text(report.note, 400) || `pipeline: ${to}`, by, { from: moved[0], to: moved[1] }, { state: endsOf(it).has(to!) ? to! : '' });
   it.build = b;
   touch(it);
+  if (moved && parentLanded(it)) queueAtLanding(doc, it); // its sub builds Brett already gave his word for start from main now
   return it;
 }
 
@@ -2055,6 +2114,252 @@ export function modelsView(it: Item): Rec {
       locked: closed || (IN_PIPELINE.has(it.status) && MODEL_LOCKED.includes(st.status)), ...stepModel(it, st),
     })),
   };
+}
+
+/* ------------------------------------------------------------------ sub builds, and the pieces kept after a build is over
+ *
+ * A step that fails once moves to a sub build, with the steps that depend on it; the rest of the build goes on and
+ * lands. The pipeline's host says so in its record of the build (`moved`); `takeMoved` takes each entry once. The sub
+ * build is a build of its own (its own status, steps, PR and CI) and never holds its parent back. It waits for Brett's
+ * word (`queueSubBuild`), and starts from main once the parent has landed. A sub build never makes a sub build.
+ */
+
+/** Whether an item is a sub build: it names the build it came from, and where it came from there. */
+export const isSubBuild = (it: Rec | null | undefined): boolean => isObj(it) && typeof it.parentId === 'string' && !!it.parentId && isObj(it.origin);
+/** The sub builds of a build, in the list's order: every item whose `parentId` is its id. */
+export const subBuildsOf = (doc: Doc, id: string): Item[] => (id ? doc.items.filter((it: Item) => it.parentId === id) : []);
+/** The build a sub build came from, or null (it is no sub build, or its parent is not in the live list). */
+export const parentOf = (doc: Doc, it: Rec | null | undefined): Item | null => (isObj(it) && it.parentId ? doc.items.find((p: Item) => p.id === it.parentId) ?? null : null);
+/** Whether a build is on main (or, a test-lane build that never lands, over and built): its sub builds may start. */
+export const parentLanded = (it: Rec): boolean => it.status === 'landed' || (it.status !== 'failed' && endsOf(it).has(it.status));
+/** A sub build that has not landed (what archiving its parent asks about). */
+export const subBuildOpen = (it: Rec): boolean => it.status !== 'landed';
+
+const MOVED_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/;
+
+/** One entry of the host's `moved` list, cleaned; refused when it names no sub build or no step. */
+function movedEntry(parent: Item, e: unknown): MovedEntry {
+  const no = (why: string, code = 'invalid') => new Refused(`the steps that moved out of ${q(parent.title)} were not taken: ${why}`, code);
+  if (!isObj(e)) throw no('each entry of moved is an object: { subId, steps, failedStep, why, branch, texts, tries }');
+  const subId = text(e.subId, 200).trim();
+  if (!MOVED_ID_RE.test(subId)) throw no('an entry has no subId (letters, digits, dashes; 80 at most)');
+  if (subId === parent.id) throw no('a sub build cannot have the id of the build it came from');
+  const steps = uniq((Array.isArray(e.steps) ? e.steps : []).filter((x) => typeof x === 'string' && x.trim()).map((x: string) => x.slice(0, 80)));
+  if (!steps.length) throw no(`the entry ${q(subId)} names no step`);
+  const failedStep = text(e.failedStep, 80).trim() || steps[0]!;
+  if (!steps.includes(failedStep)) throw no(`the failed step ${q(failedStep)} of ${q(subId)} is not among the steps that moved`);
+  const texts: Record<string, string> = {};
+  if (isObj(e.texts)) for (const id of steps) if (typeof e.texts[id] === 'string') texts[id] = text(e.texts[id]);
+  return { subId, steps, failedStep, why: text(e.why, 2000).trim(), branch: text(e.branch, 200).trim(), texts, tries: triesOf(e.tries) };
+}
+
+/**
+ * The list `moved` of the pipeline host's record of a build, taken in: each entry once. An entry whose sub build is
+ * already there (live, or named on one of the build's steps: it may have been archived since) changes nothing, so the
+ * same record read twice, or again after a restart, makes no second sub build. One thing it may still bring: steps
+ * that joined the move later (the host ran the build's tests on what was left, and a finished step turned out to need
+ * the failed one: the same entry, with more steps). While the sub build has not started they go to it, each once, and
+ * are marked on the parent like the others; a sub build that has started, or is gone, takes none (refused: the host
+ * tells it again, nothing is lost or half moved).
+ *
+ * For a new entry: the sub build is made right under its parent, planned, with `parentId`, the moved steps with their
+ * full text (the host's `texts`, else the step's own), `origin` and `subWaiting: true`; the parent's steps are marked
+ * `movedTo` and `movedWhy` and stay in its list. Nothing else of the parent changes: not its status, branch, PR or CI.
+ * Brett is told once (`doc._notify`, kind `sub-build`). Refused, with nothing changed: an entry of a sub build (no sub
+ * build of a sub build: its later tries are its own), a step the build does not have, a step that already moved, or
+ * unfinished work kept on the parent's own branch (`parentBranch`: it would land with the parent).
+ */
+export function takeMoved(doc: Doc, parent: Item, moved: unknown, by = 'pipeline', parentBranch = ''): Item[] {
+  const no = (why: string, code = 'conflict') => new Refused(`the steps that moved out of ${q(parent.title)} were not taken: ${why}`, code);
+  if (!Array.isArray(moved)) throw no('moved is a list: [ { subId, steps, failedStep, why, branch, texts, tries } ]', 'invalid');
+  const entries = moved.map((e) => movedEntry(parent, e));
+  const all: Step[] = [...(designed(parent) ? (parent.buildSteps as Step[]) : []), ...((parent.steps ?? []) as Step[])];
+  const known = new Set(all.map((st) => st.movedTo).filter(Boolean));
+  const made: Item[] = [];
+  const plans: Array<{ e: MovedEntry; src: Step[] }> = [];
+  const joins: Array<{ e: MovedEntry; sub: Item; src: Step[] }> = [];
+  const going = new Set<string>();
+  const ownBranch = parentBranch || text(parent.build?.branch, 200);
+  for (const e of entries) {
+    const there = doc.items.find((x: Item) => x.id === e.subId);
+    if (there && there.parentId !== parent.id) throw no(`${q(e.subId)} is already the id of ${q(there.title)}, which is not a sub build of it`);
+    if (there || known.has(e.subId) || plans.some((p) => p.e.subId === e.subId)) { // taken before: nothing changes, but for steps that joined it later
+      const late = e.steps.map((id) => all.find((x) => x.id === id)).filter((st): st is Step => !!st && !st.movedTo && !going.has(st.id));
+      if (!late.length) continue;
+      if (!there || !NOT_STARTED.has(there.status)) throw no(`step ${late.map((st) => q(st.title)).join(', ')} joined the sub build ${q(e.subId)} after it ${there ? 'started' : 'was put away'}: it can no longer take a step`);
+      late.forEach((st) => going.add(st.id));
+      joins.push({ e, sub: there, src: late });
+      continue;
+    }
+    if (isSubBuild(parent)) throw no(`it is a sub build itself, and a sub build never makes a sub build (a step that fails there gets its later tries there)`);
+    if (e.branch && ownBranch && e.branch === ownBranch) throw no(`the unfinished work of ${q(e.subId)} is on the build's own branch ${q(ownBranch)}: it is kept on a branch of its own, so it never lands with the build`);
+    const src = e.steps.map((id) => {
+      const st = all.find((x) => x.id === id);
+      if (!st) throw no(`it has no step ${q(id)}`, 'invalid');
+      if (st.movedTo || going.has(id)) throw no(`step ${q(st.title)} already moved to a sub build`);
+      return st;
+    });
+    e.steps.forEach((id) => going.add(id));
+    plans.push({ e, src });
+  }
+  const at = now();
+  for (const { e, src } of plans) {
+    const failed = src[e.steps.indexOf(e.failedStep)]!;
+    const why = e.why || text(failed.result, 2000) || 'it failed';
+    const sub = normItem({
+      id: e.subId, title: text(`${parent.title}: ${failed.title}`, TITLE_MAX), status: 'planned', createdAt: at, updatedAt: at, statusAt: at, by: text(by, 120),
+      notes: `Sub build of ${q(parent.title)}. Step ${q(failed.title)} failed there${src.length > 1 ? `, and ${src.length - 1} step${src.length === 2 ? '' : 's'} that need${src.length === 2 ? 's' : ''} it moved here with it` : ''}. Why: ${why}${e.branch ? `\nThe unfinished work is kept on the branch ${e.branch}.` : ''}`,
+      type: parent.type, app: parent.app, priority: parent.priority, model: parent.model, tags: clone(parent.tags ?? []), scopes: clone(parent.scopes ?? []),
+      parentId: parent.id, origin: { failedStep: e.failedStep, why, branch: e.branch, tries: e.tries }, subWaiting: true,
+      steps: src.map((st) => ({
+        id: st.id, title: st.title, text: e.texts[st.id] ?? text(st.text), files: clone(st.files ?? []), filesFrom: st.filesFrom, checks: clone(st.checks ?? []), model: st.model,
+        after: (st.after ?? []).filter((a: string) => e.steps.includes(a)), status: 'todo', createdAt: at, updatedAt: at,
+        // a step's own sub-steps go with it, unless the host's full text already holds them
+        ...(!(st.id in e.texts) && subStepCount(st) ? { subSteps: clone(subStepsOf(st)) } : {}),
+      })),
+      history: [{ at, by: text(by, 120), from: '', to: 'planned', why: `sub build of ${parent.id}: step ${q(failed.title)} failed (${text(why, 300)}); it waits for Brett's word to be queued` }],
+    });
+    for (const st of src) {
+      st.movedTo = e.subId;
+      st.movedWhy = st.id === e.failedStep ? why : `it needs step ${q(failed.title)}, which failed: ${why}`;
+      st.updatedAt = at;
+    }
+    doc.items.splice(indexOf(doc, parent.id) + 1 + made.length, 0, sub);
+    made.push(sub);
+    history(parent, parent.status, parent.status, by, `step ${q(failed.title)} failed (${text(why, 300)}): ${src.length === 1 ? 'it' : `it and ${src.length - 1} step${src.length === 2 ? '' : 's'} that need${src.length === 2 ? 's' : ''} it`} moved to the sub build ${q(sub.title)}; the rest goes on and lands`);
+    (doc._notify ??= []).push({
+      kind: 'sub-build', id: sub.id, title: sub.title, parent: parent.id, parentTitle: parent.title, failedStep: e.failedStep, why,
+      moved: src.map((st) => st.title), goesOn: runSteps(parent).filter((st) => !st.movedTo).map((st) => st.title), waiting: true,
+    });
+  }
+  for (const { e, sub, src } of joins) { // steps that joined a move later: into the sub build that waits, each once
+    const failed = all.find((st) => st.id === e.failedStep);
+    const why = text(sub.origin?.why, 2000) || e.why || 'it failed';
+    sub.steps.push(...src.map((st) => normStep({
+      id: st.id, title: st.title, text: e.texts[st.id] ?? text(st.text), files: clone(st.files ?? []), filesFrom: st.filesFrom, checks: clone(st.checks ?? []), model: st.model,
+      after: (st.after ?? []).filter((x: string) => e.steps.includes(x)), status: 'todo', createdAt: at, updatedAt: at,
+      ...(!(st.id in e.texts) && subStepCount(st) ? { subSteps: clone(subStepsOf(st)) } : {}),
+    })));
+    for (const st of src) {
+      st.movedTo = e.subId;
+      st.movedWhy = `it does not work without step ${q(failed?.title ?? e.failedStep)}, which failed: ${why}`;
+      st.updatedAt = at;
+    }
+    const names = src.map((st) => q(st.title)).join(', ');
+    history(sub, sub.status, sub.status, by, `${src.length === 1 ? 'step' : 'steps'} ${names} of ${q(parent.title)} moved here too: ${src.length === 1 ? 'it does' : 'they do'} not work without step ${q(failed?.title ?? e.failedStep)}`);
+    history(parent, parent.status, parent.status, by, `${src.length === 1 ? 'step' : 'steps'} ${names} moved to the sub build ${q(sub.title)} too: ${src.length === 1 ? 'it does' : 'they do'} not work without step ${q(failed?.title ?? e.failedStep)}, which failed; the rest goes on and lands`);
+    touch(sub);
+  }
+  if (made.length || joins.length) touch(parent);
+  return made;
+}
+
+export interface QueueSub { by?: string; why?: string; emergency?: boolean; lane?: unknown; land?: boolean }
+
+/**
+ * Brett's word for a sub build: it stops waiting and is queued like any build (`parentId` and `origin` stay on it, so
+ * the pipeline's host gets them and knows it is a sub build). It starts from main once the build it came from has
+ * landed: given before that, his word is kept on it (`subQueue`) and it is queued at the landing. A sub build whose
+ * parent is no longer in the live list (archived) is queued at once. Nothing else ever queues a sub build.
+ * `lane` and `land` are the parent's when not said.
+ */
+export function queueSubBuild(doc: Doc, ref: unknown, o: QueueSub = {}): Item {
+  const it = find(doc, ref);
+  if (!isSubBuild(it)) throw new Refused(`${q(it.title)} is not a sub build: send it to the queue like any plan`, 'conflict');
+  if (!NOT_STARTED.has(it.status)) throw new Refused(`${q(it.title)} is ${STATUS[it.status]!.label.toLowerCase()}: ${it.status === 'failed' ? 're-plan it (recall), then queue it' : 'it is past the queue'}`, 'conflict');
+  if (it.status === 'queued') throw new Refused(`${q(it.title)} is already queued`, 'conflict');
+  if (!it.steps.length) throw new Refused(`${q(it.title)} has no steps: add at least one before queueing it`, 'invalid');
+  const parent = parentOf(doc, it);
+  const lane = laneName(o.lane ?? (parent ? laneOf(parent) : 'live'));
+  const land = o.land ?? (lane === 'test' && !!parent?.testLand);
+  const by = text(o.by, 120);
+  if (parent && !parentLanded(parent)) {
+    if (it.subQueue) throw new Refused(`${q(it.title)} is already set to be queued once ${q(parent.title)} has landed`, 'conflict');
+    delete it.subWaiting;
+    it.subQueue = { by, at: now(), why: text(o.why, 400), emergency: !!o.emergency, lane, land: !!land };
+    history(it, it.status, it.status, by, `Brett's word to queue it: it is queued once ${q(parent.title)} has landed (it starts from main)`);
+    touch(it);
+    return it;
+  }
+  delete it.subWaiting;
+  delete it.subQueue;
+  return send(doc, it.id, 'queued', { by, why: o.why || `sub build of ${it.parentId}, queued on Brett's word`, emergency: !!o.emergency, lane, land: !!land, sub: true });
+}
+
+/** A build has landed: its sub builds Brett already gave his word for are queued now. One that cannot be (a full queue) keeps his word and says why. */
+function queueAtLanding(doc: Doc, parent: Item): void {
+  for (const sub of subBuildsOf(doc, parent.id)) {
+    if (!isObj(sub.subQueue) || !NOT_STARTED.has(sub.status) || sub.status === 'queued') continue;
+    const w: Rec = sub.subQueue;
+    try {
+      delete sub.subQueue;
+      send(doc, sub.id, 'queued', { by: text(w.by, 120), why: w.why || `${q(parent.title)} has landed: queued on Brett's word, given before`, emergency: !!w.emergency, lane: w.lane, land: !!w.land, sub: true });
+    } catch (e) {
+      if (!(e instanceof Refused)) throw e;
+      sub.subQueue = w;
+      history(sub, sub.status, sub.status, 'pipeline', `${q(parent.title)} has landed, but it was not queued: ${e.message}`);
+    }
+  }
+}
+
+/**
+ * Queue again the sub builds whose parent has landed and that still hold Brett's word (a landing that found the queue
+ * full). Returns the ones queued.
+ */
+export function queueLandedSubs(doc: Doc): Item[] {
+  const was = new Set(doc.items.filter((it: Item) => it.status === 'queued').map((it: Item) => it.id));
+  for (const p of doc.items.filter((it: Item) => parentLanded(it))) queueAtLanding(doc, p);
+  return doc.items.filter((it: Item) => it.status === 'queued' && !was.has(it.id) && isSubBuild(it));
+}
+
+/** How a piece ended, in a word or two. */
+function endedWord(st: Step): string {
+  if (st.movedTo) return 'moved to a sub build';
+  const status: string = st.status || 'todo';
+  return status === 'done' ? 'done' : status === 'failed' ? 'failed' : status === 'skipped' ? 'skipped' : status === 'running' ? 'stopped while it ran' : 'not started';
+}
+
+/**
+ * Keep a copy of the splitter's pieces on the build (`keptPieces`): the build steps as they are now. `over` = the
+ * build was stopped, or has landed or failed: each piece then says how it ended (`ended`), and the copy is what stays
+ * when the build steps themselves are dropped. A build with no pieces keeps what it had. Only ever written here.
+ */
+export function keepPieces(it: Item, over = false): void {
+  if (!designed(it)) return;
+  it.keptPieces = (clone(it.buildSteps) as Step[]).map((st) => {
+    const { ended: _e, ...rest } = st;
+    return over ? { ...rest, ended: endedWord(st) } : rest;
+  });
+}
+
+/** The pieces kept on a build, to read: [] when it has none. Never the sub-steps Brett writes himself (`subStepsOf`). */
+export const keptPiecesOf = (it: Rec | null | undefined): KeptPiece[] => (isObj(it) && Array.isArray(it.keptPieces) ? it.keptPieces : []);
+
+/**
+ * Archive a build together with its sub builds: the rows to write and the ids that leave the live list. `subBuilds`
+ * is the answer to what to do with a sub build that has not landed: "archive" (it goes with its parent) or "keep" (it
+ * stays a build of its own, still naming its parent). With such a sub build and no answer it is refused, so the screen
+ * asks. A sub build that has landed always stays. A sub build the pipeline has cannot be archived: recall it, or keep it.
+ */
+export function archiveWithSubs(doc: Doc, ref: unknown, o: { subBuilds?: unknown; by?: string; reason?: string } = {}): { rows: Rec[]; item: Item; archivedSubs: Item[]; keptSubs: Item[] } {
+  const it = find(doc, ref);
+  if (!EDITABLE.has(it.status) && it.status !== 'landed') throw new Refused(`${q(it.title)} is ${STATUS[it.status]!.label.toLowerCase()}: the pipeline has it, so it can't be archived now (recall it first)`, 'conflict');
+  const open = subBuildsOf(doc, it.id).filter(subBuildOpen);
+  const answer = o.subBuilds === 'archive' || o.subBuilds === 'keep' ? o.subBuilds : '';
+  if (open.length && !answer) {
+    throw new Refused(`${q(it.title)} has ${open.length === 1 ? 'a sub build that has' : `${open.length} sub builds that have`} not landed (${open.slice(0, 3).map((s) => q(s.title)).join(', ')}): say whether to archive ${open.length === 1 ? 'it' : 'them'} with it or keep ${open.length === 1 ? 'it' : 'them'}`, 'conflict');
+  }
+  const going = answer === 'archive' ? open : [];
+  const busy = going.find((s) => !EDITABLE.has(s.status));
+  if (busy) throw new Refused(`the sub build ${q(busy.title)} is ${STATUS[busy.status]!.label.toLowerCase()}: the pipeline has it, so it can't be archived now (recall it first, or keep it)`, 'conflict');
+  const at = now();
+  const rows = [
+    archiveRow(clone(it), { kind: 'plan', by: o.by, reason: o.reason, at }),
+    ...going.map((s) => archiveRow(clone(s), { kind: 'plan', by: o.by, reason: text(o.reason, 1500) || `archived with ${q(it.title)}, the build it came from`, plan: it, at })),
+  ];
+  const gone = new Set([it.id, ...going.map((s) => s.id)]);
+  doc.items = doc.items.filter((x: Item) => !gone.has(x.id));
+  return { rows, item: it, archivedSubs: going, keptSubs: answer === 'keep' ? open : [] };
 }
 
 /* ------------------------------------------------------------------ the archive row */

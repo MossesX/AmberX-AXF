@@ -1,0 +1,7 @@
+{
+  "id": "devconsole-pipeline-hang",
+  "job": "console",
+  "what": "the pipeline's hang check and its wiring, with real processes and shortened times: a dead step's run (no output, no file written, no processor time) is stopped within the hang time and two looks with everything it started, and takes the ladder; a silent run whose test is busy, and a paused, throttled or account-waiting one, never is; the check goes on from a timer of its own while the pass is busy; a run that ended its turn while its own tests go on is not a failed try; hangMinutes is 5 by default and 2 at the least; the step's line says how long it was silent, what it was doing last and that it was stopped",
+  "run": "python3 apps/devconsole/plugins/pipeline/host/test_hang.py",
+  "paths": ["apps/devconsole/plugins/pipeline/host/hang.py", "apps/devconsole/plugins/pipeline/host/test_hang.py", "apps/devconsole/plugins/pipeline/host/jam.py", "apps/devconsole/plugins/pipeline/host/driver.py", "apps/devconsole/plugins/pipeline/host/__init__.py", "apps/devconsole/plugins/pipeline/host/launcher.py", "apps/devconsole/plugins/pipeline/drive.py", "apps/devconsole/plugins/pipeline/plugin.json"]
+}
