@@ -954,7 +954,70 @@ export const APP_RULE_PROBES = Object.freeze({
     const r = runRuleCheck('rule-own-pickers', { tree, rows: [{ id: 'own-dropdowns-and-popups', state: 'on' }] });
     return r.findings.map((f) => `${f.where}${f.line ? `:${f.line}` : ''}: ${f.what}`);
   },
+  // edit-pages@1: the app's screen is a page@1 document (src/page.ts) whose every block has an id and a name; the
+  // full check (each draw through editPageProblems) is the app's own src/page.test.ts, this reads the source only
+  'every-screen-editable': ({ root, manifest }) => {
+    const p = join(root, 'src', 'page.ts');
+    if (!existsSync(p)) return ['src/page.ts is missing: the app\'s screen is not a page@1 document, so edit mode has nothing to pick (start from `axf create-app`)'];
+    const out = pageSourceProblems(readFileSync(p, 'utf8')).map((m) => `src/page.ts:${m}`);
+    const fixed = manifest.edit?.fixed;
+    if (fixed !== undefined && !Array.isArray(fixed)) out.push('axf.manifest.json edit.fixed is not a list of { piece, reason }');
+    for (const [i, f] of (Array.isArray(fixed) ? fixed : []).entries())
+      if (typeof f?.piece !== 'string' || !f.piece.trim() || typeof f?.reason !== 'string' || !f.reason.trim()) out.push(`axf.manifest.json edit.fixed[${i}] needs a piece (its id) and a reason`);
+    return out;
+  },
 });
+
+/**
+ * Every object literal in a page's source that has a `kind` (a block) but no `id`, or no name (`title` or `label`):
+ * "<line>: a <kind> block has no id". Reads the source as text (strings, template literals and comments skipped);
+ * an object with a spread (`...x`) may get its keys from it and is left alone.
+ */
+function pageSourceProblems(src) {
+  const out = [];
+  const stack = [];
+  const lineAt = (i) => src.slice(0, i).split('\n').length;
+  const top = () => stack[stack.length - 1];
+  const endSeg = () => { const o = top(); if (o && o.type === '{') { o.segs.push(o.cur.trim()); o.cur = ''; } };
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    const o = top();
+    const put = (t) => { if (o && o.type === '{') o.cur += t; };
+    if (c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); if (i < 0) break; continue; }
+    if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2) + 1; if (i <= 0) break; continue; }
+    if (c === '\'' || c === '"' || c === '`') {
+      let j = i + 1;
+      while (j < src.length && src[j] !== c) j += src[j] === '\\' ? 2 : 1;
+      put(src.slice(i, j + 1)); i = j; continue;
+    }
+    if (c === '{' || c === '[' || c === '(') {
+      put('_');
+      stack.push({ type: c, start: i, segs: [], cur: '' });
+      continue;
+    }
+    if (c === '}' || c === ']' || c === ')') {
+      const done = stack.pop();
+      if (done?.type === '{') {
+        done.segs.push(done.cur.trim());
+        const keys = new Set(); let spread = false;
+        for (const s of done.segs) {
+          if (s.startsWith('...')) spread = true;
+          const m = /^([A-Za-z_$][\w$]*)\s*(:|$)/.exec(s) || /^['"]([\w$-]+)['"]\s*:/.exec(s);
+          if (m) keys.add(m[1]);
+        }
+        const kind = done.segs.map((s) => /^kind\s*:\s*['"]([^'"]+)['"]/.exec(s)).find(Boolean);
+        if (kind && !spread) {
+          if (!keys.has('id')) out.push(`${lineAt(done.start)}: a ${kind[1]} block has no id`);
+          if (!keys.has('title') && !keys.has('label')) out.push(`${lineAt(done.start)}: a ${kind[1]} block has no name (title or label)`);
+        }
+      }
+      continue;
+    }
+    if (c === ',' && o && o.type === '{') { endSeg(); continue; }
+    put(c);
+  }
+  return out;
+}
 
 /**
  * Every framework rule that is on and covers an app (scopes all / ui / app) and has an app probe, run on `dir`:

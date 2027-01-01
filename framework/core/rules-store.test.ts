@@ -64,7 +64,7 @@ const BROUGHT: Array<[string, string, string]> = [
 ];
 
 /** The framework rules added after the old table was brought over, in order (they were never in the old table). */
-const ADDED = ['settings-page-from-the-list', 'own-dropdowns-and-popups'];
+const ADDED = ['settings-page-from-the-list', 'own-dropdowns-and-popups', 'every-screen-editable'];
 const FW = BROUGHT.length + ADDED.length;
 
 async function main() {
@@ -300,7 +300,10 @@ check('back up: the store again, the change not made', (await store.slice({ owne
 /* ------------------------------------------------------------------ a good and a bad example, and how to fix it */
 
 const exId = defaults.find((r) => r.owner === 'framework')!.id;
-check('every row has a good example, a bad example and a fix, empty until somebody writes one', defaults.every((r) => r.good === '' && r.bad === '' && r.fix === '' && r.shipped?.good === ''));
+/** The shipped rules whose words in the store came with a good example, a bad example and a fix (copied with them). */
+const SHIPS_EXAMPLES = ['every-screen-editable'];
+check('every row has a good example, a bad example and a fix, empty until somebody writes one', defaults.filter((r) => !SHIPS_EXAMPLES.includes(r.id)).every((r) => r.good === '' && r.bad === '' && r.fix === '' && r.shipped?.good === ''));
+check('a rule shipped with its examples keeps them, and its shipped copy says the same', SHIPS_EXAMPLES.every((id) => { const r = defaults.find((x) => x.id === id); return !!r && !!r.good && !!r.bad && !!r.fix && r.shipped?.good === r.good && r.shipped?.bad === r.bad && r.shipped?.fix === r.fix; }));
 const exBefore = (await store.slice({ owner: 'framework', kind: 'rule', state: 'any' })).version;
 const withEx = await store.change(BRETT, exId, { good: 'A framework Button.', bad: 'A hand-made button.', fix: 'Use the framework Button.' });
 check('they are fields like the rest: changed by Brett, marked as his, and the version moves', withEx.good === 'A framework Button.' && withEx.fix === 'Use the framework Button.' && ['good', 'bad', 'fix'].every((f) => withEx.edited.includes(f as never)) && (await store.slice({ owner: 'framework', kind: 'rule', state: 'any' })).version !== exBefore);

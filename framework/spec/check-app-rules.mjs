@@ -48,6 +48,7 @@ try {
     'app-menu-only-what-it-needs': edit('axf.manifest.json', '"default-rules-check-appmenu"', '"standard-desktop"'),
     'every-action-is-a-command': edit('src/commands.ts', "{ action: 'run.build',", "{ action: 'run.nothing',"),
     'own-dropdowns-and-popups': add('src/views/NativePick.tsx', 'export const Pick = () => <select><option>Small</option></select>;\n'),
+    'every-screen-editable': edit('src/page.ts', 'id: HOME_PIECES.project, ', ''),
   };
   ok(appRules.every((r) => BREAKS[r.id]), 'this test breaks every app / UI rule');
 
