@@ -134,6 +134,27 @@ On Dec 27 2026 it was run on copies of three real plans, and what that found was
   round): the pass keeps a quiet alert from the moment it is seen (`pipeline:idle-slots:<build>`), and once it has
   lasted Brett is told once and the line is written into the build's split log with the time (`split_log_add`). The
   alert closes when the step starts. Nothing is started early by this: the rounds stay as the split set them.
+- **A step that fails once moves to a sub build, and the rest lands** (Dec 31 2026, Brett: "If a step fails, I want
+  the rest to still land, and if other steps depend on it, they can move to the new build too." "if it fails once,
+  it's going to its own build."). After one failed try (finished work is done, and a death that is not the step's is
+  no failed try: `host/tries.py`) the step and every step that needs it, directly or through another one, leave the
+  build at once (`host/subbuild.py`, wired in `collect`, `move_failed`, `open_pr` and `host/driver.py`). Their runs are
+  stopped with everything they started, what they changed is taken out of the build and kept on a branch of its own
+  (`claude/pv1-<sub id>-kept`), and the move is written on the build's record as the list `moved`, one entry per failed
+  step: `{subId, steps, failedStep, why, branch, texts, tries: [{n, did, stopped, next}]}`. Build Studio makes the sub
+  build from it. The build goes on with the rest through CI and lands as soon as it is green; it never waits for the
+  sub build. Before its PR is opened the tests of the finished steps run on what is left: a finished step whose tests
+  are red without the failed one moves too, into the same entry. Brett is told once per sub build (alert
+  `pipeline:moved:<sub id>`, a warning marked for the phone): what goes on, what moved and why it failed. The sub build
+  waits for his word (Build Studio's `sub-build.queue`); the pipeline never queues it. Then it starts from main once
+  the build it came from has landed, with the unfinished work merged in, and its failed step starts on its next try
+  (tries 2 and 3 on Fable, the fix run and the run after it) with every failure so far in its brief. A step that fails
+  in a sub build keeps its tries there: never a sub build of a sub build; after the last one the sub build fails and
+  says why. When everything left needs the failed step, or it was the only one, there is nothing to land: the step
+  keeps its tries in its build and only after the last one the build fails, as before. A stop or a restart in the
+  middle of a move finishes it or undoes it on the next pass, never half (a journal in the repo,
+  `refs/pv1-move/<build>`). Tests: `host/test_subbuild.py` (the move), `host/test_subbuild_move.py` (the wiring, through
+  the pipeline's own passes), section 9c of `test.py` (end to end with the real Build Studio).
 - **No step that only tries out what the others built** (Dec 31 2026, Brett: "Do we need to prove it in every single
   build? … I don't ask for it"). The splitter never makes a separate build step whose only work is to prove, try out,
   drill or check again what other steps built. Each step tests its own work in its own step, and CI checks the whole.
