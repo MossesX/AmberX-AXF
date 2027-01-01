@@ -28,7 +28,7 @@ import {
   CONTEXT_KEYS, CONTRACT_DOC, CONTRACT_RULES, DEFAULT_SETTINGS_STYLE, DEPENDENCY_KEYS, LAYOUT_PIECES, MANIFEST_KEYS, PLUGIN_FRAME, PLUGIN_MANIFEST,
   SETTINGS_EVENT, SETTINGS_STYLES, SETTING_LEVELS, TITLE_BAR_DEFAULT, TITLE_BAR_KINDS, TITLE_BAR_LOOKS_ONLY, TITLE_BAR_PIECES_MAX, TITLE_BAR_SLOTS,
   WINDOW_MIN_SIZE_RANGE,
-  checkPlugin, checkPlugins, pluginManifestFindings, pluginModuleFindings, pluginSourceFindings, settingsStyleOf, titleBarOf,
+  EDIT_FIXED_MAX, checkPlugin, checkPlugins, editFixedOf, editProblems, pluginManifestFindings, pluginModuleFindings, pluginSourceFindings, settingsStyleOf, titleBarOf,
   type ContractLists, type PluginContext, type PluginFolder, type PluginManifest, type PluginModule,
 } from './amberx-plugin-contract';
 import { createPluginLoader, type PluginStore } from './amberx-plugin-loader';
@@ -133,6 +133,10 @@ const acceptedShapes: Array<[string, Record<string, unknown>]> = [
   ['window: a smallest size', { window: { minSize: { w: 320, h: 240 } } }],
   ['window: only a smallest width', { window: { minSize: { w: 480 } } }],
   ['window: nothing said', { window: {} }],
+  ['edit: a piece edit mode may not move, with its reason', { edit: { fixed: [{ piece: 'id', reason: 'why' }] } }],
+  ['edit: several pieces, each with its reason', { edit: { fixed: [{ piece: 'tab:record', reason: 'The record button has to stay under the thumb.' }, { piece: 'page.notes/toolbar', reason: 'Save is always in the same place.' }] } }],
+  ['edit: nothing fixed', { edit: { fixed: [] } }],
+  ['edit: nothing said', { edit: {} }],
   ['layout: a keep with its reason', { layout: { keep: [{ piece: 'toolbar', reason: 'The record button has to stay under the thumb.' }] } }],
   ['layout: every piece kept, each with its reason', { layout: { keep: LAYOUT_PIECES.map((piece) => ({ piece, reason: `The ${piece} is part of how it is used.` })) } }],
   ['layout: nothing kept', { layout: { keep: [] } }],
@@ -183,6 +187,16 @@ const wrongShapes: Array<[string, string, Record<string, unknown>, RegExp]> = [
   ['frame', 'a keep of a piece that does not exist', { layout: { keep: [{ piece: 'sidebar', reason: 'It is where the folders are.' }] } }, /piece is one of: toolbar, navigation, inspector, statusBar, contentWidth/],
   ['frame', 'the same piece kept twice', { layout: { keep: [{ piece: 'toolbar', reason: 'One.' }, { piece: 'toolbar', reason: 'Two.' }] } }, /layout keep "toolbar" is there twice/],
   ['frame', 'a keep that says where instead of why', { layout: { keep: [{ piece: 'toolbar', reason: 'It is used all day.', at: 'bottom' }] } }, /it holds piece and reason only/],
+  ['frame', 'edit that is a list', { edit: [{ piece: 'id', reason: 'why' }] }, /edit says which pieces edit mode may not move/],
+  ['frame', 'edit fixed that is not a list', { edit: { fixed: 'id' } }, /edit: fixed is a list/],
+  ['frame', 'edit with a key it does not have', { edit: { locked: [] } }, /edit: "locked" is not part of it; it holds only: fixed/],
+  ['frame', 'a fixed piece without a reason', { edit: { fixed: [{ piece: 'record-button' }] } }, /edit fixed "record-button": it needs a reason/],
+  ['frame', 'a fixed piece with an empty reason', { edit: { fixed: [{ piece: 'record-button', reason: '  ' }] } }, /edit fixed "record-button": it needs a reason/],
+  ['frame', 'a fixed piece with no id', { edit: { fixed: [{ reason: 'It is used all day.' }] } }, /edit fixed 1: piece is the id of a piece of a screen/],
+  ['frame', 'a fixed piece whose id has spaces', { edit: { fixed: [{ piece: 'record button', reason: 'It is used all day.' }] } }, /edit fixed 1: piece is the id of a piece of a screen/],
+  ['frame', 'the same piece fixed twice', { edit: { fixed: [{ piece: 'a', reason: 'One.' }, { piece: 'a', reason: 'Two.' }] } }, /edit fixed "a" is there twice/],
+  ['frame', 'a fixed piece that says where instead of why', { edit: { fixed: [{ piece: 'a', reason: 'It is used all day.', at: 'top' }] } }, /it holds piece and reason only/],
+  ['frame', 'more fixed pieces than a manifest may hold', { edit: { fixed: Array.from({ length: EDIT_FIXED_MAX + 1 }, (_, i) => ({ piece: `p${i}`, reason: 'It stays.' })) } }, /fixed holds 200 pieces at most/],
   ['settings', 'a settings style that does not exist', { settingsStyle: 'neon-tabs' }, /settingsStyle "neon-tabs" is not a settings style; it is one of: agent-x, folder-tabs, side-tabs, two-rows, tiles, bottom-bar, columns/],
   ['settings', 'a settings style that is not a name', { settingsStyle: ['agent-x'] }, /is not a settings style/],
   ['settings', 'a settings style in other letters', { settingsStyle: 'Agent X' }, /is not a settings style/],
@@ -196,6 +210,16 @@ for (const [rule, what, fields, says] of wrongShapes) {
 }
 const unplain = wrongShapes.flatMap(([, , fields]) => pluginManifestFindings(manifest({ ...frameBase, ...fields } as any), 'notes')).filter((x) => /\n|undefined|\[object|Error:/.test(x.message) || x.message.length > 400).map((x) => x.message);
 check('a refusal is one plain line: no code, no stack, nothing long', !unplain.length, unplain.join(' | '));
+
+// edit mode: the pieces that may not be moved (read the same for an app's manifest)
+check('a manifest without "edit" is fine, and fixes nothing', noFindings(manifest({ ...frameBase }))[0] && !('edit' in manifest({ ...frameBase })) && same(editFixedOf(manifest({ ...frameBase })), []) && same(editFixedOf(null), []) && same(editFixedOf(undefined), []));
+const fixedManifest = manifest({ ...frameBase, edit: { fixed: [{ piece: 'id', reason: 'why' }] } } as any);
+check('a manifest with a fixed piece and its reason is accepted, and the list is read back', noFindings(fixedManifest)[0] && same(editFixedOf(fixedManifest), [{ piece: 'id', reason: 'why' }]), noFindings(fixedManifest)[1]);
+check('the fixed list is read back in the manifest\'s order, with nothing but piece and reason', same(editFixedOf({ edit: { fixed: [{ piece: 'b', reason: ' Second. ' }, { piece: 'a', reason: 'First.' }] } }), [{ piece: 'b', reason: 'Second.' }, { piece: 'a', reason: 'First.' }]));
+const noReason = pluginManifestFindings(manifest({ ...frameBase, edit: { fixed: [{ piece: 'record-button' }] } } as any), 'notes');
+check('a piece without a reason is refused in plain words: it names the piece and says a reason is needed', noReason.length === 1 && noReason[0]!.rule === 'frame' && noReason[0]!.message.includes('"record-button"') && /needs a reason/.test(noReason[0]!.message), JSON.stringify(noReason));
+check('an edit that is refused reads back as nothing fixed', same(editFixedOf({ edit: { fixed: [{ piece: 'record-button' }] } }), []) && same(editFixedOf({ edit: 'all' }), []) && editProblems({ fixed: [{ piece: 'record-button' }] }).length === 1);
+check('edit is a key of the manifest', (MANIFEST_KEYS as readonly string[]).includes('edit'));
 
 // what a plugin that says nothing gets
 check('a plugin that says nothing of its title bar gets its logo and name, the clock, the account icon and the gear', same(titleBarOf(manifest(frameBase)), { left: ['logo-name'], middle: [], right: ['clock', 'account', 'gear'], looksOnly: [] }) && same(TITLE_BAR_DEFAULT, { left: ['logo-name'], middle: [], right: ['clock', 'account', 'gear'] }));

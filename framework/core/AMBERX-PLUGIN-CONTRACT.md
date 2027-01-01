@@ -72,6 +72,7 @@ does not name.
 | `dialog` | no | the name of another dialog asset than the default (rule `frame`) |
 | `window` | no | `{ "minSize": { "w": n, "h": n } }`: the smallest its window may be made (rule `frame`) |
 | `layout` | no | `{ "keep": [{ "piece", "reason" }] }`: the pieces that must stay where they are, each with the reason (rule `frame`) |
+| `edit` | no | `{ "fixed": [{ "piece", "reason" }] }`: the pieces of its screens that edit mode may not move, each with the reason (rule `frame`). None = every piece can be moved. An app's manifest says it the same way |
 | `settingsStyle` | no | the settings style it shows until the person picks one (rule `settings`). None = `agent-x` |
 | `commands` | no | its actions (rule `commands`) |
 | `settings` | no | its settings (rule `settings`) |
@@ -234,6 +235,14 @@ default for a plugin that says nothing.
 **`layout`: what must stay where it is.** One layout engine decides where everything goes. A plugin may say a piece
 must stay where it is, with the reason: `{ "keep": [{ "piece": "toolbar", "reason": "…" }] }`. The pieces are
 `toolbar`, `navigation`, `inspector`, `statusBar` and `contentWidth`, each once. A keep without a reason is refused.
+
+**`edit`: what edit mode may not move.** Every screen can be rearranged in edit mode. A plugin may say a piece of a
+screen is fixed, with the reason: `{ "edit": { "fixed": [{ "piece": "id", "reason": "why" }] } }`. `piece` is the id
+the piece has on its screen (letters, digits, dots, dashes, colons and slashes, no spaces, 80 at most), each once,
+200 at most. The field is optional: a manifest without it is fine and nothing of it is fixed. A piece without a
+reason is refused, and the refusal names the piece. An app's manifest (`app.manifest.json`, amberx-app@1) holds the
+same field, read by the same code: `editProblems` says what is wrong with it and `editFixedOf(manifest)` gives the
+list of `{ piece, reason }` back, for a plugin and for an app alike.
 
 The contract has no field for where a plugin opens: it opens in a window, and the person moves it, sizes it or
 fills the screen with it.
