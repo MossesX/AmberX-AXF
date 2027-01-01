@@ -1996,7 +1996,8 @@ def give_up(item_id: str, why: str = "", by: str = "pipeline") -> dict[str, Any]
 def kill_steps(by: str = "pipeline") -> dict[str, Any]:
     """Stop every running step Build Studio asks to stop (`pipeline.kills`: the time cap's Stop, a person's Stop, the
     loop check). The run's session is ended, exactly that one (the stage it is on), and the step is reported failed
-    with who asked and why: it then takes its normal path (the build fails, or Brett re-plans it). Works while paused.
+    with who asked and why: it then takes its normal path (it leaves for a sub build when something is left to land,
+    `move_failed`; else the build fails, or Brett re-plans it). Works while paused.
     A kill of a build in the other lane is left for that lane's pass. Returns {ok, killed: [...], left: [...]}."""
     s = studio()
     asked = s.kills() if hasattr(s, "kills") else []
