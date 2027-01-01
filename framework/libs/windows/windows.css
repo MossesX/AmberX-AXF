@@ -37,7 +37,8 @@
 /* ---- the edges and corners a window is resized by: they lie outside the window (under it, so they cover nothing of
    it: never a window button, never a scroll bar), a cursor's width for a mouse and a thumb's for a finger ---- */
 .fx-window__grips.axf-windows-grips { --axf-windows-handle: calc(var(--fx-space) * 2.5); }
-@media (pointer: coarse) { .fx-window__grips.axf-windows-grips { --axf-windows-handle: var(--fx-row-h); } }
+/* (the same finger's size the window's own buttons have there: a row's height alone is too thin for a thumb) */
+@media (pointer: coarse) { .fx-window__grips.axf-windows-grips { --axf-windows-handle: max(var(--fx-row-h), calc(var(--fx-size-button-height) * 1.65)); } }
 .fx-window__grips.axf-windows-grips > :is(.fx-window__edge--n, .fx-window__edge--s) { left: 0; right: 0; height: var(--axf-windows-handle); }
 .fx-window__grips.axf-windows-grips > :is(.fx-window__edge--e, .fx-window__edge--w) { top: 0; bottom: 0; width: var(--axf-windows-handle); }
 .fx-window__grips.axf-windows-grips > :is(.fx-window__edge--nw, .fx-window__edge--ne, .fx-window__edge--sw, .fx-window__edge--se) { width: calc(var(--axf-windows-handle) * 2); height: calc(var(--axf-windows-handle) * 2); }
@@ -45,6 +46,8 @@
 .fx-window__grips.axf-windows-grips > :is(.fx-window__edge--s, .fx-window__edge--sw, .fx-window__edge--se) { bottom: calc(var(--axf-windows-handle) * -1); }
 .fx-window__grips.axf-windows-grips > :is(.fx-window__edge--w, .fx-window__edge--nw, .fx-window__edge--sw) { left: calc(var(--axf-windows-handle) * -1); }
 .fx-window__grips.axf-windows-grips > :is(.fx-window__edge--e, .fx-window__edge--ne, .fx-window__edge--se) { right: calc(var(--axf-windows-handle) * -1); }
+/* the mark of the corner a window is pulled by stays at the window's own corner (where a pointer has it), however big a finger's handle is */
+@media (pointer: coarse) { .fx-window__grips.axf-windows-grips > .fx-window__edge--se::after { right: calc(var(--axf-windows-handle) - var(--fx-space) * 2.5 + var(--fx-win-handle) / 2 + var(--fx-radius-lg) / 3); bottom: calc(var(--axf-windows-handle) - var(--fx-space) * 2.5 + var(--fx-win-handle) / 2 + var(--fx-radius-lg) / 3); } }
 
 /* what the app shows: it follows the width of its window, not of the screen (@container axf-window (max-width: ...)) */
 .axf-windows-body { container-type: inline-size; container-name: axf-window; padding: 0; overflow: auto; overscroll-behavior: contain; }
@@ -93,7 +96,9 @@
 .axf-windows-frame .fx-titlebar__widget { display: flex; align-items: center; min-width: 0; }
 
 /* ---- the window's own buttons (desk-skin@1 buttons): Close, Minimize, Maximize; never pushed off, never covered ---- */
-.axf-windows-frame .amberx-lights { display: flex; align-items: center; gap: var(--fx-dens-gap-xl); flex: none; --axf-windows-tap: max(calc(var(--fx-size-button-height) * 1.65), calc(var(--fx-size-button-height) * 1.65 * var(--axf-windows-bar-scale))); }
+/* (a finger's size, for every button of the bar: the window's own, the gear, Pin, More) */
+.axf-windows-frame > .fx-titlebar { --axf-windows-tap: max(calc(var(--fx-size-button-height) * 1.65), calc(var(--fx-size-button-height) * 1.65 * var(--axf-windows-bar-scale))); }
+.axf-windows-frame .amberx-lights { display: flex; align-items: center; gap: var(--fx-dens-gap-xl); flex: none; }
 .axf-windows-frame .amberx-light[data-fx-row] {
   position: relative;
   display: inline-flex;

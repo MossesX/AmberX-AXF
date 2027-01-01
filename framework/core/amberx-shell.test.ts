@@ -19,11 +19,11 @@
  * no Node types.
  */
 import {
-  DESKTOP_COMMANDS, DESKTOP_DOC, DESKTOP_FRAME, DESKTOP_SCREEN, DOCK_DOC, DOCK_GROUP, WINDOW_SIZE, WORKSPACE_FRAME, arrangementProblems, desktopModel, dockAddress, findApp,
+  DESKTOP_COMMANDS, DESKTOP_DOC, DESKTOP_FRAME, DESKTOP_SCREEN, DOCK_DOC, DOCK_GROUP, WINDOW_MOVES, WINDOW_PLACES_DOC, WINDOW_SIZE, WORKSPACE_FRAME, arrangementProblems, desktopModel, dockAddress, findApp,
   moveTile, normalizeArrangement, pinApp, pinnedIds, screenSize, tileOrder, unpinApp, windowAddress, workspaceModel,
 } from './amberx-desktop';
 import { ENGINE_HOST, ENGINE_IDS, ENGINE_MODULES, ENGINES_DIR, EngineNotAvailable, engineCatalog, engineIdOfFile } from './amberx-engines';
-import { SHELL_ID, SHELL_STORE_OWNER, appSpecProblems, createAmberxShell, type ShellContext, type ShellStore } from './amberx-shell';
+import { SHELL_ID, SHELL_STORE_OWNER, WINDOW_PLACE_COMMAND, appSpecProblems, createAmberxShell, type ShellContext, type ShellStore } from './amberx-shell';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const node = (name: string): Promise<any> => import(/* @vite-ignore */ `node:${name}`);
@@ -106,7 +106,8 @@ const shell = createAmberxShell({ store });
 check('the shell hands out the one engine host', shell.engines === ENGINE_HOST);
 check('the only screen of the shell is the desktop', same(shell.screens(), [DESKTOP_SCREEN]));
 check('it starts on the desktop', same(shell.state(), { screen: DESKTOP_SCREEN, app: null, window: null }));
-check('every desktop action is a registered command', same(shell.commands(SHELL_ID).map((c) => c.id), DESKTOP_COMMANDS.map((c) => c.id).sort()));
+// (the desktop's own, the moves of a floating window, and the one a page keeps a window's place with)
+check('every desktop action is a registered command', same(shell.commands(SHELL_ID).map((c) => c.id), [...DESKTOP_COMMANDS.map((c) => c.id), ...WINDOW_MOVES.map((c) => c.id), WINDOW_PLACE_COMMAND].sort()));
 check('every command has an address and words to say', shell.commands().every((c) => c.address && c.phrases.length > 0));
 const { parseAddress } = ENGINE_HOST.get('console-control');
 check('every command address is a console-control@1 address', shell.commands().every((c) => { try { parseAddress(c.address); return true; } catch { return false; } }));
@@ -298,6 +299,56 @@ const loose = createAmberxShell();
 loose.install({ id: 'notes', label: 'Notes' });
 check('with no store an app still opens in a window and shows in the dock', (await loose.run('amberx.open', { app: 'notes' })).ok === true && same((await loose.workspace()).dock.map((d) => [d.id, d.open, d.pinned]), [['notes', true, false]]));
 check('with no store, pinning is not available and nothing is pinned in memory', ((await loose.run('amberx.pin', { app: 'notes' })) as any).code === 'not_available' && (await loose.workspace()).dock.every((d) => !d.pinned));
+
+/* ---- floating windows (window-float@1): where each was left is kept on axHub; a move asked for is passed on to the page ---- */
+{
+  const rows = new Map<string, unknown>();
+  const asks: string[] = [];
+  const fs = createAmberxShell({ store: (owner: string): ShellStore => ({
+    value: async (rel, fallback = null) => { asks.push(`${owner}/${rel}`); return rows.has(`${owner}/${rel}`) ? JSON.parse(JSON.stringify(rows.get(`${owner}/${rel}`))) : fallback; },
+    set: async (rel, v) => { rows.set(`${owner}/${rel}`, JSON.parse(JSON.stringify(v))); },
+    delete: async (rel) => { rows.delete(`${owner}/${rel}`); },
+  }) });
+  fs.install({ id: 'mail', label: 'Mail' });
+  const place = { $axf: 'window-float@1', x: 40, y: 60, width: 320, height: 400, fullScreen: false, screen: { width: 412, height: 915 } };
+  const doc = `${SHELL_STORE_OWNER}/${WINDOW_PLACES_DOC}`;
+  check('nothing kept yet: the workspace says no place and no move', (await fs.workspace()).places === undefined && (await fs.workspace()).asked === undefined);
+  const kept = await fs.run(WINDOW_PLACE_COMMAND, { key: 'me/mail/phone', place });
+  check('a page says where a window was left and it is one row in the shell\'s own part of the store on axHub', kept.ok === true && same(rows.get(doc), { 'me/mail/phone': place }), JSON.stringify([kept, [...rows]]));
+  check('the workspace hands the places to the page that draws the windows', same((await fs.workspace()).places, { 'me/mail/phone': place }));
+  await fs.run(WINDOW_PLACE_COMMAND, { key: 'me/mail/wide', place: { ...place, fullScreen: true, screen: { width: 1920, height: 1080 } } });
+  check('each screen size keeps its own: a phone\'s and a wide screen\'s side by side', same(Object.keys(rows.get(doc) as object).sort(), ['me/mail/phone', 'me/mail/wide']) && (rows.get(doc) as any)['me/mail/wide'].fullScreen === true);
+  for (const [name, args] of [['no key', { place }], ['a key that is no place key', { key: '../etc', place }], ['a place that is not one', { key: 'me/mail/phone', place: { x: 1 } }], ['a place with no size', { key: 'me/mail/phone', place: { ...place, width: 0 } }]] as const) {
+    const r = await fs.run(WINDOW_PLACE_COMMAND, args as Record<string, unknown>);
+    check(`a place is refused: ${name}`, r.ok === false && (r as any).code === 'invalid' && same(Object.keys(rows.get(doc) as object).sort(), ['me/mail/phone', 'me/mail/wide']), JSON.stringify(r));
+  }
+  // a second shell on the same rows (the page was loaded again, the host restarted): what was kept is read back, and junk in the row is left out
+  rows.set(doc, { ...(rows.get(doc) as object), 'me/junk/phone': { x: 'no' }, 'not a key': place });
+  const again = createAmberxShell({ store: (owner: string): ShellStore => ({ value: async (rel, fallback = null) => (rows.has(`${owner}/${rel}`) ? JSON.parse(JSON.stringify(rows.get(`${owner}/${rel}`))) : fallback), set: async (rel, v) => { rows.set(`${owner}/${rel}`, v); }, delete: async (rel) => { rows.delete(`${owner}/${rel}`); } }) });
+  check('after a restart the places are read from axHub again, and a row that is no place is left out', same(Object.keys((await again.workspace()).places ?? {}).sort(), ['me/mail/phone', 'me/mail/wide']));
+  const before = asks.filter((a) => a === doc).length;
+  await fs.workspace(); await fs.workspace();
+  check('the places are read from axHub once, not with every look at the workspace', asks.filter((a) => a === doc).length === before);
+  // the moves: said anywhere (voice, REST, MCP), done by the page that draws the window
+  check('every move of a floating window is a command of the shell, with an address and words to say', WINDOW_MOVES.every((m) => fs.commands(SHELL_ID).some((c) => c.id === m.id && c.address === m.address && c.phrases.length > 0)));
+  const closed = await fs.run('amberx.window.bigger', { app: 'mail' });
+  check('a move of a window that is not open says so and asks nothing', closed.ok === false && (closed as any).code === 'not_available' && (await fs.workspace()).asked === undefined, JSON.stringify(closed));
+  await fs.run('amberx.open', { app: 'mail' });
+  const bigger = await fs.run('amberx.window.bigger', { app: 'mail' });
+  const ask1 = (await fs.workspace()).asked;
+  check('"make mail bigger" is passed on to the page: which move, which window, and a number that only grows', bigger.ok === true && ask1?.command === 'amberx.window.bigger' && ask1.window === 'mail' && ask1.n > 0, JSON.stringify([bigger, ask1]));
+  const said = await fs.voice('full screen mail');
+  const ask2 = (await fs.workspace()).asked;
+  check('by voice: "full screen mail" is passed on the same way, after the first', said.ok === true && ask2?.command === 'amberx.window.fullscreen' && ask2.window === 'mail' && ask2.n > ask1!.n, JSON.stringify([said, ask2]));
+  check('a move is only meant when its words name an app: "make it smaller" is not a window move', fs.match('make it smaller')?.command !== 'amberx.window.smaller' && fs.match('make mail smaller')?.command === 'amberx.window.smaller', JSON.stringify([fs.match('make it smaller'), fs.match('make mail smaller')]));
+  await fs.run('amberx.window.maximize', { app: 'mail' });
+  const ask3 = (await fs.workspace()).asked;
+  check('Maximize (full screen and back) is passed on to the page too', ask3?.command === 'amberx.window.maximize' && ask3.window === 'mail' && ask3.n > ask2!.n);
+  await fs.run('amberx.window.minimize', { app: 'mail' });
+  await fs.run('amberx.window.left', { app: 'mail' });
+  check('a move brings the window to the top first, so what was asked is seen', (await fs.workspace()).windows.find((w) => w.app === 'mail')?.minimized === false && (await fs.workspace()).focused === 'mail');
+  check('with no store a place cannot be kept and says so; the moves still work', ((await loose.run(WINDOW_PLACE_COMMAND, { key: 'me/notes/phone', place })) as any).code === 'not_available' && (await loose.run('amberx.window.smaller', { app: 'notes' })).ok === true && (await loose.workspace()).places === undefined);
+}
 
 const win = (app: string, z: number, o: object = {}) => ({ app, window: `w-${app}`, x: 0, y: 0, width: 10, height: 10, z, minimized: false, maximized: false, ...o });
 const model = workspaceModel(three, ['c', 'gone', 'p'], [win('a', 2), win('b', 1, { minimized: true }), win('zzz', 3)], 'w-a');

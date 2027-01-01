@@ -1,53 +1,328 @@
-/** One open app in its window. The app draws its own screens; until it has a page here, the window says what is coming and has a button back to the desktop. */
-/**
- * Where a window opens (Opens in, in its settings): its own window, a tab or a dialog. A window that fills the screen
- * (a phone, or one that was maximized) is drawn as it is: there is no room for anything else.
+/* ------------------------------------------------------------------ windows: every one is the window library's
+ *
+ * Every app and every plugin opened on the desktop is one floating window of the framework's window and dialog
+ * library (framework/libs/windows, window-frame@1; the host serves it whole as /windows.mjs, main.mjs imports it). The
+ * library draws the frame: the banner title bar with the window's own buttons, drag by the bar, resize from every
+ * edge and corner, full screen and back, with mouse, touch and pen. Nothing here draws a frame, and there is one way
+ * a window opens: floating, on the desktop (Brett, Dec 31 2026: "I want them to be resizable and floating", "just go
+ * full screen with a window"). A choice of Where it opens saved before is read by nobody.
+ *
+ * Who says what:
+ *   the shell     which windows are open, which are put away, which is on top, what is pinned (and it is told of every
+ *                 close, minimize and bring to the top made here, by its own commands)
+ *   the library   where a window is on this screen, how big, whether it fills the screen
+ *   axHub         where each window was left, per person and per screen size: the shell keeps what the library hands
+ *                 over (`amberx.window.place`) and hands it back with the workspace (`workspace.places`)
+ *
+ * What is inside a window is drawn again with every answer of the shell, as before; its frame is made once and then
+ * only brought up to date, so a drag, a resize or a menu of the bar outlives a draw.
  */
-const opensInOf = (view, w) => (w.maximized ? 'window' : ['tab', 'dialog'].includes(view.appSettings?.[w.app]?.placement) ? view.appSettings[w.app].placement : 'window');
 
-function drawWindow(view, commands, w, tabbed = []) {
-  const placement = opensInOf(view, w);
+/**
+ * The library's layer, one for the page: every window and every dialog (desk/page.mjs draws its dialogs in the same
+ * one). Made when the first window or dialog is drawn. `winLayer` is the element it draws in.
+ */
+let deskWindows = null;
+let winLayer = null;
+/** Each window as it was last drawn: what the shell said of it and what its bar's menu offers. By window key. */
+const winShown = new Map();
+/** The shell's commands as of the last draw (a menu of a bar offers only what the shell can do). */
+let winCommands = new Map();
+/** The shell's word is being applied to the library right now: nothing of it is said back to the shell. */
+let winSync = false;
+/** Windows closed or put away here that the shell is being told of: until it answers they are not drawn again. */
+const winLeaving = new Set();
+/** The window brought to the top here, until the shell says the same (or a moment passed). */
+let winFront = null;
+const WIN_FRONT_MS = 4000;
+/** Where each window was left (window-float@1 places, by the engine's key), and the ones not on axHub yet. */
+let winPlaces = {};
+const winUnsent = new Map();
+let winSending = false;
+let winSendTimer = 0;
+const WIN_PLACE_COMMAND = 'amberx.window.place';
+/** Places are kept per person: the store they are in is the signed-in person's own, so one name does for the key. */
+const WIN_PERSON = 'me';
+/** The last move asked for somewhere else (voice, REST, MCP) that was done here; null until the shell's first answer. */
+let winAskSeen = null;
+/** The menu of a title bar that is open (its More menu, a menu piece), and what to call when it closes. */
+let winBarMenu = null;
+/** Whether the page's history has a step for a window that fills the screen (Back takes it out of full screen). */
+let winStep = false;
+
+/** The room windows float in: everything above the dock. Full screen covers the whole screen, the dock included. */
+const winRoom = () => { const b = $('amberx-main').getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; };
+/** What the skin in force says of the title bar and the window buttons: the look stamps it on the page, part by part. */
+function winSkin() {
+  const part = (id, keys) => Object.fromEntries(keys.map((k) => [k, root.getAttribute(`data-fx-desk-${id}-${k}`)]).filter(([, v]) => v));
+  return { data: { desktop: { titlebar: part('titlebar', ['height', 'fill', 'name', 'weight', 'divider', 'inactive', 'font', 'case']), buttons: part('buttons', ['shape', 'hover']) } } };
+}
+
+/** The library's layer, made once: the one place a window or its frame comes from. */
+function windowsLayer() {
+  if (deskWindows) { if (winLayer.parentElement !== $('amberx-windows')) $('amberx-windows').prepend(winLayer); return deskWindows; }
+  winLayer = el('div', 'amberx-winlayer', { id: 'amberx-winlayer' });
+  $('amberx-windows').prepend(winLayer);
+  deskWindows = createWindows({
+    doc: document, view: window, host: winLayer,
+    area: winRoom,
+    person: WIN_PERSON,
+    places: { get: (key) => winPlaces[key], set: winKeep },
+    skin: winSkin,
+    buttons: () => (shown?.deskLook?.prefs?.buttons === 'right' ? 'right' : 'left'),
+    phone: () => root.hasAttribute('data-fx-narrow'),
+    now: () => titleBarClockParts(new Date()),
+    // everything pressed on a bar that is not the window's own (the gear, Pin, Desktop, an app's own button): the
+    // shell's command; a press of a dialog's buttons row is the page's own press (desk/page.mjs)
+    run: (command, args, from) => { if (from?.dialog) pageDialogPress(from); else void run(command, args ?? {}); },
+    handlers: {
+      icon: (name) => icon(name),
+      logo: (app, logo) => art(logo?.icon ?? DEFAULT_ICON, toneOf(app)),
+      // a menu of the bar (More, an app's own menu piece): the desktop's one menu, hung under its button
+      menu: (m) => {
+        const r = m.anchor.getBoundingClientRect();
+        const base = m.anchor.getAttribute('data-axf-target') ?? `view:amberx-desktop/menu:${m.id}`;
+        const items = m.items().map((it) => (it.separator ? { id: it.id, separator: true } : { id: it.id, label: it.label, command: it.command, args: it.args ?? {}, hint: it.hint }));
+        winBarMenu = null;
+        openCtx({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom }, m.label, base, items, winCommands, { x: r.left, y: r.bottom, back: base });
+        if (ctxMenu?.base === base) winBarMenu = { base, closed: m.closed }; else m.closed();
+      },
+    },
+    onChange: winHeard,
+  });
+  // the clock of a title bar: brought up to the minute, in place
+  setInterval(() => { for (const s of deskWindows.list()) if (!s.minimized) deskWindows.get(s.id)?.values({}); }, 20000);
+  return deskWindows;
+}
+
+/* ---- where a window was left: handed to the shell, which keeps it on axHub ---- */
+
+function winKeep(key, place) {
+  winPlaces = { ...winPlaces, [key]: place };
+  // (looking at somebody's desktop changes nothing of it)
+  if (VIEW_PASS) return;
+  winUnsent.set(key, place);
+  clearTimeout(winSendTimer);
+  winSendTimer = setTimeout(() => { void winSend(); }, 300);
+}
+/** Send what is not on axHub yet, one place at a time; what the shell did not get is sent again later. */
+async function winSend(leaving = false) {
+  if (winSending && !leaving) return;
+  winSending = true;
+  try {
+    for (const [key, place] of [...winUnsent]) {
+      let ok = false;
+      try {
+        // not through `run`: keeping a place draws nothing and never waits behind a command (`keepalive`: it still goes when the page is left)
+        const res = await fetch(viaPass('api/shell/run'), { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ command: WIN_PLACE_COMMAND, args: { key, place } }), credentials: 'same-origin', cache: 'no-store', keepalive: true });
+        const data = await res.json().catch(() => null);
+        // (a place the shell refuses is not sent again: it would be refused again)
+        ok = res.ok || (data && data.ok === false && !data.away);
+      } catch { ok = false; }
+      if (!ok) break;
+      if (winUnsent.get(key) === place) winUnsent.delete(key);
+    }
+  } finally { winSending = false; }
+  if (winUnsent.size && !leaving) { clearTimeout(winSendTimer); winSendTimer = setTimeout(() => { void winSend(); }, 5000); }
+}
+// the page is put away or left: what is not kept yet goes now
+window.addEventListener('pagehide', () => { if (winUnsent.size) void winSend(true); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && winUnsent.size) void winSend(true); });
+
+/* ---- what the library says happened: the shell is told, the tab is named, the page's history follows ---- */
+
+/** Tell the shell of something done to a window here, by its own command, once it is free to hear it. */
+async function winTell(command, key, leaving) {
+  if (leaving) winLeaving.add(key);
+  try {
+    while (busy) await new Promise((done) => { setTimeout(done, 40); });
+    await run(command, { window: key }, !leaving);
+  } finally {
+    if (leaving) {
+      winLeaving.delete(key);
+      // the shell did not take it (it is away, or this desktop is only looked at): the window is drawn again
+      if (shown?.workspace?.windows?.some((w) => (w.key ?? w.app) === key && !w.minimized)) winPaintSoon();
+    }
+  }
+}
+function winHeard(e) {
+  if (e.kind === 'dialog-opened' || e.kind === 'dialog-closed') return;
+  if (!winSync) {
+    if (e.kind === 'closed') void winTell('amberx.window.close', e.window, true);
+    else if (e.kind === 'minimized') void winTell('amberx.window.minimize', e.window, true);
+    else if (e.kind === 'focused' || e.kind === 'restored') {
+      winFront = { key: e.window, at: Date.now() };
+      if (shown?.workspace?.focusedWindow !== e.window) void winTell('amberx.window.show', e.window, false);
+    }
+    // what is in a window follows its width, and the desktop knows a window fills the screen: drawn again (after a drag, not during)
+    else if (e.kind === 'resized' || e.kind === 'full-screen' || e.kind === 'put-back') winPaintSoon();
+  }
+  if (e.kind === 'closed') winShown.delete(e.window);
+  winHistory();
+  winSayFront();
+}
+
+/** Draw again in a moment, once (never from inside a draw: the library may say a thing while the windows are being drawn). */
+let winPaintTimer = 0;
+function winPaintSoon() {
+  if (winPaintTimer) return;
+  winPaintTimer = setTimeout(() => { winPaintTimer = 0; paint(); }, 0);
+}
+
+/** The tab's name and picture follow the window in front (desktop-tabname@1): its app or plugin, what is open in it, its icon; Desktop when none is. */
+function winSayFront() {
+  const top = deskWindows?.list().filter((s) => s.focused && !s.minimized).pop() ?? null;
+  const rec = top ? winShown.get(top.id) : null;
+  if (!top || !rec) { setFront(null); return; }
+  const name = rec.w.label;
+  // what is open in it: the changing title of its bar (a title piece the app fills), else what its screen marks as open
+  const open = top.title.startsWith(`${name}: `) ? top.title.slice(name.length + 2) : '';
+  setFront({ app: top.app, name, open, icon: rec.icon });
+}
+
+/** Back takes a window out of full screen: while one fills the screen the page has one more step in its history. */
+function winHistory() {
+  const full = Boolean(deskWindows?.list().some((s) => s.fullScreen && !s.minimized));
+  if (full && !winStep) { history.pushState({ ...(history.state ?? {}), axfWinFull: true }, '', location.href); winStep = true; }
+  else if (!full && winStep) { winStep = false; if (history.state?.axfWinFull) history.back(); }
+}
+window.addEventListener('popstate', () => {
+  if (!winStep || history.state?.axfWinFull) return;
+  winStep = false;
+  // the window on top leaves full screen (a dialog of the library on top of it closes first); one still full keeps its step
+  const top = deskWindows?.list().filter((s) => s.fullScreen && !s.minimized).pop();
+  if (top && !deskWindows.back()) deskWindows.get(top.id)?.putBack();
+  winHistory();
+});
+// Escape closes what is open first: with a row's menu open it is that menu's, not the full-screen window's under it
+// (the library takes a window out of full screen on an Escape nobody took)
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && rowMenu) e.preventDefault(); }, true);
+// while a window is dragged or resized nothing is drawn again under the finger; what was asked meanwhile is drawn after
+new MutationObserver(() => {
+  const moving = root.hasAttribute('data-axf-windows-moving');
+  if (moving === dragging) return;
+  dragging = moving;
+  if (!moving && paintLater) { paintLater = false; paint(); }
+}).observe(root, { attributes: true, attributeFilter: ['data-axf-windows-moving'] });
+
+/** Whether a window fills the screen on top of everything (the desktop's own corner buttons stay out of its way). */
+const winCovers = () => Boolean(deskWindows?.list().some((s) => s.focused && s.fullScreen && !s.minimized));
+
+/** No desktop to draw (signed out, the shell away before its first answer): no window either. */
+function closeDeskWindows() {
+  if (!deskWindows) return;
+  winSync = true;
+  try { for (const s of deskWindows.list()) deskWindows.get(s.id)?.close(); } finally { winSync = false; }
+  winShown.clear();
+  winHistory();
+  winSayFront();
+}
+
+/**
+ * What is over the windows (the skin preview's corner, a dialog, a settings page, the open menu), drawn again with
+ * every answer: everything in the windows' place that is not the library's layer is replaced.
+ */
+function putOverlays(nodes) {
+  const place = $('amberx-windows');
+  for (const n of [...place.children]) if (n !== winLayer) n.remove();
+  place.append(...nodes);
+}
+
+/**
+ * The open windows, as the shell says them: each is the library's window, opened once and brought up to date from
+ * then on; one the shell no longer has is closed, one it put away is put away, the one it has on top is on top.
+ */
+function drawWindows(view, commands, open) {
+  // (the layer is made with the first window: a desktop with none open has nothing of the library on it)
+  if (!deskWindows && !open.length) { if (winAskSeen === null) winAskSeen = view.workspace.asked?.n ?? 0; setFront(null); return; }
+  const layer = windowsLayer();
+  winCommands = commands;
+  winPlaces = { ...(view.workspace.places ?? {}), ...Object.fromEntries(winUnsent) };
+  if (winBarMenu && ctxMenu?.base !== winBarMenu.base) { const closed = winBarMenu.closed; winBarMenu = null; try { closed(); } catch { /* the bar's own trouble */ } }
+  const all = new Map(view.workspace.windows.map((w) => [w.key ?? w.app, w]));
+  const keys = new Set(open.map((w) => w.key ?? w.app));
+  winSync = true;
+  try {
+    for (const s of layer.list()) {
+      if (keys.has(s.id)) continue;
+      // put away by the shell (its dock button, Show the desktop, by voice): it stays open, out of sight; gone: closed
+      if (all.has(s.id) && all.get(s.id).minimized) { if (!s.minimized) layer.get(s.id).minimize(); } else { layer.get(s.id).close(); winShown.delete(s.id); }
+    }
+    // bottom first, so windows opened together (a page loaded again) stack and step aside as they did
+    for (const w of [...open].sort((a, b) => a.z - b.z)) {
+      const key = w.key ?? w.app;
+      if (winLeaving.has(key)) continue;
+      drawWindow(view, commands, w);
+    }
+    // the shell's word on which is on top stands, unless one was just brought up here and the shell is being told
+    const top = open.find((w) => w.focused);
+    const topKey = top ? top.key ?? top.app : null;
+    if (winFront && (winFront.key === topKey || Date.now() - winFront.at > WIN_FRONT_MS || !keys.has(winFront.key))) winFront = null;
+    if (topKey && !winFront && !winLeaving.has(topKey)) { const s = layer.get(topKey)?.state(); if (s && (!s.focused || s.minimized)) layer.get(topKey).focus(); }
+  } finally { winSync = false; }
+  // a move asked for somewhere else (by voice from the phone, REST, MCP): done here once, on the window it names
+  const asked = view.workspace.asked ?? null;
+  if (winAskSeen === null) winAskSeen = asked?.n ?? 0;
+  else if (asked && asked.n > winAskSeen) { winAskSeen = asked.n; layer.run(asked.command, { window: asked.window }); }
+  winHistory();
+  winSayFront();
+}
+
+/** The settings page of the app or plugin in a window: a dialog over everything, never the window's own body. */
+function drawWindowSettings(view, commands, w) {
+  const settings = view.appSettings?.[w.app];
+  if (settings?.open) pageOverlays.push(settingsDialog(settings, commands, drawSettings(w, settings, commands, editedOf(view, w.app), editingOf(view, w.app), { bare: true })));
+}
+
+/**
+ * One open app or plugin in its window. The frame is the library's; this says what its bar holds besides the app's
+ * own pieces (the gear, Pin, Desktop while it fills the screen) and draws what is inside. Until an app has a page
+ * here, its window says what is coming and has a button back to the desktop.
+ */
+function drawWindow(view, commands, w) {
   // which of its app's windows this is (New window): the app's id for its first, `<app>--<n>` for another one. Its
   // page, scroll and what is typed are its own; the app's data, settings and look are shared
   const key = w.key ?? w.app;
-  const self = { window: key };
   const open = commands.get('amberx.open');
   const address = (button) => `${w.address}/button:${button}`;
-  const pin = w.pinned ? commands.get('amberx.unpin') : commands.get('amberx.pin');
-  // every app has a settings screen of its own (amberx-app-settings@1); it shows inside the app's window
-  const settings = view.appSettings?.[w.app];
-  const settingsButton = settings
-    ? [settings.open
-      ? actionButton(settings.close, commands, 'fx-iconbtn is-active', { label: `Close ${settings.label}`, title: 'Close settings', pressed: true }, ...parts(icon('settings')))
-      : commandButton(commands.get('amberx.settings.open'), { app: w.app }, 'fx-iconbtn', { address: address('settings'), label: `Open ${settings.label}`, title: 'Settings', pressed: false }, ...parts(icon('settings')))]
-    // a plugin of an app in a window of its own (its desktop icon): its settings page shows in its app's window
-    : onDesktop.apps.get(w.app)?.kind === 'plugin'
-      ? [actionButton({ command: 'amberx.settings.show', args: { owner: w.app }, address: address('settings'), label: `Open ${w.label} settings` }, commands, 'fx-iconbtn', { label: `Open ${w.label} settings`, title: 'Settings', pressed: false }, ...parts(icon('settings')))]
-      : [];
-  // the title bar (desktop-look@1): Close in the corner, then Minimize, then Maximize, nothing outside them; on the left
-  // (as it starts) or the right. The app's tile and name between, and Settings and Pin at the other end
-  const looks = view.deskLook?.prefs ?? null;
-  const rightSide = looks?.buttons === 'right';
-  // the way back to the desktop is the dock's: a window's bar has it only while the dock cannot be seen (it hides by
-  // itself, or its Desktop button is off) and the window covers the desktop. It sits with Settings and Pin, never in the corner
+  const info = onDesktop.apps.get(w.app);
   const home = commands.get('amberx.desktop');
-  const dockPrefs = view.dock?.prefs ?? null;
-  const dockHidden = dockPrefs?.show === 'auto' || (dockPrefs?.buttons ?? DOCK_START).find((b) => b.id === 'desktop')?.on === false;
-  const back = (w.maximized || placement === 'tab') && dockHidden && home
-    ? [commandButton(home, {}, 'fx-iconbtn', { address: address('desktop'), label: 'Back to the desktop', title: 'Desktop' }, ...parts(icon('home')))]
-    : [];
-  const lightList = [
-    rowButton(commands.get('amberx.window.close'), self, 'amberx-light amberx-light--close', { address: address('close'), label: `Close ${w.label}`, title: 'Close' }, ...parts(icon('x'))),
-    // a dialog is closed, never minimized or made bigger; a tab already fills the desktop
-    ...(placement === 'dialog' ? [] : [rowButton(commands.get('amberx.window.minimize'), self, 'amberx-light amberx-light--min', { address: address('minimize'), label: `Minimize ${w.label}`, title: 'Minimize' })]),
-    ...(placement !== 'window' ? [] : [rowButton(commands.get('amberx.window.maximize'), self, 'amberx-light amberx-light--max', { address: address('maximize'), label: w.maximized ? `Restore ${w.label}` : `Maximize ${w.label}`, title: w.maximized ? 'Restore' : 'Maximize', pressed: w.maximized })]),
+  // every app has a settings screen of its own (amberx-app-settings@1); a plugin of an app in a window of its own
+  // (its desktop icon) has its settings page: the gear of the bar opens it, and closes it while it is open
+  const settings = view.appSettings?.[w.app];
+  const gearOf = settings
+    ? (settings.open ? { command: settings.close?.command, args: settings.close?.args ?? {}, label: `Close ${settings.label}`, pressed: true } : { command: 'amberx.settings.open', args: { app: w.app }, label: `Open ${settings.label}`, pressed: false })
+    : info?.kind === 'plugin' ? { command: 'amberx.settings.show', args: { owner: w.app }, label: `Open ${w.label} settings`, pressed: false } : null;
+  const gear = gearOf && commands.get(gearOf.command) ? gearOf : null;
+  const shownIcon = view.desktop.tiles.find((t) => t.id === w.app)?.icon ?? w.icon ?? DEFAULT_ICON;
+  const have = deskWindows.get(key);
+  const full = have ? have.state().fullScreen : false;
+  // the buttons a bar has besides the app's own: Pin (an app with no icon on the desktop has no pin in the dock
+  // either), and the way back to the desktop while the window covers it, the dock included
+  const pin = w.pinned ? commands.get('amberx.unpin') : commands.get('amberx.pin');
+  const extras = [
+    ...(full && home ? [{ kind: 'button', id: 'desktop', label: 'Desktop', icon: 'home', command: home.id, args: {}, priority: 6 }] : []),
+    ...(info?.desktop === false || !pin ? [] : [{ kind: 'button', id: 'pin', label: w.pinned ? 'Unpin' : 'Pin', icon: 'star', command: pin.id, args: { app: w.app }, priority: 3 }]),
   ];
-  // on the right they come the other way round, so Close is the last one, in the corner (and the keyboard goes left to right)
-  const lights = el('div', 'amberx-lights', { role: 'group', 'aria-label': 'Window' }, ...(rightSide ? lightList.reverse() : lightList));
-  // an app with no icon on the desktop (its plugins each have their own) has no pin in the dock either: no Pin button
-  const pinButton = onDesktop.apps.get(w.app)?.desktop === false ? []
-    : [commandButton(pin, { app: w.app }, `fx-iconbtn${w.pinned ? ' is-active' : ''}`, { address: address('pin'), label: w.pinned ? `Unpin ${w.label} from the dock` : `Pin ${w.label} to the dock`, title: w.pinned ? 'Unpin from the dock' : 'Pin to the dock', pressed: w.pinned }, ...parts(icon('star')))];
-  const controls = el('div', 'amberx-winbtns', {}, ...back, ...settingsButton, ...pinButton);
+  const app = { id: w.app, name: w.label, icon: shownIcon, ...(info?.titleBar ? { titleBar: info.titleBar } : {}), ...(info?.window ? { window: info.window } : {}), ...(typeof info?.dialog === 'string' ? { dialog: info.dialog } : {}) };
+  const host = { ...(gear ? { gear } : {}), extras };
+  const values = { pin: { pressed: Boolean(w.pinned), label: w.pinned ? 'Unpin' : 'Pin' } };
+  const win = have ?? deskWindows.open({ id: key, app, address: w.address, host, values });
+  if (have) win.update({ app, host, values });
+  else {
+    // right-click (or hold down) on the title bar: its settings page, its plugins' pages, every settings page, New window
+    win.bar.addEventListener('contextmenu', (e) => { const rec = winShown.get(key); if (rec?.menu.length) openCtx(e, rec.menuLabel, rec.w.address, rec.menu, winCommands); });
+    // a window that opened as it was left, filling the screen, shows the way back to the desktop at once
+    if (win.state().fullScreen && home) win.update({ host: { ...host, extras: [{ kind: 'button', id: 'desktop', label: 'Desktop', icon: 'home', command: home.id, args: {}, priority: 6 }, ...extras] } });
+  }
+  if (win.state().minimized) win.restore();
+  // where the dock lets an app be open more than once: New window is one more item of its title bar's menu
+  const another = view.dock?.prefs?.multi && !info?.single ? [{ separator: true }, { id: 'new-window', label: 'New window', hint: `Open another window of ${w.name ?? w.label}`, command: 'amberx.window.new', args: { app: w.app } }] : [];
+  const menu = settings?.menu?.length ? [...settings.menu, ...another]
+    : info?.kind === 'plugin' ? [{ id: 'settings', label: `${w.label} settings`, command: 'amberx.settings.show', args: { owner: w.app } }, { id: 'all', label: 'All settings', command: 'amberx.settings.all', args: {} }, ...desktopItem(w.app, w.label), ...another]
+      : another.slice(1);
+  winShown.set(key, { w, icon: shownIcon, menu, menuLabel: settings?.menu?.length ? `${w.label}: settings` : w.label, look: winShown.get(key)?.look ?? [] });
+
   const tileOf = view.desktop.tiles.find((t) => t.id === w.app);
   // an app installed from a manifest has its own app menu and nav (amberx-app@1); the shell made them, the page draws them
   const own = view.appViews?.[key] ?? view.appViews?.[w.app];
@@ -81,78 +356,43 @@ function drawWindow(view, commands, w, tabbed = []) {
       : onDesktop.apps.get(w.app)?.desktop === false ? `Each part of ${w.label} opens in its own window. Pick one from the list in this window, or use its icon on the desktop.`
         : `${w.label} is still being built. Its screen will open right here as soon as it is ready.`),
     commandButton(home, {}, 'fx-btn fx-btn--primary', { address: address('back-to-desktop'), title: 'Show the desktop', inert: Boolean(editing) }, ...parts(icon('home'), words('Back to the desktop')))), editing, edited?.layout?.piece, commands);
-  // where the nav sits is the layout's to say; on a narrow screen the stylesheet lays a nav out as a strip, so it goes above the screen
-  const side = root.hasAttribute('data-fx-narrow') ? 'top' : edited?.layout?.nav ?? 'left';
+  // where the nav sits is the layout's to say; in a window as narrow as a phone (whatever the screen) the nav is a
+  // strip above the screen: what is inside follows the width of its window, not of the screen
+  const narrow = root.hasAttribute('data-fx-narrow') || win.body.getAttribute('data-axf-window-width') === 'phone';
+  const side = narrow ? 'top' : edited?.layout?.nav ?? 'left';
   const navCell = () => el('div', 'fx-split__cell', {}, drawAppNav(w, own.nav, commands, editing, side));
   const screenCell = () => el('div', 'fx-split__cell fx-grow', {}, screen);
-  const name = el('span', 'amberx-titlebar', {}, art(tileOf?.icon ?? w.icon ?? DEFAULT_ICON, toneOf(w.app)), el('span', 'fx-window__name', {}, w.label));
-  const titleBar = el('header', 'fx-window__title', { 'data-amberx-buttons': rightSide ? 'right' : 'left' }, ...(rightSide ? [controls, name, lights] : [lights, name, controls]));
-  // right-click (or hold down) on the title bar: its settings page, its plugins' pages, every settings page
-  // where the dock lets an app be open more than once: New window is one more item of its title bar's menu
-  const another = view.dock?.prefs?.multi && !onDesktop.apps.get(w.app)?.single ? [{ separator: true }, { id: 'new-window', label: 'New window', hint: `Open another window of ${w.name ?? w.label}`, command: 'amberx.window.new', args: { app: w.app } }] : [];
-  if (settings?.menu?.length) titleBar.addEventListener('contextmenu', (e) => openCtx(e, `${w.label}: settings`, w.address, [...settings.menu, ...another], commands));
-  else if (onDesktop.apps.get(w.app)?.kind === 'plugin') titleBar.addEventListener('contextmenu', (e) => openCtx(e, w.label, w.address, [
-    { id: 'settings', label: `${w.label} settings`, command: 'amberx.settings.show', args: { owner: w.app } },
-    { id: 'all', label: 'All settings', command: 'amberx.settings.all', args: {} },
-    ...desktopItem(w.app, w.label),
-    ...another,
-  ], commands));
-  else if (another.length) titleBar.addEventListener('contextmenu', (e) => openCtx(e, w.label, w.address, another.slice(1), commands));
-  // the screens opened as tabs: a tab each, the one on top marked; a press brings that one to the top
-  const tabStrip = placement === 'tab'
-    ? [el('div', 'fx-tabs', { role: 'tablist', 'aria-label': 'Screens opened as tabs', 'data-axf-tab-group': 'desktop-tabs', 'data-fx-ctx-target': 'tab-group' }, ...tabbed.map((t) => {
-      const mineTab = (t.key ?? t.app) === key;
-      const tab = el('button', `fx-tab${mineTab ? ' is-active' : ''}`, { type: 'button', role: 'tab', 'aria-selected': String(mineTab), 'data-axf-target': `${t.address}/tab:open`, 'data-axf-command': open?.id, title: t.app === w.app ? t.label : `Show ${t.label}` }, words(t.label));
-      if (!mineTab) tab.addEventListener('click', (e) => { e.stopPropagation(); void run('amberx.window.show', { window: t.key ?? t.app }); });
-      return tab;
-    }))]
-    : [];
-  const node = el('section', `fx-window${w.focused ? ' is-focused' : ''}${w.maximized || placement === 'tab' ? ' is-maximized' : ''}`, { role: 'dialog', 'aria-modal': placement === 'dialog' ? 'true' : undefined, 'aria-label': w.label, 'data-axf-target': w.address, 'data-axf-window': w.app, 'data-axf-window-key': key, 'data-axf-nav-side': side, 'data-axf-opens-in': placement, 'data-amberx-bar': looks?.bar ?? 'medium' },
-    ...tabStrip,
-    titleBar,
+  // what is inside the frame: the edit bar, the app's menu bar, then its screen (beside or under its nav)
+  // axf-asset: page:amberx.window
+  win.body.replaceChildren(el('div', 'amberx-winpage', {},
     ...(editing?.bar ? [drawEditBar(w, editing, commands, landing?.toggle)] : []),
     ...(own?.menu?.menus?.length && edited?.layout?.showMenubar !== false ? drawAppMenu(w, own.menu, commands, editing, edited) : []),
     el('div', 'fx-window__body', {}, landing?.matrix ? drawMatrix(w, landing.matrix, commands) : own?.nav && !own.nav.empty
       ? el('div', `fx-split ${side === 'top' ? 'fx-split--v' : 'fx-split--h'}`, {}, ...(side === 'right' ? [screenCell(), navCell()] : [navCell(), screenCell()]))
-      : screen));
+      : screen)));
+  const node = win.node;
+  node.setAttribute('data-axf-nav-side', side);
+  // how tall its bar is: the skin's, until the person picks Small or Large for themselves (desktop-look@1)
+  node.setAttribute('data-amberx-bar', view.deskLook?.prefs?.bar ?? 'medium');
   // its settings page (the app's or a plugin's) is a dialog over everything, never the window's own body
-  if (settings?.open) pageOverlays.push(settingsDialog(settings, commands, drawSettings(w, settings, commands, edited, editing, { bare: true })));
-  // a tap anywhere on a window behind brings it to the top: the same command its dock button runs
-  if (!w.focused) node.addEventListener('click', () => { void run('amberx.window.show', self); });
+  drawWindowSettings(view, commands, w);
   // an app that overrides axHub wears its own preset theme: the stylesheet scopes it to this window, and what the
   // look keys off the root (button fill, card variant) is stamped on the window instead
   const look = view.appLooks?.[w.app];
+  const wore = winShown.get(key).look ?? [];
+  const wears = [];
   if (look) {
-    for (const [k, v] of Object.entries(look.attrs ?? {})) if (/^data-fx-[a-z-]+$/.test(k)) node.setAttribute(k, String(v));
-    if (look.skin?.id) node.setAttribute('data-fx-skin', look.skin.id);
+    for (const [k, v] of Object.entries(look.attrs ?? {})) if (/^data-fx-[a-z-]+$/.test(k)) { node.setAttribute(k, String(v)); wears.push(k); }
+    if (look.skin?.id) { node.setAttribute('data-fx-skin', look.skin.id); wears.push('data-fx-skin'); }
   }
-  // the room above the dock: a tab fills it, a dialog sits in the middle of it
-  const room = placement === 'window' ? null : $('amberx-main').getBoundingClientRect();
-  if (placement === 'tab') {
-    place(node, { x: room.left, y: room.top, width: room.width, height: room.height, z: w.z });
-    return node;
-  }
-  if (placement === 'dialog') {
-    // at its window's size, never bigger than the room; behind it a backdrop over whatever is open. A press beside
-    // it, or Escape, closes it and gives that back
-    const width = Math.min(Number(w.width) || 0, room.width);
-    const height = Math.min(Number(w.height) || 0, room.height);
-    place(node, { x: room.left + (room.width - width) / 2, y: room.top + (room.height - height) / 2, width, height, z: w.z });
-    const close = commands.get('amberx.window.close');
-    const back = el('div', 'fx-backdrop', { 'data-axf-dialog-of': w.app, 'aria-hidden': 'true' });
-    place(back, { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight, z: w.z });
-    if (close) {
-      back.addEventListener('click', (e) => { e.stopPropagation(); void run(close.id, self); });
-      node.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !ctxMenu && !rowMenu) { e.stopPropagation(); void run(close.id, self); } });
-    }
-    return [back, node];
-  }
-  place(node, w);
-  return node;
+  for (const k of wore) if (!wears.includes(k)) node.removeAttribute(k);
+  winShown.get(key).look = wears;
+  return win;
 }
 
 /** The nav of the app in this window: its plugins' entries, a section per group. Every entry runs its command. */
 function drawAppNav(w, nav, commands, editing, side) {
+  // axf-asset: page:amberx.window#nav
   const node = el('nav', 'fx-nav fx-nav--list', { 'aria-label': `${w.label} navigation`, 'data-axf-nav': nav.id, 'data-orient': side === 'top' ? 'horizontal' : undefined });
   for (const section of nav.sections) {
     const box = el('div', 'fx-nav__section', {});

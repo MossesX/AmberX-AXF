@@ -373,22 +373,23 @@ async function main() {
   const deskKnown = new Set([...deskCss.matchAll(/\.(amberx-[a-z0-9_-]+)/g)].map((m) => m[1]));
   const deskUnknown = [...deskClasses].filter((c) => !deskKnown.has(c));
   check('every class of the page\'s own is laid out by the desktop\'s stylesheet', deskClasses.size >= 10 && deskUnknown.length === 0, deskUnknown.join(', '));
-  // the one thing the script writes on an element is where a window is: `place`, the rectangle and stacking order
-  // the windows engine gave it. Everything else about how the page looks is the stylesheet's.
-  const placeFn = /\nfunction place\(node, w\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
+  // where a window is (its rectangle and stacking order, as the windows engine gave them) is written by the window
+  // and dialog library (/windows.mjs), in one place; the page's own script places no window. Everything else about
+  // how the page looks is the stylesheet's.
+  const placeFn = /\n  const put = \(node: WinNode, r: Rect, z: number\) => \{\n([\s\S]*?)\n  \};\n/.exec(read('framework/libs/windows/index.ts'))?.[1] ?? '';
   // a part of a panes@1 screen gets the width the panes engine gave it, the same way: one function, one property
   const paneFn = /\nfunction placePane\(node, width\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
   // a right-click menu opens where the press was, the same way: one function, the two sides of a point
   const menuFn = /\nfunction placeMenu\(node, x, y\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
   // a widget on the desktop gets its cells of the grid, the same way: one function, counts as custom properties
   const cellsFn = /\nfunction placeCells\(node, cells\) \{\n([\s\S]*?)\n\}\n/.exec(js)?.[1] ?? '';
-  const jsRest = js.replace(placeFn, '').replace(paneFn, '').replace(menuFn, '').replace(cellsFn, '');
+  const jsRest = js.replace(paneFn, '').replace(menuFn, '').replace(cellsFn, '');
   check('a widget gets its cells of the desktop\'s grid as counts, and that is all it sets: never a length', cellsFn.length > 0 && (cellsFn.match(/\.style\./g) ?? []).length === 1 && /setProperty\(`--amberx-w\$\{k\}`, String\(Math\.round\(/.test(cellsFn) && !/px|rem|em\b/.test(cellsFn), cellsFn);
   check('a right-click menu is put where the press was, and that is all it sets', menuFn.length > 0 && (menuFn.match(/\.style\./g) ?? []).length === 1 && /\[\['left', x\], \['top', y\]\]/.test(menuFn), menuFn);
   check('a pane gets the width the panes engine gave it, and that is all it sets', paneFn.length > 0 && (paneFn.match(/\.style\./g) ?? []).length === 1 && /setProperty\('width', /.test(paneFn) && !/;\s*\S/.test(paneFn.trim().replace(/;$/, '')), paneFn);
   check('the page has no inline style or script', !/<style|\\sstyle=|\\son[a-z]+=|<script(?![^>]*\bsrc=)/i.test(html) && !/\.style\b|style\s*=|cssText|innerHTML|insertAdjacentHTML|document\.write/.test(jsRest));
   const placed = [...placeFn.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]).sort();
-  check('a window is placed where the windows engine put it, and that is all the script sets', placeFn.length > 0 && placed.join() === 'height,left,top,width,z-index' && (placeFn.match(/\.style\./g) ?? []).length === 2 && !/setProperty\((?!side,|'z-index',)/.test(placeFn) && /w\.x.*w\.y.*w\.width.*w\.height/.test(placeFn) && /w\.z\b/.test(placeFn), placed.join());
+  check('a window is placed where the windows engine put it, by the window library and nowhere in the page\'s own script', placeFn.length > 0 && placed.join() === 'height,left,top,width,z-index' && (placeFn.match(/\.style\?\./g) ?? []).length === 2 && /r\.x.*r\.y.*r\.width.*r\.height/.test(placeFn) && !/\nfunction place\(/.test(js) && !/\bopensInOf\b/.test(js), placed.join());
   // every visual value is a token: no colour, size or font is written in the page or its script
   const literal = /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl)a?\(|\b\d+(?:\.\d+)?(?:px|rem|em|pt)\b|font-family|--fx-/i;
   check('the page and its script write no colour, size, font or token', !literal.test(html.replace(/<!--[\s\S]*?-->/g, '')) && !literal.test(js.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')));
