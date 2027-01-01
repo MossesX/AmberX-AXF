@@ -14,3 +14,7 @@
 [data-fx-narrow] .fx-ctx .fx-menu__sub { position: static; min-width: 0; box-shadow: none; border: 0; padding: 0 0 0 var(--fx-dens-gap-3xl); animation: none; }
 [data-fx-narrow] .fx-ctx { max-block-size: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
 
+/* depth (lib-polish, depth.menu): a menu and a drop-down's list read as the menu layer. The layer's background wears
+   the menu's own see-through; their edge is their own border, so the layer's plain edge is not drawn as well */
+.fx-popover[data-fx-depth='menu'] { background-color: color-mix(in srgb, var(--fx-depth-menu-bg) calc(var(--fx-opacity-menu) * 100%), transparent); outline: none; }
+.fx-pick__panel[data-fx-depth='menu'] { outline: none; }

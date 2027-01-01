@@ -330,7 +330,11 @@ r = await shell.voice('all settings');
 const place = await pages.place();
 check('"all settings" lists Desktop settings first, then every app and plugin, apps first with their plugins', r.ok && place.toggle.on && same(place.screen!.rows.map((x) => [x.id, x.kind, x.where]), [['amberx-desktop', 'Desktop', 'This desktop'], ['notes', 'App', 'An app'], ['helper', 'Plugin', 'Part of Notes'], ['quiet', 'Plugin', 'Part of Notes'], ['chimes', 'Plugin', 'A plugin on its own']]));
 check('each row says what it has', same(place.screen!.rows.slice(1).map((x) => x.words), ['2 settings, 1 changed', '2 settings, all on their defaults', 'It only answers a ping and has nothing to choose.', '10 settings, all on their defaults']));
-check('Appearance is first of all, in a box of its own, and names no app or plugin', place.screen!.appearance?.id === 'appearance' && !/notes|helper|quiet|chimes/i.test(JSON.stringify(place.screen!.appearance)));
+// (its Polish section has quiet hours: the plugin called quiet can only be told from them by what is around it, so
+// the section is looked through for the other three)
+const { polish: lookPolish, ...lookBox } = place.screen!.appearance ?? ({} as NonNullable<typeof place.screen>['appearance'] & object);
+check('Appearance is first of all, in a box of its own, and names no app or plugin', place.screen!.appearance?.id === 'appearance' && !/notes|helper|quiet|chimes/i.test(JSON.stringify(lookBox)) && !/\b(?:notes|helper|chimes)\b/i.test(JSON.stringify(lookPolish ?? {})));
+check('…with Polish under the skin and its side (polish-panel@1)', lookPolish?.$axf === 'polish-panel@1' && lookPolish.look[0]!.key === 'polish.level');
 r = await press(place.screen!.rows[4]!.open);
 // its window is not open: the page comes up by itself, a dialog over the list, which stays; a window is made only to carry it
 const chimesWindows = async () => (await shell.workspace()).windows.filter((w) => w.app === 'chimes');

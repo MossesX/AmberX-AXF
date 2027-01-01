@@ -37,6 +37,13 @@
    "decl": "DEFAULTS",
    "label": "Hub sync",
    "why": "The axHub project a hub sync talks to."
+  },
+  {
+   "scope": "polish",
+   "module": "framework/libs/polish/prefs.ts",
+   "decl": "POLISH_PREFS_DEFAULTS",
+   "label": "Polish",
+   "why": "polish@1: the person's polish choices (level, motion, glow, sounds) on top of the skin; its motion switch is not the dock's own icon animation (DOCK_DEFAULTS.motion in framework/core/amberx-desktop.ts)."
   }
  ],
  "distinct": [],

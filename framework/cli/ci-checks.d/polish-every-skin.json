@@ -1,0 +1,7 @@
+{
+  "id": "polish-every-skin",
+  "job": "engine",
+  "what": "a change to a shipped skin runs every polish piece against every skin, light and dark, as one check (the polish library, motion, depth, loading, lists, controls, windows and sounds tests; polish-skins is its own check): each of those tests walks every skin in framework/assets/skin, so a skin change that breaks a polish token, a readable text colour or a sound set is caught by the test that covers it, while each piece's own check still runs when its own files change",
+  "run": "npx -y tsx framework/libs/polish/polish.test.ts && npx -y tsx framework/libs/polish/motion.test.ts && npx -y tsx framework/libs/polish/depth.test.ts && npx -y tsx framework/libs/polish/loading.test.ts && npx -y tsx framework/libs/polish/lists-polish.test.ts && npx -y tsx framework/libs/polish/controls-polish.test.ts && npx -y tsx framework/libs/polish/windows-polish.test.ts && npx -y tsx framework/libs/polish/sounds.test.ts",
+  "paths": ["framework/assets/skin/", "framework/cli/ci-checks.d/polish-every-skin.json"]
+}

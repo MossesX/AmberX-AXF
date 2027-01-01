@@ -313,6 +313,7 @@ function paint() {
   const putBack = keepPlace();
   const pickBack = keepOpenPick();
   const wasOpen = openNow();
+  polishBefore();
   // a menu that hangs from a button (a page's navigation, a row's More) goes when a draw has that button no more
   const menuFor = (owner) => [...document.querySelectorAll('[data-axf-menu-for]')].some((n) => n.getAttribute('data-axf-menu-for') === owner);
   const hung = ctxMenu?.owner && menuFor(ctxMenu.owner) ? ctxMenu : null;
@@ -321,6 +322,8 @@ function paint() {
     paintView();
     if (hung && ctxMenu === hung && !menuFor(hung.owner)) { ctxMenu = null; paintView(); }
     markShown(wasOpen); painted = true; fitRoom(); fitRows();
+    // the draw is over: a menu or a dialog that is new comes in, one this draw no longer has goes out (lib-polish)
+    deskPolish.done();
   } catch (e) {
     pageErrors.report('draw', e);
     // (the grey shapes of the first load are no page: they go too)
@@ -330,6 +333,8 @@ function paint() {
   putBack();
   // (after the scroll is back where it was: the open drop-down's list is placed from where its field is now)
   pickBack();
+  // (after the scroll is back: what moves is measured where it really is)
+  polishDraw();
   syncMenuHistory();
   if (focusNext) {
     // where the keyboard goes next is kept until that control is really there and has it: a draw that lands in
@@ -346,6 +351,9 @@ function paint() {
       if (focusNext === want) { focusNext = ''; focusWant = ''; }
     });
   }
+  // last of all (after the scroll is back, and after the keyboard's place is asked for above: the lists are looked
+  // at with the next frame, once the keyboard is where it goes, so the page is styled once)
+  polishAfter();
 }
 // an open right-click menu closes on a press anywhere else, and on Escape
 // (the button a menu hangs from closes it itself: drawn again under the finger, its own press would be lost)

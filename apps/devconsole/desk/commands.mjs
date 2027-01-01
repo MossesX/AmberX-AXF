@@ -10,6 +10,19 @@ function toast(message, tone = 'danger', action = null) {
   }
   $('amberx-toasts').append(note);
   setTimeout(() => note.remove(), action ? 10000 : 6000);
+  noticeSignal();
+}
+
+/**
+ * Tell the polish library's sounds a notice came in (polish@1 signals: `axf-polish-signal`). It answers something he
+ * just did while a press of his is on its way (or right after a tap or a key); anything else is a live update he did
+ * not cause, and that plays nothing. A page without the library hears nothing and nothing breaks.
+ */
+function noticeSignal() {
+  try {
+    const userCaused = (busy && !busyQuiet) || navigator.userActivation?.isActive === true;
+    document.dispatchEvent(new CustomEvent('axf-polish-signal', { detail: { kind: 'notice', userCaused } }));
+  } catch { /* no sound is never a broken page */ }
 }
 
 /* ------------------------------------------------------------------ commands */
@@ -35,7 +48,7 @@ async function run(command, args = {}, quiet = false, say = false, after = null)
   $('amberx-view').setAttribute('aria-busy', 'true');
   const fill = quiet ? null : fills(command, args);
   clearTimeout(loadTimer);
-  if (fill) loadTimer = setTimeout(() => { focusAfterLoad = document.activeElement?.getAttribute?.('data-axf-target') ?? ''; loading = fill; paint(); }, LOAD_AFTER_MS);
+  if (fill) loadTimer = setTimeout(() => { focusAfterLoad = document.activeElement?.getAttribute?.('data-axf-target') ?? ''; loading = fill; paint(); }, loadAfterMs());
   try {
     // what was typed into a rule and not sent yet goes first: no press ever leaves typed words behind
     const typed = await flushEdit();

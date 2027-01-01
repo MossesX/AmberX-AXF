@@ -22,7 +22,8 @@ const skel = (w, kind = '') => el('span', `fx-skel${kind ? ` fx-skel--${kind}` :
 let loading = null;
 let loadTimer = 0;
 let focusAfterLoad = '';
-const LOAD_AFTER_MS = 150;
+/** How long a press waits for its answer before the grey shapes show: the look's own blink (the polish library's loading delay). */
+const loadAfterMs = () => polishDelay(root);
 /** What a command of a panes screen fills: the opened item (`show`, `next`, `previous`) or the list (`open`). */
 function fills(command, args) {
   const dot = command.indexOf('.');

@@ -34,6 +34,23 @@
 /* full screen: the whole screen, the dock included; no edge, corner or shadow to show */
 .axf-windows-frame.is-fullscreen { border-radius: 0; border-width: 0; box-shadow: none; }
 
+/* ---- depth (lib-polish, depth.window): a window reads as the top layer. The layer's background wears the skin's
+   see-through, its edge light lies over the skin's own window shadow, and the window that has the focus stands
+   higher: the layer's shadow under it and the soft glow of what is focused around it (glow.focus; nothing when the
+   person switched glows off). The window's own edge is the frame's border, so the layer's plain edge is not drawn. ---- */
+[data-axf-windows] .axf-windows-frame.fx-window[data-fx-depth='window'] { background-color: color-mix(in srgb, var(--fx-depth-window-bg) calc(var(--fx-opacity-settings) * var(--fx-desk-win-alpha) * 100%), transparent); box-shadow: var(--fx-depth-window-edge), var(--fx-desk-win-shadow-back); }
+[data-axf-windows] .axf-windows-frame.fx-window[data-fx-depth='window']:not(:focus-visible) { outline: none; }
+[data-axf-windows] .axf-windows-frame.fx-window[data-fx-depth='window'].is-focused { box-shadow: var(--axf-glow-ring), var(--fx-depth-window-edge), var(--fx-desk-win-shadow), var(--fx-depth-window-shadow); }
+/* (calm: one layer down, as every layer steps) */
+[data-fx-polish-level='calm'] [data-axf-windows] .axf-windows-frame.fx-window[data-fx-depth='window'].is-focused { box-shadow: var(--axf-glow-ring), var(--fx-depth-window-edge), var(--fx-desk-win-shadow), var(--fx-depth-menu-shadow); }
+[data-axf-windows] .axf-windows-frame.fx-window[data-fx-depth='window'].is-fullscreen { box-shadow: none; }
+/* a dialog is a window too: the layer's background under the dialog's own see-through */
+.axf-windows-dialog[data-fx-depth='window']:not([data-fx-dialog-surface]) { background-color: color-mix(in srgb, var(--fx-depth-window-bg) calc(var(--fx-opacity-dialog) * 100%), transparent); }
+/* motion switched off (the person's switch): the screen behind a dialog does not fade in either */
+[data-fx-polish-motion='off'] .axf-windows-dialog-layer > .fx-backdrop { animation: none; }
+/* on its way out (lib-polish): it takes no tap while it shrinks back to what it was opened from */
+[data-axf-polish-leaving], [data-axf-polish-leaving] * { pointer-events: none; }
+
 /* ---- the edges and corners a window is resized by: they lie outside the window (under it, so they cover nothing of
    it: never a window button, never a scroll bar), a cursor's width for a mouse and a thumb's for a finger ---- */
 .fx-window__grips.axf-windows-grips { --axf-windows-handle: calc(var(--fx-space) * 2.5); }

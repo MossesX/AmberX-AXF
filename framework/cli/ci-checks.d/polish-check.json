@@ -1,0 +1,7 @@
+{
+  "id": "polish-check",
+  "job": "engine",
+  "what": "polish-check@1 (framework/libs/polish/check.ts): no app or plugin of the new console and no part of the framework writes its own keyframes (@keyframes, element.animate), its own times (animation or transition durations, delays and easings written as literal values instead of the tokens) or its own sounds (audio files, Audio elements, AudioContext, vibrate); each finding names the file, the line and what to use instead (the polish library, turned up or down in the manifest); the polish library and the looktokens and customize engines are allowed; the units that offended when the check landed are on its known offenders list and report as warnings, anything else fails; the old console is not looked at",
+  "run": "npx -y tsx framework/libs/polish/check.test.ts",
+  "paths": ["framework/libs/", "framework/ui/", "framework/react/", "framework/core/", "apps/devconsole/desk/", "apps/devconsole/main.mjs", "apps/devconsole/desktop.css", "apps/devconsole/page-parts.mjs", "apps/devconsole/index.html", "apps/devconsole/plugins/", "framework/cli/ci-checks.d/polish-check.json"]
+}

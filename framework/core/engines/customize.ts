@@ -13,6 +13,7 @@
  */
 import spec from '../../schemas/customize.json';
 import iconSpec from '../../schemas/icon-sets.json';
+import { keyframesCss, keyframesOf } from './polish.mjs';
 
 export type CustomValue = string | number | boolean;
 export type CustomValues = Record<string, CustomValue>;
@@ -187,19 +188,8 @@ const SHADOW: Record<string, string> = { none: 'none', sm: 'var(--fx-shadow-sm)'
 const SPEED: Record<string, number> = { fast: 0.5, normal: 1, slow: 2 };
 const EASE: Record<string, string> = { linear: 'linear', 'ease-out': 'ease-out', 'ease-in-out': 'ease-in-out', spring: 'cubic-bezier(.34,1.56,.64,1)' };
 
-/** Keyframes the entrance animations use (one copy per sheet). */
-export const CUSTOM_KEYFRAMES = [
-  '@keyframes axf-cu-fade{from{opacity:0}}',
-  '@keyframes axf-cu-slide-down{from{opacity:0;transform:translateY(-12px)}}',
-  '@keyframes axf-cu-slide-up{from{opacity:0;transform:translateY(12px)}}',
-  '@keyframes axf-cu-slide-start{from{opacity:0;transform:translateX(-16px)}}',
-  '@keyframes axf-cu-scale{from{opacity:0;transform:scale(.92)}}',
-  '@keyframes axf-cu-bounce{0%{opacity:0;transform:scale(.8)}60%{opacity:1;transform:scale(1.05)}100%{transform:scale(1)}}',
-  '@keyframes axf-cu-flip{from{opacity:0;transform:perspective(400px) rotateX(-70deg)}}',
-  '@keyframes axf-cu-blur{from{opacity:0;filter:blur(6px)}}',
-  '@keyframes axf-cu-pulse{50%{transform:scale(1.06)}}',
-  '@keyframes axf-cu-flash{from{background:var(--axf-cu-click)}}',
-].join('\n');
+/** Keyframes the entrance animations use (one copy per sheet): the framework's one set (polish@1, engines/polish.mjs). */
+export const CUSTOM_KEYFRAMES = keyframesCss(keyframesOf('axf-cu-'));
 
 const split = (sel: string) => sel.split(',').map((s) => s.trim()).filter(Boolean);
 /** Raised specificity so a choice beats the engine's own rules without !important. */

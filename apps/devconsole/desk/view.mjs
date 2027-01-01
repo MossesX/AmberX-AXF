@@ -22,6 +22,7 @@ function paintView() {
   }
   applyLook(view.look);
   refreshLook(view.lookKey);
+  applyPolish(view.polish);
   // the wallpaper (each person's own): the side worn now, again when the device goes dark or light
   walls = view.deskLook?.walls ?? null;
   applyWall();
@@ -37,6 +38,8 @@ function paintView() {
   const dp = view.dock?.prefs;
   if (dockRow) {
     for (const k of ['size', 'spacing', 'show', 'motion', 'side']) dockRow.setAttribute(`data-amberx-dock-${k}`, String(dp?.[k] ?? { size: 'medium', spacing: 'normal', show: 'always', motion: 'full', side: 'start' }[k]));
+    // Light drops the lift and the press-in, Off moves nothing: the polish library's pieces, turned off on the row (polish@1)
+    if ((dp?.motion ?? 'full') === 'full') dockRow.removeAttribute('data-fx-polish-off'); else dockRow.setAttribute('data-fx-polish-off', 'motion.press depth.lift');
     // hiding by itself it floats over the windows, so it sits on the page itself; else it is the desktop's bottom row
     const home = dockAuto() ? document.body : $('root');
     if (dockRow.parentElement !== home) home.append(dockRow);
@@ -94,8 +97,9 @@ function viewingNote(view) {
 
 /** Before the shell's first answer: grey shapes where the desktop's icons will be, so the page is never blank. */
 function paintLoading() {
-  const cell = () => el('div', 'amberx-icons__cell', { 'aria-hidden': 'true' }, el('span', 'amberx-tile', { 'data-fx-row': '' }, el('span', 'amberx-art fx-skel', { 'data-tone': 'system' }), skel(5)));
+  // (shapes of the polish library's shimmer: they show only when the first answer takes longer than a blink)
+  const cell = () => polishOwnShape(el('div', 'amberx-icons__cell', { 'aria-hidden': 'true' }, el('span', 'amberx-tile', { 'data-fx-row': '' }, el('span', 'amberx-art fx-skel', { 'data-tone': 'system' }), skel(5))));
   $('amberx-view').setAttribute('aria-busy', 'true');
-  $('amberx-view').replaceChildren(el('div', 'amberx-icons', { 'data-axf-target': 'view:amberx-desktop/part:loading' }, el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps, loading' }, ...Array.from({ length: 4 }, cell))));
+  $('amberx-view').replaceChildren(el('div', 'amberx-icons', { 'data-axf-target': 'view:amberx-desktop/part:loading' }, el('div', 'amberx-icons__list', { role: 'list', 'aria-label': 'Apps, loading' }, polishLoadingGroup(document, Array.from({ length: 4 }, cell), { label: 'your apps' }))));
 }
 

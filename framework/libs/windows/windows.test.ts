@@ -765,6 +765,11 @@ async function walk() {
       pg.on('pageerror', (e: unknown) => errors.push(String(e)));
       const cdp = await ctx.newCDPSession(pg);
       const load = async () => { await pg.goto(`${base}/?mode=${mode}`); await pg.waitForFunction(() => (window as any).T?.ready === true); };
+      // this walk measures where things end up, so it looks once a move is over (a window grows in, slides to the dock,
+      // stretches to full screen: the polish library's moves, proved in framework/libs/polish/windows-polish.test.ts)
+      const rested = () => pg.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime))));
+      const evaluateNow = pg.evaluate.bind(pg);
+      pg.evaluate = async (...args: unknown[]) => { await rested(); return evaluateNow(...args); };
       await load();
       const shot = async (name: string) => { if (shotsAt) { await pg.waitForTimeout(250); await pg.screenshot({ path: path.join(shotsAt, `${size.name}-${mode}-${name}.png`) }); } };
       const rect = (id: string): Promise<Rect> => pg.evaluate((k: string) => (window as any).T.windows.get(k).state().rect, id);
@@ -873,7 +878,9 @@ async function walk() {
       const back = await pg.evaluate(() => ({ open: document.querySelectorAll('.axf-windows-dialog').length, focus: document.activeElement?.id }));
       check(`${tag} Escape closes it and the keyboard is back where it was`, back.open === 0 && back.focus === 'ask', back);
       await pg.evaluate(() => (window as any).T.ask());
-      check(`${tag} Back closes it`, await pg.evaluate(() => (window as any).T.windows.back() === true && document.querySelectorAll('.axf-windows-dialog').length === 0));
+      // (closed at once: what is left of it for the length of its way out takes no tap and no key, and is marked as leaving)
+      check(`${tag} Back closes it`, await evaluateNow(() => (window as any).T.windows.back() === true && (window as any).T.windows.dialogs().length === 0 && document.querySelectorAll('.axf-windows-dialog:not([data-axf-polish-leaving])').length === 0));
+      check(`${tag} …and what is left of it is gone when its way out is over`, await pg.evaluate(() => document.querySelectorAll('.axf-windows-dialog, .axf-windows-dialog-layer').length === 0));
 
       // a reload
       await pg.evaluate(() => (window as any).T.windows.get('photos').fullScreen(true));

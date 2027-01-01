@@ -285,6 +285,8 @@ function drawRowMenu(r, rowAddress, cmd, press) {
   // axf-asset: popup:rules.row-menu
   const menu = el('div', 'fx-popover fx-ctx fx-panes__menu', { 'data-axf-rowmenu': r.id, 'data-axf-target': `${rowAddress}/menu`, 'data-up': m.up ? '' : undefined },
     el('ul', 'fx-menu', { role: 'menu', 'aria-label': `Rule ${r.number}, ${r.title}` }, ...(r.menu ?? []).map((it) => item(it, ''))));
+  // it unfolds from its row's More button, once (lib-polish; a draw makes it again, it does not come in again)
+  deskPolish.menu(menu, () => [...document.querySelectorAll('[data-axf-target]')].find((n) => n.getAttribute('data-axf-target') === `${rowAddress}/button:menu`), `rowmenu:${rowAddress}`);
   menu.addEventListener('click', (e) => e.stopPropagation());
   menu.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); });
   menu.addEventListener('keydown', (e) => {
@@ -508,6 +510,9 @@ function drawPanes(w, screen, commands) {
     const isOpen = waitDetail ? wait.id === r.id : rule && rule.id === r.id;
     const menuOpen = rowMenu?.app === app && rowMenu.id === r.id;
     const node = el('div', `fx-panes__row${isOpen ? ' is-open' : ''}${r.ticked ? ' is-ticked' : ''}${menuOpen ? ' is-menu' : ''}`, { role: 'listitem', 'data-axf-target': at('row', r.id), 'data-axf-row': r.id, 'aria-current': isOpen ? 'true' : undefined, ...(r.drag ? { 'data-axf-drag': r.drag.group, 'data-axf-place': String(r.drag.place) } : {}) });
+    // (its name in the list, for the polish library: it comes in once and glides when it moves; the opened row keeps
+    // its own accent bar and tint, which say "picked" here already)
+    polishMarkRow(node, r.id);
     // a long name wraps here and may stop after three lines (a compact list); all of it shows on hover, and in full when it is opened
     const name = marked(r.title, marks, 'fx-panes__name fx-text amberx-wrap');
     name.setAttribute('data-lines', '3');
@@ -586,23 +591,23 @@ function drawPanes(w, screen, commands) {
   };
   // the list being asked for again (a filter, a view, a number): its rows as grey shapes on the same grid, as many
   // as were there, so the header, the tools and everything around stay where they are
-  const loadingRow = (_, i) => el('div', 'fx-panes__row is-loading', { 'aria-hidden': 'true' },
+  const loadingRow = (_, i) => polishOwnShape(el('div', 'fx-panes__row is-loading', { 'aria-hidden': 'true' },
     el('span', 'fx-panes__tick', {}, skel(0, 'dot')), el('span', 'fx-panes__grip', {}),
     el('span', 'fx-panes__open', {}, skel(6), el('span', 'fx-panes__main', {}, skel(3 + (i % 3)), ...(fit === 'wide' && !tall ? [] : [skel(2)]))),
     el('span', 'fx-panes__cell fx-panes__cell--applies', {}, skel(4)), el('span', 'fx-panes__cell fx-panes__cell--state', {}, skel(4)),
     el('span', 'fx-panes__cell fx-panes__cell--checked', {}, skel(4)), el('span', 'fx-panes__cell fx-panes__cell--last', {}, skel(5)),
-    el('span', 'fx-panes__switch', {}, skel(0, 'pill')), el('span', 'fx-panes__more', {}));
+    el('span', 'fx-panes__switch', {}, skel(0, 'pill')), el('span', 'fx-panes__more', {})));
   const loadingRows = () => el('div', `fx-panes__rows${tall ? ' is-tall' : ''}`, { role: 'list', 'aria-label': 'Rules, loading', 'aria-busy': 'true', 'data-fit': fit, 'data-axf-target': at('part', 'loading') },
-    head0(), ...Array.from({ length: Math.min(14, Math.max(3, list.rows?.length || 8)) }, loadingRow));
+    head0(), polishLoadingGroup(document, Array.from({ length: Math.min(14, Math.max(3, list.rows?.length || 8)) }, loadingRow), { label: 'the list', shown: true }));
   // nothing to list: what happened, and the press that is the way on (a new rule, the filters off, asking again)
   const emptyBlock = () => {
     const E0 = list.emptyState;
     if (!E0) return el('p', 'fx-empty', { role: 'status' }, list.empty ?? 'Nothing to show.');
-    return stateBlock('empty', E0.title, E0.text, (E0.actions ?? []).map((a) => {
+    return polishState(stateBlock('empty', E0.title, E0.text, (E0.actions ?? []).map((a) => {
       const b = commandButton(cmd(a.command), a.args ?? {}, `fx-btn${a.primary ? ' fx-btn--primary' : ''}`, { address: at('button', `empty-${a.id}`), label: a.label, title: a.title ?? a.label }, words(a.label));
       if (a.focus) b.addEventListener('click', () => { focusNext = at('field', a.focus); }, true);
       return b;
-    }), { address: at('part', 'empty') });
+    }), { address: at('part', 'empty') }));
   };
   // a long list: the first stretch of rows (and always as far as the opened rule), then the press that brings the next
   // stretch; it presses itself when it comes near the bottom of the list, and the new rows are added under the others
@@ -639,7 +644,7 @@ function drawPanes(w, screen, commands) {
     });
     return b;
   };
-  const rows = waitList ? loadingRows() : el('div', `fx-panes__rows${tall ? ' is-tall' : ''}`, { role: 'list', 'aria-label': upto < every.length ? `Rules, ${every.length}` : 'Rules', 'data-fit': fit }, head0(), ...every.slice(0, upto).map(rowNode), ...(upto < every.length ? [moreRows()] : []));
+  const rows = waitList ? loadingRows() : el('div', `fx-panes__rows${tall ? ' is-tall' : ''}`, { role: 'list', 'aria-label': upto < every.length ? `Rules, ${every.length}` : 'Rules', 'data-fit': fit, 'data-axf-polish-list': at('part', 'rows') }, head0(), ...every.slice(0, upto).map(rowNode), ...(upto < every.length ? [moreRows()] : []));
   const listPart = part('list', 'Rules', 0,
     head(`Rules${waitList ? ' · loading' : list.total === undefined ? '' : ` · ${list.shown ?? list.total} of ${list.total}`}`, 'h2', tools('List tools',
       // the last change can be taken back from here: it says what goes back

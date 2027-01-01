@@ -27,12 +27,23 @@ import { PAGE_ERROR_COMMAND, createPageErrorLog, retryDelay } from './page-error
 // the desktop widgets' own rules (desktop-widget@1), the framework's file as it is: where each widget sits on this screen
 import { dropCell, layoutWidgets, widgetForm } from './desktop-widget-rules.mjs';
 // the framework's drop-down (dropdown@1), its file as it is: every drop-down on the desktop (desk/pick.mjs)
-import { closeOpenDropdown, createDropdown } from './dropdown.mjs';
+import { closeOpenDropdown, createDropdown, setDropdownDress } from './dropdown.mjs';
 // the framework's window and dialog library (window-frame@1, framework/libs/windows), bundled whole: every window on
 // the desktop (desk/windows.mjs) and every dialog (desk/page.mjs), in one layer
 // the same bundle carries the one layout engine (desktop-layout@1: where a window's pieces go) and the title bar's
 // own merge of the person's edits (desk/windows.mjs, desk/titlebar-settings.mjs)
-import { TITLE_BAR_SLOTS, createWindows, decideLayout, mergeTitleBarEdits, titleBarClockParts, titleBarOwnLayout } from './windows.mjs';
+// the framework's polish library (polish@1, framework/libs/polish), bundled whole (one copy of it on the page): every
+// control's press, lift and glow, page slides, collapsible sections, badges, done / failed / waiting, the page shimmer
+// and the little sounds; and what lists, grids, cards, tiles and pictures wear and how their rows move
+// (desk/polish-lists.mjs)
+import {
+  pageLoaded, pageLoading, polishClass, setPolish, sweepControls, wearPolish,
+  polishDelay, polishLineBone, polishListEmpty, polishLists, polishLoadingGroup, polishLoadingIn, polishMarkList, polishMarkRow,
+  polishSayIn, polishStartLists, polishWear,
+} from './polish.mjs';
+// and the polish library's part for windows, menus and drop-downs (lib-polish): how they move and sit in depth
+// (desk/menus.mjs: `deskPolish`; the drop-down is handed its dress below)
+import { TITLE_BAR_SLOTS, createRedrawn, createWindows, decideLayout, dropdownDress, mergeTitleBarEdits, titleBarClockParts, titleBarOwnLayout } from './windows.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -44,10 +55,12 @@ const root = document.documentElement;
 //@part desk/shell.mjs
 //@part desk/look.mjs
 //@part desk/commands.mjs
+//@part desk/polish.mjs
 //@part desk/pick.mjs
 //@part desk/toolbar.mjs
 //@part desk/text-field.mjs
 //@part desk/states.mjs
+//@part desk/polish-lists.mjs
 //@part desk/edit.mjs
 //@part desk/skins.mjs
 /**
@@ -264,7 +277,10 @@ function drawAppMenu(w, menu, commands, editing, edited = null) {
       list.append(el('li', 'fx-menu__li', { role: 'none' }, b));
     }
     // anchored right under the bar, outside its scrolling row, so the row never clips it
-    nodes.push(el('div', 'fx-menubar__item', {}, el('div', 'fx-popover fx-dropdown', {}, list)));
+    const drop = el('div', 'fx-popover fx-dropdown', {}, list);
+    // it unfolds from the bar's button, once (a draw makes it again; it does not come in again)
+    deskPolish.menu(drop, bar.querySelector('.fx-menubar__btn.is-open'), `menubar:${w.key ?? w.app}:${open.id}`);
+    nodes.push(el('div', 'fx-menubar__item', {}, drop));
   }
   return nodes;
 }

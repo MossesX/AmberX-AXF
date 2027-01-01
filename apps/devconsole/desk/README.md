@@ -35,13 +35,15 @@ two builds that change different things on the desktop change different files.
 | `shell.mjs` | The page's own errors logged on axHub, `el`, and `ask` (the one place the shell is asked) |
 | `look.mjs` | The look in force: stamping it on the page and reading it again; drawing an icon; the bare tappable row |
 | `commands.mjs` | What is said back (`toast`), and commands: `run`, a command's button, busy while one runs |
+| `polish.mjs` | The polish library on every control after each draw (`polishDraw`, polish@1 through `/polish.mjs`): lift, glow, layers, headers and dividers, page slides, sections, badges, done / failed / waiting, switch sounds |
 | `toolbar.mjs` | The one toolbar (desktop-toolbar@1): an app's tools in groups, at the top, the bottom or down a side of its screen, as the layout engine says; what does not fit goes into More; a bar outlives a draw |
 | `text-field.mjs` | The shared text field (text-field@1): `deskField` (one value that wraps, lines, or one line), `deskCode` (code and logs with the Wrap switch), `deskName` and `deskShort` (names that are only read) |
 | `states.mjs` | States that are not the usual content: a state's block, the grey shapes while something loads |
+| `polish-lists.mjs` | The polish library on lists, grids, cards and pictures (framework/libs/polish `lists.ts`, through the page's one `/polish.mjs`): the watcher of the page's lists (`polishBefore` and `polishAfter` around `paint`: a list comes in once, added rows pop, moved rows glide); a card's layer as it is made (`polishMade`, called by `el`); a loading row in the real row's shape (`polishOwnShape`) and a state block in the library's look (`polishState`) |
 | `edit.mjs` | Edit mode (tap a piece, change it there) and the selection matrix |
 | `skins.mjs` | The skin preview's own state and its sample card and field |
 | `settings.mjs` | The Settings place (every app and plugin) and a settings page in a dialog |
-| `menus.mjs` | A right-click menu: only what works on what was clicked |
+| `menus.mjs` | A right-click menu: only what works on what was clicked; `deskPolish` (lib-polish): how the page's menus and the dialogs it draws itself come in once and go out once, however often they are drawn; the drop-down's dress |
 | `icons.mjs` | The desktop: an icon per app |
 | `wallpaper.mjs` | The wallpaper (desktop-look@1) |
 | `app-menus.mjs` | An app's own menu and nav: what is open, what is armed, pressing an item |

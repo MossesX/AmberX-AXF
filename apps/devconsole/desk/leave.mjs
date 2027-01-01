@@ -67,7 +67,7 @@ const leaveWatch = typeof document === 'undefined' ? null : setInterval(async ()
 leaveWatch?.unref?.();
 
 /** Whether something covers the desktop: a dialog, the Settings place, the skin preview, a menu. Taps there are not on empty desktop. */
-const deskCovered = () => Boolean(ctxMenu || rowMenu || shown?.settingsPlace?.screen || shown?.skins?.screen || document.querySelector('#amberx-windows .fx-backdrop'));
+const deskCovered = () => Boolean(ctxMenu || rowMenu || shown?.settingsPlace?.screen || shown?.skins?.screen || document.querySelector('#amberx-windows .fx-backdrop:not([data-axf-polish-leaving], [data-axf-polish-leaving] *)'));
 
 /* the triple tap: three quick taps on an empty spot, close together; one or two do nothing, a slow or far one starts again */
 let taps = [];
@@ -103,7 +103,7 @@ window.axfDesktopBack = () => {
     // an open drop-down closes first (dropdown@1)
     if (closeOpenDropdown()) return 'menu';
     if (ctxMenu || rowMenu) { focusNext = ctxMenu ? (ctxMenu.back ?? ctxMenu.base) : ''; ctxMenu = null; rowMenu = null; paint(); return 'menu'; }
-    const backs = [...document.querySelectorAll('#amberx-windows .fx-backdrop')];
+    const backs = [...document.querySelectorAll('#amberx-windows .fx-backdrop:not([data-axf-polish-leaving], [data-axf-polish-leaving] *)')];
     const top = backs[backs.length - 1]?.querySelector('.fx-dialog');
     if (top) { top.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return 'dialog'; }
     const place = shown?.settingsPlace?.screen?.close ?? shown?.skins?.screen?.bar?.close;
