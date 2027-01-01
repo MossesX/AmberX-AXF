@@ -3,7 +3,10 @@ import type { PluginContext, PluginRun } from '../../../../../framework/core/amb
 import * as A from '../apps';
 import { CONTRACT } from '../contract';
 import * as M from '../model';
-import { VIEW_PART, SECTIONS, isSection, SECTION_WORDS, PLAN_FILTERS, BUILD_FILTERS, FILTER_LABEL, NONE, COLUMNS, ARCHIVE_PAGE, defaultView, savedView, liveOf, str, cut, ms, span, STEP_LABEL } from './shared';
+import * as P from '../pipeline';
+import * as PC from '../pieces';
+import * as SB from '../subbuilds';
+import { VIEW_PART, SECTIONS, isSection, SECTION_WORDS, PLAN_FILTERS, BUILD_FILTERS, FILTER_LABEL, NONE, COLUMNS, ARCHIVE_PAGE, defaultView, savedView, liveOf, str, cut, ms, span, STEP_LABEL, label } from './shared';
 import type { Rec, Args, SavedView, ScreenDeps } from './shared';
 import { setEditing, stopEditing, setSubOpen, rehomeSub } from './steps';
 
@@ -267,7 +270,151 @@ export function screenCommands(deps: ScreenDeps) {
     return { limit: live.archiveLimit, said: `Showing up to ${live.archiveLimit} archived rows.` };
   };
 
-  return { go, filter, 'filter.clear': filterClear, sort, search, 'step.show': stepShow, 'steps.expand': stepsExpand, 'steps.collapse': stepsCollapse, 'step.editing': stepEditing(true), 'step.reading': stepEditing(false), 'app.show': appShow, 'app.open': appOpen, slots, 'slot.show': slotShow, dialog, 'dialog.close': dialogClose, 'archive.more': archiveMore, 'column.show': columnSet(true), 'column.hide': columnSet(false) } as Record<string, PluginRun>;
+  /* ---------------------------------------------------------------- sub builds and pieces (voice and axHub) */
+
+  /** The build a command is about: the one named (its id, or words of its title), else the one open on the screen. */
+  const buildOf = (doc: M.Doc, args: Args, ctx: PluginContext): M.Item => {
+    const said = str(args.id ?? args.plan ?? args.build) || str(args.words).replace(/^(?:the\s+)?(?:build\s+)?/i, '');
+    if (said) return M.find(doc, said);
+    const open = liveOf(ctx).item;
+    if (open && doc.items.some((it: M.Item) => it.id === open)) return M.find(doc, open);
+    throw new M.Refused('say which build: "… of the port", or open it first', 'invalid');
+  };
+  /** A person's command shows what it is about; one that names who asked (`by`) never moves his screen. */
+  const show = (args: Args, ctx: PluginContext, it: M.Item) => {
+    if (str(args.by)) return;
+    const live = liveOf(ctx);
+    if (live.item !== it.id) live.steps.clear();
+    live.item = it.id;
+    live.section = M.EDITABLE.has(it.status) ? 'plans' : M.laneOf(it) === 'test' ? 'test-lane' : 'builds';
+    live.dialog = null;
+  };
+  const brief = (it: M.Item) => ({ id: it.id, title: it.title, status: it.status, ...(it.parentId ? { parentId: it.parentId } : {}), ...(SB.isSub(it) ? { state: SB.subState(it) } : {}) });
+  /** "2 sub builds: "A" (p-1), waiting for you; "B" (p-2), landed" */
+  const named = (subs: M.Item[]) => subs.map((x) => `"${x.title}" (${x.id}), ${SB.SUB_STATE_WORDS[SB.subState(x)]}`).join('; ');
+  /** One of a build's sub builds by its id or the words of its title; null when the words name none of them. */
+  const pickSub = (subs: M.Item[], ref: string): M.Item | null => {
+    const f = M.fold(ref);
+    if (!f) return null;
+    return subs.find((x) => x.id === ref) ?? subs.find((x) => M.fold(x.title) === f) ?? subs.find((x) => f.split(' ').every((w) => M.fold(x.title).includes(w))) ?? null;
+  };
+
+  /**
+   * "open the sub build": the sub build of the build that is open or named; with more than one it asks which, naming
+   * them (`sub` says which: its id or its title). On a sub build, the way back: the build it came from.
+   */
+  const subBuildOpen: PluginRun = async (args, ctx) => {
+    const doc = await deps.read(ctx);
+    const items = doc.items as M.Item[];
+    let it = buildOf(doc, args, ctx);
+    let sub: M.Item | null = null;
+    // "open sub build <its name>": the words may name the sub build itself
+    if (SB.isSub(it) && !str(args.sub) && str(args.words) && !SB.subsOf(items, it.id).length && args.back !== true) { sub = it; it = items.find((x) => x.id === it.parentId) ?? it; }
+    const subs = SB.subsOf(items, it.id) as M.Item[];
+    if (!sub && (args.back === true || (!subs.length && SB.isSub(it)))) {
+      // the way back, from a sub build to the build it came from
+      if (!SB.isSub(it)) throw new M.Refused(`"${it.title}" is not a sub build: it came from no other build`, 'not_found');
+      const parent = items.find((x) => x.id === it.parentId) ?? null;
+      if (!parent) {
+        const kept = await deps.store(ctx).parent(it.id).catch(() => null);
+        throw new M.Refused(`"${it.title}" came from ${kept?.item ? `"${kept.item.title}" (${it.parentId})` : it.parentId}, which is archived: say "show the archive" to find it`, 'not_found');
+      }
+      show(args, ctx, parent);
+      return { plan: brief(parent), from: brief(it), open: true, said: `Back to "${parent.title}", the build "${it.title}" came from. ${SB.parentStatusWords(parent, label(parent.status))}.` };
+    }
+    if (!sub) {
+      if (!subs.length) throw new M.Refused(`"${it.title}" has no sub build`, 'not_found');
+      if (str(args.sub)) {
+        sub = pickSub(subs, str(args.sub));
+        if (!sub) throw new M.Refused(`"${it.title}" has no sub build "${str(args.sub)}". Its sub builds: ${named(subs)}`, 'not_found');
+      } else if (subs.length > 1) {
+        return { ask: true, plan: brief(it), subBuilds: subs.map(brief), open: false, said: `"${it.title}" has ${subs.length} sub builds: ${named(subs)}. Which one? Say "open sub build" and its name.` };
+      } else sub = subs[0]!;
+    }
+    show(args, ctx, sub);
+    const head = SB.subHead(items, sub);
+    const tries = head?.tries.length ?? 0;
+    const why = head ? [head.failedStep.title ? `It took over the step "${head.failedStep.title}"` : '', head.why ? `which failed: ${cut(head.why, 200)}` : '', tries ? `${tries} tr${tries === 1 ? 'y' : 'ies'} so far` : ''].filter(Boolean).join(', ') : '';
+    return { plan: brief(sub), from: brief(it), open: !str(args.by), said: `The sub build "${sub.title}" of "${it.title}", ${SB.SUB_STATE_WORDS[SB.subState(sub)]}.${why ? ` ${why}.` : ''}` };
+  };
+
+  /**
+   * "queue the sub build": Brett's word, and the only way a sub build is queued. It goes through the store's queue call,
+   * which clears `subWaiting` (given before its build has landed, the word is kept and it is queued at the landing). A
+   * command that names who asked (a pipeline, an agent) is refused: only he queues builds. Already queued, running,
+   * landed or failed: it says so and does nothing.
+   */
+  const subBuildQueue: PluginRun = async (args, ctx) => {
+    if (str(args.by)) throw new M.Refused('only Brett queues a sub build: it waits for his word', 'refused');
+    const doc = await deps.read(ctx);
+    const items = doc.items as M.Item[];
+    const it = buildOf(doc, args, ctx);
+    let sub: M.Item;
+    if (SB.isSub(it) && !SB.subsOf(items, it.id).length) sub = it;
+    else {
+      const subs = SB.subsOf(items, it.id) as M.Item[];
+      if (!subs.length) throw new M.Refused(`"${it.title}" has no sub build`, 'not_found');
+      const picked = str(args.sub) ? pickSub(subs, str(args.sub)) : null;
+      if (str(args.sub) && !picked) throw new M.Refused(`"${it.title}" has no sub build "${str(args.sub)}". Its sub builds: ${named(subs)}`, 'not_found');
+      const waiting = subs.filter((x) => SB.subState(x) === 'waiting' && !x.subQueue);
+      if (picked) sub = picked;
+      else if (waiting.length > 1) return { ask: true, queued: false, plan: brief(it), subBuilds: waiting.map(brief), said: `"${it.title}" has ${waiting.length} sub builds waiting for you: ${named(waiting)}. Which one? Say "queue sub build" and its name.` };
+      else sub = waiting[0] ?? SB.theSubBuild(items, it.id) as M.Item;
+    }
+    const parent = items.find((x) => x.id === sub.parentId) ?? null;
+    if (sub.subQueue) return { queued: false, plan: brief(sub), said: `"${sub.title}" already has your word: it is queued once ${parent ? `"${parent.title}"` : 'its build'} has landed. Nothing changed.` };
+    const state = SB.subState(sub);
+    if (state !== 'waiting') return { queued: false, plan: brief(sub), said: `"${sub.title}" is already ${SB.SUB_STATE_WORDS[state]}: nothing to queue. Nothing changed.` };
+    const out = await deps.change(ctx, (d) => {
+      const q = M.queueSubBuild(d, sub.id, { by: 'Brett', why: str(args.why) });
+      if (q.status === 'queued') P.handOver(q, 'accept', P.status(d[PIPELINE_PART]));
+      return { plan: brief(q), queued: q.status === 'queued' };
+    });
+    return { ...out, said: out.queued ? `"${sub.title}" is queued.` : `Your word is kept: "${sub.title}" is queued once ${parent ? `"${parent.title}"` : 'its build'} has landed.` };
+  };
+
+  /** A build's answer: its status words (never just Landed when steps moved), its pieces line and its sub builds. */
+  const buildStatus: PluginRun = async (args, ctx) => {
+    const doc = await deps.read(ctx);
+    const it = buildOf(doc, args, ctx);
+    return { build: buildAnswer(doc, it), said: buildSaid(doc, it) };
+  };
+
+  /** "how many pieces": the line of 3 for the build that is open or named; a stopped or landed build's kept pieces. Read only. */
+  const piecesCount: PluginRun = async (args, ctx) => {
+    const doc = await deps.read(ctx);
+    const it = buildOf(doc, args, ctx);
+    const bp = PC.buildPieces(it);
+    const kept = bp.source === 'kept' ? ` As they ended, when it ${it.status === 'landed' ? 'landed' : 'stopped'}.` : '';
+    return { build: it.id, pieces: { source: bp.source, splitting: bp.splitting, running: bp.running, over: bp.over, totals: bp.totals, line: bp.line }, said: `${it.title}: ${bp.line}.${kept}` };
+  };
+
+  return { go, filter, 'filter.clear': filterClear, sort, search, 'step.show': stepShow, 'steps.expand': stepsExpand, 'steps.collapse': stepsCollapse, 'step.editing': stepEditing(true), 'step.reading': stepEditing(false), 'app.show': appShow, 'app.open': appOpen, slots, 'slot.show': slotShow, dialog, 'dialog.close': dialogClose, 'archive.more': archiveMore, 'column.show': columnSet(true), 'column.hide': columnSet(false), 'sub-build.open': subBuildOpen, 'sub-build.queue': subBuildQueue, 'build.answer': buildStatus, pieces: piecesCount } as Record<string, PluginRun>;
+}
+
+const PIPELINE_PART = 'pipeline';
+
+/** A build as its answer reads it: status words, pieces line, the build it came from and its sub builds. Pure. */
+export function buildAnswer(doc: M.Doc, it: M.Item): Rec {
+  const items = doc.items as M.Item[];
+  return {
+    id: it.id, title: it.title, status: it.status, statusWords: SB.parentStatusWords(it, label(it.status)),
+    pieces: PC.piecesLine(it), parentId: it.parentId ?? null,
+    subBuilds: SB.subsOf(items, it.id).map((x) => ({ id: x.id, title: x.title, status: x.status, state: SB.subState(x) })),
+    foldLine: SB.foldLine(items, it.id),
+  };
+}
+
+/**
+ * A build's answer in words (voice, axHub): "The port: Landed, 2 steps moved to a sub build. 7 plan steps, 25 pieces:
+ * 8 done, 6 running, 11 to go. It has 1 sub build: "Fix the login" (p-9), waiting for you." Everything about sub builds
+ * reads the one field, `parentId`. Pure.
+ */
+export function buildSaid(doc: M.Doc, it: M.Item): string {
+  const items = doc.items as M.Item[];
+  const pieces = PC.buildPieces(it);
+  const subs = SB.subSentence(items, it);
+  return [`${it.title}: ${SB.parentStatusWords(it, label(it.status))}.`, pieces.source !== 'none' || pieces.splitting ? `${pieces.line}.` : '', subs].filter(Boolean).join(' ');
 }
 
 /**
