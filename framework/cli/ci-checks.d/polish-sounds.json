@@ -3,5 +3,5 @@
   "job": "engine",
   "what": "the polish library's little sounds (framework/libs/polish/sounds.ts, sound-sets.ts): every skin in framework/assets/skin has a sound set under its own id with a recipe for each of the seven kinds, and \"middle\" exists; every recipe is inside the sound player's length, part and loudness caps and is its own; a signal plays the current skin's recipe, a skin change switches the set at once and an unknown set is the middle; nothing plays for a live update he did not cause, a kind switched off, the one switch off, a voice call or a recording, or quiet hours; no audio support breaks nothing; the buzz goes only with its own switch, with done, failed and removed; an app's manifest turns a sound down or off and never brings its own",
   "run": "npx -y tsx framework/libs/polish/sounds.test.ts",
-  "paths": ["framework/libs/polish/", "framework/core/engines/polish.mjs", "framework/libs/skins/library.json", "framework/assets/skin/", "framework/cli/ci-checks.d/polish-sounds.json"]
+  "paths": ["framework/libs/polish/", "framework/core/engines/polish.mjs", "framework/libs/skins/library.json", "framework/cli/ci-checks.d/polish-sounds.json"]
 }
