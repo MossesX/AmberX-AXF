@@ -603,7 +603,7 @@ const onDisk = {
 const stepRuns = (files) => stepScope(files, onDisk).tests.map((x) => x.run);
 const SKIN = `framework/assets/skin/${readdirSync(join(ROOT, 'framework/assets/skin')).filter((f) => f.endsWith('.json')).sort()[0]}`;
 const LIB = 'framework/libs/windows/index.ts';
-const PLUGIN = 'apps/devconsole/plugins/build-studio/contract.ts';
+const PLUGIN = 'apps/devconsole/plugins/build-studio/contract.ts'; // axf-not-plugin:build-studio (the new console's plugin as test data)
 const OLD_PLUGIN = `${PLUGINS_REL}/ui-review/review.mjs`;
 
 await t('tests --step: a step that changes a skin file gets only the skin\'s own checks, never everything', () => {
@@ -625,9 +625,9 @@ await t('tests --step: a library with its own test gets that test (and its spec 
 });
 await t('tests --step: a plugin change gets only that plugin\'s own tests (new console and old), never another plugin\'s', () => {
   const runs = stepRuns([PLUGIN]);
-  assert.ok(runs.includes('npx -y tsx apps/devconsole/plugins/build-studio/contract.test.ts'), runs.join(' | '));
-  assert.ok(runs.includes('npx -y tsx apps/devconsole/plugins/build-studio/build-studio.test.ts'), runs.join(' | '));
-  assert.ok(runs.every((r) => r.includes('apps/devconsole/plugins/build-studio/')), `only build-studio's tests: ${runs.join(' | ')}`);
+  assert.ok(runs.includes('npx -y tsx apps/devconsole/plugins/build-studio/contract.test.ts'), runs.join(' | ')); // axf-not-plugin:build-studio (the new console's plugin as test data)
+  assert.ok(runs.includes('npx -y tsx apps/devconsole/plugins/build-studio/build-studio.test.ts'), runs.join(' | ')); // axf-not-plugin:build-studio (the new console's plugin as test data)
+  assert.ok(runs.every((r) => r.includes('apps/devconsole/plugins/build-studio/')), `only build-studio's tests: ${runs.join(' | ')}`); // axf-not-plugin:build-studio (the new console's plugin as test data)
   assert.ok(!runs.some((r) => r.includes('plugins/pipeline/test.py')), 'never the pipeline\'s long host test');
   const old = stepRuns([OLD_PLUGIN]);
   assert.ok(old.length > 0 && old.every((r) => r.includes(`${PLUGINS_REL}/ui-review/`)), old.join(' | '));
