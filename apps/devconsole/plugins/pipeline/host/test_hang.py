@@ -16,6 +16,21 @@ no console is asked. Fails when:
 - a run that ended its turn with its own tests still going is called dead, or is not given its 20 minutes
 - the step's line does not say how long it was silent, what it was doing last, and that it was stopped
 - the check cannot run on a timer of its own, or what it saw is not read back by the next pass (tmux, when there is one)
+
+The wiring (`wiring`): the pipeline's own paths (host collect, its timer watch_hangs, driver.drive, drive.apply_settings,
+the jam fix's briefs) with the same real processes and shortened times. Stood in for: Build Studio (a small object),
+the launch plan, git's start ref and the next try's launch (recorded, not started), and the run's tmux session (its
+first process is named to the hang check directly). Fails when:
+- collect stops a silent run whose test is busy, or does not stop a run with nothing at all within the hang time and
+  two looks, or leaves one of its processes behind, or does not send the step up the ladder (try 2) as a hung run
+- a paused, throttled or account-waiting run is stopped, or is stopped the moment the hold ends
+- a dead run is not stopped while the pass is busy with something slow (the pass's own timer), a working one is, or
+  the next pass does not read the stop the timer made
+- a run that ended its turn well with its own tests still going is counted as a failed try or collected before they
+  end, or they are not stopped at their own limit
+- hangMinutes is not 5 by default where the host reads it, 2 is not allowed, or a value Brett set does not stay
+- the step's line (its result, the next try's reason, the log's last line) does not hold how long it was silent, what
+  it was doing last and that it was stopped; or a brief lacks the two lines on tests
 """
 from __future__ import annotations
 
@@ -31,7 +46,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from host import hang, jam, launcher  # noqa: E402
+import host as PV  # noqa: E402
+from host import driver, hang, jam, launcher, throttle  # noqa: E402
 
 fails = passed = 0
 H = 2.0        # the hang time here
@@ -329,6 +345,207 @@ def main() -> None:
             subprocess.run([*hang.TMUX, "kill-server"], capture_output=True, timeout=20)
     else:
         print("  (no tmux here: the tmux part was not run)")
+    wiring()
+
+
+# ── the wiring: collect, the pass's timer, the setting, the briefs ──────────────────────────────────────────────────
+
+class Studio:
+    """Build Studio, as far as collect and a pass ask it: the brake, the running builds, and reports (kept, and put on the step)."""
+
+    def __init__(self) -> None:
+        self.paused, self.builds, self.reports = False, [], []
+
+    def control(self) -> dict:
+        return {"paused": self.paused, "startable": 1, "room": 1, "cap": 3, "active": len(self.builds)}
+
+    def running(self) -> list[dict]:
+        return [b for b in self.builds if b["status"] == "building"]
+
+    def next(self, limit: int = 1) -> list[dict]:
+        return []
+
+    def report(self, rep: dict, by: str = "") -> dict:
+        self.reports.append(rep)
+        b = next(x for x in self.builds if x["id"] == rep["id"])
+        for r in rep.get("steps") or []:
+            st = next(x for x in b["steps"] if x["id"] == r["id"])
+            st.update({k: r[k] for k in ("status", "result") if k in r})
+        return {"ok": True}
+
+
+def wiring() -> None:
+    import types
+    pv1, hd = TMP / "pv1", TMP / "headless"
+    (pv1 / "briefs").mkdir(parents=True)
+    hd.mkdir()
+    os.environ.update(AXF_PIPELINE_V1_DIR=str(pv1), AXF_HEADLESS_DIR=str(hd))
+    studio, roots, launched = Studio(), {}, []
+    keep = {"studio": PV.studio, "finish": PV.finish_step, "plan": launcher.launch_plan, "started": launcher.started, "stage": jam.stage_of,
+            "start": jam.start, "roots": hang._roots, "hang_s": jam.HANG_S, "active": throttle.ACTIVE, "tests": hang.TESTS_MAX_S}
+    PV.studio = lambda: studio
+    PV.finish_step = lambda bid, sid, since, ok=True, result="", dry_run=False, by="": {
+        "report": {"id": bid, "steps": [{"id": sid, "status": "done" if ok else "failed", "result": result or "done", "files": []}]}}
+    launcher.launch_plan = lambda b, sid, apart=False: {"build": b["id"], "step": sid, "name": f"pv1-{b['id']}-{sid}", "worktree": str(pv1 / "worktrees" / b["id"]),
+                                                        "briefFile": str(pv1 / "briefs" / f"{b['id']}-{sid}.md"), "brief": "Do the step.", "model": "opus", "modelId": "opus"}
+    launcher.started = lambda wt, sid, ref=None: "abc1234"
+    jam.stage_of = lambda wt, sid: "t1"
+    jam.start = lambda item, sid, stage, why, since, library="": launched.append({"step": sid, "stage": stage, "why": why}) or {"name": f"pv1-{item['id']}-{sid}-{stage}"}
+    hang._roots = lambda run: set(roots.get(run.name, ())) if run.pids is None else {int(x) for x in run.pids}   # the run's tmux session, stood in for
+    jam.HANG_S = H
+
+    def build(bid: str, script: str, result: str = "try 1 of 3: started on opus") -> tuple[str, Path, subprocess.Popen, list[int]]:
+        """A building build of one running step whose run is this shell, in the build's worktree. → (run name, worktree, its shell, what the shell started)"""
+        wt = worktree(f"pv1/worktrees/{bid}")
+        name = f"pv1-{bid}-s1"
+        (pv1 / "briefs" / f"{bid}-s1.md").write_text("Do the step.")
+        root = spawn(wt, script)
+        roots[name] = [root.pid]
+        studio.builds.append({"id": bid, "title": bid, "status": "building", "steps": [{"id": "s1", "title": "step one", "status": "running", "result": result}]})
+        return name, wt, root, [x for x in hang.tree([root.pid]) if x != root.pid]
+
+    def collects(bid: str, seconds: float, until: str = "") -> list[tuple[float, dict]]:
+        out, t0 = [], time.time()
+        while time.time() - t0 < seconds:
+            r = PV.collect(bid)
+            out.append((time.time() - t0, r))
+            if until and r.get(until):
+                break
+            time.sleep(GAP)
+        return out
+
+    def drop(bid: str) -> None:
+        for b in studio.builds:
+            if b["id"] == bid:
+                b["status"] = "failed"
+        hang.stop(hang.Run(f"pv1-{bid}-s1", pv1 / "worktrees" / bid, 0.0))
+
+    try:
+        # ── the setting, where the host reads it ────────────────────────────────────────────────────────────────────
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        import drive as DRV
+        ns = types.SimpleNamespace(jam=types.SimpleNamespace(HANG_S=0), hang=hang, throttle=types.SimpleNamespace(check=None, ACTIVE=False))
+        got = []
+        for cfg in ({}, {"hangMinutes": 2}, {"hangMinutes": 1}, {"hangMinutes": 15}, {"hangMinutes": 30}):
+            DRV.apply_settings(ns, {"settings": cfg})
+            got.append(ns.jam.HANG_S)
+        check(got == [300, 120, 120, 900, 1800], "apply_settings: hangMinutes is 5 by default, 2 is allowed (not less), a value Brett set (15, 30) stays", got)
+        DRV.apply_settings(ns, {})
+        check(ns.jam.HANG_S == 300 and keep["hang_s"] == 300, "a switch with no settings, and the host before any pass, have the 5 minute default", [ns.jam.HANG_S, keep["hang_s"]])
+        row = next(x for x in json.loads((Path(__file__).resolve().parents[1] / "plugin.json").read_text())["settings"] if x["key"] == "hangMinutes")
+        check(row["default"] == 5 and row["min"] == 2, "the setting on the plugin's settings page: 5 by default, 2 at the least", row)
+
+        # ── the briefs ──────────────────────────────────────────────────────────────────────────────────────────────
+        import inspect
+        one = jam.with_tests("Do the step.")
+        check(hang.BRIEF_LINES in one and jam.with_tests(one) == one and jam.with_tests("") == "", "a brief gets the two lines on tests, once")
+        hist = [{"stage": "t1", "why": "it failed", "log": "x"}]
+        check(hang.BRIEF_LINES in jam.retry_brief("Do the step.", "t2", hist, "abc") and jam.retry_brief(one, "t2", hist, "abc").count(hang.BRIEF_LINES) == 1
+              and hang.BRIEF_LINES in jam.fix_brief({"id": "b"}, {"id": "s", "brief": "Do the step."}, hist, "abc", []),
+              "a re-run's brief and the fix run's brief carry them too")
+        check("jam.with_tests(lp[\"brief\"])" in inspect.getsource(PV.run_step), "and so does a step's first run (run_step)")
+
+        # ── a silent run with a busy test is kept ───────────────────────────────────────────────────────────────────
+        name, wt, root, kids = build("b-busy", "python3 busy.py & sleep 300")
+        seen = collects("b-busy", 3 * H)
+        check(all(len(r["waiting"]) == 1 and not r["retried"] and not r["finished"] for _, r in seen) and all(alive(x) for x in [root.pid, *kids]) and not launched,
+              "collect: a run that writes nothing while its test is busy is kept, three hang times long, and no try is counted", [(round(t, 1), r["note"]) for t, r in seen][-2:])
+        check(seen[-1][1]["waiting"][0]["quietS"] < H, "and its silence is not counted up", seen[-1][1]["waiting"][0])
+        drop("b-busy")
+
+        # ── one with nothing at all is stopped in time, everything it started with it, and takes the ladder ─────────
+        name, wt, root, kids = build("b-dead", "sleep 300 & sleep 300")
+        (wt / f"{name}.jsonl").write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "npm test"}}]}}) + "\n")
+        (wt / f"{name}.log").write_text("Running the tests.\n")
+        seen = collects("b-dead", H + 6, until="retried")
+        t, r = seen[-1]
+        rt = (r.get("retried") or [{}])[0]
+        check(rt.get("exit") == jam.HUNG_EXIT and rt.get("next") == "t2" and rt.get("hung") and H <= t <= H + 2 * GAP + 1.5 and len(seen) > 2,
+              "collect: a run with nothing at all is stopped after the hang time, within two looks, and re-run as try 2", [round(t, 1), rt])
+        check(gone([root.pid, *kids]), "the processes it left behind are gone", [root.pid, *kids])
+        line = studio.builds[-1]["steps"][0]["result"]
+        three = lambda x: "silent for 2 s" in x and "the last thing it did: Bash: npm test" in x and "it was stopped" in x  # noqa: E731
+        check(three(line) and line.startswith("try 2 of 3"), "the step's line holds the three things: how long it was silent, what it was doing last, that it was stopped", line)
+        check(len(launched) == 1 and three(launched[0]["why"]) and three(jam.hung_note(wt, name)) and three(jam.log_tail(wt, name)),
+              "and so do the next try's reason and the last line of the run's log", [launched, jam.hung_note(wt, name)])
+        check(name not in PV._WATCH and hang._load(hang.Run(name, wt, 0.0)) is None, "nothing of the stopped run is watched or remembered")
+        launched.clear()
+        drop("b-dead")
+
+        # ── a paused, throttled or waiting run is not stopped, nor the moment the hold ends ─────────────────────────
+        for why in ("paused", "throttled", "account"):
+            bid = f"b-{why}"
+            name, wt, root, kids = build(bid, "sleep 300 & sleep 300", "try 1 of 3: worker-a needs a sign-in; it runs on worker-b" if why == "account" else "try 1 of 3: started")
+            studio.paused, throttle.ACTIVE = why == "paused", why == "throttled"
+            seen = collects(bid, 2 * H)
+            w = seen[-1][1]["waiting"][0] if seen[-1][1]["waiting"] else {}
+            check(all(len(r["waiting"]) == 1 and not r["retried"] for _, r in seen) and all(alive(x) for x in [root.pid, *kids]) and not launched
+                  and (why != "throttled" or w.get("throttled")) and (why != "account" or w.get("accounts") == ["worker-a"]),
+                  f"collect: a dead run is not stopped while {hang.HELD[why]}, two hang times long", [(round(t, 1), r["note"]) for t, r in seen][-2:])
+            studio.paused, throttle.ACTIVE = False, False
+            studio.builds[-1]["steps"][0]["result"] = "try 1 of 3: started"
+            after = PV.collect(bid)
+            check(len(after["waiting"]) == 1 and not after["retried"] and alive(root.pid), f"nor the moment that ends ({why}): the held time does not count", after)
+            if why == "paused":
+                seen = collects(bid, H + 6, until="retried")
+                check(seen[-1][1]["retried"] and H - GAP <= seen[-1][0] and gone([root.pid, *kids]), "a hang time later, still with nothing, it is stopped", round(seen[-1][0], 1))
+                launched.clear()
+            drop(bid)
+
+        # ── the check still runs while the pass is busy with something slow ─────────────────────────────────────────
+        dead, dwt, droot, dkids = build("b-slow-dead", "sleep 300 & sleep 300")
+        busy, bwt, broot, bkids = build("b-slow-busy", "python3 busy.py & sleep 300")
+        (dwt / f"{dead}.jsonl").write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "npm test"}}]}}) + "\n")
+        at_end: dict = {}
+        slow = {"n": 0}
+
+        def split_next() -> dict:   # the pass is busy with something slow (a split, a merge, GitHub): longer than the hang time
+            slow["n"] += 1
+            if slow["n"] == 1:
+                subprocess.run(["sleep", str(H + 2.5)])
+                at_end.update(deadGone=gone([droot.pid, *dkids], 0.2), busyAlive=all(alive(x) for x in [broot.pid, *bkids]), note=jam.hung_note(dwt, dead),
+                              reports=len(studio.reports), launched=len(launched))
+            return {}
+
+        fake = types.SimpleNamespace(studio=lambda: studio, collect=PV.collect, next_steps=lambda bid: {"state": "wait"}, split_next=split_next,
+                                     hang_timer=lambda: PV.hang_timer(GAP))
+        n0 = len(studio.reports)
+        out = driver.drive(fake)
+        check(slow["n"] == 1 and at_end.get("deadGone") and three(at_end.get("note") or ""),
+              "while the pass is busy with something slow, its own timer stops a dead run, everything it started with it, and leaves the step's line in its log", at_end)
+        check(at_end.get("busyAlive") and all(alive(x) for x in [broot.pid, *bkids]) and not jam.hung_note(bwt, busy), "and a working run beside it is left alone")
+        check(at_end.get("reports") == n0 and at_end.get("launched") == 0, "the timer reports nothing and starts no try: that is the pass's", at_end)
+        check(not [t for t in threading.enumerate() if t.name == "axf-pipeline-hang-check"], "the timer ends with the pass")
+        r = PV.collect("b-slow-dead")   # the next pass
+        rt = (r.get("retried") or [{}])[0]
+        check(rt.get("exit") == jam.HUNG_EXIT and rt.get("next") == "t2" and len(launched) == 1 and three(launched[0]["why"]),
+              "the next pass reads the stop from the run's log and sends the step up the ladder, once", [r, launched, out.get("did")])
+        launched.clear()
+        drop("b-slow-dead"), drop("b-slow-busy")
+        check(gone([broot.pid, *bkids]), "(the working run is stopped at the end of its test)")
+
+        # ── a run that ended its turn while its own tests go on ─────────────────────────────────────────────────────
+        name, wt, root, kids = build("b-tests", "python3 busy.py & exec sleep 300")
+        first = PV.collect("b-tests")
+        root.kill()   # the run ends its turn; its test goes on, handed to init
+        root.wait()
+        (hd / "events.jsonl").write_text(json.dumps({"event": "session-end", "name": name, "exit": 0, "kind": "ok",
+                                                     "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}) + "\n")
+        seen = collects("b-tests", H + 1)
+        w = seen[-1][1]["waiting"][0] if seen[-1][1]["waiting"] else {}
+        check(len(first["waiting"]) == 1 and len(kids) == 1 and all(len(r["waiting"]) == 1 and not r["retried"] and not r["finished"] for _, r in seen)
+              and w.get("tests") and alive(kids[0]) and not launched and studio.builds[-1]["steps"][0]["status"] == "running",
+              "collect: a run that ended its turn while its own tests go on is waited for: not collected, no failed try", [(round(t, 1), r["note"]) for t, r in seen][-2:])
+        hang.TESTS_MAX_S = 1.0   # their own limit (20 minutes), shortened
+        r = PV.collect("b-tests")
+        f = (r.get("finished") or [{}])[0]
+        check(f.get("status") == "done" and f.get("exit") == 0 and "limit" in f.get("left", "") and gone(kids) and not launched,
+              "past their own limit they are stopped and the run is read as it ended (done), still no failed try", r)
+        check(hang.TESTS_MAX_S == 1.0 and keep["tests"] == 20 * 60, "(that limit is 20 minutes)")
+    finally:
+        PV.studio, PV.finish_step, launcher.launch_plan, launcher.started, jam.stage_of = keep["studio"], keep["finish"], keep["plan"], keep["started"], keep["stage"]
+        jam.start, hang._roots, jam.HANG_S, throttle.ACTIVE, hang.TESTS_MAX_S = keep["start"], keep["roots"], keep["hang_s"], keep["active"], keep["tests"]
+        PV._WATCH.clear()
 
 
 try:

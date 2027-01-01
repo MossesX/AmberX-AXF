@@ -441,10 +441,8 @@ def state_of(out: dict) -> str:
 def apply_settings(pv: Any, sw: dict) -> dict:
     """The plugin's settings, where the host reads them: the hang stop, the throttle, the alert's age, the test lane."""
     cfg = sw.get("settings") if isinstance(sw.get("settings"), dict) else {}
-    try:
-        pv.jam.HANG_S = max(5, min(int(cfg.get("hangMinutes", 15)), 240)) * 60
-    except (TypeError, ValueError):
-        pass
+    # hangMinutes: 5 unless Brett set it, 2 at the least (host/hang.py); a value he set is used as it is stored
+    pv.jam.HANG_S = pv.hang.hang_s(cfg)
     if cfg.get("throttle") is False:
         pv.throttle.check = lambda *a, **k: {"on": False, "runs": 0, "note": "the throttle is switched off in the Pipeline's settings"}
         pv.throttle.ACTIVE = False
