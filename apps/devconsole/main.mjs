@@ -32,9 +32,15 @@ import { closeOpenDropdown, createDropdown, setDropdownDress } from './dropdown.
 // the desktop (desk/windows.mjs) and every dialog (desk/page.mjs), in one layer
 // the same bundle carries the one layout engine (desktop-layout@1: where a window's pieces go) and the title bar's
 // own merge of the person's edits (desk/windows.mjs, desk/titlebar-settings.mjs)
-// the framework's polish library (polish@1, framework/libs/polish), bundled whole: every control's press, lift and
-// glow, page slides, collapsible sections, badges, done / failed / waiting, the page shimmer and the little sounds
-import { pageLoaded, pageLoading, polishClass, setPolish, sweepControls, wearPolish } from './polish.mjs';
+// the framework's polish library (polish@1, framework/libs/polish), bundled whole (one copy of it on the page): every
+// control's press, lift and glow, page slides, collapsible sections, badges, done / failed / waiting, the page shimmer
+// and the little sounds; and what lists, grids, cards, tiles and pictures wear and how their rows move
+// (desk/polish-lists.mjs)
+import {
+  pageLoaded, pageLoading, polishClass, setPolish, sweepControls, wearPolish,
+  polishDelay, polishLineBone, polishListEmpty, polishLists, polishLoadingGroup, polishLoadingIn, polishMarkList, polishMarkRow,
+  polishSayIn, polishStartLists, polishWear,
+} from './polish.mjs';
 // and the polish library's part for windows, menus and drop-downs (lib-polish): how they move and sit in depth
 // (desk/menus.mjs: `deskPolish`; the drop-down is handed its dress below)
 import { TITLE_BAR_SLOTS, createRedrawn, createWindows, decideLayout, dropdownDress, mergeTitleBarEdits, titleBarClockParts, titleBarOwnLayout } from './windows.mjs';
@@ -54,6 +60,7 @@ const root = document.documentElement;
 //@part desk/toolbar.mjs
 //@part desk/text-field.mjs
 //@part desk/states.mjs
+//@part desk/polish-lists.mjs
 //@part desk/edit.mjs
 //@part desk/skins.mjs
 /**

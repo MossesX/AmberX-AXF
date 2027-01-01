@@ -184,14 +184,42 @@ function pageCell(c, compact = false) {
   return nodes;
 }
 
+/** The states of a row that mean it is at work now (what glows as running). */
+const PAGE_RUNNING = new Set(['running', 'building', 'splitting', 'ci', 'fixing', 'merging']);
+
+/** Whether a grid's rows had a More button the last time it was drawn, by the grid's address. */
+const pageGridMenus = new Map();
+
+/**
+ * A grid that is loading: the real table, its real header and rows made of the real row's own cells with a line of
+ * grey in each, so every row is exactly as tall as a real one and nothing under the grid moves when the rows arrive.
+ * The whole of it is one shape of the polish library's shimmer: it shows only past the blink, and one light sweeps it.
+ */
+function pageGridLoading(b, gridAt) {
+  // (a row with a More button is as tall as that button: as this grid's rows were the last time, else with one, as most have)
+  const hasMenu = pageGridMenus.get(gridAt) ?? true;
+  const more = () => el('td', 'fx-pagegrid__more', {}, el('button', 'fx-iconbtn', { type: 'button', tabindex: '-1', 'aria-hidden': 'true', 'data-axf-polish-ghost': '' }, '⋯'));
+  const head = el('tr', '', {}, ...b.columns.map((c) => el('th', '', { scope: 'col', 'data-size': c.size, 'data-align': c.align }, c.label)), ...(hasMenu ? [el('th', 'fx-pagegrid__more', { scope: 'col' })] : []));
+  const row = (_, n) => el('tr', '', {}, ...b.columns.map((c, i) => el('td', '', { 'data-size': c.size, 'data-align': c.align, 'data-label': c.label },
+    // (the first cell holds the row's own button, as a real row's does: it is what makes a row as tall as it is)
+    i === 0 ? el('button', 'fx-pagegrid__open', { type: 'button', 'data-fx-row': '', tabindex: '-1', 'aria-hidden': 'true' }, polishLineBone(document, n % 2 ? 'short' : 'long')) : polishLineBone(document, 'short'))), ...(hasMenu ? [more()] : []));
+  const table = el('table', 'fx-table fx-pagegrid', { 'aria-label': b.label, 'data-axf-grid': b.id }, el('thead', '', {}, head), el('tbody', '', {}, ...Array.from({ length: 6 }, row)));
+  return polishWear(el('div', 'fx-tablewrap', { 'aria-busy': 'true', 'data-axf-target': `${gridAt}/part:loading` },
+    polishLoadingGroup(document, [polishLoadingIn(el('div', '', {}, table))], { label: b.empty.title || b.label })), 'grid', { layer: pageNest <= 1 });
+}
+
 /**
  * Rows in columns. A row opens in place (its own blocks under it), and has a menu with only what works on that row:
  * on its More button, a right-click, the menu key and a hold-down. One that was just asked for flashes once.
  */
 function pageGrid(b, P) {
   const gridAt = `${P.base}/grid:${b.id}`;
-  if (!b.rows.length && b.empty) return pageState(b.empty, P, `${gridAt}/button:empty`);
+  // the app says it is loading (its empty state is `loading`): shimmers in the rows' place, under the real header
+  if (!b.rows.length && b.empty?.state === 'loading') return pageGridLoading(b, gridAt);
+  // nothing in it: what the app says goes there and how to add it; an app that says nothing gets the usual words, never a blank grid
+  if (!b.rows.length) return b.empty ? polishState(pageState(b.empty, P, `${gridAt}/button:empty`)) : polishListEmpty(document, {});
   const hasMenu = b.rows.some((r) => r.menu?.length);
+  pageGridMenus.set(gridAt, hasMenu);
   const head = el('tr', '', {});
   for (const c of b.columns) {
     const th = el('th', '', { scope: 'col', 'data-size': c.size, 'data-align': c.align, 'aria-sort': c.sorted ? (c.sorted === 'asc' ? 'ascending' : 'descending') : c.sort ? 'none' : undefined });
@@ -203,12 +231,14 @@ function pageGrid(b, P) {
     head.append(th);
   }
   if (hasMenu) head.append(el('th', 'fx-pagegrid__more', { scope: 'col' }, el('span', 'fx-sr', {}, 'More')));
-  const body = el('tbody', '', {});
+  const body = el('tbody', '', { 'data-axf-polish-list': `${gridAt}${P.dialog ? `@${P.dialog}` : ''}` });
   for (const r of b.rows) {
     const rowAt = `${gridAt}/row:${r.id}`;
     const title = r.cells[0]?.text ?? r.id;
     const menu = r.menu?.length ? pageMenuItems(r.menu) : null;
     const tr = el('tr', r.flash ? 'fx-flash' : '', { 'data-axf-row': r.id, 'data-press': r.action ? '' : undefined, 'data-axf-target': rowAt, 'aria-selected': r.selected || r.open ? 'true' : undefined, 'data-fx-anim': r.anim || undefined, 'data-open': r.open ? '' : undefined });
+    // (its name in the grid, for the polish library: it comes in once, glides when it moves, and glows as what it is)
+    polishMarkRow(tr, r.id, { picked: Boolean(r.selected || r.open), fresh: Boolean(r.flash), running: PAGE_RUNNING.has(r.anim) });
     r.cells.forEach((c, i) => {
       const col = b.columns[i] ?? {};
       const td = el('td', '', { 'data-size': col.size, 'data-align': col.align, 'data-label': col.label });
@@ -246,7 +276,8 @@ function pageGrid(b, P) {
     if (r.open && r.detail?.length) body.append(el('tr', 'fx-pagegrid__detail', { 'data-axf-detail-of': r.id }, el('td', '', { colspan: String(b.columns.length + (hasMenu ? 1 : 0)) }, el('div', 'fx-stack', {}, ...pageBlocks(r.detail, P)))));
   }
   const table = el('table', 'fx-table fx-pagegrid', { 'aria-label': b.label, 'data-axf-target': gridAt, 'data-axf-grid': b.id }, el('thead', '', {}, head), body);
-  const nodes = [el('div', 'fx-tablewrap', {}, table)];
+  // (a grid that stands by itself on the page has a card's frame; one in a section's card is part of that card)
+  const nodes = [polishWear(el('div', 'fx-tablewrap', {}, table), 'grid', { layer: pageNest <= 1 })];
   if (b.count || b.more) nodes.push(el('div', 'fx-row fx-row--between fx-row--wrap', {}, el('span', 'fx-text fx-text--sm fx-muted', { role: 'status' }, b.count ?? ''), ...(b.more ? [pageButton(b.more, P, 'fx-btn', { scope: b.id })] : [])));
   return nodes.length === 1 ? nodes[0] : el('div', 'fx-stack fx-stack--sm', {}, ...nodes);
 }
@@ -367,6 +398,12 @@ function pageForm(b, P) {
 
 /** The blocks of a page, a section, an opened row or a dialog, in order. A kind this port does not know is not drawn. */
 function pageBlocks(blocks, P) {
+  // (how deep in a page's blocks the drawing is: a grid knows by it whether it sits in a section's card)
+  pageNest += 1;
+  try { return pageBlocksOf(blocks, P); } finally { pageNest -= 1; }
+}
+let pageNest = 0;
+function pageBlocksOf(blocks, P) {
   const out = [];
   const acts = (list, scope) => (list?.length ? [el('div', 'fx-row fx-row--wrap', {}, ...list.map((a) => pageButton(a, P, pageButtonClass(a), { scope })))] : []);
   for (const b of blocks ?? []) {

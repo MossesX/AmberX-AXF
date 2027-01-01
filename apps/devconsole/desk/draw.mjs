@@ -313,6 +313,7 @@ function paint() {
   const putBack = keepPlace();
   const pickBack = keepOpenPick();
   const wasOpen = openNow();
+  polishBefore();
   // a menu that hangs from a button (a page's navigation, a row's More) goes when a draw has that button no more
   const menuFor = (owner) => [...document.querySelectorAll('[data-axf-menu-for]')].some((n) => n.getAttribute('data-axf-menu-for') === owner);
   const hung = ctxMenu?.owner && menuFor(ctxMenu.owner) ? ctxMenu : null;
@@ -350,6 +351,9 @@ function paint() {
       if (focusNext === want) { focusNext = ''; focusWant = ''; }
     });
   }
+  // last of all (after the scroll is back, and after the keyboard's place is asked for above: the lists are looked
+  // at with the next frame, once the keyboard is where it goes, so the page is styled once)
+  polishAfter();
 }
 // an open right-click menu closes on a press anywhere else, and on Escape
 // (the button a menu hangs from closes it itself: drawn again under the finger, its own press would be lost)
