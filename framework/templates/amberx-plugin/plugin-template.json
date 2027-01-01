@@ -4,7 +4,7 @@
   "targets": ["web"],
   "contract": "framework/core/AMBERX-PLUGIN-CONTRACT.md",
   "frame": "framework/libs/windows",
-  "files": ["plugin.json", "index.ts", "README.md"],
+  "files": ["plugin.json", "index.ts", "page.test.ts.tpl", "README.md"],
   "icon": "package",
   "settingsStyle": "agent-x",
   "settingsStyles": [
@@ -16,5 +16,6 @@
     { "id": "bottom-bar", "label": "Bottom bar" },
     { "id": "columns", "label": "Columns" }
   ],
-  "next": "npx -y tsx framework/core/amberx-plugin-contract.test.ts"
+  "next": "npx -y tsx framework/core/amberx-plugin-contract.test.ts",
+  "pageTest": "page.test.ts"
 }

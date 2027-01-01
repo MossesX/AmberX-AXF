@@ -1,0 +1,7 @@
+{
+  "id": "edit-pages",
+  "job": "console",
+  "what": "edit-pages@1: the one way a page is wired for edit mode (framework/core/edit-pages.ts). Every block of a page@1 document, every tab of a nav and every group and tool of a toolbar is a piece with an id made from the page's own ids; a grid's rows and a state block are not; a page whose data changes keeps its edits; a tab never leaves its tab group and a tool never its toolbar; a fixed piece is not handed to edit mode and cannot be moved; no edits means no change; edit mode (amberx-edit) takes the screen whole and draws the order the page has; each problem (no id, no name, an id twice, a fixed piece not on the page or with no reason) is said in words",
+  "run": "npx -y tsx framework/core/edit-pages.test.ts",
+  "paths": ["framework/core/edit-pages.ts", "framework/core/edit-pages.test.ts", "framework/core/amberx-edit.ts", "framework/core/engines/page.ts", "framework/cli/ci-checks.d/edit-pages.json"]
+}
