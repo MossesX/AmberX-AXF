@@ -14,6 +14,7 @@ import {
   PARTS, CODE_PARTS, GENERATED, DEVCONSOLE_REL, FLAG_KEY, FLAG_REL, FLAG_VAR, partsOf, partsFor, partsOutputs, readFlag, ciFlag, flagFile, writeFlag, flagText, setFlag, mirrorFlag, mirroredFlag, testedCandidates,
   scopeFor, sameCode, lightCommands, touchedPlugins, diffFiles, diffEnds, changedFiles,
   TEST_JOBS, PLUGINS_REL, loadChecks, pluginGraph, pluginsToTest, testScope, testOutputs, testCommands, pluginTestCommands, workflowPluginSteps, pluginStepIf,
+  stepScope, stepFiles, testRun, STEP_TIMEOUT_S,
 } from '../cli/ci-scope.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -589,6 +590,89 @@ await t('android.yml: no AmberX Capacitor APK job, step or artifact', () => {
   assert.doesNotMatch(y, /\n  amberx[a-z-]*:\n/);
   assert.doesNotMatch(y, /name: amberx[^\n]*\.apk/i);
   assert.doesNotMatch(y, /apps\/amberx\//);
+});
+
+// ------------------------------------------------------------------ a step's own tests (tests --step; Brett Jan 1 2027)
+
+const onDisk = {
+  checks: CHECKS,
+  exists: (p) => { try { readFileSync(join(ROOT, p)); return true; } catch { return false; } },
+  list: (d) => { try { return readdirSync(join(ROOT, d), { withFileTypes: true }).filter((x) => x.isFile()).map((x) => x.name); } catch { return []; } },
+  read: (p) => { try { return readFileSync(join(ROOT, p), 'utf8'); } catch { return ''; } },
+};
+const stepRuns = (files) => stepScope(files, onDisk).tests.map((x) => x.run);
+const SKIN = `framework/assets/skin/${readdirSync(join(ROOT, 'framework/assets/skin')).filter((f) => f.endsWith('.json')).sort()[0]}`;
+const LIB = 'framework/libs/windows/index.ts';
+const PLUGIN = 'apps/devconsole/plugins/build-studio/contract.ts'; // axf-not-plugin:build-studio (the new console's plugin as test data)
+const OLD_PLUGIN = `${PLUGINS_REL}/ui-review/review.mjs`;
+
+await t('tests --step: a step that changes a skin file gets only the skin\'s own checks, never everything', () => {
+  const s = stepScope([SKIN], onDisk);
+  assert.ok(s.tests.length > 0 && s.tests.length < 10, JSON.stringify(s.tests.map((x) => x.id)));
+  assert.ok(s.tests.some((x) => x.id === 'skins-library'), 'the skins library check lists framework/assets/skin/');
+  for (const x of s.tests) {
+    const c = CHECKS.find((k) => k.id === x.id);
+    assert.ok(c && ((c.paths || []).includes('framework/assets/skin/') || (c.paths || []).includes(SKIN)), `${x.id} lists the skin folder or file`);
+  }
+  assert.equal(s.tests.some((x) => (CHECKS.find((k) => k.id === x.id) || {}).always), false, 'no repo-wide scanner');
+  assert.deepEqual(s.uncovered, []);
+});
+await t('tests --step: a library with its own test gets that test (and its spec check), nothing of the rest of framework/libs', () => {
+  const runs = stepRuns([LIB]);
+  assert.ok(runs.includes('npx -y tsx framework/libs/windows/windows.test.ts'), runs.join(' | '));
+  assert.ok(runs.length <= 3, runs.join(' | '));
+  assert.ok(runs.every((r) => /windows/.test(r)), runs.join(' | '));
+});
+await t('tests --step: a plugin change gets only that plugin\'s own tests (new console and old), never another plugin\'s', () => {
+  const runs = stepRuns([PLUGIN]);
+  assert.ok(runs.includes('npx -y tsx apps/devconsole/plugins/build-studio/contract.test.ts'), runs.join(' | ')); // axf-not-plugin:build-studio (the new console's plugin as test data)
+  assert.ok(runs.includes('npx -y tsx apps/devconsole/plugins/build-studio/build-studio.test.ts'), runs.join(' | ')); // axf-not-plugin:build-studio (the new console's plugin as test data)
+  assert.ok(runs.every((r) => r.includes('apps/devconsole/plugins/build-studio/')), `only build-studio's tests: ${runs.join(' | ')}`); // axf-not-plugin:build-studio (the new console's plugin as test data)
+  assert.ok(!runs.some((r) => r.includes('plugins/pipeline/test.py')), 'never the pipeline\'s long host test');
+  const old = stepRuns([OLD_PLUGIN]);
+  assert.ok(old.length > 0 && old.every((r) => r.includes(`${PLUGINS_REL}/ui-review/`)), old.join(' | '));
+});
+await t('tests --step: ci-scope.mjs runs this check; a file no test covers is named and runs nothing; docs and generated data run nothing', () => {
+  assert.ok(stepRuns(['framework/cli/ci-scope.mjs']).includes('node framework/spec/check-ci-scope.mjs'));
+  assert.deepEqual(stepRuns(['framework/spec/check-ci-scope.mjs']), ['node framework/spec/check-ci-scope.mjs'], 'a touched spec check runs itself');
+  const s = stepScope(['framework/core/no-such-file-anywhere.mjs', '_claude/builds/notes/x/y.md', 'tracker.json'], onDisk);
+  assert.deepEqual(s.tests, []);
+  assert.deepEqual(s.uncovered, ['framework/core/no-such-file-anywhere.mjs']);
+  assert.deepEqual(s.skipped, ['_claude/builds/notes/x/y.md', 'tracker.json']);
+  const own = readdirSync(join(ROOT, 'framework/cli/ci-checks.d')).filter((f) => f.endsWith('.json')).sort()[0];
+  assert.deepEqual(stepScope([`framework/cli/ci-checks.d/${own}`], onDisk).tests.map((x) => x.id), [own.replace(/\.json$/, '')]);
+  assert.equal(testRun('a/test.py'), 'python3 a/test.py'); assert.equal(testRun('a/b.test.ts'), 'npx -y tsx a/b.test.ts');
+  assert.equal(testRun(`${PLUGINS_REL}/x/test.mts`), `node --experimental-strip-types ${PLUGINS_REL}/x/test.mts`);
+  assert.ok(STEP_TIMEOUT_S > 0);
+});
+await t('tests --step: a step\'s files are the ones it gives, else its own uncommitted ones (never a diff against origin/main)', () => {
+  assert.deepEqual(stepFiles({ given: ['./a/b.ts', 'a/b.ts', 'c.ts'] }), ['a/b.ts', 'c.ts']);
+  const repo = join(tmp, 'step-files'); mkdirSync(repo, { recursive: true });
+  const g = (...a) => { const r = spawnSync('git', a, { cwd: repo, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout.trim(); };
+  g('init', '-q'); g('config', 'user.email', 'x@example.com'); g('config', 'user.name', 'x');
+  writeFileSync(join(repo, 'old.txt'), '1'); g('add', '.'); g('commit', '-qm', 'base'); const start = g('rev-parse', 'HEAD');
+  writeFileSync(join(repo, 'committed.ts'), '1'); g('add', '.'); g('commit', '-qm', 'step');
+  writeFileSync(join(repo, 'old.txt'), '2'); writeFileSync(join(repo, 'new.ts'), '1');
+  assert.deepEqual(stepFiles({ root: repo }).sort(), ['new.ts', 'old.txt']);
+  assert.deepEqual(stepFiles({ root: repo, since: start }).sort(), ['committed.ts', 'new.ts', 'old.txt']);
+});
+await t('the PR still gets everything for the same files (plain tests / CI unchanged)', () => {
+  for (const f of [SKIN, LIB]) assert.equal(scope([f]).all, true, f);
+  const p = scope([PLUGIN]);
+  assert.equal(p.all, false);
+  assert.ok(p.checks.console.includes('devconsole-pipeline-host') || p.checks.engine.includes('devconsole-pipeline-host'), 'CI still runs the pipeline host test for a Build Studio change');
+});
+await t('ci-scope.mjs tests --step: the CLI lists what stepScope picks and says when nothing covers a file', () => {
+  const r = spawnSync(process.execPath, [CLI, 'tests', '--step', '--json', PLUGIN, 'framework/core/no-such-file-anywhere.mjs'], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(r.status, 0, r.stderr);
+  const j = JSON.parse(r.stdout);
+  assert.deepEqual(j.tests.map((x) => x.run), stepRuns([PLUGIN, 'framework/core/no-such-file-anywhere.mjs']));
+  assert.deepEqual(j.uncovered, ['framework/core/no-such-file-anywhere.mjs']);
+  assert.equal(j.timeoutS, STEP_TIMEOUT_S);
+  assert.match(r.stderr, /no test covers framework\/core\/no-such-file-anywhere\.mjs/);
+  const none = spawnSync(process.execPath, [CLI, 'tests', '--step', '--run', '--timeout', '5', 'framework/core/no-such-file-anywhere.mjs'], { encoding: 'utf8', timeout: 60000 });
+  assert.equal(none.status, 0, none.stderr);
+  assert.match(none.stdout, /no tests of its own/);
 });
 
 rmSync(tmp, { recursive: true, force: true });

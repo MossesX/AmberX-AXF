@@ -13,7 +13,11 @@
  *   node framework/cli/ci-scope.mjs light [--run]                                   the light checks for this change (or run them)
  *   node framework/cli/ci-scope.mjs tests [--run] [--json] [--job engine|console|plugins|all] [--base <ref> | --range <a>..<b> | <file>…]
  *                                                                                   the tests this change needs (against origin/main, plus
- *                                                                                   uncommitted files), or run them: a build's own test step
+ *                                                                                   uncommitted files), or run them: what CI runs (the PR's whole set)
+ *   node framework/cli/ci-scope.mjs tests --step [--run] [--json] [--since <commit>] [--timeout <s>] [<file>…]
+ *                                                                                   a build step's own tests only: those of the files it
+ *                                                                                   touched (given, else its uncommitted files plus its
+ *                                                                                   commits since <commit>), each with a time limit
  *   node framework/cli/ci-scope.mjs run --job engine|console|plugins [--ids "<ids>|*"] [--plugins "<folders>|*"]
  *                                                                                   CI: run the selection the ci-scope job put in its outputs
  *
@@ -535,17 +539,105 @@ export function brokenRules(checkId, root = ROOT) {
   } catch { return []; }
 }
 
-/** Run commands one after another (bash -eo pipefail, repo root); every one runs, failures are listed at the end. */
-function runAll(cmds, { root = ROOT } = {}) {
+// ------------------------------------------------------------------ a step's own tests (tests --step)
+
+/*
+ * A build step tests only the files it touched (Brett Jan 1 2027: "I want all builds to only run any tests on what was
+ * touched, except the end."). The whole set (testScope above, what CI runs) runs once, on the PR, when every step is in;
+ * a step asks for its own tests only:
+ *   - a touched file that is itself a test runs;
+ *   - the tests next to a touched file: in its folder, `<stem>.test.<ext>` and any test there that imports it
+ *     (`./<stem>`), and the folder tests of the plugin or library it sits in (test.py, test.mjs, test.mts,
+ *     <folder>.test.ts …);
+ *   - the spec check named after it (framework/spec/check-<stem>.mjs | .mts);
+ *   - the registry checks (ci-checks.mjs) that list that exact file, whose command names it, or (assets only) that list
+ *     the asset type's own folder (framework/assets/<type>/); a ci-checks.d file runs its own check.
+ * A folder a check lists is never widened to "everything under it", and a shared framework file never turns into
+ * "everything" here. A file nothing covers is said so, and nothing runs for it. Each test runs with a time limit.
+ */
+export const STEP_TIMEOUT_S = 600;
+const TEST_NAME = /(^|\/)(test\.(py|mjs|mts)|[^/]+\.test\.(py|mjs|mts|ts|tsx|js))$/;
+const UNIT = [/^(apps\/[^/]+\/plugins\/[^/]+\/)/, /^(framework\/libs\/[^/]+\/)/];
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const stemOf = (f) => f.split('/').pop().replace(/\.[^.]+$/, '');
+const dirOf = (f) => (f.includes('/') ? f.slice(0, f.lastIndexOf('/') + 1) : '');
+
+/** How a test file runs on its own: python3, node, node --experimental-strip-types (a plugin's test.mts, as CI) or tsx. */
+export function testRun(f) {
+  if (/\.py$/.test(f)) return `python3 ${f}`;
+  if (/\.(mjs|js)$/.test(f)) return `node ${f}`;
+  if (/(^|\/)test\.mts$/.test(f)) return `node --experimental-strip-types ${f}`;
+  return `npx -y tsx ${f}`;
+}
+
+/**
+ * The tests of a step's own files: { step: true, tests: [{ id, run, for: [file…] }], uncovered: [file…], skipped:
+ * [file…] (docs, status data, generated data) }. list(dir) = the file names in a folder; read(path) = a file's text.
+ */
+export function stepScope(files, { checks = [], list = () => [], read = () => '', exists = () => false } = {}) {
+  const tests = new Map(); const uncovered = []; const skipped = [];
+  const add = (id, run, f) => {
+    const hit = [...tests.values()].find((x) => x.run === run);
+    if (hit) { if (!hit.for.includes(f)) hit.for.push(f); return; }
+    tests.set(id, { id, run, for: [f] });
+  };
+  const asTest = (p, f) => { const c = checks.find((x) => x.run === testRun(p) || x.run.split(/\s+/).includes(p)); add(c ? c.id : `test:${p}`, c ? c.run : testRun(p), f); };
+  for (const f of [...new Set((files || []).map(clean).filter(Boolean))]) {
+    if (GENERATED.test(f)) {
+      const own = f.match(/^framework\/cli\/ci-checks\.d\/([^/]+)\.json$/);
+      const c = own && checks.find((x) => x.id === own[1]);
+      if (c) add(c.id, c.run, f); else skipped.push(f);
+      continue;
+    }
+    if (isDoc(f)) { skipped.push(f); continue; }
+    if ((TEST_NAME.test(f) || /^framework\/spec\/check-[^/]+\.(mjs|mts)$/.test(f)) && exists(f)) asTest(f, f);
+    const dir = dirOf(f); const stem = stemOf(f); const base = f.slice(dir.length);
+    const imports = new RegExp(`['"\`]\\.{1,2}/(?:[^'"\`]*/)?${esc(stem)}(?:\\.[cm]?[jt]sx?)?['"\`]`);
+    for (const n of list(dir)) {
+      const p = `${dir}${n}`;
+      if (p === f || !TEST_NAME.test(n)) continue;
+      if (n.startsWith(`${stem}.test.`) || (base !== n && imports.test(read(p)))) asTest(p, f);
+    }
+    const unit = UNIT.map((re) => f.match(re)?.[1]).find(Boolean);
+    if (unit) {
+      const name = unit.split('/').filter(Boolean).pop();
+      for (const n of list(unit)) if (new RegExp(`^(test\\.(py|mjs|mts)|${esc(name)}\\.test\\.(ts|mts|mjs|tsx))$`).test(n)) asTest(`${unit}${n}`, f);
+    }
+    for (const ext of ['mjs', 'mts']) { const p = `framework/spec/check-${stem}.${ext}`; if (p !== f && exists(p)) asTest(p, f); }
+    for (const c of checks) {
+      const paths = c.paths || [];
+      const asset = /^framework\/assets\/[^/]+\//.test(f) && paths.some((p) => p.endsWith('/') && p === f.match(/^framework\/assets\/[^/]+\//)[0]);
+      if (paths.includes(f) || asset || c.run.split(/[\s;&|()]+/).includes(f)) add(c.id, c.run, f);
+    }
+    if (![...tests.values()].some((x) => x.for.includes(f))) uncovered.push(f);
+  }
+  return { step: true, tests: [...tests.values()], uncovered, skipped };
+}
+
+/** A step's files: those given, else its uncommitted and untracked files, plus what it committed since `since`. Never origin/main. */
+export function stepFiles({ given = [], since = '', root = ROOT } = {}) {
+  if (given.length) return [...new Set(given.map(clean).filter(Boolean))];
+  const out = [...lines(git(['diff', '--name-only', '--no-renames', 'HEAD'], root).out), ...lines(git(['ls-files', '--others', '--exclude-standard'], root).out)];
+  if (since) { const d = git(['diff', '--name-only', '--no-renames', since, 'HEAD'], root); if (d.code) throw new Error(`ci-scope: cannot read the step's commits since ${since}`); out.push(...lines(d.out)); }
+  return [...new Set(out)];
+}
+
+/** Run commands one after another (bash -eo pipefail, repo root); every one runs, failures are listed at the end. timeoutS: a limit per command (0 = none). */
+function runAll(cmds, { root = ROOT, timeoutS = 0 } = {}) {
   const failed = [];
+  const limit = timeoutS > 0 && spawnSync('timeout', ['--version'], { stdio: 'ignore' }).status === 0;
   for (const c of cmds) {
     console.log(`::group::${c.id}`); console.log(`== ${c.run.split('\n')[0]}${c.run.includes('\n') ? ' …' : ''}`);
     const t0 = Date.now();
-    const r = spawnSync('bash', ['-eo', 'pipefail', '-c', c.run], { cwd: root, stdio: 'inherit', env: process.env });
+    // GNU timeout signals its whole process group, so a test's children go with it
+    const r = limit
+      ? spawnSync('timeout', ['-k', '10', String(timeoutS), 'bash', '-eo', 'pipefail', '-c', c.run], { cwd: root, stdio: 'inherit', env: process.env })
+      : spawnSync('bash', ['-eo', 'pipefail', '-c', c.run], { cwd: root, stdio: 'inherit', env: process.env, ...(timeoutS > 0 ? { timeout: (timeoutS + 10) * 1000, killSignal: 'SIGKILL' } : {}) });
     console.log('::endgroup::');
     const s = ((Date.now() - t0) / 1000).toFixed(1);
     if (r.status !== 0) {
       failed.push(c.id);
+      if (timeoutS > 0 && (r.status === 124 || r.status === 137 || r.signal)) console.log(`::error::${c.id} ran past its ${timeoutS}s limit`);
       console.log(`::error::${c.id} failed (${s}s): ${c.run.split('\n')[0]}`);
       for (const line of brokenRules(c.id, root)) console.log(`::error::${line}`);
     } else console.log(`ok ${c.id} (${s}s)`);
@@ -694,6 +786,27 @@ async function main(argv) {
     if (!r.ok) process.exitCode = 1;
     return;
   }
+  if (cmd === 'tests' && argv.includes('--step')) {   // a build step: only the tests of the files it touched
+    const checks = await loadChecks();
+    const VALUED = ['--since', '--timeout', '--job', '--base', '--range'];
+    const given = rest.filter((x, i) => !x.startsWith('--') && !VALUED.includes(rest[i - 1]));
+    let files;
+    try { files = stepFiles({ given, since: opt('since') }); } catch (e) { console.error(e.message); process.exitCode = 2; return; }
+    const sc = stepScope(files, {
+      checks,
+      exists: (p) => existsSync(join(ROOT, p)),
+      list: (d) => { try { return readdirSync(join(ROOT, d), { withFileTypes: true }).filter((x) => x.isFile()).map((x) => x.name); } catch { return []; } },
+      read: (p) => { try { return readFileSync(join(ROOT, p), 'utf8'); } catch { return ''; } },
+    });
+    const timeoutS = Number(opt('timeout', String(STEP_TIMEOUT_S))) || STEP_TIMEOUT_S;
+    console.error(`ci-scope: step mode; ${files.length} file(s) this step touched; ${sc.tests.length} test(s) of their own; the whole set runs once, on the PR`);
+    for (const f of sc.uncovered) console.error(`ci-scope: no test covers ${f}: nothing runs for it`);
+    if (argv.includes('--json')) { console.log(JSON.stringify({ ...sc, files, timeoutS })); if (!argv.includes('--run')) return; }
+    else if (!argv.includes('--run')) { for (const c of sc.tests) console.log(`${c.id}\t${c.run.split('\n')[0]}\t(${c.for.join(', ')})`); return; }
+    if (!sc.tests.length) { console.log('ci-scope: no tests of its own for the files this step touched'); return; }
+    if (runAll(sc.tests, { timeoutS }).length) process.exitCode = 1;
+    return;
+  }
   if (cmd === 'tests' || cmd === 'run') {
     const checks = await loadChecks();
     const workflow = (() => { try { return readFileSync(join(ROOT, '.github/workflows/android.yml'), 'utf8'); } catch { return ''; } })();
@@ -736,7 +849,7 @@ async function main(argv) {
     }
     return;
   }
-  console.log('usage: ci-scope.mjs parts --event <e> --ref <r> [--before <sha>] [--base <sha>] [--head <sha>] | parts --range <a>..<b> | parts <file>… | flag [get] [--mirror] | flag set <on|off> [--no-mirror] | flag sync | files <file>… | light [--run] | tests [--run] [--json] [--job <j>] [--base <ref> | --range <a>..<b> | <file>…] | run --job <j> [--ids <ids>] [--plugins <folders>]');
+  console.log('usage: ci-scope.mjs parts --event <e> --ref <r> [--before <sha>] [--base <sha>] [--head <sha>] | parts --range <a>..<b> | parts <file>… | flag [get] [--mirror] | flag set <on|off> [--no-mirror] | flag sync | files <file>… | light [--run] | tests [--run] [--json] [--job <j>] [--base <ref> | --range <a>..<b> | <file>…] | tests --step [--run] [--json] [--since <commit>] [--timeout <s>] [<file>…] | run --job <j> [--ids <ids>] [--plugins <folders>]');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

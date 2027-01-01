@@ -65,7 +65,7 @@ export const SETTINGS_COMMANDS = Object.freeze({ show: 'settings', set: 'setting
 /** The event the shell emits for a plugin when one of its settings changes (`<plugin id>.settings.changed`). */
 export const SETTINGS_EVENT = 'settings.changed';
 /** Every key a manifest may hold. Anything else is refused: what a plugin adds is what the contract names. */
-export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'audience', 'entry', 'nav', 'desktop', 'single', 'titleBar', 'dialog', 'window', 'layout', 'settingsStyle', 'commands', 'settings', 'noSettings', 'tables', 'events', 'tips', 'widgets', 'builtWith'] as const);
+export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'audience', 'entry', 'nav', 'desktop', 'single', 'titleBar', 'dialog', 'window', 'layout', 'edit', 'settingsStyle', 'commands', 'settings', 'noSettings', 'tables', 'events', 'tips', 'widgets', 'builtWith'] as const);
 
 /* ------------------------------------------------------------------ its frame: title bar, dialog, window, layout, settings style
  *
@@ -131,6 +131,13 @@ export interface TitleBarManifest {
 export interface WindowManifest { minSize?: { w?: number; h?: number } }
 export interface LayoutKeepManifest { piece: LayoutPiece; reason: string }
 export interface LayoutManifest { keep?: LayoutKeepManifest[] }
+/** A piece of a screen that edit mode may not move, with the reason. */
+export interface EditFixedManifest { piece: string; reason: string }
+/** What a manifest (a plugin's or an app's) says about edit mode: the pieces it may not move. */
+export interface EditManifest { fixed?: EditFixedManifest[] }
+/** The most pieces one manifest may fix, and the longest a piece's id may be. */
+export const EDIT_FIXED_MAX = 200;
+export const EDIT_PIECE_ID_MAX = 80;
 
 /**
  * Lists the contract cannot read by itself (it reads no file). Whoever checks with the files at hand passes them:
@@ -272,6 +279,8 @@ export interface PluginManifest {
   window?: WindowManifest;
   /** the pieces of its layout that must stay where they are, each with the reason */
   layout?: LayoutManifest;
+  /** edit mode: the pieces of its screens that may not be moved, each with the reason; none = every piece can be moved */
+  edit?: EditManifest;
   /** the settings style it shows until the person picks one (`SETTINGS_STYLES`); none = the Agent X style */
   settingsStyle?: SettingsStyle;
   commands?: PluginCommandManifest[];
@@ -485,6 +494,41 @@ export function layoutProblems(raw: unknown): string[] {
   return out;
 }
 
+const EDIT_PIECE_RE = /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/;
+
+/**
+ * What is wrong with a manifest's `edit` (empty = nothing). A piece without a reason is refused. The same for a
+ * plugin's manifest and an app's: both read it through here. Pure.
+ */
+export function editProblems(raw: unknown): string[] {
+  if (!isObj(raw)) return ['edit says which pieces edit mode may not move: { "fixed": [{ "piece": "id", "reason": "why" }] }'];
+  const out: string[] = [];
+  for (const k of Object.keys(raw)) if (k !== 'fixed') out.push(`edit: "${k}" is not part of it; it holds only: fixed`);
+  if (raw.fixed === undefined) return out;
+  if (!Array.isArray(raw.fixed)) return [...out, 'edit: fixed is a list'];
+  if (raw.fixed.length > EDIT_FIXED_MAX) out.push(`edit: fixed holds ${EDIT_FIXED_MAX} pieces at most (${raw.fixed.length} here)`);
+  const pieces = new Set<string>();
+  raw.fixed.forEach((x: unknown, i: number) => {
+    const piece = isObj(x) && typeof x.piece === 'string' ? x.piece : '';
+    if (!isObj(x) || !EDIT_PIECE_RE.test(piece) || piece.length > EDIT_PIECE_ID_MAX) { out.push(`edit fixed ${i + 1}: piece is the id of a piece of a screen (letters, digits, dots, dashes, colons and slashes, no spaces, ${EDIT_PIECE_ID_MAX} at most)`); return; }
+    for (const k of Object.keys(x)) if (k !== 'piece' && k !== 'reason') out.push(`edit fixed "${piece}": it holds piece and reason only ("${k}" is neither)`);
+    if (!isWords(x.reason)) out.push(`edit fixed "${piece}": it needs a reason; say in a few words why "${piece}" may not be moved`);
+    if (pieces.has(piece)) out.push(`edit fixed "${piece}" is there twice`);
+    pieces.add(piece);
+  });
+  return out;
+}
+
+/**
+ * The pieces edit mode may not move, as a manifest (a plugin's or an app's) says them: each with its reason, in the
+ * manifest's order. None said, or an `edit` that does not pass `editProblems` = an empty list. Pure.
+ */
+export function editFixedOf(manifest: { edit?: unknown } | null | undefined): EditFixedManifest[] {
+  const e = isObj(manifest) ? manifest.edit : undefined;
+  if (e === undefined || editProblems(e).length) return [];
+  return list((e as EditManifest).fixed).map((x) => ({ piece: (x as EditFixedManifest).piece, reason: (x as EditFixedManifest).reason.trim() }));
+}
+
 /** What is wrong with the settings style a manifest names ('' = nothing). `there` = the styles that exist as assets. Pure. */
 export function settingsStyleProblem(raw: unknown, there?: readonly string[]): string {
   if (typeof raw !== 'string' || !(SETTINGS_STYLES as readonly string[]).includes(raw)) return `settingsStyle "${typeof raw === 'string' ? raw : ''}" is not a settings style; it is one of: ${oneOf(SETTINGS_STYLES)}`;
@@ -552,6 +596,7 @@ export function pluginManifestFindings(manifest: unknown, folder?: string, lists
   if (m.dialog !== undefined && !isWords(m.dialog)) add('frame', 'dialog is the name of a dialog asset');
   if (m.window !== undefined) for (const p of windowProblems(m.window)) add('frame', p);
   if (m.layout !== undefined) for (const p of layoutProblems(m.layout)) add('frame', p);
+  if (m.edit !== undefined) for (const p of editProblems(m.edit)) add('frame', p);
 
   if (m.nav !== undefined) {
     if (!isObj(m.nav)) add('nav', 'nav is one entry: a label and a command');
