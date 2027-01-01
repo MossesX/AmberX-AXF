@@ -35,6 +35,8 @@ import { CONSOLE_APP, CONSOLE_ASSET_REFS, registerConsoleAssets } from './consol
 import { DEFAULT_SETTINGS_LAYOUT } from './default-settings.mjs';
 import { skinSettingsArrangement } from './skin-assets.mjs';
 import { createAppRegistry } from '../amberx-apps.ts';
+import { DESKTOP_LAYOUT_ASSETS, DESKTOP_LAYOUT_DEFAULT, desktopLayout } from '../desktop-layout.ts';
+import { layoutVars } from './layout.ts';
 import { createAppEdit } from '../amberx-edit.ts';
 import { createEditLand } from '../amberx-edit-land.ts';
 import { STARTER_SKIN, lookCss, previewLook } from '../amberx-look.ts';
@@ -323,19 +325,36 @@ test('the walk left nothing behind', async () => {
   assert.deepEqual([...live.rows.keys()].sort(), startRows, 'no row is saved that was not there at the start: no setting, no look, no edit');
 });
 
-test('switching skins changes the layout as well as the colour, and light and dark of one skin share one layout', () => {
+// desktop-layout@1 (Brett, Dec 31 2026: "make sure you remove that from the skins, the layout thing"): where things sit
+// comes from the desktop's one layout setting, never from the skin, so switching skins changes the colour and moves
+// nothing, and picking another layout moves things under every skin.
+test('switching skins changes the colour and not the layout; the desktop layout setting changes the layout under every skin', () => {
   const looks = new Map(PRESET_SKINS.map((id) => [id, { light: lookVars(id, 'light'), dark: lookVars(id, 'dark') }]));
+  const OTHER_LAYOUT = DESKTOP_LAYOUT_ASSETS.find((id) => id !== DESKTOP_LAYOUT_DEFAULT && files.assets('layout', id));
+  assert.ok(OTHER_LAYOUT, 'the host ships a layout other than the default');
+  // the tokens that say where things sit: the ones the layout engine writes from the layout in force (a skin's own
+  // style may still file a token of its look under layout, e.g. its scrollbar width or its phone nav style)
+  const PLACED = new Set(Object.keys(layoutVars(desktopLayout(files.assets).data)));
+  assert.ok(PLACED.size > 5, 'the layout engine writes where things sit');
+  const placed = (keys) => keys.filter((k) => PLACED.has(k));
   for (const [id, l] of looks) {
     assert.ok(differing(l.light, l.dark, 'colour').length >= 3, `${id}: its two sides differ in colour`);
     assert.deepEqual(differing(l.light, l.dark, 'layout'), [], `${id}: its two sides share one layout`);
-    for (const t of tokens.filter((x) => x.area === 'layout' && l.light.has(x.id))) assert.ok(l.light.get(t.id), `${id}: ${t.id} is filled`);
+    const filled = tokens.filter((x) => x.area === 'layout' && l.light.has(x.id));
+    assert.ok(filled.length > 0, `${id}: it sets layout tokens`);
+    for (const t of filled) assert.ok(l.light.get(t.id), `${id}: ${t.id} is filled`);
+    for (const side of SIDES) {
+      const moved = cssVars(lookCss(previewLook(files.assets, id, side, { layout: OTHER_LAYOUT })));
+      assert.ok(placed(differing(l[side], moved, 'layout')).length > 0, `${id}: the ${OTHER_LAYOUT} layout moves things (${side})`);
+      assert.deepEqual(differing(l[side], moved, 'colour'), [], `${id}: and leaves the colour as it was (${side})`);
+    }
   }
   for (let i = 0; i < PRESET_SKINS.length; i++) for (let j = i + 1; j < PRESET_SKINS.length; j++) {
     const [a, b] = [PRESET_SKINS[i], PRESET_SKINS[j]];
     for (const side of SIDES) {
       assert.ok(differing(looks.get(a)[side], looks.get(b)[side], 'colour').length > 0, `${a} and ${b} differ in colour (${side})`);
-      const layout = differing(looks.get(a)[side], looks.get(b)[side], 'layout');
-      assert.ok(layout.length > 0, `${a} and ${b} differ in layout, not only colour (${side})`);
+      const layout = placed(differing(looks.get(a)[side], looks.get(b)[side], 'layout'));
+      assert.deepEqual(layout, [], `${a} and ${b} share one layout: the skin moves nothing (${side})`);
     }
   }
 });
