@@ -126,17 +126,20 @@ await test('an app that only uses the library\'s tokens and pieces passes', asyn
 });
 
 await test('the polish library and the looktokens and customize engines pass', async () => {
-  for (const a of ['framework/libs/polish/', 'framework/core/engines/looktokens.ts', 'framework/core/engines/customize.ts']) ok(POLISH_ALLOWED.includes(a), `${a} is not allowed`);
+  for (const a of ['framework/libs/polish/', 'framework/core/engines/polish.mjs', 'framework/core/engines/looktokens.ts', 'framework/core/engines/customize.ts']) ok(POLISH_ALLOWED.includes(a), `${a} is not allowed`);
   ok(polishAllowed('framework/libs/polish/index.ts') && polishAllowed('framework/libs/polish/polish.css'), 'a file of the library is not allowed');
   ok(!polishAllowed('framework/libs/polished/x.css') && !polishAllowed('framework/core/engines/looktokens.test.ts'), 'a neighbour is allowed by mistake');
-  // the engines really write keyframes: without the allowance they would be found
+  // the engines really write keyframes: without the allowance they would be found. The one set lives in the polish
+  // engine; looktokens and customize take theirs from it (each imports the set and writes no @keyframes of its own)
+  const engine = fs.readFileSync(path.join(repo, 'framework/core/engines/polish.mjs'), 'utf8');
   const looktokens = fs.readFileSync(path.join(repo, 'framework/core/engines/looktokens.ts'), 'utf8');
   const customize = fs.readFileSync(path.join(repo, 'framework/core/engines/customize.ts'), 'utf8');
-  ok(polishFindingsInText('looktokens.ts', looktokens).some((f) => f.kind === 'keyframes'), 'looktokens has no keyframes to allow');
-  ok(polishFindingsInText('customize.ts', customize).some((f) => f.kind === 'keyframes'), 'customize has no keyframes to allow');
+  ok(polishFindingsInText('polish.mjs', engine).some((f) => f.kind === 'keyframes'), 'the polish engine has no keyframes to allow');
+  ok(/from '\.\/polish\.mjs'/.test(looktokens) && !/@keyframes/.test(looktokens.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')), 'looktokens does not take its keyframes from the one set');
+  ok(/from '\.\/polish\.mjs'/.test(customize) && !/@keyframes/.test(customize.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')), 'customize does not take its keyframes from the one set');
   // and with it, the real files pass
   const r = await polishCheck({ root: repo, known: {}, units: [{ id: 'engines', dir: 'framework/core/engines' }, { id: 'polish', dir: 'framework/libs/polish' }] });
-  const mine = r.findings.filter((f) => /\/(?:looktokens|customize)\.ts$/.test(f.file) || f.file.startsWith('framework/libs/polish/'));
+  const mine = r.findings.filter((f) => /\/(?:looktokens\.ts|customize\.ts|polish\.mjs)$/.test(f.file) || f.file.startsWith('framework/libs/polish/'));
   ok(mine.length === 0, `the library or an engine was found: ${show(mine)}`);
   // a fixture library folder of its own is allowed whatever it holds
   const root = fixture({});
