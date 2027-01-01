@@ -453,8 +453,9 @@ export function createSoundPlayer(opts: SoundPlayerOptions): SoundPlayer {
         if (ms > 0) { busyUntil = at + ms + GAP_MS; return 'buzzed'; }
         return c;
       }
-      try { render(c, shaped, Number(s.volume)); } catch { return 'error'; }
+      // Held before the audio starts: if starting fails half way, a part that did start is never layered over.
       busyUntil = at + recipeLength(shaped) + GAP_MS;
+      try { render(c, shaped, Number(s.volume)); } catch { return 'error'; }
       if (wantBuzz) buzz(shaped);
       return 'played';
     } catch {
