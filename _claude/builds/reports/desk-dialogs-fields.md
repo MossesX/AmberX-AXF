@@ -63,3 +63,26 @@ Also: `server/host.test.ts` (new checks for `/windows.mjs`, the bundle in the im
   `OWN_FIELDS_LEFT` when the last of those steps lands.
 - The desktop's windows are moved onto the same library by step s-064075c8; when both land, it should use the layer
   this step makes (`deskWindowLayer()` in page.mjs) rather than a second `createWindows` on `#amberx-windows`.
+
+## Files outside the step's list, and why
+
+The step lists page.mjs, panes.mjs, edit.mjs and the click-through test. The library is TypeScript and the page's
+script is plain JavaScript served as parts, so the page cannot reach it without the host handing it over. These changed
+for that and for nothing else: `apps/devconsole/main.mjs` (the import), `server/files.ts`, `server/host.ts`,
+`server/host.test.ts` (`/windows.mjs`, the library's stylesheet after `/desktop.css`), `framework/core/amberx-access.ts`
+(the route), `apps/devconsole/Dockerfile`, `Dockerfile.dockerignore` and `.github/workflows/sandbox-e2e.yml` (the image
+bundles the library). The windows step (s-064075c8) has already brought this same plumbing in, so both use one copy.
+
+## CI sweep and rules check (try 2, Jan 1 2027)
+
+- `node framework/cli/ci-scope.mjs tests --run`: 302 of 364 passed. Every devconsole test passed (host, page, panes,
+  backend-proxy, text-field, the plugins). The 62 reds are not from this step: old-console plugin and server tests and
+  the Python ones (this box has no pip packages and runs Node 20), `axf-data-*`, `deploy-helpers`, `init-templates`
+  (a leftover /tmp/sweep folder), `desktop-titlebar` and `skins-library` (both name `desk/tab-name.mjs` lines 88-89,
+  unchanged by this step), `asset-map-e2e` (meadow and folio; fails the same on the starting commit d822506d6b),
+  `check-settings-open` (names `amberx-plugin-contract.test.ts:190`, unchanged by this step), `plugin-lifecycle`
+  (below).
+- `node framework/cli/framework-rules.mjs check`: 26 of 27 rule checks pass. Rule 8's check is red on a stale path in
+  `framework/cli/ci-checks.d/devconsole-every-app-plugin.json` that build-studio's lifecycle check reads; it is red
+  the same way on the starting commit.
+- Rules version: d28-b55a7c63.
