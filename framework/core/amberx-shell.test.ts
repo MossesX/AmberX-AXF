@@ -340,6 +340,7 @@ check('with no store, pinning is not available and nothing is pinned in memory',
   const said = await fs.voice('full screen mail');
   const ask2 = (await fs.workspace()).asked;
   check('by voice: "full screen mail" is passed on the same way, after the first', said.ok === true && ask2?.command === 'amberx.window.fullscreen' && ask2.window === 'mail' && ask2.n > ask1!.n, JSON.stringify([said, ask2]));
+  check('a move is only meant when its words name an app: "make it smaller" is not a window move', fs.match('make it smaller')?.command !== 'amberx.window.smaller' && fs.match('make mail smaller')?.command === 'amberx.window.smaller', JSON.stringify([fs.match('make it smaller'), fs.match('make mail smaller')]));
   await fs.run('amberx.window.maximize', { app: 'mail' });
   const ask3 = (await fs.workspace()).asked;
   check('Maximize (full screen and back) is passed on to the page too', ask3?.command === 'amberx.window.maximize' && ask3.window === 'mail' && ask3.n > ask2!.n);

@@ -561,6 +561,7 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
    * screen is and where a window floats on it is the page's to know. The shell keeps what has to outlive the page:
    * each window's size, place and full screen, per screen size, in the signed-in person's rows on axHub; and it
    * passes on a move that was asked for somewhere else (by voice, REST or MCP) to the page that draws the window. */
+  const windowMoveIds = new Set<string>(WINDOW_MOVES.map((m) => m.id));
   const PLACE_KEY = /^[a-z0-9._@-]{1,64}\/[a-z0-9._@-]{1,96}\/[a-z0-9._@-]{1,24}$/;
   const PLACES_KEPT = 400;
   let placesNow: Record<string, WindowPlace> | null = null;
@@ -832,6 +833,8 @@ export function createAmberxShell(o: { db?: AmberxDb | null; store?: ShellStoreS
       const words = (m[1] ?? '').trim();
       const hit = { command: p.command, args: { words } };
       // a phrase that names an app goes to the command that can find that app; else the first that fits
+      // (a window move is only meant when its words name an app: "make it smaller" is somebody else's)
+      if (windowMoveIds.has(p.command) && !findApp(installed(), words)) continue;
       if (p.command.startsWith(`${SHELL_ID}.`) && !findApp(installed(), words)) { fallback ??= hit; continue; }
       return hit;
     }

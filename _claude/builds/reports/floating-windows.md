@@ -55,7 +55,7 @@ is on the page once and a dialog and a window know of each other (Escape and Bac
   handles, full screen and back (button, double tap, Escape, Back), size and place after a reload and after the
   shell started again, three windows, turning the screen, Maximize there on a phone, every app and a plugin in a
   floating window with one banner, a saved Where it opens breaks nothing, by voice, the page's name.
-- `framework/core/amberx-shell.test.ts`: 238 pass (19 new: places kept and read back, refused when wrong, the moves).
+- `framework/core/amberx-shell.test.ts`: 239 pass (20 new: places kept and read back, refused when wrong, the moves).
 - `apps/devconsole/server/host.test.ts`: 317 pass. `apps/devconsole/page-errors.test.mjs`: 38 pass.
 - `apps/devconsole/desk-dialogs-fields.clickthrough.test.ts` (the dialogs step's own, on the shared layer): 57 pass.
 - `framework/libs/windows/windows.test.ts`: 344 pass. `framework/core/desktop-tabname.test.ts`: 47 pass.
