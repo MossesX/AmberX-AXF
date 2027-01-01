@@ -20,6 +20,8 @@ COPY framework/schemas /src/framework/schemas
 COPY framework/libs/skins /src/framework/libs/skins
 # The window and dialog library (framework/libs/windows): bundled into one module the page imports (/windows.mjs).
 COPY framework/libs/windows /src/framework/libs/windows
+# The polish library (framework/libs/polish): bundled into one module the page imports (/polish.mjs).
+COPY framework/libs/polish /src/framework/libs/polish
 COPY apps/devconsole/server ./server
 # What the host's process imports from beside the page: the page error log's commands (amberx-page-errors@1).
 COPY apps/devconsole/page-errors.mjs ./page-errors.mjs
@@ -29,6 +31,7 @@ COPY apps/devconsole/page-parts.mjs ./page-parts.mjs
 COPY apps/devconsole/plugins ./plugins
 RUN npm run build
 RUN npx esbuild ../../framework/libs/windows/index.ts --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=dist/windows.mjs
+RUN npx esbuild ../../framework/libs/polish/page.ts --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=dist/polish.mjs
 
 # ---- 2. run: the bundle and the Postgres client, nothing else ----
 FROM node:22-bookworm-slim AS run
@@ -58,6 +61,8 @@ COPY framework/core/engines/desktop-widget-rules.mjs ./web/desktop-widget-rules.
 COPY framework/core/dropdown.mjs ./web/dropdown.mjs
 # the framework's window and dialog library (window-frame@1), bundled, and its stylesheet: every dialog on the desktop
 COPY --from=build /src/apps/devconsole/dist/windows.mjs ./web/windows.mjs
+# the framework's polish library (polish@1), bundled: the controls' motion, depth, glow, loading looks and sounds
+COPY --from=build /src/apps/devconsole/dist/polish.mjs ./web/polish.mjs
 COPY framework/libs/windows/windows.css ./web/windows.css
 COPY framework/assets/color-theme ./assets/color-theme
 COPY framework/assets/style-theme ./assets/style-theme

@@ -71,11 +71,11 @@
 .amberx-dock__more-count:empty { display: none; }
 .amberx-dock__sep { flex: none; align-self: stretch; width: var(--fx-border-w); margin: var(--fx-dens-gap-xs) var(--fx-dens-gap-2xs) var(--fx-dens-gap-lg); background: var(--fx-border); }
 .amberx-dock__item[data-fx-row] { flex-direction: column; align-items: center; gap: var(--fx-dens-gap-xs); flex: none; min-inline-size: calc(var(--fx-size-button-height) * 1.65); }
-@media (hover: hover) { .amberx-dock__item[data-fx-row]:hover .amberx-art { transform: translateY(calc(var(--fx-border-w) * -3)) scale(1.06); } }
-.amberx-dock__item[data-fx-row]:active .amberx-art { transform: scale(0.92); }
+/* the lift and the press are the polish library's (depth.lift on the art, motion.press on the item); the person's dock
+   motion turns them off on the row (data-fx-polish-off, set with the dock's prefs) */
 .amberx-dock__item[aria-pressed='true'] .amberx-art[data-tone='system'] { color: var(--fx-accent-text); background: var(--fx-accent); box-shadow: var(--fx-shadow-sm); }
 /* which apps are open: a dot under each, wider and in the accent for the one on top */
-.amberx-dock__dot { width: calc(var(--fx-font-size) * 0.36); height: calc(var(--fx-font-size) * 0.36); border-radius: 999px; background: transparent; transition: width var(--fx-motion) ease, background var(--fx-motion) ease; }
+.amberx-dock__dot { width: calc(var(--fx-font-size) * 0.36); height: calc(var(--fx-font-size) * 0.36); border-radius: 999px; background: transparent; }
 .amberx-dock__item.is-open .amberx-dock__dot { background: var(--fx-muted); }
 .amberx-dock__item.is-top .amberx-dock__dot { width: calc(var(--fx-font-size) * 1.1); background: var(--fx-accent); }
 .amberx-dock__item.is-minimized .amberx-art { opacity: var(--fx-opacity-muted); }
@@ -139,8 +139,9 @@
   inset-block-end: 0;
   z-index: 55;
   transform: translateY(100%);
-  transition: transform var(--fx-motion) ease;
+  transition: transform var(--fx-motion-medium) var(--fx-motion-spring);
 }
+[data-fx-polish-motion='off'] .amberx-dockrow[data-amberx-dock-show='auto'] { transition: none; }
 .amberx-dockrow[data-amberx-dock-show='auto']:is(.is-revealed, :focus-within) { transform: none; }
 .amberx-dockedge { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 56; height: max(calc(var(--fx-size-button-height) * 0.5), var(--fx-safe-bottom)); }
 .amberx-dockedge[hidden] { display: none; }

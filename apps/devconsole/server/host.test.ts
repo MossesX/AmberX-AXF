@@ -808,7 +808,7 @@ async function main() {
   check('the image carries no secret, database address or env file', !instructions.some((l) => /SECRET|PASSWORD|TOKEN|DATABASE_URL|(^|[\s\/])\.env\b/i.test(l)));
   check('the image runs unprivileged on the host\'s port', instructions.some((l) => /^USER node$/.test(l.trim())) && instructions.some((l) => l.trim() === `EXPOSE ${HOST_PORT}`));
   const ignore = read('apps/devconsole/Dockerfile.dockerignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css|libs\/skins|libs\/windows)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`) || l === '!framework/assets/desktop-widget') && ignore.includes('**/*.env'));
+  check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css|libs\/skins|libs\/windows|libs\/polish)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`) || l === '!framework/assets/desktop-widget') && ignore.includes('**/*.env'));
 
   // Every repo path the Dockerfile copies must be in the build context (the ignore file's `!` lines) and in the
   // 'Sandbox end to end' workflow's SEED (the folders it copies into the throwaway origin it builds the image from).

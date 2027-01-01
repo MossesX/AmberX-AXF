@@ -37,6 +37,8 @@ function paintView() {
   const dp = view.dock?.prefs;
   if (dockRow) {
     for (const k of ['size', 'spacing', 'show', 'motion', 'side']) dockRow.setAttribute(`data-amberx-dock-${k}`, String(dp?.[k] ?? { size: 'medium', spacing: 'normal', show: 'always', motion: 'full', side: 'start' }[k]));
+    // Light drops the lift and the press-in, Off moves nothing: the polish library's pieces, turned off on the row (polish@1)
+    if ((dp?.motion ?? 'full') === 'full') dockRow.removeAttribute('data-fx-polish-off'); else dockRow.setAttribute('data-fx-polish-off', 'motion.press depth.lift');
     // hiding by itself it floats over the windows, so it sits on the page itself; else it is the desktop's bottom row
     const home = dockAuto() ? document.body : $('root');
     if (dockRow.parentElement !== home) home.append(dockRow);
