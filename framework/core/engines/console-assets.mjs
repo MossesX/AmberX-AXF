@@ -37,7 +37,9 @@ export const CONSOLE_ASSETS_CONTRACT = 'console-assets@1';
 /** The maps of the asset types only this shell draws (asset-types.amberx.json): one map each, in the map of maps. */
 /** The title bar's map (desktop-titlebar@1, core/desktop-titlebar.ts names the same one): every window's banner is drawn from a title-bar asset. */
 export const TITLE_BAR_MAP = Object.freeze({ id: 'title-bar', label: 'Title bar', plural: 'Title bars', assetTypes: Object.freeze(['title-bar']) });
-export const CONSOLE_OWN_MAPS = Object.freeze([DESKTOP_WIDGET_MAP, TITLE_BAR_MAP]);
+/** The window frame's map (window-frame@1, libs/windows names the same one): every window is drawn in a window-frame asset by the window and dialog library. */
+export const WINDOW_FRAME_MAP = Object.freeze({ id: 'window-frame', label: 'Window frame', plural: 'Window frames', assetTypes: Object.freeze(['window-frame']) });
+export const CONSOLE_OWN_MAPS = Object.freeze([DESKTOP_WIDGET_MAP, TITLE_BAR_MAP, WINDOW_FRAME_MAP]);
 /** The app these screens belong to (apps/devconsole/app.manifest.json). */
 export const CONSOLE_APP = 'devconsole';
 
@@ -65,6 +67,7 @@ export const CONSOLE_ASSET_REFS = Object.freeze({
   skinSample: assetRef('dialog', 'amberx.skin-preview-sample'),
   widget: assetRef('desktop-widget', 'amberx.widget'),
   titleBar: assetRef('title-bar', 'amberx.titlebar'),
+  windowFrame: assetRef('window-frame', 'amberx.window-frame'),
   toast: assetRef('popup', 'amberx.toast'),
   dock: assetRef('toolbar', 'amberx.dock'),
   editBar: assetRef('toolbar', 'amberx.edit-bar'),
@@ -164,7 +167,7 @@ const ENTRIES = Object.freeze([
       // an app's screen that failed, or that he may not see: what happened, what the screen said, and the way on
       ['error', 'The screen could not be shown', null, 'empty-state'], ['not-allowed', 'He may not see this screen', null, 'empty-state'], ['error-detail', 'What the screen said', 'text'],
       ['try-again', 'Ask for the screen again', 'button'], ['back-to-desktop', 'Back to the desktop', 'button']),
-    holds: [R.tileArt, R.glyphs, R.titleBar, R.editBar, R.comingSoon, R.settings, R.landing, R.rules, R.pluginPage],
+    holds: [R.tileArt, R.glyphs, R.windowFrame, R.titleBar, R.editBar, R.comingSoon, R.settings, R.landing, R.rules, R.pluginPage],
     meta: { selector: '[data-axf-window]', address: 'desktop/panel:{app}' },
   },
   {
@@ -336,6 +339,14 @@ const ENTRIES = Object.freeze([
       ['widget', 'A banner widget', 'container'], ['account', 'The account icon', 'icon-button'], ['gear', 'Settings', 'icon-button'],
       ['more', 'What did not fit', 'icon-button']),
     meta: { selector: '[data-axf-titlebar]', address: 'desktop' },
+  },
+  {
+    // a window's frame (window-frame@1, libs/windows): the one frame every window is drawn in, from a window-frame
+    // asset; what is inside is the app's own, its look is the skin's window edge part
+    map: 'window-frame', id: 'amberx.window-frame', label: 'A window\'s frame', owner: SHELL, in: R.window,
+    parts: parts(['frame', 'The frame', null, 'window'], ['body', 'What the app shows', 'container'],
+      ['edge', 'An edge to resize by', 'container'], ['corner', 'A corner to resize by', 'container']),
+    meta: { selector: '[data-axf-window-frame]', address: 'desktop' },
   },
   {
     // a widget on the desktop (desktop-widget@1): every widget is drawn from this one asset, over the wallpaper,

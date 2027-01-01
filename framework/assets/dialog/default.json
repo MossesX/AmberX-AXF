@@ -1,0 +1,23 @@
+{
+  "$axf": "asset@1",
+  "type": "dialog",
+  "id": "default",
+  "name": "Dialog (default)",
+  "version": "1.0.0",
+  "description": "The dialog every app and plugin on the desktop gets from the window and dialog library (framework/libs/windows) unless its manifest names another: centred over a dimmed screen, a plain header with the title and Close, what the app shows, then the buttons row. Escape, Back and a press beside it close it, and the keyboard goes back to where it was. Its look is the skin's: corners and what is laid over the screen behind come from the skin's dialogs part.",
+  "author": "AmberX AXF",
+  "tags": [
+    "default",
+    "desktop",
+    "window",
+    "amberx-only"
+  ],
+  "data": {
+    "variant": "modal",
+    "width": 520,
+    "backdrop": "dim",
+    "animation": "fade",
+    "header": "plain",
+    "closeOnBackdrop": true
+  }
+}

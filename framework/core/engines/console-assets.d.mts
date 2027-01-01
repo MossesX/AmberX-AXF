@@ -5,6 +5,7 @@ import type { AssetMaps } from './asset-map.mjs';
 export const CONSOLE_ASSETS_CONTRACT: 'console-assets@1';
 export const CONSOLE_APP: 'devconsole';
 export const TITLE_BAR_MAP: { readonly id: 'title-bar'; readonly label: string; readonly plural: string; readonly assetTypes: readonly string[] };
+export const WINDOW_FRAME_MAP: { readonly id: 'window-frame'; readonly label: string; readonly plural: string; readonly assetTypes: readonly string[] };
 export const CONSOLE_OWN_MAPS: ReadonlyArray<{ readonly id: string; readonly label: string; readonly plural: string; readonly assetTypes: readonly string[] }>;
 
 export const CONSOLE_ASSET_REFS: Readonly<{

@@ -1,0 +1,46 @@
+{
+  "$axf": "library@1",
+  "id": "ai.amberx.axf.windows",
+  "module": "lib-windows",
+  "version": "1.0.0",
+  "name": "Windows and dialogs (the frame every app gets: the banner title bar, the window buttons, drag, resize, full screen, dialogs)",
+  "description": "The desktop's windows and dialogs as one library (window-frame@1; Brett, Dec 31 2026, voice: every app has the same title bar banner, it stays an asset, it is not static, and \"I can put whatever information in it I want per app\"; \"I want them to be resizable and floating\"; \"Just go full screen with a window\"). The library gives the frame and nothing inside it: the banner title bar (made once, by framework/core/desktop-titlebar.ts), the window's own buttons, drag by the title bar, resize from every edge and corner with mouse, touch and pen, full screen and back, minimize, open and close, focus and the keyboard; and for dialogs the title, the buttons row, Escape, Back, a press beside it, and the keyboard going back to where it was. A window opens floating at a size that fits the screen it is on, a little to the side of the last, and is never maximized by itself; its size, place and full screen are kept per app, per person and per screen size in the places the page hands in (the shell keeps them on axHub), and a window can never be lost off the screen. What an app shows in its title bar is its manifest's titleBar and the values it sends while the window is open: they are written into the nodes that show them, so an open menu stays open and the cursor stays where it is; the window's own buttons are never pushed off or covered. Inside, an app follows the width of its window (the body is a container named axf-window). The geometry is the framework's windows engine as it is (framework/core/engines/windows.ts, window-float@1): this library has no engine of its own. Still assets: the title bar (title-bar), the window frame (window-frame) and the dialog (dialog), on the skin's tokens in every skin, light and dark; an app uses the default of each or names another in its manifest. Checked by framework/spec/check-window-frame.mjs (CI): an app or plugin on the new desktop that draws a window frame, a title bar or a dialog frame of its own fails, named by file and line. Tests: framework/libs/windows/windows.test.ts. Kotlin twin deferred (Android on hold, framework/spec/PORTING.md).",
+  "features": [],
+  "dependsOn": [],
+  "manifestKey": "libraries.windows",
+  "params": [],
+  "settings": [
+    { "key": "axf.windows.doubleTapFullScreen", "label": "Double tap on a title bar fills the screen", "kind": "toggle", "default": true, "level": "simple" },
+    { "key": "axf.windows.doubleTapMs", "label": "How quick a double tap is (ms)", "kind": "number", "default": 350, "min": 150, "max": 800, "level": "developer" },
+    { "key": "axf.windows.rememberPlaces", "label": "Windows open where they were left", "kind": "toggle", "default": true, "level": "basic" }
+  ],
+  "assets": {
+    "title-bar": { "dir": "framework/assets/title-bar", "default": "default", "manifest": "titleBar.asset" },
+    "window-frame": { "dir": "framework/assets/window-frame", "default": "default", "manifest": "window.frame" },
+    "dialog": { "dir": "framework/assets/dialog", "default": "default", "manifest": "dialog" }
+  },
+  "parts": [
+    { "id": "titlebar", "label": "Banner title bar", "description": "One bar per window: the app's logo and name, what the app put in its slots, live; the window's own buttons on the side the person picked, never pushed off or covered. Made by framework/core/desktop-titlebar.ts." },
+    { "id": "frame", "label": "Window frame", "description": "The window itself: its edge, corners and shadow are the skin's; its body is the app's, and a container the app's styles follow." },
+    { "id": "move", "label": "Drag and resize", "description": "Drag by the title bar; resize from every edge and corner with handles a thumb can hold. Mouse, touch and pen. Nothing is selected, the page behind is not scrolled and nothing under the finger is pressed." },
+    { "id": "fullscreen", "label": "Full screen and back", "description": "The maximize button, always there, and a double tap on the title bar: the whole screen, the dock included. The same button, Back or Escape puts the window back at the size and place it had." },
+    { "id": "places", "label": "Remembered places", "description": "Size, place and full screen per app, per person and per screen size, kept by the page on axHub; a smaller or turned screen brings a window back into view." },
+    { "id": "dialogs", "label": "Dialogs", "description": "Title, what the app shows, the buttons row. Escape, Back and a press beside it close it; the keyboard goes back to where it was; what was typed stays when the page behind updates." },
+    { "id": "commands", "label": "Commands and voice", "description": "Close, minimize, full screen, put it back, bigger, smaller, left, right, up, down: registered commands, run by a tap, the keyboard, voice, REST and MCP alike." }
+  ],
+  "engines": {
+    "windows": "framework/core/engines/windows.ts",
+    "titlebar": "framework/core/desktop-titlebar.ts",
+    "commands": "framework/core/amberx-desktop.ts",
+    "check": "framework/spec/check-window-frame.mjs",
+    "tests": "framework/libs/windows/windows.test.ts"
+  },
+  "ports": {
+    "web": { "status": "compiled", "dir": "libs/windows", "core": "core/engines/windows.ts", "styles": "libs/windows/windows.css" },
+    "android": { "status": "deferred", "note": "Android on hold (Oct 21 2026): the phone app shows the desktop page, which draws its windows with this library." }
+  },
+  "placeholders": [
+    { "capability": "axf.windows.library-manager", "note": "The Library Manager is not built on AmberX yet; this library's settings (above) are what its panel shows when it is." },
+    { "capability": "axf.windows.desktop", "note": "The new desktop (apps/devconsole/desk/windows.mjs, windows.css and pageDialog in page.mjs) is moved onto this library by the next steps of the same build; until they land it still draws its own." }
+  ]
+}

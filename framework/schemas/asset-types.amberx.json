@@ -92,6 +92,50 @@
         "by": "none",
         "why": "A title bar is what sits where, not a design: the desktop draws it with the skin's title bar and window buttons parts (desk-skin@1) and the control, type and colour tokens the skin sets, and a skin restyles its parts through the title-bar map."
       }
+    },
+    "window-frame": {
+      "label": "Window frame",
+      "group": "Chrome",
+      "icon": "layers",
+      "shared": false,
+      "description": "The frame every window on the AmberX desktop is drawn in by the window and dialog library (window-frame@1, libs/windows): which title bar asset it wears, which of the window's own buttons it has, whether it is moved by its title bar and resized from every edge and corner, what a double tap on its title bar does, how much of it must stay in reach when a drag ends, the size a window would like and the smallest it may be made when its app names none, and whether its size, place and full screen are remembered. An app or plugin uses the default; what is inside the frame is the app's own. It has no look of its own: the edge, corners, shadow and see-through come from the skin's window edge part, and the title bar and the window buttons from theirs (desk-skin@1), through the tokens, in every skin, light and dark. It is the AmberX shell's alone, so it is listed here and not in asset-types.json: no other app bakes it and no slot, roll or appearance document names it.",
+      "required": [
+        "titleBar",
+        "buttons",
+        "resize"
+      ],
+      "enums": {
+        "resize": [
+          "all",
+          "none"
+        ],
+        "doubleTap": [
+          "full-screen",
+          "none"
+        ],
+        "keep": [
+          "reachable",
+          "in-view"
+        ]
+      },
+      "optional": true,
+      "roll": {
+        "slot": false,
+        "asset": false
+      },
+      "optional_fields": {
+        "move": "true (default) = it is dragged by its title bar; false = it stays where it opens",
+        "doubleTap": "full-screen (default) = a double tap or a double click on the title bar fills the screen, and again puts the window back; none = nothing",
+        "keep": "reachable (default) = when a drag ends the title bar and a strip of the window stay on screen; in-view = the whole window stays on screen",
+        "snap": "true (default) = a dragged window pulls onto the screen's edges and onto other windows' edges",
+        "preferred": "{ w, h }: the size a window would like on a screen with room for it (default 960 by 640); it opens at the size that fits",
+        "minSize": "{ w, h }: the smallest a window may be made when its app names none (default 280 by 200)",
+        "remember": "true (default) = size, place and full screen are kept per app, per person and per screen size"
+      },
+      "skin": {
+        "by": "none",
+        "why": "A window frame is how a window behaves, not a design: the library draws it with the skin's window edge, title bar and window buttons parts (desk-skin@1) and the tokens the skin sets, and a skin restyles its parts through the window-frame map."
+      }
     }
   }
 }
