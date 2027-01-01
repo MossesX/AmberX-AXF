@@ -8,9 +8,8 @@ const typedPage = new Map();
  */
 const typedKey = (P, address) => (P?.w?.key && P.w.key !== P.w.app ? `${P.w.key}|${address}` : address);
 let pageSearchTimer = 0;
-/** The dialogs the last draw put over the windows, the dialog that last took the keyboard, and the rows that already flashed. */
+/** The dialogs the last draw put over the windows, and the rows that already flashed. */
 let pageOverlays = [];
-let pageDialogShown = '';
 const pageFlashed = new Set();
 let pageRefreshTimer = 0;
 
@@ -41,22 +40,27 @@ function pageButton(a, P, className, o = {}) {
     'aria-pressed': a.on === undefined ? (a.confirm ? String(waiting) : undefined) : String(Boolean(a.on)), 'aria-disabled': a.disabled ? 'true' : undefined,
   }, ...kids);
   if (!command) { b.disabled = true; return b; }
-  b.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (a.disabled) { toast(a.disabled, 'warning'); return; }
-    let args = a.args ?? {};
-    let after = null;
-    if (a.fields?.length && o.form) {
-      const got = o.form.read(a.fields);
-      if (got.missing) { toast(`${got.missing.label} is needed first.`, 'warning'); got.missing.node.focus(); return; }
-      args = { ...args, ...got.args };
-      after = got.clear;
-    }
-    if (a.confirm) { pressItem({ ...a, address, args, after }); return; }
-    if (!busy || busyQuiet) b.setAttribute('data-axf-waiting', '');
-    void run(a.command, args, false, Boolean(a.say), after);
-  });
+  b.addEventListener('click', (e) => { e.stopPropagation(); pagePress(a, address, o.form, b); });
   return b;
+}
+
+/**
+ * What a press of a page does, wherever it is drawn (a page's own button, a button of a dialog's buttons row): one
+ * that cannot be pressed now says why, one that destroys asks first, one of a form takes what is typed with it.
+ */
+function pagePress(a, address, form, node) {
+  if (a.disabled) { toast(a.disabled, 'warning'); return; }
+  let args = a.args ?? {};
+  let after = null;
+  if (a.fields?.length && form) {
+    const got = form.read(a.fields);
+    if (got.missing) { toast(`${got.missing.label} is needed first.`, 'warning'); got.missing.node.focus(); return; }
+    args = { ...args, ...got.args };
+    after = got.clear;
+  }
+  if (a.confirm) { pressItem({ ...a, address, args, after }); return; }
+  if (node && (!busy || busyQuiet)) node.setAttribute('data-axf-waiting', '');
+  void run(a.command, args, false, Boolean(a.say), after);
 }
 const pageButtonClass = (a, base = 'fx-btn') => (a.tone === 'primary' ? `${base} fx-btn--primary` : a.tone === 'danger' ? `${base} fx-btn--danger` : a.tone === 'quiet' ? `${base} fx-btn--quiet` : base);
 
@@ -111,9 +115,8 @@ function pageToolbar(b, P) {
         const address = `${P.base}/setting:${b.id}-${it.id}`;
         const tk = typedKey(P, address);
         const command = P.commands.get(it.action.command);
-        const input = el('input', 'fx-input fx-input--sm', { type: 'search', placeholder: it.placeholder ?? it.label, 'aria-label': it.label, 'data-axf-target': address, 'data-axf-command': command?.id, autocomplete: 'off', enterkeyhint: 'search' });
-        input.value = typedPage.get(tk) ?? it.value;
-        input.disabled = !command;
+        // a search box stays one line (the shared field's one-line kind): wrapping does nothing for it
+        const input = deskField({ kind: 'search', className: 'fx-input', size: 'sm', placeholder: it.placeholder ?? it.label, label: it.label, address, command: command?.id, enterHint: 'search', value: typedPage.get(tk) ?? it.value, disabled: !command, onEnter: () => send() });
         const send = () => {
           clearTimeout(pageSearchTimer);
           const text = input.value;
@@ -121,7 +124,6 @@ function pageToolbar(b, P) {
         };
         input.addEventListener('click', (e) => e.stopPropagation());
         input.addEventListener('input', (e) => { e.stopPropagation(); typedPage.set(tk, input.value); clearTimeout(pageSearchTimer); pageSearchTimer = setTimeout(send, 220); });
-        input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
         nodes.push(el('div', 'fx-grow fx-pagetool__search', {}, input));
         continue;
       }
@@ -166,9 +168,10 @@ function pageBadges(b, P) {
   return row;
 }
 
-function pageCell(c) {
+/** A cell of a grid. Its words are shown whole and wrapped (a long name, link or id breaks); a compact cell, the row's name, may stop after three lines and opens whole on a tap. */
+function pageCell(c, compact = false) {
   const nodes = [];
-  if (c.text) nodes.push(el('span', `fx-pagegrid__text${c.mono ? ' fx-text--mono' : ''}`, {}, c.text));
+  if (c.text) nodes.push(deskName(c.text, { compact, className: `fx-pagegrid__text${c.mono ? ' fx-text--mono' : ''}` }));
   for (const chip of [c.chip, ...(c.chips ?? [])]) if (chip) nodes.push(pageChip(chip));
   if (c.meter && c.meter.max > 0) {
     // one cell per part (a step), lit when it is done: no size is set here
@@ -177,7 +180,7 @@ function pageCell(c) {
     nodes.push(el('span', 'fx-meter fx-meter--segments fx-pagegrid__meter', { role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': String(c.meter.max), 'aria-valuenow': String(c.meter.value), 'aria-label': `${c.meter.value} of ${c.meter.max}` },
       ...Array.from({ length: cells }, (_, i) => el('span', `fx-meter__cell${i < lit ? ' is-lit' : ''}`, {}))));
   }
-  if (c.sub) nodes.push(el('span', 'fx-pagegrid__sub', {}, c.sub));
+  if (c.sub) nodes.push(deskName(c.sub, { className: 'fx-pagegrid__sub' }));
   return nodes;
 }
 
@@ -210,11 +213,11 @@ function pageGrid(b, P) {
       const col = b.columns[i] ?? {};
       const td = el('td', '', { 'data-size': col.size, 'data-align': col.align, 'data-label': col.label });
       if (i === 0 && r.action) {
-        const open = pageButton(r.action, P, 'fx-pagegrid__open', { address: `${rowAt}/button:open`, children: pageCell(c), label: `${title}. ${r.action.label}` });
+        const open = pageButton(r.action, P, 'fx-pagegrid__open', { address: `${rowAt}/button:open`, children: pageCell(c, true), label: `${title}. ${r.action.label}` });
         open.setAttribute('data-fx-row', '');
         if (r.detail) open.setAttribute('aria-expanded', String(Boolean(r.open)));
         td.append(open);
-      } else td.append(...pageCell(c));
+      } else td.append(...pageCell(c, i === 0));
       tr.append(td);
     });
     if (hasMenu) {
@@ -250,6 +253,19 @@ function pageGrid(b, P) {
 
 function pageState(b, P, address) {
   return stateBlock(b.state === 'loading' ? 'empty' : b.state, b.title, b.text, (b.actions ?? []).map((a) => pageButton(a, P, pageButtonClass(a), { scope: 'state' })), { address: address ?? `${P.base}/button:state`, detail: b.detail });
+}
+
+/**
+ * What the shared text field draws a field of a page as: `number` stays one line; `area`, and a `text` field that
+ * says it is multi-line or whose name is one for longer text (step, note, description, rule, reason, message, prompt,
+ * and their like: textFieldKind's list), is `lines`; any other is `text`, one value.
+ */
+function fieldKindOf(f) {
+  if (f.kind === 'number') return 'number';
+  if (f.kind === 'area' || f.multiline === true) return 'lines';
+  if (f.multiline === false) return 'text';
+  const names = String(f.id ?? '').toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  return names.some((n) => textFieldKind(n) === 'lines') ? 'lines' : 'text';
 }
 
 /** Fields and the presses that send them. What is typed is kept across draws until the shell took it. */
@@ -288,14 +304,19 @@ function pageForm(b, P) {
       // the framework's drop-down: it answers `value` and sends `input` and `change` as the select did
       node = deskPick({ id, label: f.label, className: 'fx-field__input', address, command: saveCommand?.id, describedBy: common['aria-describedby'], required: f.required, options: f.options, value: String(typed ?? f.value ?? '') });
       value = () => node.value;
-    } else if (f.kind === 'area') {
-      node = el('textarea', 'fx-input fx-field__input', { ...common, rows: String(f.rows ?? 4), placeholder: f.placeholder, maxlength: f.max ? String(f.max) : undefined });
-      node.value = String(typed ?? f.value ?? '');
-      value = () => node.value;
     } else {
-      node = el('input', 'fx-input fx-field__input', { ...common, type: f.kind === 'number' ? 'number' : 'text', inputmode: f.kind === 'number' ? 'numeric' : undefined, placeholder: f.placeholder, maxlength: f.max && f.kind !== 'number' ? String(f.max) : undefined, autocomplete: 'off', enterkeyhint: f.save ? 'done' : primary ? 'send' : undefined });
-      node.value = String(typed ?? f.value ?? '');
-      value = () => (f.kind === 'number' ? (node.value.trim() !== '' && Number.isFinite(Number(node.value)) ? Number(node.value) : '') : node.value.trim());
+      // the shared text field (text-field@1): an `area`, and a `text` field whose name says it holds longer text (a
+      // note, a description, a reason, a message, a prompt), is a real multi-line box that grows with its text; any
+      // other `text` field is one value that wraps on the screen; a number stays one line
+      const kind = fieldKindOf(f);
+      // Enter in one value (Ctrl or the command key with Enter in a multi-line box) saves a field that saves by itself
+      // (it is left), else it sends the form: the same press as its main button
+      const enter = () => {
+        if (f.save) { node.blur(); return; }
+        [...(node.closest('[data-axf-form]')?.querySelectorAll('[data-axf-form-send]') ?? [])][0]?.click();
+      };
+      node = deskField({ kind, id, address, command: saveCommand?.id, describedBy: common['aria-describedby'], required: f.required, placeholder: f.placeholder, max: f.max, value: String(typed ?? f.value ?? ''), enterHint: kind === 'lines' ? undefined : f.save ? 'done' : primary ? 'send' : undefined, onEnter: enter });
+      value = () => (kind === 'number' ? (node.value.trim() !== '' && Number.isFinite(Number(node.value)) ? Number(node.value) : '') : kind === 'lines' ? node.value : node.value.trim());
     }
     node.disabled = Boolean(f.disabled) || (Boolean(f.save) && !saveCommand);
     made.set(f.id, { field: f, node, value, address, tk });
@@ -314,13 +335,6 @@ function pageForm(b, P) {
       const v = value();
       if (f.required && v === '') { toast(`${f.label} cannot be empty.`, 'warning'); typedPage.delete(tk); paint(); return; }
       whenFree(() => { void run(f.save.command, { ...(f.save.args ?? {}), [f.arg ?? f.id]: v }, false, Boolean(f.save.say), () => typedPage.delete(tk)); });
-    });
-    if (f.kind === 'text' || f.kind === 'number') node.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      if (f.save) { node.blur(); return; }
-      // Enter sends the form: the same press as its main button
-      [...(node.closest('[data-axf-form]')?.querySelectorAll('[data-axf-form-send]') ?? [])][0]?.click();
     });
     const hint = f.disabled || f.hint ? el('p', 'fx-field__hint', { id: `${id}-hint` }, f.disabled || f.hint) : null;
     if (f.kind === 'check') nodes.push(el('div', 'fx-field', {}, el('label', `fx-checkrow${node.disabled ? ' is-disabled' : ''}`, {}, node, words(f.label)), ...parts(hint)));
@@ -343,27 +357,30 @@ function pageBlocks(blocks, P) {
     if (b.kind === 'nav') out.push(pageNav(b, P));
     else if (b.kind === 'head') {
       out.push(el('header', 'fx-pagehead', { 'data-axf-part': 'head' },
-        el('div', '', {}, ...(b.eyebrow ? [el('p', 'fx-eyebrow', {}, b.eyebrow)] : []), el('h2', 'fx-heading fx-heading--3', {}, b.title), ...(b.text ? [el('p', 'fx-text fx-muted', {}, b.text)] : [])),
+        el('div', '', {}, ...(b.eyebrow ? [el('p', 'fx-eyebrow', {}, b.eyebrow)] : []), deskName(b.title, { tag: 'h2', className: 'fx-heading fx-heading--3' }), ...(b.text ? [deskName(b.text, { tag: 'p', className: 'fx-text fx-muted', lines: true })] : [])),
         ...acts(b.actions, 'head')));
     } else if (b.kind === 'note') {
       out.push(el('div', `fx-note${b.tone && b.tone !== 'accent' && b.tone !== 'muted' ? ` is-${b.tone}` : ''}`, { role: b.tone === 'danger' ? 'alert' : 'status', 'data-axf-part': b.id ? `note-${b.id}` : 'note' },
-        el('div', 'fx-note__body fx-stack fx-stack--sm', {}, ...(b.title ? [el('p', 'fx-text fx-text--strong', {}, b.title)] : []), el('p', 'fx-text', {}, b.text), ...acts(b.actions, b.id ?? 'note'))));
+        el('div', 'fx-note__body fx-stack fx-stack--sm', {}, ...(b.title ? [deskName(b.title, { tag: 'p', className: 'fx-text fx-text--strong' })] : []), deskName(b.text, { tag: 'p', className: 'fx-text', lines: true }), ...acts(b.actions, b.id ?? 'note'))));
     } else if (b.kind === 'toolbar') out.push(pageToolbar(b, P));
     else if (b.kind === 'badges') out.push(pageBadges(b, P));
     else if (b.kind === 'grid') out.push(pageGrid(b, P));
     else if (b.kind === 'facts') {
-      out.push(el('dl', 'fx-facts', {}, ...b.items.flatMap((f) => [el('dt', 'fx-facts__label', {}, f.label), el('dd', 'fx-facts__value', {}, ...parts(f.value ? words(f.value) : null, f.chip ? pageChip(f.chip) : null))])));
+      out.push(el('dl', 'fx-facts', {}, ...b.items.flatMap((f) => [el('dt', 'fx-facts__label', {}, f.label), el('dd', 'fx-facts__value', {}, ...parts(f.value ? deskName(f.value, { className: 'fx-text' }) : null, f.chip ? pageChip(f.chip) : null))])));
     } else if (b.kind === 'section') {
       const fold = b.fold ? pageButton({ ...b.fold, label: b.folded ? 'Show' : 'Hide' }, P, 'fx-btn fx-btn--ghost fx-card__toggle', { address: `${P.base}/button:${b.id}-fold` }) : null;
       if (fold) fold.setAttribute('aria-expanded', String(!b.folded));
       // axf-asset: badge:amberx.page-count
       const count = b.badge ? el('span', 'fx-badge', { 'data-axf-count': '' }, String(b.badge)) : null;
       out.push(el('section', 'fx-card', { 'aria-label': b.title, 'data-axf-section': b.id, 'data-fx-collapsible': b.fold ? (b.folded ? 'closed' : 'open') : undefined },
-        el('div', 'fx-card__head', {}, el('h3', 'fx-heading', {}, b.title), ...parts(count), ...(b.actions?.length ? [el('div', 'fx-card__actions', {}, ...b.actions.map((a) => pageButton(a, P, pageButtonClass(a, 'fx-btn fx-btn--sm'), { scope: b.id })))] : []), ...parts(fold)),
+        el('div', 'fx-card__head', {}, deskName(b.title, { tag: 'h3', className: 'fx-heading' }), ...parts(count), ...(b.actions?.length ? [el('div', 'fx-card__actions', {}, ...b.actions.map((a) => pageButton(a, P, pageButtonClass(a, 'fx-btn fx-btn--sm'), { scope: b.id })))] : []), ...parts(fold)),
         ...(b.folded ? [] : [el('div', 'fx-card__body fx-stack', {}, ...(b.text ? [el('p', 'fx-text fx-muted', {}, b.text)] : []), ...pageBlocks(b.blocks, P))])));
     } else if (b.kind === 'form') out.push(pageForm(b, P));
     else if (b.kind === 'state') out.push(pageState(b, P, b.id ? `${P.base}/button:state-${b.id}` : undefined));
-    else if (b.kind === 'text') out.push(el('p', `fx-text${b.tone === 'muted' ? ' fx-muted' : b.tone ? ` is-${b.tone}` : ''}${b.mono ? ' fx-text--mono fx-pagetext--pre' : ''}`, {}, b.text));
+    // code and logs wrap too, with a small Wrap switch for the lines whole; other text is shown whole, its line breaks kept
+    else if (b.kind === 'text') out.push(b.mono
+      ? deskCode(b.text, { label: b.label ?? 'Text', address: `${P.base}/part:${b.id ?? 'text'}`, className: `fx-pagetext--pre${b.tone === 'muted' ? ' fx-muted' : b.tone ? ` is-${b.tone}` : ''}` })
+      : deskName(b.text, { tag: 'p', className: `fx-text${b.tone === 'muted' ? ' fx-muted' : b.tone ? ` is-${b.tone}` : ''}`, lines: true }));
     else if (b.kind === 'actions') out.push(el('div', `fx-row fx-row--wrap${b.align === 'end' ? ' fx-row--end' : ''}`, {}, ...b.items.map((a) => pageButton(a, P, pageButtonClass(a), { scope: b.id ?? 'actions' }))));
     // skin cards, each a live picture in that skin's own tokens (desk/skin-cards.mjs)
     else if (b.kind === 'skins') out.push(pageSkins(b, P));
@@ -371,38 +388,128 @@ function pageBlocks(blocks, P) {
   return out;
 }
 
-/** The dialog of a page, over the screen: its blocks, its presses, and the press that closes it (its ✕, Escape, a press beside it). */
+/* ---- the dialogs of the desktop: drawn by the window and dialog library (framework/libs/windows) ---- */
+
+/**
+ * The layer the desktop's dialogs are drawn in: the window and dialog library's own (`createWindows`, served whole as
+ * /windows.mjs). It gives every dialog its title, its Close, its buttons row, Escape and Back, a press beside it, the
+ * keyboard kept inside it and going back to where he was; what is inside a dialog is the page's. One per page.
+ */
+let deskLayerMade = null;
+function deskWindowLayer() {
+  if (deskLayerMade) return deskLayerMade;
+  deskLayerMade = createWindows({
+    doc: document, view: window, host: $('amberx-windows'),
+    // a press of a dialog's buttons row: the page's own press (it says why when it cannot be pressed, asks before it destroys)
+    run: (_command, _args, from) => pageDialogPress(from),
+    handlers: { icon: (name) => icon(name) },
+  });
+  // every draw puts back the dialogs it still has (pageOverlays); one a draw left out is closed, as the shell said
+  new MutationObserver(() => pageDialogsSweep()).observe($('amberx-windows'), { childList: true });
+  return deskLayerMade;
+}
+
+/** The page dialogs open in the library, by their key (the dialog's address, and the window for a second window of an app). */
+const pageDialogsOpen = new Map();
+/** The dialogs he closed whose close press has not reached the shell yet: a draw meanwhile does not bring them back. */
+const pageDialogsClosing = new Set();
+
+/** A press of a dialog's buttons row, as the library hands it over: the dialog's own action, pressed the page's way. */
+function pageDialogPress(from) {
+  const open = pageDialogsOpen.get(from?.dialog);
+  const a = open?.actions.get(from?.id);
+  if (!a) return;
+  const node = open.handle.box.querySelector(`[data-axf-dialog-button="${from.id}"]`);
+  pagePress(a, `${open.base}/button:${from.id}`, null, node);
+}
+
+/** The library is closing a dialog (Close, Escape, Back, a press beside it): the shell is told with the dialog's close press. */
+function pageDialogClosing(key, how) {
+  const open = pageDialogsOpen.get(key);
+  if (!open) return true;
+  // the shell already has it closed (a draw left it out): it just goes
+  if (how === 'command') { pageDialogsOpen.delete(key); return true; }
+  const c = open.d.close;
+  if (!c || !open.P.commands.get(c.command)) return false;
+  pageDialogsOpen.delete(key);
+  // back to where he was: the control he opened it from, drawn again
+  if (open.opener && !focusNext) focusNext = open.opener;
+  // (a press still on its way, the Save just pressed: the close goes right after it, never dropped)
+  pageDialogsClosing.add(key);
+  whenFree(() => { void Promise.resolve(run(c.command, c.args ?? {})).finally(() => pageDialogsClosing.delete(key)); });
+  return true;
+}
+
+/** After a draw: a dialog it did not put back is one the shell closed (a command, the page gone). The keyboard a draw took from a dialog's own buttons is given back. */
+function pageDialogsSweep() {
+  for (const [key, open] of [...pageDialogsOpen]) {
+    if (open.handle.node.isConnected) {
+      const had = open.focus;
+      open.focus = null;
+      if (had?.isConnected && document.activeElement !== had && (document.activeElement === document.body || !document.activeElement)) had.focus({ preventScroll: true });
+      continue;
+    }
+    if (!open.handle.open) { pageDialogsOpen.delete(key); continue; }
+    if (open.opener && !focusNext) focusNext = open.opener;
+    open.handle.close('command');
+  }
+}
+
+/**
+ * The dialog of a page, over the screen. It is the library's dialog: its title, the line under it, its buttons row
+ * (the page's actions, each the page's own press), its Close (the page's close press) and Escape or Back. What is in
+ * it is the page's blocks, drawn again with every draw, so what was typed stays (it is kept by its field's address)
+ * and the dialog itself is never made again while it is open. `pageDialog` keeps its name and what it answers: the
+ * node the draw puts over the windows.
+ */
 function pageDialog(d, P0) {
   const base = `${P0.base}/panel:${d.id}`;
   const P = { ...P0, base, dialog: d.id };
-  const closeAt = `${base}/button:close`;
-  const close = pageButton(d.close, P, 'fx-iconbtn', { address: closeAt, label: d.close.label, children: parts(icon('x')) });
-  // axf-asset: dialog:amberx.page-dialog
-  const box = el('div', 'fx-dialog', { role: 'dialog', 'aria-modal': 'true', 'aria-label': d.title, 'data-axf-target': base, 'data-axf-page-dialog': d.id, 'data-fx-dialog-size': d.size === 'wide' ? 'wide' : undefined, 'data-size': d.size, 'data-axf-asset': d.asset },
-    el('div', 'fx-dialog__head', {}, el('h2', 'fx-heading', {}, d.title), close),
-    el('div', 'fx-dialog__body fx-stack', {}, ...(d.text ? [el('p', 'fx-text fx-muted', {}, d.text)] : []), ...pageBlocks(d.blocks, P),
-      ...(d.actions?.length ? [el('div', 'fx-row fx-row--wrap fx-row--end', {}, ...d.actions.map((a) => pageButton(a, P, pageButtonClass(a), { scope: 'dialog' })))] : [])));
-  const back = el('div', 'fx-backdrop', { 'data-axf-dialog-of': P.screen.screen });
-  back.append(box);
-  const shut = () => { if (P.commands.get(d.close.command)) void run(d.close.command, d.close.args ?? {}); };
-  back.addEventListener('click', (e) => { if (e.target === back) { e.stopPropagation(); shut(); } });
-  box.addEventListener('click', (e) => e.stopPropagation());
-  box.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !ctxMenu) { e.preventDefault(); e.stopPropagation(); shut(); return; }
-    if (e.key !== 'Tab') return;
-    // the keyboard stays inside the dialog while it is open
-    const all = [...box.querySelectorAll('button, input, select, textarea, a[href]')].filter((n) => !n.disabled);
-    if (!all.length) return;
-    const first = all[0]; const last = all[all.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  const key = typedKey(P0, base);
+  if (pageDialogsClosing.has(key)) return null;
+  const actions = new Map((d.actions ?? []).map((a) => [`dialog-${a.id}`, a]));
+  const buttons = (d.actions ?? []).map((a) => {
+    const id = `dialog-${a.id}`;
+    const waiting = Boolean(a.confirm) && armed === `${base}/button:${id}`;
+    return { id, label: waiting ? `${a.label}: press again` : a.label, kind: ['primary', 'danger', 'quiet'].includes(a.tone) ? a.tone : undefined, command: a.command, args: a.args ?? {}, closes: false, disabled: !P.commands.get(a.command) };
   });
-  // a dialog that just opened takes the keyboard, once: its first field, else its close (a flashing row asked for it itself)
-  const key = `${P.screen.screen}/${d.id}`;
-  if (pageDialogShown !== key) {
-    pageDialogShown = key;
-    if (!focusNext) focusNext = box.querySelector('.fx-dialog__body :is(input, select, textarea):not(:disabled)')?.getAttribute('data-axf-target') ?? closeAt;
+  const fill = (body) => body.replaceChildren(el('div', 'fx-stack', {}, ...pageBlocks(d.blocks, P)));
+  let open = pageDialogsOpen.get(key);
+  if (open && !open.handle.open) { pageDialogsOpen.delete(key); open = null; }
+  if (!open) {
+    // where he was: the control that had the keyboard when it opened (drawn again by the time it closes)
+    const opener = document.activeElement?.closest?.('[data-axf-target]')?.getAttribute('data-axf-target') ?? '';
+    open = { key, base, P, d, actions, opener, focus: null, handle: null };
+    pageDialogsOpen.set(key, open);
+    // axf-asset: dialog:amberx.page-dialog
+    open.handle = deskWindowLayer().dialog({
+      id: key, title: d.title, text: d.text ?? '', address: base, owner: P.screen.screen, size: d.size === 'wide' ? 'wide' : undefined,
+      closeLabel: d.close?.label ?? 'Close', buttons, content: fill, onClose: (how) => pageDialogClosing(key, how),
+    });
+    // a dialog that just opened takes the keyboard, once: its first field, else its close (a flashing row asked for it itself)
+    if (!focusNext) focusNext = open.handle.body.querySelector(':is(input, textarea):not(:disabled)')?.getAttribute('data-axf-target') ?? `${base}/button:close`;
+  } else {
+    Object.assign(open, { P, d, actions });
+    open.handle.update({ title: d.title, text: d.text ?? '', buttons });
+    fill(open.handle.body);
   }
-  return back;
+  const { box, node } = open.handle;
+  // what the page's own code and a skin know a page dialog by
+  box.setAttribute('data-axf-page-dialog', d.id);
+  if (d.size) box.setAttribute('data-size', d.size); else box.removeAttribute('data-size');
+  if (d.asset) box.setAttribute('data-axf-asset', d.asset);
+  box.querySelector('.fx-dialog__head .fx-heading')?.classList.add('amberx-wrap');
+  // a press that cannot be pressed now says why when it is pressed (it is never just grey)
+  for (const [id, a] of actions) {
+    const b = box.querySelector(`[data-axf-dialog-button="${id}"]`);
+    if (!b) continue;
+    b.title = a.disabled || a.hint || a.label;
+    if (a.disabled) b.setAttribute('aria-disabled', 'true');
+  }
+  // the draw takes the dialog out and puts it back: the keyboard on its own buttons is given back after it
+  const had = document.activeElement;
+  open.focus = had && node.contains(had) && !open.handle.body.contains(had) ? had : null;
+  return node;
 }
 
 /**
@@ -414,8 +521,8 @@ function drawPage(w, screen, commands) {
   const P = { w, screen, commands, base: screen.address };
   const navs = screen.blocks.filter((b) => b.kind === 'nav');
   const rest = screen.blocks.filter((b) => b.kind !== 'nav');
-  if (screen.dialog) pageOverlays.push(pageDialog(screen.dialog, P));
-  else if (pageDialogShown.startsWith(`${screen.screen}/`)) pageDialogShown = '';
+  const dialog = screen.dialog ? pageDialog(screen.dialog, P) : null;
+  if (dialog) pageOverlays.push(dialog);
   // axf-asset: page:amberx.plugin-page
   return el('div', 'fx-page', { 'data-axf-page': screen.screen, 'data-axf-target': screen.address, 'data-axf-asset': screen.asset, 'data-narrow': screen.narrow ? '' : undefined },
     ...navs.map((b) => pageNav(b, P)),

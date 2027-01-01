@@ -53,10 +53,11 @@ function drawEditBar(w, editing, commands, changes) {
   for (const a of bar.actions.filter((x) => x.input)) {
     // typed words (a new name): sent with the command when the button, or Enter, is pressed
     const command = commands.get(a.command);
-    const input = el('input', 'fx-input fx-input--sm', { type: 'text', value: a.input.value, maxlength: '64', 'aria-label': a.input.label, 'data-axf-target': `${a.address}-text` });
-    const send = () => { if (command && input.value.trim()) void run(command.id, { ...a.args, [a.input.arg]: input.value }); };
+    // (the shared text field: one value that wraps; Enter sends it, a pasted line break is a space)
+    const input = deskField({ kind: 'text', className: 'fx-input', size: 'sm', value: a.input.value, max: 64, label: a.input.label, address: `${a.address}-text`, enterHint: 'send', onEnter: () => send() });
+    const send = () => { if (command && input.value.trim()) void run(command.id, { ...a.args, [a.input.arg]: input.value.trim() }); };
     input.addEventListener('click', (e) => e.stopPropagation());
-    input.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') send(); });
+    input.addEventListener('keydown', (e) => e.stopPropagation());
     const b = el('button', 'fx-btn fx-btn--quiet', { type: 'button', 'data-axf-target': a.address, 'data-axf-command': a.command, title: a.hint ?? a.label }, words(a.label));
     b.addEventListener('click', (e) => { e.stopPropagation(); send(); });
     if (!command) b.disabled = true;
@@ -96,14 +97,14 @@ function drawMatrix(w, matrix, commands) {
     if (command) box.addEventListener('change', () => { void run(command.id, r.toggle.args); });
     const [said, chip] = MATRIX_CHIPS[r.state] ?? MATRIX_CHIPS.logged;
     list.append(el('div', 'fx-row fx-row--between fx-row--wrap', { role: 'listitem', 'data-axf-change': r.id },
-      el('label', `fx-checkrow${box.disabled ? ' is-disabled' : ''}`, { title: r.why }, box, words(`${r.n}. ${r.summary}`)),
+      el('label', `fx-checkrow${box.disabled ? ' is-disabled' : ''}`, { title: r.why }, box, deskName(`${r.n}. ${r.summary}`, { className: 'fx-text' })),
       el('span', 'fx-row fx-row--tight', {},
         words(`${r.screen} · ${new Date(r.at).toLocaleString()}`, 'fx-text fx-text--sm fx-muted'),
         el('span', chip, {}, r.landing?.pr ? `${said} #${r.landing.pr}` : said))));
   }
   return el('div', 'fx-tabgroup__body', { 'data-axf-target': matrix.address, 'data-axf-matrix': w.app },
     el('div', 'fx-stack', {},
-      el('h2', 'fx-heading fx-heading--3', {}, matrix.title),
+      deskName(matrix.title, { tag: 'h2', className: 'fx-heading fx-heading--3' }),
       el('p', 'fx-text fx-text--sm fx-muted', { role: 'status' }, matrix.hint),
       toolbar,
       ...(matrix.rows.length ? [list] : [])));

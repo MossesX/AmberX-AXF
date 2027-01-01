@@ -18,6 +18,8 @@ COPY framework/core /src/framework/core
 COPY framework/schemas /src/framework/schemas
 # The skins library (framework/libs/skins): its description file and the fonts' list, which the look's engines import.
 COPY framework/libs/skins /src/framework/libs/skins
+# The window and dialog library (framework/libs/windows): bundled into one module the page imports (/windows.mjs).
+COPY framework/libs/windows /src/framework/libs/windows
 COPY apps/devconsole/server ./server
 # What the host's process imports from beside the page: the page error log's commands (amberx-page-errors@1).
 COPY apps/devconsole/page-errors.mjs ./page-errors.mjs
@@ -26,6 +28,7 @@ COPY apps/devconsole/page-parts.mjs ./page-parts.mjs
 # The plugin folders (amberx-plugin@1): each one's index.ts is bundled in (server/plugins.ts).
 COPY apps/devconsole/plugins ./plugins
 RUN npm run build
+RUN npx esbuild ../../framework/libs/windows/index.ts --bundle --format=esm --platform=browser --target=es2022 --minify --outfile=dist/windows.mjs
 
 # ---- 2. run: the bundle and the Postgres client, nothing else ----
 FROM node:22-bookworm-slim AS run
@@ -53,6 +56,9 @@ COPY framework/assets/desktop-widget ./assets/desktop-widget
 COPY framework/core/engines/desktop-widget-rules.mjs ./web/desktop-widget-rules.mjs
 # the framework's drop-down (dropdown@1): the page draws every drop-down with it
 COPY framework/core/dropdown.mjs ./web/dropdown.mjs
+# the framework's window and dialog library (window-frame@1), bundled, and its stylesheet: every dialog on the desktop
+COPY --from=build /src/apps/devconsole/dist/windows.mjs ./web/windows.mjs
+COPY framework/libs/windows/windows.css ./web/windows.css
 COPY framework/assets/color-theme ./assets/color-theme
 COPY framework/assets/style-theme ./assets/style-theme
 COPY framework/assets/layout ./assets/layout

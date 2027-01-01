@@ -18,6 +18,7 @@
 !framework/schemas
 !framework/ui/axf.css
 !framework/libs/skins
+!framework/libs/windows
 !framework/assets/skin
 !framework/assets/desktop-widget
 !framework/assets/color-theme

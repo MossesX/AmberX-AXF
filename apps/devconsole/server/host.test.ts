@@ -315,10 +315,15 @@ async function main() {
   const base = await get('/axf.css');
   check('/axf.css is the framework\'s base stylesheet, untouched', base.status === 200 && /^text\/css/.test(base.headers['content-type']) && base.body === read('framework/ui/axf.css'));
   const deskFile = await get('/desktop.css');
-  check('/desktop.css is the desktop\'s own layout', deskFile.status === 200 && /^text\/css/.test(deskFile.headers['content-type']) && deskFile.body === whole('apps/devconsole/desktop.css'));
+  // (the desktop's own layout, then the window and dialog library's: framework/libs/windows/windows.css, after it)
+  const windowsCss = read('framework/libs/windows/windows.css');
+  check('/desktop.css is the desktop\'s own layout, then the window and dialog library\'s', deskFile.status === 200 && /^text\/css/.test(deskFile.headers['content-type']) && deskFile.body === `${whole('apps/devconsole/desktop.css')}\n${windowsCss}`);
+  const windowsFile = await get('/windows.mjs');
+  check('/windows.mjs is the framework\'s window and dialog library, bundled into one module the script imports', windowsFile.status === 200 && /^text\/javascript/.test(windowsFile.headers['content-type']) && /\bcreateWindows\b/.test(windowsFile.body) && !/^import /m.test(windowsFile.body) && whole('apps/devconsole/main.mjs').includes("from './windows.mjs'"));
+  check('the image bundles the window and dialog library and carries its stylesheet beside the page', /RUN npx esbuild \.\.\/\.\.\/framework\/libs\/windows\/index\.ts --bundle --format=esm/.test(read('apps/devconsole/Dockerfile')) && read('apps/devconsole/Dockerfile').includes('COPY --from=build /src/apps/devconsole/dist/windows.mjs ./web/windows.mjs') && read('apps/devconsole/Dockerfile').includes('COPY framework/libs/windows/windows.css ./web/windows.css'));
   // the script and the layout are kept as parts and served whole (amberx-page-parts@1): every part is in, once, and nothing else
   const partFiles = readdirSync(resolve(ROOT, 'apps/devconsole', PARTS_DIR)).sort().map((n) => `${PARTS_DIR}/${n}`);
-  for (const [start, served, kind] of [['main.mjs', script.body, 'mjs'], ['desktop.css', deskFile.body, 'css']] as const) {
+  for (const [start, served, kind] of [['main.mjs', script.body, 'mjs'], ['desktop.css', deskFile.body.slice(0, deskFile.body.length - windowsCss.length - 1), 'css']] as const) {
     const startText = read(`apps/devconsole/${start}`);
     const named = partsOf(startText);
     const problems = partProblems(startText, (part: string) => read(`apps/devconsole/${part}`), partFiles.filter((f) => f.endsWith(`.${kind}`)));
@@ -349,7 +354,7 @@ async function main() {
   check('a font that does not ship, or a path that climbs out, is nothing', (await get('/fonts/nope/nope.woff2')).status === 404 && (await get('/fonts/../.env')).status !== 200 && (await get('/fonts/inter/x.js')).status === 404);
   check('a font is only read, and a user waiting to be let in gets it for the plain page', (await pageHost.handle({ method: 'POST', url: `/fonts/${aFont}`, headers: session(), body: '{}' } as HostRequest)).status === 405 && (await get(`/fonts/${aFont}`, session('conrad', 'user', ''))).status === 200);
   check('the image carries the fonts beside the page, and the skins library the engines import', read('apps/devconsole/Dockerfile').includes('COPY framework/libs/skins/fonts ./web/fonts') && read('apps/devconsole/Dockerfile').includes('COPY framework/libs/skins /src/framework/libs/skins') && read('apps/devconsole/Dockerfile.dockerignore').includes('!framework/libs/skins'));
-  for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/dropdown.mjs', '/axf.css', '/look.css', '/desktop.css']) {
+  for (const path of ['/', '/main.mjs', '/page-errors.mjs', '/desktop-widget-rules.mjs', '/dropdown.mjs', '/windows.mjs', '/axf.css', '/look.css', '/desktop.css']) {
     check(`signed out: ${path} is refused`, (await get(path, { host: HOST_DOMAIN })).status === 401);
     // a user's "not ready" page is drawn with the framework's stylesheet and the starter look: those two and nothing else
     check(`a user does not get ${path}`, (await get(path, session('conrad', 'user', ''))).status === (path === '/axf.css' || path === '/look.css' ? 200 : 403));
@@ -797,7 +802,7 @@ async function main() {
   check('the image carries no secret, database address or env file', !instructions.some((l) => /SECRET|PASSWORD|TOKEN|DATABASE_URL|(^|[\s\/])\.env\b/i.test(l)));
   check('the image runs unprivileged on the host\'s port', instructions.some((l) => /^USER node$/.test(l.trim())) && instructions.some((l) => l.trim() === `EXPOSE ${HOST_PORT}`));
   const ignore = read('apps/devconsole/Dockerfile.dockerignore').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css|libs\/skins)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`) || l === '!framework/assets/desktop-widget') && ignore.includes('**/*.env'));
+  check('the build context is closed, then opened for the host and the framework only', ignore[0] === '*' && ignore.filter((l) => l.startsWith('!')).every((l) => /^!(apps\/devconsole\/|framework\/(core|schemas|ui\/axf\.css|libs\/skins|libs\/windows)$)/.test(l) || LOOK_ASSET_TYPES.some((t) => l === `!framework/assets/${t}`) || l === '!framework/assets/desktop-widget') && ignore.includes('**/*.env'));
 
   // Every repo path the Dockerfile copies must be in the build context (the ignore file's `!` lines) and in the
   // 'Sandbox end to end' workflow's SEED (the folders it copies into the throwaway origin it builds the image from).
