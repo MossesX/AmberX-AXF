@@ -1,0 +1,26 @@
+{
+  "$axf": "amberx-plugin@1",
+  "id": "{{PLUGIN_ID}}",
+  "label": "{{PLUGIN_NAME}}",
+  "version": "0.1.0",
+  "description": "{{PLUGIN_DESCRIPTION}}",
+  "icon": "{{PLUGIN_ICON}}",
+  "titleBar": {
+    "left": ["logo-name"],
+    "middle": [],
+    "right": ["clock", "account", "gear"]
+  },
+  "window": { "minSize": { "w": 320, "h": 240 } },
+  "settingsStyle": "{{SETTINGS_STYLE}}",
+  "nav": { "label": "{{PLUGIN_NAME}}", "command": "open" },
+  "commands": [
+    { "id": "screen", "label": "The {{PLUGIN_NAME}} page", "effect": "host", "phrases": ["{{PLUGIN_SPOKEN}} page"], "group": "Screen" },
+    { "id": "open", "label": "Open {{PLUGIN_NAME}}", "effect": "read", "phrases": ["{{PLUGIN_SPOKEN}}", "open {{PLUGIN_SPOKEN}}", "show {{PLUGIN_SPOKEN}}"], "group": "{{PLUGIN_NAME}}" },
+    { "id": "greet", "label": "Say the greeting", "effect": "read", "phrases": ["{{PLUGIN_SPOKEN}} say the greeting", "{{PLUGIN_SPOKEN}} greet me"], "group": "{{PLUGIN_NAME}}" }
+  ],
+  "settings": [
+    { "key": "greeting", "label": "Greeting", "type": "text", "default": "Hello", "section": "General", "hint": "What it says when it is opened." }
+  ],
+  "tables": [],
+  "events": []
+}

@@ -10,6 +10,9 @@
  *   desktop    a plugin of an app with a screen of its own (`screen`) may say its icon is on the desktop by default
  *   commands   every action is a command of the manifest; the code only supplies what each one runs
  *   settings   every setting is in the manifest; the shell stores them and makes their commands
+ *   frame      it draws no frame of its own: the manifest says what goes in its title bar (`titleBar`), which dialog
+ *              asset it uses (`dialog`), the smallest its window may be (`window`), which pieces must stay where
+ *              they are and why (`layout`), and the settings style it starts with (`settingsStyle`)
  *   tables     every data table is in the manifest; it can reach no other
  *   events     the events it tells others about are in the manifest
  *   code       it imports nothing from outside its folder: no other plugin's code, none of the shell's own files
@@ -49,7 +52,10 @@ export const PLUGIN_TABLES_DIR = 'tables';
 /** The kinds of setting a plugin may list (settings-list@1, `settings-list.ts`: the same list an app uses). */
 export const SETTING_TYPES = SETTING_KINDS;
 export type PluginSettingType = SettingKind;
-/** The level toolbar every settings interface has; a setting shows from its level up. */
+/**
+ * The levels a setting could name before Dec 31 2026. A manifest that still names one of them is read and the level
+ * is ignored; a new manifest names none. Kept for the code that still reads the list.
+ */
 export const SETTING_LEVELS = LIST_LEVELS;
 export type PluginSettingLevel = SettingLevel;
 /** Manifest keys that would make a plugin need another one. None is allowed. */
@@ -59,7 +65,83 @@ export const SETTINGS_COMMANDS = Object.freeze({ show: 'settings', set: 'setting
 /** The event the shell emits for a plugin when one of its settings changes (`<plugin id>.settings.changed`). */
 export const SETTINGS_EVENT = 'settings.changed';
 /** Every key a manifest may hold. Anything else is refused: what a plugin adds is what the contract names. */
-export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'audience', 'entry', 'nav', 'desktop', 'single', 'commands', 'settings', 'noSettings', 'tables', 'events', 'tips', 'widgets', 'builtWith'] as const);
+export const MANIFEST_KEYS = Object.freeze(['$axf', 'id', 'label', 'version', 'description', 'icon', 'app', 'audience', 'entry', 'nav', 'desktop', 'single', 'titleBar', 'dialog', 'window', 'layout', 'settingsStyle', 'commands', 'settings', 'noSettings', 'tables', 'events', 'tips', 'widgets', 'builtWith'] as const);
+
+/* ------------------------------------------------------------------ its frame: title bar, dialog, window, layout, settings style
+ *
+ * Brett, Dec 31 2026: windows and dialogs are one framework library (`framework/libs/windows`), and no app draws its
+ * own frame. A plugin says what it wants in its manifest; the pieces that draw it (the banner title bar
+ * `desktop-titlebar.ts`, the windows engine, the layout engine, the settings interface library) read these fields
+ * under exactly these names. The lists below are the contract's own copy, so it stays pure and stands alone; the
+ * test holds them to those pieces' lists wherever both are there.
+ */
+
+/** The banner that is a window's title bar has three slots. */
+export const TITLE_BAR_SLOTS = Object.freeze(['left', 'middle', 'right'] as const);
+export type TitleBarSlot = (typeof TITLE_BAR_SLOTS)[number];
+/** What may go in a slot. `widget` is any banner widget the framework has. */
+export const TITLE_BAR_KINDS = Object.freeze(['logo-name', 'title', 'badge', 'count', 'progress', 'clock', 'search', 'button', 'menu', 'widget', 'account', 'gear'] as const);
+export type TitleBarKind = (typeof TITLE_BAR_KINDS)[number];
+/** The two an app may say are only for looks: drawn, and a press does nothing. */
+export const TITLE_BAR_LOOKS_ONLY = Object.freeze(['account', 'gear'] as const);
+/** What a plugin that says nothing gets: its logo and name, the clock, the account icon and the gear. */
+export const TITLE_BAR_DEFAULT = Object.freeze({ left: Object.freeze(['logo-name'] as const), middle: Object.freeze([] as const), right: Object.freeze(['clock', 'account', 'gear'] as const) });
+/** The keys `titleBar` may hold. */
+export const TITLE_BAR_KEYS = Object.freeze(['asset', ...TITLE_BAR_SLOTS, 'looksOnly'] as const);
+/** How many pieces one title bar holds at most. */
+export const TITLE_BAR_PIECES_MAX = 24;
+/** The pieces of an app's layout it may ask to keep where they are. Each keep says why. */
+export const LAYOUT_PIECES = Object.freeze(['toolbar', 'navigation', 'inspector', 'statusBar', 'contentWidth'] as const);
+export type LayoutPiece = (typeof LAYOUT_PIECES)[number];
+/** The seven settings styles, in the order the drop-down lists them. The first is the default. */
+export const SETTINGS_STYLES = Object.freeze(['agent-x', 'folder-tabs', 'side-tabs', 'two-rows', 'tiles', 'bottom-bar', 'columns'] as const);
+export type SettingsStyle = (typeof SETTINGS_STYLES)[number];
+/** The style a plugin that names none starts with: the Agent X style. */
+export const DEFAULT_SETTINGS_STYLE: SettingsStyle = 'agent-x';
+/** The smallest and the largest a plugin may ask its window's smallest size to be (px). */
+export const WINDOW_MIN_SIZE_RANGE = Object.freeze({ least: Object.freeze({ w: 120, h: 120 }), most: Object.freeze({ w: 1200, h: 900 }) });
+
+/** One piece of a title bar as a manifest writes it: a kind's name alone, or the kind with what it shows. */
+export interface TitleBarPieceManifest {
+  kind: TitleBarKind;
+  /** its own id in this bar (none = its kind); a kind used twice needs one */
+  id?: string;
+  /** 1 to 9; low numbers leave a narrow bar first */
+  priority?: number;
+  label?: string;
+  icon?: string;
+  /** what it shows until the plugin sends a value (a title's words, a badge's word, a count) */
+  value?: unknown;
+  /** the command a press runs; one of the plugin's own is named `<plugin id>.<id>` and must be in its manifest */
+  command?: string;
+  /** the rest is the title bar's own to read (tone, max, args, items, placeholder, widget, hint, clock format) */
+  [more: string]: unknown;
+}
+export type TitleBarPieceInput = TitleBarKind | TitleBarPieceManifest;
+
+export interface TitleBarManifest {
+  /** another title bar asset than the default */
+  asset?: string;
+  left?: TitleBarPieceInput[];
+  middle?: TitleBarPieceInput[];
+  right?: TitleBarPieceInput[];
+  /** the account icon and the gear, when they are only for looks */
+  looksOnly?: Array<(typeof TITLE_BAR_LOOKS_ONLY)[number]>;
+}
+export interface WindowManifest { minSize?: { w?: number; h?: number } }
+export interface LayoutKeepManifest { piece: LayoutPiece; reason: string }
+export interface LayoutManifest { keep?: LayoutKeepManifest[] }
+
+/**
+ * Lists the contract cannot read by itself (it reads no file). Whoever checks with the files at hand passes them:
+ * the check a build runs does, a loader does not have to.
+ */
+export interface ContractLists {
+  /** the framework's icon names (`icon-names.ts`); none given = any name is taken */
+  icons?: readonly string[];
+  /** the settings styles that are there as assets (`framework/assets/settings`); none given = the seven */
+  settingsStyles?: readonly string[];
+}
 
 /** The written rules, in the order of the document. Every finding names one. */
 export const CONTRACT_RULES = Object.freeze([
@@ -67,7 +149,8 @@ export const CONTRACT_RULES = Object.freeze([
   { id: 'manifest', title: 'The manifest', rule: `The folder holds ${PLUGIN_MANIFEST} (${PLUGIN_FRAME}). It says everything the plugin adds, and holds nothing the contract does not name.` },
   { id: 'nav', title: 'Nav entry', rule: 'A plugin has one navigation entry at most: a label and the command of its own that opens it.' },
   { id: 'commands', title: 'Commands', rule: 'Every action of a plugin is a command in its manifest, with a label and spoken phrases. Its code supplies what each one runs and nothing the manifest does not name.' },
-  { id: 'settings', title: 'Settings', rule: 'Every setting of a plugin is in its manifest. The shell stores them on axHub and makes the commands that show, change and reset them.' },
+  { id: 'settings', title: 'Settings', rule: 'Every setting of a plugin is in its manifest. The shell stores them on axHub and makes the commands that show, change and reset them. A plugin draws no settings screen: it names one of the settings styles, or starts with the default.' },
+  { id: 'frame', title: 'No frame of its own', rule: 'A plugin draws no frame of its own. Its manifest says what goes in its title bar, which dialog asset it uses, the smallest its window may be and which pieces of its layout must stay where they are, each with the reason.' },
   { id: 'tables', title: 'Data tables', rule: 'Every data table of a plugin is in its manifest. It reaches its own tables and no other.' },
   { id: 'events', title: 'Events', rule: 'The events a plugin tells others about are in its manifest. The shell names them after the plugin.' },
   { id: 'code', title: 'Its own code only', rule: 'A plugin imports nothing from outside its folder: no other plugin\'s code and none of the shell\'s own files.' },
@@ -135,8 +218,14 @@ export interface PluginNavManifest {
   group?: string;
 }
 
-/** One entry of a plugin's settings list (settings-list@1); a loader takes one without a level as basic. */
-export type PluginSettingManifest = Omit<ListedSetting, 'level'> & { level?: PluginSettingLevel };
+/**
+ * One entry of a plugin's settings list (settings-list@1). It has no level. One written before Dec 31 2026 may still
+ * name a level: it is read and the level is ignored.
+ */
+export type PluginSettingManifest = Omit<ListedSetting, 'level'> & {
+  /** @deprecated from before Dec 31 2026: read and ignored. A new manifest names none. */
+  level?: PluginSettingLevel;
+};
 
 export interface PluginTableManifest { id: string; label: string }
 
@@ -149,6 +238,7 @@ export interface PluginManifest {
   label: string;
   version: string;
   description?: string;
+  /** a name from the framework's icon name list (`icon-names.ts`) */
   icon?: string;
   /** the app it belongs to; none = it stands as its own app */
   app?: string;
@@ -171,6 +261,19 @@ export interface PluginManifest {
    * on. None = it may be open in more than one window, each keeping its own place.
    */
   single?: boolean;
+  /**
+   * what goes in each slot of its title bar (the banner that is its window's title bar). None = its logo and name,
+   * the clock, the account icon and the gear (`TITLE_BAR_DEFAULT`).
+   */
+  titleBar?: TitleBarManifest;
+  /** another dialog asset than the default; a plugin never draws a dialog's frame itself */
+  dialog?: string;
+  /** how its window behaves: `minSize` is the smallest it may be made, so what is in it stays usable */
+  window?: WindowManifest;
+  /** the pieces of its layout that must stay where they are, each with the reason */
+  layout?: LayoutManifest;
+  /** the settings style it shows until the person picks one (`SETTINGS_STYLES`); none = the Agent X style */
+  settingsStyle?: SettingsStyle;
   commands?: PluginCommandManifest[];
   settings?: PluginSettingManifest[];
   /** one plain sentence saying why it has no settings of its own (settings-list@1) */
@@ -280,8 +383,120 @@ export function insideFolder(fromFile: string, spec: string): string | null {
   return parts.join('/');
 }
 
-/** What in a plugin's manifest breaks the contract, each with its rule (empty = it keeps the contract). Pure. */
-export function pluginManifestFindings(manifest: unknown, folder?: string): ContractFinding[] {
+const PIECE_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const oneOf = (l: readonly string[]) => l.join(', ');
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+
+/** The title bar a plugin gets: what its manifest says, or the default when it says nothing. Pure. */
+export function titleBarOf(manifest: Pick<PluginManifest, 'titleBar'> | null | undefined): Required<Pick<TitleBarManifest, 'left' | 'middle' | 'right' | 'looksOnly'>> & { asset?: string } {
+  const t = isObj(manifest?.titleBar) ? manifest!.titleBar as TitleBarManifest : null;
+  const slot = (s: TitleBarSlot): TitleBarPieceInput[] => (t && Array.isArray(t[s]) ? [...t[s]!] : !t || TITLE_BAR_SLOTS.every((x) => t[x] === undefined) ? [...TITLE_BAR_DEFAULT[s]] : []);
+  return { ...(t && isWords(t.asset) ? { asset: t.asset.trim() } : {}), left: slot('left'), middle: slot('middle'), right: slot('right'), looksOnly: t && Array.isArray(t.looksOnly) ? [...t.looksOnly] : [] };
+}
+
+/** The settings style a plugin starts with: the one its manifest names, or the Agent X style. Pure. */
+export const settingsStyleOf = (manifest: Pick<PluginManifest, 'settingsStyle'> | null | undefined): SettingsStyle =>
+  ((SETTINGS_STYLES as readonly unknown[]).includes(manifest?.settingsStyle) ? manifest!.settingsStyle! : DEFAULT_SETTINGS_STYLE);
+
+/** What is wrong with a manifest's `titleBar` (empty = nothing). `id` is the plugin's, `commands` its local ids. Pure. */
+export function titleBarProblems(raw: unknown, id = '', commands: ReadonlySet<string> = new Set()): string[] {
+  if (!isObj(raw)) return ['titleBar says what goes in each slot: { left, middle, right }, each a list'];
+  const out: string[] = [];
+  for (const k of Object.keys(raw)) if (!(TITLE_BAR_KEYS as readonly string[]).includes(k)) out.push(`titleBar: "${k}" is not part of a title bar; it holds only: ${oneOf(TITLE_BAR_KEYS)}`);
+  if (raw.asset !== undefined && !isWords(raw.asset)) out.push('titleBar: asset is the name of a title bar asset');
+  const own = (command: unknown, at: string) => {
+    if (command === undefined) return;
+    if (!isWords(command)) { out.push(`${at}: command is the full name of a command`); return; }
+    if (id && command.startsWith(`${id}.`) && !commands.has(command.slice(id.length + 1))) out.push(`${at}: "${command}" is not a command in the manifest`);
+  };
+  const ids = new Set<string>();
+  let count = 0;
+  for (const slot of TITLE_BAR_SLOTS) {
+    if (raw[slot] === undefined) continue;
+    if (!Array.isArray(raw[slot])) { out.push(`titleBar: ${slot} is a list of pieces`); continue; }
+    (raw[slot] as unknown[]).forEach((p, i) => {
+      const at = `titleBar ${slot} piece ${i + 1}`;
+      count++;
+      const kind = typeof p === 'string' ? p : isObj(p) ? p.kind : undefined;
+      if (!(TITLE_BAR_KINDS as readonly unknown[]).includes(kind)) { out.push(`${at}: its kind is one of: ${oneOf(TITLE_BAR_KINDS)}`); return; }
+      let pid = kind as string;
+      if (isObj(p)) {
+        if (p.id !== undefined && (typeof p.id !== 'string' || !PIECE_ID_RE.test(p.id))) out.push(`${at}: id is lower case letters, digits and dashes (40 at most)`);
+        else if (typeof p.id === 'string') pid = p.id;
+        if (p.priority !== undefined && (!isCount(p.priority) || p.priority < 1 || p.priority > 9)) out.push(`${at}: priority is a whole number from 1 to 9`);
+        for (const k of ['label', 'icon'] as const) if (p[k] !== undefined && !isWords(p[k])) out.push(`${at}: ${k} is words`);
+        own(p.command, at);
+        if (p.items !== undefined && !Array.isArray(p.items)) out.push(`${at}: items is the list of a menu's entries`);
+        for (const item of list(p.items)) if (isObj(item)) own(item.command, `${at} menu`);
+        if (kind === 'button' && !isWords(p.command)) out.push(`${at}: a button names the command it runs`);
+        if (kind === 'search' && !isWords(p.command)) out.push(`${at}: a search box names the command that gets what is typed`);
+        if (kind === 'widget' && !isWords(p.widget)) out.push(`${at}: a widget names the banner widget it is`);
+      } else if (kind === 'button' || kind === 'search' || kind === 'widget' || kind === 'menu') {
+        out.push(`${at}: a ${kind} is written out ({ "kind": "${kind}", … }): it has to say what it ${kind === 'widget' ? 'is' : kind === 'menu' ? 'lists' : 'runs'}`);
+      }
+      if (ids.has(pid)) out.push(`${at}: "${pid}" is in the title bar twice; give the second one an id of its own`);
+      ids.add(pid);
+    });
+  }
+  if (count > TITLE_BAR_PIECES_MAX) out.push(`titleBar: it holds ${TITLE_BAR_PIECES_MAX} pieces at most (${count} here)`);
+  if (raw.looksOnly !== undefined) {
+    const l = raw.looksOnly;
+    if (!Array.isArray(l) || l.some((x) => !(TITLE_BAR_LOOKS_ONLY as readonly unknown[]).includes(x)) || new Set(l).size !== l.length) out.push(`titleBar: looksOnly lists what is only for looks, once each: ${oneOf(TITLE_BAR_LOOKS_ONLY)}`);
+  }
+  return out;
+}
+
+/** What is wrong with a manifest's `window` (empty = nothing). Pure. */
+export function windowProblems(raw: unknown): string[] {
+  if (!isObj(raw)) return ['window says how its window behaves: { "minSize": { "w": 320, "h": 240 } }'];
+  const out: string[] = [];
+  for (const k of Object.keys(raw)) if (k !== 'minSize') out.push(`window: "${k}" is not part of it; it holds only: minSize`);
+  if (raw.minSize === undefined) return out;
+  const size = raw.minSize;
+  if (!isObj(size) || (size.w === undefined && size.h === undefined)) return [...out, 'window: minSize is the smallest size in px: { "w": 320, "h": 240 }'];
+  for (const k of Object.keys(size)) if (k !== 'w' && k !== 'h') out.push(`window: minSize holds w and h only ("${k}" is neither)`);
+  const { least, most } = WINDOW_MIN_SIZE_RANGE;
+  for (const k of ['w', 'h'] as const) {
+    const v = size[k];
+    if (v === undefined) continue;
+    if (!isCount(v)) out.push(`window: minSize ${k} is a whole number of px`);
+    else if (v < least[k]) out.push(`window: minSize ${k} is ${least[k]} at least (${v} is too small to use)`);
+    else if (v > most[k]) out.push(`window: minSize ${k} is ${most[k]} at most (${v} would not fit a laptop screen)`);
+  }
+  return out;
+}
+
+/** What is wrong with a manifest's `layout` (empty = nothing). A keep without a reason is refused. Pure. */
+export function layoutProblems(raw: unknown): string[] {
+  if (!isObj(raw)) return ['layout says which pieces must stay where they are: { "keep": [{ "piece": "toolbar", "reason": "…" }] }'];
+  const out: string[] = [];
+  for (const k of Object.keys(raw)) if (k !== 'keep') out.push(`layout: "${k}" is not part of it; it holds only: keep`);
+  if (raw.keep === undefined) return out;
+  if (!Array.isArray(raw.keep)) return [...out, 'layout: keep is a list'];
+  const pieces = new Set<string>();
+  raw.keep.forEach((x: unknown, i: number) => {
+    const piece = isObj(x) && typeof x.piece === 'string' ? x.piece : '';
+    if (!isObj(x) || !(LAYOUT_PIECES as readonly string[]).includes(piece)) { out.push(`layout keep ${i + 1}: piece is one of: ${oneOf(LAYOUT_PIECES)}`); return; }
+    for (const k of Object.keys(x)) if (k !== 'piece' && k !== 'reason') out.push(`layout keep "${piece}": it holds piece and reason only ("${k}" is neither)`);
+    if (!isWords(x.reason)) out.push(`layout keep "${piece}": it needs a reason; say in a few words why the ${piece} must stay where it is`);
+    if (pieces.has(piece)) out.push(`layout keep "${piece}" is there twice`);
+    pieces.add(piece);
+  });
+  return out;
+}
+
+/** What is wrong with the settings style a manifest names ('' = nothing). `there` = the styles that exist as assets. Pure. */
+export function settingsStyleProblem(raw: unknown, there?: readonly string[]): string {
+  if (typeof raw !== 'string' || !(SETTINGS_STYLES as readonly string[]).includes(raw)) return `settingsStyle "${typeof raw === 'string' ? raw : ''}" is not a settings style; it is one of: ${oneOf(SETTINGS_STYLES)}`;
+  if (there && there.length && !there.includes(raw)) return `settingsStyle "${raw}" has no settings asset yet; the ones there are: ${oneOf(there)}`;
+  return '';
+}
+
+/**
+ * What in a plugin's manifest breaks the contract, each with its rule (empty = it keeps the contract). `lists` are
+ * the lists the contract cannot read by itself (the icon names, the settings styles there as assets). Pure.
+ */
+export function pluginManifestFindings(manifest: unknown, folder?: string, lists: ContractLists = {}): ContractFinding[] {
   if (!isObj(manifest)) return [{ rule: 'manifest', message: `${PLUGIN_MANIFEST} is an object` }];
   const out: ContractFinding[] = [];
   const add = (rule: ContractRuleId, message: string) => { out.push({ rule, message }); };
@@ -296,6 +511,7 @@ export function pluginManifestFindings(manifest: unknown, folder?: string): Cont
   if (!isWords(m.version)) add('manifest', 'version is required');
   if (m.description !== undefined && typeof m.description !== 'string') add('manifest', 'description is text');
   if (m.icon !== undefined && !isWords(m.icon)) add('manifest', 'icon is a name');
+  else if (m.icon !== undefined && lists.icons?.length && !lists.icons.includes(m.icon as string)) add('manifest', `icon "${m.icon as string}" is not in the framework's icon name list (icon-names.ts)`);
   if (m.app !== undefined && (typeof m.app !== 'string' || !ID_RE.test(m.app))) add('manifest', 'app is the id of the app it belongs to');
   else if (m.app !== undefined && m.app === m.id) add('manifest', 'a plugin cannot belong to itself');
   if (m.audience !== undefined && m.audience !== 'owner' && m.audience !== 'everyone') add('manifest', 'audience is "owner" or "everyone"');
@@ -331,6 +547,12 @@ export function pluginManifestFindings(manifest: unknown, folder?: string): Cont
     else if (m.desktop && !commands.has('screen')) add('manifest', 'desktop: only a plugin with a screen of its own (a "screen" command) can have an icon on the desktop');
   }
 
+  // its frame: the title bar, the dialog asset, the window's smallest size, what must stay where it is
+  if (m.titleBar !== undefined) for (const p of titleBarProblems(m.titleBar, typeof m.id === 'string' ? m.id : '', commands)) add('frame', p);
+  if (m.dialog !== undefined && !isWords(m.dialog)) add('frame', 'dialog is the name of a dialog asset');
+  if (m.window !== undefined) for (const p of windowProblems(m.window)) add('frame', p);
+  if (m.layout !== undefined) for (const p of layoutProblems(m.layout)) add('frame', p);
+
   if (m.nav !== undefined) {
     if (!isObj(m.nav)) add('nav', 'nav is one entry: a label and a command');
     else {
@@ -345,11 +567,13 @@ export function pluginManifestFindings(manifest: unknown, folder?: string): Cont
   if (m.settings !== undefined && !Array.isArray(m.settings)) add('settings', 'settings is a list');
   for (const s of list(m.settings)) {
     const key = isObj(s) && typeof s.key === 'string' ? s.key : '';
+    // a level from before (one of SETTING_LEVELS) is read and ignored: nothing here asks for one or uses it
     for (const p of settingEntryProblems(s)) add('settings', p);
     if (key && keys.has(key)) add('settings', `setting "${key}" is there twice`);
     keys.add(key);
   }
   if (m.noSettings !== undefined && (!isWords(m.noSettings) || list(m.settings).length)) add('settings', 'noSettings is one sentence saying why the plugin has no settings, on a plugin that lists none');
+  if (m.settingsStyle !== undefined) { const p = settingsStyleProblem(m.settingsStyle, lists.settingsStyles); if (p) add('settings', p); }
 
   const tables = new Set<string>();
   if (m.tables !== undefined && !Array.isArray(m.tables)) add('tables', 'tables is a list');
@@ -380,8 +604,8 @@ export function pluginManifestFindings(manifest: unknown, folder?: string): Cont
 }
 
 /** What is wrong with a plugin's manifest (empty = it keeps the contract). Pure. */
-export function pluginManifestProblems(manifest: unknown, folder?: string): string[] {
-  return messages(pluginManifestFindings(manifest, folder));
+export function pluginManifestProblems(manifest: unknown, folder?: string, lists: ContractLists = {}): string[] {
+  return messages(pluginManifestFindings(manifest, folder, lists));
 }
 
 const allowed = (spec: string, allow: readonly AllowImport[]) => allow.some((a) => (typeof a === 'string' ? spec === a || spec.startsWith(`${a}/`) : a.test(spec)));
@@ -452,8 +676,8 @@ export function pluginModuleProblems(manifest: PluginManifest, mod: unknown): st
  * One plugin folder against the whole contract, before anything of it runs: its manifest and the text of its code.
  * `module` (its loaded code) is checked too when the caller has it. Pure.
  */
-export function checkPlugin(f: Pick<PluginFolder, 'folder' | 'manifest' | 'files'>, o: { allow?: readonly AllowImport[]; module?: unknown } = {}): PluginCheck {
-  const findings = [...pluginManifestFindings(f.manifest, f.folder), ...pluginSourceFindings(f.files, { allow: o.allow })];
+export function checkPlugin(f: Pick<PluginFolder, 'folder' | 'manifest' | 'files'>, o: { allow?: readonly AllowImport[]; module?: unknown; lists?: ContractLists } = {}): PluginCheck {
+  const findings = [...pluginManifestFindings(f.manifest, f.folder, o.lists), ...pluginSourceFindings(f.files, { allow: o.allow })];
   if (o.module !== undefined && !findings.length) findings.push(...pluginModuleFindings(f.manifest as PluginManifest, o.module));
   const id = isObj(f.manifest) && typeof f.manifest.id === 'string' ? f.manifest.id : null;
   return { folder: f.folder, id, ok: !findings.length, findings };
@@ -464,7 +688,7 @@ export function checkPlugin(f: Pick<PluginFolder, 'folder' | 'manifest' | 'files
  * when two folders are the same plugin (one instance per plugin). `problems` is every finding as one line:
  * `<folder>: [<rule>] <message>`. Pure.
  */
-export function checkPlugins(folders: ReadonlyArray<Pick<PluginFolder, 'folder' | 'manifest' | 'files'>>, o: { allow?: readonly AllowImport[] } = {}): ContractCheck {
+export function checkPlugins(folders: ReadonlyArray<Pick<PluginFolder, 'folder' | 'manifest' | 'files'>>, o: { allow?: readonly AllowImport[]; lists?: ContractLists } = {}): ContractCheck {
   const sorted = [...folders].sort((a, b) => String(a.folder).localeCompare(String(b.folder)));
   const count = (key: (c: PluginCheck) => string | null, v: string | null) => (v === null ? 0 : plugins.filter((c) => key(c) === v).length);
   const plugins: PluginCheck[] = sorted.map((f) => checkPlugin(f, o));

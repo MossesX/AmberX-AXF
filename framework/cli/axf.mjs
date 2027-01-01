@@ -44,6 +44,10 @@
  *                               then writes manifest + gradle + App.kt + a generated <Name>Setup.kt
  *   axf host <list|status|restart|start|stop|run|action|mode|rollback|logs|settings> …   the console's host services
  *   axf create-app <dir> [--name "My App"] [--id x] [--boilerplate b] [--libraries a,b] [--developer]
+ *   axf create-plugin <dir> [--name "My Plugin"] [--app <app id>] [--settings-style <style>] [--icon <name>]
+ *                                   a new AmberX plugin (amberx-plugin@1; no --app = its own app on the desktop):
+ *                                   no frame of its own, the default title bar, the Agent X settings style
+ *   axf settings-styles             the seven settings styles a new app or plugin picks from
  *                               a new web app from the app-shell template: landing + loading screen, settings, its own
  *                               app menu and nav, light / dark on the default theme, a voice-command registry; refused
  *                               unless the new app has all of it (react-ts; Android twin deferred)
@@ -79,7 +83,7 @@ import { importUiLibrary, listPortedKits } from './ui-port.mjs';
 import { compileLibrary, listLibraryTemplates, newLibrary, portLibrary, removeLibrary } from './library-templates.mjs';
 import { installLibrary, installScript, libraryInfo, listLibraries, wizard } from './libraries.mjs';
 import { OPTIONS, describeOptions, pickOptions } from './build-options.mjs';
-import { APP_SHELL_NEEDS, FRAMEWORK_DIR, FRAMEWORK_VERSION, appOptions, appRulesReport, appShellReport, createApp, init, listBoilerplates, listModules, listTemplates, loadAssets, newAsset, newDemoApp, newModule, spec, validateApp, writeSchemas } from './build-engine.mjs';
+import { APP_SHELL_NEEDS, FRAMEWORK_DIR, FRAMEWORK_VERSION, appOptions, appRulesReport, appShellReport, createApp, createPlugin, settingsStyles, init, listBoilerplates, listModules, listTemplates, loadAssets, newAsset, newDemoApp, newModule, spec, validateApp, writeSchemas } from './build-engine.mjs';
 import { checkProject } from './project.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2);
@@ -139,7 +143,7 @@ if (cmd === 'voice') {
 // plugin commands (control@1 plugins domain): `axf plugins [plugin]`, `axf plugin <plugin> <command> …`, and
 // `axf <plugin> <command> …` for any console plugin whose folder isn't an axf command; they go to the plugin that
 // provides plugin-commands@1 (never by folder name).
-const AXF_COMMANDS = new Set(['init', 'create-app', 'app-shell', 'app-rules', 'claude-project', 'project', 'options', 'validate', 'list', 'new-asset', 'dev', 'focus', 'import-ui', 'ported-kits', 'library-templates', 'new-library', 'compile-library', 'port-library', 'remove-library', 'libraries', 'install', 'boilerplates', 'serve', 'templates', 'new-module', 'new-demo', 'modules', 'repo', 'shot', 'schemas']);
+const AXF_COMMANDS = new Set(['init', 'create-app', 'create-plugin', 'settings-styles', 'app-shell', 'app-rules', 'claude-project', 'project', 'options', 'validate', 'list', 'new-asset', 'dev', 'focus', 'import-ui', 'ported-kits', 'library-templates', 'new-library', 'compile-library', 'port-library', 'remove-library', 'libraries', 'install', 'boilerplates', 'serve', 'templates', 'new-module', 'new-demo', 'modules', 'repo', 'shot', 'schemas']);
 {
   const { readdirSync, readFileSync: readText, existsSync: exists } = await import('node:fs');
   const { join: joinPath } = await import('node:path');
@@ -263,6 +267,33 @@ try {
       console.log(c.ok(`\n✓ ${res.manifest.app.name} (${res.manifest.app.id}) created with the app shell: ${res.shell.needs.join(', ')}`));
       printReport(res.report);
       console.log(`\n  cd ${relative(process.cwd(), res.dir) || '.'} && ${res.next || 'npm install && npm run dev'}\n`);
+      break;
+    }
+    case 'create-plugin': {
+      const styles = settingsStyles();
+      const pick = `Settings styles: ${styles.map((x) => x.id).join(', ')} (the default is ${styles[0].id})`;
+      if (!args[0]) throw new Error(`Usage: axf create-plugin <dir> [--name "My Plugin"] [--app <app id>] [--audience owner|everyone] [--settings-style <style>] [--icon <name>] [--description "…"]\n${pick}`);
+      console.log(c.b(`AmberX AXF ${FRAMEWORK_VERSION} — creating plugin ${args[0]} from the plugin template`));
+      const res = createPlugin({
+        dir: args[0],
+        name: flags.name === undefined ? undefined : String(flags.name),
+        app: flags.app === undefined ? undefined : String(flags.app),
+        audience: flags.audience === undefined ? undefined : String(flags.audience),
+        settingsStyle: flags['settings-style'] === undefined ? undefined : String(flags['settings-style']),
+        icon: flags.icon === undefined ? undefined : String(flags.icon),
+        description: flags.description === undefined ? undefined : String(flags.description),
+        model: flags.model === undefined ? undefined : String(flags.model),
+        log: (m) => console.log(c.dim(m)),
+      });
+      console.log(c.ok(`\n✓ ${res.manifest.label} (${res.id}) created: ${res.shape.needs.join(', ')}`));
+      console.log(c.dim(`  ${pick}`));
+      console.log(`\n  ${res.next}\n`);
+      break;
+    }
+    case 'settings-styles': {
+      const styles = settingsStyles();
+      if (flags.json) console.log(JSON.stringify({ default: styles[0].id, styles }, null, 2));
+      else for (const x of styles) console.log(`${c.b(x.id.padEnd(14))} ${x.label}${x === styles[0] ? c.dim('  (the default)') : ''}`);
       break;
     }
     case 'app-shell': {
