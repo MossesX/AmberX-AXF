@@ -26,10 +26,12 @@ Fails when:
 """
 from __future__ import annotations
 
+import atexit
 import importlib.util
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -55,21 +57,74 @@ def check(ok, name: str, detail="") -> None:
 
 
 # ── the console (the real shell, Build Studio and the Pipeline plugin) ─────────────────────────────────────────────
-console = subprocess.Popen(["npx", "-y", "tsx", str(HERE / "pipeline.test.ts"), "serve", "0"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=str(REPO),
-                           start_new_session=True)   # its own process group: all of it is ended with the test, however the test ends
+# Its own process group, ended with the test however the test ends (_leave); the shell at its head also ends the group
+# by itself once the console, this test process or its folder is gone (a test killed outright, Jan 1 2027).
+console = subprocess.Popen(["bash", "-c", 'npx -y tsx "$1" serve 0 & c=$!; while kill -0 "$c" 2>/dev/null && kill -0 "$2" 2>/dev/null && [ -d "$3" ]; do sleep 1; done; kill -- -$$', "console",
+                            str(HERE / "pipeline.test.ts"), str(os.getpid()), str(TMP)],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=str(REPO), start_new_session=True)
 
 
 def _end_console() -> None:
-    import signal
     try:
         os.killpg(console.pid, signal.SIGTERM)
     except (ProcessLookupError, PermissionError):
         pass
 
 
-import atexit  # noqa: E402
+# ── this test's own stand-ins, and only those ──────────────────────────────────────────────────────────────────────
+# The launcher starts each stand-in in a session of its own, so it outlives the test unless something ends it (Jan 1
+# 2027: 108 stand-ins of ended runs were still looping). Every process this test starts carries OWN in its environment
+# (TMP is this run's own mkdtemp folder), so a scan of /proc finds exactly this run's stand-ins and their children:
+# never a real build, a session, an app or another test's. They are ended on the way out, however the test ends; a
+# stand-in also ends by itself when this process or its folder is gone, or after 15 minutes (the stub's loop), for when
+# the test is killed outright.
+OWN = f"AXF_TEST_STANDIN_OF={TMP}"
+os.environ["AXF_TEST_STANDIN_OF"] = str(TMP)
 
-atexit.register(_end_console)
+
+def own_standins() -> list[int]:
+    mark, found = OWN.encode(), []
+    for p in Path("/proc").glob("[0-9]*"):
+        if int(p.name) == os.getpid():
+            continue
+        try:
+            if mark in (p / "environ").read_bytes().split(b"\0"):
+                found.append(int(p.name))
+        except OSError:
+            continue   # gone, or not ours to read
+    return found
+
+
+def end_standins() -> int:
+    ended_n = 0
+    for _ in range(20):   # a stand-in may start a child between the scan and the kill: scan again until none is left
+        pids = own_standins()
+        if not pids:
+            break
+        for pid in pids:
+            try:
+                os.kill(pid, signal.SIGKILL)
+                ended_n += 1
+            except ProcessLookupError:
+                pass
+        time.sleep(0.05)
+    return ended_n
+
+
+def _leave() -> None:
+    end_standins()
+    _end_console()
+    import shutil
+    shutil.rmtree(TMP, ignore_errors=True)
+
+
+def _on_signal(n, _frame) -> None:
+    sys.exit(128 + n)   # SystemExit: the atexit handlers run (Ctrl-C raises KeyboardInterrupt, which runs them too)
+
+
+for _s in (signal.SIGTERM, signal.SIGHUP):
+    signal.signal(_s, _on_signal)
+atexit.register(_leave)
 line = ""
 for _ in range(600):
     line = console.stdout.readline()
@@ -126,7 +181,11 @@ for f in $STUB_TOUCH; do echo "changed by $name" > "$f"; done
 [ -n "$STUB_CMD" ] && eval "$STUB_CMD" >/dev/null 2>&1
 echo "$name" >> "$AXF_HEADLESS_DIR/launches"
 if [ "$ex" = 0 ]; then echo "$name said: all fine" > "$6"; else echo "$name said: boom, exit $ex" > "$6"; fi
-while [ -n "$STUB_HOLD" ] && [ ! -f "$AXF_HEADLESS_DIR/go-$name" ]; do sleep 0.05; done   # held until the test lets it end
+t0=$SECONDS   # held until the test lets it end; ends by itself when its test or its folder is gone, or after 15 minutes
+while [ -n "$STUB_HOLD" ] && [ ! -f "$AXF_HEADLESS_DIR/go-$name" ]; do
+  { [ -d "$AXF_HEADLESS_DIR" ] && kill -0 "${STUB_OWNER_PID:-$$}" 2>/dev/null && [ $((SECONDS - t0)) -lt "${STUB_MAX_S:-900}" ]; } || exit 0
+  sleep 0.05
+done
 printf '{"event":"session-end","name":"%s","exit":%s,"at":"%s"}\\n' "$name" "$ex" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$AXF_HEADLESS_DIR/events.jsonl"
 """)
 ghs = HD / "gh.sh"
@@ -154,8 +213,40 @@ os.environ.update(
     AXF_PIPELINE_DOOR=URL, AXF_PIPELINE_OLD=URL, AXF_PIPELINE_ENV=str(TMP / "no.env"), AXF_PIPELINE_LOCK=str(TMP / "pass.lock"),
     AXF_PIPELINE_V1_DIR=str(PV1), AXF_PIPELINE_REPO=str(SCR), AXF_PIPELINE_HEADLESS=str(stub), AXF_HEADLESS_DIR=str(HD), AXF_PIPELINE_GH=str(ghs),
     AXF_PIPELINE_SPLITTER="off", AXF_PIPELINE_WORKERS="off", AXF_RULES_URL="off", AXF_PIPELINE_ALERT_TOOL="", AXHUB_TOKEN="",
-    STUB_TOUCH="m.py", STUB_EXIT="0", STUB_HOLD="", STUB_CMD="",
+    STUB_TOUCH="m.py", STUB_EXIT="0", STUB_HOLD="", STUB_CMD="", STUB_OWNER_PID=str(os.getpid()),
     GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@t")
+
+
+def stub_alone(gone: str = "", **env: str) -> bool:
+    """One held stand-in on its own, in a folder of its own under TMP: True when it ended by itself within 5 s of `gone`
+    (folder = its folder is removed; otherwise the env alone must end it)."""
+    d = Path(tempfile.mkdtemp(prefix="alone-", dir=TMP))
+    (d / "b").write_text("")
+    p = subprocess.Popen([str(stub), "-", "alone", "-", str(d / "b"), "-", str(d / "log")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         env={**os.environ, "AXF_HEADLESS_DIR": str(d), "STUB_HOLD": "1", "STUB_TOUCH": "", **env}, start_new_session=True)
+    for _ in range(100):
+        if (d / "log").exists():
+            break
+        time.sleep(0.05)
+    if gone == "folder":
+        import shutil
+        shutil.rmtree(d, ignore_errors=True)
+    try:
+        p.wait(timeout=5)
+        return True
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+        time.sleep(0.2)   # its last `sleep 0.05` ends by itself
+        return False
+
+
+_dead = subprocess.Popen(["true"])
+_dead.wait()
+check(stub_alone(STUB_OWNER_PID=str(_dead.pid)), "a held stand-in ends by itself when its test process is gone")
+check(stub_alone("folder"), "a held stand-in ends by itself when its test's folder is gone")
+check(stub_alone(STUB_MAX_S="1"), "a held stand-in ends by itself after its time limit (15 minutes; 1 s here)")
+check(not stub_alone(STUB_MAX_S="900") and not own_standins(), "while its test and folder are there it stays held (until the test ends it)")
 
 
 def load_drive():
@@ -1120,6 +1211,8 @@ try:
     console.wait(timeout=10)
 except subprocess.TimeoutExpired:
     pass   # ended with its whole group at exit (_end_console)
+end_standins()   # the ones still held (a stopped step: no tmux here to end it) and any a failed check left
+check(not own_standins(), "every stand-in this test started is ended when it is done", own_standins())
 import shutil  # noqa: E402
 
 shutil.rmtree(TMP, ignore_errors=True)
