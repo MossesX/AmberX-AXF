@@ -1,0 +1,48 @@
+/* ------------------------------------------------------------------ the one toolbar (desktop-toolbar@1) */
+
+/* A screen with its bar (desk/toolbar.mjs): the bar at the top or at the bottom of it, where the layout engine put it,
+   and the screen takes the room that is left. The bar itself is the framework's toolbar (`fx-toolbar`, `fx-toolbtn`,
+   `fx-seg`, `fx-search`, the drop-down); here it is only laid out. Every value is the look's. */
+.amberx-toolframe { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1 1 auto; }
+.amberx-toolframe > :not(.amberx-toolbar) { flex: 1 1 auto; min-width: 0; min-height: 0; }
+.amberx-toolbar { flex: none; min-width: 0; flex-wrap: nowrap; overflow: hidden; border-block-end: var(--fx-border-w) solid var(--fx-border); }
+.amberx-toolbar[data-place='bottom'] { border-block-end: 0; border-block-start: var(--fx-border-w) solid var(--fx-border); }
+.amberx-toolbar > .fx-toolbar__group { flex: none; align-items: center; }
+.amberx-toolbar > .fx-toolbar__group[hidden], .amberx-toolbar [hidden] { display: none; }
+/* the last group before More keeps its line: More is the bar's last piece */
+.amberx-toolbar[data-more] > .fx-toolbar__group:last-of-type { border-right: var(--fx-border-w) solid var(--fx-border); }
+/* the group the search box is in takes the room that is left; the box gives way down to its least before a tool goes into More */
+.amberx-toolbar > .fx-toolbar__group:has(> .amberx-toolbar__search) { flex: 1 1 auto; }
+.amberx-toolbar__search { flex: 1 1 auto; margin-left: 0; min-width: calc(var(--fx-row-h) * 4); max-width: calc(var(--fx-row-h) * 12); }
+.amberx-toolbar__search input { min-width: 0; color: var(--fx-text); font-family: var(--fx-font); }
+/* an icon is as big as the words beside it */
+.amberx-toolbar .fx-icon { flex: none; inline-size: calc(var(--fx-font-size) * 1.15); block-size: calc(var(--fx-font-size) * 1.15); }
+.amberx-toolbar .fx-toolbtn { flex: none; cursor: pointer; font-family: var(--fx-font); }
+.amberx-toolbar .fx-toolbtn:disabled { cursor: default; }
+.amberx-toolbar .fx-toolbtn:focus-visible, .amberx-toolbar .fx-search__clear:focus-visible { outline: calc(var(--fx-border-w) * 2) solid var(--fx-focus); outline-offset: calc(var(--fx-border-w) * -2); }
+.amberx-toolbar .fx-toolbtn[data-axf-waiting], .amberx-toolbar .fx-seg__opt[data-axf-waiting] { opacity: var(--fx-opacity-muted); }
+/* a button that says its value: what it is of, then what it is */
+.amberx-toolbar__value { color: var(--fx-text); font-weight: 600; }
+.amberx-toolbar__pickname { color: var(--fx-muted); }
+.amberx-toolbar__menu { display: inline-flex; align-items: center; flex: none; }
+/* a count beside a menu's name, never over its letters */
+:is(.amberx-toolbar__menu, .amberx-toolbar__more) > .fx-toolbtn__badge { position: static; flex: none; margin-inline-start: calc(var(--fx-dens-gap-sm) * -1); margin-inline-end: var(--fx-dens-gap-md); }
+.amberx-toolbar__pick { min-height: 0; }
+.amberx-toolbar__pick .fx-pick__value { flex: none; color: inherit; }
+.amberx-toolbar__pick .fx-pick__value.is-placeholder { color: inherit; }
+.amberx-toolbar__more { display: inline-flex; align-items: center; }
+.amberx-toolbar__more[hidden] { display: none; }
+.amberx-toolbar__choice { flex: none; flex-wrap: nowrap; }
+.amberx-toolbar__choice .fx-seg__opt { white-space: nowrap; }
+
+/* How a skin shows a tool: its icon, its name, or both (the skin's toolbar asset, stamped on the page by the look).
+   A name that is not shown is still read to a screen reader and is the tool's tip; a tool with no icon keeps its name. */
+[data-fx-toolbar='icons'] .amberx-toolbar .fx-toolbtn:not([data-noicon]) > .fx-toolbtn__label,
+[data-fx-toolbar='icons'] .amberx-toolbar .fx-seg__opt:not([data-noicon]) > .amberx-toolbar__optname { position: absolute; inline-size: var(--fx-border-w); block-size: var(--fx-border-w); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-fx-toolbar='labels'] .amberx-toolbar :is(.fx-toolbtn, .fx-seg__opt) > .fx-icon { display: none; }
+
+/* a finger needs 44 px, whatever the skin's scale (the same floor the Settings place uses) */
+@media (pointer: coarse) {
+  .amberx-toolbar :is(.fx-toolbtn, .fx-seg__opt, .fx-search__clear) { min-block-size: calc(var(--fx-size-button-height) * 1.7); min-inline-size: calc(var(--fx-size-button-height) * 1.7); justify-content: center; }
+  .amberx-toolbar__search input { min-block-size: calc(var(--fx-size-button-height) * 1.7); }
+}

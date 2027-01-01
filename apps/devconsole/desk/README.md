@@ -35,6 +35,7 @@ two builds that change different things on the desktop change different files.
 | `shell.mjs` | The page's own errors logged on axHub, `el`, and `ask` (the one place the shell is asked) |
 | `look.mjs` | The look in force: stamping it on the page and reading it again; drawing an icon; the bare tappable row |
 | `commands.mjs` | What is said back (`toast`), and commands: `run`, a command's button, busy while one runs |
+| `toolbar.mjs` | The one toolbar (desktop-toolbar@1): an app's tools in groups, at the top or the bottom of its screen; what does not fit goes into More; a bar outlives a draw |
 | `states.mjs` | States that are not the usual content: a state's block, the grey shapes while something loads |
 | `edit.mjs` | Edit mode (tap a piece, change it there) and the selection matrix |
 | `skins.mjs` | The skin preview's own state and its sample card and field |
@@ -72,6 +73,7 @@ two builds that change different things on the desktop change different files.
 | `icons.css` | The icon grid |
 | `dock.css` | The dock, and each person's own dock (dock-prefs@1) |
 | `windows.css` | Windows: the slim title bar with icon controls; the skin's title bar, window buttons and edge (desk-skin@1) |
+| `toolbar.css` | The one toolbar: a screen with its bar at the top or the bottom; icons, names or both, as the skin says |
 | `skin.css` | The skin's other parts (desk-skin@1): menus, dialogs, the status bar and badges, the phone's bars, and the skin preview's sample desktop |
 | `phone.css` | A phone, and any touch screen |
 | `menu.css` | The desktop's menu |
