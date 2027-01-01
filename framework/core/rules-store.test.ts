@@ -321,7 +321,7 @@ await store.reset(BRETT, exId); await store3.reset(BRETT, oldId);
 
 check('every shipped row has an origin', defaults.every((r) => (RULE_ORIGINS as readonly string[]).includes(r.origin)));
 const shippedCounts = originCounts(defaults);
-check('the gates are the rows of the splitter, the pipeline and the two gates (27 on Dec 31 2026)', shippedCounts.gate === 27 && defaults.every((r) => (r.origin === 'gate') === GATE_OWNERS.includes(r.owner)), shippedCounts);
+check('the gates are the rows of the splitter, the pipeline and the two gates (27 on Dec 31 2026; 28 since pipeline-step-tests-only-what-it-touched, Jan 1 2027)', shippedCounts.gate === 28 && defaults.every((r) => (r.origin === 'gate') === GATE_OWNERS.includes(r.owner)), shippedCounts);
 check('the framework rules split into his and the framework\'s, and the three add up', shippedCounts.mine + shippedCounts.framework === FW && shippedCounts.all === defaults.length && shippedCounts.mine > 0 && shippedCounts.framework > 0, shippedCounts);
 check('a rule he added in the old console is his; one the framework shipped is the framework\'s', defaults.find((r) => r.id === 'r-40df8d2f')?.origin === 'mine' && defaults.find((r) => r.id === 'settings-page-from-the-list')?.origin === 'mine'
   && defaults.find((r) => r.id === 'token-driven-styling')?.origin === 'framework' && defaults.find((r) => r.id === 'own-dropdowns-and-popups')?.origin === 'framework');
@@ -362,7 +362,7 @@ check('each row of the list says which origin and why', mig.rows.every((n) => n.
   && mig.rows.find((n) => n.id === 'token-driven-styling')?.origin === 'framework' && mig.rows.find((n) => n.id === 'notes-gate')?.origin === 'gate' && mig.rows.find((n) => n.id === 'notes-rule')?.origin === 'framework'
   && mig.rows.find((n) => n.id === 'pipeline-fix-cap')?.origin === 'gate' && mig.rows.find((n) => n.id === 'r-0db70d6e')?.origin === 'mine');
 const migCounts = originCounts((await oStore.slice({ state: 'any' })).rules);
-check('the live rows count the same as the shipped ones, plus what was added', migCounts.gate === 28 && migCounts.mine === shippedCounts.mine + 1 && migCounts.framework === shippedCounts.framework + 1, migCounts);
+check('the live rows count the same as the shipped ones, plus what was added', migCounts.gate === 29 && migCounts.mine === shippedCounts.mine + 1 && migCounts.framework === shippedCounts.framework + 1, migCounts);
 const sentBefore = JSON.stringify([...rawAfter.entries()]);
 const mig2 = await oStore.migrateOrigins();
 const oStore2 = createRulesStore({ db: oDb, defaults, now: oNow, cacheMs: 0 });
