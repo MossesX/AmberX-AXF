@@ -259,7 +259,7 @@ async function main() {
   /* ---------------------------------------------------------------- it stays off until the switch */
 
   const first = await run('pipeline.switch');
-  check('it starts off', first.ok && first.on === false && first.settings.stuckAlertMinutes === 15 && first.settings.testLane === true && first.settings.hangMinutes === 15 && first.settings.throttle === true, first);
+  check('it starts off', first.ok && first.on === false && first.settings.stuckAlertMinutes === 15 && first.settings.testLane === true && first.settings.hangMinutes === 5 && first.settings.throttle === true, first);
   const how0 = await shell.voice('how is the pipeline') as any;
   check('by voice: "how is the pipeline" says it is off and why it cannot start yet', how0.ok && how0.command === 'pipeline.status' && how0.state === 'off' && /driver is off here/.test(how0.said), how0);
   const early = await run('pipeline.on', { confirm: true });

@@ -122,12 +122,13 @@ from __future__ import annotations
 import contextvars
 import re
 import subprocess
+import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator
 
-from . import fixer, jam, launcher, notes, prci, splitter, throttle, together
+from . import fixer, hang, jam, launcher, notes, prci, splitter, throttle, together
 from .runner import no_rounds, plan_steps
 
 FOLDER = "pipeline"
@@ -755,6 +756,7 @@ def run_step(item_id: str = "", step_id: str = "", by: str = "pipeline") -> dict
             return {"ok": True, "id": b["id"], "step": step_id, "state": "files", "note": _refusal(e)}
         return {"ok": False, "id": b["id"], "state": "refused", "note": _refusal(e)}
     jam.clear_step(step_id)   # a first try: whatever an earlier, stopped trip of this step left behind is not this run's
+    lp = {**lp, "brief": jam.with_tests(lp["brief"])}   # every run is told: tests in the foreground with a time limit, never end on "still running"
     try:
         run = launcher.start_step(lp)
     except (RuntimeError, OSError) as e:
@@ -774,10 +776,14 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
     (finish_step). One that crashed or failed is not reported failed: the step re-runs in a fresh session on Fable with
     the failure and the last log tail (tries 2 and 3), then a Fable fix run, then one more run; only when that one fails
     too is the step reported failed. While it is being re-run the step stays running and its result says the try.
-    While paused nothing is re-run (the step waits). A run that has written nothing for jam.HANG_S (or never wrote a word
-    since it was launched) is hung: it is stopped (jam.stop_run) and read as a failed run, so it takes the same ladder
-    (never while the VPS is under heavy load: host/throttle.py slows every run evenly and nothing is stopped then)
-    and never holds the line (its entry carries `hung` = what was stopped). A run that ended on a dead login uses no try: the same stage runs
+    While paused nothing is re-run (the step waits). A run that is dead (host/hang.py: no output, no file written in its
+    worktree and no processor time used by it or anything it started, all three for jam.HANG_S; the time the pipeline
+    is paused, the run waits for an account or the server is busy never counts) is stopped with everything it started
+    and read as a failed run, so it takes the same ladder and never holds the line (its entry carries `hung` = what was
+    stopped; the step's line says how long it was silent, what it was doing last and that it was stopped). The same
+    look is made by the pass's own timer while the pass is busy (`watch_hangs`); a stop it made is read here from the
+    run's log. A run that ended its turn well while its own tests go on is waited for (its entry carries `tests`), up
+    to hang.TESTS_MAX_S; no try is counted, and what is still going then is stopped before the run is read. A run that ended on a dead login uses no try: the same stage runs
     again on another account, or waits for one (`accounts` / `account` on its entry say who needs a sign-in). A running step with no start ref here was not launched by this
     plugin and is left alone. Returns {ok, finished: [...], retried: [...], waiting: [...]}."""
     s = studio()
@@ -823,16 +829,37 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
                 # the step's own run is not there at all: read as a failed run (it takes the ladder), never waited on
                 end = {"exit": jam.MISSING_EXIT, "kind": "missing",
                        "note": "the run this step was waiting on was never started (no brief, no log and no session)"}
-            if end is None:
-                on = jam.waits_on(st.get("result") or "", launched)
-                quiet = jam.quiet_s(swt, name, start=launched)
-                if on or paused or throttle.ACTIVE or quiet <= jam.HANG_S:  # throttled: a slowed run is never stopped
-                    waiting.append({**here, "quietS": int(quiet), "why": st.get("result") or "", **({"throttled": True} if throttle.ACTIVE else {}),
-                                    **({"accounts": [on["account"]], "account": on["state"], "kinds": {on["account"]: on.get("kind") or "auth"}} if on else {})})
-                    continue
-                # a hung run is stopped, never waited on: it is read as a failed run and takes the jam-fix ladder
-                end = {"exit": jam.HUNG_EXIT, "kind": "hung", "stopped": jam.stop_run(name),
-                       "note": f"the run wrote nothing for {int(quiet) // 60} min and was stopped"}
+            run = hang.Run(name, swt, launched)
+            with _HANG_LOCK:   # the pass's timer (watch_hangs) never looks at, or stops, this run at the same moment
+                hung = "" if end is not None and end.get("kind") == "missing" else jam.hung_note(swt, name, launched)
+                if hung and not (end is not None and end.get("exit") == 0):
+                    # the hang check stopped it (this pass's timer, or a pass before): read as a failed run
+                    _WATCH.pop(name, None)
+                    end = {"exit": jam.HUNG_EXIT, "kind": "hung", "stopped": "stopped by the hang check", "note": hung}
+                elif end is None:
+                    on = jam.waits_on(st.get("result") or "", launched)
+                    held = "paused" if paused else "account" if on else "throttled" if throttle.ACTIVE else ""   # time that never counts
+                    res = hang.check(run, jam.HANG_S, held)
+                    if res["verdict"] != "stop":
+                        _WATCH[name] = {"run": run, "held": "" if held == "throttled" else held}
+                        waiting.append({**here, "quietS": int(res["silentS"]), "doing": res.get("doing") or "", "why": st.get("result") or "",
+                                        **({"throttled": True} if throttle.ACTIVE else {}),
+                                        **({"accounts": [on["account"]], "account": on["state"], "kinds": {on["account"]: on.get("kind") or "auth"}} if on else {})})
+                        continue
+                    # a dead run is stopped with everything it started, never waited on: it takes the jam-fix ladder
+                    end = _hang_stop(run, res)
+                elif end.get("kind") != "missing":
+                    # the run ended its turn; what it left going (its own tests) is not a dead run and not a failed try
+                    _WATCH.pop(name, None)
+                    res = hang.check(run, jam.HANG_S, "paused" if paused else "throttled" if throttle.ACTIVE else "",
+                                     ended_at=launcher._at(end.get("at")) or time.time(), tests_max=hang.TESTS_MAX_S)
+                    if res["verdict"] == "tests" and end.get("exit") == 0:
+                        waiting.append({**here, "quietS": 0, "tests": True, "doing": res.get("doing") or "", "why": res["why"]})
+                        continue
+                    if res["verdict"] in ("tests", "over"):   # past its limit, or the run itself failed: they are stopped, the run is read as it ended
+                        left = hang.stop(run, only_loose=True)
+                        here["left"] = hang.line(res, left) if res["verdict"] == "over" else f"the run ended with exit {end.get('exit')} and what it left going was stopped ({left['text']})"
+                    hang.forget(run)
             code = end.get("exit")
             dl = _login_dead(swt, jam.stage_plan(b, st["id"], stage, since), end, paused) if code and end.get("kind") not in ("hung", "missing") else None
             if dl:  # a dead login is not a crash: no try is counted, the same stage runs again or waits for an account
@@ -903,6 +930,47 @@ def collect(item_id: str = "", by: str = "pipeline") -> dict[str, Any]:
     return {"ok": True, "finished": finished, "retried": retried, "waiting": waiting, "requeued": requeued,
             "note": f"{len(finished)} finished, {len(retried)} re-run, {len(waiting)} still running" + (f", {len(requeued)} put back to start again" if requeued else "")
             if finished or retried or waiting or requeued else "no launched step is running"}
+
+
+_HANG_LOCK = threading.RLock()            # one look or stop of a run at a time: the pass (collect) and its timer (watch_hangs)
+_WATCH: dict[str, dict[str, Any]] = {}    # run name -> {run: hang.Run, held}: the runs collect left going in this pass, for the timer
+
+
+def _hang_stop(run: hang.Run, res: dict[str, Any]) -> dict[str, Any]:
+    """Stop a dead run with everything it started (hang.stop) and leave the step's line as the last line of its log
+    (jam.hung_mark), so whoever reads the run next (this pass, or the next one) reads it as stopped. → the run's end."""
+    stopped = hang.stop(run)
+    note = jam.hung_line(res, stopped)
+    jam.hung_mark(Path(run.worktree), run.name, note)
+    _WATCH.pop(run.name, None)
+    return {"exit": jam.HUNG_EXIT, "kind": "hung", "stopped": stopped["text"], "note": note, "silentS": res.get("silentS")}
+
+
+def watch_hangs() -> list[dict[str, Any]]:
+    """One look of the pass's timer at every run collect left going: the same verdict (hang.check, with what never
+    counts: paused or waiting for an account as collect saw it, throttled as it is now), and a dead run is stopped on
+    the spot. Nothing is reported from here and no try is started: the stop is left in the run's log, and collect
+    (this pass or the next) reads it and takes the ladder. A run that ended by itself is collect's. → the runs stopped."""
+    out = []
+    for name in list(_WATCH):
+        with _HANG_LOCK:
+            w = _WATCH.get(name)
+            if w is None:
+                continue
+            run = w["run"]
+            if launcher.run_end(name, run.launched) is not None or jam.hung_note(Path(run.worktree), name, run.launched):
+                _WATCH.pop(name, None)
+                continue
+            res = hang.check(run, jam.HANG_S, w["held"] or ("throttled" if throttle.ACTIVE else ""))
+            if res["verdict"] == "stop":
+                out.append({"name": name, **_hang_stop(run, res)})
+    return out
+
+
+def hang_timer(seconds: float | None = None) -> Any:
+    """Start the pass's hang timer: `watch_hangs` on a thread of its own, hang.CHECK_S apart, so the check goes on
+    while the pass is busy with something slow (a split, a merge, GitHub). Returns the function that ends it."""
+    return hang.every(watch_hangs, hang.CHECK_S if seconds is None else seconds)
 
 
 def _by_end(b: dict[str, Any], wt: Path) -> list[dict[str, Any]]:

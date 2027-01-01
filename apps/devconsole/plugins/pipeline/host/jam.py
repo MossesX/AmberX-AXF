@@ -10,10 +10,15 @@ The ladder for one step (STAGES, in order):
           keeps failing and repairs the cause in the build's worktree; it does not do the step
     t4    the step re-runs once more, with what the fix run said
 
-**A hung run is stopped, never waited on.** A run that has written nothing to its log or raw stream for HANG_S (or never
-wrote a word since it was launched) is stopped (`stop_run`: its tmux session is killed) and read as a run that ended
-with exit HUNG_EXIT, so it takes the same ladder as a crash: the next try starts with "it wrote nothing for n min and
-was stopped" as its failure. Not while the pipeline is paused, and not a run that waits for an account.
+**A dead run is stopped, never waited on; a working one never is** (host/hang.py, Dec 31 2026). A run is dead when
+all three signs show nothing for HANG_S (hangMinutes: 5 unless Brett set it, 2 at the least): no output in its log or
+raw stream, no file written in its worktree, and no processor time used by it or by anything it started. The time
+the pipeline is paused, the run waits for an account or the runs are slowed down because the server is busy never
+counts. A dead run is stopped with everything it started (`hang.stop`), the step's line is left as the last line of
+its log (`hung_mark`, read back by `hung_note`: the log is the record, so a stop made by the pass's own timer is read
+by the next pass) and it is read as a run that ended with exit HUNG_EXIT, so it takes the same ladder as a crash: the
+next try starts with how long it was silent, what it was doing last and that it was stopped (`hung_line`). Every brief says how to
+run tests so this does not happen (`with_tests`).
 
 Only a failed `t4` is reported as a failed step, and the driver then reports the build failed, which frees the line.
 Until then the step stays `running` in Build Studio and its result says which try it is on ("try 2 of 3 on fable: …").
@@ -57,7 +62,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import launcher
+from . import hang, launcher
 
 TRIES = 3
 MODEL = "fable"
@@ -70,7 +75,8 @@ AUTH_WAIT_S = 10 * 60  # how long a dead login stays out before it gets another 
 USAGE_MARK_S = 15 * 60     # a usage limit is marked out only this soon after its run ended (never pushed out later)
 USAGE_BACKOFF_S = 30 * 60  # never start again on the account that just hit its limit sooner than this after the run
 PROBE_S = 5 * 60       # a run that is still going this long after its login was dead: the login works again
-HANG_S = 15 * 60       # a run that has written nothing this long is hung: it is stopped and counts as a failed try
+HANG_S = hang.hang_s(None)   # all three signs of host/hang.py show nothing this long (5 min unless hangMinutes is set): the run is stopped and counts as a failed try
+HUNG_MARK = "[pipeline] hang stop: "   # the last line of a stopped run's log: the step's line (hung_mark / hung_note)
 HUNG_EXIT = 124        # the exit a stopped hung run is read as (timeout's own code)
 ACCT = r"[a-z0-9][a-z0-9-]{0,31}"
 ACCT_RE = re.compile(f"^{ACCT}$")
@@ -212,6 +218,51 @@ def quiet_s(wt: Path, name: str, now: float | None = None, start: float = 0.0) -
     return max(0.0, (time.time() if now is None else now) - last) if last else 0.0
 
 
+def with_tests(brief: str) -> str:
+    """A brief with the lines every run gets on its tests (hang.BRIEF_LINES: in the foreground, with a time limit,
+    never end on "still running"); a brief that has them is left as it is."""
+    if not brief.strip() or hang.BRIEF_LINES in brief:
+        return brief
+    return brief.rstrip() + "\n\n" + hang.BRIEF_LINES + "\n"
+
+
+def hung_line(res: dict[str, Any], stopped: dict[str, Any] | None = None) -> str:
+    """The step's line for a run the hang check stopped, short enough for a step's result: how long it was silent,
+    what it was doing last, and that it was stopped (`res` = hang.check's answer, `stopped` = hang.stop's)."""
+    s = int(res.get("silentS") or 0)
+    doing = str(res.get("doing") or "").strip()
+    return (f"the run was silent for {f'{s // 60} min' if s >= 60 else f'{s} s'} (no output, no file written, no processor time used); "
+            f"the last thing it did: {doing[:160] if doing else 'nothing, it never wrote a word'}; "
+            f"it was stopped" + (f" ({stopped['text']})" if stopped and stopped.get("text") else ""))
+
+
+def hung_mark(wt: Path, name: str, line: str) -> bool:
+    """Leave the step's line as the last line of a stopped run's log (no data file: the log is the record). The next
+    pass, a new process, reads it with `hung_note`, and the next try's brief gets it with the log's tail."""
+    try:
+        with open(wt / f"{name}.log", "a", encoding="utf-8") as fh:
+            fh.write("\n" + HUNG_MARK + " ".join(line.split()) + "\n")
+        return True
+    except OSError:
+        return False
+
+
+def hung_note(wt: Path, name: str, launched: float = 0.0) -> str:
+    """The step's line of a run the hang check stopped ('' when it did not): the last line of its log, when that is
+    the hang stop's and was written after this run was launched (a run of the same name sent again is not the old one)."""
+    f = wt / f"{name}.log"
+    try:
+        if f.stat().st_mtime < launched - 1:
+            return ""
+        with open(f, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            fh.seek(max(0, fh.tell() - 4000))
+            lines = [x for x in fh.read().decode("utf-8", "replace").splitlines() if x.strip()]
+    except OSError:
+        return ""
+    return lines[-1][len(HUNG_MARK):].strip() if lines and lines[-1].startswith(HUNG_MARK) else ""
+
+
 def stop_run(name: str) -> str:
     """Stop a hung run: kill its tmux session (the launcher's `axf-<name>`, or `axf-<name>-HHMMSS` when that name was
     taken), which ends the claude process under it. Never touches another run's session. Returns what it did."""
@@ -263,7 +314,7 @@ def retry_brief(brief: str, stage: str, history: list[dict[str, str]], since: st
     said = ("A fix run looked at why this step kept failing and repaired what it found. What it said last:\n```\n"
             f"{last[0].get('log') or '(it left no log)'}\n```") if last and last[0]["stage"] == "fix" else "What went wrong:\n\n" + _failures(last)
     return "\n\n".join([
-        brief.rstrip(),
+        with_tests(brief).rstrip(),
         f"This is a re-run ({label(stage)}). The run before this one did not finish the step. {said}",
         f"The worktree still holds what earlier runs left (the step started from commit {since}: `git status`, `git diff {since}`). "
         "Look at it first: keep what is right, finish what is missing, and put back any file outside this step's list exactly "
@@ -291,6 +342,7 @@ def fix_brief(item: dict[str, Any], step: dict[str, Any], history: list[dict[str
         "3. Nothing outside the step's files is left changed, and no check, test, rule or baseline is weakened, skipped or deleted.\n"
         "4. Your work is left in this worktree; never commit, push or open a PR yourself.\n"
         "5. If the step cannot be done as written, say exactly why in your last lines and change nothing else.",
+        hang.BRIEF_LINES,
     ] if x)
 
 
