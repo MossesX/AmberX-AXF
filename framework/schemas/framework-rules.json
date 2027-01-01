@@ -911,12 +911,30 @@
         "value": {
           "doneMeans": [
             "Only the files this step lists changed (or, if it lists none, only what the step text needs).",
-            "The plugin or app tests that cover those files pass (`node framework/cli/ci-scope.mjs tests --run` runs exactly what CI runs for this change; never a whole-repo sweep), and nothing that passed before fails now.",
+            "Only the tests of the files this step touched pass: run `node framework/cli/ci-scope.mjs tests --step --run <the files this step touched>` and nothing more, in the foreground, once (each test has a time limit), and nothing that passed before fails now. Never the whole set, never what CI runs, never against a second copy of main: the whole set runs once, on the PR, when every step is in.",
             "Every rule above is kept; anything a rule's check enforces still passes (`node framework/cli/framework-rules.mjs check` runs the framework rules' checks for this change and names any rule it breaks).",
             "The result says in one or two lines what changed and how it was tested."
           ]
         },
         "from": "Build Studio's contract.json (old console) → stepBrief.doneMeans"
+      },
+      {
+        "id": "pipeline-step-tests-only-what-it-touched",
+        "owner": "pipeline",
+        "kind": "rule",
+        "title": "A step tests only what it touched",
+        "text": "A build step runs only the tests of the files it touched: `node framework/cli/ci-scope.mjs tests --step --run <the files this step touched>` and nothing more, in the foreground, once, each test with a time limit. Never the whole set, never what CI runs, never against a second copy of main. The whole set runs once, on the PR, when every step is in. A fix sent after red CI still runs the failing check it was sent to fix.",
+        "why": "Brett, Jan 1 2027: \"run an emergency build right now that puts that in a rule so that doesn't happen again. I want all builds to only run any tests on what was touched, except the end.\"",
+        "appliesTo": [
+          "all"
+        ],
+        "state": "on",
+        "checks": [],
+        "value": {
+          "command": "node framework/cli/ci-scope.mjs tests --step --run",
+          "timeoutSeconds": 600
+        },
+        "from": "framework/cli/ci-scope.mjs (tests --step) and Build Studio's contract (apps/devconsole/plugins/build-studio/contract.ts → stepBrief.doneMeans)"
       },
       {
         "id": "pipeline-fix-done-means",
