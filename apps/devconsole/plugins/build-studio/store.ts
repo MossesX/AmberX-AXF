@@ -30,11 +30,20 @@
  * OWNER_FIELD). A store made for an owner (`StoreOptions.owner`: a user id) writes that id on every row it puts, in
  * every table, and takes it off as it reads, so what is read is what was saved. No owner given (today): no field.
  *
+ * Sub builds (`model.ts` → takeMoved): a sub build is a row of `items` like any plan or build, and names the build it
+ * came from in its one field `parentId`; there is no table or index of them. The pipeline host's record of a build is
+ * taken in by `takeHostRecord` (its list `moved`, each entry once: the sub build's row and its parent's are one write,
+ * so a write cut off in the middle of a move is finished from its journal and a second read makes no second one).
+ * The pieces the splitter made are kept on their build's own row (`keptPieces`) after it was stopped or has landed.
+ *
  * The lists carry each row's mark (`sum`: everything the whole row holds), so a copy can be checked against what it
  * was copied from without reading every row again.
  */
 import type { PluginContext, PluginTable } from '../../../../framework/core/amberx-plugin-contract';
-import { fold, normalize, testLogRow, type Doc, type Item } from './model';
+import {
+  Refused, archiveId, archiveWithSubs, closeDoc, fold, isSubBuild, keptPiecesOf, normalize, openDoc, parentOf, pipelineReport, queueLandedSubs, queueSubBuild as queueSub, subBuildsOf,
+  testLogRow, type Doc, type Item, type KeptPiece, type QueueSub,
+} from './model';
 import {
   ARCHIVE_LIGHT, KNOBS, KNOB_LOG_MAX, ROW_ARCHIVE_INDEX, ROW_HEAD, ROW_JOURNAL, ROW_KNOB_LOG, ROW_TEST_LOG_INDEX, SCHEMA, SUM_FIELD, TEST_LOG_LIGHT,
   T_ARCHIVE, T_ITEMS, T_STATE, T_TEST_LOG, isObj, knobOf, knobRead, knobValue, listed, partRow, partsOf, rowKey, withOwner, withoutOwner, type Row,
@@ -61,6 +70,13 @@ export interface ArchiveList { rows: Row[]; total: number; offset: number; limit
 export interface TestLogQuery { build?: string; state?: string; limit?: number }
 export interface KnobChange { key: string; from: number; to: number; by: string; at: string; why: string }
 
+/** What archiving a build does with a sub build of it that has not landed: it goes with its parent, or stays a build of its own. */
+export type SubBuildAnswer = 'archive' | 'keep';
+export interface ArchiveBuild { subBuilds?: SubBuildAnswer; by?: string; reason?: string }
+export interface ArchivedBuild { archived: Row[]; keptSubBuilds: string[] }
+/** The build a sub build came from: in the live list, or read from the archive (`archived`). */
+export interface ParentBuild { item: Item; archived: boolean }
+
 export interface BuildStudioStore {
   /** the live document: every plan and build in order, and its other parts */
   load(): Promise<Doc>;
@@ -82,6 +98,29 @@ export interface BuildStudioStore {
   /** change one of them; refused when it is not a whole number in its range */
   setKnob(key: string, value: unknown, by?: string, why?: string): Promise<KnobChange>;
   knobLog(): Promise<KnobChange[]>;
+  /**
+   * take in the pipeline host's record of a build (a report: `model.ts` → pipelineReport), with its list `moved`:
+   * each entry makes its sub build once, in the same write as its parent; the same record again changes nothing
+   */
+  takeHostRecord(record: Row, by?: string): Promise<{ build: Item; subBuilds: Item[]; tell: Row[] }>;
+  /** the sub builds of a build, in the list's order (every plan or build whose `parentId` is its id) */
+  subBuilds(id: string): Promise<Item[]>;
+  /** the build a sub build came from (also when it was archived since), or null when it is not a sub build */
+  parent(id: string): Promise<ParentBuild | null>;
+  /**
+   * Brett's word for a sub build, and the only way one is queued: it stops waiting and is queued like any build,
+   * once its parent has landed (given before that, it is queued at the landing)
+   */
+  queueSubBuild(ref: string, o?: QueueSub): Promise<Item>;
+  /** queue the sub builds that hold Brett's word and whose parent has landed (a landing that found the queue full) */
+  queueLandedSubBuilds(): Promise<Item[]>;
+  /**
+   * archive a build; `subBuilds` says what becomes of a sub build of it that has not landed (refused without it when
+   * there is one, so the screen asks): "archive" = with its parent, in the same write; "keep" = it stays
+   */
+  archiveBuild(ref: string, o?: ArchiveBuild): Promise<ArchivedBuild>;
+  /** the splitter's pieces kept on a build, each with how it ended once the build is over; only read, never edited */
+  keptPieces(id: string): Promise<KeptPiece[]>;
   /** forget what is remembered of the rows, so the next read is of the rows themselves */
   forget(): void;
 }
@@ -389,7 +428,54 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
     return change;
   });
 
+  /* ---------------------------------------------------------------- sub builds, and the pieces kept on a build */
+
+  /** Read, change through the model (every part in place, the numbers Brett sets on the brake), write: one turn. */
+  const worked = <T>(fn: (doc: Doc) => T, put: (out: T) => readonly Row[] = () => []): Promise<T> => inTurn(async () => {
+    const doc = openDoc(await read(), await knobs());
+    let out: T;
+    try { out = fn(doc); } catch (e) {
+      if (e instanceof Refused) throw new StoreError(e.reason === 'conflict' || e.reason === 'refused' ? 'conflict' : 'invalid', e.message);
+      throw e;
+    }
+    closeDoc(doc);
+    const rows = put(out);
+    if (rows.length) await moveNow(doc, rows, []); else await saveNow(doc);
+    return clone(out);
+  });
+
+  const takeHostRecord = (record: Row, by = 'pipeline') => worked((doc) => {
+    const had = new Set(doc.items.map((it) => it.id));
+    const build = pipelineReport(doc, record, by);
+    // what Brett is told, once: a line per sub build made by this record (none when the record was read before)
+    const tell = (Array.isArray(doc._notify) ? doc._notify : []).filter((n: Row) => isObj(n) && n.kind === 'sub-build') as Row[];
+    return { build, subBuilds: subBuildsOf(doc, build.id).filter((it) => !had.has(it.id)), tell };
+  });
+
+  const subBuilds = (id: string) => inTurn(async () => subBuildsOf(await read(), text(id, 200)));
+
+  const parent = (id: string) => inTurn(async (): Promise<ParentBuild | null> => {
+    const doc = await read();
+    const it = doc.items.find((x) => x.id === id);
+    if (!it || !isSubBuild(it)) return null;
+    const live = parentOf(doc, it);
+    if (live) return { item: live, archived: false };
+    const row = await archiveGet(archiveId('bs', String(it.parentId)));
+    return row && isObj(row.item) && row.item.id === it.parentId ? { item: row.item as Item, archived: true } : null;
+  });
+
+  const queueSubBuild = (ref: string, q: QueueSub = {}) => worked((doc) => queueSub(doc, ref, q));
+  const queueLandedSubBuilds = () => worked((doc) => queueLandedSubs(doc));
+
+  const archiveBuild = async (ref: string, a: ArchiveBuild = {}): Promise<ArchivedBuild> => {
+    const out = await worked((doc) => archiveWithSubs(doc, ref, a), (r) => r.rows as Row[]);
+    return { archived: out.rows.map((r) => listed(r as Row, ARCHIVE_LIGHT)), keptSubBuilds: out.keptSubs.map((it) => it.id) };
+  };
+
+  const keptPieces = (id: string) => inTurn(async () => clone(keptPiecesOf((await read()).items.find((it) => it.id === id))));
+
   return Object.freeze({
+    takeHostRecord, subBuilds, parent, queueSubBuild, queueLandedSubBuilds, archiveBuild, keptPieces,
     load: () => inTurn(read),
     save: (doc: Doc) => inTurn(() => saveNow(doc)),
     change: <T>(fn: (doc: Doc) => T | Promise<T>) => inTurn(async () => {
