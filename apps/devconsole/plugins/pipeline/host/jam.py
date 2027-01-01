@@ -34,6 +34,25 @@ try file in the step's worktree (`keep_try`: why it stopped, whether that was th
 it lasts over a restart with no data file; `try_records` reads the tries back as {"n", "did", "stopped", "next"}, and
 `collect` puts them on the step's record (`tries`) with a line for each (`tries.step_lines`).
 
+**One failed try is enough: the step leaves for a sub build, and the rest lands** (host/subbuild.py, Dec 31 2026;
+Brett: "if it fails once, it's going to its own build"). After one failed try (as the lines above decide it: finished
+work is done, a death that is not the step's is no failed try) `leave` asks host/subbuild.py who leaves. When
+something is left to land, the step and every step that needs it, directly or through another one, leave the build
+at once: their runs are stopped with everything they started (`stop_whole`), what they changed is taken out of the
+build and kept on a branch of its own, no later try starts in this build, and the build goes on with the rest. The
+move is written down as the host's own record (`keep_move`: a ref in the repo, `refs/pv1-moved/<build>/<sub id>`, like
+every other marker), so it is told to Build Studio again until it has it, also after a restart; a move cut off in the
+middle is finished or undone first (`settle`, subbuild's journal). When everything left needs the failed step, or it
+was the only one, there is nothing to land: the step keeps its tries in the build it is in, the ladder above, and
+only after the last one the build fails, as before.
+
+**A sub build carries the later tries** (a build whose record has `parentId`). It starts from main once the build it
+came from has landed, with the unfinished work from `origin.branch` merged into its worktree (`sub_worktree`). The
+step that failed starts there on its next try (`sub_stage`: try 2 of 3 on Fable after one failed try), with every
+failure so far from `origin.tries` in its brief (`seed_tries` writes them where a try's record is kept, so the brief
+and the step's record read them like any other try; `start_sub`). A step that fails in a sub build keeps its tries
+there and never makes a sub build of a sub build; after the last one the sub build fails and says why.
+
 Only a failed `t4` is reported as a failed step, and the driver then reports the build failed, which frees the line.
 Until then the step stays `running` in Build Studio and its result says which try it is on ("try 2 of 3 on fable: …").
 
@@ -153,7 +172,10 @@ def clear_build(item: dict[str, Any]) -> list[str]:
     bid = str(item.get("id") or "")
     if launcher.ID_RE.match(bid):
         try:
-            for r in launcher._git(launcher.root(), "for-each-ref", "--format=%(refname)", f"refs/pv1/{bid}/"):
+            # its fix runs' start commits, and what it kept of steps that moved out (the records of the moves, the
+            # journal of one cut off, the head its second look saw); the kept branches are the sub builds', not its own
+            for r in launcher._git(launcher.root(), "for-each-ref", "--format=%(refname)", f"refs/pv1/{bid}/", f"{MOVED_REFS}/{bid}/",
+                                   f"refs/pv1-move/{bid}", look_ref(bid)):
                 launcher._git(launcher.root(), "update-ref", "-d", r)
                 gone.append(r)
         except RuntimeError:
@@ -374,6 +396,7 @@ def try_brief(item: dict[str, Any], step: dict[str, Any], lp: dict[str, Any], st
     """The brief of a stage past t1, built by tries.next_brief from the tries kept in the step's worktree: the fix
     run's (its own brief as the body) and every re-run's (the step's brief as the body)."""
     wt = Path(lp["worktree"])
+    lp = {**lp, "brief": with_origin(item, lp["brief"])}   # a sub build: where it came from and where the unfinished work is
     prev = STAGES[STAGES.index(stage) - 1]
     recs = try_records(wt, lp["name"], prev, history[-1]["why"] if history else "", told=False)
     hist = [{**h, "why": next((r["stopped"] for r in recs if r["n"] == try_n(h["stage"])), h["why"])} for h in history]
@@ -758,3 +781,270 @@ def works_again(acct: str, since: float, now: float | None = None) -> bool:
             if e.get("exit") == 0 or (e.get("costUsd") or 0) > 0:
                 return True
     return any(now - t > PROBE_S for t in going.values())
+
+
+# ── one failed try: the step leaves for a sub build, and the rest lands (host/subbuild.py) ─────────────────────────
+
+MOVED_REFS = "refs/pv1-moved"   # refs/pv1-moved/<build id>/<sub id>: the record of one move, as Build Studio is told it
+SUB_N_RE = re.compile(r"^sub(\d+)-")
+OUT_LINE = "pv1-out: "          # the line a take-out commit carries (subbuild._take_out): "pv1-out: <step id>"
+GIT_ME = ["-c", "user.name=pipeline", "-c", "user.email=pipeline@devconsole"]
+
+
+def look_ref(bid: str) -> str:
+    """Where the head the build's second look last saw is kept (its tests ran green on what was left there)."""
+    return f"refs/pv1-look/{bid}"
+
+
+def is_sub(build: dict[str, Any]) -> bool:
+    """A sub build: its record has `parentId` (the build a failed step of it came from)."""
+    return bool(build.get("parentId"))
+
+
+def origin(build: dict[str, Any]) -> dict[str, Any]:
+    """A sub build's `origin`: {failedStep, why, branch, tries: [{n, did, stopped, next}]}; {} when it has none."""
+    o = build.get("origin")
+    return o if isinstance(o, dict) else {}
+
+
+def _blob(text: str) -> str:
+    out = subprocess.run(["git", "-C", str(launcher.root()), "hash-object", "-w", "--stdin"], input=text, capture_output=True, text=True, timeout=60)
+    if out.returncode != 0:
+        raise RuntimeError(f"git hash-object failed: {out.stderr.strip()[:200]}")
+    return out.stdout.strip()
+
+
+def keep_move(bid: str, record: dict[str, Any]) -> None:
+    """Write a move down as the host's own record, in the repo (no data file: it outlives a restart and is written in
+    one go). Written again for the same sub build it replaces what was there (the second look adds steps)."""
+    if not launcher.ID_RE.match(bid or "") or not launcher.ID_RE.match(str(record.get("subId") or "")):
+        raise ValueError("a build id and a sub build id are required")
+    launcher._git(launcher.root(), "update-ref", f"{MOVED_REFS}/{bid}/{record['subId']}", _blob(json.dumps(record)))
+
+
+def moves(bid: str) -> list[dict[str, Any]]:
+    """The moves of a build the host wrote down (`keep_move`), in the order they were made."""
+    if not launcher.ID_RE.match(bid or ""):
+        return []
+    root, out = launcher.root(), []
+    try:
+        refs = launcher._git(root, "for-each-ref", "--format=%(refname)", f"{MOVED_REFS}/{bid}/")
+    except RuntimeError:
+        return []
+    for r in refs:
+        got = subprocess.run(["git", "-C", str(root), "cat-file", "-p", r], capture_output=True, text=True, timeout=60)
+        try:
+            rec = json.loads(got.stdout) if got.returncode == 0 else None
+        except ValueError:
+            rec = None
+        if isinstance(rec, dict) and rec.get("subId") and isinstance(rec.get("steps"), list):
+            out.append(rec)
+    n = lambda rec: int(m.group(1)) if (m := SUB_N_RE.match(str(rec["subId"]))) else 0  # noqa: E731
+    return sorted(out, key=n)
+
+
+def with_moves(build: dict[str, Any]) -> dict[str, Any]:
+    """The build with its `moved` list as the host knows it: the list on its record when Build Studio hands it out,
+    the host's own records (`moves`; the fuller one wins), and, for a move the host has no record of any more, the
+    steps Build Studio marked `movedTo`. host/runner.py and host/subbuild.py read who left from it."""
+    recs: dict[str, dict[str, Any]] = {}
+    for m in build.get("moved") or []:
+        if isinstance(m, dict) and m.get("subId"):
+            recs[str(m["subId"])] = m
+    for m in moves(str(build.get("id") or "")):
+        recs[str(m["subId"])] = m
+    for st in build.get("steps") or []:
+        to = str(st.get("movedTo") or "")
+        if to and str(st.get("id")) not in {str(x) for m in recs.values() for x in m.get("steps") or []}:
+            recs.setdefault(to, {"subId": to, "steps": []})
+            recs[to] = {**recs[to], "steps": [*recs[to]["steps"], str(st.get("id"))]}
+    if not recs:
+        return build
+    return {**build, "moved": list(recs.values())}
+
+
+def stop_whole(names: list[str]) -> list[str]:
+    """Stop the runs of these names with everything they started (hang.stop: the run's whole process tree, its tests
+    in the background too, then its session), exactly those runs and nothing else. → the sessions that were stopped."""
+    import shutil
+    if not names or not shutil.which(hang.TMUX[0]):
+        return []
+    mine = re.compile(r"^axf-(" + "|".join(re.escape(n) for n in sorted(set(names))) + r")(-\d{6})?$")
+    hit = []
+    for ses in (hang._tmux("list-sessions", "-F", "#S") or "").split():
+        m = mine.match(ses)
+        if not m:
+            continue
+        try:
+            hang.stop(hang.Run(m.group(1), launcher.data_dir()))
+        except (OSError, RuntimeError, subprocess.TimeoutExpired):
+            pass
+        hang.forget(m.group(1))
+        hit.append(ses)
+    return list(dict.fromkeys([*hit, *stop_runs(names)]))   # a session that is still there is closed the plain way
+
+
+def settle(build: dict[str, Any], tell: Any = None) -> dict[str, Any] | None:
+    """Finish (or undo) a move of this build that was begun and cut off in the middle (a stop, a restart): never left
+    half. None = there was none. A move that is whole is written down (`keep_move`) and its journal closed: from then
+    on the host's record is what is told to Build Studio. Raises RuntimeError when git fails (the journal stays, the
+    next pass finishes it)."""
+    from . import subbuild
+    b = with_moves(build)
+    got = subbuild.resume(b, tell=tell, stop=stop_whole)
+    if got is None:
+        return None
+    if got["state"] == "moved":
+        keep_move(str(build["id"]), got["record"])
+        subbuild.close(b)
+    return got
+
+
+def leave(build: dict[str, Any], step_id: str, why: str, stage: str = "t1", tell: Any = None,
+          tries_so_far: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """After one failed try: ask host/subbuild.py who leaves, and move them out when something is left to land.
+    → subbuild.move's answer: {state: moved, record, left, message, branch} the step and every step that needs it
+    left the build (their runs stopped with everything they started, what they changed taken out and kept on its own
+    branch); {state: already, record, left}; {state: none, why, steps, left} nothing would be left to land (or this is
+    a sub build, or the work can't be taken out cleanly): the step keeps its tries in the build it is in.
+    `tries_so_far` = the step's tries as they were kept in its worktree (`try_records`, read before the move removes
+    it): they go on the record in place of the plain ones. `tell(text, key)` is called once, when the move is whole.
+    The record of a whole move is written down (`keep_move`) before this returns."""
+    from . import subbuild
+    settle(build)   # a move begun before (for any step) is finished or undone first, and written down
+    b = with_moves(build)
+    got = subbuild.move(b, step_id, why, stage=stage, tell=tell, stop=stop_whole)
+    if got["state"] != "moved":
+        return got
+    rec = got["record"]
+    if tries_so_far and len(tries_so_far) == len(rec["tries"]):   # what each try said it did, with where the next one runs
+        rec = {**rec, "tries": [{**t, "next": plain["next"]} if i == len(rec["tries"]) - 1 else dict(t)
+                                for i, (t, plain) in enumerate(zip(tries_so_far, rec["tries"]))]}
+    keep_move(str(build["id"]), rec)
+    subbuild.close(b)
+    return {**got, "record": rec}
+
+
+def sub_stage(build: dict[str, Any], step_id: str) -> str | None:
+    """The stage a step's first run in this build is. t1, except in a sub build for the step that failed in the build
+    it came from: its next try (t2 after one failed try: tries 2 and 3 on Fable, the fix run and the run after it are
+    taken here). None = every try was used before it came here: the sub build fails and says why."""
+    o = origin(build)
+    if not is_sub(build) or str(o.get("failedStep") or "") != str(step_id):
+        return STAGES[0]
+    from . import subbuild
+    return subbuild.next_stage({"tries": o.get("tries") or []})
+
+
+def with_origin(build: dict[str, Any], brief: str) -> str:
+    """A sub build's step brief, with where the build came from: the step that failed, why, and where its unfinished
+    work is. Any other build's brief is left as it is."""
+    o = origin(build)
+    if not is_sub(build) or not brief.strip() or "This build is a sub build" in brief:
+        return brief
+    title = next((str(s.get("title") or s.get("id")) for s in build.get("steps") or [] if str(s.get("id")) == str(o.get("failedStep"))), str(o.get("failedStep") or "a step"))
+    br = str(o.get("branch") or "")
+    return (brief.rstrip() + "\n\n" + f"This build is a sub build: step {title!r} failed once in the build it came from ({str(o.get('why') or 'it failed')[:400]}) "
+            "and moved here with the steps that need it. That build has landed without them; this one starts from main."
+            + (f" The unfinished work is kept on branch {br} and was merged into this worktree when it was made (`git log origin/main..HEAD`, "
+               f"`git diff origin/main`); if it is not there, read it from the branch. Keep what is right in it." if br else "") + "\n")
+
+
+def seed_tries(wt: Path, base: str, tries_before: list[dict[str, Any]]) -> int:
+    """Write the tries a step used before it came to a sub build (`origin.tries`) where a try's record is kept, its
+    try file in the step's worktree, so the next try's brief holds all the failures so far and the step's record
+    lists them (`try_records`). A try file that is there is left alone. → how many were written."""
+    keep_out(wt)
+    n = 0
+    one = lambda x: " ".join(str(x or "").split())[:tries.WORDS]  # noqa: E731
+    for t in tries_before or []:
+        try:
+            i = int(t.get("n") or 0)
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if not 1 <= i <= len(STAGES):
+            continue
+        f = tries.try_file(wt, run_name(base, STAGES[i - 1]))
+        if f.exists():
+            continue
+        f.write_text(f"DID: {one(t.get('did')) or 'it left no word of what it did'}\nSTOPPED: {one(t.get('stopped')) or 'it did not finish the step'}\n"
+                     "OWN: yes\nLEFT: -\nFINE: no\n")
+        n += 1
+    return n
+
+
+def _rev(wt: Path, rev: str) -> str:
+    out = subprocess.run(["git", "-C", str(wt), "rev-parse", "-q", "--verify", rev], capture_output=True, text=True, timeout=60)
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
+def sub_worktree(build: dict[str, Any]) -> dict[str, Any]:
+    """A sub build's worktree, made once: off main as it is now (the build it came from has landed there), with the
+    unfinished work from `origin.branch` merged in, and the work of steps that were taken out of that build after
+    they had finished (subbuild's take-out commits on main, `pv1-out: <step>`) put back. A merge or a put-back that
+    does not go cleanly is undone: the worktree is main, and the steps' briefs say where the work is.
+    → {made, merged, back: [step ids put back], note}. One that is there is left as it is. Raises RuntimeError when
+    the worktree itself cannot be made (nothing is left half: the next pass makes it)."""
+    bid = str(build.get("id") or "")
+    if not launcher.ID_RE.match(bid):
+        raise ValueError("a build id is required")
+    wt = launcher.data_dir() / "worktrees" / bid
+    if wt.exists():
+        return {"made": False, "merged": False, "back": [], "note": ""}
+    root = launcher.root()
+    launcher._git(root, "fetch", "-q", "origin", "main")
+    launcher._git(root, "worktree", "prune")
+    launcher._git(root, "worktree", "add", "-B", f"claude/pv1-{bid}", str(wt), launcher.BASE)
+    run = lambda *a: subprocess.run(["git", "-C", str(wt), *GIT_ME, *a], capture_output=True, text=True, timeout=300)  # noqa: E731
+    br = str(origin(build).get("branch") or "")
+    merged, back, note = False, [], ""
+    if br and _rev(root, f"refs/heads/{br}"):
+        got = run("merge", "--no-ff", "--no-edit", "-m", f"Unfinished work from the build this sub build came from (branch {br})", br)
+        if got.returncode == 0:
+            merged = True
+        else:
+            run("merge", "--abort")
+            run("reset", "-q", "--hard", launcher.BASE)
+            note = f"the unfinished work on branch {br} could not be merged into main as it is now; it stays on the branch"
+    elif br:
+        note = f"the branch {br} with the unfinished work is not on this host"
+    if merged:
+        mine = {str(s.get("id")) for s in build.get("steps") or []}
+        try:
+            log = launcher._git(wt, "log", "-n", "5000", "--format=%H %s%n%b%x00", launcher.BASE)
+        except RuntimeError:
+            log = []
+        sha = ""
+        for line in log:
+            line = line.lstrip("\x00")
+            if re.match(r"^[0-9a-f]{40} ", line):
+                sha = line.split(" ", 1)[0]
+            elif line.startswith(OUT_LINE) and line[len(OUT_LINE):].strip() in mine and sha:
+                sid = line[len(OUT_LINE):].strip()
+                if run("revert", "--no-edit", sha).returncode == 0:
+                    back.append(sid)
+                else:
+                    run("revert", "--abort")
+    return {"made": True, "merged": merged, "back": back, "note": note}
+
+
+def start_sub(item: dict[str, Any], step_id: str, stage: str, apart: bool = False, library: str = "") -> dict[str, Any]:
+    """The first run, in a sub build, of the step that failed in the build it came from: one of its later tries
+    (`sub_stage`), started like any stage past t1 (`start`), with every failure so far from `origin.tries` written
+    where the tries are kept (`seed_tries`), so its brief holds them all. `apart` = it works in a worktree of its own.
+    Raises like `start`."""
+    from . import together
+    bid = str(item["id"])
+    if apart:
+        together.make(bid, step_id)
+    lp = launcher.launch_plan(item, step_id)
+    wt = Path(lp["worktree"])
+    o = origin(item)
+    seed_tries(wt, lp["name"], o.get("tries") or [])
+    since = launcher._git(wt, "rev-parse", "HEAD")[0]
+    launcher._git(wt, "update-ref", launcher.start_ref(step_id), since)
+    try:
+        return start(item, step_id, stage, str(o.get("why") or "it failed in the build this sub build came from"), since, library)
+    except (RuntimeError, OSError):
+        launcher._git(wt, "update-ref", "-d", launcher.start_ref(step_id))   # nothing was started: its next pass starts it again
+        raise

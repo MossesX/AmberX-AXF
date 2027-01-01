@@ -23,6 +23,11 @@ every step may run side by side. So:
 - otherwise its `todo` steps **run now** and its `running` steps are left alone (never started twice);
 - when every group is finished the build is **all done** and goes to `testing` (CI on its PR).
 
+**Steps that left for a sub build** (Dec 31 2026, host/subbuild.py; `left_out`): a step that failed once moves out of
+its build with every step that needs it, and the build goes on with the rest. Under both rules such a step is not
+waited for, never started, never counted as blocking and never holds a step back: the plan reads it as finished and
+names it in `moved`. The build is all done when every step that stayed is finished; it never waits for the sub build.
+
 Under both rules a step the groups don't name (added after the split) is reported as `unplanned` and never run: the
 build must be split again first.
 """
@@ -43,9 +48,17 @@ def no_rounds(build: dict[str, Any] | None) -> bool:
     return isinstance(build, dict) and build.get("noRounds") is True
 
 
+def left_out(steps: list[dict[str, Any]], build: dict[str, Any] | None = None) -> list[str]:
+    """The steps that left the build for a sub build, in the plan's order: a step Build Studio marked `movedTo`, and
+    every step a record of the build's `moved` list names (the host's own record of the move, host/subbuild.py)."""
+    named = {str(x) for m in (build or {}).get("moved") or [] if isinstance(m, dict) for x in m.get("steps") or []}
+    return [s["id"] for s in steps if s.get("movedTo") or str(s["id"]) in named]
+
+
 def plan_steps(groups: list[list[str]], steps: list[dict[str, Any]], build: dict[str, Any] | None = None) -> dict[str, Any]:
     """{state: run | wait | blocked | all-done | unsplit, group (1-based or None), run, running, failed, unplanned,
-    note}. `run` = step ids to start now, in the plan's order. `build` = the build's stored record: with
+    moved?, note}. `run` = step ids to start now, in the plan's order. `moved` (only when there are any) = the steps
+    that left for a sub build (`left_out`): read as finished, so they are not waited for, not started and not counted as blocking. `build` = the build's stored record: with
     `noRounds: true` only `after` holds a step (`group` is then the first group with an unfinished step, kept for the
     callers that read it; it holds nothing back); without it, or left out, the build runs in rounds."""
     by_id = {s["id"]: s for s in steps}
@@ -53,7 +66,11 @@ def plan_steps(groups: list[list[str]], steps: list[dict[str, Any]], build: dict
     unplanned = [s["id"] for s in steps if s["id"] not in named]
     order = {s["id"]: i for i, s in enumerate(steps)}
     num = {s["id"]: i for i, s in enumerate(steps, 1)}
-    out: dict[str, Any] = {"group": None, "run": [], "running": [], "failed": [], "unplanned": unplanned}
+    gone = left_out(steps, build)
+    out: dict[str, Any] = {"group": None, "run": [], "running": [], "failed": [], "unplanned": unplanned, **({"moved": gone} if gone else {})}
+    if gone:   # they are no longer this build's to run: the plan goes on as if they were finished
+        steps = [{**s, "status": "skipped"} if s["id"] in gone else s for s in steps]
+        by_id = {s["id"]: s for s in steps}
     if unplanned:
         return {**out, "state": "unsplit", "note": f"step {', '.join(str(num[x]) for x in unplanned)} is not in any group: split the build again first"}
     if not steps:
