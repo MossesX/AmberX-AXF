@@ -151,8 +151,9 @@ async function main() {
     check('the owner opens AmberX to users by voice', (await say(OWNER, 'open amberx to users')).data.open === true);
     const ownerCommands = await commandsOf(OWNER);
     const userCommands = await commandsOf(ANN);
-    // (a user's own desktop has the desktop's own settings too: its dock, appearance, window bar, icons and wallpaper)
-    check('the owner\'s shell is the whole console and a user\'s is a small part of it', ownerCommands.length > 300 && userCommands.length > 40 && userCommands.length < 180 && userCommands.length * 3 < ownerCommands.length, `${ownerCommands.length} / ${userCommands.length}`);
+    // (a user's own desktop has the desktop's own settings too: its dock, appearance, window bar, icons and wallpaper;
+    // every dock option is a command of its own, dock-prefs@2, so a user's part is larger than it was and still well under half)
+    check('the owner\'s shell is the whole console and a user\'s is a small part of it', ownerCommands.length > 300 && userCommands.length > 40 && userCommands.length < 260 && userCommands.length * 2 < ownerCommands.length, `${ownerCommands.length} / ${userCommands.length}`);
     const findings = accessFindings({ paths, owner: ownerCommands, user: userCommands, audience });
     check('every route and every command says who may use it, and a user has nothing of the owner\'s', findings.length === 0, findings.map((f) => f.message).join('\n     '));
     // every tip that ships names commands the real console has (desktop-tips@1): one that names a command that does not exist fails
