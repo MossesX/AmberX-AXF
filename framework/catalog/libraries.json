@@ -1,6 +1,6 @@
 {
   "$axf": "libraries@1",
-  "generatedAt": "2027-01-01T06:31:12.182Z",
+  "generatedAt": "2027-01-01T17:29:15.371Z",
   "items": [
     {
       "$axf": "library@1",
@@ -1221,6 +1221,141 @@
         {
           "capability": "axf.plugintheme.contract",
           "note": "plugin-theme@1 contract, scoped engine and fixture (Fable) — skipped by Brett Oct 28 2026; this storage shape is what it would adopt."
+        }
+      ]
+    },
+    {
+      "$axf": "library@1",
+      "id": "ai.amberx.axf.polish",
+      "module": "lib-polish",
+      "version": "1.0.0",
+      "name": "Polish (motion, depth and glow, loading looks and little sounds for every app)",
+      "description": "What makes an app feel finished, in one library every app and plugin gets by itself (Brett, Dec 31 2026, voice: \"Why did they look so bland ... Everything looks very bland.\" and, told what a polish library is, \"Whoa. Yo, I need that right now.\"): windows that slide and fade open, buttons that answer a press, cards with depth and glow, a shimmer instead of blank space while something loads, little sounds. It holds them as named pieces (motions, depth and glow, loading looks, sounds), each a file of its own beside the library's that registers itself (registerPiece in index.ts), and the shared drawing code uses them. Everything is a token: how long, how springy, how far, how deep a shadow, how strong a glow, which sound (polish@1, framework/core/engines/polish.mjs; the contract is tokens.ts, complete, a piece never adds one). Each skin sets its own in data.polish, with one overall loudness from calm to loud, so a sharp skin stays quick while a loud one bounces and glows; a skin that says nothing gets the middle setting. The tokens join the look every app wears (framework/core/amberx-look.ts), for light and for dark, so there is nothing to add in an app. Worked out in this order: the skin's value or the middle, then the app's manifest turning a piece up or down (polish in app.manifest.json: a group or a piece's name, each off, down, normal or up; an app never writes its own), then the person's level and switches (setPolish). The keyframes are one set: the ready-made ones of the customize and look tokens engines are read from it, the pieces add theirs to it, no name is defined twice. Signals (signals.ts: window-open, window-close, switch, done, failed, notice, removed) are what the drawing code says happened; the sounds listen, and a signal nobody listens to does nothing. Tested by framework/libs/polish/polish.test.ts (CI). Kotlin twin deferred (Android on hold, framework/spec/PORTING.md).",
+      "features": [],
+      "dependsOn": [],
+      "manifestKey": "libraries.polish",
+      "params": [],
+      "settings": [
+        {
+          "key": "axf.polish.level",
+          "label": "How lively everything is",
+          "kind": "choice",
+          "options": [
+            "calm",
+            "soft",
+            "middle",
+            "lively",
+            "loud"
+          ],
+          "default": "middle",
+          "level": "simple"
+        },
+        {
+          "key": "axf.polish.motion",
+          "label": "Things move",
+          "kind": "toggle",
+          "default": true,
+          "level": "simple"
+        },
+        {
+          "key": "axf.polish.glow",
+          "label": "Things glow",
+          "kind": "toggle",
+          "default": true,
+          "level": "simple"
+        },
+        {
+          "key": "axf.polish.sounds",
+          "label": "Little sounds",
+          "kind": "toggle",
+          "default": true,
+          "level": "simple"
+        }
+      ],
+      "polish": {
+        "frame": "polish@1",
+        "skinField": "data.polish",
+        "manifestField": "polish",
+        "levels": [
+          "calm",
+          "soft",
+          "middle",
+          "lively",
+          "loud"
+        ],
+        "middle": "middle",
+        "turns": [
+          "off",
+          "down",
+          "normal",
+          "up"
+        ],
+        "soundSet": "middle",
+        "maxMotionMs": 320,
+        "signals": [
+          "window-open",
+          "window-close",
+          "switch",
+          "done",
+          "failed",
+          "notice",
+          "removed"
+        ]
+      },
+      "parts": [
+        {
+          "id": "motion",
+          "label": "Motion",
+          "description": "How long (short, medium, long; never over about a third of a second), how springy, how far a thing travels, how deep a press goes, how much it grows, and the gap between the rows of a list coming in."
+        },
+        {
+          "id": "depth",
+          "label": "Depth",
+          "description": "One shadow, edge light and background for each layer (page, card, raised card, menu, window), and how far a card lifts under the pointer and sinks when pressed."
+        },
+        {
+          "id": "glow",
+          "label": "Glow",
+          "description": "How strong a glow is, and its colour, for what has the focus, what is picked, what is running and what is new."
+        },
+        {
+          "id": "loading",
+          "label": "Loading looks",
+          "description": "The shimmer shown instead of blank space: its colours, speed and angle (the loading placeholder's own tokens), how long a wait is before it shows, and how blurred a picture starts before it sharpens in."
+        },
+        {
+          "id": "sound",
+          "label": "Sounds",
+          "description": "Which sound set the skin plays (\"middle\" unless it names one) and how loud the skin is."
+        }
+      ],
+      "engines": {
+        "tokens": "framework/core/engines/polish.mjs",
+        "contract": "framework/libs/polish/tokens.ts",
+        "signals": "framework/libs/polish/signals.ts",
+        "apply": "framework/core/amberx-look.ts",
+        "manifest": "framework/core/amberx-apps.ts",
+        "tests": "framework/libs/polish/polish.test.ts"
+      },
+      "ports": {
+        "web": {
+          "status": "compiled",
+          "dir": "libs/polish",
+          "core": "core/engines/polish.mjs"
+        },
+        "android": {
+          "status": "deferred",
+          "note": "Android on hold (Oct 21 2026): the phone app shows the desktop page, which wears the look and so has the tokens."
+        }
+      },
+      "placeholders": [
+        {
+          "capability": "axf.polish.library-manager",
+          "note": "The Library Manager is not built on AmberX yet; this library's settings (above) are what its panel shows when it is. Until then the person's settings page calls setPolish."
+        },
+        {
+          "capability": "axf.polish.pieces",
+          "note": "The motions, the depth and glow, the loading looks and the sounds are added by the next steps of the same build as files of their own beside index.ts; each registers itself."
         }
       ]
     },
