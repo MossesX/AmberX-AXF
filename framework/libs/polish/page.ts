@@ -16,10 +16,13 @@ import './depth';
 import './loading';
 import './sounds';
 import { installControls } from './controls';
+// the person's preferences, put on the page's root at start and on every change (apply-prefs.ts starts itself)
+import './apply-prefs';
 
 export { setPolish, getPolish, signal, onSignal } from './index';
 export { sweepControls, polishClass, pageLoading, pageLoaded, switchFlipped, tabChanged, sectionOpened, sectionClosing, statusChanged, badgeChanged, progressTo, resetControls } from './controls';
 export { press, settle } from './motion';
+export { wearPolish, deviceAsksLessMotion } from './apply-prefs';
 
 /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
 const G = globalThis as any;

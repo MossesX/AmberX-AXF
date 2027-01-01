@@ -15,7 +15,9 @@ function drawPlace(screen, commands) {
       drawSelect(look.skin, commands),
       drawSegmented(look.side, commands),
       // More skins: the Skin Manager, where every skin is a picture to try on
-      ...(look.more ? [el('div', 'fx-row', {}, settingsAction(look.more, commands, 'fx-btn'))] : []))),
+      ...(look.more ? [el('div', 'fx-row', {}, settingsAction(look.more, commands, 'fx-btn'))] : []),
+      // Polish (polish-panel@1): calm to loud, motion, glow, sounds and a live preview, the person's own
+      ...(look.polish ? [drawPolish(look.polish, commands)] : []))),
   el('hr', 'fx-divider', { 'aria-hidden': 'true' })] : [];
   return [el('div', 'fx-stack fx-stack--lg', { 'data-axf-target': screen.address, 'data-axf-settings-place': '' },
     el('div', 'fx-row fx-row--between', {},
@@ -27,6 +29,93 @@ function drawPlace(screen, commands) {
     ...(screen.search?.none ? [stateBlock('empty', 'Nothing found', screen.search.none, [settingsAction(screen.search.clear, commands, 'fx-btn fx-btn--primary')], { address: `${screen.address}/part:nothing-found` })] : []),
     ...(rows.length || screen.empty ? [el('section', 'fx-card', { 'aria-label': 'Every settings page' },
       el('div', 'fx-card__body fx-stack', { role: 'list', 'aria-label': 'Desktop, apps and plugins' }, ...rows, ...(screen.empty ? [el('p', 'fx-empty', {}, screen.empty)] : [])))] : []))];
+}
+
+/* ------------------------------------------------------------------ Polish, in the Appearance box (polish-panel@1) */
+
+/** The phone or the computer asks for less motion (watched live by the motion pieces; the panel only says so). */
+const lessMotionAsked = window.matchMedia('(prefers-reduced-motion: reduce)');
+/** A phone that can buzz: the buzz row is shown only there. */
+const canBuzz = () => typeof navigator.vibrate === 'function' && window.matchMedia('(pointer: coarse)').matches;
+
+/**
+ * A scale from one end to the other (calm to loud, the volume): its named steps as the framework's segmented
+ * control, the one nearest the value on, each a press of the row's own command with that value. `onHover` hears the
+ * step under the pointer or the focus (the preview shows it before it is picked) and `null` when it leaves.
+ */
+function drawSteps(item, commands, onHover = null) {
+  const field = drawSegmented({ label: item.label, address: item.address, hint: item.hint, locked: item.locked, options: item.steps }, commands);
+  if (onHover) {
+    for (const b of field.querySelectorAll('.fx-seg__opt')) {
+      const step = item.steps.find((x) => x.address === b.getAttribute('data-axf-target'));
+      if (!step) continue;
+      b.addEventListener('pointerenter', () => onHover(step.value));
+      b.addEventListener('focus', () => onHover(step.value));
+      b.addEventListener('pointerleave', () => onHover(null));
+      b.addEventListener('blur', () => onHover(null));
+    }
+  }
+  return field;
+}
+
+/** A row of the Polish section, by its kind, with the settings interface's own controls. */
+function drawPolishRow(item, commands, onHover) {
+  if (item.device === 'can-buzz' && !canBuzz()) return null;
+  return item.kind === 'range' ? drawSteps(item, commands, onHover) : drawSetting(item, commands);
+}
+
+/**
+ * The live preview: a small card and button wearing the person's level and switches (the library's depth, glow and
+ * press pieces on the skin's own tokens, put on the frame by the library's `wearPolish`). It shows the step under the
+ * pointer before it is picked, and what is saved again when the pointer leaves.
+ */
+function drawPolishPreview(p, commands) {
+  const less = lessMotionAsked.matches;
+  // axf-asset: settings-page:amberx.app-settings#polish.preview
+  const frame = el('div', 'fx-row fx-row--wrap', { role: 'group', 'aria-label': p.label, 'data-axf-target': p.address });
+  const wear = (attrs, vars) => {
+    wearPolish(frame, { attrs, vars });
+    if (less) frame.setAttribute('data-fx-motion', 'reduced');
+  };
+  wear(p.attrs, p.vars);
+  const said = less ? p.says.replace('Things move.', 'Moves are short fades.') : p.says;
+  const says = el('p', 'fx-text fx-text--sm fx-muted', { role: 'status', 'aria-live': 'polite' }, said);
+  frame.append(
+    el('div', p.card.className, {}, el('div', 'fx-card__body fx-stack fx-stack--sm', {}, el('span', 'fx-text fx-text--strong', {}, p.card.title), el('span', 'fx-text fx-text--sm', {}, p.card.text))),
+    settingsAction(p.button.action, commands, p.button.className));
+  const show = (value) => {
+    const stop = value === null ? null : p.stops.find((x) => Math.abs(x.value - value) < 1e-6);
+    if (!stop) { wear(p.attrs, p.vars); says.textContent = said; return; }
+    wear({ 'data-fx-polish-level': stop.level }, stop.vars);
+    const word = stop.level.charAt(0).toUpperCase() + stop.level.slice(1);
+    says.textContent = said.replace(/^[^.]+\./, `${word}.`);
+  };
+  return { node: el('div', 'fx-stack fx-stack--sm', {}, el('div', 'fx-heading fx-heading--4 fx-text--strong', { role: 'heading', 'aria-level': '5' }, p.label), frame, says), show };
+}
+
+/**
+ * Polish in the Appearance box: the slider from calm to loud, Motion (with its one line while the device asks for
+ * less motion), Glow, the live preview, then Sounds: the one switch for all, the volume, each kind, quiet hours and
+ * the buzz (only on a phone that can), and Reset. Every row runs its own command (`amberx.polish.*`), the same as by voice.
+ */
+function drawPolish(panel, commands) {
+  const preview = drawPolishPreview(panel.preview, commands);
+  const look = panel.look.map((item) => {
+    const node = drawPolishRow(item, commands, item.key === 'polish.level' ? preview.show : null);
+    const lm = panel.lessMotion;
+    if (item.key !== 'polish.motion' || !node || !(lm.shown === true || (lm.shown === null && lessMotionAsked.matches))) return node;
+    return el('div', 'fx-stack fx-stack--sm', {}, node, el('p', 'fx-text fx-text--sm fx-muted', { role: 'status', 'data-axf-target': lm.address }, lm.text));
+  }).filter(Boolean);
+  // axf-asset: settings-page:amberx.app-settings#polish.section
+  return el('section', 'fx-stack', { 'aria-label': panel.label, 'data-axf-target': panel.address, 'data-axf-settings-section': 'polish' },
+    el('hr', 'fx-divider', { 'aria-hidden': 'true' }),
+    el('h4', 'fx-heading fx-heading--4', {}, panel.label),
+    el('p', 'fx-text fx-text--sm fx-muted', {}, panel.hint),
+    ...look,
+    preview.node,
+    el('div', 'fx-heading fx-heading--4 fx-text--strong', { role: 'heading', 'aria-level': '5' }, 'Sounds'),
+    ...panel.sounds.map((item) => drawPolishRow(item, commands, null)).filter(Boolean),
+    el('div', 'fx-row', {}, settingsAction(panel.reset, commands, 'fx-btn')));
 }
 
 /** The search of the Settings place: what is typed hides every row, and Appearance, that does not have it, a moment after the last key. */

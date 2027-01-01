@@ -35,7 +35,7 @@ import { closeOpenDropdown, createDropdown } from './dropdown.mjs';
 import { TITLE_BAR_SLOTS, createWindows, decideLayout, mergeTitleBarEdits, titleBarClockParts, titleBarOwnLayout } from './windows.mjs';
 // the framework's polish library (polish@1, framework/libs/polish), bundled whole: every control's press, lift and
 // glow, page slides, collapsible sections, badges, done / failed / waiting, the page shimmer and the little sounds
-import { pageLoaded, pageLoading, polishClass, sweepControls } from './polish.mjs';
+import { pageLoaded, pageLoading, polishClass, setPolish, sweepControls, wearPolish } from './polish.mjs';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;

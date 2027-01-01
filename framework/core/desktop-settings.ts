@@ -54,6 +54,7 @@ import { createDeskWidgets, widgetsMenuItem, widgetsSettings, type DeskWidgetLis
 import { createDeskTips, tipsMenuItem, tipsSettings, type DeskTip, type DeskTipsView, type TipPerson, type TipsPolicy, type TipsSettingsState } from './desktop-tips';
 import { createTitleBarEdits } from './desktop-titlebar-edits';
 import type { TitleBarEdits } from './desktop-titlebar';
+import { createPolishSettings, type PolishPanel } from '../libs/polish/settings-panel';
 import { DESK_ICON_SIZES, DESK_LOOK_COMMANDS, DESK_LOOK_WORDS, createDeskLook, iconLookSettings, type DeskLook, wallpaperSettings, windowLookSettings, type DeskLookAt, type DeskLookState, type DeskLookView } from './desktop-look';
 
 export const DESKTOP_SETTINGS_FRAME = 'desktop-settings@1';
@@ -145,6 +146,8 @@ export interface PlaceAppearance {
   locked?: string;
   /** More skins: opens the Skin Manager (amberx-skin-library@1) where every skin is seen, tried on and copied; none = it is not on this desktop */
   more?: SettingsAction;
+  /** Polish (polish-panel@1, framework/libs/polish/settings-panel.ts): calm to loud, motion, glow, sounds and a live preview, the signed-in person's own */
+  polish?: PolishPanel;
 }
 
 export interface DesktopSettingsScreen {
@@ -409,6 +412,8 @@ export interface DesktopSettings {
   find(): { text: string; changedOnly: boolean };
   /** the Appearance box at the top of the place */
   appearance(): Promise<PlaceAppearance>;
+  /** the person's Polish (polish-panel@1): the section and what the page's root wears; null = the store does not answer */
+  polish(): Promise<PolishPanel | null>;
   /** the desktop's right-click menu as it is now (desktop-menu@1) */
   menu(): Promise<DesktopMenu>;
   /** the dock: its settings as kept, its own menu and each app's menu on it (desktop-dock@1) */
@@ -514,12 +519,21 @@ export function createDesktopSettings(o: {
     if (!s || !s.skins().length) throw new ShellError('not_available', 'This desktop has no skins to pick from.');
     return s;
   };
-  const appearance = async (): Promise<PlaceAppearance> => {
+  // Polish (polish-panel@1): under the skin and its side in the Appearance box, the person's own, by voice too (`amberx.polish.*`)
+  const polish = createPolishSettings({ shell, ...(o.store ? { store: o.store } : {}) });
+  // (a store that does not answer leaves Polish out of the box for this draw; the skin and its side still show)
+  const polishPanel = async (): Promise<PolishPanel | null> => { try { return await polish.panel(); } catch { return null; } };
+  const lookBox = async (): Promise<PlaceAppearance> => {
     const s = o.skins?.();
     if (!s) return appearanceBox(null);
     // (More skins when the Skin Manager is on this desktop)
     const more = shell.commands().some((c) => c.id === 'skins.screen');
     try { const inForce = (await s.view()).inForce; return appearanceBox({ list: s.skins(), inForce }, { more }); } catch { return appearanceBox(null); }
+  };
+  const appearance = async (): Promise<PlaceAppearance> => {
+    const box = await lookBox();
+    const p = await polishPanel();
+    return p ? { ...box, polish: p } : box;
   };
   const ran = async (id: string, args: Record<string, unknown>) => {
     const r = await shell.run(id, args);
@@ -615,6 +629,8 @@ export function createDesktopSettings(o: {
     screen,
     find: () => ({ ...finding }),
     appearance,
+    /** the person's Polish: the section, and what the page's root wears (`root`) */
+    polish: polishPanel,
     menu: async () => {
       const st = await state();
       const ws = await shell.workspace();

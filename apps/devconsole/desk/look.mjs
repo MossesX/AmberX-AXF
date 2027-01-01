@@ -52,6 +52,17 @@ function applyLook(look) {
   stamp();
 }
 
+/**
+ * The person's Polish (polish-panel@1 `root`): calm to loud and the motion, glow and sounds switches, handed to the
+ * polish library's `setPolish` with every answer, so every piece on the desktop follows them at once, on every device
+ * of theirs. The library puts them on the root; this script writes no style of its own.
+ */
+function applyPolish(polish) {
+  const r = polish && typeof polish === 'object' && polish.root && typeof polish.root === 'object' ? polish.root : null;
+  if (!r) return;
+  try { setPolish({ level: r.level, motion: r.motion, glow: r.glow, sounds: r.sounds }); } catch (e) { pageErrors.report('polish', e); }
+}
+
 /** The stylesheet of the look is read again when the look changed: another skin on axHub, or an app's own pick. */
 let lookKey = null;
 let lookTurn = 0;
