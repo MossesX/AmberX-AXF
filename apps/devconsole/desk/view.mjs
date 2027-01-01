@@ -22,6 +22,7 @@ function paintView() {
   }
   applyLook(view.look);
   refreshLook(view.lookKey);
+  applyPolish(view.polish);
   // the wallpaper (each person's own): the side worn now, again when the device goes dark or light
   walls = view.deskLook?.walls ?? null;
   applyWall();

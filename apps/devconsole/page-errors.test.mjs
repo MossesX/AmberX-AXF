@@ -45,9 +45,18 @@ const pageModule = (load) => {
   // every file the script imports is beside it (`./<name>.mjs`: the page's error log, the desktop widgets' rules)
   // the window and dialog library is a file the host bundles when it starts (/windows.mjs), not one beside the script:
   // here it is a stand-in with the names the script imports. No window and no dialog is opened in this test
-  const windows = `data:text/javascript,${encodeURIComponent('export const createWindows = () => { throw new Error("the stand-in page has no window library"); };\nexport const titleBarClockParts = () => null;\n')}`;
+  // every name the script imports from one of them gets a stand-in; a few are given what the page needs at load
+  const standIn = (file, own) => {
+    const names = [...whole.matchAll(new RegExp(`import \\{([^}]*)\\} from '\\./${file}';`, 'g'))].flatMap((m) => m[1].split(',').map((n) => n.trim().split(/\s+as\s+/)[0]).filter(Boolean));
+    const body = [...new Set(names)].map((n) => `export const ${n} = ${own[n] ?? (/^[A-Z][A-Z0-9_]+$/.test(n) ? '[]' : '() => null')};`).join('\n');
+    return `data:text/javascript,${encodeURIComponent(`${body}\n`)}`;
+  };
+  const windows = standIn('windows.mjs', { createWindows: '() => { throw new Error("the stand-in page has no window library"); }' });
+  // the polish library is bundled by the host the same way (/polish.mjs): a stand-in that changes nothing on the page
+  const polish = standIn('polish.mjs', { polishClass: '(c) => c', sweepControls: '() => {}' });
   const named = whole.replace("from './page-errors.mjs';", `from ${JSON.stringify(errors)};`)
     .replace("from './windows.mjs';", `from ${JSON.stringify(windows)};`)
+    .replace("from './polish.mjs';", `from ${JSON.stringify(polish)};`)
     .replace(/from '(\.\/[\w-]+\.mjs)';/g, (_, rel) => `from ${JSON.stringify(new URL(rel, import.meta.url).href)};`);
   return `data:text/javascript;base64,${Buffer.from(`${named}\n// load ${load}\n`).toString('base64')}`;
 };

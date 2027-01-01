@@ -110,6 +110,8 @@ export const SHELL_COMMANDS: Readonly<Record<string, AccessWho>> = Object.freeze
   widget: 'everyone', widgets: 'everyone',
   // your own title bar of each app: what is in it, its order, back to the app's own (desktop-titlebar-edits@1)
   titlebar: 'everyone',
+  // your own Polish: calm to loud, motion, glow and sounds (polish-panel@1), each person's own
+  polish: 'everyone',
   // what goes wrong on your own page, logged under your own id
   page: 'everyone',
   // your own files; the store's housekeeping is the owner's (below)

@@ -286,6 +286,8 @@ export interface HostOptions {
     desktop?: () => Promise<unknown>;
     /** the desktop's right-click menu (desktop-menu@1): only what works on an empty spot of it */
     desktopMenu?: () => Promise<unknown>;
+    /** the person's Polish (polish-panel@1): what the page's root wears (`root`), the person's own, on every draw */
+    polish?: () => Promise<{ root: { attrs: Record<string, string>; vars: Record<string, string> } } | null>;
     /** the dock (desktop-dock@1): how it looks and behaves, its own menu and each app's menu on it */
     dock?: () => Promise<{ $axf: string; prefs: unknown; menu?: unknown; items?: unknown }>;
     /** how the windows, icons and wallpaper look (desktop-look@1), each person's own; a picture wallpaper's link only for its owner */
@@ -816,6 +818,8 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
         ...(w.settings.desktop ? { desktopSettings: await w.settings.desktop() } : {}),
         // what a right-click, a hold or the menu key on an empty spot of the desktop offers (nothing while only looking)
         ...(w.settings.desktopMenu && !guard?.viewer ? { desktopMenu: await w.settings.desktopMenu() } : {}),
+        // the person's Polish: what the page's root wears (calm to loud, motion, glow, sounds), so the whole desktop follows at once
+        ...(w.settings.polish ? { polish: await (async () => { const p = await w.settings.polish!(); return p ? { root: p.root } : null; })() } : {}),
         // how the dock looks and behaves (each user's own), and what a hold on it or on one of its icons offers
         // (while only looking: how it looks, and no menu)
         ...(w.settings.dock ? { dock: await (async () => { const d = await w.settings.dock!(); return guard?.viewer ? { $axf: d.$axf, prefs: d.prefs } : d; })() } : {}),
