@@ -1178,7 +1178,8 @@ function finish(r: any, st: any, how = 'done') {
   const git = (...a: string[]) => cp.execFileSync('git', ['-c', 'user.name=pod', '-c', 'user.email=pod@pod', ...a], { cwd: dir, encoding: 'utf8' }).trim();
   try {
     cp.execFileSync('git', ['clone', '-q', '--branch', st.branch, origin, dir]);
-    const m = /Files this step may touch:\n((?:- .+\n?)+)/.exec(st.brief);
+    // a step changes its own files; a run that settles a clash with main resolves the files git could not merge
+    const m = /(?:Files this step may touch|Files git could not merge \(they hold conflict markers\)):\n((?:- .+\n?)+)/.exec(st.brief);
     const files = m ? m[1].split('\n').map((x: string) => x.replace(/^- /, '').trim()).filter((x: string) => x && !x.endsWith('/')) : ['pod.txt'];
     for (const f of files) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), `changed on a pod by ${st.id}\n`); }
     git('add', '-A'); git('commit', '-qm', st.commitMessage || 'a step on a pod'); git('push', '-q', 'origin', `HEAD:refs/heads/${st.branch}`);
@@ -1632,11 +1633,143 @@ check(passes_until(lambda: plan_of(pm_)["status"] == "testing", 6) and all(s["st
 bs("recall", {"id": pm_, "by": "test", "why": "drill over"})
 check(passes_until(lambda: plan_of(pm_)["status"] in ("planned", "queued"), 4), "(the drill's build is recalled)")
 
-# 11i. nothing left running, anywhere
-left_procs = [p_ for b_ in (pa, pw, pb, pd_, pp, pr_, pf, pm_) for p_ in PV.runner.build_procs(L.run_prefix(b_))]
+# 11i. CI fix runs and runs that settle a clash with main go through the same switch
+def fix_of(bid: str, n: int = 1) -> str:
+    return f"claude/pv1-{bid}-fix{n}"
+
+
+def red(bid: str, n: int) -> None:   # the fake GitHub: CI went red on the build's head
+    gh_set("runs", [{"databaseId": 70 + n, "status": "completed", "conclusion": "failure", "headSha": head_of(bid), "url": f"https://github.com/o/r/actions/runs/{70 + n}", "createdAt": "2026-12-26T00:00:00Z"}])
+
+
+def to_testing(title: str, file: str, on_pod: bool = True) -> tuple[str, str, int]:
+    """A build of one step to its PR: the step on a pod (or on the VPS), brought back, the PR opened."""
+    bid, (sid,) = new_plan(title, [{"title": f"edit {file}", "files": [file]}])
+    bs("queue", {"id": bid})
+    if on_pod:
+        passes_until(lambda: step_of(bid)["status"] == "running" and len([s for s in pod_steps(bid) if not s["ended"]]) == 1, 6)
+        http("POST", "/test/finish", {"id": bid})
+        until(lambda: not runs_going())
+    passes_until(lambda: plan_of(bid)["status"] == "testing", 6)
+    return bid, sid, (plan_of(bid).get("build") or {}).get("pr", {}).get("number") or 0
+
+
+def fix_pod(bid: str, n: int = 1) -> list[dict]:
+    return [s for s in pod_steps(f"{bid}-fix{n}") if not s["ended"]]
+
+
+def fix_starts(bid: str, n: int = 1) -> list[dict]:
+    return [x for x in rp()["starts"] if x["branch"] == fix_of(bid, n)]
+
+
+rp(hold=True)
+check(bs("slots.which")["switch"]["where"] == "runpod", "(RunPod slots are on)")
+pfx, sfx, nfx = to_testing("A fix run on a pod", "f5.py")
+check(plan_of(pfx)["status"] == "testing" and nfx, "(a build is at its PR)", plan_of(pfx)["status"])
+n_launch = len(launches())
+red(pfx, 1)
+check(passes_until(lambda: plan_of(pfx)["status"] == "fix-pr" and len(fix_pod(pfx)) == 1, 6),
+      "CI red: the fix run is sent to a build pod, as a step is", [plan_of(pfx)["status"], (plan_of(pfx).get("build") or {}).get("pipeline"), pod_steps(pfx)])
+fs_ = fix_starts(pfx)
+check(len(launches()) == n_launch and len(fs_) == 1 and fs_[0]["startPoint"] and fs_[0]["keys"] == ["CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN"] and fs_[0]["brief"] > 200
+      and fs_[0]["startPoint"] == head_of(pfx),
+      "nothing of it runs on the VPS; its start point (the build's head, on the fix's own branch) was on GitHub before the pod started, and it was sent its brief and its own keys",
+      [launches()[n_launch:], [{**x, "claude": "…"} for x in fs_]])
+check(any(r["id"] == f"{pfx}/{sfx}" and r["where"] == "runpod" for r in step_do("list").get("runs") or [] if not r.get("over")),
+      "Build Studio holds its slot and shows it on its pod", runs_going())
+# a pod dying in the middle of a fix run: back in line, not a try, never done
+made = rp()["made"]
+http("POST", "/test/kill-pods")
+check(until(lambda: step_do("follow", build=pfx, step=sfx).get("run", {}).get("backInLine") is True, 400), "(RunPod no longer has the fix run's pod)")
+check(passes_until(lambda: len(fix_starts(pfx)) == 2 and len(fix_pod(pfx)) == 1, 6),
+      "a pod that dies in the middle of a fix run: the run goes back in line and is sent again, to a new pod", [rp()["made"], fix_starts(pfx), (plan_of(pfx).get("build") or {}).get("pipeline")])
+b_ = plan_of(pfx).get("build") or {}
+brief_ = (PV1 / "briefs" / f"{pfx}-fix1.md").read_text() if (PV1 / "briefs" / f"{pfx}-fix1.md").exists() else ""
+check(plan_of(pfx)["status"] == "fix-pr" and not b_.get("fixPrs") and rp()["made"] > made and len(launches()) == n_launch and "This is fix attempt 1 of" in brief_,
+      "not counted as a try and never as done: no fix attempt is used up, it is still fix 1", [plan_of(pfx)["status"], b_.get("fixPrs"), rp()["made"], made, brief_[:200]])
+http("POST", "/test/finish", {"id": f"{pfx}-fix1"})
+check(until(lambda: not runs_going()), "(the fix run finishes on its pod)")
+check(passes_until(lambda: plan_of(pfx)["status"] == "testing", 4), "the fix run's work is brought back and its fix PR is opened, as for a fix run on the VPS", [plan_of(pfx)["status"], (plan_of(pfx).get("build") or {}).get("pipeline")])
+fx_ = ((plan_of(pfx).get("build") or {}).get("fixPrs") or [{}])[-1]
+wtf = PV1 / "worktrees" / f"{pfx}-fix1"
+check(fx_.get("state") == "open" and isinstance(fx_.get("number"), int) and fx_.get("touches") == ["pod.txt"] and (wtf / "pod.txt").read_text().startswith("changed on a pod")
+      and fix_of(pfx) in origin_heads() and len(launches()) == n_launch and not [r for r in run_refs() if r.startswith(("refs/pv1-run", "refs/pv1-pod"))],
+      "the fix PR holds what the pod did (fix 1, one attempt), its branch is on GitHub, and no run is still followed", [fx_, origin_heads(), run_refs()])
+bs("recall", {"id": pfx, "by": "test", "why": "drill over"})
+check(passes_until(lambda: plan_of(pfx)["status"] in ("planned", "queued"), 4) and not wtf.exists() and fix_of(pfx) not in origin_heads(),
+      "(the drill's build is recalled: its fix worktree and fix branch go too)", [plan_of(pfx)["status"], origin_heads()])
+
+# a run that settles a clash with main, on a pod: main changed the build's file while it ran
+pcx, scx, ncx = to_testing("A clash with main on a pod", "f6.py")
+other = T2 / "other"
+sh("clone", "-q", str(ORIGIN), str(other))
+(other / "f6.py").write_text("main's own f6\n")
+sh("commit", "-qam", "main moves on f6.py", cwd=other); sh("push", "-q", "origin", "HEAD:main", cwd=other)
+main_now = sh("rev-parse", "HEAD", cwd=other)
+green(pcx); pr_view(ncx, pcx)
+gh_set(f"pr-view-{ncx}", {**json.loads((HD / f"gh-pr-view-{ncx}").read_text()), "mergeable": "CONFLICTING"})
+n_launch = len(launches())
+check(passes_until(lambda: plan_of(pcx)["status"] == "fix-pr" and len(fix_pod(pcx)) == 1, 8),
+      "the PR conflicts with main: the run that settles it is sent to a build pod", [plan_of(pcx)["status"], (plan_of(pcx).get("build") or {}).get("ci"), (plan_of(pcx).get("build") or {}).get("pipeline")])
+cs_ = fix_starts(pcx)
+sealed = sh("cat-file", "-p", cs_[0]["startPoint"], cwd=SCR) if cs_ and cs_[0]["startPoint"] else ""
+check(len(cs_) == 1 and len(launches()) == n_launch and sealed.count("\nparent ") == 2 and main_now in sealed,
+      "its start point on GitHub is the merge of main, committed with the conflict in the file, for the pod to resolve (a merge in progress cannot be pushed)", [cs_, sealed[:300]])
+http("POST", "/test/finish", {"id": f"{pcx}-fix1"})
+check(until(lambda: not runs_going()), "(the pod resolves the clash and pushes)")
+check(passes_until(lambda: plan_of(pcx)["status"] == "testing", 4), "the clash is settled on the pod: brought back, main is merged in and no marker is left, so its fix PR is opened",
+      [plan_of(pcx)["status"], (plan_of(pcx).get("build") or {}).get("pipeline"), (plan_of(pcx).get("build") or {}).get("fixPrs")])
+wtc = PV1 / "worktrees" / f"{pcx}-fix1"
+fx_ = ((plan_of(pcx).get("build") or {}).get("fixPrs") or [{}])[-1]
+check(fx_.get("state") == "open" and "<<<<<<<" not in (wtc / "f6.py").read_text() and sh("merge-base", "--is-ancestor", main_now, "HEAD", cwd=wtc) == "" and len(launches()) == n_launch,
+      "the fix PR has main in it and the file resolved, and nothing of it ran on the VPS", [fx_, (wtc / "f6.py").read_text()])
+bs("recall", {"id": pcx, "by": "test", "why": "drill over"})
+check(passes_until(lambda: plan_of(pcx)["status"] in ("planned", "queued"), 4), "(the drill's build is recalled)")
+
+# stop on a fix run: recalled while its fix run works on a pod
+pst, sst, nst = to_testing("Stopped in its fix run", "f7.py")
+red(pst, 2)
+rp(doorDown=True)
+a_pass(); a_pass()
+b_ = plan_of(pst).get("build") or {}
+check(plan_of(pst)["status"] == "fix-pr" and not fix_starts(pst) and not b_.get("fixPrs") and not (PV1 / "briefs" / f"{pst}-fix1.md").exists()
+      and str((b_.get("pipeline") or {}).get("note") or "").startswith("fix 1 waits, not failed: Build Studio could not be asked"),
+      "Build Studio cannot be asked where a fix run goes: it waits and says why; nothing is started, no attempt is used, and it does not go to the VPS by itself",
+      [plan_of(pst)["status"], b_.get("pipeline"), b_.get("fixPrs")])
+rp(doorDown=False)
+check(passes_until(lambda: plan_of(pst)["status"] == "fix-pr" and len(fix_pod(pst)) == 1, 6), "(a fix run works on a pod)", [plan_of(pst)["status"], pod_steps(pst)])
+bs("recall", {"id": pst, "by": "Brett", "why": "not this one"})
+check(passes_until(lambda: plan_of(pst)["status"] in ("planned", "queued"), 4), "a build whose fix run is on a pod is recalled", plan_of(pst)["status"])
+check(not fix_pod(pst) and any(f"{pst}-{sst}" in x or sst in x for x in rp()["stopped"]) and not runs_going() and not [r for r in run_refs() if pst in r]
+      and not (PV1 / "worktrees" / f"{pst}-fix1").exists() and not [h for h in origin_heads() if pst in h] and not L.leftovers(pst),
+      "stop: the fix run is stopped on its pod, and nothing of it is left: no run, no worktree, no branch here or on GitHub", [rp()["stopped"], runs_going(), run_refs(), origin_heads()])
+
+# with the switch on VPS nothing changes: the fix run starts under the host's own launcher
+check(bs("slots.vps", {"by": "Brett"}).get("ok") is True, "the switch is turned to VPS slots")
+os.environ.update(STUB_TOUCH="f8.py", STUB_HOLD="")
+pvx, svx, nvx = to_testing("A fix run on the VPS", "f8.py", on_pod=False)
+n_launch, n_starts = len(launches()), len(rp()["starts"])
+os.environ.update(STUB_TOUCH="vfix.py", STUB_HOLD="1")
+red(pvx, 3)
+check(passes_until(lambda: plan_of(pvx)["status"] == "fix-pr" and name_of(pvx, "fix1") in launches(), 6) and len(rp()["starts"]) == n_starts,
+      "VPS slots on: the fix run is started by the host's launcher, as before, and nothing goes to a pod", [plan_of(pvx)["status"], launches()[n_launch:], rp()["starts"][n_starts:]])
+row = next((r for r in step_do("list").get("runs") or [] if r["id"] == f"{pvx}/{svx}" and not r.get("over")), {})
+check(row.get("where") == "vps" and row.get("runBy") == "host", "and Build Studio was asked first and holds its slot on the VPS", row)
+(HD / f"go-{name_of(pvx, 'fix1')}").write_text("")
+os.environ.update(STUB_HOLD="")
+check(ended(name_of(pvx, "fix1")) and passes_until(lambda: plan_of(pvx)["status"] == "testing", 4), "the fix run ends and its fix PR is opened, as before", [plan_of(pvx)["status"], (plan_of(pvx).get("build") or {}).get("pipeline")])
+fx_ = ((plan_of(pvx).get("build") or {}).get("fixPrs") or [{}])[-1]
+check(fx_.get("touches") == ["vfix.py"] and not runs_going() and not L.kept_runs(pvx) and not PV.runner.build_procs(L.run_prefix(pvx)),
+      "its work is in the fix PR, Build Studio is told it is over, and every process it started is ended", [fx_, runs_going(), PV.runner.build_procs(L.run_prefix(pvx))])
+bs("recall", {"id": pvx, "by": "test", "why": "drill over"})
+check(passes_until(lambda: plan_of(pvx)["status"] in ("planned", "queued"), 4), "(the drill's build is recalled)")
+bs("slots.runpod", {"confirm": True, "by": "Brett"})
+
+# 11j. nothing left running, anywhere
+left_procs = [p_ for b_ in (pa, pw, pb, pd_, pp, pr_, pf, pm_, pfx, pcx, pst, pvx) for p_ in PV.runner.build_procs(L.run_prefix(b_))]
 check(not runs_going() and not [s for s in rp()["steps"] if not s["ended"]] and not left_procs and not L.kept_runs(),
       "nothing is left running: no step on a pod, no run Build Studio still waits for, no process of a step on this host", [runs_going(), [s for s in rp()["steps"] if not s["ended"]], left_procs])
-gone = [b_ for b_ in (pa, pw, pb, pd_, pr_, pf, pm_)]   # landed or recalled: nothing of them is kept (a failed build keeps its marks for a look, as its worktree)
+gone = [b_ for b_ in (pa, pw, pb, pd_, pr_, pf, pm_, pfx, pcx, pst, pvx)]   # landed or recalled: nothing of them is kept (a failed build keeps its marks for a look, as its worktree)
 check(sorted(x.name for x in PV1.iterdir()) == ["briefs", "worktrees"] and not [r for r in run_refs() if r.startswith("refs/pv1-run") or any(b_ in r for b_ in gone)],
       "and the host keeps only build workspace: no data file, no run still followed, no mark of a build that landed or was recalled", [[x.name for x in PV1.iterdir()], run_refs()])
 
