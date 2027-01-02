@@ -70,7 +70,7 @@
     { "id": "connect.test", "label": "Test the key", "effect": "read", "phrases": ["test the runpod key", "test runpod", "does the runpod key work"], "group": "Connect" },
     { "id": "connect.replace", "label": "Replace the key", "effect": "host", "takes": "{ key? } (without a key it opens the field)", "phrases": ["replace the runpod key", "change the runpod key"], "group": "Connect" },
     { "id": "connect.remove", "label": "Remove the key", "effect": "remove", "takes": "{ yes?: true } (without it, asks first)", "phrases": ["remove the runpod key", "disconnect runpod"], "group": "Connect" },
-    { "id": "connect.limit", "label": "Set the most per hour", "effect": "change", "takes": "{ value: US dollars an hour }", "phrases": ["set the runpod limit to *", "set the most per hour to *"], "group": "Connect" },
+    { "id": "connect.limit", "label": "Set the most per hour", "effect": "change", "takes": "{ value: US dollars an hour }", "phrases": ["set the runpod hourly limit to *", "set the most per hour to *"], "group": "Connect" },
     { "id": "connect.close", "label": "Close the Connect dialog", "effect": "read", "phrases": ["close the runpod dialog"], "group": "Connect" }
   ],
   "settings": [

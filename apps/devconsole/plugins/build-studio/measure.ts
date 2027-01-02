@@ -29,7 +29,7 @@
  * RunPod plugin's (its Power tab works out the slot limit from them), so `write` is handed in by whoever wires the
  * two through the shell; nothing is imported from that plugin.
  */
-import { VPS_MARK, stepKey, type EndState, type Placed, type StepJob } from './dispatch';
+import { VPS_MARK, nodeProc, stepKey, type EndState, type Placed, type StepJob } from './dispatch';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -175,13 +175,20 @@ const PAGE = 4096;
 /** Every this many looks, every process is read again, old ones too. */
 const FULL_EVERY = 12;
 
-/** The real machine. Reads /proc only; starts no process. */
+/** This machine's size from /proc/cpuinfo and /proc/meminfo (as the host's own CPU count and total memory say). Pure. */
+export function machineOfProc(cpuinfo: string, meminfo: string): Machine | null {
+  const cores = (String(cpuinfo).match(/^processor\s*:/gm) ?? []).length;
+  const kb = Number(String(meminfo).match(/^MemTotal:\s*(\d+)\s*kB/m)?.[1] ?? 0);
+  return machineOf({ cores, memGb: (kb * 1024) / GB });
+}
+
+/** The real machine. Reads /proc only (through dispatch.ts's reader); starts no process. */
 export async function nodeMeasureSys(): Promise<MeasureSys> {
-  const fsp: any = await import('node:fs/promises');
-  const os: any = await import('node:os');
+  const fsp = await nodeProc();
+  const size = machineOfProc(await fsp.readFile('/proc/cpuinfo').catch(() => ''), await fsp.readFile('/proc/meminfo').catch(() => ''));
   let bootMs = 0;
   return {
-    machine: () => machineOf({ cores: typeof os.availableParallelism === 'function' ? os.availableParallelism() : os.cpus().length, memGb: os.totalmem() / GB }),
+    machine: () => size,
     watch: (mark, sinceMs) => {
       const needle = `${VPS_MARK}=${mark}`;
       // a process is asked for its marker only while it is new: one born before the step is never the step's
@@ -193,14 +200,14 @@ export async function nodeMeasureSys(): Promise<MeasureSys> {
       return async () => {
         const full = count++ % FULL_EVERY === 0;
         if (full) older = new Set();
-        if (!bootMs) bootMs = Date.now() - parseFloat(await fsp.readFile('/proc/uptime', 'utf8')) * 1000;
+        if (!bootMs) bootMs = Date.now() - parseFloat(await fsp.readFile('/proc/uptime')) * 1000;
         const names: string[] = await fsp.readdir('/proc');
         const rows: Array<{ pid: number; group: number; ours: boolean; cpu: number; mem: number }> = [];
         const next = new Map<string, { ours: boolean; looks: number }>();
         for (const n of names) {
           if (!/^\d+$/.test(n) || older.has(n)) continue;
           try {
-            const stat: string = await fsp.readFile(`/proc/${n}/stat`, 'utf8');
+            const stat: string = await fsp.readFile(`/proc/${n}/stat`);
             const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ');   // f[k - 3] is field k of proc(5)
             if (bootMs + (Number(f[19]) / HZ) * 1000 < sinceMs - 2000) { older.add(n); continue; }
             const gone = f[0] === 'Z' || f[0] === 'X';
@@ -208,7 +215,7 @@ export async function nodeMeasureSys(): Promise<MeasureSys> {
             const k = seen.get(key) ?? { ours: false, looks: 0 };
             if (!k.ours && k.looks < 3 && !gone) {
               k.looks++;
-              try { k.ours = (await fsp.readFile(`/proc/${n}/environ`, 'utf8')).split('\0').includes(needle); } catch { /* not ours to read */ }
+              try { k.ours = (await fsp.readFile(`/proc/${n}/environ`)).split('\0').includes(needle); } catch { /* not ours to read */ }
             }
             next.set(key, k);
             rows.push({ pid: Number(n), group: Number(f[2]), ours: k.ours, cpu: (Number(f[11]) + Number(f[12]) + Number(f[13]) + Number(f[14])) / HZ, mem: gone ? 0 : Number(f[21]) * PAGE });

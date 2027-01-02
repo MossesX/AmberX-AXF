@@ -1,7 +1,7 @@
 /**
  * The Website voice commands (`website.ts`), the one place they are registered (`index.ts`) and the browser service's
- * page actions (`browser/src/actions.ts`) with their routes (`browser/src/server.ts`). Made-up answers only: the made-up
- * copy of RunPod's pages (`browser/fixtures/pages.ts`) behind a made-up page, served by the real page routes on a
+ * page actions (`services/runpod-browser/src/actions.ts`) with their routes (`services/runpod-browser/src/server.ts`). Made-up answers only: the made-up
+ * copy of RunPod's pages (`services/runpod-browser/fixtures/pages.ts`) behind a made-up page, served by the real page routes on a
  * local port, a real window lock on a table in memory and the real highlighter. Nothing reaches RunPod or axHub.
  *
  *   npx -y tsx apps/devconsole/plugins/runpod/commands/website.test.ts
@@ -20,11 +20,11 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { PluginContext } from '../../../../../framework/core/amberx-plugin-contract';
-import { PAGES, SECRETS, INJECTION } from '../browser/fixtures/pages';
-import type { PageSnapshot, SnapNode } from '../browser/page-reader';
-import { createActions, pressableNodes, type Box, type PageAccess, type RefNode } from '../browser/src/actions';
-import { httpHandler, secretOwner } from '../browser/src/server';
-import type { Input } from '../browser/src/stream';
+import { PAGES, SECRETS, INJECTION } from '../../../../../services/runpod-browser/fixtures/pages';
+import type { PageSnapshot, SnapNode } from '../../../../../services/runpod-browser/page-reader';
+import { createActions, pressableNodes, type Box, type PageAccess, type RefNode } from '../../../../../services/runpod-browser/src/actions';
+import { httpHandler, secretOwner } from '../../../../../services/runpod-browser/src/server';
+import type { Input } from '../../../../../services/runpod-browser/src/stream';
 import { createWindowControl, memoryLockTable, type WindowControl } from '../website/control';
 import { createHighlighter, type Highlighter, type HighlightNow } from '../website/highlight';
 import type { Website } from '../website/viewer';
@@ -405,7 +405,7 @@ const everything = (x: unknown) => JSON.stringify(x);
   const boxes = new Map(); const nodes = new Map();
   for (const snap of Object.values(PAGES)) {
     const root = numbered(snap.root, boxes, nodes);
-    const { readPage } = await import('../browser/page-reader');
+    const { readPage } = await import('../../../../../services/runpod-browser/page-reader');
     const read = readPage(snap);
     const found = pressableNodes(root);
     check(`order: ${snap.title} finds as many things as the reader names`, found.length === read.pressables.length, { found: found.length, read: read.pressables.length });

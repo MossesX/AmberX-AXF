@@ -2,7 +2,7 @@
  * The browser service core: start, stop, sleep, wake, the live picture, input, and that no process is ever left
  * behind (processes are counted before and after every case, and the service is killed hard in the crash case).
  *
- *   npx -y tsx apps/devconsole/plugins/runpod/browser/src/server.test.ts
+ *   npx -y tsx services/runpod-browser/src/server.test.ts
  *
  * Chromium is stood in by test/fake-chromium.mjs (same process groups, same DevTools pipe, same shutdown on a closed
  * pipe). Set AXF_BROWSER_REAL_CHROMIUM=<binary> to also run one real Chromium through start, a frame and stop.

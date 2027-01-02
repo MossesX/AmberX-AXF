@@ -26,14 +26,13 @@ forget), only the console's signed-in owner gets in, and a site asking for a hum
 ## Running it
 
 ```bash
-docker build -t devconsole-browser:latest apps/devconsole/plugins/runpod/browser
+docker build -t devconsole-browser:latest services/runpod-browser
 docker network create --internal axf-browser-net      # once; the Dev Console's host joins it too
 docker run -d --name devconsole-browser --restart unless-stopped \
   --network axf-browser-net \
   --memory=2g --memory-swap=2g --cpus=1.5 --pids-limit=256 \
   --read-only --tmpfs /tmp:rw,size=512m,mode=1777 --shm-size=256m \
   --cap-drop=ALL --security-opt no-new-privileges \
-  -v devconsole-browser-vault:/data/vault \
   --env-file /root/.config/axf/browser.env \
   devconsole-browser:latest
 ```
@@ -55,11 +54,12 @@ docker run -d --name devconsole-browser --restart unless-stopped \
 - `browser.env` also names `AXF_BROWSER_KEY_URL`: where the Dev Console's host hands over the profile key from
   axHub's secret store (asked with the shared secret, held in memory, never written). Without it, sign-ins are not
   kept. `AXF_BROWSER_OWNER` (optional) is the owner's person id.
-- The vault volume holds only sealed (encrypted) profiles, one file per person, named by a hash.
+- `browser.env` also names `AXF_BROWSER_VAULT_URL`: where the host keeps the sealed (encrypted) profiles on axHub,
+  one blob per person, named by a hash (`GET`/`PUT`/`DELETE`/`HEAD <url>/<id>`, with the shared secret). Without it,
+  sign-ins are not kept. Nothing is written in the container.
 
 Other settings (all have defaults): `PORT` (7320), `AXF_CHROMIUM` (/usr/bin/chromium), `AXF_BROWSER_PROFILES`
-(/tmp/profiles, the plain copies while a browser runs), `AXF_BROWSER_VAULT` (/data/vault; `off` = keep nothing),
-`AXF_BROWSER_SITES` (more sites on the list), `AXF_BROWSER_INTERNAL_NAMES` (more internal names to refuse),
+(/tmp/profiles, the plain copies while a browser runs), `AXF_BROWSER_SITES` (more sites on the list), `AXF_BROWSER_INTERNAL_NAMES` (more internal names to refuse),
 `AXF_BROWSER_IDLE_MIN` (10), `AXF_BROWSER_MAX` (2 sessions at once, across all people).
 
 ## Routes
@@ -130,9 +130,9 @@ owner check), `needs_brett` 409, `not_allowed` 403, `no_session` 404,
 ## Tests
 
 ```bash
-npx -y tsx apps/devconsole/plugins/runpod/browser/src/server.test.ts
-npx -y tsx apps/devconsole/plugins/runpod/browser/src/walls.test.ts
-AXF_BROWSER_REAL_CHROMIUM=/path/to/chrome npx -y tsx apps/devconsole/plugins/runpod/browser/src/server.test.ts
+npx -y tsx services/runpod-browser/src/server.test.ts
+npx -y tsx services/runpod-browser/src/walls.test.ts
+AXF_BROWSER_REAL_CHROMIUM=/path/to/chrome npx -y tsx services/runpod-browser/src/server.test.ts
 ```
 
 Each case counts the browser's processes before and after. The cases are:

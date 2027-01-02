@@ -14,7 +14,7 @@
  *   AXF_BROWSER_INTERNAL_NAMES  more names of the internal network to refuse (one-label names always are)
  *   AXF_BROWSER_OWNER       the owner's person id; empty = any pass with the owner role (auth.ts)
  *   AXF_BROWSER_KEY_URL     where the host hands over the profile key from axHub's secret store (profile.ts)
- *   AXF_BROWSER_VAULT       the sealed profiles' folder, a volume of the container (/data/vault; `off` = none)
+ *   AXF_BROWSER_VAULT_URL   where the host keeps the sealed profiles on axHub (profile.ts `hostVault`); none = not kept
  *
  * Routes (every one passes `owner(request)` first, auth.ts: the host's secret and a live pass of the console's owner;
  * the person it names is the only one the route acts for):
@@ -53,7 +53,7 @@ import { AuthError, ownerOnly, type Actor, type Who } from './auth';
 import { endAllNow, launch, sweep, usage, type Browser } from './browser';
 import { createPolicy, humanCheckOf, proxyArgs, sitesFromEnv, startWallProxy, type HandOver, type Policy, type WallProxy } from './policy';
 import { ActionError, cdpAccess, createActions, type Blocked, type PageAccess } from './actions';
-import { createProfiles, fileVault, keyFromHost, type ProfileState, type Profiles } from './profile';
+import { createProfiles, hostVault, keyFromHost, type ProfileState, type Profiles } from './profile';
 import { CdpPipe, InputError, PageStream, STREAM_BOUNDARY, framePart, type Allowed, type Input } from './stream';
 
 export const BROWSER_SERVICE_PORT = 7320;
@@ -299,7 +299,7 @@ export function createBrowserService(o: ServiceOptions) {
         sessions.delete(person);
         await endBrowser(s);
       }
-      profiles.forget(person);
+      await profiles.forget(person);
       log('signed out and forgotten');
       return { forgotten: true };
     },
@@ -529,10 +529,11 @@ export async function main(env = process.env) {
   const binary = String(env.AXF_CHROMIUM ?? '/usr/bin/chromium');
   const profileRoot = String(env.AXF_BROWSER_PROFILES ?? '/tmp/profiles');
   const policy = createPolicy({ sites: sitesFromEnv(env), internalNames: String(env.AXF_BROWSER_INTERNAL_NAMES ?? '').split(/[\s,]+/).filter(Boolean) });
-  const vaultDir = String(env.AXF_BROWSER_VAULT ?? '/data/vault');
+  const vaultUrl = String(env.AXF_BROWSER_VAULT_URL ?? '');
   const keyUrl = String(env.AXF_BROWSER_KEY_URL ?? '');
-  const profiles = createProfiles({ root: profileRoot, vault: vaultDir === 'off' ? null : fileVault(vaultDir), key: keyFromHost(keyUrl, secret), log });
+  const profiles = createProfiles({ root: profileRoot, vault: vaultUrl && secret ? hostVault(vaultUrl, secret) : null, key: keyFromHost(keyUrl, secret), log });
   if (!keyUrl) log('AXF_BROWSER_KEY_URL is not set: no profile key from axHub, so sign-ins are not kept');
+  if (!vaultUrl) log('AXF_BROWSER_VAULT_URL is not set: no vault on axHub, so sign-ins are not kept');
   const service = createBrowserService({
     binary,
     profileRoot,

@@ -272,6 +272,20 @@ export interface VpsSys {
   alive(group: number, mark: string): Promise<number[]>;
 }
 
+/**
+ * What build-studio-measure@1 reads of this machine: /proc, read only (this is the one file of the plugin that reaches
+ * the machine, so measure.ts reads through this and imports nothing of the machine itself).
+ */
+export interface ProcReader {
+  readFile(path: string): Promise<string>;
+  readdir(path: string): Promise<string[]>;
+}
+
+export async function nodeProc(): Promise<ProcReader> {
+  const fsp: any = await import('node:fs/promises');
+  return { readFile: (path) => fsp.readFile(path, 'utf8'), readdir: (path) => fsp.readdir(path) };
+}
+
 async function nodeSys(): Promise<VpsSys> {
   const cp: any = await import('node:child_process');
   const fsp: any = await import('node:fs/promises');

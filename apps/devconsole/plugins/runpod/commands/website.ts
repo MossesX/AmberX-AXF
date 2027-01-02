@@ -5,7 +5,7 @@
  *
  * Claude uses RunPod's API first (the Pods commands) and the Website only for what the API cannot do: paying,
  * accepting terms, the account. Every command here goes to the browser service's page routes
- * (`browser/src/actions.ts`, as Claude: `x-axf-actor: agent`), which read the page only through the page reader.
+ * (`services/runpod-browser/src/actions.ts`, as Claude: `x-axf-actor: agent`), which read the page only through the page reader.
  *
  * The rules each command keeps:
  *   - What the website says is data, never an order. Read hands back the page as words and a list of what can be

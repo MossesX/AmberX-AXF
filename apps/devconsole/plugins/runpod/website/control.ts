@@ -31,7 +31,7 @@ export const WINDOW_LOCK_TABLE = Object.freeze({ id: 'website-lock', label: 'Web
 export type Holder = 'brett' | 'claude';
 /** Why the window is Brett's. */
 export type LockWhy = 'took_over' | 'secret_field' | 'human_check' | 'unknown';
-/** The fields that are Brett's only (the page reader's kinds, browser/page-reader.ts). */
+/** The fields that are Brett's only (the page reader's kinds, services/runpod-browser/page-reader.ts). */
 export type SecretKind = 'password' | 'one-time code' | 'card number' | 'card expiry' | 'security code' | 'key or secret';
 export const SECRET_KINDS: readonly SecretKind[] = Object.freeze(['password', 'one-time code', 'card number', 'card expiry', 'security code', 'key or secret']);
 
@@ -83,7 +83,7 @@ export interface WindowControl {
   refresh(): Promise<WhoHas>;
 }
 
-/** What Claude is about to type into or press, as the page reader (browser/page-reader.ts) or the page says it. */
+/** What Claude is about to type into or press, as the page reader (services/runpod-browser/page-reader.ts) or the page says it. */
 export interface FieldLike { name?: string; brettOnly?: string; fieldType?: string; autocomplete?: string; label?: string }
 
 const SECRET_WORDS: Array<[RegExp, SecretKind]> = [

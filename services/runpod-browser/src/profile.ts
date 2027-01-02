@@ -13,14 +13,14 @@
  *   sealing   AES-256-GCM. Each seal takes a fresh salt and IV; the key for it is HKDF-SHA256 of the master key with
  *             the person in it, and the person is the additional data too, so one person's sealed profile opens for
  *             that person only, and any change to the file is found (it is then not opened, never half-used).
- *   vault     where the sealed profiles are kept: `fileVault(dir)` (a volume of the browser's container, files
- *             mode 0600, written whole then renamed). The vault holds only ciphertext; it is an interface, so the
- *             copy can move to axHub's Postgres without touching the rest.
+ *   vault     where the sealed profiles are kept: `hostVault(url, secret)`, on axHub through the Dev Console's
+ *             host (asked over the internal network with the shared secret, like the key). The vault holds only
+ *             ciphertext; nothing is written in the browser's container. No vault = the sign-in is not kept.
  *   forget    Sign out and forget: the plain folder and the sealed copy are both removed; nothing of the sign-in is
  *             left.
  */
 import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes } from 'node:crypto';
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, sep } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { profileDirOf, removeProfile } from './browser';
@@ -164,7 +164,7 @@ export function unpackTo(packed: Buffer, dir: string): boolean {
     if (!name || norm !== name || name.startsWith('/') || norm.split('/').includes('..') || name.includes('\0')) return false;
     const target = join(dir, ...norm.split('/'));
     mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
-    writeFileSync(target, raw.subarray(at, at + size), { mode: 0o600 });
+    writeFileSync(target, raw.subarray(at, at + size), { mode: 0o600 }); // axf-data: not data (Chromium's plain working copy on the tmpfs while a browser runs; wiped when it ends)
     at += size;
   }
   return true;
@@ -174,29 +174,43 @@ export function unpackTo(packed: Buffer, dir: string): boolean {
 
 /** Where sealed profiles are kept (only ciphertext ever reaches it). */
 export interface Vault {
-  read(id: string): Buffer | null;
-  write(id: string, blob: Buffer): void;
-  remove(id: string): void;
-  has(id: string): boolean;
+  read(id: string): Promise<Buffer | null>;
+  write(id: string, blob: Buffer): Promise<void>;
+  remove(id: string): Promise<void>;
+  has(id: string): Promise<boolean>;
 }
 
-/** A vault on a folder (the browser container's own volume): one file per person, 0600, written whole. */
-export function fileVault(dir: string): Vault {
-  const file = (id: string) => join(dir, `${id}.profile`);
-  const ready = () => { mkdirSync(dir, { recursive: true, mode: 0o700 }); try { chmodSync(dir, 0o700); } catch { /* not ours to change */ } };
+/**
+ * The vault on axHub: the sealed profiles are kept by the Dev Console's host on axHub (one blob per vault id), asked
+ * over the internal network with the shared secret, like the key. `GET <url>/<id>` answers the blob (404 = none),
+ * `PUT` stores it whole, `DELETE` removes it. Nothing is written in the browser's container.
+ */
+export function hostVault(url: string, secret: string, fetchImpl: typeof fetch = fetch): Vault {
+  const base = url.replace(/\/+$/, '');
+  const at = (id: string) => `${base}/${encodeURIComponent(id)}`;
+  const headers = { authorization: `Bearer ${secret}` };
+  const ask = (id: string, init: RequestInit = {}) => fetchImpl(at(id), { ...init, headers: { ...headers, ...(init.headers as Record<string, string> | undefined) }, signal: AbortSignal.timeout(15_000) });
   return {
-    read(id) { try { return readFileSync(file(id)); } catch { return null; } },
-    write(id, blob) {
-      ready();
-      const tmp = `${file(id)}.${randomBytes(6).toString('hex')}.part`;
-      writeFileSync(tmp, blob, { mode: 0o600 });
-      renameSync(tmp, file(id));
+    async read(id) {
+      const r = await ask(id);
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error(`the vault answered ${r.status}`);
+      return Buffer.from(await r.arrayBuffer());
     },
-    remove(id) {
-      try { rmSync(file(id), { force: true }); } catch { /* already gone */ }
-      try { for (const n of readdirSync(dir)) if (n.startsWith(`${id}.profile.`)) rmSync(join(dir, n), { force: true }); } catch { /* no folder */ }
+    async write(id, blob) {
+      const r = await ask(id, { method: 'PUT', body: new Uint8Array(blob), headers: { 'content-type': 'application/octet-stream' } });
+      if (!r.ok) throw new Error(`the vault answered ${r.status}`);
     },
-    has(id) { return existsSync(file(id)); },
+    async remove(id) {
+      const r = await ask(id, { method: 'DELETE' });
+      if (!r.ok && r.status !== 404) throw new Error(`the vault answered ${r.status}`);
+    },
+    async has(id) {
+      const r = await ask(id, { method: 'HEAD' });
+      if (r.status === 404) return false;
+      if (!r.ok) throw new Error(`the vault answered ${r.status}`);
+      return true;
+    },
   };
 }
 
@@ -246,7 +260,7 @@ export function createProfiles(o: ProfilesOptions) {
       const master = vault ? await key() : null;
       const st: ProfileState = { kept: !!(vault && master), why: !vault ? 'no_vault' : !master ? 'no_key' : null, restored: false };
       if (vault && master) {
-        const blob = vault.read(vaultId(person));
+        const blob = await vault.read(vaultId(person)).catch(() => { log('the vault did not answer: starting signed out'); return null; });
         if (blob) {
           // a sealed copy exists: the plain folder is made from it, never from what a crash may have left
           removeProfile(dir);
@@ -274,7 +288,7 @@ export function createProfiles(o: ProfilesOptions) {
       if (!existsSync(dir)) return profiles.state(person);
       const packed = packDir(dir, o.maxBytes ?? MAX_PROFILE_BYTES);
       if (!packed) { states.set(person, { ...st, kept: false, why: 'too_big' }); log('a profile was too big to keep'); removeProfile(dir); return profiles.state(person); }
-      vault.write(vaultId(person), seal(master, person, packed));
+      await vault.write(vaultId(person), seal(master, person, packed));
       removeProfile(dir);
       states.set(person, { ...st, kept: true, why: null });
       return profiles.state(person);
@@ -284,14 +298,14 @@ export function createProfiles(o: ProfilesOptions) {
     wipe(person: string): void { removeProfile(profiles.dirFor(person)); },
 
     /** Sign out and forget: the plain folder and the sealed copy, both gone. */
-    forget(person: string): void {
+    async forget(person: string): Promise<void> {
       removeProfile(profiles.dirFor(person));
-      vault?.remove(vaultId(person));
+      await vault?.remove(vaultId(person));
       states.delete(person);
     },
 
     /** Whether a sealed sign-in is kept for the person. */
-    hasKept(person: string): boolean { return !!vault?.has(vaultId(person)); },
+    async hasKept(person: string): Promise<boolean> { return !!vault && (await vault.has(vaultId(person))); },
 
     /** At start: plain folders a killed service left behind are wiped (the sealed copies are what is kept). */
     sweepPlain(): number {
