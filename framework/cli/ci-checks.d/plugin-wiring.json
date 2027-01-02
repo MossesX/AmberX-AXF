@@ -1,0 +1,16 @@
+{
+  "id": "plugin-wiring",
+  "job": "engine",
+  "always": true,
+  "what": "plugin-wiring@1: every plugin of the new console (apps/devconsole/plugins/*) is wired: an exported manifest, command list, tab or table its own index.ts and plugin.json do not use fails, named, and so does a press whose command is not registered (plugin.json, another plugin's, or the shell's); the still-open list in the check's own file is printed on every run and never excuses RunPod or Build Studio",
+  "run": "node framework/cli/plugin-wiring-check.mjs\nnode framework/cli/plugin-wiring-check.test.mjs",
+  "paths": [
+    "apps/devconsole/plugins/",
+    "framework/core/amberx-shell.ts",
+    "framework/core/amberx-settings.ts",
+    "framework/core/amberx-plugin-contract.ts",
+    "framework/cli/plugin-wiring-check.mjs",
+    "framework/cli/plugin-wiring-check.test.mjs",
+    "framework/cli/ci-checks.d/plugin-wiring.json"
+  ]
+}

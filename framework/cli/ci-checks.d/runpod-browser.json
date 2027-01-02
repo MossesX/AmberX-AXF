@@ -1,0 +1,10 @@
+{
+  "id": "runpod-browser",
+  "job": "console",
+  "what": "The RunPod app's browser service (services/runpod-browser): the page reader, the service with a stand-in Chromium (one per person, input back, nothing left running) and its walls",
+  "run": "npx -y tsx services/runpod-browser/page-reader.test.ts\nnpx -y tsx services/runpod-browser/src/server.test.ts\nnpx -y tsx services/runpod-browser/src/walls.test.ts",
+  "paths": [
+    "services/runpod-browser/",
+    "framework/cli/ci-checks.d/runpod-browser.json"
+  ]
+}
