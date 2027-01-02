@@ -28,6 +28,8 @@ export const phases: Phases = {
     await go('test-runs');
     p = await page();
     sound(p, 'test runs');
+    const runsHead = p.blocks.find((b: any) => b.kind === 'head');
+    check('polish: the Test runs header says how many in a word', runsHead?.id === 'head' && /\d+ runs?/.test(runsHead.eyebrow ?? ''), runsHead);
     const runs = block(p, 'grid', 'test-runs');
     check('every test run is listed', runs.rows.length >= 1 && runs.rows[0].cells[0].text === 'Try the splitter', runs.rows.length);
     await tap(runs.rows[0].action);
@@ -37,6 +39,8 @@ export const phases: Phases = {
     p = await page();
     sound(p, 'fix library, empty');
     check('an empty Fix Library says what it is for and what to do', block(p, 'grid', 'fixes').rows.length === 0 && /empty/.test(block(p, 'grid', 'fixes').empty.title));
+    const fixHead = p.blocks.find((b: any) => b.kind === 'head');
+    check('polish: the Fix Library header says it is empty in a word, and the new fix form sits in its own card', fixHead?.id === 'head' && fixHead.eyebrow === 'Empty' && !p.blocks.some((b: any) => b.kind === 'form') && block(p, 'section', 'add-fix')?.blocks[0].id === 'new-fix', fixHead);
     const newFix = block(p, 'form', 'new-fix');
     const f1 = await tap(newFix.actions[0], { title: 'tracker.json out of date', fails: 'tracker --check: tracker.json is not in sync', fix: 'node framework/cli/tracker.mjs, then commit', app: 'framework' });
     const f2 = await tap(newFix.actions[0], { title: 'Star re-export of a .mjs links empty', fails: 'does not provide an export named', fix: 'Import the names one by one', app: '' });

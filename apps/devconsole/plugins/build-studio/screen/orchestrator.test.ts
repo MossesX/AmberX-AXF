@@ -35,6 +35,8 @@ export const phases: Phases = {
     const busy = badges.items[0];
     check('a busy slot scrolls what it is doing across the badge', typeof busy.ticker === 'string' && busy.ticker.includes(buildSteps[0].title) && busy.ticker.includes('Fix the queue crash') && /step 1 of/.test(busy.ticker), busy);
     check('and animates as its build\'s status', busy.anim === 'building', busy.anim);
+    const orchHead = p.blocks.find((b: any) => b.kind === 'head');
+    check('polish: the Orchestrator header is the shared page header with its state in a word, not a bare title', orchHead?.id === 'head' && orchHead.title === 'Orchestrator' && /running|queued|Paused/.test(orchHead.eyebrow ?? ''), orchHead);
     check('the page asks to be read again by itself while something runs', p.refresh >= 2 && p.refresh <= 10, p.refresh);
     const noCap = ['plans', 'by-app', 'apps', 'builds', 'queue', 'test-lane', 'test-runs', 'fixes', 'archive'];
     let capOnScreen = false;
@@ -48,6 +50,8 @@ export const phases: Phases = {
     const slotGrid = block(p, 'grid', 'slots');
     check('a tap on a badge opens a dialog with every slot in a grid', tapped.ok && p.dialog?.id === 'slots' && slotGrid.rows.length === slotsTotal, p.dialog?.id);
     check('the tapped row is open and flashing (and takes the keyboard); no other is', slotGrid.rows[1].open === true && slotGrid.rows[1].flash === true && slotGrid.rows.filter((r: any) => r.open).length === 1 && slotGrid.rows.filter((r: any) => r.flash).length === 1, slotGrid.rows.map((r: any) => [r.open, r.flash]));
+    const freeSlot = slotGrid.rows[1].detail;
+    check('polish: an open free slot says so as the shared empty state, not a bare grey line', freeSlot.length === 1 && freeSlot[0].kind === 'state' && freeSlot[0].state === 'empty' && /Slot 2 is free/.test(freeSlot[0].title), freeSlot);
     await tap(slotGrid.rows[0].action);
     p = await page();
     const openSlot = block(p, 'grid', 'slots').rows[0];
@@ -139,6 +143,8 @@ export const phases: Phases = {
     await go('queue');
     p = await page();
     sound(p, 'queue');
+    const qHead = p.blocks.find((b: any) => b.kind === 'head');
+    check('polish: the Queue header says how full it is in a word', qHead?.id === 'head' && /queued|Full|Empty/.test(qHead.eyebrow ?? ''), qHead);
     const qRow = block(p, 'grid', 'queue').rows.find((r: any) => r.id === second.plan.id);
     check('the queue lists what waits, in order, each with its moves', !!qRow && !!inMenu(qRow.menu, 'queue-move', 'front') && !!inMenu(qRow.menu, 'recall', 'recall-planned'), qRow?.menu?.map((m: any) => m.id));
 

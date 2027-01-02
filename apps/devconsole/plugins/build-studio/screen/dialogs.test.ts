@@ -56,6 +56,7 @@ export const phases: Phases = {
     p = await page();
     sound(p, 'models dialog');
     check('Model assignment opens a dialog: the whole build, then every step', modelsOpened.ok && p.dialog?.id === 'models' && block(p, 'toolbar', 'models-build').groups[0].items.filter((i: any) => i.command === `${ID}.model.set`).length === 3 && block(p, 'form', 'models-steps').fields.length === 2, p.dialog?.id);
+    check('polish: the models dialog has no bare grey lines', !p.dialog.blocks.some((b: any) => b.kind === 'text' && b.tone === 'muted'));
     check('only Fable and Opus (or the splitter) can be picked', block(p, 'form', 'models-steps').fields.every((f: any) => f.options.map((o: any) => o.id).join() === ',fable,opus'));
     await run('dialog.close');
   },

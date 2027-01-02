@@ -69,8 +69,8 @@ export async function buildsSection(d: Draw, lane: 'live' | 'test', deps?: Scree
   const going = all.filter((it) => M.IN_PIPELINE.has(it.status)).length;
   const slots = M.stepSlots(doc);
   const head = lane === 'live'
-    ? { kind: 'head', title: 'Orchestrator', text: `${going} of ${brake.cap} build${s(brake.cap)} running, ${q.length} queued of ${brake.queueLimit.limit}. Step slots: ${slots.used} of ${slots.total} in use${lim ? ` (${lim.mode === 'own' ? 'your number' : 'automatic'})` : ''}.${D.drives(doc) && pipe.state === 'off' ? ' No pipeline is running: queued builds wait in queue order.' : pipe.state !== 'off' ? ` ${pipe.label} is ${pipe.state}.` : ''}` }
-    : { kind: 'head', title: 'Test lane', text: `${CONTRACT.lanes.list.find((x) => x.id === 'test')!.help} ${going} running, ${q.length} queued.`,
+    ? { kind: 'head', id: 'head', title: 'Orchestrator', eyebrow: brake.paused ? 'Paused' : going ? `${going} running` : q.length ? `${q.length} queued` : 'Nothing running', text: `${going} of ${brake.cap} build${s(brake.cap)} running, ${q.length} queued of ${brake.queueLimit.limit}. Step slots: ${slots.used} of ${slots.total} in use${lim ? ` (${lim.mode === 'own' ? 'your number' : 'automatic'})` : ''}.${D.drives(doc) && pipe.state === 'off' ? ' No pipeline is running: queued builds wait in queue order.' : pipe.state !== 'off' ? ` ${pipe.label} is ${pipe.state}.` : ''}` }
+    : { kind: 'head', id: 'head', title: 'Test lane', eyebrow: brake.paused ? 'Paused' : going ? `${going} running` : 'Nothing running', text: `${CONTRACT.lanes.list.find((x) => x.id === 'test')!.help} ${going} running, ${q.length} queued.`,
       actions: [brake.paused ? mut(d, act('resume', 'Resume the test lane', 'test-lane.resume', {}, { say: true, tone: 'primary' })) : mut(d, act('pause', 'Pause the test lane', 'test-lane.pause', {}, { say: true }))] };
   const cols = d.narrow
     ? [{ id: 'build', label: 'Build', size: 'main' }, { id: 'status', label: 'Status', size: 'narrow' }]
@@ -99,7 +99,7 @@ export function queueSection(d: Draw): Rec[] {
   const limit = M.queueLimit(doc);
   const held: Rec[] = M.control(doc).held ?? [];
   return [
-    { kind: 'head', title: 'Queue', text: `${limit.count} of ${limit.limit} queued. Builds start from the top; an emergency send goes to the front. The limit is in Build Studio settings.`,
+    { kind: 'head', id: 'head', title: 'Queue', eyebrow: limit.count >= limit.limit ? 'Full' : limit.count ? `${limit.count} queued` : 'Empty', text: `${limit.count} of ${limit.limit} queued. Builds start from the top; an emergency send goes to the front. The limit is in Build Studio settings.`,
       actions: [{ id: 'settings', label: 'Queue limit', command: 'amberx.settings.show', args: { owner: PLUGIN }, hint: 'The queue limit is one of Build Studio\'s settings' }] },
     { kind: 'grid', id: 'queue', label: 'Queue',
       columns: d.narrow ? [{ id: 'build', label: 'Build', size: 'main' }, { id: 'status', label: 'Status', size: 'narrow' }] : [{ id: 'place', label: 'Place', size: 'narrow', align: 'end' }, { id: 'build', label: 'Build', size: 'main' }, { id: 'status', label: 'Status', size: 'narrow' }, { id: 'queued', label: 'Queued', size: 'narrow' }, { id: 'waiting', label: 'Waiting', size: 'narrow' }],
