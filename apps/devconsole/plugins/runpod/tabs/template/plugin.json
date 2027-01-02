@@ -1,0 +1,31 @@
+{
+  "$axf": "amberx-plugin@1",
+  "id": "{{PLUGIN_ID}}",
+  "label": "{{PLUGIN_NAME}}",
+  "version": "0.1.0",
+  "description": "{{PLUGIN_DESCRIPTION}}",
+  "icon": "{{PLUGIN_ICON}}",
+  "audience": "owner",
+  "titleBar": {
+    "left": ["logo-name"],
+    "middle": [],
+    "right": ["clock", "account", "gear"]
+  },
+  "window": { "minSize": { "w": 320, "h": 240 } },
+  "nav": { "label": "{{PLUGIN_NAME}}", "command": "open" },
+  "commands": [
+    { "id": "screen", "label": "The {{PLUGIN_NAME}} page", "effect": "host", "phrases": ["{{PLUGIN_SPOKEN}} page"], "group": "Screen" },
+    { "id": "open", "label": "Open {{PLUGIN_NAME}} in a RunPod tab", "effect": "change", "phrases": ["{{PLUGIN_SPOKEN}}", "open {{PLUGIN_SPOKEN}}", "new {{PLUGIN_SPOKEN}} tab"], "group": "{{PLUGIN_NAME}}" },
+    { "id": "pod.start", "label": "Start the {{PLUGIN_NAME}} pod", "effect": "change", "takes": "{ tab }", "phrases": ["start the {{PLUGIN_SPOKEN}} pod", "{{PLUGIN_SPOKEN}} start the pod"], "group": "{{PLUGIN_NAME}}" },
+    { "id": "pod.stop", "label": "Stop the {{PLUGIN_NAME}} pod", "effect": "change", "takes": "{ tab }", "phrases": ["stop the {{PLUGIN_SPOKEN}} pod", "{{PLUGIN_SPOKEN}} stop the pod"], "group": "{{PLUGIN_NAME}}" },
+    { "id": "tab", "label": "What a {{PLUGIN_NAME}} tab needs", "effect": "read", "phrases": ["what does {{PLUGIN_SPOKEN}} need", "{{PLUGIN_SPOKEN}} pod needs"], "group": "Tab" },
+    { "id": "tab.screen", "label": "The page of a {{PLUGIN_NAME}} tab", "effect": "host", "takes": "{ tab, width? }", "phrases": ["{{PLUGIN_SPOKEN}} tab page"], "group": "Tab" },
+    { "id": "tab.open", "label": "A {{PLUGIN_NAME}} tab was opened", "effect": "host", "takes": "{ tab, key }", "phrases": ["{{PLUGIN_SPOKEN}} tab opened"], "group": "Tab" },
+    { "id": "tab.close", "label": "A {{PLUGIN_NAME}} tab was closed", "effect": "host", "takes": "{ tab }", "phrases": ["{{PLUGIN_SPOKEN}} tab closed"], "group": "Tab" }
+  ],
+  "settings": [
+    { "key": "idleMinutes", "label": "Minutes idle before its pod stops", "type": "number", "default": 10, "min": 1, "max": 1440, "step": 1, "unit": "minutes", "section": "Pod", "hint": "A pod that nobody uses for this long is stopped, so it stops costing." }
+  ],
+  "tables": [],
+  "events": []
+}
