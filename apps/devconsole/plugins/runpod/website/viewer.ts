@@ -11,6 +11,11 @@
  *   await site.tap(x, y) / type('text') / key('Enter') / scroll(x, y, dy)   // Brett's own input
  *   await site.claude({ kind: 'tap', x, y })                          // Claude's input: refused once Brett took over
  *   site.takeOver()                      // Brett takes the window: Claude stops at once
+ *   site.letClaude()                     // Give back: Claude may act again
+ *
+ * With a `control` (control.ts: one lock per person, kept on axHub) every Claude input asks it first and runs as one
+ * of its turns, so a Take over anywhere stops it, also half way. With a `highlighter` (highlight.ts) a tap of
+ * Claude's is shown first, a large ring over the live picture, and is sent only if the ring stayed up.
  *   site.blocks({ narrow })              // the page (page@1): the toolbar, the state, the live picture
  *
  * Parts:
@@ -36,6 +41,8 @@
  * only while the app runs.
  */
 import type { BusRun } from '../tabs/contract';
+import { currentHighlighter, mountHighlight, type Highlighter } from './highlight';
+import type { FieldLike, LockWhy, SecretKind, WindowControl } from './control';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Rec = Record<string, any>;
@@ -400,11 +407,14 @@ export interface Website {
   type(text: string): Promise<WebsiteAnswer>;
   key(key: string): Promise<WebsiteAnswer>;
   scroll(x: number, y: number, dy: number): Promise<WebsiteAnswer>;
-  /** Claude's input: refused here, before it is sent, while Brett has the window */
-  claude(i: Input): Promise<WebsiteAnswer>;
+  /**
+   * Claude's input: refused here, before it is sent, while Brett has the window. `field` is what it types into or
+   * presses (a secret one hands the window to Brett instead); `says` names what is pressed, under the highlight.
+   */
+  claude(i: Input, o?: { field?: FieldLike | null; says?: string }): Promise<WebsiteAnswer>;
   /** Brett takes the window: Claude stops at once (what Claude had waiting is dropped) */
   takeOver(): WebsiteAnswer;
-  /** Brett lets Claude drive again */
+  /** Give back: Brett lets Claude drive again */
   letClaude(): WebsiteAnswer;
   /** Brett hands the window back after a human check */
   handBack(): Promise<WebsiteAnswer>;
@@ -412,7 +422,7 @@ export interface Website {
   forget(o?: { confirm?: boolean }): Promise<WebsiteAnswer>;
   /** the address to open in the phone's own browser */
   outside(): WebsiteAnswer;
-  state(): { state: WebsiteState; address: string; takenOver: boolean; problem: { code: string; message: string } | null; needsBrett: SessionView['needsBrett']; picture: PictureState; signedIn: boolean | null };
+  state(): { state: WebsiteState; address: string; takenOver: boolean; why: LockWhy | null; field: { name: string; kind: SecretKind } | null; problem: { code: string; message: string } | null; needsBrett: SessionView['needsBrett']; picture: PictureState; signedIn: boolean | null };
   /** the live picture's state, from the viewer on screen */
   pictureIs(s: PictureState): void;
   blocks(o?: { narrow?: boolean }): Rec[];
@@ -434,7 +444,7 @@ const PROBLEM_WORDS: Record<string, string> = {
 };
 const plainProblem = (code: string, message: string) => PROBLEM_WORDS[code] ?? (message ? `${message.charAt(0).toUpperCase()}${message.slice(1)}.`.replace(/\.\.$/, '.') : 'The browser service had a problem.');
 
-export function createWebsite(o: { client: BrowserClient; home?: string; log?: (line: string) => void }): Website {
+export function createWebsite(o: { client: BrowserClient; home?: string; log?: (line: string) => void; control?: WindowControl | null; highlighter?: Highlighter | null }): Website {
   const home = o.home ?? WEBSITE_HOME;
   let st: WebsiteState = 'off';
   let session: SessionView | null = null;
@@ -444,19 +454,28 @@ export function createWebsite(o: { client: BrowserClient; home?: string; log?: (
   let picture: PictureState = 'off';
   let claudeGen = 0;
   let wanted = '';
+  let why: LockWhy | null = null;
+  let field: { name: string; kind: SecretKind } | null = null;
+  const control = o.control ?? null;
   const log = (l: string) => { try { o.log?.(l); } catch { /* never stops a press */ } };
+  // the lock moved (here, or Brett took or gave it on another device): Claude stops or may go on
+  control?.onChange((w) => {
+    if (w.holder === 'brett') { if (!takenOver) claudeGen++; takenOver = true; why = w.why; field = w.field ?? null; o.highlighter?.clear(); }
+    else if (st !== 'needs_brett') { takenOver = false; why = null; field = null; }
+  });
+  const toBrett = (w: LockWhy) => { takenOver = true; why = w; claudeGen++; o.highlighter?.clear(); if (w === 'human_check') control?.humanCheck(); };
 
   const took = (s: SessionView | null) => {
     session = s;
     problem = null;
     st = !s ? 'off' : s.state;
-    if (s?.state === 'needs_brett') takenOver = true; // the window is Brett's: Claude stops
+    if (s?.state === 'needs_brett') toBrett('human_check'); // the window is Brett's: Claude stops
   };
   const failed = (code: string, message: string): WebsiteAnswer => {
     problem = { code, message };
     if (code === 'unreachable') st = 'unreachable';
     else if (code === 'not_owner' || code === 'not_signed_in') st = 'denied';
-    else if (code === 'needs_brett') { st = 'needs_brett'; takenOver = true; }
+    else if (code === 'needs_brett') { st = 'needs_brett'; toBrett('human_check'); }
     return { ok: false, code, said: plainProblem(code, message) };
   };
 
@@ -497,7 +516,7 @@ export function createWebsite(o: { client: BrowserClient; home?: string; log?: (
       case 'off': return 'The website is not open.';
       case 'starting': return 'The browser is starting.';
       case 'running': return `The website is open${session?.address ? ` at ${session.address}` : ''}.`;
-      case 'needs_brett': return `The site is asking for a person: ${session?.needsBrett?.says ?? 'answer it yourself'}. The window is yours until you hand it back.`;
+      case 'needs_brett': return `The site is asking for a person: ${session?.needsBrett?.says ?? 'answer it yourself'}. The window is yours until you give it back.`;
       case 'asleep': return 'The browser is asleep; it wakes when you look at it.';
       case 'unreachable': return 'The browser service is not answering. The rest of the app keeps working; you can open RunPod in the phone\'s own browser.';
       case 'denied': return plainProblem(problem?.code ?? 'not_owner', '');
@@ -537,32 +556,59 @@ export function createWebsite(o: { client: BrowserClient; home?: string; log?: (
       return mine({ kind: 'key', key }, `Pressed ${key}.`);
     },
     scroll: (x, y, dy) => mine({ kind: 'scroll', x: Math.round(Number(x) || 0), y: Math.round(Number(y) || 0), dy: Math.round(Number(dy) || 0) }, 'Scrolled.'),
-    async claude(i) {
-      if (takenOver || st === 'needs_brett') return { ok: false, code: 'taken_over', said: st === 'needs_brett' ? 'The site is asking for a person, so Claude does not touch it.' : 'Brett has the window, so Claude stopped.' };
+    async claude(i, co = {}) {
+      const stopped = (): WebsiteAnswer => ({ ok: false, code: 'taken_over', said: st === 'needs_brett' ? 'The site is asking for a person, so Claude does not touch it.' : why === 'secret_field' ? 'The site wants a secret, so the window is Brett\'s. Claude waits until he gives it back.' : 'Brett has the window, so Claude stopped.' });
+      if (takenOver || st === 'needs_brett') return stopped();
       const mineGen = claudeGen;
-      const no = await ensure();
-      if (no) return no;
-      if (mineGen !== claudeGen || takenOver) return { ok: false, code: 'taken_over', said: 'Brett took the window, so Claude stopped.' };
-      return send(i, 'Done.', 'agent');
+      const still = () => mineGen === claudeGen && !takenOver;
+      const run = async (signal: AbortSignal | null, turnStill: () => boolean): Promise<WebsiteAnswer> => {
+        const no = await ensure();
+        if (no) return no;
+        if (!still() || !turnStill()) return stopped();
+        // a tap is shown first: a large ring where Claude is about to press, then the press if it stayed up
+        if (i.kind === 'tap' && o.highlighter) {
+          const h = await o.highlighter.show({ x: i.x, y: i.y }, { says: co.says, signal });
+          if (!h.ok || !h.shown || !still() || !turnStill()) { o.highlighter.clear(); return stopped(); }
+          o.highlighter.pressing();
+        }
+        return send(i, 'Done.', 'agent');
+      };
+      // a password, sign-in code, card number or key: the window goes to Brett, Claude does not type or press it
+      if (co.field && control) {
+        const secret = control.atField(co.field);
+        if (secret && !secret.ok) { toBrett('secret_field'); return { ok: false, code: 'taken_over', said: secret.said }; }
+      }
+      if (!control) return run(null, () => true);
+      const r = await control.act((turn) => run(turn.signal, turn.still));
+      if (!r.ok) { if (o.highlighter?.current()?.phase === 'before') o.highlighter.clear(); return { ok: false, code: r.code, said: r.said }; }
+      return r.value;
     },
-    takeOver() { takenOver = true; claudeGen++; log('Brett took the website window'); return { ok: true, said: 'The window is yours. Claude stopped.' }; },
+    takeOver() {
+      takenOver = true; why = 'took_over'; field = null; claudeGen++;
+      o.highlighter?.clear();
+      control?.takeOver('took_over');
+      log('Brett took the website window');
+      return { ok: true, said: 'The window is yours. Claude stopped.' };
+    },
     letClaude() {
-      if (st === 'needs_brett') return { ok: false, code: 'needs_brett', said: 'The site is still asking for a person. Answer it, then hand the window back.' };
-      takenOver = false; return { ok: true, said: 'Claude can use the website again.' };
+      if (st === 'needs_brett') return { ok: false, code: 'needs_brett', said: 'The site is still asking for a person. Answer it, then give the window back.' };
+      takenOver = false; why = null; field = null;
+      if (control) void control.giveBack().then((g) => { if (!g.ok) log(g.said); });
+      return { ok: true, said: 'Given back. Claude can use the website again.' };
     },
     async handBack() {
       const r = await o.client.handBack();
       if (!r.ok) return failed(r.code, r.message);
       took(r.data);
-      if (st === 'running') takenOver = false;
-      return { ok: true, said: st === 'running' ? 'Handed back. Claude can go on.' : said() };
+      if (st === 'running') { takenOver = false; why = null; field = null; if (control) { const g = await control.giveBack(); if (!g.ok) return { ok: false, code: g.code, said: g.said }; } }
+      return { ok: true, said: st === 'running' ? 'Given back. Claude can go on.' : said() };
     },
     async forget(fo = {}) {
       if (!fo.confirm) { asking = 'forget'; return { ok: true, asked: true, said: 'Sign out of RunPod here and forget the sign-in? You will have to sign in again.' }; }
       asking = null;
       const r = await o.client.forget();
       if (!r.ok) return failed(r.code, r.message);
-      session = null; problem = null; st = 'forgotten'; takenOver = false;
+      session = null; problem = null; st = 'forgotten';
       log('the website sign-in was forgotten');
       return { ok: true, said: said() };
     },
@@ -570,7 +616,7 @@ export function createWebsite(o: { client: BrowserClient; home?: string; log?: (
       const url = session?.address && isAddress(session.address) ? session.address : home;
       return { ok: true, openUrl: url, said: `Opening ${url} in the phone's own browser.` };
     },
-    state: () => ({ state: st, address: session?.address ?? '', takenOver, problem, needsBrett: session?.needsBrett ?? null, picture, signedIn: session?.profile ? session.profile.kept : null }),
+    state: () => ({ state: st, address: session?.address ?? '', takenOver, why: takenOver ? why ?? 'took_over' : null, field: takenOver ? field : null, problem, needsBrett: session?.needsBrett ?? null, picture, signedIn: session?.profile ? session.profile.kept : null }),
     pictureIs(s) { picture = s; },
     blocks: (bo = {}) => websiteBlocks(web, { narrow: !!bo.narrow, asking, home }),
   };
@@ -600,7 +646,7 @@ export function websiteBlocks(web: Pick<Website, 'state'>, o: { narrow: boolean;
           act('home', 'Home', I.home, { icon: 'home', hint: 'RunPod\'s console home page', ...(why ? { disabled: why } : {}) }),
         ] },
         { label: 'Who drives', items: s.takenOver
-          ? [act('claude', 'Let Claude drive', I.letClaude, { icon: 'robot', hint: 'Claude may use the website again', ...(s.state === 'needs_brett' ? { disabled: 'The site is asking for a person first' } : {}) })]
+          ? [act('claude', 'Give back', I.letClaude, { icon: 'robot', hint: 'Claude may use the website again', ...(s.state === 'needs_brett' ? { disabled: 'The site is asking for a person first' } : {}) })]
           : [act('takeover', 'Take over', I.takeOver, { icon: 'user', tone: 'primary', hint: 'The window is yours; Claude stops at once' })] },
         { label: 'More', items: [
           outside,
@@ -619,8 +665,14 @@ export function websiteBlocks(web: Pick<Website, 'state'>, o: { narrow: boolean;
     const refused = s.needsBrett?.kind === 'browser_refused';
     blocks.push({
       kind: 'note', id: 'website-needs-brett', tone: 'warning', title: refused ? 'The site refuses this browser' : 'The site is asking for a person',
-      text: `${s.needsBrett?.says ?? 'Answer it yourself on the picture below.'} The window is yours: Claude stopped and does not touch it. ${refused ? 'You can open the site in the phone\'s own browser instead.' : 'When you are done, hand the window back.'}`,
-      actions: [act('handback', 'Hand back', I.handBack, { icon: 'check', tone: 'primary', hint: 'You answered it: Claude may go on' }), ...(refused ? [outside] : [])],
+      text: `${s.needsBrett?.says ?? 'Answer it yourself on the picture below.'} The window is yours: Claude stopped and does not touch it. ${refused ? 'You can open the site in the phone\'s own browser instead.' : 'When you are done, give the window back.'}`,
+      actions: [act('handback', 'Give back', I.handBack, { icon: 'check', tone: 'primary', hint: 'You answered it: Claude may go on' }), ...(refused ? [outside] : [])],
+    });
+  } else if (s.takenOver && s.why === 'secret_field') {
+    blocks.push({
+      kind: 'note', id: 'website-secret', tone: 'warning', title: 'Yours to type',
+      text: `The site wants ${s.field?.kind === 'password' ? 'a password' : s.field?.kind === 'one-time code' ? 'a sign-in code' : s.field?.kind === 'key or secret' ? 'a key' : 'card details'}${s.field?.name ? ` (${s.field.name})` : ''}. Claude never types or reads it, so the window is yours. When you are done, give it back and Claude goes on.`,
+      actions: [act('claude', 'Give back', I.letClaude, { icon: 'robot', tone: 'primary', hint: 'You typed it: Claude may go on' })],
     });
   } else if (s.state === 'unreachable') {
     blocks.push({
@@ -719,7 +771,7 @@ export async function openWebsiteAt(addr: string, o: { run?: BusRun; website?: W
  * mouse, wheel, and a text field the phone's keyboard types into. Answers the remover. The picture keeps to the
  * host's width (no sideways page scroll), zoom and move are a transform inside it.
  */
-export function mountViewer(host: any, o: { website: Website; client: Pick<BrowserClient, 'stream'>; document?: any; url?: { createObjectURL(b: any): string; revokeObjectURL(u: string): void }; timers?: Timers; onSaid?: (said: string) => void }): { remove(): void; keyboard(): void; link: PictureLink } {
+export function mountViewer(host: any, o: { website: Website; client: Pick<BrowserClient, 'stream'>; document?: any; url?: { createObjectURL(b: any): string; revokeObjectURL(u: string): void }; timers?: Timers; onSaid?: (said: string) => void; highlighter?: Highlighter | null }): { remove(): void; keyboard(): void; link: PictureLink; highlight: { draw(): void } | null } {
   const doc = o.document ?? host.ownerDocument;
   const URLs = o.url ?? (globalThis as any).URL;
   const frame = doc.createElement('div');
@@ -753,6 +805,9 @@ export function mountViewer(host: any, o: { website: Website; client: Pick<Brows
   field.style.pointerEvents = 'none';
   frame.append(img, field);
   host.append(frame);
+  // where Claude is about to press: drawn over the picture (highlight.ts), after the picture and the keyboard's field
+  const highlighter = o.highlighter ?? currentHighlighter();
+  let ring: { remove(): void; draw(): void } | null = null;
 
   let size = { width: 0, height: 0 };
   let url = '';
@@ -777,7 +832,7 @@ export function mountViewer(host: any, o: { website: Website; client: Pick<Brows
     out: {
       tap: (x, y) => { then(() => o.website.tap(x, y)); field.focus({ preventScroll: true }); },
       scroll: (x, y, dy) => then(() => o.website.scroll(x, y, dy)),
-      view: (v) => { img.style.transform = `translate(${v.panX * 100}%, ${v.panY * 100}%) scale(${v.zoom})`; },
+      view: (v) => { img.style.transform = `translate(${v.panX * 100}%, ${v.panY * 100}%) scale(${v.zoom})`; ring?.draw(); },
     },
   });
   const on = (el: any, ev: string, fn: (e: any) => void, opts?: any) => { el.addEventListener(ev, fn, opts); return () => el.removeEventListener(ev, fn, opts); };
@@ -805,10 +860,15 @@ export function mountViewer(host: any, o: { website: Website; client: Pick<Brows
     }),
     on(frame, 'keydown', (e) => { if (e.target === frame && (e.key.length === 1 || keyOf(e.key))) { field.focus({ preventScroll: true }); } }),
   ];
+  if (highlighter) {
+    const rect = (el: any): Box => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; };
+    ring = mountHighlight(frame, { highlighter, document: doc, box, area: () => rect(frame), frame: () => size, view: () => g.view() });
+  }
   link.start();
   return {
     link,
+    highlight: ring,
     keyboard() { field.style.pointerEvents = 'auto'; field.focus({ preventScroll: true }); },
-    remove() { link.stop(); offs.forEach((f) => f()); if (url) URLs.revokeObjectURL(url); frame.remove(); },
+    remove() { link.stop(); offs.forEach((f) => f()); ring?.remove(); if (url) URLs.revokeObjectURL(url); frame.remove(); },
   };
 }
