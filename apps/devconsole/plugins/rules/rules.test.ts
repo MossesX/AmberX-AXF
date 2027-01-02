@@ -162,6 +162,23 @@ async function main() {
   check('a no with nothing waiting says so', (await run('keep')).kept === false);
   await run('show', { id: thirteen.id });
   const open13 = await run('screen', { width: 1440 });
+
+  /* ---------------------------------------------------------------- the app pass: shared pieces, no bare parts */
+  {
+    const { CONTROL_SELECTORS } = await import('../../../../framework/libs/polish/controls');
+    const { polishFindingsInText } = await import('../../../../framework/libs/polish/check');
+    const phone13 = await run('screen', { width: 390, height: 800 });
+    // the screen is a panes@1 document: the framework's panes drawing gives it the shared header (the panes head the
+    // polish library dresses), the list's loading shimmer and its empty piece, and the opened rule's cards. It writes
+    // no look of its own into the document (one-off styles).
+    const looks: string[] = [];
+    for (const doc of [open13, phone13]) JSON.stringify(doc, (k, v) => { if (['style', 'className', 'class', 'css'].includes(k)) looks.push(k); return v; });
+    check('its screen is drawn by the shared panes pieces (header, loading, empty, cards), with no look of its own', [open13, phone13].every((d: any) => d.kind === 'panes' && d.title === 'Rules' && d.layout && d.parts) && looks.length === 0, looks);
+    check('its header is the shared header piece the polish library dresses', CONTROL_SELECTORS.header.split(', ').includes('.fx-panes__head'));
+    // the polish check on the file that answers its screen (it has no screen.ts), with the known offenders list left out
+    const found = polishFindingsInText('apps/devconsole/plugins/rules/index.ts', fs.readFileSync(path.resolve(here, 'index.ts'), 'utf8'), 'devconsole/plugins/rules');
+    check('its screen writes no keyframes, times or sounds of its own (the polish check, no known offenders)', found.length === 0, found.map((f) => `${f.file}:${f.line} ${f.found}`));
+  }
   const st13 = open13.rule.state;
   check('the opened rule shows the three states, each with its word and a short line on what it does', st13.options.length === 3 && st13.options.map((o: any) => o.label).join() === 'On,Watch,Off'
     && /stops a build/.test(st13.options[0].does) && /would have stopped and stops nothing/.test(st13.options[1].does) && /does nothing/.test(st13.options[2].does) && st13.options.filter((o: any) => o.on).length === 1 && st13.options[1].on, st13.options);
