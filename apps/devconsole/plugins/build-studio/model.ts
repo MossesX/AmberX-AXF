@@ -2341,7 +2341,7 @@ export const keptPiecesOf = (it: Rec | null | undefined): KeptPiece[] => (isObj(
  * stays a build of its own, still naming its parent). With such a sub build and no answer it is refused, so the screen
  * asks. A sub build that has landed always stays. A sub build the pipeline has cannot be archived: recall it, or keep it.
  */
-export function archiveWithSubs(doc: Doc, ref: unknown, o: { subBuilds?: unknown; by?: string; reason?: string } = {}): { rows: Rec[]; item: Item; archivedSubs: Item[]; keptSubs: Item[] } {
+export function archiveWithSubs(doc: Doc, ref: unknown, o: { subBuilds?: unknown; by?: string; reason?: string; at?: string } = {}): { rows: Rec[]; item: Item; archivedSubs: Item[]; keptSubs: Item[] } {
   const it = find(doc, ref);
   if (!EDITABLE.has(it.status) && it.status !== 'landed') throw new Refused(`${q(it.title)} is ${STATUS[it.status]!.label.toLowerCase()}: the pipeline has it, so it can't be archived now (recall it first)`, 'conflict');
   const open = subBuildsOf(doc, it.id).filter(subBuildOpen);
@@ -2352,7 +2352,7 @@ export function archiveWithSubs(doc: Doc, ref: unknown, o: { subBuilds?: unknown
   const going = answer === 'archive' ? open : [];
   const busy = going.find((s) => !EDITABLE.has(s.status));
   if (busy) throw new Refused(`the sub build ${q(busy.title)} is ${STATUS[busy.status]!.label.toLowerCase()}: the pipeline has it, so it can't be archived now (recall it first, or keep it)`, 'conflict');
-  const at = now();
+  const at = o.at || now(); // the caller's clock when it has one (the store's), so archives in one millisecond still keep their order
   const rows = [
     archiveRow(clone(it), { kind: 'plan', by: o.by, reason: o.reason, at }),
     ...going.map((s) => archiveRow(clone(s), { kind: 'plan', by: o.by, reason: text(o.reason, 1500) || `archived with ${q(it.title)}, the build it came from`, plan: it, at })),

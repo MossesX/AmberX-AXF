@@ -468,7 +468,7 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
   const queueLandedSubBuilds = () => worked((doc) => queueLandedSubs(doc));
 
   const archiveBuild = async (ref: string, a: ArchiveBuild = {}): Promise<ArchivedBuild> => {
-    const out = await worked((doc) => archiveWithSubs(doc, ref, a), (r) => r.rows as Row[]);
+    const out = await worked((doc) => archiveWithSubs(doc, ref, { ...a, at: now() }), (r) => r.rows as Row[]);
     return { archived: out.rows.map((r) => listed(r as Row, ARCHIVE_LIGHT)), keptSubBuilds: out.keptSubs.map((it) => it.id) };
   };
 
