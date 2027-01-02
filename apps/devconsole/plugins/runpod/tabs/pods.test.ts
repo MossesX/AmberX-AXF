@@ -401,7 +401,7 @@ async function main() {
     const missing = presses(pv).filter((x: any) => !allIds.has(x.command));
     check('every press on it is a registered command', !missing.length, missing.map((x: any) => x.command));
     const heard: any = await shell.voice('new pod');
-    check('by voice from the phone: "new pod" opens the New pod dialog', heard.ok && /comes with a new tab/.test(heard.said ?? '') && ((await shell.run('runpod.pods.view', {})) as any).dialog?.id === 'pods-new', heard);
+    check('by voice from the phone: "new pod" opens the New pod dialog', heard.ok && /say what you want it for/i.test(heard.said ?? '') && ((await shell.run('runpod.pods.view', {})) as any).dialog?.id === 'pods-new', heard);
     const listed: any = await shell.voice('list my pods');
     check('by voice: "list my pods" answers in words, RunPod not answering included', listed.ok && /0 pods/.test(listed.said ?? ''), listed);
     const none: any = await shell.voice('start pod banana');

@@ -28,6 +28,7 @@
  */
 import type { BuiltinScreen, Block } from './builtin';
 import type { BrokerAnswer, PodAsk } from './contract';
+import { NEWPOD_MANIFEST, isNewPodCommand, type NewPodScreen } from '../newpod/screen';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Rec = Record<string, any>;
@@ -64,6 +65,8 @@ export const PODS_TAB_MANIFEST = Object.freeze([
   { id: 'pods.yes', label: 'Yes: do what the pod question asks', effect: 'host', takes: '{ ask? } (none = the question on screen)', phrases: ['yes start the pod', 'yes delete the pod', 'yes make the disk bigger', 'yes go ahead with the pod'], group: 'Pods' },
   { id: 'pods.no', label: 'No: take the pod question back', effect: 'host', takes: '{ ask? } (none = the question on screen)', phrases: ['no do not start the pod', 'no keep the pod', 'no leave the pod'], group: 'Pods' },
   { id: 'pods.close', label: 'Close the pod dialog', effect: 'read', takes: '{ add?: true (then open Add tab) }', phrases: ['close the pod dialog', 'not now for the pod'], group: 'Pods' },
+  // the New pod dialog's own (newpod/screen.ts): plain words, Claude's pick, the cheaper one, saved setups
+  ...NEWPOD_MANIFEST,
 ]);
 
 /** The plain line under every technical word the tab shows. */
@@ -114,6 +117,8 @@ export interface PodsTabOptions {
   logLines?: number;
   /** open the app's Add tab (a new pod comes with a new tab) */
   addTab?: () => Promise<unknown>;
+  /** the New pod dialog (newpod/screen.ts): a pod from plain words; without it, New pod points to Add tab */
+  newPod?: NewPodScreen;
 }
 
 export interface PodsTabAnswer { ok: boolean; said: string; code?: string; [k: string]: unknown }
@@ -250,7 +255,10 @@ export function createPodsTab(o: PodsTabOptions): PodsTab {
       problem = null;
       return { ok: true, said: sum };
     },
-    [PODS_TAB_COMMANDS.add]: async () => { dialog = { kind: 'new' }; return { ok: true, said: 'A new pod comes with a new tab: open one with Add tab. Nothing starts until you say yes.' }; },
+    [PODS_TAB_COMMANDS.add]: async () => {
+      dialog = { kind: 'new' };
+      if (o.newPod) { await o.newPod.open(); return { ok: true, said: 'New pod: say what you want it for. Claude picks it and shows the price; nothing starts until you say yes.' }; }
+      return { ok: true, said: 'A new pod comes with a new tab: open one with Add tab. Nothing starts until you say yes.' }; },
     [PODS_TAB_COMMANDS.start]: (args) => act('start', args),
     [PODS_TAB_COMMANDS.stop]: (args) => act('stop', args),
     [PODS_TAB_COMMANDS.restart]: (args) => act('restart', args),
@@ -472,13 +480,19 @@ export function createPodsTab(o: PodsTabOptions): PodsTab {
     let d: Rec | null = null;
     if (dialog?.kind === 'ask') { const ask = dialog.ask; const q = waiting.find((x) => x.id === ask); d = q ? askDialog(q) : null; if (!q) dialog = null; }
     else if (dialog?.kind === 'change') { d = changeDialog(dialog); if (!d) dialog = null; }
-    else if (dialog?.kind === 'new') d = newDialog();
+    else if (dialog?.kind === 'new') { d = o.newPod ? await o.newPod.dialog() : newDialog(); if (!d) dialog = null; }
     return { blocks, dialog: d };
   }
 
   return {
     view,
     async run(command, args = {}) {
+      if (o.newPod && isNewPodCommand(command)) {
+        // the New pod dialog's presses: it stays up until it says it is closed
+        const r = await o.newPod.run(command, args as Rec);
+        dialog = o.newPod.isOpen() ? { kind: 'new' } : (dialog?.kind === 'new' ? null : dialog);
+        return r;
+      }
       const fn = commands[command];
       if (!fn) return { ok: false, code: 'not_available', said: `The Pods tab has no "${command}".` };
       try { return await fn(args as Rec); } catch (e) {

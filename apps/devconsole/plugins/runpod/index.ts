@@ -22,6 +22,9 @@ import { createRunpodService } from './service';
 import { BROKER_CALLS, createBrokerDoor, type BrokerCall, type BrokerDoor } from './tabs/contract';
 import { createTabRegistry, type TabRegistry } from './tabs/registry';
 import { PODS_TAB_MANIFEST, createPodsTab, type PodsTab } from './tabs/pods';
+import { claudeThroughShell, createPodPicker } from './newpod/picker';
+import { createNewPodScreen } from './newpod/screen';
+import { T_SETUPS, createSetups } from './newpod/setups';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Args = Record<string, unknown>;
@@ -50,7 +53,10 @@ function partsOf(ctx: PluginContext): Parts {
     hasKey: async () => { const r = await service.key.has(); return r.ok ? r.data.has : null; },
   });
   // the built-in Pods tab: every pod of every tab, on the same manager (tabs/pods.ts)
-  const podsTab = createPodsTab({ id: ctx.id, pods, addTab: () => app.adding() });
+  // New pod from plain words (newpod/): Claude's pick on Brett's subscription, checked against RunPod's list
+  const picker = createPodPicker({ guard: service.guard, claude: claudeThroughShell(ctx.run as any) });
+  const newPod = createNewPodScreen({ id: ctx.id, picker, setups: createSetups({ table: () => ctx.table(T_SETUPS) }), made: () => pods.refresh() });
+  const podsTab = createPodsTab({ id: ctx.id, pods, addTab: () => app.adding(), newPod });
   // the pods first (what the store keeps), then the tabs that were open
   const loaded = pods.load().then(() => app.load()).catch(() => undefined);
   p = { app, connect, pods, door, registry, podsTab, loaded };
