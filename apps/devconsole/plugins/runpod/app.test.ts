@@ -109,7 +109,7 @@ async function pure() {
     && [389, 719, 720, 1200, 0, -1].every((w) => here.pageNarrow(w) === engine.pageNarrow(w)) && here.pageAddress('view:x', 'button', 'a b/c') === engine.pageAddress('view:x', 'button', 'a b/c'));
   check('built-in tabs are Claude, Pods, Website, Lessons, Power, in that order', BUILTIN_TABS.map((t) => t.title).join() === 'Claude,Pods,Website,Lessons,Power' && BUILTIN_TABS.map((t) => t.id).join() === 'claude,pods,website,lessons,power');
   // the built-ins filled so far (each by its own step, tested in its own file); the others are not ready and empty
-  const FILLED = new Set(['pods', 'website']);
+  const FILLED = new Set(['pods', 'website', 'power']);
   check('each built-in not filled yet is not ready and has an empty screen', BUILTIN_TABS.filter((t) => !FILLED.has(t.id)).every((t) => t.ready === false && Array.isArray(t.screen({ tab: t.id, narrow: false, run })) && (t.screen({ tab: t.id, narrow: false, run }) as any[]).length === 0));
   check('the filled built-ins are ready', BUILTIN_TABS.filter((t) => FILLED.has(t.id)).every((t) => t.ready === true));
 
