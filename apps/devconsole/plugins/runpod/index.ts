@@ -6,6 +6,10 @@
  * contract and the Add tab list are `tabs/`; the pods are `pods/manager.ts` (kept in the `pods` table); RunPod
  * itself is reached only through `service/` (the key on axHub, every cost asked first); Connect is `connect.ts`.
  *
+ * RunPod always opens on its tabs, key or no key; RunPod's settings (the Connect screen while not connected) open
+ * only through `connect.show` (app.ts OPEN_SETTINGS_COMMAND), and a press that needs the missing key says so with the
+ * button there (`keyless`).
+ *
  * Every press on its page is one of these commands, so it works the same by a tap, by voice from the phone, by REST
  * and by MCP. Its settings page is made by the framework from plugin.json (the key, the most per hour).
  *
@@ -27,7 +31,7 @@
  * is its one door.
  */
 import type { PluginContext, PluginModule, PluginRun } from '../../../../framework/core/amberx-plugin-contract';
-import { createRunpodApp, tableTabStore, type RunpodApp } from './app';
+import { OPEN_SETTINGS_LABEL, createRunpodApp, tableTabStore, type RunpodApp } from './app';
 import { createConnect, type Connect } from './connect';
 import { createPodManager, type PodManager } from './pods/manager';
 import { createPodStore } from './pods/store';
@@ -61,6 +65,8 @@ const PLUGIN = 'runpod';
 interface Parts {
   app: RunpodApp; connect: Connect; pods: PodManager; door: BrokerDoor; registry: TabRegistry; podsTab: PodsTab; powerTab: PowerTab; watch: Watch; claude: ClaudeTab;
   loaded: Promise<unknown>;
+  /** whether a RunPod key is kept: true, false, or null when axHub could not be read */
+  hasKey(): Promise<boolean | null>;
   /** the latest look at RunPod (strip, badge, warnings), and when it was started */
   looked: Promise<unknown>; lookedAt: number;
   /** look again now: after the key changed, after a pod was made */
@@ -99,9 +105,9 @@ function partsOf(ctx: PluginContext): Parts {
   const door = createBrokerDoor(pods);
   const registry = createTabRegistry({ run: ctx.run as any, self: ctx.id });
   const connect = createConnect({ service, id: ctx.id });
+  const hasKey = async (): Promise<boolean | null> => { try { const r = await service.key.has(); return r.ok ? r.data.has : null; } catch { return null; } };
   const app = createRunpodApp({
-    id: ctx.id, run: ctx.run as any, registry, pods, door, connect, store: tableTabStore(ctx.table('tabs')),
-    hasKey: async () => { const r = await service.key.has(); return r.ok ? r.data.has : null; },
+    id: ctx.id, run: ctx.run as any, registry, pods, door, connect, store: tableTabStore(ctx.table('tabs')), hasKey,
   });
   // the built-in Pods tab: every pod of every tab, on the same manager (tabs/pods.ts)
   // New pod from plain words (newpod/): Claude's pick on Brett's subscription, checked against RunPod's list
@@ -175,7 +181,7 @@ function partsOf(ctx: PluginContext): Parts {
   // then the first look at RunPod, for the strip and the badge (every minute after that, from start())
   const looked = loaded.then(() => watch.look()).catch(() => undefined);
   const q: Parts = {
-    app, connect, pods, door, registry, podsTab, powerTab, watch, claude, loaded, looked, lookedAt: Date.now(),
+    app, connect, pods, door, registry, podsTab, powerTab, watch, claude, loaded, hasKey, looked, lookedAt: Date.now(),
     relook: () => { q.lookedAt = Date.now(); q.looked = loaded.then(() => watch.look()).catch(() => undefined); return q.looked; },
     guard: service.guard, sources, usage,
   };
@@ -414,9 +420,28 @@ function pluginOf(p: Parts, args: Args): string {
 }
 const tabOf = (args: Args) => str(args.tab ?? args.words, 120);
 
+/**
+ * A press that did not go through while no RunPod key is kept: the missing key is why. It is still a "no" (the
+ * shell's failure), in plain words saying so, and the page shows the same line with the button to RunPod's settings
+ * (app.ts `needsKey`); nothing is opened by itself. null = a key is kept (or axHub could not say): the press failed
+ * for its own reason.
+ */
+/** the failures that are the press's own (no such pod, nothing typed, refused): said as they are, key or no key */
+const OWN_NO = new Set(['not_found', 'invalid', 'refused', 'needs_yes', 'needs_stop']);
+async function keyless(p: Parts, code?: unknown): Promise<Error | null> {
+  if (typeof code === 'string' && OWN_NO.has(code)) return null;
+  if ((await p.hasKey()) !== false) return null;
+  const r = p.app.needsKey();
+  return fail('failed', `${r.said} Say "connect runpod", or press ${OPEN_SETTINGS_LABEL}.`);
+}
+
 const connectRun = (name: string): PluginRun => async (args, ctx) => {
   const p = await ready(ctx);
-  if (name === 'connect.show') p.app.connect();
+  if (name === 'connect.show') {
+    // the one way to RunPod's settings (OPEN_SETTINGS_COMMAND): the app opens (or comes to the front) on them
+    p.app.settings();
+    await Promise.resolve(ctx.run('amberx.open', { app: ctx.id })).catch(() => undefined);
+  }
   const r = await p.connect.run(name, args);
   // a key put in, replaced, tested or removed: the strip and the badge look at RunPod again with it
   if (r.ok && name !== 'connect.show' && name !== 'connect.close' && name !== 'connect.limit') await p.relook();
@@ -433,16 +458,18 @@ const broker = (call: BrokerCall): PluginRun => async (args, ctx) => {
 
 /** A command of the Pods tab: a "no" goes back as the shell's failure, with its plain words. */
 const podsRun = (name: string): PluginRun => async (args, ctx) => {
-  const r = await (await ready(ctx)).podsTab.run(name, args);
-  if (!r.ok) throw fail(r.code ?? 'failed', r.said);
+  const p = await ready(ctx);
+  const r = await p.podsTab.run(name, args);
+  if (!r.ok) throw (await keyless(p, r.code)) ?? fail(r.code ?? 'failed', r.said);
   const { ok: _ok, ...rest } = r;
   return { screen: PLUGIN, ...rest };
 };
 
 /** A command of the Power tab: a "no" goes back as the shell's failure, with its plain words. */
 const powerRun = (name: string): PluginRun => async (args, ctx) => {
-  const r = await (await ready(ctx)).powerTab.run(name, args);
-  if (!r.ok) throw fail(r.code ?? 'failed', r.said);
+  const p = await ready(ctx);
+  const r = await p.powerTab.run(name, args);
+  if (!r.ok) throw (await keyless(p, r.code)) ?? fail(r.code ?? 'failed', r.said);
   const { ok: _ok, ...rest } = r;
   return { screen: PLUGIN, ...rest };
 };
@@ -548,7 +575,13 @@ const own: Record<string, PluginRun> = {
     }
   },
   // every voice command of the Pods, Lessons and Website groups (commands/index.ts), once the app's parts are made
-  ...Object.fromEntries(Object.entries(runpodCommandRuns()).map(([id, run]) => [id, (async (args, ctx) => { await ready(ctx); return run(args, ctx); }) as PluginRun])),
+  ...Object.fromEntries(Object.entries(runpodCommandRuns()).map(([id, run]) => [id, (async (args, ctx) => {
+    const p = await ready(ctx);
+    let r: unknown;
+    try { r = await run(args, ctx); } catch (e) { throw (await keyless(p, (e as { code?: unknown } | null)?.code)) ?? e; }
+    if (r && typeof r === 'object' && (r as Rec).ok === false) { const k = await keyless(p, (r as Rec).code); if (k) throw k; }
+    return r;
+  }) as PluginRun])),
   ...Object.fromEntries(['connect.show', 'connect.save', 'connect.test', 'connect.replace', 'connect.remove', 'connect.limit', 'connect.close'].map((n) => [n, connectRun(n)])),
 };
 
