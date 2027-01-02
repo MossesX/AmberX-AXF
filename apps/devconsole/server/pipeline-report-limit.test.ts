@@ -125,7 +125,7 @@ async function main() {
       readOnServer = read.bytes;
       const headers: Record<string, string | undefined> = {};
       for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(',') : v;
-      if (read.tooBig) { res.shouldKeepAlive = false; res.on('finish', () => { setTimeout(() => req.destroy(), 2_000).unref(); }); }
+      if (read.tooBig) { res.on('finish', () => { req.resume(); setTimeout(() => req.destroy(), 2_000).unref(); }); }
       void host.handle({ method: req.method ?? 'GET', url: req.url ?? '/', headers, body: read.body, ...(read.tooBig ? { bodyTooBig: true } : {}) }).then((r) => { res.writeHead(r.status, r.headers); res.end(r.body); });
     }, () => { res.destroy(); });
   });

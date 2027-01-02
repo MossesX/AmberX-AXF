@@ -392,13 +392,15 @@ async function main() {
     // a file's bytes never go through the shell: straight to the file service and back, as streams
     if (relay && (req.url ?? '').startsWith('/api/files/')) { void asking.exit(() => relay!.handle(req, res)).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); return; }
     // the body is read up to its address's limit (1 MB on /api/shell/run, 64 KB elsewhere) and no further: over it the
-    // read stops, the host refuses it with the limit named, and the connection is closed so the rest is never taken in
+    // read stops, the host refuses it with the limit named, and the connection is closed so the rest is never taken in.
+    // After the answer the rest is drained and thrown away (never kept) for up to 2 s before the close: closing with
+    // unread bytes makes the kernel reset the connection, and the client then loses the refusal it was sent.
     req.on('error', () => { res.destroy(); });
     void readBody(req, bodyLimitOf(req.url), req.headers['content-length']).then((read) => {
       const headers: Record<string, string | undefined> = {};
       for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(',') : v;
       const request: HostRequest = { method: req.method ?? 'GET', url: req.url ?? '/', headers, body: read.body, ...(read.tooBig ? { bodyTooBig: true } : {}) };
-      if (read.tooBig) { res.shouldKeepAlive = false; res.on('finish', () => { setTimeout(() => req.destroy(), 2_000).unref(); }); }
+      if (read.tooBig) { res.on('finish', () => { req.resume(); setTimeout(() => req.destroy(), 2_000).unref(); }); }
       // nobody is asking yet: the host says who, from the hub's signed answer, before anything is read or saved
       void hubSession.run(hubCookieOf(headers.cookie), () => asking.exit(() => host.handle(request))).then((r) => send(req, res, r));
     }, () => { res.destroy(); });
