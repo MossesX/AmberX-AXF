@@ -22,6 +22,8 @@
  *   - The keys and sign-ins a step needs are asked for (`keys(job)`) when it starts, handed to that one step (on a pod
  *     in its start call, on the VPS in its own environment) and dropped when it ends. They are in no answer and no
  *     log line: every line that leaves here has them blacked out, as written, URL-encoded and in base64.
+ *   - How many steps run at once is the slot limit's to say (`slotlimit.ts`, asked by the driver before it comes
+ *     here). A step it holds back is `back` with the reason (`waitingOutcome`): nothing of it was started.
  *   - When a step ends, every process it started is ended too. On a pod the runner does it (its process group and its
  *     marker) and says how many were left. On the VPS the step leads a process group of its own and carries
  *     `AXF_STEP_RUN=<id>`; when it finishes, fails, is stopped or times out the whole group and every process with
@@ -408,6 +410,18 @@ export interface Dispatch {
   stop(id: string): Promise<boolean>;
   /** The steps running through this dispatch now, and where. */
   running(): Array<{ id: string } & Placed>;
+}
+
+/**
+ * The result of a step that was not started because every step slot is taken (the slot limit): it is back in line,
+ * never done, nothing of it ran anywhere. `where` is the side the slots are on.
+ */
+export function waitingOutcome(job: Pick<StepJob, 'id' | 'branch'>, where: Where, why: string): StepOutcome {
+  const w: Where = where === 'runpod' ? 'runpod' : 'vps';
+  return {
+    $axf: DISPATCH_SCHEMA, id: job.id, where: w, said: WHERE_SAID[w], pod: '', podName: '', state: 'back', done: false, backInLine: true,
+    why: String(why ?? '').slice(0, 900) || 'Every step slot is taken. The step waits.', branch: job.branch, commit: '', pushed: false, exitCode: null, left: 0,
+  };
 }
 
 const placedOn = (where: Where, seat?: Seat | null): Placed => ({ where, said: WHERE_SAID[where], pod: seat?.pod ?? '', podName: seat?.podName ?? '' });
