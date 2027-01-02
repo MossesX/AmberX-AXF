@@ -63,9 +63,10 @@ async function run(command, args = {}, quiet = false, say = false, after = null)
       toast(r.undo ? r.said.replace(/ Say "undo[^"]*" to [a-z ]+\.$/, '') : r.said, 'success', undo ? { label: r.undo.label ?? 'Undo', title: 'Take this change back', command: undo, address: `view:${command.split('.')[0]}/button:toast-undo`, press: () => { void run(undo, r.undo.args ?? {}, false, true); } } : null);
     }
     // an answer that hands over words to copy (`copy`) puts them on the clipboard: the press was the person's own
-    // an answer that hands over a file (`file`, `name`) is saved by the browser; one that names a page (`openUrl`) opens it
+    // an answer that hands over a file (`file`, `name`) is saved by the browser; one that names a page (`openUrl`) opens it,
+    // one that asks to listen, to be read aloud or for the keyboard gets that (amberx-answer@1, desk/answer.mjs), once
     if (r.ok && r.file && typeof r.file === 'object' && typeof r.name === 'string' && !quiet) downloadFile(r);
-    if (r.ok && typeof r.openUrl === 'string' && r.openUrl && !quiet) openAnswered(r.openUrl);
+    if (!quiet) honourAnswer(r, command);
     // a leave of the desktop (desktop-leave@1): the AXF Console app puts it away; a plain browser has nothing to leave to
     if (r.ok && r.leave && typeof r.leave === 'object' && !quiet) { leaveSeen = Math.max(leaveSeen, Number(r.leave.n) || 0); leaveDesktop(); }
     if (r.ok && typeof r.copy === 'string' && r.copy) { try { await navigator.clipboard.writeText(r.copy); } catch { toast('This browser did not let the page copy that. The words are in the answer.', 'warning'); } }
