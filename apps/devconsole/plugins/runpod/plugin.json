@@ -1,0 +1,59 @@
+{
+  "$axf": "amberx-plugin@1",
+  "id": "runpod",
+  "label": "RunPod",
+  "version": "0.1.0",
+  "description": "As many tabs as you want, each one running its own program on its own rented RunPod computer. Every tab is a plugin; tabs keep running while you look at another one. Nothing that costs money starts until you say yes.",
+  "icon": "cloud",
+  "single": true,
+  "audience": "owner",
+  "titleBar": {
+    "left": ["logo-name"],
+    "middle": [],
+    "right": ["clock", "account", "gear"]
+  },
+  "window": { "minSize": { "w": 320, "h": 360 } },
+  "commands": [
+    { "id": "screen", "label": "The RunPod page", "effect": "host", "takes": "{ width? }", "phrases": ["runpod page", "draw the runpod page"], "group": "Screen" },
+    { "id": "open", "label": "Open RunPod", "effect": "read", "phrases": ["runpod", "open runpod", "show runpod", "open the runpod app"], "group": "Tabs" },
+    { "id": "tabs", "label": "What tabs are open", "effect": "read", "phrases": ["what tabs are open", "list the runpod tabs", "which tabs are open"], "group": "Tabs" },
+    { "id": "tab.show", "label": "Show a tab", "effect": "change", "takes": "{ tab } (its id or its name)", "phrases": ["show tab *", "go to tab *", "switch to tab *", "runpod show *"], "group": "Tabs" },
+    { "id": "tab.adding", "label": "Add tab", "effect": "read", "phrases": ["add tab", "add a tab", "new tab", "new runpod tab", "what tabs can i add"], "group": "Tabs" },
+    { "id": "tab.add", "label": "Open a new tab of a plugin", "effect": "change", "takes": "{ plugin }", "phrases": ["add a * tab", "open a new * tab", "new * tab"], "group": "Tabs" },
+    { "id": "tab.close", "label": "Close a tab", "effect": "change", "takes": "{ tab, confirm?: true (close it), stop?: true (stop its pod too) } (without confirm it asks first)", "phrases": ["close tab *", "close the * tab"], "group": "Tabs" },
+    { "id": "tab.close.stop", "label": "Close a tab and stop its pod", "effect": "change", "takes": "{ tab }", "phrases": ["close tab * and stop its pod", "stop the pod and close tab *", "yes stop the pod and close it"], "group": "Tabs" },
+    { "id": "tab.keep", "label": "Keep the tab open", "effect": "read", "phrases": ["keep the tab open", "keep it open", "close add tab"], "group": "Tabs" },
+    { "id": "tab.find", "label": "Look for tab plugins again", "effect": "read", "phrases": ["look for tab plugins", "find tab plugins again"], "group": "Tabs" },
+    { "id": "tab.hello", "label": "A tab plugin says it is there", "effect": "host", "takes": "{ plugin }", "phrases": ["runpod tab plugin hello"], "group": "Tabs" },
+    { "id": "pod.list", "label": "A tab plugin lists its own pods", "effect": "host", "takes": "{ key }", "phrases": ["runpod broker list"], "group": "Pods" },
+    { "id": "pod.start", "label": "A tab plugin asks for its pod to start", "effect": "host", "takes": "{ key, tab, pod }", "phrases": ["runpod broker start"], "group": "Pods" },
+    { "id": "pod.stop", "label": "A tab plugin stops its pod", "effect": "host", "takes": "{ key, tab, pod }", "phrases": ["runpod broker stop"], "group": "Pods" },
+    { "id": "pod.price", "label": "A tab plugin reads its pod's price", "effect": "host", "takes": "{ key, tab, pod }", "phrases": ["runpod broker price"], "group": "Pods" },
+    { "id": "pod.time", "label": "A tab plugin reads its pod's time", "effect": "host", "takes": "{ key, tab, pod }", "phrases": ["runpod broker time"], "group": "Pods" },
+    { "id": "pod.logs", "label": "A tab plugin reads its pod's logs", "effect": "host", "takes": "{ key, tab, pod, lines? }", "phrases": ["runpod broker logs"], "group": "Pods" },
+    { "id": "pod.used", "label": "A tab plugin says its pod was used", "effect": "host", "takes": "{ key, tab, pod }", "phrases": ["runpod broker used"], "group": "Pods" },
+    { "id": "connect.show", "label": "Open Connect", "effect": "read", "phrases": ["open runpod connect", "connect runpod", "runpod key"], "group": "Connect" },
+    { "id": "connect.save", "label": "Connect", "effect": "host", "takes": "{ key }", "phrases": ["save the runpod key"], "group": "Connect" },
+    { "id": "connect.test", "label": "Test the key", "effect": "read", "phrases": ["test the runpod key", "test runpod", "does the runpod key work"], "group": "Connect" },
+    { "id": "connect.replace", "label": "Replace the key", "effect": "host", "takes": "{ key? } (without a key it opens the field)", "phrases": ["replace the runpod key", "change the runpod key"], "group": "Connect" },
+    { "id": "connect.remove", "label": "Remove the key", "effect": "remove", "takes": "{ yes?: true } (without it, asks first)", "phrases": ["remove the runpod key", "disconnect runpod"], "group": "Connect" },
+    { "id": "connect.limit", "label": "Set the most per hour", "effect": "change", "takes": "{ value: US dollars an hour }", "phrases": ["set the runpod limit to *", "set the most per hour to *"], "group": "Connect" },
+    { "id": "connect.close", "label": "Close the Connect dialog", "effect": "read", "phrases": ["close the runpod dialog"], "group": "Connect" }
+  ],
+  "settings": [
+    { "key": "apiKey", "label": "RunPod key", "type": "secret", "default": "", "section": "RunPod key", "hint": "An API key is a long password RunPod makes for you. It is locked away on axHub and never shown again. Connect (at the end of the tab row) tests it before it is kept." },
+    { "key": "maxPerHour", "label": "Most a pod may cost an hour", "type": "number", "default": 0, "min": 0, "max": 1000, "step": 0.1, "unit": "US dollars an hour", "section": "Spending", "hint": "A pod that costs more is refused. With no limit set (0), nothing that costs money starts." }
+  ],
+  "tables": [
+    { "id": "tabs", "label": "RunPod tabs: which tabs are open, of which plugin, in what order" },
+    { "id": "pods", "label": "RunPod pods: which tab plugin each belongs to, what it is for, and what it cost" },
+    { "id": "asks", "label": "RunPod questions waiting for a yes: starting or making a pod, a bigger disk, deleting" },
+    { "id": "power-usage", "label": "What each build step used (CPU, memory, time)" },
+    { "id": "power-state", "label": "Power: the measurements' summary and version" }
+  ],
+  "events": [
+    { "id": "tab.opened", "label": "A RunPod tab was opened" },
+    { "id": "tab.closed", "label": "A RunPod tab was closed" }
+  ],
+  "builtWith": { "model": "claude-opus-5-5", "builtAt": "2027-01-02" }
+}

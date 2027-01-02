@@ -15,8 +15,8 @@ file is the contract it talks to.
 | `runner.test.mjs` | The tests (no RunPod, no Claude: a made-up step against a bare repo in a temp folder). |
 
 ```bash
-docker build -f apps/devconsole/plugins/runpod/pod/Dockerfile -t axf-build-pod:latest .
-node apps/devconsole/plugins/runpod/pod/runner.test.mjs      # AXF_POD_DOCKER_TEST=1 also builds the image and looks inside
+docker build -f services/runpod-build-pod/Dockerfile -t axf-build-pod:latest .
+node services/runpod-build-pod/runner.test.mjs      # AXF_POD_DOCKER_TEST=1 also builds the image and looks inside
 ```
 
 ## Making a pod

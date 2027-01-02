@@ -1,6 +1,6 @@
 // Tests for the build pod's step runner (runpod-step-runner@1). No real RunPod and no real Claude: the runner runs
 // locally on a made-up step (AXF_STEP_CMD) against a bare repo in a temp folder that stands in for GitHub.
-//   node apps/devconsole/plugins/runpod/pod/runner.test.mjs
+//   node services/runpod-build-pod/runner.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
@@ -263,7 +263,7 @@ test('nothing of a key is in the image', () => {
     for (const s of srcs) assert.ok(allowed.includes(s), `COPY ${s} is not in the allowed context`);
   }
   const redact = redactor([]);
-  const root = path.resolve(HERE, '../../../../..');
+  const root = path.resolve(HERE, '../..');
   for (const a of allowed) { const text = fs.readFileSync(path.join(root, a), 'utf8'); assert.equal(redact(text), text, `${a} holds something shaped like a key`); }
   // When docker is here and asked for (AXF_POD_DOCKER_TEST=1), build the image and look inside it too.
   if (process.env.AXF_POD_DOCKER_TEST === '1' && spawnSync('docker', ['version'], { stdio: 'ignore' }).status === 0) {

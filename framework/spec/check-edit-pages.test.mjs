@@ -90,8 +90,9 @@ try {
   // ---- today's plugins pass
   {
     const units = findUnits(DEFAULT_ROOT).map((u) => u.name);
-    ok(units.length >= 2 && units.every((n) => NOT_WIRED_YET.includes(n)), `every app and plugin of the new console there is today is on the not-wired-yet list (${units.length})`);
     const r = checkEditPages();
+    // one that is not on the list is a new app or plugin: it is checked like any other (the next line holds it)
+    ok(units.length >= 2 && units.every((n) => NOT_WIRED_YET.includes(n) || !r.failures.some((f) => f.name === n)), `every app and plugin of the new console there is today is on the not-wired-yet list or wired (${units.length})`);
     ok(r.ok && r.failures.length === 0 && r.list.length === 0, 'the check passes on the real repo', words(r));
     ok(NOT_WIRED_YET.every((n) => NOT_WIRED_YET_FROZEN.includes(n)), 'the list holds only names from its frozen record');
     ok(NOT_WIRED_YET_FROZEN.every((n) => JAN_1_2027.includes(n)), 'the frozen record holds only the names there were on Jan 1 2027: it can lose a name, never gain one');

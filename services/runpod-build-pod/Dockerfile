@@ -2,7 +2,7 @@
 #
 # Build context is the repo root; Dockerfile.dockerignore beside this file lets in only this folder and the model
 # policy, so no env file, login, key or data can reach the image:
-#   docker build -f apps/devconsole/plugins/runpod/pod/Dockerfile -t axf-build-pod:latest .
+#   docker build -f services/runpod-build-pod/Dockerfile -t axf-build-pod:latest .
 #
 # The image holds tools and the runner only. No key, token or sign-in is baked in, declared or defaulted here: the
 # pipeline hands each step its keys in the start call (README.md), the pod's own token (AXF_POD_TOKEN) is set on the
@@ -40,10 +40,10 @@ RUN groupadd -r axf-steps \
 
 WORKDIR /opt/axf-pod
 COPY framework/schemas/model-policy.json framework/schemas/model-policy.json
-COPY apps/devconsole/plugins/runpod/pod/runner.mjs apps/devconsole/plugins/runpod/pod/step.sh apps/devconsole/plugins/runpod/pod/askpass.sh apps/devconsole/plugins/runpod/pod/start.sh apps/devconsole/plugins/runpod/pod/
-RUN chmod 0755 apps/devconsole/plugins/runpod/pod/*.sh
+COPY services/runpod-build-pod/runner.mjs services/runpod-build-pod/step.sh services/runpod-build-pod/askpass.sh services/runpod-build-pod/start.sh services/runpod-build-pod/
+RUN chmod 0755 services/runpod-build-pod/*.sh
 
 ENV AXF_POD_WORK=/work AXF_POD_PORT=7300
 EXPOSE 7300
 ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
-CMD ["bash", "/opt/axf-pod/apps/devconsole/plugins/runpod/pod/start.sh"]
+CMD ["bash", "/opt/axf-pod/services/runpod-build-pod/start.sh"]
