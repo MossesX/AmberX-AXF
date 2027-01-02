@@ -13,6 +13,10 @@
  *   apps          the list of apps a plan can be built in
  *   driver        who drives the builds: the old Build Studio (the start: this one shows, changes nothing) or this
  *                 one; one switch hands it over and back, and every write checks it (`driver.ts`, `importer.ts`)
+ *   runs          where the steps really run (`runs.ts`, made once per plugin): the switch for RunPod slots or VPS
+ *                 slots, the pool of build pods, the pods' runner, the dispatch, the slot limit worked out from the
+ *                 power and the measuring. The pipeline places, runs, follows and stops a step through one host
+ *                 command (`pipeline.step`), and `pipeline.pods` lists the build pods
  *
  *   screen        its page (page@1, `screen.ts`): the nav bar with drop-downs, the plans, the orchestrator with the
  *                 step slots as badges, testing with the Fix Library (`fixes.ts`), the archive and the settings
@@ -33,6 +37,7 @@ import * as M from './model';
 import { defaultOrder, queuedAt, shortStamp } from './orchorder';
 import * as P from './pipeline';
 import { ARCHIVE_LIGHT, KNOBS, knobOf, light, type Row } from './rows';
+import { createRuns, type Runs } from './runs';
 import { createScreen } from './screen';
 import { createStore, type BuildStudioStore } from './store';
 
@@ -94,10 +99,20 @@ function stepRef(args: Args): { plan: string; step: string; rest: string } {
 
 /* ------------------------------------------------------------------ reading and changing, one turn at a time */
 
-/** The live document as a command reads it: every part in place and the brake's numbers on it. Never written. */
-async function read(ctx: PluginContext): Promise<M.Doc> {
+/** The live document as it is kept: every part in place and the brake's numbers on it, with no slot limit on it. */
+async function readKept(ctx: PluginContext): Promise<M.Doc> {
   const st = storeOf(ctx);
   return answered(async () => M.openDoc(await st.load(), await st.knobs()));
+}
+
+/**
+ * The live document as a command reads it: as it is kept, with the slot limit worked out from the power on it
+ * (`runs.ts` → `limit`; none that can be used = the step slots set by hand hold). `fresh`: the pipeline's own
+ * commands work the limit out now; every other command takes the last one and never waits for RunPod. Never written.
+ */
+async function read(ctx: PluginContext, fresh = false): Promise<M.Doc> {
+  const doc = await readKept(ctx);
+  return M.withSlotLimit(doc, await runsOf(ctx).limit(fresh));
 }
 
 function tell(ctx: PluginContext, notes: Rec[]): void {
@@ -118,10 +133,13 @@ function tell(ctx: PluginContext, notes: Rec[]): void {
 async function change<T>(ctx: PluginContext, fn: (doc: M.Doc) => T, whose: 'person' | 'pipeline' | 'driver' | 'own' = 'person'): Promise<T> {
   const st = storeOf(ctx);
   let notes: Rec[] = [];
+  // the slot limit is read before the turn (never inside it: working it out reads the document) and is never saved
+  const slotLimit = await runsOf(ctx).limit(whose === 'pipeline');
   const out = await answered(async () => {
     const knobs = await st.knobs();
     return st.change((doc) => {
       M.openDoc(doc, knobs);
+      M.withSlotLimit(doc, slotLimit);
       if (whose === 'person' || whose === 'pipeline') D.mustDrive(doc, whose);
       const r = plain(fn(doc));
       A.sync(doc);
@@ -892,7 +910,7 @@ const pipelineHello: PluginRun = async (args, ctx) => {
 };
 
 const pipelineNext: PluginRun = async (args, ctx) => {
-  const doc = await read(ctx);
+  const doc = await read(ctx, true);
   const lane = M.laneName(args.lane);
   const limit = Math.max(1, Math.min(Math.trunc(Number(args.limit)) || 1, 20));
   const rules = rulesOf(args);
@@ -910,7 +928,7 @@ const pipelineNext: PluginRun = async (args, ctx) => {
 };
 
 const pipelineRunning: PluginRun = async (args, ctx) => {
-  const doc = await read(ctx);
+  const doc = await read(ctx, true);
   const lane = M.laneName(args.lane);
   const rules = rulesOf(args);
   // nothing is handed to a pipeline while the old Build Studio drives: its builds are its own pipeline's to move
@@ -928,11 +946,64 @@ const pipelineGroups: PluginRun = async (args, ctx) => {
 };
 
 const pipelineSlots: PluginRun = async (args, ctx) => {
-  const doc = await read(ctx);
+  const doc = await read(ctx, true);
   const target = ref(args);
-  const slots = plain(M.stepSlots(doc, target ? M.find(doc, target).id : ''));
+  // every slot in use says where its step runs (VPS or RunPod, and the pod); a free one where the next step goes
+  const side = (await runsOf(ctx).sw.get()).where;
+  const slots = plain(P.slotsReport(doc, M.stepSlots(doc, target ? M.find(doc, target).id : ''), side));
   return { slots, said: `${slots.used} of ${slots.total} step slots in use${slots.used ? `: ${(slots.slots as Rec[]).filter((x) => !x.empty).map((x) => `${x.stepTitle} of ${x.title}`).join('; ')}` : ''}.` };
 };
+
+/* ------------------------------------------------------------------ where the steps really run (runs.ts) */
+
+const runsBy = new WeakMap<PluginContext, Runs>();
+const running = new Set<Runs>();
+
+/**
+ * The switch, the pool of build pods, the pods' runner, the dispatch, the slot limit and the measuring of this
+ * plugin: made once, the first time anything asks. The screens read the same ones (`runsOf(ctx).sw`,
+ * `runsOf(ctx).limiter`), so every place shows one switch and one number.
+ */
+export function runsOf(ctx: PluginContext): Runs {
+  let r = runsBy.get(ctx);
+  if (!r) {
+    runsBy.set(ctx, (r = createRuns({
+      ctx, store: storeOf(ctx),
+      read: () => readKept(ctx),
+      change: (fn) => change(ctx, fn, 'pipeline'),
+    })));
+  }
+  return r;
+}
+
+/** What `pipeline.step` does, by its `do`. */
+const STEP_DOES = ['slots', 'place', 'run', 'follow', 'stop', 'ended', 'list'] as const;
+
+/**
+ * The pipeline's one command for a step's run (host only; PIPELINE.md §9): how many steps may run at once and why
+ * a step waits (`slots`), where a step would go (`place`), start it there (`run`), its state and log (`follow`),
+ * end it (`stop`), the end of a step the host ran itself (`ended`), and every run (`list`).
+ */
+const pipelineStep: PluginRun = async (args, ctx) => {
+  const what = str(args.do, 20).toLowerCase();
+  const r = runsOf(ctx);
+  const out = await answered(async () => {
+    switch (what) {
+      case 'slots': return r.slots();
+      case 'place': return r.place(args);
+      case 'run': return r.run(args);
+      case 'follow': return r.follow(args);
+      case 'stop': return r.stop(args);
+      case 'ended': return r.ended(args);
+      case 'list': return r.list();
+      default: throw refuse(`say what to do with the step: { do: ${STEP_DOES.join(' | ')} }`);
+    }
+  });
+  return { do: what, driver: D.stamp(await readKept(ctx)), ...out };
+};
+
+/** The build pods: how many, how busy, what they cost, and each one with its steps. */
+const pipelinePods: PluginRun = async (_args, ctx) => answered(() => runsOf(ctx).pods());
 
 const pipelineWaits: PluginRun = async (args, ctx) => {
   const doc = await read(ctx);
@@ -1207,6 +1278,7 @@ const own: Record<string, PluginRun> = {
   apps, 'app.add': appAdd, 'app.edit': appEdit, 'app.remove': appRemove,
   'pipeline.status': pipelineStatus, 'pipeline.hello': pipelineHello, 'pipeline.next': pipelineNext, 'pipeline.running': pipelineRunning, 'pipeline.groups': pipelineGroups,
   'pipeline.slots': pipelineSlots, 'pipeline.waits': pipelineWaits, 'pipeline.kills': pipelineKills, 'pipeline.report': pipelineReport,
+  'pipeline.step': pipelineStep, 'pipeline.pods': pipelinePods,
   'test-log': testLog, 'test-log.run': testLogRun, statuses, reload,
   driver, 'driver.sync': driverSync, 'driver.take': driverTake, 'driver.release': driverRelease, 'driver.export': driverExport,
   'fix-library': fixLibrary, 'fix.show': fixShow, 'fix.add': fixAdd, 'fix.edit': fixEdit, 'fix.remove': fixRemove, 'fix.undo': fixUndo, 'pipeline.fixes': pipelineFixes,
@@ -1223,14 +1295,24 @@ export const commands: PluginModule['commands'] = Object.fromEntries(Object.entr
   return out;
 }]));
 
-/** The clock: once a minute, steps over their time cap are asked about and a step stuck in a loop is stopped. */
+/**
+ * The clocks: once a minute, steps over their time cap are asked about and a step stuck in a loop is stopped; and the
+ * steps that were running before the console restarted are carried on with (a step on a build pod is picked up where
+ * it is), with the pool of build pods looked at from then on.
+ */
 export function start(ctx: PluginContext): void {
   const t = setInterval(() => { tick(ctx).catch(() => undefined); }, TICK_MS);
   (t as { unref?: () => void }).unref?.();
   clocks.add(t);
+  const r = runsOf(ctx);
+  running.add(r);
+  r.start();
 }
 
 export function stop(): void {
   for (const t of clocks) clearInterval(t);
   clocks.clear();
+  // steps on build pods go on where they are; the next start carries on with them
+  for (const r of running) { try { r.halt(); } catch { /* already stopped */ } }
+  running.clear();
 }

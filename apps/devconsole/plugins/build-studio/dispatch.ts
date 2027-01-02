@@ -29,9 +29,15 @@
  *     `AXF_STEP_RUN=<id>`; when it finishes, fails, is stopped or times out the whole group and every process with
  *     the marker (the ones that left the group) get SIGTERM, then SIGKILL, until none is left.
  *
- * The pod's runner is spoken to as `apps/devconsole/plugins/runpod/pod/README.md` says (runpod-step-runner@1), over
- * HTTP, so nothing is imported from that plugin. The pool is `build-pods.ts`. Nothing is kept here: no file, no
- * table, no browser storage; a key lives only in the memory of the call that runs its step.
+ *   - What the step used (CPU, memory, time) comes back on its result as `usage` when the place it ran says it: a
+ *     pod's runner reports it with the step, and the host reports it for a step it ran on the VPS. `measure.ts`
+ *     reads it; nothing here does.
+ *   - A step that was running when the console restarted is carried on with, not started again (`again` on the run):
+ *     the switch is not asked a second time, a step on a pod keeps its slot and its pod's runner answers `exists`.
+ *
+ * The pod's runner is spoken to as `services/runpod-build-pod/README.md` says (runpod-step-runner@1), over HTTP, so
+ * nothing is imported from another plugin. The pool is `build-pods.ts`. Nothing is kept here: no file, no table, no
+ * browser storage; a key lives only in the memory of the call that runs its step.
  */
 import type { BuildPodRunner, BuildPods, Seat } from './build-pods';
 
@@ -94,6 +100,8 @@ export interface StepOutcome extends Placed {
   exitCode: number | null;
   /** how many of the step's processes could not be ended (0 unless something is badly wrong) */
   left: number;
+  /** what the step used, as the place it ran reports it (a pod's runner, or the host for the VPS); none = not told */
+  usage?: unknown;
 }
 
 /** The switch's answer for a step: where it runs, or that it waits (nothing is started then) and why. */
@@ -158,13 +166,16 @@ export interface PodRef { id: string; name: string }
 export interface PodStep {
   id: string; state: string; ended: boolean; why: string; exitCode: number | null;
   branch: string; commit: string; pushed: boolean; left: number; bootId: string;
+  /** what the step used so far (`cpuCores`, `cpuPeak`, `memGb`, `seconds`, `machine`); null before the runner's first look */
+  usage: Record<string, unknown> | null;
 }
 export type RunnerCode = 'unknown' | 'full' | 'exists' | 'draining' | 'refused' | 'not_allowed' | 'not_answering' | 'failed';
 export type RunnerAnswer = { ok: true; step: PodStep } | { ok: false; code: RunnerCode; message: string; bootId?: string };
 
 /** The pod's runner, as much of it as a step's run needs. */
 export interface PodStepRunner {
-  health(pod: PodRef): Promise<{ ok: boolean; bootId?: string }>;
+  /** is it up; with how many steps the pod's power carries at once (`slots`) and its size, when the runner says */
+  health(pod: PodRef): Promise<{ ok: boolean; bootId?: string; slots?: number; machine?: { cores: number; memGb: number } }>;
   running(pod: PodRef): Promise<{ ok: boolean; steps: string[] }>;
   start(pod: PodRef, body: Record<string, unknown>): Promise<RunnerAnswer>;
   state(pod: PodRef, step: string): Promise<RunnerAnswer>;
@@ -189,8 +200,22 @@ function podStep(j: Record<string, any>): PodStep {
   return {
     id: str(j.id, 80), state: str(j.state, 20), ended: j.ended === true, why: str(j.why, 1000), exitCode: Number.isInteger(j.exitCode) ? j.exitCode : null,
     branch: str(j.branch), commit: str(j.commit, 80), pushed: j.pushed === true, left: Number.isInteger(j.left) && j.left > 0 ? j.left : 0, bootId: str(j.bootId, 80),
+    usage: usageOf(j.usage),
   };
 }
+/** What a runner reported a step used: its numbers and the machine's size, and nothing else of what it sent. */
+function usageOf(v: unknown): Record<string, unknown> | null {
+  if (!isObj(v)) return null;
+  const out: Record<string, unknown> = {};
+  for (const k of ['cpuCores', 'cpuPeak', 'memGb', 'memBytes', 'seconds', 'samples']) if (typeof v[k] === 'number' && Number.isFinite(v[k])) out[k] = v[k];
+  if (v.gpu === true) out.gpu = true;
+  const m = machineOf(v.machine);
+  if (m) out.machine = m;
+  return Object.keys(out).length ? out : null;
+}
+const machineOf = (v: unknown): { cores: number; memGb: number } | null =>
+  (isObj(v) && typeof v.cores === 'number' && v.cores > 0 && typeof v.memGb === 'number' && v.memGb > 0 ? { cores: v.cores, memGb: v.memGb } : null);
+
 const CODES: Record<number, RunnerCode> = { 400: 'refused', 401: 'not_allowed', 403: 'not_allowed', 404: 'unknown', 409: 'exists', 429: 'full', 503: 'draining' };
 
 /** The runner on a build pod, spoken to as its README says. The pod's token is sent as a bearer and shows nowhere else. */
@@ -219,7 +244,14 @@ export function createPodRunner(o: PodRunnerOptions): PodStepRunner {
   };
   const enc = encodeURIComponent;
   return {
-    health: async (pod) => { const r = await call(pod, 'GET', '/health', undefined, false); return { ok: r.status === 200 && r.json.ok === true, ...(typeof r.json.bootId === 'string' ? { bootId: r.json.bootId } : {}) }; },
+    health: async (pod) => {
+      const r = await call(pod, 'GET', '/health', undefined, false);
+      const machine = machineOf(r.json.machine);
+      return {
+        ok: r.status === 200 && r.json.ok === true, ...(typeof r.json.bootId === 'string' ? { bootId: r.json.bootId } : {}),
+        ...(Number.isInteger(r.json.slots) && r.json.slots > 0 ? { slots: r.json.slots } : {}), ...(machine ? { machine } : {}),
+      };
+    },
     running: async (pod) => {
       const r = await call(pod, 'GET', '/steps');
       const list: unknown[] = Array.isArray(r.json.steps) ? r.json.steps : [];
@@ -244,7 +276,7 @@ export function poolRunner(r: PodStepRunner): BuildPodRunner {
       const h = await r.health(pod);
       if (!h.ok) return { ok: false };
       const run = await r.running(pod);
-      return { ok: true, running: run.ok ? run.steps : [] };
+      return { ok: true, running: run.ok ? run.steps : [], ...(h.slots ? { slots: h.slots } : {}), ...(h.machine ? { machine: h.machine } : {}) };
     },
     stop: async (pod, step) => {
       const s = await r.stop(pod, stepKey(step));
@@ -255,7 +287,11 @@ export function poolRunner(r: PodStepRunner): BuildPodRunner {
 
 /* ------------------------------------------------------------------ the VPS: a process group per step */
 
-export interface VpsEnd { state: Exclude<EndState, 'back'>; exitCode: number | null; why: string; left: number }
+export interface VpsEnd {
+  state: Exclude<EndState, 'back'>; exitCode: number | null; why: string; left: number;
+  /** what the step used, when whoever ran it measured it (the host, for a step it starts itself) */
+  usage?: unknown;
+}
 export interface VpsCtl {
   /** the step's keys, for its environment only */
   keys: Record<string, string>;
@@ -406,6 +442,16 @@ export interface DispatchOptions {
   sleep?: (ms: number) => Promise<void>;
   /** lines for the pipeline's log; every one has the step's keys blacked out */
   log?: (line: string) => void;
+  /**
+   * The console is stopping (the plugin is unloaded): a step on a pod is let go of as it is, not ended. Its slot and
+   * its run on the pod stay, so the next start carries on with it (`again`). The run here ends with `DispatchHalted`.
+   */
+  halted?: () => boolean;
+}
+
+/** Thrown out of a run that was let go of because the console is stopping; the step itself goes on where it runs. */
+export class DispatchHalted extends Error {
+  constructor(id: string) { super(`The console is stopping; step ${id} is left running where it is.`); this.name = 'DispatchHalted'; }
 }
 
 export interface RunOptions {
@@ -413,6 +459,12 @@ export interface RunOptions {
   onPlaced?: (p: Placed) => Promise<void> | void;
   /** the step's log lines as they come (a pod's; the VPS launcher keeps its own), keys blacked out */
   onLog?: (line: string) => void;
+  /**
+   * Carry on with a step that was already placed (the console restarted in the middle of it): the switch is not
+   * asked again and nothing is started twice. On RunPod the step keeps the slot the pool still holds for it and its
+   * pod's runner answers `exists`; with no slot left its pod is gone and the step is back in line.
+   */
+  again?: { where: Where };
 }
 
 export interface Dispatch {
@@ -444,6 +496,7 @@ export function createDispatch(o: DispatchOptions): Dispatch {
   const now = o.now ?? (() => Date.now());
   const sleep = o.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const pollMs = o.pollMs ?? POLL_MS;
+  const halted = (): boolean => { try { return o.halted?.() === true; } catch { return false; } };
   const active = new Map<string, { placed: Placed; stop: () => void }>();
   let lastTick = 0;
 
@@ -475,7 +528,7 @@ export function createDispatch(o: DispatchOptions): Dispatch {
     active.get(job.id)!.stop = () => { if (end) end('stopped'); else early = true; };
     const r = await o.vps.run(job, { keys, onStop: (fn) => { end = fn; if (early) fn('stopped'); } });
     for (const k of Object.keys(keys)) delete keys[k];
-    return outcome(job, p, r.state, { why: hide.fn(r.why), exitCode: r.exitCode, left: r.left });
+    return outcome(job, p, r.state, { why: hide.fn(r.why), exitCode: r.exitCode, left: r.left, ...(usageOf(r.usage) ? { usage: usageOf(r.usage) } : {}) });
   }
 
   async function onPod(job: StepJob, seat0: Seat, hide: { fn: (l: unknown) => string }, ro: RunOptions): Promise<StepOutcome> {
@@ -494,6 +547,7 @@ export function createDispatch(o: DispatchOptions): Dispatch {
     try {
       // wait for the pod: up and its runner answering, or dead
       for (;;) {
+        if (halted()) throw new DispatchHalted(job.id);
         const seat = await pods.seatOf(key);
         if (dead || !seat) return back(`${dead || 'The pod is gone.'} The step is back in line.`);
         if (stopAsked) return outcome(job, p, 'stopped', { why: 'The step was stopped before it started.' });
@@ -501,22 +555,32 @@ export function createDispatch(o: DispatchOptions): Dispatch {
         await sleep(pollMs);
         await look();
       }
-      const keys = await keysFor(job, 'runpod');
-      hide.fn = hider(Object.values(keys));
-      const begun = await runner.start(pod, {
-        id: key, repo: job.repo, branch: job.branch, base: job.base || 'main', step: job.brief, model: job.model, secrets: keys,
-        ...(job.timeoutMs ? { timeoutMs: job.timeoutMs } : {}), ...(job.commitMessage ? { commitMessage: job.commitMessage } : {}),
-      });
-      for (const k of Object.keys(keys)) delete keys[k];   // the pod has them now; nothing of them stays here but the blacking out
       let bootId = '';
-      if (begun.ok) { started = true; bootId = begun.step.bootId; }
-      else if (begun.code === 'exists') started = true;    // this very step is already on the pod (the console restarted): carry on with it
-      else if (begun.code === 'refused') return outcome(job, p, 'failed', { why: hide.fn(`The pod's runner refused the step: ${begun.message}`) });
-      else return back(hide.fn(`The pod could not take the step (${begun.code}): ${begun.message} The step is back in line.`));
+      if (ro.again) {
+        // the step was started before the console restarted: its keys went to the pod then and are not asked for
+        // again; it is only looked at. A runner that no longer knows it lost it (the pod restarted meanwhile)
+        const was = await runner.state(pod, key);
+        if (was.ok) bootId = was.step.bootId;
+        else if (was.code === 'unknown') return back('The pod lost the step in the middle (it restarted). The step is back in line.');
+        started = true;
+      } else {
+        const keys = await keysFor(job, 'runpod');
+        hide.fn = hider(Object.values(keys));
+        const begun = await runner.start(pod, {
+          id: key, repo: job.repo, branch: job.branch, base: job.base || 'main', step: job.brief, model: job.model, secrets: keys,
+          ...(job.timeoutMs ? { timeoutMs: job.timeoutMs } : {}), ...(job.commitMessage ? { commitMessage: job.commitMessage } : {}),
+        });
+        for (const k of Object.keys(keys)) delete keys[k];   // the pod has them now; nothing of them stays here but the blacking out
+        if (begun.ok) { started = true; bootId = begun.step.bootId; }
+        else if (begun.code === 'exists') started = true;    // this very step is already on the pod: carry on with it
+        else if (begun.code === 'refused') return outcome(job, p, 'failed', { why: hide.fn(`The pod's runner refused the step: ${begun.message}`) });
+        else return back(hide.fn(`The pod could not take the step (${begun.code}): ${begun.message} The step is back in line.`));
+      }
 
       let from = 0; let silent = 0;
       const limit = job.timeoutMs && job.timeoutMs > 0 ? now() + job.timeoutMs + 60_000 : 0;   // the pod keeps the limit itself; this is for a pod that no longer does
       for (;;) {
+        if (halted()) throw new DispatchHalted(job.id);
         if (dead) return back(`${dead} The step is back in line.`);
         const s = stopAsked || (limit && now() > limit) ? await runner.stop(pod, key) : await runner.state(pod, key);
         if (s.ok) {
@@ -540,15 +604,18 @@ export function createDispatch(o: DispatchOptions): Dispatch {
         await look();
       }
       const state: EndState = ended.state === 'done' ? 'done' : ended.state === 'stopped' ? 'stopped' : ended.state === 'timeout' ? 'timeout' : 'failed';
-      const more = { why: hide.fn(ended.why), branch: ended.branch || job.branch, commit: ended.commit, pushed: ended.pushed, exitCode: ended.exitCode, left: ended.left };
+      const more = { why: hide.fn(ended.why), branch: ended.branch || job.branch, commit: ended.commit, pushed: ended.pushed, exitCode: ended.exitCode, left: ended.left, ...(ended.usage ? { usage: ended.usage } : {}) };
       // done = the branch is on GitHub at a commit; a `done` with no commit is not taken as done
       if (state === 'done' && !ended.commit) return outcome(job, p, 'failed', { ...more, why: 'The pod said the step was done but named no commit on its branch.' });
       return outcome(job, p, state, more);
     } finally {
       unhear();
-      // the step is over here: the runner ends what is left of it (release stops it on the pod), then forgets it
-      try { await pods.release(key); } catch { /* the pool stops it again at its next look */ }
-      if (started) { try { await runner.forget(pod, key); } catch { /* the runner keeps only the last 50 anyway */ } }
+      // the console is stopping: the step goes on on its pod and keeps its slot, to be carried on with
+      if (!halted()) {
+        // the step is over here: the runner ends what is left of it (release stops it on the pod), then forgets it
+        try { await pods.release(key); } catch { /* the pool stops it again at its next look */ }
+        if (started) { try { await runner.forget(pod, key); } catch { /* the runner keeps only the last 50 anyway */ } }
+      }
     }
   }
 
@@ -560,6 +627,25 @@ export function createDispatch(o: DispatchOptions): Dispatch {
     const mine = { placed: placedOn('vps'), stop: () => { /* set by the run */ } };
     active.set(job.id, mine);   // taken before the first wait, so the same step is never started twice
     try {
+      // a step carried on with after a restart is where it was: the switch is not asked again
+      if (ro.again) {
+        const w0: Where = ro.again.where === 'runpod' ? 'runpod' : 'vps';
+        let seat0: Seat | null = null;
+        if (w0 === 'runpod') {
+          seat0 = o.pods && o.runner ? await o.pods.seatOf(stepKey(job.id)) : null;
+          if (!seat0) {
+            say(`dispatch: ${job.id} was on a build pod that is gone; it is back in line`);
+            return outcome(job, placedOn('runpod'), 'back', { why: 'The pod the step ran on is gone. The step is back in line.' });
+          }
+        }
+        const p0 = placedOn(w0, seat0);
+        mine.placed = p0;
+        if (ro.onPlaced) await ro.onPlaced(p0);
+        say(`dispatch: ${job.id} is carried on with on ${p0.said}${p0.podName ? ` (${p0.podName})` : ''}`);
+        const again = w0 === 'runpod' ? await onPod(job, seat0!, hide, ro) : await onVps(job, p0, hide);
+        say(`dispatch: ${job.id} on ${p0.said}: ${again.state}${again.why ? ` (${again.why})` : ''}`);
+        return again;
+      }
       // the switch is asked once, here: a step that runs is never moved or ended by a later change of it
       const asked = await place(job);
       let w = asked.where;

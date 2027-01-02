@@ -2,7 +2,7 @@
   "$axf": "amberx-plugin@1",
   "id": "build-studio",
   "label": "Build Studio",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Plans, the orchestrator and the pipeline hook in one plugin: plan it, queue it, watch it build in the step slots, test it (with the Fix Library), and keep what is done in the archive. Its page is a nav bar with drop-downs; every action is a command, by a tap, by voice and by REST.",
   "icon": "layers",
   "single": true,
@@ -81,6 +81,8 @@
     { "id": "pipeline.waits", "label": "Which steps of a build wait", "effect": "read", "phrases": ["which steps wait in *"], "group": "Pipeline" },
     { "id": "pipeline.kills", "label": "Which steps must stop", "effect": "read", "phrases": ["which steps must stop"], "group": "Pipeline" },
     { "id": "pipeline.report", "label": "A report from the pipeline", "effect": "host", "phrases": ["pipeline report"], "group": "Pipeline" },
+    { "id": "pipeline.step", "label": "Place, run, follow or stop a step", "effect": "host", "takes": "{ do: slots | place | run | follow | stop | ended | list, build, step, ... } (PIPELINE.md, section 9: what each takes and answers; a step's keys are for that step only and are never kept or answered)", "phrases": ["pipeline step"], "group": "Pipeline" },
+    { "id": "pipeline.pods", "label": "Show the build pods", "effect": "read", "phrases": ["show the build pods", "list the build pods", "what build pods are running", "how many build pods"], "group": "Pipeline" },
     { "id": "statuses", "label": "The statuses and who moves them", "effect": "read", "phrases": ["build studio statuses"], "group": "Pipeline" },
     { "id": "reload", "label": "Read everything again from axHub", "effect": "read", "phrases": ["reload build studio"], "group": "Pipeline" },
     { "id": "driver", "label": "Who drives the builds", "effect": "read", "phrases": ["who drives the builds", "show the driver", "build studio driver"], "group": "Driver" },
@@ -134,13 +136,20 @@
     { "key": "stepMinutes", "label": "Minutes before a step is asked about (5 to 240)", "type": "number", "default": 30, "level": "developer" },
     { "key": "loop.repeats", "label": "Loop check: same thing in a row (2 to 50)", "type": "number", "default": 5, "level": "administrator" },
     { "key": "loop.errors", "label": "Loop check: same error (2 to 20)", "type": "number", "default": 3, "level": "administrator" },
-    { "key": "loop.stallMinutes", "label": "Loop check: minutes with no progress (10 to 480)", "type": "number", "default": 60, "level": "administrator" }
+    { "key": "loop.stallMinutes", "label": "Loop check: minutes with no progress (10 to 480)", "type": "number", "default": 60, "level": "administrator" },
+    { "key": "pods.image", "label": "Build pod image", "type": "text", "default": "ghcr.io/mossesx/axf-build-pod:stable", "level": "developer", "section": "Build pods", "hint": "What a RunPod build pod is started from: the image the Build pod image workflow publishes. Every new build pod reads this; a running one keeps the image it started with." },
+    { "key": "pods.runnerToken", "label": "Key to the build pods", "type": "secret", "default": "", "level": "administrator", "section": "Build pods", "hint": "The pipeline's own key to the runner on each build pod. It is made by itself the first time a pod starts and locked away on axHub. Clear it and the next pod gets a new one." },
+    { "key": "pods.registryUser", "label": "Registry user name (private image only)", "type": "text", "default": "", "level": "administrator", "section": "Build pods", "hint": "Only when the build pod image is not public: the GitHub user the read token below belongs to." },
+    { "key": "pods.registryToken", "label": "Registry read token (private image only)", "type": "secret", "default": "", "level": "administrator", "section": "Build pods", "hint": "Only when the build pod image is not public: a token that may read the image. It is locked away on axHub and handed to RunPod as the pod's registry sign-in. Empty = the image is public and RunPod pulls it with no sign-in." },
+    { "key": "pods.pollSeconds", "label": "Seconds between looks at a step on a build pod (0.02 to 60)", "type": "number", "default": 5, "min": 0.02, "max": 60, "level": "administrator", "section": "Build pods" }
   ],
   "tables": [
     { "id": "items", "label": "Plans and builds" },
     { "id": "state", "label": "Build Studio state" },
     { "id": "archive", "label": "Archived plans and builds" },
-    { "id": "test-log", "label": "Test lane runs" }
+    { "id": "test-log", "label": "Test lane runs" },
+    { "id": "build-pods", "label": "Build pods on RunPod" },
+    { "id": "step-runs", "label": "Steps sent to run" }
   ],
   "events": [
     { "id": "plan.added", "label": "A plan was made" },
@@ -158,7 +167,9 @@
     { "id": "pipeline.resumed", "label": "The pipeline or the test lane was resumed" },
     { "id": "archive.changed", "label": "The archive changed" },
     { "id": "limit.changed", "label": "One of the brake numbers changed" },
-    { "id": "driver.changed", "label": "The driver was handed over or back" }
+    { "id": "driver.changed", "label": "The driver was handed over or back" },
+    { "id": "step.placed", "label": "A step was placed: on the VPS or on a build pod" },
+    { "id": "step.ended", "label": "A step's run is over" }
   ],
   "builtWith": {
     "model": "claude-fable-5-2",

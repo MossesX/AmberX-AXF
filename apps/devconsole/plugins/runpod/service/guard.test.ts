@@ -158,6 +158,22 @@ async function main() {
   check('log lines were written', logs.length > 30, logs.length);
   check('the key is in no log line or returned value', !everything.some((s) => s.includes(GOOD_KEY) || s.includes(WRONG)), everything.filter((s) => s.includes(GOOD_KEY) || s.includes(WRONG)));
 
+  // what is kept of an ask is a mark of what was asked, never the thing itself (a new pod's environment can hold a key)
+  {
+    const kept = new Map<string, unknown>();
+    const svc2 = createRunpodService({ settings, fetch: rp.fetch, now: () => clock, asks: { get: async (id) => kept.get(id) ?? null, put: async (id, d) => { kept.set(id, JSON.parse(JSON.stringify(d))); }, delete: async (id) => { kept.delete(id); } } });
+    const POD_SECRET = 'pod-runner-key-do-not-keep-5521';
+    const withEnv = { name: 'axf-build-1', image: 'img', gpu: { id: 'NVIDIA GeForce RTX 4090', count: 1 }, env: { AXF_POD_TOKEN: POD_SECRET } };
+    const asked = await svc2.guard.createPod(withEnv);
+    const row = [...kept.values()][0] as any;
+    check('the row of an ask holds a mark of what was asked, not the new pod\'s environment', !asked.ok && asked.code === 'ask' && kept.size === 1 && /^createPod:[0-9a-f]{64}$/.test(String(row?.fingerprint)) && !JSON.stringify([...kept.values()]).includes(POD_SECRET), row);
+    const other = await svc2.guard.createPod({ ...withEnv, env: { AXF_POD_TOKEN: 'another-key-entirely-7788' } }, { yes: (asked as any).ask.id });
+    check('a yes still counts only for the exact thing that was asked', !other.ok && other.code === 'refused', other);
+    const again = await svc2.guard.createPod(withEnv);
+    const made = await svc2.guard.createPod(withEnv, { yes: (again as any).ask.id });
+    check('and with the yes for that exact ask the pod is made', made.ok && kept.size === 1, made);
+  }
+
   console.log(`runpod guard: ${passed} passed, ${failed} failed`);
   if (failed) (globalThis as any).process.exit(1);
 }

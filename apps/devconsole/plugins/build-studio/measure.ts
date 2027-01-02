@@ -16,7 +16,9 @@
  *
  * On a pod nothing can be sampled from here: the numbers are the ones the pod's runner reports (`usage` on the
  * step's result), and when it gives none the measurement is marked `timeOnly` (the time is still measured here).
- * A step on the VPS that no look ever caught (it ended first, or this machine has no /proc) is time only as well.
+ * A step on the VPS that no look ever caught (it ended first, this machine has no /proc, or the host started it
+ * where the console cannot see its processes) takes the numbers the host reports with its end (`usage` on the
+ * step's result, the same shape), and is time only when there are none.
  *
  * One row per run of a step that ended: done, failed, stopped or timed out. A step that goes back in line (its pod
  * died) never ran to an end and writes none. The row says the step's model, where it ran and the size of the machine.
@@ -294,11 +296,12 @@ export function createMeasure(o: MeasureOptions): Measure {
             const state = String(out?.state ?? 'failed');
             if (!ENDS.includes(state)) return;   // back in line: the run never came to an end, so there is nothing to keep
             const wall = Math.max(0.001, (now() - startMs) / 1000);
-            const told = onVps ? null : usageOfRunner(out?.usage);
-            const used = onVps ? (tally.samples ? tally.sum(wall) : null) : told;
+            // what the place it ran reports: a pod's runner always; for the VPS, the host, when no look from here caught the step
+            const told = onVps && tally.samples ? null : usageOfRunner(out?.usage);
+            const used = onVps && tally.samples ? tally.sum(wall) : told;
             const timeOnly = !used || !(used.cpuCores > 0) || !(used.memGb > 0);
             let machine: Machine | null = null;
-            try { machine = onVps ? sys?.machine() ?? null : told?.machine ?? machineOf(o.machineOf?.(placed)); } catch (e) { note(`${id}: the machine's size could not be read (${said(e)})`); }
+            try { machine = onVps ? told?.machine ?? sys?.machine() ?? null : told?.machine ?? machineOf(o.machineOf?.(placed)); } catch (e) { note(`${id}: the machine's size could not be read (${said(e)})`); }
             const attempt = Number.isInteger(job.attempt) && (job.attempt as number) > 0 ? (job.attempt as number) : 0;
             const use: StepUse = {
               $axf: MEASURE_SCHEMA, build: String(job.build), step: String(job.step), ...(attempt ? { attempt } : {}),

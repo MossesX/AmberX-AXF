@@ -24,6 +24,9 @@
  *   - the switch (RunPod slots or VPS slots, the fallback, the most per day) does not start out on the VPS with no
  *     row, is kept anywhere but one row of the state table, takes a wrong value, or loses a change; the day's spending
  *     on build pods or "the phone was told" is not a row, or is marked by two callers at once
+ *   - the slot limit's setting (automatic, or his own number) is not one row of the state table, automatic leaves a
+ *     row behind, or a wrong number is kept; the pool of build pods or the steps sent to run keep a row anywhere but
+ *     the plugin's own `build-pods` and `step-runs` tables, or under a row name the shell's tables refuse
  *   - uninstalling the plugin leaves a row or a setting behind
  *   - a row of any table is not an object, uses the field kept for its owner's user id, or a store made for an owner
  *     does not write that id on every row and take it off as it reads
@@ -45,7 +48,8 @@ import { ARCHIVE_SCHEMA } from './model';
 import { fixId } from './importer';
 import * as Relay from './relay';
 import { KNOBS, OWNER_FIELD, SETTINGS, TABLES, knobRead, knobValue, mark as textMark, partRow, rowKey, sumOf, type Row } from './rows';
-import { ROW_SLOTS_DAY, ROW_SLOTS_SWITCH, StoreError, createStore, type StoreContext } from './store';
+import { ROW_SLOTS_DAY, ROW_SLOTS_SWITCH, ROW_SLOT_SETTING, StoreError, createStore, type StoreContext } from './store';
+import { createBuildPods } from './build-pods';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const node = (name: string): Promise<any> => import(/* @vite-ignore */ `node:${name}`);
@@ -373,6 +377,38 @@ async function main() {
     check('set back to how it starts out it reads as the start again', (await fresh().slotsSwitch()).where === 'vps' && (await fresh().slotsSwitch()).mostPerDay === 0 && (await fresh().slotsSwitchLog()).length === 6);
   }
 
+  /* ---------------------------------------------------------------- the slot limit's setting; the pool's and the runs' tables */
+
+  {
+    check('the slot limit starts out automatic: no row is kept of it', (await store.slotSetting()) === null && (await real.table('state').get(ROW_SLOT_SETTING)) === null);
+    await store.setSlotSetting({ mode: 'own', slots: 14, by: 'brett', at: now() });
+    const kept = await fresh().slotSetting() as Row;
+    check('his own number is one row of the state table, with who set it and when', kept?.mode === 'own' && kept.slots === 14 && kept.by === 'brett' && !!kept.at
+      && same((await real.table('state').get(ROW_SLOT_SETTING) as Row).slots, 14), JSON.stringify(kept));
+    await store.setSlotSetting({ mode: 'own', slots: 0 });
+    check('a number under 1 is not kept: it reads as automatic again', (await fresh().slotSetting()) === null);
+    await store.setSlotSetting({ mode: 'own', slots: 9, by: 'brett' });
+    await store.setSlotSetting({ mode: 'automatic', slots: null, by: 'brett' });
+    check('back to automatic leaves no row behind', (await fresh().slotSetting()) === null && (await real.table('state').get(ROW_SLOT_SETTING)) === null);
+
+    // the pool of build pods keeps its rows in the plugin's own table, through the store, under names the shell takes
+    const door = {
+      listPods: async () => ({ ok: true as const, data: [{ id: 'pod1abc', name: 'axf-build-1', status: 'RUNNING' }] }),
+      createPod: async (input: any, y?: { yes?: string }) => (y?.yes ? { ok: true as const, data: { id: 'pod1abc', name: String(input.name), status: 'RUNNING', cost: 0.4 } } : { ok: false as const, code: 'ask', message: 'Make it?', ask: { id: 'ask-1', perHour: 0.4 } }),
+      startPod: async () => ({ ok: false as const, code: 'not_found', message: 'no such pod' }),
+      stopPod: async () => ({ ok: true as const, data: {} }),
+      balance: async () => ({ ok: true as const, data: { balanceAmount: 20 } }),
+      priceOf: async () => ({ ok: true as const, data: 0.4 }),
+    };
+    const pool = createBuildPods({ runpod: door, runner: { hello: async () => ({ ok: true, running: [] }), stop: async () => ({ ok: true }) }, table: store.podsTable(), pod: async () => ({ image: 'ghcr.io/mossesx/axf-build-pod:stable' }), allowed: () => ({ yes: true }) });
+    const seat = await pool.take('p-1-s-1');
+    const podRows = await real.table('build-pods').rows();
+    check('a build pod the pool starts is a row of the build-pods table, under a name the shell\'s tables take', seat.ok && podRows.includes('pod-pod1abc') && podRows.includes('totals') && podRows.every((r) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(r)), podRows.join(', '));
+    check('and a pool made again on the same table still has the pod and its step (a console restart)', (await createBuildPods({ runpod: door, runner: { hello: async () => ({ ok: true, running: [] }), stop: async () => ({ ok: true }) }, table: fresh().podsTable(), pod: { image: 'x' } }).seatOf('p-1-s-1'))?.pod === 'pod1abc');
+    await store.runsTable().put('run-p-1-s-1', { $axf: 'build-studio-runs@1', id: 'p-1/s-1', state: 'running' });
+    check('a step sent to run is a row of the step-runs table', same(await real.table('step-runs').rows(), ['run-p-1-s-1']) && (await fresh().runsTable().get('run-p-1-s-1') as Row).state === 'running');
+  }
+
   /* ---------------------------------------------------------------- whose row it is: every row has room for its owner's user id */
 
   {
@@ -406,6 +442,9 @@ async function main() {
     const leaving = doc1.items.find((i) => i.id === 'p-mine-2')!;
     doc1.items = doc1.items.filter((i) => i.id !== 'p-mine-2');
     await mine().move(doc1, [archiveRow(leaving)]);
+    await mine().podsTable().put('totals', { spent: 0, made: 0 });
+    await mine().runsTable().put('run-p-mine-s1', { id: 'p-mine/s1', state: 'running' });
+    check('an owner\'s pool and run rows come back without the owner field, as they were written', same(await mine().podsTable().get('totals'), { spent: 0, made: 0 }) && same(await mine().runsTable().get('run-p-mine-s1'), { id: 'p-mine/s1', state: 'running' }));
     const ownedRows = [...mem.entries()].flatMap(([t, rows]) => [...rows.entries()].map(([r, d]) => [`${t}/${r}`, d] as [string, Row]));
     check('a store made for an owner writes the owner\'s user id on every row of every table, the head, the lists and the journal too', TABLES.every((t) => ownedRows.some(([k]) => k.startsWith(`${t.id}/`)))
       && ownedRows.every(([, d]) => d[OWNER_FIELD] === 'u-brett') && puts.length > 8 && puts.every((x) => x.endsWith(':u-brett')) && puts.some((x) => x.startsWith('state/journal:')), JSON.stringify(ownedRows.filter(([, d]) => d[OWNER_FIELD] !== 'u-brett').map(([k]) => k)));

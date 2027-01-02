@@ -210,10 +210,40 @@ async function main() {
     check('and its sampler is gone with it', measure.sampling().length === 0);
   }
 
+  /* ---------------------------------------------------------------- the VPS, when the host ran the step: what the host reports */
+  {
+    // no look from here ever caught the step (the host started it where the console cannot see its processes)
+    const w = world({ looks: [[]], machine: { cores: 2, memGb: 4 } });
+    const told = { cpuCores: 0.8, cpuPeak: 2.5, memGb: 1.7, seconds: 300, machine: { cores: 4, memGb: 16 } };
+    const run = w.measure.start(job('host1', { model: 'opus' }), VPS);
+    run.end({ state: 'done', usage: told });
+    await w.measure.idle();
+    const row = w.rows[0]!;
+    check('a VPS step no look caught takes what the host reports with its end: the numbers, the time and the machine', w.rows.length === 1 && row.where === 'vps' && !row.timeOnly && row.cpuCores === 0.8 && row.cpuPeak === 2.5 && row.memGb === 1.7 && row.seconds === 300
+      && same(row.machine, { cores: 4, memGb: 16 }) && row.model === 'opus' && row.ended === 'done' && row.samples === 0, row);
+
+    const none = world({ looks: [[]] });
+    const r2 = none.measure.start(job('host2'), VPS);
+    await none.tick(7000);
+    r2.end({ state: 'failed' });
+    await none.measure.idle();
+    check('with nothing reported either it is time only, with the model and this machine\'s size kept', none.rows.length === 1 && none.rows[0]!.timeOnly === true && none.rows[0]!.cpuCores === 0 && none.rows[0]!.seconds === 7 && none.rows[0]!.model === 'fable'
+      && same(none.rows[0]!.machine, { cores: 8, memGb: 32 }) && none.rows[0]!.ended === 'failed', none.rows[0]);
+
+    // looks from here did catch it: what was sampled here stands, whatever came with the end
+    const seen = world({ looks: [[p(10, 1, 1)], [p(10, 6, 2)]] });
+    const r3s = seen.measure.start(job('host3'), VPS);
+    await seen.tick(6000);
+    r3s.end({ state: 'done', usage: told });
+    await seen.measure.idle();
+    check('a VPS step that was sampled here keeps what was sampled here', seen.rows.length === 1 && seen.rows[0]!.samples === 2 && seen.rows[0]!.memGb === 2 && seen.rows[0]!.cpuCores !== 0.8 && same(seen.rows[0]!.machine, { cores: 8, memGb: 32 }), seen.rows[0]);
+  }
+
   console.log(`build-studio measure: ${passed} passed, ${failed} failed`);
   if (failed) proc.exit(1);
 }
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 // a test that stops half way (something it waits for never comes) must fail, not end quietly
 let finished = false;

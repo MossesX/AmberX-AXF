@@ -368,6 +368,30 @@ async function main() {
     check('switch.ts reads only files of its own plugin, and keeps nothing in a file or the browser', same(imports, ['./build-pods', './contract', './dispatch', './model']) && !/localStorage|sessionStorage|indexedDB|writeFile|appendFile|document\.cookie|node:/.test(src), imports);
   }
 
+  /* ---------------------------------------------------------------- how many slots and pods: the slot limit's number, when there is one */
+  {
+    const w = world();
+    let last: { limit: number; on?: string; step?: { cpuCores: number; memGb: number } } | null = null;
+    const sw = createSwitch({ store: w.store, podPrice: () => POD_PRICE, slots: () => last });
+    await sw.set({ where: 'runpod', mostPerDay: 20 }, 'brett');
+    const none = await sw.state();
+    check('with no slot limit worked out yet, the slots are the step slots set by hand', none.slots === 6 && none.pods === 2 && (await sw.allowed()).mostPods === Math.ceil((6 + M.EMERGENCY_SLOTS) / 5), none.slots);
+    last = { limit: 22, on: 'runpod', step: { cpuCores: 1, memGb: 3 } };
+    const st = await sw.state();
+    const leave = await sw.allowed();
+    check('the slot limit\'s number is what the switch shows on RunPod: more than 12 slots, on as many pods as carry them', st.slots === 22 && st.pods === 5 && st.sides.find((x) => x.id === 'runpod')?.slots === 22 && st.perHour === Math.round(5 * POD_PRICE * 10_000) / 10_000 && /22 slots on 5 build pods/.test(st.line), st.line);
+    check('and as many build pods may start as that number needs, with the emergency slots', leave.yes === true && leave.mostPods === Math.ceil((22 + M.EMERGENCY_SLOTS) / 5), leave);
+    check('a limit worked out for RunPod says nothing of the VPS side: that stays the step slots set by hand', st.sides.find((x) => x.id === 'vps')?.slots === 6);
+    last = { limit: 12, on: 'runpod', step: { cpuCores: 0.5, memGb: 1 } };
+    check('lighter steps, more on a pod: fewer pods for the same slots', (await sw.state()).pods === 1 && (await sw.allowed()).mostPods === 1);
+    last = { limit: 4, on: 'vps' };
+    check('a limit worked out for the VPS is not taken for RunPod\'s', (await sw.state()).slots === 6 && (await sw.state()).sides.find((x) => x.id === 'vps')?.slots === 4);
+    last = { limit: 0, on: 'runpod' };
+    check('a limit of none still lets one pod be tried, so RunPod itself can say what is in the way', (await sw.allowed()).mostPods === 1 && (await sw.state()).slots === 0);
+    const broken = createSwitch({ store: w.store, slots: () => { throw new Error('no limit yet'); } });
+    check('a limit that cannot be read is the step slots set by hand, not an error', (await broken.state()).slots === 6);
+  }
+
   console.log(`build-studio switch: ${passed} passed, ${failed} failed`);
   proc.exit(failed ? 1 : 0);
 }

@@ -23,11 +23,16 @@
  *   - the switch says a step waits and anything is started, or the step is not back in line with the reason; a step
  *     that got no build pod goes to the VPS without the switch's say, or does not when the switch says so; a change
  *     of the switch ends or moves a step that is running
+ *   - what a step used (as its pod's runner, or the host for the VPS, reports it) is not on its result, or something
+ *     other than the numbers and the machine's size is passed on
+ *   - a step carried on with after a console restart asks the switch or its keys again, is started a second time, is
+ *     not done when its pod says so, or is not back in line when its pod or its run there is gone
+ *   - a console that stops ends a step on its pod, frees its slot, or leaves the run here going
  *   - dispatch.ts imports anything but the pool's types, or keeps something in a file or the browser
  */
 import { createBuildPods, IDLE_STOP_MS, type BuildPodInput, type PoolTable, type RunpodDoor, type RunpodPod, type StartLeave } from './build-pods';
 import {
-  createDispatch, createPodRunner, createVpsRunner, hider, placement, poolRunner, stepKey, VPS_MARK, WHERE_SAID,
+  createDispatch, createPodRunner, createVpsRunner, DispatchHalted, hider, placement, poolRunner, stepKey, VPS_MARK, WHERE_SAID,
   type NoPod, type NoPodAnswer, type Placed, type Placement, type StepJob, type StepOutcome, type Where,
 } from './dispatch';
 
@@ -103,13 +108,14 @@ interface FakeStep { id: string; state: string; ended: boolean; why: string; loo
  */
 function fakePodRunners(rp: ReturnType<typeof fakeRunpod>) {
   const boots = new Map<string, { bootId: string; steps: Map<string, FakeStep> }>();
-  const plans = new Map<string, { looks?: number; ends?: 'done' | 'failed' | 'never'; why?: string; commit?: string }>();
+  const plans = new Map<string, { looks?: number; ends?: 'done' | 'failed' | 'never'; why?: string; commit?: string; usage?: unknown }>();
   const seen: Array<{ method: string; path: string; pod: string; auth: string; body: any }> = [];
   let bootN = 1;
   const bootOf = (pod: string) => { if (!boots.has(pod)) boots.set(pod, { bootId: `boot-${bootN++}`, steps: new Map() }); return boots.get(pod)!; };
   const tell = (s: FakeStep, bootId: string) => ({
     $axf: 'runpod-step-runner@1', id: s.id, state: s.state, ended: s.ended, why: s.why, exitCode: s.ended ? (s.state === 'done' ? 0 : 1) : null,
     branch: s.body.branch, base: s.body.base, model: s.body.model, slot: 1, commit: s.commit, pushed: s.pushed, left: 0, logLines: s.log.length, bootId,
+    usage: s.ended ? plans.get(s.id)?.usage ?? null : null,
   });
   const end = (s: FakeStep, state: string, why = '') => { s.state = state; s.ended = true; s.why = why; s.procs = 0; if (state === 'done') { s.commit = plans.get(s.id)?.commit ?? 'c0ffee1234567890c0ffee1234567890c0ffee12'; s.pushed = true; } };
   const answer = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body });
@@ -122,7 +128,7 @@ function fakePodRunners(rp: ReturnType<typeof fakeRunpod>) {
     seen.push({ method, path: u.pathname, pod, auth, body });
     if (rp.state.pods.find((p) => p.id === pod)?.status !== 'RUNNING') throw new Error(`connect ECONNREFUSED ${url} ${auth}`);
     const b = bootOf(pod);
-    if (u.pathname === '/health') return answer(200, { ok: true, $axf: 'runpod-step-runner@1', bootId: b.bootId, slots: 6 });
+    if (u.pathname === '/health') return answer(200, { ok: true, $axf: 'runpod-step-runner@1', bootId: b.bootId, slots: 6, machine: { cores: 8, memGb: 16 } });
     if (auth !== `Bearer ${POD_TOKEN}`) return answer(401, { error: 'unauthorized' });
     if (u.pathname === '/steps' && method === 'GET') return answer(200, { steps: [...b.steps.values()].map((s) => tell(s, b.bootId)) });
     if (u.pathname === '/steps' && method === 'POST') {
@@ -421,6 +427,83 @@ async function main() {
     const d = createDispatch({ placement: () => 'runpod', vps: { run: async (j) => { ran.push(j.id); return { state: 'done', exitCode: 0, why: '', left: 0 }; } } });
     const out = keep(await d.run(job('p-8/s-a')));
     check('with no pool handed in, a step runs on the VPS and says so', out.done && out.where === 'vps' && same(ran, ['p-8/s-a']), out);
+  }
+
+  /* ---------------------------------------------------------------- what the step used is on its result */
+  {
+    const w = world({ to: 'runpod' });
+    w.pr.plans.set('use-s1', { looks: 2, usage: { cpuCores: 1.4, cpuPeak: 3.9, memGb: 2.1, seconds: 812.4, gpu: false, machine: { cores: 8, memGb: 16 }, samples: 163, note: 'not a number', env: { KEY: 'x' } } });
+    const out = keep(await w.dispatch.run(job('use/s1')));
+    check('what a pod step used comes back on its result: the runner\'s numbers and the machine\'s size, and nothing else it sent',
+      out.state === 'done' && same(out.usage, { cpuCores: 1.4, cpuPeak: 3.9, memGb: 2.1, seconds: 812.4, samples: 163, machine: { cores: 8, memGb: 16 } }), out.usage);
+    const none = keep(await w.dispatch.run(job('use/s2')));
+    check('a runner that reports none leaves the result without usage', none.state === 'done' && !('usage' in none), none);
+    const h = await createPodRunner({ tokenOf: () => POD_TOKEN, fetch: w.pr.fetch }).health({ id: w.rp.state.pods[0]!.id, name: 'x' });
+    check('the runner says how many steps its pod carries and its size, and the pool\'s runner passes it on', h.ok && h.slots === 6 && same(h.machine, { cores: 8, memGb: 16 })
+      && (await poolRunner(createPodRunner({ tokenOf: () => POD_TOKEN, fetch: w.pr.fetch })).hello({ id: w.rp.state.pods[0]!.id, name: 'x' })).slots === 6, h);
+    const onVps = createDispatch({ vps: { run: async () => ({ state: 'done', exitCode: 0, why: '', left: 0, usage: { cpuCores: 0.5, memGb: 1.2, seconds: 30, machine: { cores: 4, memGb: 16 }, who: 'host' } }) } });
+    const v = keep(await onVps.run(job('use/v1')));
+    check('what the host measured of a VPS step comes back the same way', v.state === 'done' && v.where === 'vps' && same(v.usage, { cpuCores: 0.5, memGb: 1.2, seconds: 30, machine: { cores: 4, memGb: 16 } }), v.usage);
+  }
+
+  /* ---------------------------------------------------------------- a console that stops, and carrying on after its restart */
+  {
+    const w = world({ to: 'runpod' });
+    let asks = 0; let keyAsks = 0;
+    const make = () => {
+      const flag = { halted: false };
+      const hooks: Array<() => void> = [];
+      const d = createDispatch({
+        placement: () => { asks++; return 'runpod'; }, pods: w.pods, runner: createPodRunner({ tokenOf: () => POD_TOKEN, fetch: w.pr.fetch }),
+        vps: { run: async (j) => { w.vpsRuns.push(j.id); return { state: 'done', exitCode: 0, why: '', left: 0 }; } },
+        keys: () => { keyAsks++; return { CLAUDE_CODE_OAUTH_TOKEN: CLAUDE_KEY, GITHUB_TOKEN: GIT_KEY }; },
+        now: w.now, pollMs: 5_000, log: (l) => logs.push(l), halted: () => flag.halted,
+        sleep: async (ms) => { w.tickTo(ms); for (const f of hooks) f(); },
+      });
+      return { d, flag, each: (f: () => void) => hooks.push(f) };
+    };
+    const posts = (id: string) => w.pr.seen.filter((x) => x.method === 'POST' && x.path === '/steps' && x.body?.id === id).length;
+    const ends = (id: string) => w.pr.seen.filter((x) => (x.method === 'DELETE' || x.path.endsWith('/stop')) && x.path.includes(id)).length;
+
+    // the console stops in the middle of a step on a pod
+    w.pr.plans.set('again-s1', { ends: 'never' });
+    const a = make();
+    a.each(() => { if (w.pr.known().includes('again-s1')) a.flag.halted = true; });
+    let thrown: unknown = null;
+    try { await a.d.run(job('again/s1')); } catch (e) { thrown = e; }
+    const seat = await w.pods.seatOf('again-s1');
+    check('a console that stops lets go of a step on a pod: the run here ends, the step goes on on its pod and keeps its slot',
+      thrown instanceof DispatchHalted && !!seat && w.pr.known().includes('again-s1') && ends('again-s1') === 0 && a.d.running().length === 0, { thrown: String(thrown), seat });
+
+    // the console is up again: the step is carried on with where it is
+    const before = { asks, keyAsks };
+    w.pr.plans.set('again-s1', { looks: 1 });
+    const b = make();
+    const placed: Placed[] = [];
+    const out = keep(await b.d.run(job('again/s1'), { again: { where: 'runpod' }, onPlaced: (p) => { placed.push(p); } }));
+    check('a step carried on with is done when its pod says so, at its commit', out.state === 'done' && out.done && out.where === 'runpod' && out.pod === seat?.pod && !!out.commit, out);
+    check('it was not started a second time, and neither the switch nor its keys were asked again', posts('again-s1') === 1 && asks === before.asks && keyAsks === before.keyAsks, { posts: posts('again-s1'), asks, keyAsks });
+    check('where it runs is told again, with its pod', placed.length === 1 && placed[0]!.where === 'runpod' && placed[0]!.pod === seat?.pod, placed);
+    check('and when it is over its slot is free and the runner forgot it', (await w.pods.seatOf('again-s1')) === null && !w.pr.known().includes('again-s1'));
+
+    // carried on with, but its pod is gone: back in line
+    const gone = keep(await b.d.run(job('again/ghost'), { again: { where: 'runpod' } }));
+    check('a step whose pod is gone when it is carried on with is back in line, never done', gone.state === 'back' && gone.backInLine && !gone.done && /gone/.test(gone.why) && posts('again-ghost') === 0, gone);
+
+    // carried on with, but the pod restarted meanwhile: its runner no longer knows the step
+    w.pr.plans.set('again-s3', { ends: 'never' });
+    const c = make();
+    c.each(() => { if (w.pr.known().includes('again-s3')) c.flag.halted = true; });
+    try { await c.d.run(job('again/s3')); } catch { /* let go of */ }
+    const pod3 = (await w.pods.seatOf('again-s3'))!.pod;
+    w.pr.restart(pod3);
+    const lost = keep(await make().d.run(job('again/s3'), { again: { where: 'runpod' } }));
+    check('a step its pod lost while the console was down is back in line, and is not started again with no keys', lost.state === 'back' && lost.backInLine && /lost the step/.test(lost.why) && posts('again-s3') === 1, lost);
+
+    // a step on the VPS is carried on with where it was, whatever the switch says now
+    const vAsks = asks;
+    const v = keep(await make().d.run(job('again/v1'), { again: { where: 'vps' } }));
+    check('a step that was on the VPS is carried on with there, and the switch is not asked', v.state === 'done' && v.where === 'vps' && asks === vAsks && w.vpsRuns.includes('again/v1'), v);
   }
 
   /* ---------------------------------------------------------------- no key in a log, an answer or a row */
