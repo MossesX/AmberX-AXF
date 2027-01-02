@@ -18,6 +18,11 @@
  *                         request (hub-users.ts); no hub password or token is kept here.
  *   AMBERX_DOMAIN, AMBERX_SANDBOX=1   the host name it serves, and whether it is the sandbox (sandbox.amberxai.com, run
  *                         off a test copy of the repo by deploy/install-sandbox.sh); `amberx.host` says both
+ *   AXF_BROWSER_URL, AXF_BROWSER_SECRET   the RunPod app's browser service on the internal network
+ *                         (http://devconsole-browser:7320) and the secret shared with it (runpod-browser-host@1,
+ *                         host.ts). The owner's page reaches it at /api/runpod/browser/…; the service asks its profile
+ *                         key and sealed sign-ins on AXF_BROWSER_CALLBACK_PORT (7312), never routed by Traefik. Without
+ *                         them the Website tab says the website cannot be reached and the rest of the app works.
  *   AXF_ROLE              which parts start (server-role@1, role.ts): unset or "all" = the page and the back end
  *                         together, as always; "backend" = the same stores, routes and /mcp with no page, plus
  *                         GET /healthz (container axf-backend, deploy/backend/); "console" = the page only
@@ -62,7 +67,7 @@ import { createRulesBook } from '../../../framework/core/rules-book';
 import { rulesCommands } from '../../../framework/core/rules-commands';
 import rulesDoc from '../../../framework/schemas/framework-rules.json';
 import { LANDED_DIR, loadHostFiles } from './files';
-import { HOST_ENV, HOST_PORT, bodyLimitOf, createHost, readBody, hostCommands, hostInfo, type HostRequest, type HostResponse } from './host';
+import { BROWSER_CALLBACK_PORT, BROWSER_ENV, HOST_ENV, HOST_PORT, bodyLimitOf, browserServiceOf, createBrowserCallbacks, createBrowserRelay, createHost, readBody, hostCommands, hostInfo, type HostRequest, type HostResponse } from './host';
 import { createBackendProxy } from './backend-proxy';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pluginSource, standaloneFolders } from './plugins';
@@ -379,9 +384,29 @@ async function main() {
   if (!handed.ok) log(`the accounts' own commands could not be added: ${handed.message}`);
   const host = createHost({ shell, apps, settings, edit, land, skins, ...(skinLibrary ? { skinLibrary } : {}), env, ...(parts.page ? { page: files.page } : {}), assets: files.assets, mcp, accounts, users: people.users, people: hands, as: (person, run) => asking.run(person, run) });
 
+  // The RunPod app's browser service (runpod-browser-host@1, host.ts): the owner's page reaches it only through the
+  // relay at /api/runpod/browser/…, which adds the shared secret and a pass for him; the service asks its profile key
+  // and its vault of sealed sign-ins on a port of its own that Traefik never routes to. Not set up = the relay says so.
+  const browser = createBrowserRelay({
+    env, log,
+    // the pass names the owner's account id, looked up the way the host does for every request
+    personOf: async (caller) => {
+      try { const p = await asking.run(CONSOLE_PERSON, () => accounts.person({ username: caller.name, role: caller.role, ...(caller.uid !== undefined ? { uid: caller.uid } : {}) })); return (p ? userIdOf({ ...p, role: roleOf(caller.role) }) : '') || caller.name; } catch { return caller.name; }
+    },
+  });
+  const browserService = browserServiceOf(env);
+  if (browserService) {
+    const callbacks = createBrowserCallbacks({ env, log, store: () => (db ? db.store(SHELL_STORE_OWNER) : null), asConsole: (run) => asking.run(CONSOLE_PERSON, run) });
+    const inside = createServer((req, res) => { void callbacks.handle(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); });
+    const insidePort = Number(env(BROWSER_ENV.callbackPort)) || BROWSER_CALLBACK_PORT;
+    inside.listen(insidePort, '0.0.0.0', () => log(`the browser service's callbacks (profile key, sealed sign-ins) on :${insidePort}, for the service only; the website at ${new URL(browserService.url).host}`));
+  } else log('no browser service address or secret: the RunPod app\'s Website tab says it cannot be reached');
+
   const server = createServer((req, res) => {
     // the back end's plain health address: open, says only that it is up and its role
     if (parts.healthz && pathOfUrl(req.url) === HEALTHZ_PATH) { const h = healthzAnswer(parts.role, req.method ?? 'GET', info.sha); res.writeHead(h.status, h.headers); res.end(req.method === 'HEAD' ? undefined : h.body); req.resume(); return; }
+    // the browser's picture and input: straight through to the service, the picture as a stream, never packed
+    if (browser.owns(req.url)) { req.on('error', () => { res.destroy(); }); void asking.exit(() => browser.handle(req, res)).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); }); return; }
     // the rules in force, from the real rules store (rules-api@1): what axHub serves at /framework/rules (read only, no
     // session: a reader needs none, and the store answers 503 rather than the shipped rules when it is away)
     if (parts.stores && pathOfUrl(req.url).replace(/\/+$/, '') === RULES_API_PATH) {
