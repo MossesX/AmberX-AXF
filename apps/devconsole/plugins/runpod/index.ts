@@ -25,6 +25,8 @@ import { PODS_TAB_MANIFEST, createPodsTab, type PodsTab } from './tabs/pods';
 import { claudeThroughShell, createPodPicker } from './newpod/picker';
 import { createNewPodScreen } from './newpod/screen';
 import { T_SETUPS, createSetups } from './newpod/setups';
+import { POWER_TAB_MANIFEST, createPowerTab, powerBuyer, powerSlotStore, powerSources, type PowerTab } from './tabs/power';
+import { createUsageStore } from './power/usage-store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Args = Record<string, unknown>;
@@ -32,7 +34,7 @@ type Rec = Record<string, any>;
 
 const PLUGIN = 'runpod';
 
-interface Parts { app: RunpodApp; connect: Connect; pods: PodManager; door: BrokerDoor; registry: TabRegistry; podsTab: PodsTab; loaded: Promise<unknown> }
+interface Parts { app: RunpodApp; connect: Connect; pods: PodManager; door: BrokerDoor; registry: TabRegistry; podsTab: PodsTab; powerTab: PowerTab; loaded: Promise<unknown> }
 const parts = new WeakMap<PluginContext, Parts>();
 const clocks = new Set<() => void>();
 
@@ -57,9 +59,15 @@ function partsOf(ctx: PluginContext): Parts {
   const picker = createPodPicker({ guard: service.guard, claude: claudeThroughShell(ctx.run as any) });
   const newPod = createNewPodScreen({ id: ctx.id, picker, setups: createSetups({ table: () => ctx.table(T_SETUPS) }), made: () => pods.refresh() });
   const podsTab = createPodsTab({ id: ctx.id, pods, addTab: () => app.adding(), newPod });
+  // the built-in Power tab: everything he has, the slot limit worked out from it, what buying more would give
+  const usage = createUsageStore(ctx);
+  const powerTab = createPowerTab({
+    id: ctx.id, sources: powerSources({ guard: service.guard, usage, run: ctx.run as any }),
+    slots: powerSlotStore(ctx.table('power-state')), buyer: powerBuyer(service.guard),
+  });
   // the pods first (what the store keeps), then the tabs that were open
   const loaded = pods.load().then(() => app.load()).catch(() => undefined);
-  p = { app, connect, pods, door, registry, podsTab, loaded };
+  p = { app, connect, pods, door, registry, podsTab, powerTab, loaded };
   parts.set(ctx, p);
   return p;
 }
@@ -101,6 +109,14 @@ const broker = (call: BrokerCall): PluginRun => async (args, ctx) => {
 /** A command of the Pods tab: a "no" goes back as the shell's failure, with its plain words. */
 const podsRun = (name: string): PluginRun => async (args, ctx) => {
   const r = await (await ready(ctx)).podsTab.run(name, args);
+  if (!r.ok) throw fail(r.code ?? 'failed', r.said);
+  const { ok: _ok, ...rest } = r;
+  return { screen: PLUGIN, ...rest };
+};
+
+/** A command of the Power tab: a "no" goes back as the shell's failure, with its plain words. */
+const powerRun = (name: string): PluginRun => async (args, ctx) => {
+  const r = await (await ready(ctx)).powerTab.run(name, args);
   if (!r.ok) throw fail(r.code ?? 'failed', r.said);
   const { ok: _ok, ...rest } = r;
   return { screen: PLUGIN, ...rest };
@@ -154,6 +170,7 @@ const own: Record<string, PluginRun> = {
 
   ...Object.fromEntries(BROKER_CALLS.map((c) => [`pod.${c}`, broker(c)])),
   ...Object.fromEntries(PODS_TAB_MANIFEST.map((c) => [c.id, podsRun(c.id)])),
+  ...Object.fromEntries(POWER_TAB_MANIFEST.map((c) => [c.id, powerRun(c.id)])),
   ...Object.fromEntries(['connect.show', 'connect.save', 'connect.test', 'connect.replace', 'connect.remove', 'connect.limit', 'connect.close'].map((n) => [n, connectRun(n)])),
 };
 
