@@ -93,6 +93,10 @@ export interface UploadView {
   /** a line that says what is wrong with the album choice, or what went wrong making the new album */
   problem: string;
   busy: boolean;
+  /** the name of the new album being made now, before the files go; '' when none is */
+  making: string;
+  /** the album the last Upload went to */
+  sentTo: string;
   counts: Record<UploadState, number> & { selected: number; total: number };
 }
 
@@ -142,6 +146,7 @@ export function createUploadQueue(o: UploadOptions): UploadQueue {
   let closed = false;
   let quiet: Array<(s: UploadSummary) => void> = [];
   let lastAlbum = '';
+  let making = '';
 
   const changed = () => { try { o.onChange?.(queue); } catch { /* the screen's own trouble: the queue goes on */ } };
   const summary = (): UploadSummary => ({ done: items.filter((i) => i.state === 'done'), failed: items.filter((i) => i.state === 'failed'), album: lastAlbum });
@@ -204,7 +209,10 @@ export function createUploadQueue(o: UploadOptions): UploadQueue {
     const title = clean(newAlbum);
     if (!o.createAlbum) throw new Error('Choose the album the files go to.');
     if (!title) throw new Error('Give the new album a name.');
-    const made = await o.createAlbum(title);
+    making = title;
+    changed();
+    let made: UploadAlbum;
+    try { made = await o.createAlbum(title); } finally { making = ''; }
     if (!made || typeof made.id !== 'string' || !made.id) throw new Error(`The album "${title}" could not be made.`);
     const a = { id: made.id, title: clean(made.title) || title };
     if (!albums.some((x) => x.id === a.id)) albums.push(a);
@@ -289,7 +297,7 @@ export function createUploadQueue(o: UploadOptions): UploadQueue {
     view() {
       const counts = { picked: 0, waiting: 0, uploading: 0, done: 0, failed: 0, selected: 0, total: items.length } as UploadView['counts'];
       for (const it of items) { counts[it.state]++; if (it.state === 'picked' && it.selected) counts.selected++; }
-      return { items: items.slice(), albums: albums.slice(), album, newAlbum, canCreate: !!o.createAlbum, problem, busy: running > 0 || counts.waiting > 0, counts };
+      return { items: items.slice(), albums: albums.slice(), album, newAlbum, canCreate: !!o.createAlbum, problem, busy: running > 0 || counts.waiting > 0 || !!making, making, sentTo: lastAlbum, counts };
     },
     idle,
   };
@@ -376,6 +384,8 @@ export function uploadBlocks(v: UploadView, o: BlocksOptions): Rec[] {
   if (pickable) tools.groups.push({ label: 'Select', items: [act('select-all', 'Select all', UPLOAD_COMMANDS.selectAll, { on: true }), act('select-none', 'Select none', UPLOAD_COMMANDS.selectAll, { on: false })] });
 
   const notes: Rec[] = [];
+  const doing = doingOf(v);
+  if (doing) notes.push({ kind: 'note', id: 'upload-doing', tone: doing.tone, text: doing.text, live: true });
   if (v.problem) notes.push({ kind: 'note', id: 'upload-problem', tone: 'warning', text: v.problem });
   if (c.failed && !v.busy) notes.push({ kind: 'note', id: 'upload-failed', tone: 'danger', title: `${plural(c.failed, 'file')} did not go`, text: 'Try again sends only those; the ones that are done stay done.' });
 
@@ -394,4 +404,25 @@ export function countLine(v: UploadView): string {
     c.picked && `${c.selected} of ${c.picked} not sent yet selected`,
   ].filter(Boolean);
   return parts.join(' · ') || plural(c.total, 'file');
+}
+
+/**
+ * What the upload is doing now, in one line the screen shows above the files (a screen reader hears it as it changes):
+ * making the new album, sending which file to which album and how far it is, or what it did. Null when nothing was
+ * sent yet (the screen then says how to pick the files).
+ */
+export function doingOf(v: UploadView): { text: string; tone: '' | 'accent' | 'success' | 'warning' } | null {
+  const c = v.counts;
+  if (v.making) return { text: `Making the album "${cut(v.making, 80)}"…`, tone: 'accent' };
+  const albumName = (id: string) => cut(v.albums.find((a) => a.id === id)?.title ?? 'the album', 80);
+  const going = v.items.filter((i) => i.state === 'uploading');
+  if (going.length || c.waiting) {
+    const sent = c.done;
+    const all = sent + c.uploading + c.waiting + c.failed;
+    const now = going[0];
+    const at = now ? `: ${cut(now.name, 60)} ${now.percent} %${going.length > 1 ? ` and ${plural(going.length - 1, 'other')}` : ''}` : '';
+    return { text: `Uploading ${Math.min(all, sent + 1)} of ${all} to ${albumName(now?.album ?? v.sentTo)}${at}`, tone: 'accent' };
+  }
+  if (c.done && v.sentTo) return c.failed ? { text: `${plural(c.done, 'file')} sent to ${albumName(v.sentTo)}; ${c.failed} did not go.`, tone: 'warning' } : { text: `Done: ${plural(c.done, 'file')} sent to ${albumName(v.sentTo)}.`, tone: 'success' };
+  return null;
 }
