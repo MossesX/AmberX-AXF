@@ -3,7 +3,7 @@
  * every tab (page@1 blocks), and as a badge in its title bar.
  *
  *   pods running · cost an hour · credits left        read from RunPod's API (watch.ts) once the key is on axHub
- *   "RunPod is not connected yet"                     before that, with Connect
+ *   "RunPod is not connected yet"                     before that: one small line, its button opens RunPod's settings
  *   "RunPod is not answering"                         the last numbers stay, marked as old, with when they were read
  *   Stop all pods                                     asks first: names the pods, says their disk is kept and costs
  *
@@ -22,7 +22,7 @@ type Block = Record<string, any>;
 /** The app's id, and the commands the strip's presses run (`runpod.<id>`). */
 export const STRIP_PLUGIN = 'runpod';
 export const STRIP_COMMANDS = Object.freeze({
-  /** open Connect (the app's own command) */
+  /** open RunPod's settings (the app's own command; app.ts OPEN_SETTINGS_COMMAND) */
   connect: 'connect.show',
   /** stop every pod: without `yes: true` it asks first (watch.ts → stopAllPods) */
   stopAll: 'pods.stop-all',
@@ -30,6 +30,8 @@ export const STRIP_COMMANDS = Object.freeze({
   keep: 'pods.stop-all.keep',
 } as const);
 const cmd = (local: string) => `${STRIP_PLUGIN}.${local}`;
+/** The not-connected line's button: the same words as every other way to RunPod's settings (app.ts OPEN_SETTINGS_LABEL). */
+export const STRIP_SETTINGS_LABEL = 'Open RunPod settings';
 const STRIP_ADDRESS = 'view:amberx-desktop/panel:runpod/strip';
 const act = (id: string, label: string, local: string, args: Record<string, unknown> = {}, more: Block = {}): Block =>
   ({ id, label, command: cmd(local), ...(Object.keys(args).length ? { args } : {}), address: `${STRIP_ADDRESS}/button:${id}`, ...more });
@@ -97,7 +99,8 @@ export function stripBlocks(a: StripArgs): Block[] {
   const m = a.money ?? latest;
   if (!m) return [];
   if (m.key === 'none') {
-    return [{ kind: 'note', id: 'strip-connect', tone: 'muted', title: 'RunPod is not connected yet', text: 'Pods running, what they cost and your credits show here once your RunPod key is on axHub.', actions: [act('strip-connect', 'Connect', STRIP_COMMANDS.connect, {}, { tone: 'primary', hint: 'Put in your RunPod key' })] }];
+    // one small line: it leads to RunPod's settings and opens nothing by itself
+    return [{ kind: 'note', id: 'strip-connect', tone: 'muted', title: 'RunPod is not connected yet', text: 'Pods running, their cost and your credits show here once it is.', actions: [act('strip-connect', STRIP_SETTINGS_LABEL, STRIP_COMMANDS.connect, {}, { hint: 'Put in your RunPod key in RunPod settings' })] }];
   }
   const now = a.now ?? Date.now();
   const old = !m.answering && !!m.last;

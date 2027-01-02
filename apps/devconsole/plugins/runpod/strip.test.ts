@@ -5,14 +5,16 @@
  *
  * Made-up answers only. Fails when:
  *   - before the first look anything is drawn (no number the strip has not read)
- *   - no key: it does not say "not connected yet" with Connect, or shows numbers
+ *   - no key: it does not say "not connected yet" in one small line whose one button leads to RunPod's settings (the
+ *     same command and words as every other way there, app.ts), or shows numbers
  *   - no pods / two pods: the count, the cost an hour or the credits are wrong, or Stop all shows with nothing running
  *   - low credits: not marked in words; RunPod not answering: the last numbers are not kept and marked old
  *   - the stop-all question does not name the pods or say the disk is kept and costs money
  *   - a block breaks page@1, or a press is not a runpod command
  */
 import { pageActions, pageProblems } from '../../../../framework/core/engines/page';
-import { STRIP_BADGE, STOP_KEEPS_DISK, setStripMoney, stripBlocks, stripTitleBar, type StripMoney } from './strip';
+import { OPEN_SETTINGS_COMMAND, OPEN_SETTINGS_LABEL } from './app';
+import { STRIP_BADGE, STRIP_COMMANDS, STRIP_SETTINGS_LABEL, STOP_KEEPS_DISK, setStripMoney, stripBlocks, stripTitleBar, type StripMoney } from './strip';
 import type { AppPodView } from './tabs/contract';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -51,6 +53,11 @@ let b = stripBlocks({ pods: [], narrow: true, money: { key: 'none', last: null, 
 let acts = valid('no key', b);
 check('no key: says not connected yet', /not connected yet/.test(text(b)) && !/\$/.test(text(b)), b);
 check('no key: Connect is offered', acts.some((a: any) => a.command === 'runpod.connect.show'));
+{
+  check('no key: one small line, one button, and it leads to RunPod\'s settings', b.length === 1 && b[0].kind === 'note' && b[0].tone === 'muted' && b[0].text.length < 90 && b[0].actions.length === 1
+    && `runpod.${STRIP_COMMANDS.connect}` === OPEN_SETTINGS_COMMAND && b[0].actions[0].command === OPEN_SETTINGS_COMMAND && b[0].actions[0].label === OPEN_SETTINGS_LABEL && STRIP_SETTINGS_LABEL === OPEN_SETTINGS_LABEL, b);
+  check('no key: the button only opens settings (no key, no yes carried)', !b[0].actions[0].args && b[0].actions[0].tone !== 'danger');
+}
 check('no key: the badge says Not connected', (stripTitleBar({ pods: [], narrow: false, money: { key: 'none', last: null, answering: false, lowCredits: 5 } }) as any).pods.text === 'Not connected');
 check('the badge piece is a title bar badge', STRIP_BADGE.kind === 'badge' && STRIP_BADGE.id === 'pods');
 

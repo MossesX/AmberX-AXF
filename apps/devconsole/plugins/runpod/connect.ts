@@ -1,6 +1,10 @@
 /**
  * The RunPod app's Connect screen: where Brett puts the RunPod key in himself, and the most-per-hour limit.
  *
+ * It shows in one place only: RunPod's settings (app.ts `settings()`, the command `runpod.connect.show`). While not
+ * connected it is the Connect screen (the key field); once connected the same place says so, with Test, Replace,
+ * Remove and the most per hour. It is never put in front of the app by itself.
+ *
  *   const connect = createConnect({ service: createRunpodService({ settings: ctx.settings, asks: ctx.table('asks') }) });
  *   await connect.screen({ width })            // a page@1 document: the shell draws it (the app shell mounts it)
  *   await connect.run('save', { key })         // every press is one of `CONNECT_COMMANDS`, by tap, voice, REST or MCP
@@ -33,7 +37,7 @@ export const SECRET_FIELD = 'secret';
 
 /** Every press of the screen: its command (under the plugin's id), its plain name, what it does, and how it is said. */
 export const CONNECT_COMMANDS = Object.freeze([
-  { name: 'connect.show', label: 'Open Connect', hint: 'Open the screen where the RunPod key is put in', voice: ['open runpod connect', 'connect runpod', 'runpod key'] },
+  { name: 'connect.show', label: 'Open RunPod settings', hint: 'Open RunPod\'s settings: the key (put in, test, replace, remove) and the most per hour', voice: ['open runpod connect', 'connect runpod', 'runpod key'] },
   { name: 'connect.save', label: 'Connect', hint: 'Keep the RunPod key on axHub, once RunPod took it', voice: [] },
   { name: 'connect.test', label: 'Test the key', hint: 'Ask RunPod whether the kept key still works', voice: ['test the runpod key', 'test runpod', 'does the runpod key work'] },
   { name: 'connect.replace', label: 'Replace the key', hint: 'Put a new RunPod key in place of the kept one', voice: ['replace the runpod key', 'change the runpod key'] },
@@ -128,7 +132,7 @@ export function createConnect(o: ConnectOptions): Connect {
   async function screen(args: { width?: number } = {}): Promise<Rec> {
     const narrow = typeof args.width === 'number' && args.width > 0 && args.width < NARROW;
     const connected = await has();
-    const base: Rec = { kind: 'page', screen: id, title: 'Connect RunPod', address, asset: CONNECT_ASSET, ...(narrow ? { narrow: true } : {}) };
+    const base: Rec = { kind: 'page', screen: id, title: 'RunPod settings', address, asset: CONNECT_ASSET, ...(narrow ? { narrow: true } : {}) };
     if (connected === null) {
       return { ...base, blocks: [{ kind: 'state', id: 'unreadable', state: 'error', title: 'axHub is not answering',
         text: 'Whether a RunPod key is kept could not be read from axHub. Nothing was changed. Try again in a minute.',
@@ -138,7 +142,9 @@ export function createConnect(o: ConnectOptions): Connect {
     const limit = await limitNow();
     const note = live.note;
     const blocks: Rec[] = [
-      { kind: 'head', id: 'head', title: 'Connect RunPod', text: 'Put your RunPod key in here once. After that this app can run pods for you.' },
+      connected
+        ? { kind: 'head', id: 'head', title: 'RunPod is connected', text: 'Your RunPod key is kept on axHub. Test it, replace it or remove it here, and set the most a pod may cost an hour.' }
+        : { kind: 'head', id: 'head', title: 'Connect RunPod', text: 'Put your RunPod key in here once. After that this app can run pods for you.' },
       plain('plain-runpod', PLAIN.runpod),
       { kind: 'facts', id: 'status', label: 'Whether RunPod is connected', items: [
         { label: 'RunPod', value: connected ? 'Connected' : 'Not connected yet', chip: connected ? { label: 'Connected', tone: 'success' } : { label: 'Not connected yet', tone: 'muted' } },
