@@ -28,6 +28,13 @@
  *   POST /session/wake           starts it again where it was
  *   GET  /session/stream         the live picture (multipart/x-mixed-replace JPEG, shows in an <img>)
  *   POST /session/input          { kind: tap | type | key | scroll | back | reload | goto, … } (stream.ts `Input`)
+ *   GET  /page/read              the page as words and what can be pressed, through the page reader (actions.ts)
+ *   GET  /page/where             the page's address and title (through the reader)
+ *   POST /page/locate            { name }: where a named thing is (for the highlight before a press)
+ *   POST /page/press             { name, yes? }: presses it; a Brett-only field never, a thing that needs a yes only with yes
+ *   POST /page/type              { name, text }: types into a named field; a Brett-only field is refused
+ *   POST /page/scroll            { dy }
+ *   POST /page/back
  *
  * The walls (this service's defaults; each can be given in `ServiceOptions`):
  *   policy / allowed   the site list and the internal addresses, before every navigation and every request the page
@@ -45,6 +52,7 @@ import { pathToFileURL } from 'node:url';
 import { AuthError, ownerOnly, type Actor, type Who } from './auth';
 import { endAllNow, launch, sweep, usage, type Browser } from './browser';
 import { createPolicy, humanCheckOf, proxyArgs, sitesFromEnv, startWallProxy, type HandOver, type Policy, type WallProxy } from './policy';
+import { ActionError, cdpAccess, createActions, type Blocked, type PageAccess } from './actions';
 import { createProfiles, fileVault, keyFromHost, type ProfileState, type Profiles } from './profile';
 import { CdpPipe, InputError, PageStream, STREAM_BOUNDARY, framePart, type Allowed, type Input } from './stream';
 
@@ -238,8 +246,23 @@ export function createBrowserService(o: ServiceOptions) {
     log(`session asleep (${why})`);
   }
 
+  /** The page actions (read, press, type …): only on a running page, never while the window is Brett's. */
+  const actions = createActions({
+    log,
+    accessOf(person): PageAccess | Blocked {
+      const s = sessions.get(person);
+      if (!s || !live(s) || !s.page) return 'not_running';
+      if (s.state === 'needs_brett') return 'needs_brett';
+      s.lastWatched = clock.now();
+      return cdpAccess(s.page);
+    },
+  });
+
   const api = {
     marker,
+
+    /** What Claude can do on the page, by name, through the page reader (actions.ts). */
+    actions,
 
     /** Starts this person's session; a second start while one runs gives the same session, never a second browser. */
     async start(person: string): Promise<SessionView> {
@@ -447,6 +470,13 @@ export function httpHandler(service: BrowserService, owner: Owner) {
         case 'POST /session/sleep': return send(res, 200, { session: await service.sleep(person) });
         case 'POST /session/wake': return send(res, 200, { session: await service.wake(person) });
         case 'POST /session/input': return send(res, 200, { session: await service.input(person, await jsonOf(req), who.actor) });
+        case 'GET /page/read': { const r = await service.actions.read(person); return send(res, 200, { ...r, session: service.state(person) }); }
+        case 'GET /page/where': return send(res, 200, { ...(await service.actions.where(person)), session: service.state(person) });
+        case 'POST /page/locate': { const b = await jsonOf(req); return send(res, 200, { found: await service.actions.locate(person, String(b?.name ?? '')), session: service.state(person) }); }
+        case 'POST /page/press': { const b = await jsonOf(req); return send(res, 200, { ...(await service.actions.press(person, String(b?.name ?? ''), { yes: b?.yes === true })), session: service.state(person) }); }
+        case 'POST /page/type': { const b = await jsonOf(req); return send(res, 200, { ...(await service.actions.type(person, String(b?.name ?? ''), String(b?.text ?? ''))), session: service.state(person) }); }
+        case 'POST /page/scroll': { const b = await jsonOf(req); return send(res, 200, { ...(await service.actions.scroll(person, Number(b?.dy))), session: service.state(person) }); }
+        case 'POST /page/back': return send(res, 200, { ...(await service.actions.back(person)), session: service.state(person) });
         case 'GET /session/stream': {
           let blocked = false;
           const stop = await service.watch(person, (f) => {
@@ -467,6 +497,8 @@ export function httpHandler(service: BrowserService, owner: Owner) {
     } catch (e) {
       if (e instanceof AuthError) return send(res, e.status, { error: { code: e.code, message: e.message } });
       if (e instanceof ServiceError) return send(res, e.status, { error: { code: e.code, message: e.message } });
+      if (e instanceof ActionError) return send(res, e.status, { error: { code: e.code, message: e.message, ...e.more } });
+      if (e instanceof InputError) return send(res, e.code === 'not_allowed' ? 403 : 400, { error: { code: e.code, message: e.message } });
       return send(res, 500, { error: { code: 'failed', message: 'the browser service failed; try again' } });
     }
   };
