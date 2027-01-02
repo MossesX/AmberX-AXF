@@ -33,7 +33,7 @@
  */
 import { createHmac } from 'node:crypto';
 import { createServer, request as httpRequest } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect as netConnect, type AddressInfo } from 'node:net';
 import { Readable } from 'node:stream';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -149,7 +149,7 @@ async function bodyLimits() {
       readOnServer = read.bytes;
       const headers: Record<string, string | undefined> = {};
       for (const [k, v] of Object.entries(req.headers)) headers[k.toLowerCase()] = Array.isArray(v) ? v.join(',') : v;
-      if (read.tooBig) { res.shouldKeepAlive = false; res.on('finish', () => { setTimeout(() => req.destroy(), 2_000).unref(); }); }
+      if (read.tooBig) { res.on('finish', () => { req.resume(); setTimeout(() => req.destroy(), 2_000).unref(); }); }
       void host.handle({ method: req.method ?? 'GET', url: req.url ?? '/', headers, body: read.body, ...(read.tooBig ? { bodyTooBig: true } : {}) }).then((r) => { res.writeHead(r.status, r.headers); res.end(r.body); });
     });
   });
@@ -159,17 +159,50 @@ async function bodyLimits() {
   // A write that fails because the server already answered and closed (EPIPE / ECONNRESET while still streaming)
   // does not end the wait: the answer the server sent is still read and is what is checked; only when no answer
   // comes at all does the write error stand as the result.
-  const post = (path: string, body: string | { total: number }) => new Promise<{ status: number; text: string }>((done) => {
+  // The streamed case goes over a plain socket: Node's own http client drops an answer that arrives while its write
+  // fails (EPIPE once the server refused and closed), which made this check flaky on CI. The socket keeps reading
+  // after a failed write, stops sending once the answer starts, and the answer it got is parsed and checked.
+  const stream = (path: string, total: number) => new Promise<{ status: number; text: string }>((done) => {
+    const got: Buffer[] = [];
+    let answered = false;
+    let finished = false;
+    const finish = () => {
+      if (finished) return; finished = true;
+      const raw = Buffer.concat(got).toString('latin1');
+      const split = raw.indexOf('\r\n\r\n');
+      const status = Number(/^HTTP\/1\.[01] (\d{3})/.exec(raw)?.[1] ?? 0);
+      if (split < 0) { done({ status, text: raw }); return; }
+      const head = raw.slice(0, split).toLowerCase();
+      let rest = raw.slice(split + 4);
+      if (/\r\ntransfer-encoding:\s*chunked/.test(head)) {
+        let text = '';
+        for (;;) { const nl = rest.indexOf('\r\n'); if (nl < 0) break; const n = parseInt(rest.slice(0, nl), 16); if (!(n > 0)) break; text += rest.slice(nl + 2, nl + 2 + n); rest = rest.slice(nl + 4 + n); }
+        rest = text;
+      }
+      done({ status, text: Buffer.from(rest, 'latin1').toString('utf8') });
+    };
+    const sock = netConnect({ host: '127.0.0.1', port }, () => {
+      const head = [`POST ${path} HTTP/1.1`, 'Content-Type: application/json', 'Transfer-Encoding: chunked',
+        ...Object.entries(signed()).map(([k, v]) => `${k}: ${v}`), '', ''].join('\r\n');
+      sock.write(head);
+      let sent = 0;
+      const chunk = Buffer.concat([Buffer.from(`${CHUNK.toString(16)}\r\n`), Buffer.alloc(CHUNK, 120), Buffer.from('\r\n')]);
+      const more = () => { while (!answered && !sock.destroyed && sent < total) { sent += CHUNK; if (!sock.write(chunk)) { sock.once('drain', more); return; } } if (!answered && !sock.destroyed) sock.write('0\r\n\r\n'); };
+      more();
+    });
+    sock.on('data', (d: Buffer) => { answered = true; got.push(d); });
+    sock.on('error', () => { /* a write after the server closed; what was read is still the answer */ });
+    sock.on('close', finish);
+    setTimeout(() => { sock.destroy(); finish(); }, 10_000).unref();
+  });
+  const post = (path: string, body: string | { total: number }) => typeof body !== 'string' ? stream(path, body.total) : new Promise<{ status: number; text: string }>((done) => {
     const req = httpRequest({ host: '127.0.0.1', port, path, method: 'POST', headers: { ...signed(), 'content-type': 'application/json' } }, (res) => {
       let text = ''; res.setEncoding('utf8'); res.on('data', (d) => { text += d; }); res.on('end', () => done({ status: res.statusCode ?? 0, text }));
       res.on('error', () => done({ status: res.statusCode ?? 0, text }));
       res.on('close', () => done({ status: res.statusCode ?? 0, text }));
     });
     req.on('error', (e) => { setTimeout(() => done({ status: 0, text: String(e) }), 1_000).unref(); });
-    if (typeof body === 'string') { req.end(body); return; }
-    let sent = 0;
-    const more = () => { while (sent < body.total) { sent += CHUNK; if (!req.write(Buffer.alloc(CHUNK, 120))) { req.once('drain', more); return; } } req.end(); };
-    more();
+    req.end(body);
   });
   try {
     const h1 = await post(RUN_PATH, report);
