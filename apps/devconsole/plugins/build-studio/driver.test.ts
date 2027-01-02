@@ -22,12 +22,16 @@
  *   - a build in progress does not survive the switch: its status, steps, results, PR, history or queue place differ,
  *     it cannot carry on from where it was, or it is lost or doubled on the way back
  *   - the switch cannot be done by voice
+ *   - a step can be run from here while the old one drives or by a pipeline from before a hand-over; a step does not
+ *     run through the dispatch; where it runs (RunPod or VPS) is not written on the step before it starts, or its
+ *     slot does not show it; a step whose pod died is reported done instead of back in line
  */
 import { createAmberxShell } from '../../../../framework/core/amberx-shell';
 import { createPluginLoader, type PluginStore } from '../../../../framework/core/amberx-plugin-loader';
 import { createAppRegistry } from '../../../../framework/core/amberx-apps';
 import { readPluginFolders } from '../../server/files';
 import { pluginSource } from '../../server/plugins';
+import * as Dispatch from './dispatch';
 import * as D from './driver';
 import * as I from './importer';
 import * as M from './model';
@@ -359,6 +363,60 @@ async function main() {
       && calls.every(([m, o, a]) => (o === 'http://old.test' ? m === 'GET' && a === 'Bearer from' : m === 'POST' && a === 'Bearer to')) && old.writes === 0 && lines.some((l) => /drives the builds/.test(l)) && lines.some((l) => /--from/.test(l)), [codeSync, codeStatus, codeNone, lines]);
     check('a reading sent while this one drives is refused and says so (exit 1)', codeSync === 1 && lines.some((l) => /drives the builds now/.test(l)), lines);
   } finally { (globalThis as any).fetch = realFetch; }
+
+  /* ---------------------------------------------------------------- a step runs through the dispatch, and says where */
+
+  {
+    const doc: M.Doc = M.normalize({ rev: 0, items: [M.normItem({ id: 'b', title: 'B', status: 'building', steps: [{ id: 's1', title: 'One', status: 'running', files: ['a.ts'] }, { id: 's2', title: 'Two', status: 'running', files: ['b.ts'] }, { id: 's3', title: 'Three', files: ['c.ts'] }] })] });
+    const change = async <T>(fn: (d: M.Doc) => T): Promise<T> => fn(doc);
+    const ran: string[] = [];
+    const vps = { run: async (j: Dispatch.StepJob) => { ran.push(j.id); return { state: 'done' as const, exitCode: 0, why: '', left: 0 }; } };
+    const jobOf = (step: string) => ({ id: `b/${step}`, build: 'b', step, repo: 'https://example.test/r.git', branch: `claude/b-${step}`, brief: 'Do it', model: 'opus', argv: ['true'] });
+    const stepOf = (id: string) => M.runSteps(doc.items[0]!).find((x) => x.id === id)!;
+
+    let refused = '';
+    try { await D.runStep({ dispatch: Dispatch.createDispatch({ vps }), change }, jobOf('s1')); } catch (e: any) { refused = String(e?.reason); }
+    check('while the old Build Studio drives, a step is not run from here: refused, nothing started, nothing written on it', refused === D.DRIVER_OFF && ran.length === 0 && D.placeOf(stepOf('s1')) === null, [refused, ran]);
+
+    doc[D.DRIVER_PART] = { holder: 'new', epoch: 2, at: '2027-01-02T10:00:00.000Z', by: 'test', why: '' };
+    let stale = '';
+    try { await D.runStep({ dispatch: Dispatch.createDispatch({ vps }), change }, jobOf('s1'), { epoch: 1 }); } catch (e: any) { stale = String(e?.reason); }
+    check('a pipeline from before a hand-over cannot run a step', stale === D.DRIVER_MOVED && ran.length === 0, [stale, ran]);
+
+    let placedBeforeRun = false;
+    const watching = { run: async (j: Dispatch.StepJob) => { placedBeforeRun = D.placeOf(stepOf('s1'))?.where === 'vps'; return vps.run(j); } };
+    const out = await D.runStep({ dispatch: Dispatch.createDispatch({ vps: watching }), change }, jobOf('s1'), { epoch: 2 });
+    const kept = D.placeOf(stepOf('s1'));
+    check('a step runs through the dispatch: on the VPS as it starts out, and where it runs is written on the step before it starts', out.done && out.where === 'vps' && same(ran, ['b/s1']) && placedBeforeRun && kept?.where === 'vps' && kept.said === 'VPS' && !!kept.at && kept.pod === '', [out, kept]);
+    check('its report says done only because it is', same([out.report.id, out.report.status], ['s1', 'done']) && /VPS/.test(out.report.result), out.report);
+
+    // placed on RunPod: the step says RunPod and which pod
+    const seat = { step: 'b-s2', pod: 'pod7', podName: 'axf-build-1', ready: true, started: false };
+    const pods: any = { take: async () => ({ ok: true, data: seat }), seatOf: async () => seat, release: async () => ({ ok: true, data: { seated: true, pod: 'pod7' } }), tick: async () => ({ ready: [], dead: [], stopped: [] }), onDead: () => () => {} };
+    const podStep = { id: 'b-s2', state: 'done', ended: true, why: '', exitCode: 0, branch: 'claude/b-s2', commit: 'abc1234567890def', pushed: true, left: 0, bootId: 'boot-1' };
+    const runner: any = { start: async () => ({ ok: true, step: { ...podStep, state: 'running', ended: false, commit: '' } }), state: async () => ({ ok: true, step: podStep }), stop: async () => ({ ok: true, step: podStep }), forget: async () => ({ ok: true }) };
+    const onPod = await D.runStep({ dispatch: Dispatch.createDispatch({ placement: () => 'runpod', vps, pods, runner, sleep: async () => {} }), change }, jobOf('s2'), { epoch: 2 });
+    const kept2 = D.placeOf(stepOf('s2'));
+    check('placed on RunPod, the step says RunPod and the pod, and comes back as its branch', onPod.done && onPod.where === 'runpod' && kept2?.where === 'runpod' && kept2.said === 'RunPod' && kept2.pod === 'pod7' && kept2.podName === 'axf-build-1' && /RunPod \(axf-build-1\).*claude\/b-s2 at abc123456789/.test(onPod.report.result) && same(ran, ['b/s1']), [onPod, kept2]);
+
+    const slots = D.slotsWithPlace(doc, M.stepSlots(doc));
+    const rows: any[] = slots.slots.filter((r: any) => !r.empty);
+    check('each slot shows where its step runs: RunPod with its pod, or VPS', same(rows.map((r) => [r.step, r.where, r.whereSaid, r.pod]), [['s1', 'vps', 'VPS', ''], ['s2', 'runpod', 'RunPod', 'axf-build-1']]) && slots.used === 2 && slots.slots.some((r: any) => r.empty && !('where' in r)), rows);
+    delete stepOf('s1').place;
+    check('a step that started before places were kept shows VPS, where every step ran', D.slotsWithPlace(doc, M.stepSlots(doc)).slots[0].where === 'vps' && D.placeOf({ place: { where: 'moon' } }) === null);
+
+    // a pod that dies: the report puts the step back in line, never done
+    const base = { $axf: Dispatch.DISPATCH_SCHEMA, id: 'b/s2', where: 'runpod' as const, said: 'RunPod', pod: 'pod7', podName: 'axf-build-1', branch: 'claude/b-s2', commit: '', pushed: false, exitCode: null, left: 0 };
+    const back = D.stepReport('s2', { ...base, state: 'back', done: false, backInLine: true, why: 'RunPod says this pod stopped. The step is back in line.' });
+    const bad = D.stepReport('s2', { ...base, state: 'timeout', done: false, backInLine: false, why: 'The step ran past its time limit and was ended.' });
+    const stopped = D.stepReport('s2', { ...base, state: 'stopped', done: false, backInLine: false, why: '' });
+    check('a step whose pod died is reported to do again, never done; a failed or timed-out one failed; a stopped one to do', back.status === 'todo' && /back in line/.test(back.result) && bad.status === 'failed' && stopped.status === 'todo', [back, bad, stopped]);
+    M.pipelineReport(doc, { id: 'b', steps: [back] });
+    check('reported, that step is in line again and not done, and still says where it last ran', stepOf('s2').status === 'todo' && stepOf('s2').done === false && D.placeOf(stepOf('s2'))?.where === 'runpod' && M.stepSlots(doc).used === 1, stepOf('s2'));
+    let wrong = '';
+    try { D.placeStep(doc, 'b', 's3', { where: 'moon' as any }); } catch (e: any) { wrong = String(e?.reason); }
+    check('a place that is neither RunPod nor VPS is refused', wrong === 'invalid' && D.placeOf(stepOf('s3')) === null, wrong);
+  }
 
   console.log(`build-studio driver: ${passed} passed, ${failed} failed`);
   if (failed) proc.exit(1);
