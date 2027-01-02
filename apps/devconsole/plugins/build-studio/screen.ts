@@ -70,9 +70,9 @@ export function createScreen(deps: ScreenDeps) {
     switch (live.section) {
       case 'by-app': body = byAppSection(d); break;
       case 'apps': body = appsSection(d); break;
-      case 'builds': body = buildsSection(d, 'live'); break;
+      case 'builds': body = await buildsSection(d, 'live', deps); break;
       case 'queue': body = queueSection(d); break;
-      case 'test-lane': body = buildsSection(d, 'test'); break;
+      case 'test-lane': body = await buildsSection(d, 'test'); break;
       case 'test-runs': body = await testRunsSection(d, deps); break;
       case 'fixes': body = fixesSection(d); break;
       case 'archive': body = await archiveSection(d, deps); break;

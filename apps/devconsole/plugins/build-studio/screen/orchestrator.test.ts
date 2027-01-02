@@ -7,6 +7,7 @@
  * with all the others. Run by itself, the walk runs up to its last phase and only its own checks are counted.
  *
  * Fails when the step slots are not one badge each, a free one does not say free, a busy one does not scroll or animate; the slots dialog does not open on the tapped row; building, CI, merging and landing have no animation; builds at once is on the main screen; the queue or the pause does not work.
+ * And for the switch for RunPod slots or VPS slots over the slots: it does not start on VPS, a slot does not say where its step runs, turning RunPod on is not asked first with the price, switching by tap or by voice (either way, in the middle of a build) stops the running step or does not say it carries on, or the switch over the slots and the one in Settings, Pipeline ever show something different.
  */
 import { pageActions } from '../../../../../framework/core/engines/page';
 import { ID, isMain, type Phases } from './test-setup';
@@ -65,6 +66,58 @@ export const phases: Phases = {
     check('a running build can be stopped (asked first) and its running step too', typeof pageActions(p).find((a) => a.id === 'stop')?.confirm === 'string' && block(p, 'grid', 'steps').rows[0].menu.some((m: any) => m.id === 'kill'));
     const chipOf = async (id: string) => block(await page(), 'grid', 'builds').rows.find((r: any) => r.id === id)?.cells[1].chip;
     check('building has its animation', (await chipOf(made.plan.id)).anim === 'building');
+
+    /* ---------------------------------------------------------------- the switch over the slots: RunPod slots or VPS slots */
+    const switchOn = async (where: string) => { await go(where); const x = await page(); const sec = block(x, 'section', 'slots-switch'); return { x, sec, note: sec?.blocks.find((b: any) => b.kind === 'note' && b.id === 'slots-switch'), facts: sec?.blocks.find((b: any) => b.kind === 'facts') }; };
+    /** The switch over the slots and the one in Settings, Pipeline show the same thing. */
+    const bothSame = async () => {
+      const a = await switchOn('builds'); const b = await switchOn('pipeline');
+      const k = (n: any) => JSON.stringify([n?.title, n?.text, n?.tone, n?.actions.map((x: any) => [x.id, x.on, x.confirm ?? ''])]);
+      await go('builds');
+      return { same: !!a.note && k(a.note) === k(b.note) && JSON.stringify(a.facts) === JSON.stringify(b.facts), a, b };
+    };
+    const stepRuns = async () => (await run('plan', { id: made.plan.id, by: 'test' })).plan.steps[0].status === 'running';
+    let sw = await switchOn('builds');
+    sound(sw.x, 'orchestrator with the switch');
+    const rpPress = sw.note?.actions.find((a: any) => a.id === 'slots-runpod');
+    check('the switch is over the slots and starts on VPS slots', sw.note?.title === 'VPS slots are on' && sw.note.actions.find((a: any) => a.id === 'slots-vps')?.on === true && rpPress?.on === false, sw.note);
+    check('it says how many slots that gives and what it costs an hour while building', ['On now', 'Slots', 'Cost an hour while building', 'Most per day', 'Running now'].every((l) => sw.facts.items.some((f: any) => f.label === l)) && /6 slots/.test(sw.facts.items.find((f: any) => f.label === 'Slots').value), sw.facts?.items);
+    check('turning RunPod on is asked first, says it is the yes for build pods to start, with the price an hour', typeof rpPress?.confirm === 'string' && /yes for RunPod build pods to start/.test(rpPress.confirm) && /an hour|price not known/.test(rpPress.confirm) && /running finish where they are/.test(rpPress.confirm), rpPress?.confirm);
+    check('every technical word has a plain line under it', /A slot is one place/.test(sw.sec.blocks.find((b: any) => b.id === 'slots-switch-words')?.text ?? '') && /build pod is a computer rented on RunPod/.test(sw.sec.blocks.find((b: any) => b.id === 'slots-switch-words')?.text ?? ''));
+    const slotB = block(sw.x, 'badges', 'slots').items;
+    check('each slot says where it runs: a busy one its step\'s side, a free one where the next step goes', /^VPS · s1\//.test(slotB[0].text) && /runs on VPS/.test(slotB[0].ticker) && /next step goes to VPS/.test(slotB[1].action.hint), [slotB[0], slotB[1].action.hint]);
+    check('the switch over the slots and the one in Settings, Pipeline are the same', (await bothSame()).same);
+    const which = await say('which slots are on');
+    check('by voice: "which slots are on" says VPS, the slots and the cost', which.ok && which.command === `${ID}.slots.which` && /^VPS slots are on: 6 slots/.test(which.said), which);
+
+    // by voice, in the middle of a build: to RunPod (asked first) and back
+    const ask = await say('switch to runpod');
+    check('by voice: "switch to RunPod" first asks, with the price, and changes nothing yet', ask.ok && ask.confirm === true && ask.changed === false && /yes for RunPod build pods to start/.test(ask.said) && (await run('slots.which')).switch.where === 'vps', ask);
+    const toRp = await say('switch to runpod');
+    check('said again, RunPod slots are on, and the answer says the running step finishes where it is', toRp.ok && toRp.changed === true && toRp.switch.where === 'runpod' && /never stops a running step/.test(toRp.said) && /finish/.test(toRp.said), toRp.said);
+    check('the running step was not stopped', await stepRuns());
+    sw = await switchOn('builds');
+    check('with no most-per-day limit it says new steps wait, and why', sw.note?.title === 'RunPod slots are on: new steps wait' && /most-per-day limit/.test(sw.sec.blocks.find((b: any) => b.id === 'slots-switch-why')?.text ?? ''), sw.note);
+    check('the two places still show the same', (await bothSame()).same);
+    const lim = await say('set the most per day to $5');
+    check('by voice: "set the most per day to $5"', lim.ok && lim.switch.mostPerDay === 5 && /Most per day: \$5/.test(lim.said), lim);
+    sw = await switchOn('builds');
+    check('with a limit set RunPod slots are on and say what is spent today', sw.note?.title === 'RunPod slots are on' && /\$0 of \$5 spent today/.test(sw.note.text) && sw.note.actions.find((a: any) => a.id === 'slots-runpod')?.on === true, sw.note);
+    const toVps = await say('switch to vps');
+    check('by voice: "switch to VPS" goes back at once and says the running step carries on', toVps.ok && toVps.switch.where === 'vps' && /never stops a running step/.test(toVps.said), toVps.said);
+    check('the running step was not stopped either way', await stepRuns());
+
+    // by tap, both ways
+    sw = await switchOn('builds');
+    const tRp = await tap(sw.note.actions.find((a: any) => a.id === 'slots-runpod'));
+    check('by tap: the RunPod press (asked first, then sent with the yes) turns RunPod slots on', tRp.ok && tRp.switch.where === 'runpod' && /never stops a running step/.test(tRp.said), tRp);
+    check('the two places show RunPod on', (await bothSame()).same && (await switchOn('pipeline')).note.actions.find((a: any) => a.id === 'slots-runpod').on === true);
+    sw = await switchOn('builds');
+    const tVps = await tap(sw.note.actions.find((a: any) => a.id === 'slots-vps'));
+    check('by tap: the VPS press turns VPS slots back on; the running step runs on', tVps.ok && tVps.switch.where === 'vps' && (await stepRuns()), tVps);
+    check('and both places show VPS again', (await bothSame()).same && (await switchOn('builds')).note.title === 'VPS slots are on');
+    await run('slots.day-limit', { value: 0 });
+    await go('builds');
     await report({ id: made.plan.id, steps: buildSteps.map((x: any) => ({ id: x.id, status: 'done' })) });
     await report({ id: made.plan.id, status: 'testing', ci: { state: 'running' } });
     check('CI has its animation, and says so in words', (await chipOf(made.plan.id)).anim === 'ci' && /CI/.test((await chipOf(made.plan.id)).label));

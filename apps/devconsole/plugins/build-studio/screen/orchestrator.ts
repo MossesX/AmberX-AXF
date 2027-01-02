@@ -1,4 +1,7 @@
-/** Build Studio's screen: the step slots as badges, the builds of a lane (the Orchestrator and the test lane), and the queue. */
+/**
+ * Build Studio's screen: the step slots as badges (each saying where its step runs, VPS or RunPod, under the switch
+ * for RunPod slots or VPS slots), the builds of a lane (the Orchestrator and the test lane), and the queue.
+ */
 import { CONTRACT } from '../contract';
 import * as D from '../driver';
 import * as M from '../model';
@@ -7,15 +10,21 @@ import * as P from '../pipeline';
 import { itemRow } from './plan-detail';
 import { itemMenu } from './plan-menu';
 import { PLUGIN, BUILD_FILTERS, FILTER_LABEL, str, s, cut, ms, span, act, statusChip, typeLabel, appName, mut, inFilter } from './shared';
-import type { Rec, Draw } from './shared';
+import type { Rec, Draw, ScreenDeps } from './shared';
+import { switchBlocks, switchOf } from './settings';
+import type { SwitchState } from '../switch';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-/** What a step slot is doing, in words: the badge, its ticker and the dialog's row. */
-export function slotViews(d: Draw): Rec[] {
-  const slots: Rec[] = M.stepSlots(d.doc).slots;
+/**
+ * What a step slot is doing, in words: the badge, its ticker and the dialog's row. A slot in use says where its step
+ * runs (as it was placed when it started: the switch never moves it); a free one where the next step goes (`on`).
+ */
+export function slotViews(d: Draw, on: M.SlotsSide = M.SLOTS_SIDE_DEFAULT): Rec[] {
+  const rep = P.slotsReport(d.doc, M.stepSlots(d.doc), on);
+  const slots: Rec[] = rep.slots;
   return slots.map((r) => {
-    if (r.empty) return { slot: r.slot, free: true, text: 'free' };
+    if (r.empty) return { slot: r.slot, free: true, text: 'free', next: r.next, nextSaid: r.nextSaid };
     const it = d.doc.items.find((x) => x.id === r.id);
     const total = it ? M.runSteps(it).length : 0;
     const st = it ? M.runSteps(it).find((x) => x.id === r.step) : null;
@@ -24,21 +33,26 @@ export function slotViews(d: Draw): Rec[] {
     const ran = span(d.at - ms(r.since));
     return {
       slot: r.slot, free: false, id: r.id, step: r.step, n: r.n, total, title: r.title, stepTitle: r.stepTitle, lane: r.lane, model: r.model, since: r.since, result: r.result, anim, st, it,
-      text: `s${r.n}/${total} · ${cut(String(r.title), 28)}`,
-      ticker: `step ${r.n} of ${total}: ${r.stepTitle} · ${r.title} · ${M.modelLabel(r.model)} · ${chip.label.toLowerCase()} · ${ran}${st?.overtime ? ' · running long' : ''}${st?.kill ? ' · asked to stop' : ''}`,
+      where: r.where, whereSaid: r.whereSaid, pod: r.pod,
+      text: `${r.whereSaid} · s${r.n}/${total} · ${cut(String(r.title), 24)}`,
+      ticker: `step ${r.n} of ${total}: ${r.stepTitle} · ${r.title} · runs on ${r.whereSaid}${r.pod ? ` (${r.pod})` : ''} · ${M.modelLabel(r.model)} · ${chip.label.toLowerCase()} · ${ran}${st?.overtime ? ' · running long' : ''}${st?.kill ? ' · asked to stop' : ''}`,
       ran,
     };
   });
 }
-export const slotBadges = (d: Draw): Rec => ({
+export const slotBadges = (d: Draw, on: M.SlotsSide = M.SLOTS_SIDE_DEFAULT): Rec => ({
   kind: 'badges', id: 'slots', label: 'Step slots',
-  items: slotViews(d).map((v) => ({
+  items: slotViews(d, on).map((v) => ({
     id: `slot-${v.slot}`, label: `${v.slot}`, text: v.text, ...(v.free ? {} : { ticker: v.ticker, anim: v.anim }),
-    action: act(`slot-${v.slot}`, 'Open the step slots', 'slots', { slot: v.slot }, { hint: v.free ? `Slot ${v.slot} is free` : `Slot ${v.slot}: ${v.ticker}` }),
+    action: act(`slot-${v.slot}`, 'Open the step slots', 'slots', { slot: v.slot }, { hint: v.free ? `Slot ${v.slot} is free; the next step goes to ${v.nextSaid}` : `Slot ${v.slot}: ${v.ticker}` }),
   })),
 });
 
-export function buildsSection(d: Draw, lane: 'live' | 'test'): Rec[] {
+/** The switch for RunPod slots or VPS slots over the step slots: the same blocks as in Settings → Pipeline. */
+export const slotsSwitch = (sw: SwitchState): Rec => ({ kind: 'section', id: 'slots-switch', title: 'Where the steps run: VPS or RunPod', blocks: switchBlocks(sw, 'slots') });
+
+export async function buildsSection(d: Draw, lane: 'live' | 'test', deps?: ScreenDeps): Promise<Rec[]> {
+  const sw = lane === 'live' && deps ? await switchOf(deps, d.ctx).state() : null;
   const { doc, view } = d;
   const q = M.queue(doc, lane);
   const brake = M.control(doc, lane);
@@ -61,7 +75,8 @@ export function buildsSection(d: Draw, lane: 'live' | 'test'): Rec[] {
   return [
     head,
     ...(lane === 'test' && brake.paused ? [{ kind: 'note', id: 'test-paused', tone: 'warning', title: 'The test lane is paused', text: `No test build starts; one already started carries on.${brake.why ? ` Why: ${brake.why}.` : ''}` }] : []),
-    ...(lane === 'live' ? [slotBadges(d), { kind: 'toolbar', id: 'builds', label: 'Filter the builds', groups: [
+    ...(sw ? [slotsSwitch(sw)] : []),
+    ...(lane === 'live' ? [slotBadges(d, sw?.where), { kind: 'toolbar', id: 'builds', label: 'Filter the builds', groups: [
       { label: 'Status', caption: 'Status', items: BUILD_FILTERS.map((st) => act(`status-${st}`, `${FILTER_LABEL[st]} ${count(st)}`, 'filter', { list: 'builds', key: 'status', value: st }, { on: picked.includes(st), hint: `Show the builds that are ${FILTER_LABEL[st]!.toLowerCase()}` })) },
       { label: 'Pipeline', items: [brake.paused ? mut(d, act('resume', 'Resume', 'resume', {}, { say: true, hint: 'Let builds start again' })) : mut(d, act('pause', 'Pause', 'dialog', { dialog: 'pause' }, { hint: 'Nothing new starts; builds already started carry on' }))] },
     ] }] : []),
