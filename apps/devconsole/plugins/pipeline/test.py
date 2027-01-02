@@ -1503,6 +1503,27 @@ check(statuses(pw6) == ["done", "done"] and wait_for(lambda: not wakers(), 30), 
 give_up(pw6)
 host(); quiet()
 
+# a pass whose output is a pipe (the proof drill, a console that reads it to its end) is seen to finish when its own
+# work is done, while the run it started and that run's waker go on: the waker never holds the caller's pipe open
+pw7, (wp,), nw7 = wake_build("Wake piped", [["wp.py"]], after_last=False)
+bs("queue", {"id": pw7})
+import select as _select
+_p = subprocess.Popen([sys.executable, str(HERE / "drive.py"), "pass"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+_eof, _until = False, time.time() + 120
+while time.time() < _until and not _eof:
+    if _select.select([_p.stdout], [], [], 0.5)[0] and not _p.stdout.read1(65536):
+        _eof = True
+_p.wait(timeout=60) if _eof else _p.kill()
+_p.stdout.close()
+check(_eof and nw7[wp] in launches() and len(wakers()) == 1,
+      "wake-up: a pass with its output on a pipe ends (the pipe closes) while its run and that run's waker go on", [_eof, statuses(pw7), wakers()])
+let_end(nw7[wp])
+ended(nw7[wp])
+check(wait_for(lambda: not wakers(), 30) and quiet() and statuses(pw7) == ["done"],
+      "wake-up: that run ends and its waker checks it off, with nobody reading its output", [statuses(pw7), wakers()])
+give_up(pw7)
+host(); quiet()
+
 # the waker ends by itself: its folder gone, its time up, its test process gone; and only this pipeline's runs count
 _wd = Path(tempfile.mkdtemp(prefix="waker-", dir=TMP))
 _keep = os.environ["AXF_HEADLESS_DIR"]

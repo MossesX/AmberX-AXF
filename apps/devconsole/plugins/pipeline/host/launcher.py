@@ -44,6 +44,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -317,6 +318,17 @@ def events_file() -> Path:
     return Path(os.environ.get("AXF_HEADLESS_DIR") or "/var/tmp/axf-headless") / "events.jsonl"
 
 
+def _waker_out(fd: int) -> int | None:
+    """Where a waker writes: the pass's own output when that is a file (cron's log), else nowhere. A waker lives as
+    long as its run, so it must never hold a pipe or socket open that the pass's caller reads to its end (a pass
+    spawned with piped output would otherwise never be seen to finish while its run goes on)."""
+    try:
+        mode = os.fstat(fd).st_mode
+    except OSError:
+        return subprocess.DEVNULL
+    return None if stat.S_ISREG(mode) or stat.S_ISCHR(mode) else subprocess.DEVNULL
+
+
 def start_waker(name: str, since: float) -> int | None:
     """Start the waker of one run (only inside a pass of this pipeline: WAKE_ENV is "on"). Detached in a session of
     its own, so the end of the pass (or its `timeout`) never takes it along; its output goes where the pass's goes
@@ -327,7 +339,7 @@ def start_waker(name: str, since: float) -> int | None:
     env = {k: v for k, v in os.environ.items() if k not in (WAKE_ENV, "AXF_PIPELINE_PASS_ENDS")}
     try:
         p = subprocess.Popen([sys.executable, str(DRIVE), "wake-after", name, f"{since:.3f}"], stdin=subprocess.DEVNULL,
-                             env=env, start_new_session=True, close_fds=True)
+                             stdout=_waker_out(1), stderr=_waker_out(2), env=env, start_new_session=True, close_fds=True)
     except OSError:
         return None
     return p.pid
