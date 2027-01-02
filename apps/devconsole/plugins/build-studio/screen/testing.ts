@@ -11,7 +11,7 @@ export async function testRunsSection(d: Draw, deps: ScreenDeps): Promise<Rec[]>
   const { rows, total } = await st.testLogList({ limit: 100 });
   const open = d.live.run ? await st.testLogGet(d.live.run) : null;
   return [
-    { kind: 'head', title: 'Test runs', text: 'Every build that went through the test lane, the newest first. Open one for everything that happened in it.' },
+    { kind: 'head', id: 'head', title: 'Test runs', eyebrow: total ? `${total} run${s(total)}` : 'None yet', text: 'Every build that went through the test lane, the newest first. Open one for everything that happened in it.' },
     { kind: 'grid', id: 'test-runs', label: 'Test runs',
       columns: d.narrow ? [{ id: 'run', label: 'Run', size: 'main' }, { id: 'state', label: 'State', size: 'narrow' }] : [{ id: 'run', label: 'Run', size: 'main' }, { id: 'state', label: 'State', size: 'narrow' }, { id: 'steps', label: 'Steps', size: 'narrow', align: 'end' }, { id: 'started', label: 'Started', size: 'narrow' }, { id: 'finished', label: 'Finished', size: 'narrow' }],
       rows: rows.map((r) => {
@@ -40,13 +40,15 @@ export function fixesSection(d: Draw): Rec[] {
   const rows = F.searchFixes(doc, live.q.fixes ?? '');
   const undo = !!doc[F.FIXES_UNDO_PART];
   return [
-    { kind: 'head', title: 'Fix Library', text: 'Failures that were seen before, each with what fixes it. A fix run of the pipeline reads it first, so a known failure is never worked out twice.' },
-    { kind: 'form', id: 'new-fix', label: 'New fix', fields: [
-      { id: 'title', kind: 'text', label: 'New fix', placeholder: 'What goes wrong, in a few words', required: true, wide: true, max: 200 },
-      { id: 'fails', kind: 'area', label: 'What fails', placeholder: 'The words the log shows, and when it happens', rows: 3, max: 8000 },
-      { id: 'fix', kind: 'area', label: 'What fixes it', placeholder: 'What to do about it', rows: 3, max: 8000 },
-      { id: 'app', kind: 'select', label: 'App', value: '', options: [{ id: '', label: 'Every app' }, ...d.apps.map((a) => ({ id: a.id as string, label: a.name as string }))] },
-    ], actions: [act('add', 'Add fix', 'fix.add', {}, { tone: 'primary', fields: ['title', 'fails', 'fix', 'app'] })] },
+    { kind: 'head', id: 'head', title: 'Fix Library', eyebrow: all.length ? `${all.length} fix${all.length === 1 ? '' : 'es'}` : 'Empty', text: 'Failures that were seen before, each with what fixes it. A fix run of the pipeline reads it first, so a known failure is never worked out twice.' },
+    { kind: 'section', id: 'add-fix', title: 'Add a fix', text: 'A failure seen before and what fixes it. The next fix run reads it first.', blocks: [
+      { kind: 'form', id: 'new-fix', label: 'New fix', fields: [
+        { id: 'title', kind: 'text', label: 'New fix', placeholder: 'What goes wrong, in a few words', required: true, wide: true, max: 200 },
+        { id: 'fails', kind: 'area', label: 'What fails', placeholder: 'The words the log shows, and when it happens', rows: 3, max: 8000 },
+        { id: 'fix', kind: 'area', label: 'What fixes it', placeholder: 'What to do about it', rows: 3, max: 8000 },
+        { id: 'app', kind: 'select', label: 'App', value: '', options: [{ id: '', label: 'Every app' }, ...d.apps.map((a) => ({ id: a.id as string, label: a.name as string }))] },
+      ], actions: [act('add', 'Add fix', 'fix.add', {}, { tone: 'primary', fields: ['title', 'fails', 'fix', 'app'] })] }
+    ] },
     ...(all.length || undo ? [{ kind: 'toolbar', id: 'fixes', label: 'Find a fix', groups: [{ label: 'Find', items: [
       { kind: 'search', id: 'q', label: 'Search the Fix Library', placeholder: 'Search the Fix Library', value: live.q.fixes ?? '', arg: 'q', action: act('search', 'Search the Fix Library', 'search', { list: 'fixes' }) },
       ...(undo ? [act('undo', 'Undo removal', 'fix.undo', {}, { say: true, hint: 'Bring the fix removed last back' })] : []),
