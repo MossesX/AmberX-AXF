@@ -23,12 +23,15 @@
  *
  * Running a step goes through here too (`runStep`): only while this one drives, through `dispatch.ts` (where the step
  * runs, and running it there), and where it runs (RunPod or VPS) is written on the step before anything starts, so
- * each slot can show it (`placeOf`, `slotsWithPlace`).
+ * each slot can show it (`placeOf`, `slotsWithPlace`). What the step really uses (CPU, memory, time) is measured from
+ * the moment it is placed until it ends (`measure.ts`), and one row is written for it: done, failed or stopped.
+ * Measuring never fails or slows a step: it throws nothing, and nobody waits for its row.
  *
- * Pure: no I/O of its own (`runStep` is handed the dispatch and the way to write).
+ * Pure: no I/O of its own (`runStep` is handed the dispatch, the way to write and the measuring).
  */
 import { HELLO_MAX_MS, status as pipelineStatus } from './pipeline';
 import { Refused, find, findStep, now, runSteps, type Doc, type Item, type Rec, type Step } from './model';
+import type { Measure, MeasureRun } from './measure';
 import { WHERES, WHERE_SAID, type Dispatch, type Placed, type RunOptions, type StepJob, type StepOutcome, type Where } from './dispatch';
 
 export const DRIVER_SCHEMA = 'build-studio-driver@1';
@@ -203,18 +206,38 @@ export function stepReport(step: string, out: StepOutcome): Rec {
   return { id: step, status: 'failed', result: out.why || `The step failed on ${on}.`, error: out.why || out.state };
 }
 
-/** What `runStep` is handed: the dispatch, and the way a change is written (on the rows, checked there). */
-export interface RunIo { dispatch: Dispatch; change<T>(fn: (doc: Doc) => T): Promise<T> }
+/** What `runStep` is handed: the dispatch, the way a change is written (on the rows, checked there), and the measuring. */
+export interface RunIo {
+  dispatch: Dispatch;
+  change<T>(fn: (doc: Doc) => T): Promise<T>;
+  /** measures what the step uses and writes its row (`createMeasure`); not given = nothing is measured */
+  measure?: Pick<Measure, 'start'>;
+}
 
 /**
  * Run one step through the dispatch. Only while this Build Studio drives (and for the pipeline of this hand-over):
  * else it is refused and nothing starts. Where it runs is written on the step first; the answer is the run's result
  * with what to report for the step.
+ *
+ * Measuring starts when the step is placed and ends with it, however it ends (a run that throws is measured as
+ * failed). An error in measuring is the measuring's own to note: the step goes on and its result is the same.
  */
 export async function runStep(io: RunIo, job: StepJob & { build: string; step: string }, o: { epoch?: unknown; onLog?: RunOptions['onLog'] } = {}): Promise<StepOutcome & { report: Rec }> {
-  const out = await io.dispatch.run(job, {
-    onPlaced: async (p: Placed) => { await io.change((doc) => placeStep(doc, job.build, job.step, p, { epoch: o.epoch })); },
-    ...(o.onLog ? { onLog: o.onLog } : {}),
-  });
+  let measuring: MeasureRun | null = null;
+  const endMeasuring = (out: StepOutcome | null) => { try { measuring?.end(out ?? { state: 'failed' }); } catch { /* measuring never fails a step */ } measuring = null; };
+  let out: StepOutcome;
+  try {
+    out = await io.dispatch.run(job, {
+      onPlaced: async (p: Placed) => {
+        await io.change((doc) => placeStep(doc, job.build, job.step, p, { epoch: o.epoch }));
+        try { measuring = io.measure?.start(job, p) ?? null; } catch { measuring = null; }
+      },
+      ...(o.onLog ? { onLog: o.onLog } : {}),
+    });
+  } catch (e) {
+    endMeasuring(null);
+    throw e;
+  }
+  endMeasuring(out);
   return { ...out, report: stepReport(job.step, out) };
 }
