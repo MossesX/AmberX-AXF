@@ -578,11 +578,11 @@ function drawPage(w, screen, commands) {
   const page = el('div', 'fx-page', { 'data-axf-page': screen.screen, 'data-axf-target': screen.address, 'data-axf-asset': screen.asset, 'data-narrow': screen.narrow ? '' : undefined },
     ...navs.map((b) => pageNav(b, P)),
     el('div', 'fx-page__body', {}, el('div', 'fx-stack fx-page__blocks', {}, ...pageBlocks(rest, P))));
-  // a keyboard the app's answer asked for (amberx-answer@1, desk/answer.mjs) goes to this page's place to type, once it is drawn
-  answerDrawn(page, w?.app ?? screen.screen);
   // what the page says its title bar pieces show now (a badge's words and tone, a count), by piece id: written into the
   // window's bar in place (the windows library keeps the other values, nothing is redrawn)
   pageTitleBarValues(w, screen);
+  // a keyboard the app's answer asked for (amberx-answer@1, desk/answer.mjs) goes to this page's place to type, once it is drawn
+  answerDrawn(page, w?.app ?? screen.screen);
   return page;
 }
 
