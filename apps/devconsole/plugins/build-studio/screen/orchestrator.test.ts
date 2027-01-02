@@ -101,29 +101,35 @@ export const phases: Phases = {
     // by voice, in the middle of a build: to RunPod (asked first) and back
     const ask = await say('switch to runpod');
     check('by voice: "switch to RunPod" first asks, with the price, and changes nothing yet', ask.ok && ask.confirm === true && ask.changed === false && /yes for RunPod build pods to start/.test(ask.said) && (await run('slots.which')).switch.where === 'vps', ask);
+    // the RunPod app is not loaded here (it is an app of its own), so RunPod is not answering: turning it on needs a
+    // RunPod that says it has a key, and a limit, before anything starts
     const toRp = await say('switch to runpod');
-    check('said again, RunPod slots are on, and the answer says the running step finishes where it is', toRp.ok && toRp.changed === true && toRp.switch.where === 'runpod' && /never stops a running step/.test(toRp.said) && /finish/.test(toRp.said), toRp.said);
+    check('said again with no RunPod key and no limit: it is the shell\'s "no", says both, and nothing started', toRp.ok === false && /RunPod is not answering, so it cannot say it has a key/.test(toRp.message) && /most-per-day limit/.test(toRp.message) && /nothing was started/.test(toRp.message) && (await run('slots.which')).switch.where === 'vps', toRp);
     check('the running step was not stopped', await stepRuns());
     sw = await switchOn('builds');
-    check('with no most-per-day limit it says new steps wait, and why', sw.note?.title === 'RunPod slots are on: new steps wait' && /most-per-day limit/.test(sw.sec.blocks.find((b: any) => b.id === 'slots-switch-why')?.text ?? ''), sw.note);
-    check('the two places still show the same', (await bothSame()).same);
+    const needs = sw.sec.blocks.find((b: any) => b.id === 'runpod-check');
+    check('over the slots it says RunPod needs its key and a limit, with a button to RunPod\'s settings', sw.note?.title === 'VPS slots are on' && needs?.tone === 'warning' && /not answering: nothing was started/.test(needs.title) && needs.actions?.[0]?.command === 'runpod.connect.show' && needs.actions[0].label === 'Open RunPod settings', needs);
+    check('and asks for the most per day right there', sw.sec.blocks.some((b: any) => b.kind === 'form' && b.id === 'runpod-check-limit' && b.fields[0].save.command === `${ID}.slots.day-limit`));
+    check('nothing opened by itself: no dialog over the page', !(await page()).dialog);
+    check('the two places still show the same', (await bothSame()).same && JSON.stringify(needs) === JSON.stringify((await switchOn('pipeline')).sec.blocks.find((b: any) => b.id === 'runpod-check')));
     const lim = await say('set the most per day to $5');
     check('by voice: "set the most per day to $5"', lim.ok && lim.switch.mostPerDay === 5 && /Most per day: \$5/.test(lim.said), lim);
     sw = await switchOn('builds');
-    check('with a limit set RunPod slots are on and say what is spent today', sw.note?.title === 'RunPod slots are on' && /\$0 of \$5 spent today/.test(sw.note.text) && sw.note.actions.find((a: any) => a.id === 'slots-runpod')?.on === true, sw.note);
-    const toVps = await say('switch to vps');
-    check('by voice: "switch to VPS" goes back at once and says the running step carries on', toVps.ok && toVps.switch.where === 'vps' && /never stops a running step/.test(toVps.said), toVps.said);
-    check('the running step was not stopped either way', await stepRuns());
+    const needsKey = sw.sec.blocks.find((b: any) => b.id === 'runpod-check');
+    check('with the limit set it still needs the key, and only says that now', /not answering/.test(needsKey?.title ?? '') && !sw.sec.blocks.some((b: any) => b.id === 'runpod-check-limit') && needsKey.actions?.[0]?.command === 'runpod.connect.show', needsKey);
+    const check1 = await say('check runpod');
+    check('by voice: "check runpod" says RunPod must answer with a key first, with the way to RunPod\'s settings, and starts nothing', check1.ok === false && check1.command === `${ID}.slots.check` && /cannot say it has a key/.test(check1.message) && /Open RunPod settings/.test(check1.message), check1);
+    const shown = await say('show the runpod check');
+    check('by voice: "show the runpod check" says what it needs', shown.ok && /not answering/.test(shown.said), shown);
 
-    // by tap, both ways
+    // by tap: the RunPod press (asked first, then sent with the yes) still needs the key; the VPS press stays on
     sw = await switchOn('builds');
     const tRp = await tap(sw.note.actions.find((a: any) => a.id === 'slots-runpod'));
-    check('by tap: the RunPod press (asked first, then sent with the yes) turns RunPod slots on', tRp.ok && tRp.switch.where === 'runpod' && /never stops a running step/.test(tRp.said), tRp);
-    check('the two places show RunPod on', (await bothSame()).same && (await switchOn('pipeline')).note.actions.find((a: any) => a.id === 'slots-runpod').on === true);
-    sw = await switchOn('builds');
+    check('by tap: the RunPod press with no key is the same "no", with the way to RunPod\'s settings named', tRp.ok === false && /Open RunPod settings/.test(tRp.message) && (await run('slots.which')).switch.where === 'vps', tRp);
+    check('the RunPod press says RunPod is checked first, with the price', /First it is checked: one small build pod/.test(sw.note.actions.find((a: any) => a.id === 'slots-runpod').confirm));
     const tVps = await tap(sw.note.actions.find((a: any) => a.id === 'slots-vps'));
-    check('by tap: the VPS press turns VPS slots back on; the running step runs on', tVps.ok && tVps.switch.where === 'vps' && (await stepRuns()), tVps);
-    check('and both places show VPS again', (await bothSame()).same && (await switchOn('builds')).note.title === 'VPS slots are on');
+    check('by tap: the VPS press says VPS slots are on already; the running step runs on', tVps.ok && tVps.switch.where === 'vps' && (await stepRuns()), tVps);
+    check('and both places show VPS', (await bothSame()).same && (await switchOn('builds')).note.title === 'VPS slots are on');
     await run('slots.day-limit', { value: 0 });
     await go('builds');
     await report({ id: made.plan.id, steps: buildSteps.map((x: any) => ({ id: x.id, status: 'done' })) });

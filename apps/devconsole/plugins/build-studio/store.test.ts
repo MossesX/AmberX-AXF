@@ -406,6 +406,8 @@ async function main() {
     check('a build pod the pool starts is a row of the build-pods table, under a name the shell\'s tables take', seat.ok && podRows.includes('pod-pod1abc') && podRows.includes('totals') && podRows.every((r) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(r)), podRows.join(', '));
     check('and a pool made again on the same table still has the pod and its step (a console restart)', (await createBuildPods({ runpod: door, runner: { hello: async () => ({ ok: true, running: [] }), stop: async () => ({ ok: true }) }, table: fresh().podsTable(), pod: { image: 'x' } }).seatOf('p-1-s-1'))?.pod === 'pod1abc');
     await store.runsTable().put('run-p-1-s-1', { $axf: 'build-studio-runs@1', id: 'p-1/s-1', state: 'running' });
+    await store.checkTable().put('check', { $axf: 'build-studio-runpod-check@1', state: 'passed' });
+    check('the RunPod check is one row of the runpod-check table', same(await real.table('runpod-check').rows(), ['check']) && (await fresh().checkTable().get('check') as Row).state === 'passed');
     check('a step sent to run is a row of the step-runs table', same(await real.table('step-runs').rows(), ['run-p-1-s-1']) && (await fresh().runsTable().get('run-p-1-s-1') as Row).state === 'running');
   }
 
@@ -444,6 +446,7 @@ async function main() {
     await mine().move(doc1, [archiveRow(leaving)]);
     await mine().podsTable().put('totals', { spent: 0, made: 0 });
     await mine().runsTable().put('run-p-mine-s1', { id: 'p-mine/s1', state: 'running' });
+    await mine().checkTable().put('check', { state: 'none' });
     check('an owner\'s pool and run rows come back without the owner field, as they were written', same(await mine().podsTable().get('totals'), { spent: 0, made: 0 }) && same(await mine().runsTable().get('run-p-mine-s1'), { id: 'p-mine/s1', state: 'running' }));
     const ownedRows = [...mem.entries()].flatMap(([t, rows]) => [...rows.entries()].map(([r, d]) => [`${t}/${r}`, d] as [string, Row]));
     check('a store made for an owner writes the owner\'s user id on every row of every table, the head, the lists and the journal too', TABLES.every((t) => ownedRows.some(([k]) => k.startsWith(`${t.id}/`)))

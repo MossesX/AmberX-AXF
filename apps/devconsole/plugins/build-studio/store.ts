@@ -44,7 +44,7 @@ import {
 } from './model';
 import {
   ARCHIVE_LIGHT, KNOBS, KNOB_LOG_MAX, ROW_ARCHIVE_INDEX, ROW_HEAD, ROW_JOURNAL, ROW_KNOB_LOG, ROW_TEST_LOG_INDEX, SCHEMA, SUM_FIELD, TEST_LOG_LIGHT,
-  T_ARCHIVE, T_BUILD_PODS, T_ITEMS, T_STATE, T_STEP_RUNS, T_TEST_LOG, isObj, knobOf, knobRead, knobValue, listed, partRow, partsOf, rowKey, withOwner, withoutOwner, type Row,
+  T_ARCHIVE, T_BUILD_PODS, T_ITEMS, T_RUNPOD_CHECK, T_STATE, T_STEP_RUNS, T_TEST_LOG, isObj, knobOf, knobRead, knobValue, listed, partRow, partsOf, rowKey, withOwner, withoutOwner, type Row,
 } from './rows';
 
 /** What the store needs of the plugin's context: its tables and its settings. */
@@ -115,6 +115,8 @@ export interface BuildStudioStore {
   podsTable(): PluginTable;
   /** the table of the steps sent to run (`runs.ts`) */
   runsTable(): PluginTable;
+  /** the table of the RunPod check (`switch.ts`), one row */
+  checkTable(): PluginTable;
   /** forget what is remembered of the rows, so the next read is of the rows themselves */
   forget(): void;
 }
@@ -463,7 +465,7 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
   });
 
   return Object.freeze({
-    slotSetting, setSlotSetting, podsTable: () => table(T_BUILD_PODS), runsTable: () => table(T_STEP_RUNS),
+    slotSetting, setSlotSetting, podsTable: () => table(T_BUILD_PODS), runsTable: () => table(T_STEP_RUNS), checkTable: () => table(T_RUNPOD_CHECK),
     load: () => inTurn(read),
     save: (doc: Doc) => inTurn(() => saveNow(doc)),
     change: <T>(fn: (doc: Doc) => T | Promise<T>) => inTurn(async () => {

@@ -37,9 +37,10 @@ import * as M from './model';
 import { defaultOrder, queuedAt, shortStamp } from './orchorder';
 import * as P from './pipeline';
 import { ARCHIVE_LIGHT, KNOBS, knobOf, light, type Row } from './rows';
-import { createRuns, type Runs } from './runs';
+import { IMAGE_SETTING, createRuns, type Runs } from './runs';
 import { createScreen } from './screen';
 import { createStore, type BuildStudioStore } from './store';
+import { createRunpodCheck, withCheck, type CheckRow, type RunpodCheck, type SlotsSwitchEngine } from './switch';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Args = Record<string, unknown>;
@@ -70,6 +71,7 @@ async function answered<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+const isObj = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v: unknown, cap = 400): string => (typeof v === 'string' ? v : v === null || v === undefined ? '' : String(v)).trim().slice(0, cap);
 const who = (args: Args): string => str(args.by, 120) || 'console';
 const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
@@ -976,6 +978,34 @@ export function runsOf(ctx: PluginContext): Runs {
   return r;
 }
 
+/* ------------------------------------------------------------------ the RunPod check (switch.ts) */
+
+/** The row the RunPod check is kept in, in its table on axHub (`store.checkTable()`). */
+const CHECK_ROW = 'check';
+const checksBy = new WeakMap<PluginContext, { check: RunpodCheck; sw: SlotsSwitchEngine }>();
+
+/**
+ * The RunPod check and the switch with it, made once per plugin on the pipeline's own parts: the RunPod app's door,
+ * the pods' runner and what a build pod starts from (the same ones the pool uses), the image setting, and the switch
+ * itself. Turning RunPod on goes through it everywhere (the screens, the commands, voice), so RunPod is on only once
+ * one real step ran on a real pod.
+ */
+export function checkOf(ctx: PluginContext): { check: RunpodCheck; sw: SlotsSwitchEngine } {
+  let c = checksBy.get(ctx);
+  if (!c) {
+    const r = runsOf(ctx);
+    const table = () => storeOf(ctx).checkTable();
+    const check = createRunpodCheck({
+      store: { get: () => table().get(CHECK_ROW), put: (row: CheckRow) => table().put(CHECK_ROW, row) },
+      door: () => r.door, runner: () => r.runner, spec: () => r.podSpec(), sw: () => r.sw,
+      image: async () => str(await ctx.settings.get(IMAGE_SETTING).catch(() => ''), 400),
+      notify: (n) => ctx.run('phone-connect.tell', { kind: n.kind, key: n.key, title: n.title, body: n.body }),
+    });
+    checksBy.set(ctx, (c = { check, sw: withCheck(r.sw, check) }));
+  }
+  return c;
+}
+
 /** What `pipeline.step` does, by its `do`. */
 const STEP_DOES = ['slots', 'place', 'run', 'follow', 'stop', 'ended', 'list'] as const;
 
@@ -987,9 +1017,17 @@ const STEP_DOES = ['slots', 'place', 'run', 'follow', 'stop', 'ended', 'list'] a
 const pipelineStep: PluginRun = async (args, ctx) => {
   const what = str(args.do, 20).toLowerCase();
   const r = runsOf(ctx);
+  const { check } = checkOf(ctx);
+  // the key or the image changed with RunPod on: it is checked again (and the steps use the VPS until it passed)
+  if (what === 'slots' || what === 'place' || what === 'run') await check.watch(await r.sw.state()).catch(() => undefined);
+  const wants = what === 'slots' || what === 'run' ? await check.wantsKeys().catch(() => false) : false;
+  // a step sent while the check waits brings its keys: the check gets a copy for its own one step, and the step
+  // itself runs where the switch is (the VPS until the check passed)
+  if (what === 'run' && wants && isObj(args.keys)) check.lend(args.keys, args.repo);
   const out = await answered(async () => {
     switch (what) {
-      case 'slots': return r.slots();
+      // the check waits for keys: the pipeline is told RunPod, so its next step comes with them (it still runs on the VPS)
+      case 'slots': { const sl = await r.slots(); return wants ? { ...sl, switch: 'runpod', check: 'wants-keys', checkSaid: 'RunPod is checked first: the next step brings the keys for the check pod, and itself runs on the VPS.' } : sl; }
       case 'place': return r.place(args);
       case 'run': return r.run(args);
       case 'follow': return r.follow(args);
@@ -1289,7 +1327,7 @@ function slotLimitOf(ctx: PluginContext) {
 }
 
 // the screens read the pipeline's own switch and slot limit: one switch and one number in every place
-const S = createScreen({ read, change, store: storeOf, driverSaid, slotsSwitch: (ctx) => runsOf(ctx).sw, slotLimit: slotLimitOf });
+const S = createScreen({ read, change, store: storeOf, driverSaid, slotsSwitch: (ctx) => checkOf(ctx).sw, slotLimit: slotLimitOf });
 
 /**
  * `slots.which` as other plugins read it too: the screen's answer (`switch`, `said`) with the side new steps really go

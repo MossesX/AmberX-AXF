@@ -41,7 +41,7 @@ import type { PluginContext, PluginTable } from '../../../../framework/core/ambe
 import { DEFAULT_CPU, createBuildPods, podPower, type BuildPods, type DeadPod, type PodSpec, type PoolView, type RunpodDoor } from './build-pods';
 import {
   DispatchHalted, POLL_MS, RUNNER_PORT, WHERE_SAID, createDispatch, createPodRunner, poolRunner, stepKey,
-  type Dispatch, type Place, type Placed, type StepJob, type StepOutcome, type VpsEnd, type VpsRunner, type Where,
+  type Dispatch, type Place, type Placed, type PodStepRunner, type StepJob, type StepOutcome, type VpsEnd, type VpsRunner, type Where,
 } from './dispatch';
 import * as D from './driver';
 import { createMeasure, type Measure, type StepUse } from './measure';
@@ -124,6 +124,10 @@ export interface Runs {
   dispatch: Dispatch;
   limiter: SlotLimiter;
   measure: Measure;
+  /** the RunPod app's guarded door, the pods' runner and what a build pod starts from: the same ones the pool uses (the RunPod check uses them too) */
+  door: RunpodDoor;
+  runner: PodStepRunner;
+  podSpec(): Promise<PodSpec>;
   /**
    * The slot limit to put on a document (`model.withSlotLimit`): worked out now when `fresh`, else the last one
    * (worked out again behind when it is old). Null = none that can be used: the step slots set by hand hold.
@@ -305,12 +309,12 @@ export function createRuns(deps: RunsDeps): Runs {
     now: clock,
   });
 
+  const runner = createPodRunner({ tokenOf: () => runnerToken() });
   let made: Promise<void> | null = null;
   /** The pool, the runner and the dispatch: made once, when first needed (the look interval is a setting). */
   const ready = (): Promise<void> => (made ??= (async () => {
     const seconds = Number(await ctx.settings.get(POLL_SETTING).catch(() => null));
     const pollMs = Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : POLL_MS;
-    const runner = createPodRunner({ tokenOf: () => runnerToken() });
     pool = createBuildPods({
       runpod: door, runner: poolRunner(runner), table: store.podsTable(), pod: podSpec, allowed: sw.allowed,
       // what one step is taken to use: the power model's number, once the limit was worked out
@@ -741,7 +745,7 @@ export function createRuns(deps: RunsDeps): Runs {
     get pool() { return pool!; },
     get dispatch() { return dispatch!; },
     get limiter() { return lim(); },
-    measure, limit, slots, place, run, follow, stop, ended, list, pods,
+    measure, door, runner, podSpec, limit, slots, place, run, follow, stop, ended, list, pods,
     start: () => {
       stopped = false;
       settling = carryOn().catch((e) => log(`runs: what was running could not be read (${str((e as Error)?.message, 160)})`));
