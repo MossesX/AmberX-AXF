@@ -117,7 +117,12 @@
     {"id": "dialog", "label": "Open one of Build Studio's dialogs", "effect": "change", "phrases": ["open the build studio dialog *"], "group": "Orchestrator"},
     {"id": "column.show", "label": "Show a column of the plans or the builds", "effect": "change", "phrases": ["show the column *"], "group": "Plans"},
     {"id": "column.hide", "label": "Hide a column of the plans or the builds", "effect": "change", "phrases": ["hide the column *"], "group": "Plans"},
-    {"id": "dialog.close", "label": "Close the dialog", "effect": "change", "phrases": ["close the build studio dialog", "close the slots"], "group": "Orchestrator"}
+    {"id": "dialog.close", "label": "Close the dialog", "effect": "change", "phrases": ["close the build studio dialog", "close the slots"], "group": "Orchestrator"},
+    {"id": "slots.which", "label": "Which slots are on: VPS or RunPod", "effect": "read", "phrases": ["which slots are on", "are runpod slots on", "where do the steps run", "vps or runpod"], "group": "Orchestrator"},
+    {"id": "slots.runpod", "label": "Switch to RunPod slots", "effect": "change", "takes": "{ confirm?: true, why? } (asked first: it is the yes for RunPod build pods to start, within the most per day; a running step is never stopped)", "phrases": ["switch to runpod", "switch to runpod slots", "use runpod slots", "turn runpod slots on"], "group": "Orchestrator"},
+    {"id": "slots.vps", "label": "Switch to VPS slots", "effect": "change", "takes": "{ why? } (a running step is never stopped)", "phrases": ["switch to vps", "switch to the vps", "switch to vps slots", "use vps slots", "turn runpod slots off"], "group": "Orchestrator"},
+    {"id": "slots.fallback", "label": "Use the VPS when RunPod is down, on or off", "effect": "change", "takes": "{ on: true | false }", "phrases": ["vps fallback *", "turn the vps fallback *"], "group": "Orchestrator"},
+    {"id": "slots.day-limit", "label": "Set RunPod's most per day", "effect": "change", "takes": "{ value: dollars, 0 to 1000 (0 = not set) }", "phrases": ["set the most per day to *", "set the runpod limit to *"], "group": "Orchestrator"}
   ],
   "settings": [
     { "key": "buildsAtOnce", "label": "Builds at once (1 to 5)", "type": "number", "default": 2, "level": "basic" },

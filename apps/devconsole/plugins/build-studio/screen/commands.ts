@@ -1,4 +1,4 @@
-/** Build Studio's screen: its own commands (go, filter, sort, search, what opens and closes), and what any command of the plugin does to the screen once it ran. */
+/** Build Studio's screen: its own commands (go, filter, sort, search, what opens and closes, the switch for RunPod slots or VPS slots), and what any command of the plugin does to the screen once it ran. */
 import type { PluginContext, PluginRun } from '../../../../../framework/core/amberx-plugin-contract';
 import * as A from '../apps';
 import { CONTRACT } from '../contract';
@@ -6,6 +6,8 @@ import * as M from '../model';
 import { VIEW_PART, SECTIONS, isSection, SECTION_WORDS, PLAN_FILTERS, BUILD_FILTERS, FILTER_LABEL, NONE, COLUMNS, ARCHIVE_PAGE, defaultView, savedView, liveOf, str, cut, ms, span, STEP_LABEL } from './shared';
 import type { Rec, Args, SavedView, ScreenDeps } from './shared';
 import { setEditing, stopEditing, setSubOpen, rehomeSub } from './steps';
+import { runpodQuestion, switchOf } from './settings';
+import type { SwitchState } from '../switch';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -267,7 +269,57 @@ export function screenCommands(deps: ScreenDeps) {
     return { limit: live.archiveLimit, said: `Showing up to ${live.archiveLimit} archived rows.` };
   };
 
-  return { go, filter, 'filter.clear': filterClear, sort, search, 'step.show': stepShow, 'steps.expand': stepsExpand, 'steps.collapse': stepsCollapse, 'step.editing': stepEditing(true), 'step.reading': stepEditing(false), 'app.show': appShow, 'app.open': appOpen, slots, 'slot.show': slotShow, dialog, 'dialog.close': dialogClose, 'archive.more': archiveMore, 'column.show': columnSet(true), 'column.hide': columnSet(false) } as Record<string, PluginRun>;
+  /* ---------------- the switch: RunPod slots or VPS slots (tap, voice, REST) ---------------- */
+
+  /** Turning RunPod on is asked first (its build pods start on it): the press sends `confirm`, voice says it twice. */
+  const armed = new WeakMap<PluginContext, number>();
+  const ARM_MS = 30_000;
+  const who = (args: Args) => str(args.by, 120) || 'console';
+  /** What is running stays where it is: said in every answer that changes the side. */
+  const stays = (st: SwitchState) => {
+    const n = st.running.vps + st.running.runpod;
+    return n ? ` ${[st.running.vps ? `${st.running.vps} on the VPS` : '', st.running.runpod ? `${st.running.runpod} on RunPod` : ''].filter(Boolean).join(' and ')} ${n === 1 ? 'is' : 'are'} running and ${n === 1 ? 'finishes' : 'finish'} there: switching never stops a running step.` : ' No step is running now; switching never stops a running step.';
+  };
+  const answer = async (ctx: PluginContext, said: string) => {
+    const st = await switchOf(deps, ctx).state();
+    return { switch: st, said: `${said}${st.waiting ? ` New steps wait: ${st.why}` : ''}`.trim() };
+  };
+  const toSide = (where: 'vps' | 'runpod'): PluginRun => async (args, ctx) => {
+    const sw = switchOf(deps, ctx);
+    const before = await sw.state();
+    if (before.where === where) return { switch: before, changed: false, confirm: false, said: `${before.label} are already on. ${before.line}` };
+    if (where === 'runpod' && args.confirm !== true && (armed.get(ctx) ?? 0) <= Date.now()) {
+      armed.set(ctx, Date.now() + ARM_MS);
+      return { switch: before, changed: false, confirm: true, said: `${runpodQuestion(before)} Say it again within ${ARM_MS / 1000} seconds to turn it on.` };
+    }
+    armed.delete(ctx);
+    const out = await sw.set({ where }, who(args), str(args.why, 200));
+    const st = await sw.state();
+    return { ...(await answer(ctx, `${out.said}${stays(st)}`)), changed: out.changed, confirm: false };
+  };
+  const slotsWhich: PluginRun = async (_args, ctx) => {
+    const st = await switchOf(deps, ctx).state();
+    return { switch: st, said: `${st.line}${st.where === 'vps' ? ` RunPod slots would give ${st.sides[1]!.slots} slot${st.sides[1]!.slots === 1 ? '' : 's'}, ${st.sides[1]!.perHourSaid}.` : ''}` };
+  };
+  const onOff = (args: Args): boolean => {
+    if (typeof args.on === 'boolean') return args.on;
+    const said = M.fold(args.words ?? args.on);
+    if (/^(on|yes|true|use it|use the vps)$/.test(said)) return true;
+    if (/^(off|no|false|wait)$/.test(said)) return false;
+    throw new M.Refused('say on or off: "vps fallback on" or "vps fallback off"', 'invalid');
+  };
+  const slotsFallback: PluginRun = async (args, ctx) => {
+    const out = await switchOf(deps, ctx).set({ fallbackToVps: onOff(args) }, who(args), str(args.why, 200));
+    return { ...(await answer(ctx, out.said)), changed: out.changed };
+  };
+  const slotsDayLimit: PluginRun = async (args, ctx) => {
+    const v = args.value ?? args.words;
+    const out = await switchOf(deps, ctx).set({ mostPerDay: typeof v === 'string' ? v.replace(/\s*(dollars?|bucks|a day|per day)$/i, '').trim() : v }, who(args), str(args.why, 200));
+    return { ...(await answer(ctx, out.said)), changed: out.changed };
+  };
+
+  return { 'slots.which': slotsWhich, 'slots.runpod': toSide('runpod'), 'slots.vps': toSide('vps'), 'slots.fallback': slotsFallback, 'slots.day-limit': slotsDayLimit,
+    go, filter, 'filter.clear': filterClear, sort, search, 'step.show': stepShow, 'steps.expand': stepsExpand, 'steps.collapse': stepsCollapse, 'step.editing': stepEditing(true), 'step.reading': stepEditing(false), 'app.show': appShow, 'app.open': appOpen, slots, 'slot.show': slotShow, dialog, 'dialog.close': dialogClose, 'archive.more': archiveMore, 'column.show': columnSet(true), 'column.hide': columnSet(false) } as Record<string, PluginRun>;
 }
 
 /**
