@@ -339,14 +339,14 @@ async function main() {
     check('the next step starts the stopped pod again and runs on it', again.done && again.pod === out.pod && w.rp.state.pods.length === 1 && w.rp.calls.includes(`startPod ${out.pod} yes`), again);
   }
 
-  /* ---------------------------------------------------------------- one pod for every 6 slots */
+  /* ---------------------------------------------------------------- a pod holds what its power carries (the default pod: 5) */
 
   {
     const w = world({ to: 'runpod' });
     const outs = (await Promise.all(Array.from({ length: 7 }, (_, i) => w.dispatch.run(job(`p-2/s-${i + 1}`))))).map(keep);
     const per = new Map<string, number>();
     for (const o of outs) per.set(o.pod, (per.get(o.pod) ?? 0) + 1);
-    check('seven steps at once run on two pods, six on the first: one pod for every 6 slots', outs.every((o) => o.done && o.where === 'runpod') && w.rp.state.pods.length === 2 && same([...per.values()].sort(), [1, 6]) && w.pr.procs() === 0, [...per]);
+    check('seven steps at once run on two pods, five on the first: a pod holds as many as its power carries', outs.every((o) => o.done && o.where === 'runpod') && w.rp.state.pods.length === 2 && same([...per.values()].sort(), [2, 5]) && w.pr.procs() === 0, [...per]);
   }
 
   /* ---------------------------------------------------------------- a pod dies in the middle */

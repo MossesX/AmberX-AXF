@@ -27,12 +27,18 @@
  * the moment it is placed until it ends (`measure.ts`), and one row is written for it: done, failed or stopped.
  * Measuring never fails or slows a step: it throws nothing, and nobody waits for its row.
  *
- * Pure: no I/O of its own (`runStep` is handed the dispatch, the way to write and the measuring).
+ * How many steps run at once follows the slot limit worked out from the power (`slotlimit.ts`, handed in as
+ * `slots`): a step takes a slot before anything starts and gives it back when it ends, however it ends. With every
+ * slot taken the step is not started: it is back in line with the reason, and it starts once a slot is free. A limit
+ * that came down (a pod was lost, his own number) ends no step that runs.
+ *
+ * Pure: no I/O of its own (`runStep` is handed the dispatch, the way to write, the measuring and the slot limit).
  */
 import { HELLO_MAX_MS, status as pipelineStatus } from './pipeline';
 import { Refused, find, findStep, now, runSteps, type Doc, type Item, type Rec, type Step } from './model';
 import type { Measure, MeasureRun } from './measure';
-import { WHERES, WHERE_SAID, type Dispatch, type Placed, type RunOptions, type StepJob, type StepOutcome, type Where } from './dispatch';
+import { WHERES, WHERE_SAID, waitingOutcome, type Dispatch, type Placed, type RunOptions, type StepJob, type StepOutcome, type Where } from './dispatch';
+import type { SlotLimiter } from './slotlimit';
 
 export const DRIVER_SCHEMA = 'build-studio-driver@1';
 /** The part of the store document the lock is kept in. */
@@ -212,6 +218,8 @@ export interface RunIo {
   change<T>(fn: (doc: Doc) => T): Promise<T>;
   /** measures what the step uses and writes its row (`createMeasure`); not given = nothing is measured */
   measure?: Pick<Measure, 'start'>;
+  /** the slot limit worked out from the power (`createSlotLimit`); not given = only the model's step slots hold */
+  slots?: Pick<SlotLimiter, 'take' | 'release'>;
 }
 
 /**
@@ -221,10 +229,21 @@ export interface RunIo {
  *
  * Measuring starts when the step is placed and ends with it, however it ends (a run that throws is measured as
  * failed). An error in measuring is the measuring's own to note: the step goes on and its result is the same.
+ *
+ * With a slot limit handed in, the step takes a slot first. Every slot taken = nothing is started, placed or
+ * measured: the answer is `back` (in line again, to do) with the limit's reason. The slot is given back when the run
+ * is over, also when it throws or its pod was lost.
  */
 export async function runStep(io: RunIo, job: StepJob & { build: string; step: string }, o: { epoch?: unknown; onLog?: RunOptions['onLog'] } = {}): Promise<StepOutcome & { report: Rec }> {
   let measuring: MeasureRun | null = null;
   const endMeasuring = (out: StepOutcome | null) => { try { measuring?.end(out ?? { state: 'failed' }); } catch { /* measuring never fails a step */ } measuring = null; };
+  if (io.slots) {
+    const seat = await io.slots.take(job.id);
+    if (!seat.ok) {
+      const waits = waitingOutcome(job, seat.on, seat.why);
+      return { ...waits, report: stepReport(job.step, waits) };
+    }
+  }
   let out: StepOutcome;
   try {
     out = await io.dispatch.run(job, {
@@ -236,8 +255,10 @@ export async function runStep(io: RunIo, job: StepJob & { build: string; step: s
     });
   } catch (e) {
     endMeasuring(null);
+    io.slots?.release(job.id);
     throw e;
   }
+  io.slots?.release(job.id);
   endMeasuring(out);
   return { ...out, report: stepReport(job.step, out) };
 }

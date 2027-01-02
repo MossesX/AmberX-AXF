@@ -409,6 +409,28 @@ async function main() {
     delete stepOf('s1').place;
     check('a step that started before places were kept shows VPS, where every step ran', D.slotsWithPlace(doc, M.stepSlots(doc)).slots[0].where === 'vps' && D.placeOf({ place: { where: 'moon' } }) === null);
 
+    // the slot limit: a step takes a slot before anything starts and gives it back when it ends
+    {
+      const seen: string[] = [];
+      let free = true;
+      const slots: any = {
+        take: async (id: string) => { seen.push(`take ${id}`); return free ? { ok: true, limit: 2, running: 1, on: 'vps' } : { ok: false, code: 'full', limit: 2, running: 2, on: 'runpod', why: 'Every step slot is taken (2 of 2). Automatic, from the power on RunPod. CPU runs out first. The step waits until one is free.' }; },
+        release: (id: string) => { seen.push(`release ${id}`); },
+      };
+      let ran = 0;
+      const counting: any = { run: async (job: any, o: any) => { ran += 1; await o.onPlaced({ where: 'vps', said: 'VPS', pod: '', podName: '' }); return { $axf: Dispatch.DISPATCH_SCHEMA, id: job.id, where: 'vps', said: 'VPS', pod: '', podName: '', state: 'done', done: true, backInLine: false, why: '', branch: job.branch, commit: '', pushed: false, exitCode: 0, left: 0 }; } };
+      const ok = await D.runStep({ dispatch: counting, change, slots }, jobOf('s3'), { epoch: 2 });
+      check('with a free slot the step takes it, runs, and gives it back when it ends', ok.done && ran === 1 && same(seen, ['take b/s3', 'release b/s3']), seen);
+      free = false; seen.length = 0;
+      const placedBefore = JSON.stringify(stepOf('s3').place);
+      const held = await D.runStep({ dispatch: counting, change, slots }, jobOf('s3'), { epoch: 2 });
+      check('with every slot taken nothing is started or placed: the step is back in line, to do, with the limit\'s reason', ran === 1 && held.state === 'back' && held.backInLine && !held.done && held.where === 'runpod' && held.said === 'RunPod' && held.report.status === 'todo' && /Every step slot is taken \(2 of 2\).*CPU runs out first/.test(held.report.result)
+        && same(seen, ['take b/s3']) && JSON.stringify(stepOf('s3').place) === placedBefore, [held.report, seen]);
+      const waits = Dispatch.waitingOutcome({ id: 'b/s3', branch: 'claude/b-s3' }, 'vps', '');
+      check('a step held back by the limit is never done, and says it waits', waits.state === 'back' && !waits.done && waits.backInLine && waits.commit === '' && !waits.pushed && waits.where === 'vps' && /waits/.test(waits.why) && waits.$axf === Dispatch.DISPATCH_SCHEMA, waits);
+      delete stepOf('s3').place;
+    }
+
     // a pod that dies: the report puts the step back in line, never done
     const base = { $axf: Dispatch.DISPATCH_SCHEMA, id: 'b/s2', where: 'runpod' as const, said: 'RunPod', pod: 'pod7', podName: 'axf-build-1', branch: 'claude/b-s2', commit: '', pushed: false, exitCode: null, left: 0 };
     const back = D.stepReport('s2', { ...base, state: 'back', done: false, backInLine: true, why: 'RunPod says this pod stopped. The step is back in line.' });

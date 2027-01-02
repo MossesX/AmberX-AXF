@@ -8,6 +8,8 @@
  *
  * Fails when:
  *   - a pod starts without the switch's yes (off to begin with), or RunPod is called at all while it is off
+ *   - the slots of a pod do not come from its power (its cores and memory after what it keeps, against what a step
+ *     uses), a GPU or a fixed number decides them, or a pod that holds fewer than before loses a running step
  *   - a step that needs a slot does not start a pod, six steps do not share one, a seventh does not start a second,
  *     seven steps asking at once start more than two, or a step asked twice takes two slots
  *   - a pod does not turn ready when RunPod and its runner say so
@@ -22,7 +24,7 @@
  *   - a key or a pod's env shows in a log line or an answer, or the pool imports something or stores outside its table
  */
 import {
-  createBuildPods, slotsOnPod, IDLE_STOP_MS, START_LIMIT_MS, RUNNER_MISSES,
+  createBuildPods, slotsOnPod, podPower, IDLE_STOP_MS, START_LIMIT_MS, RUNNER_MISSES, STEP_NEEDS, POD_KEEPS,
   type Allowed, type BuildPodInput, type BuildPodRunner, type DeadPod, type PoolTable, type RunpodDoor, type RunpodPod,
 } from './build-pods';
 
@@ -32,6 +34,8 @@ let passed = 0; let failed = 0;
 const check = (name: string, ok: unknown, detail: unknown = '') => {
   if (ok) passed++; else { failed++; console.error(`FAIL ${name}${detail !== '' ? `: ${JSON.stringify(detail)?.slice(0, 600)}` : ''}`); }
 };
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 const KEY = 'rpa_TESTKEYabcdefghijklmnop0123';
 const ENV_SECRET = 'runner-token-do-not-log-4471';
@@ -47,6 +51,7 @@ function fakeRunpod(init: { key?: string | null; credit?: number; limit?: number
     down: false,
     pods: [] as RunpodPod[],
     asks: new Map<string, string>(),
+    inputs: [] as BuildPodInput[],
     next: 1,
   };
   const calls: string[] = [];
@@ -84,6 +89,7 @@ function fakeRunpod(init: { key?: string | null; credit?: number; limit?: number
     },
     createPod: async (input: BuildPodInput, y = {}) => {
       calls.push(`createPod${y.yes ? ' yes' : ''}`);
+      if (y.yes) state.inputs.push(input);
       const g = gate(); if (g) return g;
       return gated('createPod', input, input.cpu.vcpuCount * 0.04, y.yes, () => {
         const p: RunpodPod = { id: `pod${state.next++}`, name: input.name, status: 'PROVISIONING', cost: input.cpu.vcpuCount * 0.04, image: input.image, env: input.env };
@@ -143,20 +149,30 @@ async function main() {
   let clock = Date.parse('2027-01-02T10:00:00Z');
   const now = () => clock;
   const podSpec = { image: 'ghcr.io/mossesx/axf-build-pod:1', env: { RUNNER_TOKEN: ENV_SECRET } };
+  /** what a step uses, as measured (made up): with it the default pod (8 cores, 16 GB) carries 6 */
+  let stepUse: { cpuCores: number; memGb: number } | null = { cpuCores: 1, memGb: 2.5 };
   /** a pool with everything made up; `leave` is the switch */
   const world = (o: { leave?: Allowed | null; rp?: ReturnType<typeof fakeRunpod>; table?: ReturnType<typeof memoryTable>; rn?: ReturnType<typeof fakeRunner> } = {}) => {
     const rp = o.rp ?? fakeRunpod();
     const rn = o.rn ?? fakeRunner();
     const table = o.table ?? memoryTable();
     const dead: DeadPod[] = [];
-    const pool = createBuildPods({ runpod: rp.door, runner: rn.runner, table, pod: podSpec, now, log: (l) => logs.push(l), ...(o.leave === null ? {} : { allowed: o.leave ?? (() => ({ yes: true, mostPerHour: 1 })) }) });
+    const pool = createBuildPods({ runpod: rp.door, runner: rn.runner, table, pod: podSpec, now, step: () => stepUse, log: (l) => logs.push(l), ...(o.leave === null ? {} : { allowed: o.leave ?? (() => ({ yes: true, mostPerHour: 1 })) }) });
     pool.onDead((d) => dead.push(d));
     /** RunPod brings every pod up and its runner answers */
     const bringUp = () => { for (const p of rp.state.pods) if (p.status === 'PROVISIONING' || p.status === 'RUNNING') { p.status = 'RUNNING'; rn.up.add(p.id); } };
     return { rp, rn, table, pool, dead, bringUp };
   };
 
-  check('one pod for every 6 slots', slotsOnPod() === 6 && slotsOnPod({ cpu: { id: 'cpu5c', vcpuCount: 32 } }) === 6);
+  /* ---- the slots of a pod come from its power, not a fixed number */
+  check('a pod\'s cores and memory come from its CPU type and count, or as measured', same(podPower({ cpu: { id: 'cpu5c', vcpuCount: 8 } }), { cores: 8, memGb: 16 }) && same(podPower({ cpu: { id: 'cpu3g', vcpuCount: 4 } }), { cores: 4, memGb: 16 })
+    && same(podPower({ cpu: { id: 'cpu5m', vcpuCount: 2 } }), { cores: 2, memGb: 16 }) && same(podPower({ cores: 12, memGb: 48 }), { cores: 12, memGb: 48 }) && same(podPower(), { cores: 8, memGb: 16 }));
+  check('the default pod (8 cores, 16 GB) carries 5 steps on the guess: memory runs out first', slotsOnPod() === 5 && slotsOnPod({ cpu: { id: 'cpu5c', vcpuCount: 8 } }) === Math.min(Math.floor((8 - POD_KEEPS.cores) / STEP_NEEDS.cpuCores), Math.floor((16 - POD_KEEPS.memGb) / STEP_NEEDS.memGb)));
+  check('a bigger pod holds more, a smaller one fewer: no fixed 6, and no top', slotsOnPod({ cpu: { id: 'cpu5c', vcpuCount: 32 } }) === 21 && slotsOnPod({ cpu: { id: 'cpu5g', vcpuCount: 32 } }) === 31 && slotsOnPod({ cpu: { id: 'cpu5c', vcpuCount: 2 } }) === 1 && slotsOnPod({ cores: 96, memGb: 384 }) === 95);
+  check('a pod too small for one step holds none', slotsOnPod({ cores: 1, memGb: 2 }) === 0 && slotsOnPod({ cores: 0.5, memGb: 64 }) === 0);
+  check('what a step really uses changes it: lighter steps, more slots; heavier, fewer', slotsOnPod({ cpu: { id: 'cpu5c', vcpuCount: 8 } }, { cpuCores: 0.5, memGb: 1 }) === 15 && slotsOnPod({ cpu: { id: 'cpu5c', vcpuCount: 8 } }, { cpuCores: 2, memGb: 6 }) === 2 && slotsOnPod({ cpu: { id: 'cpu5c', vcpuCount: 8 } }, { cpuCores: 1, memGb: 2.5 }) === 6);
+  check('a GPU adds no slots: only cores and memory count', slotsOnPod({ cores: 8, memGb: 16, gpus: [{ name: 'RTX 4090', memGb: 24 }] } as any) === slotsOnPod({ cores: 8, memGb: 16 }));
+  check('nothing measured, or nonsense, is the guess', slotsOnPod(null, null) === 5 && slotsOnPod(undefined, { cpuCores: -1, memGb: Number.NaN }) === 5);
   check('an idle pod stops after 10 minutes', IDLE_STOP_MS === 10 * MIN);
 
   /* ---- off to begin with: no yes, no start */
@@ -301,6 +317,29 @@ async function main() {
     check('the trouble clears when RunPod answers again', (await x.pool.view()).trouble === null);
   }
 
+  /* ---- a pod holds fewer than before (steps turned out heavier): no running step is lost, new ones go elsewhere */
+  {
+    const h = world();
+    for (const n of [1, 2, 3, 4, 5, 6]) await h.pool.take(`b10/s${n}`);
+    h.bringUp(); await h.pool.tick();
+    const v0 = await h.pool.view();
+    check('view: a pod says what it is made of, and its slots come from that', v0.list[0]?.cores === 8 && v0.list[0]?.memGb === 16 && v0.list[0]?.slots === 6 && v0.free === 0, v0.list[0]);
+    stepUse = { cpuCores: 1, memGb: 5 };                               // measured since: 16 GB now carries 3
+    const t = keep(await h.pool.tick());
+    const v1 = await h.pool.view();
+    check('the pod\'s slots are worked out again at the next look', v1.list[0]?.slots === 3 && v1.list[0]?.busy === 6, v1.list[0]);
+    check('no running step on it was ended or lost its seat', t.dead.length === 0 && t.stopped.length === 0 && h.rn.stops.length === 0 && (await Promise.all([1, 2, 3, 4, 5, 6].map((n) => h.pool.seatOf(`b10/s${n}`)))).every((x) => x?.pod === v1.list[0]?.id));
+    check('view: a pod over what it holds has no free slot, and is not more than full', v1.free === 0 && v1.busyPct === 100, [v1.free, v1.busyPct]);
+    const r = keep(await h.pool.take('b10/s7'));
+    check('a new step does not go on the full pod: a second pod starts for it, with the new number of slots', r.ok && r.data.started && r.data.pod !== v1.list[0]?.id && (await h.pool.view()).list.find((p) => r.ok && p.id === r.data.pod)?.slots === 3, r);
+    stepUse = null;                                                     // nothing measured: the guess
+    await h.pool.tick();
+    const v2 = await h.pool.view();
+    check('with nothing measured the slots are the guess\'s, and never more than the pod\'s runner was told when it was made', same(v2.list.map((p) => p.slots).sort(), [3, 5]), v2.list.map((p) => p.slots));
+    check('a new pod\'s runner is told how many steps its power carries', same(h.rp.state.inputs.map((i: any) => i.env?.AXF_POD_SLOTS), ['6', '3']), h.rp.state.inputs.map((i: any) => i.env?.AXF_POD_SLOTS));
+    stepUse = { cpuCores: 1, memGb: 2.5 };
+  }
+
   /* ---- the switch's limit, and RunPod's own */
   {
     const a = world({ leave: () => ({ yes: true, mostPerHour: 0.5 }) });
@@ -376,7 +415,7 @@ async function main() {
     const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
     check('the pool imports nothing (RunPod and the runner are handed to it)', !/\b(import|require)\b/.test(code));
     check('the pool stores nothing in a file or the browser and calls no address itself', !/\b(localStorage|sessionStorage|indexedDB|document\.cookie|writeFile|appendFile|fetch\s*\(|XMLHttpRequest)\b/.test(code));
-    check('the number of slots on a pod is in one place', (code.match(/\b6\b/g) ?? []).length === 1, code.match(/.*\b6\b.*/g));
+    check('no fixed number of slots on a pod is left: it is worked out in one place, from the power', !/\breturn 6\b/.test(code) && (code.match(/\bslotsOnPod\s*\(/g) ?? []).length === 2, code.match(/.*\bslotsOnPod\s*\(.*/g));
   }
 
   console.log(`build pods: ${passed} passed, ${failed} failed`);

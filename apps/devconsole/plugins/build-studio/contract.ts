@@ -38,7 +38,42 @@ export const CONTRACT = Object.freeze({
   pipelineControl: {
     cap: { default: 2, min: 1, max: 5 },
     fixCap: 3,
+    /**
+     * The step slots as a number set by hand: what holds until the slot limit has been worked out from the power
+     * (`slotLimit` below). Its `max` is the fixed top, and that top holds on the VPS only.
+     */
     stepSlots: { default: 6, min: 1, max: 12 },
+    /**
+     * The slot limit (build-studio-slot-limit@1): how many steps run at once, worked out from the power there is
+     * (the pods or the VPS, the spending limit, the Claude accounts' usage limits, what steps really use). Automatic
+     * is how it starts out; a number of his own can take its place, and he can go back to automatic. On RunPod there
+     * is no fixed top: the power says how many, and more than 12 is a valid answer. On the VPS the fixed top stays
+     * and room is always kept for the live apps. A lower limit never ends a running step: new ones wait.
+     */
+    slotLimit: {
+      schema: 'build-studio-slot-limit@1',
+      /** how it starts out */
+      default: 'automatic',
+      modes: [
+        { id: 'automatic', label: 'Automatic', help: 'The slot limit is worked out from the power there is, and again whenever a pod is added, changed, stopped or lost.' },
+        { id: 'own', label: 'My own number', help: 'Your number takes the place of the worked-out one. When it is more than the power can carry, it says so and what would be needed.' },
+      ],
+      /** his own number: a whole number from `min`; the top is the side's (`top`) */
+      own: { min: 1 },
+      /** the fixed top of each side; null = none, the power says how many */
+      top: { vps: 12, runpod: null } as Record<string, number | null>,
+      /** what can run out first, as it is said */
+      runsOut: [
+        { id: 'cpu', said: 'CPU' },
+        { id: 'memory', said: 'memory' },
+        { id: 'spending', said: 'the spending limit' },
+        { id: 'accounts', said: "the Claude accounts' usage limits" },
+      ],
+      /** what makes it work the limit out again */
+      again: ['pod_added', 'pod_changed', 'pod_stopped', 'pod_lost', 'switch', 'setting', 'spending', 'accounts', 'usage'],
+      /** a worked-out limit older than this is worked out again before it is used (ms) */
+      freshMs: 30_000,
+    },
     stepCap: { default: 30, min: 5, max: 240, choices: [10, 15, 20, 30, 45, 60, 90, 120, 180, 240] },
     queueLimit: { default: 20, min: 1, max: 100, choices: [1, 2, 3, 5, 8, 10, 15, 20, 30, 50, 100] },
     loopCheck: {

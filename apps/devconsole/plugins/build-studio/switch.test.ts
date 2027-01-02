@@ -164,7 +164,7 @@ async function main() {
     check('it starts out on the VPS, with "use the VPS when RunPod is down" off and no most-per-day limit', sw.where === 'vps' && sw.fallbackToVps === false && sw.mostPerDay === 0 && M.slotsSwitchIsDefault(sw), sw);
     const st = await w.sw.state();
     check('the state says VPS slots are on, how many slots that gives and that it costs nothing extra', st.where === 'vps' && st.said === 'VPS' && st.slots === 6 && st.pods === 0 && st.perHour === 0 && !st.waiting && st.why === '' && /^VPS slots are on: 6 slots, nothing extra an hour\.$/.test(st.line), st);
-    check('it shows both sides, with what RunPod would give and cost an hour while building', same(st.sides.map((x) => [x.id, x.on, x.slots, x.pods, x.perHour]), [['vps', true, 6, 0, 0], ['runpod', false, 6, 1, POD_PRICE]]) && st.sides.every((x) => x.label && x.help && x.perHourSaid), st.sides);
+    check('it shows both sides, with what RunPod would give and cost an hour while building', same(st.sides.map((x) => [x.id, x.on, x.slots, x.pods, x.perHour]), [['vps', true, 6, 0, 0], ['runpod', false, 6, 2, 2 * POD_PRICE]]) && st.sides.every((x) => x.label && x.help && x.perHourSaid), st.sides);
     check('with VPS slots on no build pod may start', (await w.sw.allowed()).yes === false, await w.sw.allowed());
     const a = await w.start('b0/s1');
     check('a step runs on the VPS', same(w.vpsRuns, ['b0/s1']) && same(w.dispatch.running().map((r) => r.where), ['vps']));
@@ -189,7 +189,7 @@ async function main() {
     check('the step that was running on the VPS was not ended or moved', v1.out() === null && w.vpsStopped.length === 0 && same(w.vpsRuns, ['b1/s1']), [v1.out(), w.vpsStopped]);
     const mid = await w.sw.state();
     check('in the middle the state counts the steps on each side and says the one on the VPS still finishes there', same(mid.running, { vps: 1, runpod: 1 }) && mid.where === 'runpod' && !mid.waiting && /1 step still finishes on VPS\./.test(mid.line), mid);
-    check('the state says RunPod slots are on: the slots, the pods, the price an hour while building and what is spent today', mid.slots === 6 && mid.pods === 1 && mid.perHour === POD_PRICE && mid.perHourNow === POD_PRICE && mid.today.limit === 5 && mid.today.set && !mid.today.reached && /^RunPod slots are on: 6 slots on 1 build pod, about \$0\.320 an hour while building\. \$0 of \$5 spent today\./.test(mid.line), mid);
+    check('the state says RunPod slots are on: the slots, the pods, the price an hour while building and what is spent today', mid.slots === 6 && mid.pods === 2 && mid.perHour === 2 * POD_PRICE && mid.perHourNow === POD_PRICE && mid.today.limit === 5 && mid.today.set && !mid.today.reached && /^RunPod slots are on: 6 slots on 2 build pods, about \$0\.640 an hour while building\. \$0 of \$5 spent today\./.test(mid.line), mid);
     w.finishVps('b1/s1');
     const v1out = await v1.run;
     check('the VPS step finishes on the VPS, done', v1out.state === 'done' && v1out.where === 'vps', v1out);

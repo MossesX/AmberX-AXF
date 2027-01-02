@@ -10,8 +10,13 @@
  *   await pool.view();                                        // for the screens: how many, how busy, price, cost
  *
  * What it keeps to:
- *   - One pod for every 6 slots (`slotsOnPod`, the one place that number lives). A pod starts when a step needs a
- *     slot and none is free; a stopped pod of the pool is started again before a new one is made.
+ *   - A pod holds as many steps as its power carries (`slotsOnPod`, the one place that number is worked out: its
+ *     cores and its memory, after what the pod keeps for itself, against what one step uses). No fixed number per
+ *     pod. A pod starts when a step needs a slot and none is free; a stopped pod of the pool is started again before
+ *     a new one is made.
+ *   - What a step uses can be handed in (`step`, from what steps really used). The slots of the running pods are
+ *     worked out again at every look; a pod that then holds fewer never loses a running step: new ones go elsewhere.
+ *     A new pod's runner is told the number (`AXF_POD_SLOTS`), and a pod never holds more than its runner was told.
  *   - Nothing starts without the yes of the pipeline's switch: `allowed()` says yes or no and the limit that goes with
  *     it. Not given = off. The RunPod service's own ask is answered only for a price inside that limit, and RunPod's
  *     own most-per-hour limit still holds on top.
@@ -34,18 +39,50 @@ export const START_LIMIT_MS = 10 * 60_000;
 export const RUNNER_MISSES = 2;
 /** How often `watch` looks. */
 export const WATCH_MS = 15_000;
+/** The runner on a pod holds this many steps unless it is told another number when the pod is made (`RUNNER_SLOTS_ENV`). */
+export const RUNNER_SLOTS = 6;
+/** How a new pod's runner is told how many steps the pod's power carries (runpod-step-runner@1). */
+export const RUNNER_SLOTS_ENV = 'AXF_POD_SLOTS';
 /** The size of a build pod when none is given. */
 export const DEFAULT_CPU = Object.freeze({ id: 'cpu5c', vcpuCount: 8 });
 
-/** What a pod is made of (its CPU type and count), as far as the slot count needs it. */
-export interface PodPower { cpu?: { id: string; vcpuCount: number } | null }
+/** What a pod is made of, as far as the slot count needs it: its CPU type and count, or its cores and memory as measured. */
+export interface PodPower { cpu?: { id: string; vcpuCount: number } | null; cores?: number; memGb?: number }
+/** What one build step uses. */
+export interface StepNeeds { cpuCores: number; memGb: number }
+
+/** What one build step is taken to use until steps have been measured (the power model's guess). */
+export const STEP_NEEDS: StepNeeds = Object.freeze({ cpuCores: 1, memGb: 3 });
+/** The least a step is ever counted as. */
+export const STEP_NEEDS_FLOOR: StepNeeds = Object.freeze({ cpuCores: 0.25, memGb: 0.5 });
+/** What a pod keeps back for itself (the power model's numbers). */
+export const POD_KEEPS = Object.freeze({ cores: 0.5, memGb: 1 });
+/** GB of memory for each vCPU of RunPod's CPU pods, by the last letter of the type: compute, general, memory. */
+export const MEM_PER_VCPU: Record<string, number> = Object.freeze({ c: 2, g: 4, m: 8 });
+
+const pos = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
+
+/** The cores and memory of a pod: as measured when given, else from its CPU type and count. */
+export function podPower(pod?: PodPower | null): { cores: number; memGb: number } {
+  const cpu = pod?.cpu ?? (pod && (pos(pod.cores) || pos(pod.memGb)) ? null : DEFAULT_CPU);
+  const cores = pos(pod?.cores) || pos(cpu?.vcpuCount);
+  const per = MEM_PER_VCPU[String(cpu?.id ?? '').slice(-1).toLowerCase()] ?? MEM_PER_VCPU.c!;
+  return { cores, memGb: pos(pod?.memGb) || cores * per };
+}
 
 /**
- * How many step slots one build pod holds. The only place the number lives: a later step can work it out from the
- * pod's power.
+ * How many step slots one build pod holds, from its power: as many steps as its cores and its memory both carry,
+ * after what the pod keeps for itself. The only place the number is worked out. No pod given = the default build
+ * pod; no `step` given = the guess. A GPU adds nothing: builds need CPU and memory. There is no fixed number and no
+ * top; a pod too small for a step holds none.
  */
-export function slotsOnPod(_pod?: PodPower | null): number {
-  return 6;
+export function slotsOnPod(pod?: PodPower | null, step?: Partial<StepNeeds> | null): number {
+  const has = podPower(pod);
+  const cpuEach = Math.max(STEP_NEEDS_FLOOR.cpuCores, pos(step?.cpuCores) || STEP_NEEDS.cpuCores);
+  const memEach = Math.max(STEP_NEEDS_FLOOR.memGb, pos(step?.memGb) || STEP_NEEDS.memGb);
+  const cpu = Math.floor((has.cores - POD_KEEPS.cores) / cpuEach + 1e-9);
+  const mem = Math.floor((has.memGb - POD_KEEPS.memGb) / memEach + 1e-9);
+  return Math.max(0, Math.min(cpu, mem));
 }
 
 /* ------------------------------------------------------------------ what the pool is handed */
@@ -112,6 +149,8 @@ export interface BuildPodsOptions {
   pod: Omit<BuildPodInput, 'name' | 'cpu'> & { cpu?: { id: string; vcpuCount: number } };
   /** the yes of the pipeline's switch; not given = off, nothing starts */
   allowed?: Allowed;
+  /** what one step is expected to use (from what steps really used); not given, or nothing answered = the guess */
+  step?: () => Partial<StepNeeds> | null | undefined;
   /** the start of a pod's name */
   prefix?: string;
   idleMs?: number;
@@ -158,6 +197,10 @@ export interface PodView {
   state: PodState;
   /** the state as a word for the screen */
   said: string;
+  /** what it is made of: the slots come from this */
+  cores: number;
+  memGb: number;
+  /** the steps its power carries at once */
   slots: number;
   busy: number;
   steps: string[];
@@ -225,6 +268,10 @@ interface PodRow {
   state: PodState;
   perHour: number;
   slots: number;
+  /** what it was made as; none kept (a pod from before this) = the pool's size */
+  cpu: { id: string; vcpuCount: number } | null;
+  /** how many steps its runner was told it holds when the pod was made: the pod never holds more than that */
+  runnerSlots: number;
   steps: string[];
   /** when this run of it started (ms) */
   since: number;
@@ -278,6 +325,11 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
   let trouble: PoolView['trouble'] = null;
   let loaded: Promise<void> | null = null;
 
+  const needs = (): Partial<StepNeeds> | null => { try { return o.step?.() ?? null; } catch { return null; } };
+  /** What a pod's power carries now. A pod always has a slot for the step it was started for. */
+  const slotsOf = (c: { id: string; vcpuCount: number } | null, runnerSlots = Infinity): number => Math.max(1, Math.min(runnerSlots, slotsOnPod({ cpu: c ?? cpu }, needs())));
+  const cpuOf = (v: unknown): { id: string; vcpuCount: number } | null => (isObj(v) && typeof v.id === 'string' && pos(v.vcpuCount) ? { id: v.id, vcpuCount: Number(v.vcpuCount) } : null);
+
   /* one thing at a time: seven steps asking at once still make two pods, not seven */
   let line: Promise<unknown> = Promise.resolve();
   const one = <T>(f: () => Promise<T>): Promise<T> => {
@@ -293,14 +345,14 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
       if (id.startsWith(POD_ROW) && isObj(d) && typeof d.id === 'string') {
         pods.set(d.id, {
           id: d.id, name: String(d.name ?? d.id), state: d.state === 'ready' || d.state === 'stopped' ? d.state : 'starting',
-          perHour: Number(d.perHour) || 0, slots: Number(d.slots) || slotsOnPod({ cpu }), steps: Array.isArray(d.steps) ? d.steps.map(String) : [],
+          perHour: Number(d.perHour) || 0, slots: Number(d.slots) || slotsOf(cpuOf(d.cpu), pos(d.runnerSlots) || RUNNER_SLOTS), cpu: cpuOf(d.cpu), runnerSlots: pos(d.runnerSlots) || RUNNER_SLOTS, steps: Array.isArray(d.steps) ? d.steps.map(String) : [],
           since: Number(d.since) || now(), idleSince: typeof d.idleSince === 'number' ? d.idleSince : null, spent: Number(d.spent) || 0, misses: 0,
         });
       }
     }
   })());
 
-  const save = (r: PodRow) => o.table.put(POD_ROW + r.id, { id: r.id, name: r.name, state: r.state, perHour: r.perHour, slots: r.slots, steps: [...r.steps], since: r.since, idleSince: r.idleSince, spent: r.spent });
+  const save = (r: PodRow) => o.table.put(POD_ROW + r.id, { id: r.id, name: r.name, state: r.state, perHour: r.perHour, slots: r.slots, ...(r.cpu ? { cpu: r.cpu } : {}), runnerSlots: r.runnerSlots, steps: [...r.steps], since: r.since, idleSince: r.idleSince, spent: r.spent });
   const saveTotals = () => o.table.put(TOTALS_ROW, { spent: closedSpent, made });
   const running = (r: PodRow) => r.state !== 'stopped';
   const runCost = (r: PodRow) => (running(r) ? (Math.max(0, now() - r.since) / 3_600_000) * r.perHour : 0);
@@ -372,6 +424,7 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
         return again;
       }
       r.state = 'starting'; r.perHour = again.data.perHour; r.since = now(); r.idleSince = null; r.misses = 0; r.steps = [];
+      r.slots = slotsOf(r.cpu, r.runnerSlots);
       await save(r);
       log(`build pods: started ${r.name} again, ${usd(r.perHour)} an hour`);
       return { ok: true, data: r };
@@ -382,12 +435,14 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
     if (price.data === null || !(price.data > 0)) return refuse('no_price', `RunPod's catalog does not say what a build pod costs. ${NOTHING}`);
     if (price.data > room + 1e-9) return overSwitch(price.data);
     made += 1;
-    const input: BuildPodInput = { ...o.pod, cpu, name: `${prefix}-${made}-${now().toString(36)}` };
+    // the runner is told how many steps this pod's power carries; the pod never holds more than it was told
+    const holds = slotsOf(cpu);
+    const input: BuildPodInput = { ...o.pod, cpu, name: `${prefix}-${made}-${now().toString(36)}`, env: { ...(o.pod.env ?? {}), [RUNNER_SLOTS_ENV]: String(holds) } };
     const fresh = await askThenYes((y) => rp.createPod(input, y), price.data);
     if (!fresh.ok) return fresh;
     const r: PodRow = {
       id: fresh.data.pod.id, name: fresh.data.pod.name || input.name, state: 'starting', perHour: fresh.data.perHour,
-      slots: Math.max(1, slotsOnPod({ cpu })), steps: [], since: now(), idleSince: null, spent: 0, misses: 0,
+      slots: holds, cpu: { ...cpu }, runnerSlots: holds, steps: [], since: now(), idleSince: null, spent: 0, misses: 0,
     };
     pods.set(r.id, r);
     await save(r);
@@ -483,6 +538,9 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
       }
       if (at === null) { out.dead.push(await died(r, 'gone')); continue; }
       if (at && GONE_STATUS.includes(at.status)) { out.dead.push(await died(r, 'stopped')); continue; }
+      // its slots from its power, again: what a step uses may have been measured since. Fewer never ends a step on it
+      const carries = slotsOf(r.cpu, r.runnerSlots);
+      if (carries !== r.slots) { log(`build pods: ${r.name} holds ${carries} slots now (it was ${r.slots})`); r.slots = carries; await save(r); }
       const coming = !!at && at.status !== 'RUNNING';        // RunPod is still bringing it up
       const h = coming ? { ok: false, running: [] as string[] } : await hello(r);
       if (h.ok) {
@@ -514,12 +572,13 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
     let on = false;
     try { on = o.allowed ? (await o.allowed())?.yes === true : false; } catch { on = false; }
     const list: PodView[] = [...pods.values()].sort((a, b) => a.name.localeCompare(b.name)).map((r) => ({
-      id: r.id, name: r.name, state: r.state, said: STATE_SAID[r.state], slots: r.slots, busy: r.steps.length, steps: [...r.steps],
+      id: r.id, name: r.name, state: r.state, said: STATE_SAID[r.state], ...podPower({ cpu: r.cpu ?? cpu }), slots: r.slots, busy: r.steps.length, steps: [...r.steps],
       perHour: running(r) ? r.perHour : 0, spent: costOf(r), idleMs: running(r) && r.idleSince !== null ? Math.max(0, now() - r.idleSince) : null,
     }));
     const up = list.filter((p) => p.state !== 'stopped');
     const slots = up.reduce((n, p) => n + p.slots, 0);
     const busy = up.reduce((n, p) => n + p.busy, 0);
+    const free = up.reduce((n, p) => n + Math.max(0, p.slots - p.busy), 0);   // a pod over what it holds now has none
     const perHour = money(up.reduce((n, p) => n + p.perHour, 0));
     const spent = money(closedSpent + list.reduce((n, p) => n + p.spent, 0));
     const said = trouble ? trouble.message
@@ -527,7 +586,7 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
         : `${up.length} build ${up.length === 1 ? 'pod' : 'pods'}, ${busy} of ${slots} slots busy, ${usd(perHour)} an hour.`;
     return {
       on, pods: up.length, starting: up.filter((p) => p.state === 'starting').length, ready: up.filter((p) => p.state === 'ready').length,
-      stopped: list.length - up.length, slots, busy, free: slots - busy, busyPct: slots ? Math.round((busy / slots) * 100) : 0,
+      stopped: list.length - up.length, slots, busy, free, busyPct: slots ? Math.min(100, Math.round((busy / slots) * 100)) : 0,
       perHour, spent, said, trouble: trouble ? { ...trouble } : null, dead: await readDead(), list,
     };
   };
