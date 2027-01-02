@@ -26,7 +26,7 @@ export function dialogOf(d: Draw): Rec | null {
           const it: M.Item | undefined = v.it;
           const st: Rec | undefined = v.st;
           const detail: Rec[] = v.free
-            ? [{ kind: 'text', tone: 'muted', text: 'Nothing runs in this slot. The next step that is due takes it.' }]
+            ? [{ kind: 'state', id: `slot-free-${v.slot}`, state: 'empty', title: `Slot ${v.slot} is free`, text: 'Nothing runs in this slot. The next step that is due takes it.' }]
             : [
               { kind: 'facts', items: [
                 { label: 'Build', value: String(v.title), ...(it ? { chip: statusChip(it, d.at) } : {}) },
@@ -73,7 +73,7 @@ export function dialogOf(d: Draw): Rec | null {
           save: act(`step-${safe(String(st.id))}`, `Set the model of step ${st.n}`, 'model.set', { id: it.id, step: st.id }),
           ...(st.locked ? { disabled: 'This step is running or has run: it keeps the model it ran on.' } : lock ? { disabled: lock } : {}),
         })) },
-        ...((v.steps as Rec[]).length ? [] : [{ kind: 'text', tone: 'muted', text: 'It has no steps yet. The splitter picks a model for each step once there are some.' }]),
+        ...((v.steps as Rec[]).length ? [] : [{ kind: 'state', id: 'models-no-steps', state: 'empty', title: 'No steps yet', text: 'The splitter picks a model for each step once there are some.' }]),
       ],
       actions: [act('done', 'Done', 'dialog.close', {}, { tone: 'primary' })],
     };

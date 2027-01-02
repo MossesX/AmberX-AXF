@@ -7,15 +7,19 @@
  *   note      a person who is ready to add (one tap), when there is one
  *   note      what stands in the way, when something does: axHub's own list could not be read; AmberX is closed
  *   toolbar   search, and a filter by status
- *   grid      everybody: who, their status as a word, when they were last seen, their apps, the room their files
- *             take. A row opens in place with the facts and every press that works on that person; its menu holds
- *             the same presses in submenus
+ *   section   everybody, in a card of its own with how many: who, their status as a word, when they were last
+ *             seen, their apps, the room their files take. A row opens in place with the facts and every press that
+ *             works on that person; its menu holds the same presses in submenus
  *   section   what a new account starts with: the starter apps and the room for files
  *   section   what was done to accounts, newest first
  *
  * and one dialog at a time: the form to add a person, the temporary password (shown once), or the question before a
  * person is removed (with the copy of their data). Every press is one of the shell's registered commands. A narrow
  * window (a phone) gets the same page with two columns.
+ *
+ * The shared pieces it wears (the polish library through the desktop's page drawing, framework/libs/polish), and no
+ * bare part of its own: the page head as its header; every grid in a section card; every grid with an empty state of
+ * its own (never a blank grid); the error state with Try again when the accounts cannot be read.
  */
 import type { PluginContext } from '../../../../framework/core/amberx-plugin-contract';
 
@@ -306,7 +310,8 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, o: {
       { kind: 'search', id: 'search', label: 'Search people', placeholder: 'Search by name', value: o.ui.search, arg: 'text', action: act('search', 'Search', 'search') },
       { kind: 'select', id: 'filter', label: 'Show', value: o.ui.filter, arg: 'by', options: FILTERS.map((f) => ({ id: f.id, label: f.label })), action: act('filter', 'Filter', 'filter') },
     ] }] },
-    grid,
+    // everybody sits in a card of its own, like the two below it, never bare on the page
+    { kind: 'section', id: 'everybody', title: o.ui.search || o.ui.filter !== 'all' ? 'People found' : 'People', ...(found.length ? { badge: found.length } : {}), blocks: [grid] },
     { kind: 'section', id: 'new', title: 'A new account starts with', text: 'What a person finds the first time they open AmberX. Changing this does not change anybody who already has a desktop.',
       blocks: [
         starterGrid,

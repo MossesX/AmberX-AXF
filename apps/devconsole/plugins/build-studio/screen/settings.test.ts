@@ -114,9 +114,13 @@ export const phases: Phases = {
     p = await page();
     sound(p, 'driver, on');
     check('the driver page says this one drives, and offers to hand back (asked first)', /This Build Studio drives/.test(block(p, 'note', 'driver').title) && block(p, 'note', 'driver').actions[0].command === `${ID}.driver.release` && typeof block(p, 'note', 'driver').actions[0].confirm === 'string');
+    const driverHead = p.blocks.find((b: any) => b.kind === 'head');
+    check('polish: the driver page header says who drives in a word, and its facts sit in a card, not loose on the page', driverHead?.id === 'head' && driverHead.eyebrow === 'Build Studio · Settings' && driverHead.text.startsWith('This one drives. ') && !p.blocks.some((b: any) => b.kind === 'facts') && block(p, 'section', 'driver-facts')?.blocks[0].kind === 'facts', driverHead);
     await go('pipeline');
     p = await page();
     sound(p, 'pipeline and brake');
+    const pipeHead = p.blocks.find((b: any) => b.kind === 'head');
+    check('polish: the pipeline page header says its state in a word, and nothing on it is a loose fact list', pipeHead?.id === 'head' && pipeHead.eyebrow === 'Build Studio · Settings' && /^(Paused|Pipeline \w+)\. /.test(pipeHead.text ?? '') && !p.blocks.some((b: any) => b.kind === 'facts'), pipeHead);
     const brakeFacts = block(p, 'section', 'brake').blocks[0].items.map((f: any) => f.label);
     check('the pipeline page reads the brake\'s numbers and sends him to settings to change them', ['Builds at once', 'Step slots', 'Queue limit', 'Step time cap', 'Loop check'].every((l) => brakeFacts.includes(l)) && block(p, 'section', 'brake').actions[0].command === 'amberx.settings.show' && !pageActions(p).some((a) => a.command === `${ID}.builds-at-once`), brakeFacts);
     check('every change to a number is listed with who made it', block(p, 'grid', 'brake-log')?.rows.length >= 1);

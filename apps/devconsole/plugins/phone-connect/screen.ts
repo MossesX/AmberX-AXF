@@ -73,6 +73,8 @@ export function screenOf(args: Record<string, unknown>, ctx: PluginContext, st: 
         ? act(`off-${k.id}`, `Stop sending ${k.label.toLowerCase()}`, 'kind.off', { kind: k.id }, { say: true })
         : act(`on-${k.id}`, `Send ${k.label.toLowerCase()}`, 'kind.on', { kind: k.id }, { say: true })],
     })),
+    // (the kinds are the plugin's own list and never empty; the words are there so the list is never drawn blank)
+    empty: { kind: 'state', state: 'empty', title: 'No kinds of notice yet', text: 'The kinds of notice that can go to the phone show here, each with its switch.' },
   };
 
   const shown = st.notices.slice(0, SHOWN);

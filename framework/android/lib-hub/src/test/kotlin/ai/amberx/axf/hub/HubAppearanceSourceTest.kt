@@ -78,6 +78,9 @@ class HubAppearanceSourceTest {
         conflictOnce = true
         src.save(AppearanceChange(slots = mapOf("color-theme" to "amber-ember")))
         await { puts.size >= 3 && stored!!.first.contains("amber-ember") }
+        // The hub stores the body before it answers, so wait until the source has read that answer too (Ready on the
+        // stored version); otherwise its late Ready can overwrite the Unauthorized state the sign-out below expects.
+        await { (src.state() as? AppearanceSourceState.Ready)?.version == stored!!.second }
         assertTrue("other app's keys kept", stored!!.first.contains("focus-top") && stored!!.first.contains("glass-orbit"))
         mode = "signed-out"; src.refresh()
         await { src.state() is AppearanceSourceState.Unauthorized }

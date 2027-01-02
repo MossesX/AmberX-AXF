@@ -28,6 +28,9 @@ export const phases: Phases = {
     await tap(box().fold);
     await page();
     check('a second press closes it again', box().folded === true);
+    const head = h.lastPage.blocks.find((b: any) => b.kind === 'head');
+    check('Plans has the page header (the shared piece): its eyebrow says where he is, the title, the counts under it', head?.id === 'head' && head.eyebrow === 'Build Studio · Plans' && head.title === 'Plans' && /planned, .* pending/.test(head.text), head);
+    check('on Plans nothing is loose: the new plan form is in its card, the filters are the bar, the plans the grid', h.lastPage.blocks.every((b: any) => ['nav', 'note', 'head', 'section', 'toolbar', 'grid'].includes(b.kind)), h.lastPage.blocks.map((b: any) => b.kind));
     await tap(box().fold);
     p = await page();
     check('the new plan form folded or open stays the same form: its fields are there, nothing typed is dropped from it', box().folded === false && block(p, 'form', 'new-plan').fields.length === 3);
@@ -91,6 +94,11 @@ export const phases: Phases = {
     await go('apps');
     p = await page();
     sound(p, 'app list');
+    // the shared pieces (app pass, build p-1bf9c395): the page header with its eyebrow, and the add line in a card of its own
+    const appHead = p.blocks.find((b: any) => b.kind === 'head');
+    check('the app list has the page header: its eyebrow says where he is, then the title and its line', appHead?.id === 'head' && appHead.eyebrow === 'Build Studio · Plans' && appHead.title === 'App list' && !!appHead.text, appHead);
+    const appCard = p.blocks.find((b: any) => b.kind === 'section' && b.id === 'app-new');
+    check('the line that adds an app is a card of its own, not a loose form on the page', appCard?.title === 'Add an app' && appCard.blocks.length === 1 && appCard.blocks[0].id === 'new-app' && !p.blocks.some((b: any) => b.kind === 'form'), p.blocks.map((b: any) => `${b.kind}:${b.id ?? ''}`));
     const addedApp = await tap(block(p, 'form', 'new-app').actions[0], { name: 'Expenses', description: 'The expense tracker' });
     p = await page();
     const appRow = block(p, 'grid', 'apps').rows.find((r: any) => r.id === addedApp.app?.id);
@@ -98,6 +106,8 @@ export const phases: Phases = {
     await go('by-app');
     p = await page();
     sound(p, 'by app');
+    const byHead = p.blocks.find((b: any) => b.kind === 'head');
+    check('By app has the page header with its eyebrow', byHead?.id === 'head' && byHead.eyebrow === 'Build Studio · Plans' && byHead.title === 'Plans by app', byHead);
     const byApp = block(p, 'grid', 'by-app');
     const md = byApp.rows.find((r: any) => r.id === 'media-drop');
     check('By app lists every app with its counts', !!md && byApp.columns.length === 5 && byApp.rows.some((r: any) => r.id === 'framework'), byApp.rows.map((r: any) => r.id));

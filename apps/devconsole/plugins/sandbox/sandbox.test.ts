@@ -361,6 +361,22 @@ async function main() {
   check('a row that is not the gate\'s is not shown', (await run('sandbox.protected')).protection === null);
   check('sandbox.protected is a registered command with words to say', shell.commands('sandbox').some((x: any) => x.id === 'sandbox.protected' && x.phrases.length > 0));
 
+  /* ---------------------------------------------------------------- the shared pieces (the polish pass) */
+
+  {
+    const { polishFindingsInText } = await import('../../../../framework/libs/polish/check');
+    const grids = (bs: any[]): any[] => (bs ?? []).flatMap((b: any) => (b.kind === 'grid' ? [b] : b.kind === 'section' ? grids(b.blocks) : []));
+    for (const width of [1000, 400]) {
+      const pg = await run('sandbox.screen', { width });
+      check(`header (${width}): the shared page head comes first, with its title and what this console is`, pg.blocks[0]?.kind === 'head' && pg.blocks[0].title === 'Sandbox' && pg.blocks[0].eyebrow && pg.blocks[0].text && pg.blocks.filter((b: any) => b.kind === 'head').length === 1);
+      check(`cards (${width}): every grid sits in a section card, none bare on the page`, !pg.blocks.some((b: any) => b.kind === 'grid') && grids(pg.blocks).length === 2 && pg.blocks.filter((b: any) => b.kind === 'section').every((b: any) => b.title && b.blocks.length), pg.blocks.map((b: any) => `${b.kind}:${b.id}`).join(' '));
+      check(`loading and empty (${width}): every grid names its own empty state, never a blank grid`, grids(pg.blocks).every((g: any) => g.empty?.kind === 'state' && g.empty.state === 'empty' && g.empty.title && g.empty.text));
+    }
+    const files = (fs.readdirSync(here) as string[]).filter((f) => /\.(?:ts|mjs|css|html)$/.test(f) && !/\.test\.|\.clickthrough\./.test(f));
+    const findings = files.flatMap((f) => polishFindingsInText(`apps/devconsole/plugins/sandbox/${f}`, fs.readFileSync(path.join(here, f), 'utf8'), 'devconsole/plugins/sandbox'));
+    check('the polish check finds no keyframes, times or sounds of its own in its files (no known offenders list)', files.includes('screen.ts') && !findings.length, JSON.stringify(findings));
+  }
+
   const bare = createAmberxShell({ store: (o) => ownerStore(createDataStore({ backend: memoryBackend(), by: 'svc:test' }), o) });
   const bareLoader = createPluginLoader({ shell: bare, source: pluginSource(folders), store: (o) => ownerStore(createDataStore({ backend: memoryBackend(), by: 'svc:test' }), o) });
   await createAppRegistry({ shell: bare, catalog: [appManifest], loader: bareLoader }).restore();

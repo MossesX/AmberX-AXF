@@ -8,7 +8,7 @@ import * as M from '../model';
 import { shortStamp } from '../orchorder';
 import * as P from '../pipeline';
 import { knobOf } from '../rows';
-import { PLUGIN, str, s, act, statusChip, mut } from './shared';
+import { PLUGIN, pageHead, str, s, act, statusChip, mut } from './shared';
 import type { Rec, ScreenDeps, Draw } from './shared';
 import type { PluginContext } from '../../../../../framework/core/amberx-plugin-contract';
 import { createSwitch, type SlotsSwitchEngine, type SwitchState } from '../switch';
@@ -190,14 +190,14 @@ export function driverSection(d: Draw, deps: ScreenDeps): Rec[] {
   const release = act('release', 'Hand the driver back', 'driver.release', {}, { say: true, confirm: 'Hand the driver back to the old Build Studio? This one stops driving and only shows the builds.', ...(v.on && !v.canSwitch ? { disabled: String(v.blocked) } : {}) });
   const log: Rec[] = (v.log as Rec[]).slice(0, 20);
   return [
-    { kind: 'head', title: 'Who drives the builds', text: 'Only one Build Studio drives the builds: the old one, or this one. One switch hands them over, and back.' },
+    pageHead(d, 'Who drives the builds', 'Only one Build Studio drives the builds: the old one, or this one. One switch hands them over, and back.', [], v.on ? 'This one drives' : 'The old one drives'),
     { kind: 'note', id: 'driver', tone: v.on ? 'success' : 'warning', title: v.on ? 'This Build Studio drives the builds' : 'The old Build Studio drives the builds', text: deps.driverSaid(d.doc), actions: [v.on ? release : take] },
-    { kind: 'facts', items: [
+    { kind: 'section', id: 'driver-facts', title: 'The driver', blocks: [{ kind: 'facts', items: [
       { label: 'Driver', value: String(v.name), chip: { label: v.on ? 'On here' : 'Off here', tone: v.on ? 'success' : 'warning' } },
       ...(v.at ? [{ label: 'Since', value: `${shortStamp(v.at)}${v.by ? ` (${v.by})` : ''}` }] : []),
       ...(v.sync ? [{ label: 'Last reading of the old one', value: `${shortStamp(v.sync.at)}: ${v.sync.plans} plan${s(v.sync.plans)} and build${s(v.sync.plans)}, ${v.sync.building} building, ${v.sync.queued} queued` }] : [{ label: 'Last reading of the old one', value: 'Not read yet' }]),
       ...(v.blocked ? [{ label: v.on ? 'Before handing back' : 'Before the switch', value: String(v.blocked) }] : []),
-    ] },
+    ] }] },
     ...(log.length ? [{ kind: 'section', id: 'driver-log', title: 'Hand-overs', blocks: [{ kind: 'grid', id: 'driver-log', label: 'Hand-overs', columns: [{ id: 'what', label: 'What', size: 'main' }, { id: 'when', label: 'When', size: 'narrow' }],
       rows: log.map((e, i) => ({ id: `d${i}`, cells: [{ text: e.to === 'new' ? 'Switched over to this Build Studio' : 'Handed back to the old Build Studio', sub: [e.by ? `by ${e.by}` : '', str(e.why, 200)].filter(Boolean).join(' · ') }, { text: shortStamp(e.at) }] })) }] }] : []),
   ];
@@ -214,7 +214,7 @@ export async function pipelineSection(d: Draw, deps: ScreenDeps): Promise<Rec[]>
   const lim = await slotLimitNow(deps, d.ctx);
   const slots = lim ? { total: lim.limit, used: Math.max(lim.running, brake.stepSlots.used) } : brake.stepSlots;
   return [
-    { kind: 'head', title: 'Pipeline and brake', text: 'The pipeline builds what is queued. The brake says how much runs at once; its numbers are settings.' },
+    pageHead(d, 'Pipeline and brake', 'The pipeline builds what is queued. The brake says how much runs at once; its numbers are settings.', [], brake.paused ? 'Paused' : pipe.state === 'off' ? 'Pipeline off' : `Pipeline ${pipe.state}`),
     switchSection(sw),
     slotLimitSection(lim, brake.stepSlots.total),
     { kind: 'section', id: 'pipeline', title: 'Pipeline', blocks: [

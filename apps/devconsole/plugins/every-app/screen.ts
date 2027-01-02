@@ -17,6 +17,14 @@
  * and one dialog at a time: the form to add or change a line (every field wraps its words), or what a line said
  * before, with Put this back on each older version.
  *
+ * The shared pieces it wears (the polish library through the desktop's page drawing, framework/libs/polish), and no
+ * bare part of its own:
+ *   header    the window's banner title bar (`titleBarValues`: title, lines on, what the check says), never a head
+ *             drawn on the page, so nothing but the toolbar sits above the list
+ *   cards     every grid sits in a section card: one per group, or one "All lines" card in One list
+ *   loading   every grid names its own empty state (never a blank grid); while a check waits or runs, each line it
+ *             reads carries the shared status animation (waiting, running) and its word as a chip
+ *
  * Every press is one of the plugin's registered commands. Nothing here decides a colour or a size: the page is data
  * and the desktop draws it from the skin.
  */
@@ -198,13 +206,26 @@ function detailOf(l: Line, at: number, count: number, v: View): Rec[] {
   return [{ kind: 'text', id: `text-${l.id}`, text: l.text }, facts, apps, actions];
 }
 
+/** What a check that is asked and not answered yet is doing to a line it reads (only lines that are on are read). */
+export function checkingOf(l: Line, latest: Check | null): Rec | null {
+  if (!l.on || !latest) return null;
+  if (latest.state === 'waiting') return { label: 'Check waiting', tone: 'accent', anim: 'waiting' };
+  if (latest.state === 'running') return { label: 'Checking', tone: 'accent', anim: 'running' };
+  return null;
+}
+
 function rowOf(l: Line, at: number, count: number, v: View, withGroup: boolean): Rec {
   const r = resultOf(l, v.done);
-  const chips = !r.checked ? [{ label: 'Not checked', tone: 'muted' }]
-    : [{ label: `Has ${r.has.length}`, tone: 'success' }, ...(r.missing.length ? [{ label: `Missing ${r.missing.length}`, tone: 'warning' }] : []), ...(r.stale ? [{ label: 'Changed since', tone: 'muted' }] : [])];
+  const checking = checkingOf(l, v.latest);
+  const chips = [
+    ...(checking ? [checking] : []),
+    ...(!r.checked ? (checking ? [] : [{ label: 'Not checked', tone: 'muted' }])
+      : [{ label: `Has ${r.has.length}`, tone: 'success' }, ...(r.missing.length ? [{ label: `Missing ${r.missing.length}`, tone: 'warning' }] : []), ...(r.stale ? [{ label: 'Changed since', tone: 'muted' }] : [])]),
+  ];
   const open = v.ui.open === l.id;
   return {
     id: l.id,
+    ...(checking ? { anim: checking.anim } : {}),
     cells: [
       { text: String(at) },
       { text: l.name, sub: cut(l.text, 180) },
@@ -275,7 +296,7 @@ function historyDialog(v: View): Rec {
   return {
     id: 'history', size: 'wide', title: `What "${cut(h.line.name, 60)}" said before`,
     text: `${plural(h.versions.length, 'version')}, newest first. Press an older one to put it back.`,
-    blocks: [{ kind: 'grid', id: 'versions', label: 'Versions', columns: [{ id: 'v', label: 'Version', size: 'narrow' }, { id: 'when', label: 'What and when' }, { id: 'said', label: 'What it said', size: 'main' }], rows }],
+    blocks: [{ kind: 'grid', id: 'versions', label: 'Versions', empty: { kind: 'state', state: 'empty', title: 'No versions kept', text: 'This line has no older versions yet. Each change keeps one.' }, columns: [{ id: 'v', label: 'Version', size: 'narrow' }, { id: 'when', label: 'What and when' }, { id: 'said', label: 'What it said', size: 'main' }], rows }],
     close: act('close', 'Close', 'dialog.close'),
   };
 }
@@ -296,6 +317,9 @@ function checkNote(v: View): Rec | null {
     text: `Checked ${ago(v.done.doneAt, v.now)}: ${plural(v.done.targets.length, 'app and plugin', 'apps and plugins')}.${missing ? ' Open a line to see which apps miss it, or plan all the missing ones from the toolbar.' : ''}${v.done.plans?.length ? ` Last planned: ${cut(v.done.plans[v.done.plans.length - 1]!.title, 80)}, in Build Studio, not queued.` : ''}`,
   };
 }
+
+/** What a grid says when it has no rows (it never shows blank): the shared empty state. */
+const emptyGrid = (group?: string): Rec => ({ kind: 'state', state: 'empty', title: group ? `No lines in ${cut(group, 60)}` : 'No lines', text: 'Add one with Add in the toolbar, or say it: "every app gets a search box".' });
 
 export function pageOf(args: Rec, ctx: PluginContext, v: View): Rec {
   const page = ctx.engines.get('page') as Rec;
@@ -321,7 +345,10 @@ export function pageOf(args: Rec, ctx: PluginContext, v: View): Rec {
   } else if (!shown.length) {
     blocks.push({ kind: 'state', id: 'none-found', state: 'empty', title: `No line matches "${cut(v.ui.search, 60)}"`, text: 'Search looks in the name, what a line is, its group and who it is for.', actions: [act('clear', 'Clear the search', 'search', { text: '' }, { say: true })] });
   } else if (v.ui.groupBy === 'none') {
-    blocks.push({ kind: 'grid', id: 'lines', label: 'The lines', columns: columns(narrow, true), rows: shown.map((l) => fitRow(rowOf(l, at.get(l.id)!, all.length, v, true), narrow, true)), count: `${plural(shown.length, 'line')}${shown.length < all.length ? ` of ${all.length}` : ''}` });
+    blocks.push({
+      kind: 'section', id: 'all', title: 'All lines', badge: shown.length,
+      blocks: [{ kind: 'grid', id: 'lines', label: 'The lines', empty: emptyGrid(), columns: columns(narrow, true), rows: shown.map((l) => fitRow(rowOf(l, at.get(l.id)!, all.length, v, true), narrow, true)), count: `${plural(shown.length, 'line')}${shown.length < all.length ? ` of ${all.length}` : ''}` }],
+    });
   } else {
     const groups: string[] = [];
     for (const l of shown) if (!groups.includes(l.group)) groups.push(l.group);
@@ -331,7 +358,7 @@ export function pageOf(args: Rec, ctx: PluginContext, v: View): Rec {
       blocks.push({
         kind: 'section', id: gid(g), title: g, badge: mine.length, folded,
         fold: act(`fold-${gid(g)}`, folded ? `Unfold ${g}` : `Fold ${g}`, folded ? 'unfold' : 'fold', { group: g }),
-        blocks: folded ? [] : [{ kind: 'grid', id: `lines-${gid(g)}`, label: `${g} lines`, columns: columns(narrow, false), rows: mine.map((l) => fitRow(rowOf(l, at.get(l.id)!, all.length, v, false), narrow, false)) }],
+        blocks: folded ? [] : [{ kind: 'grid', id: `lines-${gid(g)}`, label: `${g} lines`, empty: emptyGrid(g), columns: columns(narrow, false), rows: mine.map((l) => fitRow(rowOf(l, at.get(l.id)!, all.length, v, false), narrow, false)) }],
       });
     }
   }

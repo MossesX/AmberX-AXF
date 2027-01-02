@@ -318,6 +318,9 @@ export const phases: Phases = {
           && bg.rows[0].anim === 'running' && bg.rows[0].menu.some((m: any) => m.id === 'kill'), bg.rows.map((x: any) => x.cells[0]));
         check(`${where}: the plan's own steps are below, as written, each with the build steps that do its work; nothing on them runs or is edited`, same(pgrid.rows.map((x: any) => x.id), [q1, q2]) && /Built by build steps 1, 2 \(0 of 2 done\)/.test(pgrid.rows[0].cells[0].sub) && /Built by build step 3/.test(pgrid.rows[1].cells[0].sub)
           && pgrid.rows.every((x: any) => x.menu.length === 1 && x.menu[0].id === 'open') && !blocksOf(pg).some((b) => b.kind === 'form' && b.id === 'step-add'), pgrid.rows.map((x: any) => x.cells[0]));
+        // the shared pieces: the build steps are a card whose own line says what they are (no loose paragraph under a bare heading)
+        const bcard = r.detail.find((b: any) => b.kind === 'section' && b.id === 'build-steps');
+        check(`${where}: the build steps are a card, with its line under the heading and the grid in it`, bcard?.title === 'Build steps' && bcard.badge === 3 && /They are what runs/.test(bcard.text ?? '') && bcard.blocks.length === 1 && bcard.blocks[0].kind === 'grid', bcard);
         const sl = blocksOf(pg).find((b) => b.kind === 'section' && b.id === 'split-log');
         check(`${where}: and the split log is on the build`, sl?.badge >= 2 && /design: Fable made 3 build steps/.test(sl.blocks[0].text) && /step 1 model: Fable/.test(sl.blocks[0].text) && sl.blocks[0].mono === true, sl);
       }

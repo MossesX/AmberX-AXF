@@ -4,7 +4,7 @@ import * as M from '../model';
 import { shortStamp, timesLine } from '../orchorder';
 import { itemMenu, recallItems, sendItems } from './plan-menu';
 import { newStepForm, stepsGrid } from './steps';
-import { SCOPES, str, s, label, act, statusChip, timer, typeLabel, appName, modelWord, mut, typeOptions, appOptions, modelOptions, container } from './shared';
+import { SCOPES, str, s, label, act, statusChip, timer, typeLabel, appName, modelWord, mut, typeOptions, appOptions, modelOptions, container, card } from './shared';
 import type { Rec, Section, Draw } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -51,7 +51,8 @@ export function itemDetail(d: Draw, it: M.Item, where: Section): Rec[] {
       ...(made ? [{ label: 'Build steps', value: `The splitter made ${made.made} build step${s(made.made)} from the plan's ${made.from} step${s(made.from)}. ${made.atOnce} start${made.atOnce === 1 ? 's' : ''} at once${made.slots ? ` (cut for ${made.slots} step slot${s(made.slots)})` : ''}; they run in ${made.groups} group${s(made.groups)}.` }] : []),
       ...(b.pipeline?.note ? [{ label: 'The pipeline says', value: str(b.pipeline.note, 600) }] : []),
     ] });
-    if (it.notes) above.push({ kind: 'text', text: str(it.notes, 20_000) });
+    // the notes are a card of their own under the facts, not loose words on the page
+    if (it.notes) above.push(card('plan-notes', 'Notes', [{ kind: 'text', text: str(it.notes, 20_000) }]));
   }
   // an open plan is three containers, one under the other: its details (named by its title, closed until asked for),
   // its steps (open) and the new step line (closed); each opens and closes by itself (screen/shared.ts `container`)
@@ -61,19 +62,17 @@ export function itemDetail(d: Draw, it: M.Item, where: Section): Rec[] {
   const expand = shown.length > 1 ? [act('expand', allOpen ? 'Collapse all' : 'Expand all', 'steps.expand', { id: it.id, all: !allOpen }, { tone: 'quiet' })] : [];
   // the build steps the splitter made are what runs: they come first; the plan's own steps stay below, as written
   if (made) {
-    out.push({ kind: 'section', id: 'build-steps', title: editable ? 'Build steps of the last run' : 'Build steps', badge: made.made, actions: expand,
-      blocks: [{ kind: 'text', tone: 'muted', text: editable
-        ? `The splitter made these ${made.made} from the plan's ${made.from} step${s(made.from)} for the run that failed. They are dropped when the plan is recalled; the next send makes new ones.`
-        : `The splitter made these ${made.made} from the plan's ${made.from} step${s(made.from)}; ${made.atOnce} start${made.atOnce === 1 ? 's' : ''} at once. They are what runs. The plan below stays as it was written.` },
-      stepsGrid(d, it, 'build')] });
+    // (the card's own line under its heading says what they are: no loose paragraph under a bare heading)
+    out.push(card('build-steps', editable ? 'Build steps of the last run' : 'Build steps', [stepsGrid(d, it, 'build')], { badge: made.made, actions: expand, text: editable
+      ? `The splitter made these ${made.made} from the plan's ${made.from} step${s(made.from)} for the run that failed. They are dropped when the plan is recalled; the next send makes new ones.`
+      : `The splitter made these ${made.made} from the plan's ${made.from} step${s(made.from)}; ${made.atOnce} start${made.atOnce === 1 ? 's' : ''} at once. They are what runs. The plan below stays as it was written.` }));
   }
   out.push(container(d, 'steps', it.id, made ? "The plan's own steps" : steps.length ? 'Steps' : 'Steps: none yet', [stepsGrid(d, it)],
     { badge: steps.length, actions: made ? [] : expand, hint: `the steps of ${it.title}` }));
   if (editable) out.push(container(d, 'new-step', it.id, 'New step', [newStepForm(d, it)], { hint: 'the new step line' }));
   const splitLines: string[] = Array.isArray(b.split?.lines) ? b.split.lines : [];
   if (splitLines.length && where !== 'plans') {
-    out.push({ kind: 'section', id: 'split-log', title: 'Split log', badge: splitLines.length,
-      blocks: [{ kind: 'text', mono: true, text: str(splitLines.join('\n'), 20_000) }] });
+    out.push(card('split-log', 'Split log', [{ kind: 'text', mono: true, text: str(splitLines.join('\n'), 20_000) }], { badge: splitLines.length }));
   }
   const send = sendItems(d, it);
   const back = recallItems(d, it);
@@ -85,9 +84,10 @@ export function itemDetail(d: Draw, it: M.Item, where: Section): Rec[] {
   out.push({ kind: 'actions', id: 'plan-acts', items: [...send, ...back, ...more] });
   const history: Rec[] = (it.history ?? []).slice(-12).reverse();
   if (history.length && where !== 'plans') {
-    out.push({ kind: 'section', id: 'history', title: 'What happened', blocks: [{ kind: 'grid', id: 'history', label: `What happened to ${it.title}`,
+    out.push(card('history', 'What happened', [{ kind: 'grid', id: 'history', label: `What happened to ${it.title}`,
       columns: [{ id: 'what', label: 'What', size: 'main' }, { id: 'when', label: 'When', size: 'narrow' }],
-      rows: history.map((h, i) => ({ id: `h${i}`, cells: [{ text: `${label(h.from)} to ${label(h.to)}`, sub: [h.by ? `by ${h.by}` : '', str(h.why, 200)].filter(Boolean).join(' · ') }, { text: shortStamp(h.at) }] })) }] });
+      rows: history.map((h, i) => ({ id: `h${i}`, cells: [{ text: `${label(h.from)} to ${label(h.to)}`, sub: [h.by ? `by ${h.by}` : '', str(h.why, 200)].filter(Boolean).join(' · ') }, { text: shortStamp(h.at) }] })),
+      empty: { kind: 'state', state: 'empty', title: 'Nothing happened yet', text: 'Each move of this plan or build shows here.' } }], { badge: history.length }));
   }
   return out;
 }

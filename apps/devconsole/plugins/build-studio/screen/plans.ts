@@ -3,7 +3,7 @@ import * as A from '../apps';
 import { CONTRACT } from '../contract';
 import * as M from '../model';
 import { itemRow } from './plan-detail';
-import { PLAN_FILTERS, FILTER_LABEL, NONE, defaultView, str, s, safe, ms, act, statusChip, typeLabel, appName, mut, inFilter, container } from './shared';
+import { PLAN_FILTERS, FILTER_LABEL, NONE, defaultView, str, s, safe, ms, act, statusChip, typeLabel, appName, mut, inFilter, container, pageHead, card } from './shared';
 import type { Rec, Draw } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -38,7 +38,7 @@ export function plansSection(d: Draw): Rec[] {
     ...(undo ? [mut(d, act('undo', 'Undo removal', 'undo', {}, { say: true, hint: 'Bring the plan or step removed last back' }))] : []),
   ] };
   return [
-    { kind: 'head', title: 'Plans', text: `${count('planned')} planned, ${count('pending')} pending. A new plan is planned; send it to pending, or straight to the queue.` },
+    pageHead(d, 'Plans', `${count('planned')} planned, ${count('pending')} pending. A new plan is planned; send it to pending, or straight to the queue.`),
     // the whole new plan form folds into one container, closed until it is asked for
     container(d, 'new-plan', 'plans', 'New plan', [
       { kind: 'form', id: 'new-plan', label: 'New plan', inline: true, fields: [
@@ -73,7 +73,7 @@ export function byAppSection(d: Draw): Rec[] {
   if (none.length) groups.push({ id: NONE, name: 'No app yet', description: 'Plans that name no app', items: none });
   const c = (items: M.Item[], f: string) => items.filter((it) => inFilter(it, [f])).length;
   return [
-    { kind: 'head', title: 'Plans by app', text: 'Every app on the list with its plans and builds. Open an app to see them; Add a feature starts a plan for it.' },
+    pageHead(d, 'Plans by app', 'Every app on the list with its plans and builds. Open an app to see them; Add a feature starts a plan for it.'),
     { kind: 'grid', id: 'by-app', label: 'Plans by app',
       columns: d.narrow ? [{ id: 'app', label: 'App', size: 'main' }, { id: 'plans', label: 'Plans', size: 'narrow', align: 'end' }] : [{ id: 'app', label: 'App', size: 'main' }, { id: 'waiting', label: 'Not sent', size: 'narrow', align: 'end' }, { id: 'queued', label: 'Queued', size: 'narrow', align: 'end' }, { id: 'pipeline', label: 'In the pipeline', size: 'narrow', align: 'end' }, { id: 'done', label: 'Done', size: 'narrow', align: 'end' }],
       rows: groups.map((g) => {
@@ -100,10 +100,11 @@ export function appsSection(d: Draw): Rec[] {
   const { doc, live } = d;
   const dis = d.lock ? { disabled: d.lock } : {};
   return [
-    { kind: 'head', title: 'App list', text: 'The apps a plan can be built in. A plan of the type New app adds its app here by itself.' },
-    { kind: 'form', id: 'new-app', label: 'Add an app', inline: true, fields: [
+    pageHead(d, 'App list', 'The apps a plan can be built in. A plan of the type New app adds its app here by itself.'),
+    // the line that adds an app is a card of its own, as the new plan form is on the Plans page
+    card('app-new', 'Add an app', [{ kind: 'form', id: 'new-app', label: 'Add an app', inline: true, fields: [
       { id: 'name', kind: 'text', label: 'New app', placeholder: 'Its name', required: true, max: 80, ...dis }, { id: 'description', kind: 'text', label: 'What it is', placeholder: 'One line about it', max: 400, wide: true, ...dis },
-    ], actions: [mut(d, act('add', 'Add app', 'app.add', {}, { tone: 'primary', fields: ['name', 'description'], say: true }))] },
+    ], actions: [mut(d, act('add', 'Add app', 'app.add', {}, { tone: 'primary', fields: ['name', 'description'], say: true }))] }]),
     { kind: 'grid', id: 'apps', label: 'App list',
       columns: d.narrow ? [{ id: 'app', label: 'App', size: 'main' }, { id: 'plans', label: 'Plans', size: 'narrow', align: 'end' }] : [{ id: 'app', label: 'App', size: 'main' }, { id: 'id', label: 'Id', size: 'narrow' }, { id: 'plans', label: 'Plans', size: 'narrow', align: 'end' }],
       rows: d.apps.map((a) => {

@@ -37,6 +37,30 @@ const proc: any = (globalThis as any).process;
 const ID = 'pipeline';
 const OWNER = `plugins/${ID}`;
 
+/**
+ * The bare parts a page may not have (the app pass of build p-1bf9c395): the page opens with the shared header (a
+ * head block, drawn as the header the polish library dresses), every list sits in a section's card, every list has a
+ * designed empty state (the shared drawing shows the loading shimmer and the empty piece from it, never a blank
+ * grid), and no look is written into the document (one-off styles).
+ */
+function barePartsOf(page: any): string[] {
+  const out: string[] = [];
+  const blocks: any[] = page?.blocks ?? [];
+  if (blocks[0]?.kind !== 'head' || !blocks[0].title) out.push('it does not open with the shared header (a head block with a title)');
+  for (const b of blocks) if (b.kind === 'grid') out.push(`list "${b.id}" stands bare on the page, not in a section's card`);
+  const walk = (list: any[], where: string) => {
+    for (const b of list ?? []) {
+      if (b.kind === 'section' && !b.title) out.push(`${where}: section "${b.id}" has no heading`);
+      if (b.kind === 'grid' && !(b.empty && b.empty.kind === 'state' && b.empty.title)) out.push(`${where}: list "${b.id}" has no designed empty state`);
+      walk(b.blocks, `${where}/${b.id ?? b.kind}`);
+      for (const r of b.rows ?? []) walk(r.detail, `${where}/${b.id}/${r.id}`);
+    }
+  };
+  walk(blocks, 'page');
+  JSON.stringify(page, (k, v) => { if (['style', 'className', 'class', 'css'].includes(k)) out.push(`a look of its own: "${k}"`); return v; });
+  return out;
+}
+
 /** A console in memory: the shell, the Dev Console app with its plugins (Build Studio among them), and this plugin on its own. */
 async function consoleOf(o: { studio?: boolean } = {}) {
   const fs: any = await import('node:fs');
@@ -433,6 +457,25 @@ async function main() {
   const sect = swPage.blocks.find((b: any) => b.id === 'switchover');
   check('the page shows the switch: who is in charge, and every step with a word', pageProblems(swPage).length === 0 && pageProblems(swPhone).length === 0 && !!sect && JSON.stringify(sect).includes('Carry what was made here') === false
     && sect.blocks.some((b: any) => b.id === 'switch-steps' && b.rows.length === 6 && b.rows[1].cells[1].chip.label === 'Now') && sect.blocks[0].items[0].label === 'In charge of the builds', sect);
+
+  /* ---------------------------------------------------------------- the app pass: shared pieces, no bare parts */
+  {
+    const { CONTROL_SELECTORS } = await import('../../../../framework/libs/polish/controls');
+    const { polishFindingsInText } = await import('../../../../framework/libs/polish/check');
+    for (const [name, pg] of [['stuck', page], ['phone', phone], ['long', longPage], ['quiet', quietPage], ['off', offPage], ['switching', swPage], ['switching, phone', swPhone]] as const) {
+      const bare = barePartsOf(pg);
+      check(`the page is drawn with the shared pieces: the header, its lists in cards, a designed empty and loading, no look of its own (${name})`, bare.length === 0, bare);
+    }
+    check('its header is the shared header piece the polish library dresses', CONTROL_SELECTORS.header.split(', ').includes('.fx-pagehead'));
+    const fs: any = await import('node:fs');
+    const path: any = await import('node:path');
+    const url: any = await import('node:url');
+    const here = path.dirname(url.fileURLToPath(import.meta.url));
+    // the polish check on the files that draw its page (the page, the switch's and the proof's sections), with the
+    // known offenders list left out: none may be on it
+    const found = ['screen.ts', 'switchover.ts', 'proof.ts'].flatMap((f) => polishFindingsInText(`apps/devconsole/plugins/${ID}/${f}`, fs.readFileSync(path.join(here, f), 'utf8'), `devconsole/plugins/${ID}`));
+    check('its screen writes no keyframes, times or sounds of its own (the polish check, no known offenders)', found.length === 0, found.map((f) => `${f.file}:${f.line} ${f.found}`));
+  }
   const s3 = await run('pipeline.switchover.step', { id: kept.run.id, step: { id: 'carry', state: 'failed', note: 'the old store refused the write' } });
   const s4 = await run('pipeline.switchover.step', { id: kept.run.id, step: { id: 'put-back', label: 'Put the new pipeline back in charge', state: 'done', note: 'the new pipeline switched on' } });
   const s5 = await run('pipeline.switchover.step', { id: kept.run.id, state: 'failed', result: 'put-back', note: 'Carrying the plans to the old Build Studio failed: the old store refused the write. Put back: the new pipeline switched on.' });
