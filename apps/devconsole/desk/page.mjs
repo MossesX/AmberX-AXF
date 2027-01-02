@@ -575,9 +575,12 @@ function drawPage(w, screen, commands) {
   const dialog = screen.dialog ? pageDialog(screen.dialog, P) : null;
   if (dialog) pageOverlays.push(dialog);
   // axf-asset: page:amberx.plugin-page
-  return el('div', 'fx-page', { 'data-axf-page': screen.screen, 'data-axf-target': screen.address, 'data-axf-asset': screen.asset, 'data-narrow': screen.narrow ? '' : undefined },
+  const page = el('div', 'fx-page', { 'data-axf-page': screen.screen, 'data-axf-target': screen.address, 'data-axf-asset': screen.asset, 'data-narrow': screen.narrow ? '' : undefined },
     ...navs.map((b) => pageNav(b, P)),
     el('div', 'fx-page__body', {}, el('div', 'fx-stack fx-page__blocks', {}, ...pageBlocks(rest, P))));
+  // a keyboard the app's answer asked for (amberx-answer@1, desk/answer.mjs) goes to this page's place to type, once it is drawn
+  answerDrawn(page, w?.app ?? screen.screen);
+  return page;
 }
 
 /**

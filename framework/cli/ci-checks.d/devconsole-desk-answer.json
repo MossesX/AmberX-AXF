@@ -1,0 +1,7 @@
+{
+  "id": "devconsole-desk-answer",
+  "job": "console",
+  "what": "amberx-answer@1: the new console's desktop acts on what a command's answer asks for, for any app, once, on a phone and wide: listen (listen once and run the named command of the same app with what was heard), speak (read it aloud), openUrl (open it; the phone's own browser on a phone; only https or a path of this console), keyboard (open or close the keyboard at the app's place to type); an answer with none of them changes nothing, a bad value is ignored without an error, the page's own housekeeping never acts on one; run (desk/commands.mjs) calls it and a drawn page (desk/page.mjs) gives the keyboard",
+  "run": "node apps/devconsole/desk/answer.test.mjs",
+  "paths": ["apps/devconsole/desk/answer.mjs", "apps/devconsole/desk/answer.test.mjs", "apps/devconsole/desk/commands.mjs", "apps/devconsole/desk/page.mjs", "apps/devconsole/main.mjs", "apps/devconsole/page-parts.mjs", "framework/cli/ci-checks.d/devconsole-desk-answer.json"]
+}

@@ -359,7 +359,8 @@ async function main() {
   check('/windows.mjs is the framework\'s window and dialog library, bundled into one module the script imports', windowsFile.status === 200 && /^text\/javascript/.test(windowsFile.headers['content-type']) && /\bcreateWindows\b/.test(windowsFile.body) && !/^import /m.test(windowsFile.body) && whole('apps/devconsole/main.mjs').includes("from './windows.mjs'"));
   check('the image bundles the window and dialog library and carries its stylesheet beside the page', /RUN npx esbuild \.\.\/\.\.\/framework\/libs\/windows\/index\.ts --bundle --format=esm/.test(read('apps/devconsole/Dockerfile')) && read('apps/devconsole/Dockerfile').includes('COPY --from=build /src/apps/devconsole/dist/windows.mjs ./web/windows.mjs') && read('apps/devconsole/Dockerfile').includes('COPY framework/libs/windows/windows.css ./web/windows.css'));
   // the script and the layout are kept as parts and served whole (amberx-page-parts@1): every part is in, once, and nothing else
-  const partFiles = readdirSync(resolve(ROOT, 'apps/devconsole', PARTS_DIR)).sort().map((n) => `${PARTS_DIR}/${n}`);
+  // (a part's own test sits beside it, `<part>.test.mjs`: it is run by CI, never served, and is not a part)
+  const partFiles = readdirSync(resolve(ROOT, 'apps/devconsole', PARTS_DIR)).sort().filter((n) => !/\.test\.mjs$/.test(n)).map((n) => `${PARTS_DIR}/${n}`);
   for (const [start, served, kind] of [['main.mjs', script.body, 'mjs'], ['desktop.css', deskFile.body.slice(0, deskFile.body.length - windowsCss.length - 1), 'css']] as const) {
     const startText = read(`apps/devconsole/${start}`);
     const named = partsOf(startText);
