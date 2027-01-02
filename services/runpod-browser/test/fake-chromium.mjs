@@ -70,10 +70,12 @@ if (args.includes('--type=renderer')) {
           break;
         }
         case 'Runtime.evaluate': {
-          // the page's words: an address with "human-check" in it is a made-up human check page
+          // the page's words: an address with "human-check" in it is a made-up human check page, one with
+          // "browser-refused" a made-up site that refuses this browser
           const url = history[current].url;
           const check = url.includes('human-check');
-          const words = check ? { url, title: 'Just a moment...', text: 'Verify you are human by completing the action below.' } : { url, title: 'A page', text: 'Hello.' };
+          const refused = url.includes('browser-refused');
+          const words = check ? { url, title: 'Just a moment...', text: 'Verify you are human by completing the action below.' } : refused ? { url, title: 'Oops', text: 'Your browser is not supported.' } : { url, title: 'A page', text: 'Hello.' };
           answer(msg.id, { result: { type: 'string', value: JSON.stringify(words) } });
           break;
         }

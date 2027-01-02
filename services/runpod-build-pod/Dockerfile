@@ -9,6 +9,11 @@
 # pod when it is made, and the repo is fetched when the pod starts (start.sh).
 FROM node:22-bookworm-slim
 
+# Links the ghcr.io package to the repo (its page, its permissions). Published by .github/workflows/runpod-build-pod.yml
+# under the name and stable tag in image.json.
+LABEL org.opencontainers.image.source="https://github.com/MossesX/AmberX-AXF" \
+      org.opencontainers.image.description="AmberX AXF build pod: runs build steps on a RunPod CPU pod (runpod-step-runner@1)"
+
 ARG CLAUDE_CODE_VERSION=latest
 ARG WITH_BROWSER=1
 
@@ -25,16 +30,20 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Headless Claude Code. It signs in with the key the step is given (CLAUDE_CODE_OAUTH_TOKEN), never one baked in.
-RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && npm cache clean --force
+RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && npm cache clean --force && rm -rf /tmp/* /root/.npm
 
 # Chromium for the click-through tests a step runs (Playwright). WITH_BROWSER=0 makes a smaller image without it.
+# npm's and node's caches (/tmp/node-compile-cache, /root/.npm) go in the same layer: nothing of the build is left.
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
-RUN if [ "$WITH_BROWSER" = "1" ]; then npx -y playwright@1 install --with-deps chromium && npm cache clean --force && rm -rf /var/lib/apt/lists/*; fi
+RUN if [ "$WITH_BROWSER" = "1" ]; then npx -y playwright@1 install --with-deps chromium && npm cache clean --force && rm -rf /var/lib/apt/lists/*; fi \
+ && rm -rf /tmp/* /root/.npm
 
-# One user per slot (six: one pod for every six slots), all in axf-steps for the shared repo mirror. The runner runs
-# as root only to start each step as its slot's user, so no step can read another's environment or folder.
+# One user per slot, all in axf-steps for the shared repo mirror. How many slots a pod runs comes from its power
+# (runner.mjs slotsFor: cores and memory), at most MAX_SLOTS (16), so there are 16 users; a small pod uses the first
+# few. The runner runs as root only to start each step as its slot's user, so no step can read another's environment
+# or folder.
 RUN groupadd -r axf-steps \
- && for n in 1 2 3 4 5 6; do useradd -m -r -s /bin/bash -G axf-steps "axf-slot$n"; done \
+ && for n in $(seq 1 16); do useradd -m -r -s /bin/bash -G axf-steps "axf-slot$n"; done \
  && install -d -m 0711 /work /work/steps \
  && install -d -m 2775 -g axf-steps /work/mirrors
 

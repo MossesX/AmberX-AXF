@@ -479,11 +479,15 @@ export function httpHandler(service: BrowserService, owner: Owner) {
         case 'POST /page/back': return send(res, 200, { ...(await service.actions.back(person)), session: service.state(person) });
         case 'GET /session/stream': {
           let blocked = false;
+          let headed = false;
+          const head = () => { if (!headed) { headed = true; res.writeHead(200, { 'content-type': `multipart/x-mixed-replace; boundary=${STREAM_BOUNDARY}`, 'cache-control': 'no-store', connection: 'close' }); } };
+          // the head goes before any frame: watching hands over the last frame at once (a second look, a reconnect)
           const stop = await service.watch(person, (f) => {
             if (blocked) return; // the desktop has not taken the last frame: skip this one (backpressure)
+            head();
             if (!res.write(framePart(f))) { blocked = true; res.once('drain', () => { blocked = false; }); }
           });
-          res.writeHead(200, { 'content-type': `multipart/x-mixed-replace; boundary=${STREAM_BOUNDARY}`, 'cache-control': 'no-store', connection: 'close' });
+          head();
           // the picture ends when its pass runs out: the desktop asks again with a fresh one
           const left = who.until - Date.now();
           const out = Number.isFinite(left) ? setTimeout(() => res.end(), Math.max(0, left)) : null;

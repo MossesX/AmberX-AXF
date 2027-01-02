@@ -29,6 +29,12 @@ export const T_ITEMS = 'items';
 export const T_STATE = 'state';
 export const T_ARCHIVE = 'archive';
 export const T_TEST_LOG = 'test-log';
+/** The pipeline's build pods on RunPod (`build-pods.ts`): a row per pod, per dead pod's report, and the totals. */
+export const T_BUILD_PODS = 'build-pods';
+/** The steps sent to run (`runs.ts`): a row per run, so a console restart picks a running one up again. */
+export const T_STEP_RUNS = 'step-runs';
+/** The RunPod check (`switch.ts`): its one row, `check`. */
+export const T_RUNPOD_CHECK = 'runpod-check';
 
 /** The tables of the plugin, as its manifest names them. */
 export const TABLES = Object.freeze([
@@ -36,6 +42,9 @@ export const TABLES = Object.freeze([
   Object.freeze({ id: T_STATE, label: 'Build Studio state' }),
   Object.freeze({ id: T_ARCHIVE, label: 'Archived plans and builds' }),
   Object.freeze({ id: T_TEST_LOG, label: 'Test lane runs' }),
+  Object.freeze({ id: T_BUILD_PODS, label: 'Build pods on RunPod' }),
+  Object.freeze({ id: T_STEP_RUNS, label: 'Steps sent to run' }),
+  Object.freeze({ id: T_RUNPOD_CHECK, label: 'The RunPod check' }),
 ]);
 
 /** Rows of the state table that are not a part of the document. */

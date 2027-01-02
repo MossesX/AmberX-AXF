@@ -52,6 +52,7 @@ two builds that change different things on the desktop change different files.
 | `files.mjs` | Files (amberx-files@1): uploads in pieces |
 | `settings-list.mjs` | Listed settings (settings-list@1): a control per kind, what differs, Reset |
 | `panes.mjs` | An app's own screen (panes@1): filters, list, opened item, rows, the address |
+| `answer.mjs` | What an answer asks the page to do (amberx-answer@1), for any app: `listen` (listen once, run the named command with what was heard), `speak` (read it aloud), `openUrl` (open it; the phone's own browser on a phone), `keyboard` (open or close the keyboard); `honourAnswer`, called by `run`. Its test is `answer.test.mjs`, beside it (a test is not a part) |
 | `page.mjs` | A plugin's or an app's own page (page@1) |
 | `windows.mjs` | Every open app and plugin as a floating window of the window library (`/windows.mjs`): the page's one layer for windows and dialogs (`windowsLayer`), what the shell and the library tell each other, places kept on axHub, what is inside a window (`drawWindow`), where its pieces go (the one layout engine, `winLayoutOf`), and the nav of the app in it (`drawAppNav`) |
 | `dock.mjs` | The dock: pinned and open apps |

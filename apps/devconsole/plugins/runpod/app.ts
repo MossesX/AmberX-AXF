@@ -25,8 +25,13 @@
  * Closing a tab asks whether its pod should stop too. A pod still running is stopped only on that yes; a tab with
  * a stopped pod is closed with its disk kept on RunPod (the pod manager keeps it in the app's own list).
  *
- * No key: the app shows the Connect screen (connect.ts) until there is one; with a key, Connect is at the end of
- * the tab row and in Settings.
+ * No key: the app still opens on its tabs, every time. Each tab draws, with a line saying RunPod is not connected
+ * yet and what the tab shows once it is, and a button to RunPod's settings. The Connect screen (connect.ts) shows in
+ * one place only: RunPod's settings (`settings()`, the command `runpod.connect.show`, "connect runpod" by voice),
+ * where it puts the key in while there is none; once connected the same place shows that it is connected, with Test,
+ * Replace, Remove and the most per hour. It is never put in front of the app by itself and is not in the tab row. A
+ * press that needs the key while there is none says so on the page with the same button (`needsKey()`); it opens
+ * nothing by itself.
  *
  * The open tabs (which plugin, its name, its place) are rows of the app's table `tabs` on axHub (`TabStore`); which
  * one is in view is the running screen's, like any open window's. Pure otherwise: no DOM, no file system.
@@ -61,8 +66,18 @@ export const OPEN_TAB_FRAME = 'runpod-open-tab@1';
 /** The app's own commands (local ids, run as `runpod.<id>`). */
 export const APP_SHELL_COMMANDS = Object.freeze({
   show: 'tab.show', adding: 'tab.adding', add: 'tab.add', close: 'tab.close', keep: 'tab.keep', find: 'tab.find',
-  list: 'tabs', hello: 'tab.hello', connect: 'connect.show', screen: 'screen',
+  list: 'tabs', hello: 'tab.hello', connect: 'connect.show', screen: 'screen', back: 'tab.show',
 } as const);
+/**
+ * The one way to open RunPod's settings (the Connect screen while not connected, the connected state after): the
+ * strip, every tab's not-connected line, a press that needs the key, voice ("connect runpod") and other plugins
+ * (Build Studio's RunPod switch) all run this command. It opens the RunPod app on its settings.
+ */
+export const OPEN_SETTINGS_COMMAND = `${APP_ID}.${APP_SHELL_COMMANDS.connect}`;
+/** The label of the button that runs it, the same everywhere. */
+export const OPEN_SETTINGS_LABEL = 'Open RunPod settings';
+/** The framework's settings page of the plugin (the warnings, reading aloud): a shell command. */
+export const FULL_SETTINGS_COMMAND = 'amberx.settings.show';
 
 /** The plain line under every technical word the app shows. */
 export const PLAIN = Object.freeze({
@@ -71,7 +86,19 @@ export const PLAIN = Object.freeze({
   pod: 'A pod is one rented RunPod computer. It costs money for every hour it runs.',
   disk: 'Its disk keeps its files while it is stopped, and still costs a little until it is deleted.',
   noKey: 'RunPod is a company that rents out computers with strong graphics cards, by the hour. To use it, put in your RunPod key.',
+  needsKey: 'That needs RunPod to be connected, and it is not connected yet. Put in your RunPod key in RunPod settings, then try again.',
 });
+
+/** What each built-in tab shows once RunPod is connected: said on the tab while it is not. */
+export const NOT_CONNECTED_WORDS: Readonly<Record<string, string>> = Object.freeze({
+  claude: 'Claude can pick a pod for what you ask, start it after your yes, and stop it. You can already talk to Claude now.',
+  pods: 'Every pod shows here: what it is for, where it stands and what it costs an hour, with Start, Stop and Delete.',
+  website: 'RunPod\'s own site shows here, live: sign in, pay, and do what the app cannot do for you. The pods you make there also show in the Pods tab.',
+  lessons: 'The lessons can start real pods. They work now; one of them shows where to get your RunPod key.',
+  power: 'The pods you can rent and their prices show here, beside the VPS and your Claude accounts.',
+});
+/** The same for a tab of a plugin. */
+export const NOT_CONNECTED_TAB = 'This tab can start its pod, after your yes.';
 
 /** One open tab that Brett added (a tab of a plugin), as the app keeps it. */
 export interface OpenTab {
@@ -157,8 +184,14 @@ export interface RunpodApp {
   keep(): AppAnswer;
   /** find the tab plugins again */
   find(): Promise<AppAnswer>;
-  /** show the Connect screen */
+  /** open RunPod's settings: the Connect screen while not connected, the connected state after */
+  settings(): AppAnswer;
+  /** the same (the command is `connect.show`) */
   connect(): AppAnswer;
+  /** a press needed the key and there is none: the page says so, with the button to RunPod's settings */
+  needsKey(): AppAnswer;
+  /** which part is in front: the tabs, or RunPod's settings */
+  view(): 'tabs' | 'settings';
 }
 
 const words = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
@@ -181,7 +214,9 @@ export function createRunpodApp(o: RunpodAppOptions): RunpodApp {
   /** the last page each added tab drew: shown again while the plugin cannot answer, so a tab never comes back blank */
   const lastPage = new Map<string, Rec>();
   let inView = '';
-  let view: 'tabs' | 'connect' = 'tabs';
+  let view: 'tabs' | 'settings' = 'tabs';
+  /** a press needed the key and there was none: said on the page until a tab or the settings is opened */
+  let keyNeeded = false;
   let dialog: Dialog = null;
   let loaded = false;
   let counter = 0;
@@ -258,6 +293,7 @@ export function createRunpodApp(o: RunpodAppOptions): RunpodApp {
     inView = tab;
     view = 'tabs';
     dialog = null;
+    keyNeeded = false;
     return { ok: true, tab, said: `${labelOf(tab)} is in view.` };
   }
 
@@ -345,7 +381,6 @@ export function createRunpodApp(o: RunpodAppOptions): RunpodApp {
       });
     }
     items.push({ id: 'add', label: 'Add tab', icon: 'plus', action: a('add', 'Add tab', APP_SHELL_COMMANDS.adding, {}, { hint: 'Open a new tab: pick what it runs' }) });
-    items.push({ id: 'connect', label: 'Connect', icon: 'key', on: view === 'connect', action: a('connect', 'Connect', APP_SHELL_COMMANDS.connect, {}, { hint: 'The RunPod key and the most a pod may cost an hour' }) });
     return { kind: 'nav', id: 'tabs', label: 'Tabs', items };
   }
 
@@ -428,6 +463,44 @@ export function createRunpodApp(o: RunpodAppOptions): RunpodApp {
     return { blocks, dialog: page.dialog ?? null, titleBar: page.titleBar };
   }
 
+  /** the button to RunPod's settings, the same everywhere on the page */
+  const openSettings = (pid: string, more: Rec = {}): Rec => a(pid, OPEN_SETTINGS_LABEL, APP_SHELL_COMMANDS.connect, {}, { hint: 'Put in your RunPod key, test it, or set the most per hour', ...more });
+
+  /** The tab in view while RunPod is not connected: it still draws, under a line saying so and what it shows once it is. */
+  function notConnected(tab: string, stripSaysSo: boolean): Block {
+    const b = builtins().find((t) => t.id === tab);
+    return {
+      // the strip already says it is not connected: the tab says what it shows once it is
+      kind: 'note', id: 'not-connected', tone: 'muted', title: stripSaysSo ? 'Once RunPod is connected' : 'RunPod is not connected yet. Once it is:',
+      text: b ? NOT_CONNECTED_WORDS[b.id] ?? NOT_CONNECTED_TAB : NOT_CONNECTED_TAB,
+      actions: [openSettings('not-connected-settings')],
+    };
+  }
+
+  /**
+   * A tab that answered an error while there is no key: the error is what the missing key does, so it is drawn as an
+   * empty state that says so, never as an error.
+   */
+  function calmed(blocks: Block[], tab: string): Block[] {
+    return blocks.map((b) => (b && b.kind === 'state' && b.state === 'error'
+      ? { kind: 'state', id: b.id, state: 'empty', title: `${labelOf(tab)}: not connected yet`, text: NOT_CONNECTED_WORDS[tab] ?? NOT_CONNECTED_TAB, actions: [openSettings(`${b.id}-settings`, { tone: 'primary' })] }
+      : b));
+  }
+
+  /** RunPod's settings: the Connect screen while not connected, the connected state after. */
+  async function settingsBlocks(width: number | undefined, key: boolean | null): Promise<{ blocks: Block[]; dialog: Rec | null }> {
+    const back = inView ? a('settings-back', `Back to ${labelOf(inView)}`, APP_SHELL_COMMANDS.back, { tab: inView }, { icon: 'arrow-left', hint: 'Back to the tab you were on; nothing on it changed' }) : null;
+    const all = { id: 'settings-all', label: 'All RunPod settings', command: FULL_SETTINGS_COMMAND, args: { owner: id }, address: pageAddress(APP_ADDRESS, 'button', 'settings-all'), hint: 'The warnings, reading Claude\'s answers aloud and the rest of RunPod\'s settings' };
+    const c = await o.connect.screen({ width }).catch(() => null);
+    const inner: Block[] = c && Array.isArray(c.blocks) ? c.blocks : [{ kind: 'state', id: 'settings-away', state: 'error', title: 'RunPod settings could not be drawn', text: 'Nothing was changed. Try again in a moment.', actions: [openSettings('settings-again', { tone: 'primary' })] }];
+    const blocks: Block[] = [
+      { kind: 'actions', id: 'settings-acts', label: 'RunPod settings', items: [...(back ? [back] : []), all] },
+      ...(key === false ? [{ kind: 'text', id: 'why-connect', label: 'What RunPod is', tone: 'muted', text: PLAIN.noKey }] : []),
+      ...inner,
+    ];
+    return { blocks, dialog: c?.dialog ?? null };
+  }
+
   async function screen(args: { width?: number } = {}): Promise<Rec> {
     await ready();
     const width = typeof args.width === 'number' && args.width > 0 ? args.width : undefined;
@@ -435,28 +508,26 @@ export function createRunpodApp(o: RunpodAppOptions): RunpodApp {
     const stripArgs = { pods: o.pods.all(), narrow };
     const base: Rec = { $axf: PAGE_CONTRACT, kind: PAGE_KIND, screen: id, title: APP_TITLE, address: APP_ADDRESS, asset: APP_ASSET, ...(narrow ? { narrow: true } : {}) };
     const titleBar = stripTitleBar(stripArgs);
-    const bar = Object.keys(titleBar).length ? { titleBar } : {};
 
+    // key or no key, the app is its tabs; RunPod's settings shows only when it was opened
     const key = await o.hasKey().catch(() => null);
-    if (key === false || (key !== true && view === 'connect')) {
-      // no key: the Connect screen is the app, until there is one
-      const c = await o.connect.screen({ width });
-      return { ...c, ...bar, title: 'Connect RunPod', blocks: [...stripBlocks(stripArgs), { kind: 'text', id: 'why-connect', label: 'What RunPod is', tone: 'muted', text: PLAIN.noKey }, ...(Array.isArray(c.blocks) ? c.blocks : [])] };
-    }
+    if (key === true) keyNeeded = false;
     keepInView();
     const blocks: Block[] = [...stripBlocks(stripArgs), navBlock()];
     if (key === null) blocks.push({ kind: 'note', id: 'key-unread', tone: 'warning', title: 'axHub is not answering', text: 'Whether a RunPod key is kept could not be read. Your tabs keep running; pods cannot be started until axHub answers.' });
+    if (keyNeeded && key !== true) blocks.push({ kind: 'note', id: 'needs-key', tone: 'warning', title: 'RunPod is not connected yet', text: PLAIN.needsKey, actions: [openSettings('needs-key-settings', { tone: 'primary' })] });
     let pageDialog: Rec | null = null;
     let tabBar: Rec | undefined;
-    if (view === 'connect') {
-      const c = await o.connect.screen({ width });
-      blocks.push(...(Array.isArray(c.blocks) ? c.blocks : []));
-      pageDialog = c.dialog ?? null;
+    if (view === 'settings') {
+      const st = await settingsBlocks(width, key);
+      blocks.push(...st.blocks);
+      pageDialog = st.dialog;
     } else if (!inView) {
       blocks.push({ kind: 'state', id: 'no-tabs', state: 'empty', title: 'No tabs open yet', text: `${PLAIN.tab} Add one to start.`, actions: [a('first-add', 'Add tab', APP_SHELL_COMMANDS.adding, {}, { tone: 'primary' })] });
     } else {
+      if (key === false && !keyNeeded) blocks.push(notConnected(inView, blocks.some((b) => b.id === 'strip-connect')));
       const t = await tabBlocks(inView, width, narrow);
-      blocks.push(...t.blocks);
+      blocks.push(...(key === false ? calmed(t.blocks, inView) : t.blocks));
       pageDialog = t.dialog ?? null;
       tabBar = t.titleBar;
       const b = builtins().find((x) => x.id === inView);
@@ -465,11 +536,19 @@ export function createRunpodApp(o: RunpodAppOptions): RunpodApp {
     }
     const d = dialog?.kind === 'add' ? addDialog() : dialog?.kind === 'close' ? closeDialog(dialog.tab) : pageDialog;
     const mergedBar = { ...(tabBar ?? {}), ...titleBar };
-    const label = view === 'connect' ? 'Connect' : inView ? labelOf(inView) : 'No tabs';
+    const label = view === 'settings' ? 'RunPod settings' : inView ? labelOf(inView) : 'No tabs';
+    const running = o.pods.all().filter((p) => p.state === 'running').length;
     return {
       ...base, blocks, dialog: d ?? null, ...(Object.keys(mergedBar).length ? { titleBar: mergedBar } : {}),
-      said: `${label}. ${plural(shownIds().length, 'tab')} open${o.pods.all().some((p) => p.state === 'running') ? `, ${plural(o.pods.all().filter((p) => p.state === 'running').length, 'pod')} running` : ''}.`,
+      said: `${label}. ${plural(shownIds().length, 'tab')} open${running ? `, ${plural(running, 'pod')} running` : ''}${key === false ? '. RunPod is not connected yet' : ''}.`,
     };
+  }
+
+  function settings(): AppAnswer {
+    view = 'settings';
+    dialog = null;
+    keyNeeded = false;
+    return { ok: true, said: 'RunPod settings are open.' };
   }
 
   return {
@@ -479,12 +558,14 @@ export function createRunpodApp(o: RunpodAppOptions): RunpodApp {
       ...open.map((t) => ({ id: t.id, label: t.label, builtin: false, plugin: t.plugin, inView: t.id === inView })),
     ],
     current: () => inView,
-    keep: () => { dialog = null; return { ok: true, said: 'Nothing changed.' }; },
+    keep: () => { dialog = null; keyNeeded = false; return { ok: true, said: 'Nothing changed.' }; },
     find: async () => {
       const r = await o.registry.find().catch(() => null);
       if (!r) return { ok: false, code: 'not_available', said: 'The tab plugins could not be asked.' };
       return { ok: true, tabs: r.tabs, refused: r.refused, said: r.tabs.length ? `${plural(r.tabs.length, 'tab plugin')} found.` : 'No tab plugins are installed yet.' };
     },
-    connect: () => { view = 'connect'; dialog = null; return { ok: true, said: 'Connect is open.' }; },
+    settings, connect: settings,
+    needsKey: () => { keyNeeded = true; return { ok: false, code: 'no_key', said: PLAIN.needsKey, offer: { label: OPEN_SETTINGS_LABEL, command: OPEN_SETTINGS_COMMAND } }; },
+    view: () => view,
   };
 }

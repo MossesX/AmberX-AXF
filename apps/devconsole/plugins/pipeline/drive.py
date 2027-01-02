@@ -24,13 +24,22 @@ What a pass does, in order:
 4. **Hello** (`build-studio.pipeline.hello`), which also tells this pass the driver's epoch; every report carries it.
 5. **The rules** are read through the rules store's one door (deploy/rules-brief.mjs list) and handed in with every
    ask for builds, as the contract says; Build Studio writes them into each step's brief.
-6. The live lane's pass, then the test lane's (host/driver.py), with the throttle first (host/throttle.py).
-7. What the pass did is posted to the plugin (`pipeline.pass`: its screen and "pipeline status" show it), and Brett is
+6. **The power, for the slot limit.** The host tells the RunPod app what only it can read (`runpod.power.report`): the
+   VPS as the host sees it (cores, memory, what is in use) and the Claude accounts builds may run on (how many runs
+   each carries at once, how much of its usage is left). Build Studio works the number of steps at once out from
+   it. A console without the RunPod app: nothing is told, and the step slots set by hand hold.
+7. The live lane's pass, then the test lane's (host/driver.py), with the throttle first (host/throttle.py). **Each
+   step goes where Build Studio's switch says, RunPod or the VPS** (host/launcher.py `start_step`; README, "Where a
+   step runs"): the driver asks before a step starts, follows the steps on build pods and brings their branches
+   back, and a step that has to wait for RunPod waits with the reason and is not a failure (`waits` in the pass,
+   and in its note).
+8. What the pass did is posted to the plugin (`pipeline.pass`: its screen and "pipeline status" show it), and Brett is
    told what he has to know (`tell`), then a last hello carries the state (working, stuck, paused) and the note.
 
 **It survives a restart in the middle of a step.** Nothing is kept in this process or in a file of its own: a run is
-a tmux session of the host launcher, its start is a git ref, its end a line of the launcher's own log, and every
-status is Build Studio's. A pass that is cut off (the console restarts, the host reboots) is simply made again: a
+a tmux session of the host launcher (or, on a build pod, a row of Build Studio's and a git ref here that says where
+its worktree is), its start is a git ref, its end a line of the launcher's own log (a git ref for a run on a pod),
+and every status is Build Studio's. A pass that is cut off (the console restarts, the host reboots) is simply made again: a
 step reported running whose launch never happened goes back to start, a run that died with the host is seen as hung
 and re-run, an ended run is collected.
 
@@ -438,6 +447,65 @@ def state_of(out: dict) -> str:
     return "working" if out.get("did") or out.get("fixing") or "running" in str(out.get("note") or "") else "ready"
 
 
+def host_power(pv: Any) -> dict[str, Any]:
+    """What the host reads for the slot limit: {vps: {cores, memGb, used: {cores, memGb}}, accounts: [{id, name,
+    atOnce, left}]}. The accounts are the subscription accounts builds may run on (deploy/claude-workers.mjs status;
+    never an API key, never one kept out of builds); left out when the routing cannot be read."""
+    out: dict[str, Any] = {}
+    mem: dict[str, float] = {}
+    try:
+        for line in open("/proc/meminfo", encoding="ascii", errors="replace"):
+            k, _, v = line.partition(":")
+            if k in ("MemTotal", "MemAvailable"):
+                mem[k] = int(v.split()[0]) / 2 ** 20
+    except (OSError, ValueError, IndexError):
+        pass
+    cores = os.cpu_count() or 0
+    if cores and mem.get("MemTotal"):
+        try:
+            load = min(float(cores), os.getloadavg()[0])
+        except OSError:
+            load = 0.0
+        out["vps"] = {"name": os.uname().nodename[:80], "cores": cores, "memGb": round(mem["MemTotal"], 1),
+                      "used": {"cores": round(load, 2), "memGb": round(max(0.0, mem["MemTotal"] - mem.get("MemAvailable", mem["MemTotal"])), 1)}}
+    try:
+        s = pv.jam._json("status")
+    except Exception:  # noqa: BLE001 — the accounts are left out
+        s = None
+    if isinstance(s, dict):
+        cfg = s.get("config") if isinstance(s.get("config"), dict) else {}
+        per = cfg.get("perAccount") if isinstance(cfg.get("perAccount"), dict) else {}
+        each = (cfg.get("limits") or {}).get("building") if isinstance(cfg.get("limits"), dict) else None
+        skip = set(cfg.get("excluded") or [])
+        only = str(s.get("buildAccount") or "")
+        accounts = []
+        for a in s.get("accounts") or []:
+            name = str((a or {}).get("name") or "")
+            if not name or a.get("kind") == "api" or name in skip or (only and name != only):
+                continue
+            mine = per.get(name) if isinstance(per.get(name), dict) else {}
+            at_once = mine.get("building", each)
+            if not isinstance(at_once, int) or at_once < 0:
+                continue
+            left = a.get("usageLeft")
+            accounts.append({"id": name, "name": str(mine.get("label") or a.get("label") or name)[:80], "atOnce": at_once,
+                             **({"left": 0.0 if a.get("limited") else float(left)} if isinstance(left, (int, float)) or a.get("limited") else {})})
+        out["accounts"] = accounts
+    return out
+
+
+def report_power(pv: Any, door: Any, refused: type) -> dict[str, Any]:
+    """Tell the RunPod app the host's reading (`runpod.power.report`), once a pass. {} when there is nothing to tell
+    or the RunPod app is not there (Build Studio then keeps to the step slots set by hand)."""
+    power = host_power(pv)
+    if not power:
+        return {}
+    try:
+        return dict(door.run("runpod.power.report", power).get("kept") or {})
+    except refused:
+        return {}
+
+
 def apply_settings(pv: Any, sw: dict) -> dict:
     """The plugin's settings, where the host reads them: the hang stop, the throttle, the alert's age, the test lane."""
     cfg = sw.get("settings") if isinstance(sw.get("settings"), dict) else {}
@@ -520,6 +588,7 @@ def _one_pass(dry_run: bool = False) -> int:
                           "split": pv.split_next(dry_run=True)}, indent=2, default=str))
         return 0
     s.hello("working", "a pass is running")   # also tells this pass the driver's epoch
+    report_power(pv, door, studio.Refused)    # what the slot limit is worked out from: the VPS and the Claude accounts
     out = driver.drive(pv)
     out.update(state=state_of(out), epoch=s.epoch, rules=said)
     post(door, studio.Refused, out)

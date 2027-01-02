@@ -1,0 +1,8 @@
+{
+  "id": "devconsole-runpod-website-live",
+  "job": "console",
+  "what": "The RunPod app's Website tab for real: the plugin through the real shell, the host's relay, callbacks and amberx.browser command, the real browser service with its stand-in Chromium and a made-up RunPod site; the picture, tap, type and scroll, a lost connection coming back, another user refused, the sign-in kept after a restart, sleep leaving no process, Take over and Give back in the website-lock table, the ring, a site refusing this browser; and, where Playwright is there, the real page on a phone and wide (the live picture, the panel beside a tab, a reload)",
+  "run": "npx -y tsx apps/devconsole/plugins/runpod/website/live.test.ts",
+  "paths": ["apps/devconsole/plugins/runpod/", "apps/devconsole/desk/page.mjs", "apps/devconsole/desk/answer.mjs", "apps/devconsole/server/host.ts", "apps/devconsole/server/plugins.ts", "apps/devconsole/server/files.ts", "services/runpod-browser/", "framework/core/amberx-shell.ts", "framework/core/amberx-plugin-loader.ts", "framework/core/engines/page.ts", "framework/cli/ci-checks.d/devconsole-runpod-website-live.json"],
+  "note": "axf-not-plugin:runpod (the new console's own plugin folder, not the old console's plugin)"
+}

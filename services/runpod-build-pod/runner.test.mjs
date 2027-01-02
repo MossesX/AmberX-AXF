@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { createRunner, markedPids, redactor, podsFor, pickModel, readPolicy, IDLE_STOP_MS, SLOTS_PER_POD, HIDDEN } from './runner.mjs';
+import { createRunner, markedPids, redactor, podsFor, pickModel, readPolicy, slotsFor, podMachine, createTally, IDLE_STOP_MS, SLOTS_PER_POD, MAX_SLOTS, HIDDEN } from './runner.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const KEY = 'sk-ant-madeup-' + 'Zq81xVv0pLr7TnW3';
@@ -207,7 +207,7 @@ test('slots, idle, the pod token and the model policy', async () => {
     assert.deepEqual(stepProcs(), []);
   } finally { server.close(); await r.shutdown(); }
 
-  assert.equal(SLOTS_PER_POD, 6);
+  assert.equal(SLOTS_PER_POD, slotsFor({ cores: 8, memGb: 16 }), 'the default pod (cpu5c, 8 vCPU / 16 GB) gives SLOTS_PER_POD');
   assert.equal(podsFor(0), 0);
   assert.equal(podsFor(6), 1);
   assert.equal(podsFor(7), 2);
@@ -216,6 +216,81 @@ test('slots, idle, the pod token and the model policy', async () => {
   assert.equal(pickModel('fable', pol).modelId, pol.ids.fable);
   assert.equal(pickModel(pol.ids.opus, pol).model, 'opus');
   assert.throws(() => pickModel('haiku', pol));
+});
+
+test('slots come from the pod\'s power, not a fixed number', () => {
+  assert.equal(slotsFor({ cores: 8, memGb: 16 }), 6);
+  assert.equal(slotsFor({ cores: 4, memGb: 8 }), 3);
+  assert.equal(slotsFor({ cores: 16, memGb: 32 }), 12);
+  assert.equal(slotsFor({ cores: 32, memGb: 8 }), 3, 'memory holds it back');
+  assert.equal(slotsFor({ cores: 2, memGb: 64 }), 1, 'cores hold it back');
+  assert.equal(slotsFor({ cores: 1, memGb: 1 }), 1, 'never less than one');
+  assert.equal(slotsFor({ cores: 128, memGb: 512 }), MAX_SLOTS, 'never more than the image has slot users for');
+  assert.equal(slotsFor(null), 1);
+  // the runner takes its number from the size it is handed (or finds), unless it is told one
+  const work = path.join(tmp, 'work-power');
+  assert.equal(createRunner({ work, token: POD, slotUsers: [], machine: { cores: 4, memGb: 8 } }).slots, 3);
+  assert.equal(createRunner({ work, token: POD, slotUsers: [], machine: { cores: 16, memGb: 32 } }).slots, 12);
+  assert.equal(createRunner({ work, token: POD, slotUsers: [], machine: { cores: 16, memGb: 32 }, slots: 2 }).slots, 2);
+  assert.equal(createRunner({ work, token: POD, slotUsers: [{ name: 'axf-slot1', uid: 1, gid: 1 }, { name: 'axf-slot2', uid: 2, gid: 2 }], machine: { cores: 16, memGb: 32 } }).slots, 2, 'no more slots than slot users');
+  // the pod's size: RunPod's own numbers, else the container's cgroup limits, else the machine
+  assert.deepEqual(podMachine({ RUNPOD_CPU_COUNT: '8', RUNPOD_MEM_GB: '16' }, path.join(tmp, 'no-cgroup')), { cores: 8, memGb: 16 });
+  assert.deepEqual(podMachine({ AXF_POD_CORES: '4', AXF_POD_MEM_GB: '8', RUNPOD_CPU_COUNT: '8' }, path.join(tmp, 'no-cgroup')), { cores: 4, memGb: 8 });
+  const cg = path.join(tmp, 'cgroup'); fs.mkdirSync(cg, { recursive: true });
+  fs.writeFileSync(path.join(cg, 'cpu.max'), '400000 100000\n');
+  fs.writeFileSync(path.join(cg, 'memory.max'), String(2 * 1024 ** 3) + '\n');
+  assert.deepEqual(podMachine({}, cg), { cores: 4, memGb: 2 });
+  const bare = podMachine({}, path.join(tmp, 'no-cgroup'));
+  assert.ok(bare.cores >= 1 && bare.memGb > 0, JSON.stringify(bare));
+});
+
+test('the usage report: cpuCores, cpuPeak, memGb, seconds and machine, the shape measure.ts reads', async () => {
+  const t = createTally();
+  t.add(0, 100 * 1024 ** 2, 0);
+  t.add(4, 300 * 1024 ** 2, 1000);   // 4 CPU seconds in one second: 4 cores at once
+  t.add(6, 200 * 1024 ** 2, 3000);
+  const sum = t.sum(6, { cores: 8, memGb: 16 });
+  assert.equal(sum.cpuCores, 1, '6 CPU seconds over 6 seconds = 1 core on average');
+  assert.equal(sum.cpuPeak, 4);
+  assert.equal(sum.memGb, Math.round((300 / 1024) * 1000) / 1000);
+  assert.equal(sum.seconds, 6);
+  assert.deepEqual(sum.machine, { cores: 8, memGb: 16 });
+
+  // A real step that burns CPU and holds memory, some of it in a process that left its group.
+  const BURN = [
+    'cat >/dev/null',
+    "burn='const a=Buffer.alloc(96*1024*1024,1);const e=Date.now()+1800;let x=0;while(Date.now()<e)x+=Math.sqrt(x+a[x%a.length]);'",
+    `"${process.execPath}" -e "$burn" & setsid "${process.execPath}" -e "$burn" & wait`,
+    'echo burnt > pod-made.txt',
+  ].join('\n');
+  const work = path.join(tmp, 'work-usage');
+  const machine = { cores: 8, memGb: 16 };
+  const r = createRunner({ work, token: POD, stepCmd: BURN, allowLocalRepo: true, graceMs: 300, slotUsers: [], machine, sampleMs: 200, firstSampleMs: 100 });
+  const { server, call } = await listen(r);
+  try {
+    assert.equal((await call('GET', '/health', null, '')).body.machine.cores, 8, '/health says the pod\'s size');
+    assert.equal((await call('POST', '/steps', startBody('use'))).status, 202);
+    let live = null;
+    for (let i = 0; i < 50 && !live; i++) { await new Promise((ok) => setTimeout(ok, 100)); live = (await call('GET', '/steps/use')).body.usage; }
+    assert.ok(live, 'usage so far while the step runs');
+    const v = await waitEnd(call, 'use');
+    assert.equal(v.state, 'done', JSON.stringify(v));
+    const u = v.usage;
+    assert.ok(u && typeof u === 'object', 'the ended step carries usage');
+    for (const k of ['cpuCores', 'cpuPeak', 'memGb', 'seconds']) assert.equal(typeof u[k], 'number', k);
+    assert.ok(u.cpuCores > 0.3, `cpuCores ${u.cpuCores}`);
+    assert.ok(u.cpuPeak >= u.cpuCores, 'the peak is at least the average');
+    assert.ok(u.cpuPeak > 1.2, `two busy processes at once: cpuPeak ${u.cpuPeak}`);
+    assert.ok(u.memGb >= 0.15, `both processes' memory: memGb ${u.memGb}`);
+    assert.ok(u.seconds >= 1.5 && u.seconds < 30, `seconds ${u.seconds}`);
+    assert.equal(u.gpu, false);
+    assert.deepEqual(u.machine, machine);
+    // measure.ts's usageOfRunner takes it as it is: non-zero cpuCores and memGb, cpuPeak >= cpuCores, machine with cores + memGb
+    assert.ok(u.cpuCores && u.memGb && u.machine.cores && u.machine.memGb);
+    // what is reported stays once the step ended
+    assert.deepEqual((await call('GET', '/steps/use')).body.usage, u);
+    assert.deepEqual(stepProcs(), []);
+  } finally { server.close(); await r.shutdown(); }
 });
 
 test('a pod that dies in the middle comes back knowing no step, with a new bootId', async () => {

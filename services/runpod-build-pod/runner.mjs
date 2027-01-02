@@ -5,7 +5,10 @@
  *
  * - One step = repo + branch + step text (the brief) + model. step.sh fetches, runs headless Claude Code with the
  *   brief, commits and pushes the step's branch back, as on the VPS.
- * - Several steps side by side: SLOTS_PER_POD (6) slots per pod; a start beyond them is refused, never queued here.
+ * - Several steps side by side: how many comes from the pod's power (its cores and memory, `slotsFor`), not a fixed
+ *   number; a start beyond them is refused, never queued here.
+ * - Usage: while a step runs its processes are looked at (CPU seconds, resident memory), and the step's answer carries
+ *   `usage` ({ cpuCores, cpuPeak, memGb, seconds, machine }), the shape Build Studio's measuring reads.
  * - Keys are the step's own: they come in the start call, live in this process's memory and the step's environment
  *   only (never a file, never a command line, never git's config), every log line has them blacked out, and when the
  *   step ends they are dropped and the step's folder (clone, home, temp, brief) is removed. The pod's own token
@@ -29,11 +32,21 @@ import http from 'node:http';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const RUNNER_SCHEMA = 'runpod-step-runner@1';
+/** What one step needs of the pod: slots = the smaller of cores / CORES_PER_SLOT and memory / MEM_GB_PER_SLOT. */
+export const CORES_PER_SLOT = 1.25;
+export const MEM_GB_PER_SLOT = 2.5;
+/** The most slots one pod runs, however big (the image has this many slot users). */
+export const MAX_SLOTS = 16;
+/** What the default build pod (cpu5c, 8 vCPU / 16 GB) gives: slotsFor({ cores: 8, memGb: 16 }). Not a fixed number. */
 export const SLOTS_PER_POD = 6;
+/** How often a running step's processes are looked at, and the first look (soon, so a short step is caught). */
+export const SAMPLE_MS = 5000;
+export const FIRST_SAMPLE_MS = 500;
 export const IDLE_STOP_MS = 10 * 60 * 1000;
 export const DEFAULT_TIMEOUT_MS = 4 * 60 * 60 * 1000;
 export const MAX_TIMEOUT_MS = 12 * 60 * 60 * 1000;
@@ -86,7 +99,85 @@ export function redactor(values = []) {
   };
 }
 
-/** How many pods a number of slots needs: one pod for every SLOTS_PER_POD slots. */
+/** How many slots a pod of this size runs (at least 1, at most MAX_SLOTS). */
+export function slotsFor(machine, max = MAX_SLOTS) {
+  const cores = Number(machine?.cores) || 0;
+  const mem = Number(machine?.memGb) || 0;
+  if (!cores || !mem) return 1;
+  return Math.max(1, Math.min(max, Math.floor(cores / CORES_PER_SLOT + 1e-9), Math.floor(mem / MEM_GB_PER_SLOT + 1e-9)));
+}
+
+const GB = 1024 ** 3;
+const r3 = (n) => Math.round(n * 1000) / 1000;
+const readNum = (f) => { try { const t = fs.readFileSync(f, 'utf8').trim(); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; } catch { return null; } };
+
+/**
+ * The pod's size, what the step really has: AXF_POD_CORES / AXF_POD_MEM_GB when set, then RunPod's RUNPOD_CPU_COUNT /
+ * RUNPOD_MEM_GB, then the container's cgroup limits (v2, then v1), then the machine's own count. Reads only.
+ */
+export function podMachine(env = process.env, root = '/sys/fs/cgroup') {
+  let cores = Number(env.AXF_POD_CORES) || Number(env.RUNPOD_CPU_COUNT) || 0;
+  let memGb = Number(env.AXF_POD_MEM_GB) || Number(env.RUNPOD_MEM_GB) || 0;
+  if (!cores) {
+    let q = null;
+    try { const [a, b] = fs.readFileSync(path.join(root, 'cpu.max'), 'utf8').trim().split(/\s+/); if (a !== 'max') q = Number(a) / Number(b); } catch { /* not v2 */ }
+    if (q === null) { const a = readNum(path.join(root, 'cpu/cpu.cfs_quota_us')); const b = readNum(path.join(root, 'cpu/cpu.cfs_period_us')); if (a && a > 0 && b) q = a / b; }
+    cores = q && q > 0 ? q : (os.availableParallelism?.() ?? os.cpus().length);
+  }
+  if (!memGb) {
+    const lim = readNum(path.join(root, 'memory.max')) ?? readNum(path.join(root, 'memory/memory.limit_in_bytes'));
+    const total = os.totalmem();
+    memGb = (lim && lim < total ? lim : total) / GB;
+  }
+  return { cores: r3(cores), memGb: r3(memGb) };
+}
+
+const HZ = 100;      // clock ticks a second, as /proc counts CPU time on Linux
+const PAGE = 4096;
+
+/** One look at a step's processes (its group and every process carrying its marker): CPU seconds and resident bytes. */
+export function lookAt(stepId, pgid, self = process.pid) {
+  const want = Buffer.from(`AXF_POD_STEP=${stepId}\0`);
+  let cpu = 0; let mem = 0; let n = 0;
+  let dirs = [];
+  try { dirs = fs.readdirSync('/proc'); } catch { return null; }
+  for (const d of dirs) {
+    if (!/^\d+$/.test(d) || Number(d) === self) continue;
+    let stat;
+    try { stat = fs.readFileSync(`/proc/${d}/stat`, 'utf8'); } catch { continue; }
+    const f = stat.slice(stat.lastIndexOf(')') + 2).split(' ');   // f[k - 3] is field k of proc(5)
+    let ours = pgid > 0 && Number(f[2]) === pgid;
+    if (!ours) {
+      try { const e = fs.readFileSync(`/proc/${d}/environ`); ours = e.indexOf(want) === 0 || e.indexOf(Buffer.concat([Buffer.from('\0'), want])) >= 0; } catch { /* not ours to read */ }
+    }
+    if (!ours) continue;
+    const gone = f[0] === 'Z' || f[0] === 'X';
+    cpu += (Number(f[11]) + Number(f[12]) + Number(f[13]) + Number(f[14])) / HZ;
+    if (!gone) mem += Number(f[21]) * PAGE;
+    n++;
+  }
+  return { cpu, mem, procs: n };
+}
+
+/** The looks at one step, summed up the way Build Studio's measure.ts sums its own (createTally). Pure. */
+export function createTally() {
+  let samples = 0; let cpuMax = 0; let memMax = 0; let peak = 0; let last = null;
+  return {
+    add(cpu, mem, atMs) {
+      samples++;
+      if (last && atMs > last.at && cpu > last.cpu) peak = Math.max(peak, (cpu - last.cpu) / ((atMs - last.at) / 1000));
+      last = { cpu, at: atMs };
+      cpuMax = Math.max(cpuMax, cpu); memMax = Math.max(memMax, mem);
+    },
+    get samples() { return samples; },
+    sum(seconds, machine) {
+      const avg = seconds > 0 ? cpuMax / seconds : 0;
+      return { cpuCores: r3(avg), cpuPeak: r3(Math.max(avg, peak)), memGb: r3(memMax / GB), seconds: r3(seconds), gpu: false, machine, samples };
+    },
+  };
+}
+
+/** How many pods a number of slots needs, at `perPod` slots a pod (slotsFor the pod's size; 6 on the default pod). */
 export const podsFor = (slots, perPod = SLOTS_PER_POD) => Math.max(0, Math.ceil(Math.max(0, Number(slots) || 0) / perPod));
 
 /** model-policy@1, read from the repo (the image carries framework/schemas/model-policy.json at the same place). */
@@ -158,7 +249,13 @@ const nowIso = () => new Date().toISOString();
 export function createRunner(opts = {}) {
   const env = process.env;
   const work = path.resolve(opts.work || env.AXF_POD_WORK || '/work');
-  const slots = Math.max(1, Number(opts.slots || env.AXF_POD_SLOTS || SLOTS_PER_POD));
+  const machine = opts.machine || podMachine(env);
+  const users = opts.slotUsers ?? slotUsers();
+  // From the pod's power; never more than there are slot users when the image has them (each slot runs as one).
+  const powerSlots = Math.min(slotsFor(machine), users.length ? users.length : MAX_SLOTS);
+  const slots = Math.max(1, Math.min(MAX_SLOTS, Number(opts.slots || env.AXF_POD_SLOTS || powerSlots)));
+  const sampleMs = Math.max(50, Number(opts.sampleMs ?? env.AXF_POD_SAMPLE_MS ?? SAMPLE_MS));
+  const firstSampleMs = Math.max(10, Math.min(sampleMs, Number(opts.firstSampleMs ?? FIRST_SAMPLE_MS)));
   const token = opts.token ?? env.AXF_POD_TOKEN ?? '';
   const stepCmd = opts.stepCmd ?? env.AXF_STEP_CMD ?? '';
   const allowLocalRepo = opts.allowLocalRepo ?? env.AXF_POD_ALLOW_LOCAL_REPO === '1';
@@ -166,7 +263,6 @@ export function createRunner(opts = {}) {
   const defaultTimeout = Number(opts.timeoutMs ?? env.AXF_POD_STEP_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS);
   const clock = opts.clock || Date.now;
   const policy = opts.policy || readPolicy();
-  const users = opts.slotUsers ?? slotUsers();
   const bootId = randomUUID();
   const bootAt = nowIso();
   const steps = new Map();
@@ -186,13 +282,27 @@ export function createRunner(opts = {}) {
       repo: s.repo, branch: s.branch, base: s.base, model: s.model, modelId: s.modelId, slot: s.slot + 1,
       startCommit: s.startCommit, commit: s.commit, pushed: s.pushed, branchWas: s.branchWas,
       startedAt: s.startedAt, endedAt: s.endedAt, logLines: s.logStart + s.log.length, left: s.left, bootId,
+      usage: usageOf(s),
     };
+  }
+
+  /** What the step has used (so far while it runs, all of it once it ended); null before the first look. */
+  function usageOf(s) {
+    if (s.usage) return s.usage;
+    if (!s.tally || !s.tally.samples) return null;
+    return s.tally.sum(Math.max(0, (Date.now() - s.startMs) / 1000), machine);
+  }
+
+  function sample(s) {
+    if (s.sampling === false) return;
+    const l = lookAt(s.id, s.pgid);
+    if (l && l.procs > 0) s.tally.add(l.cpu, l.mem, Date.now());
   }
 
   function idle() {
     const r = running().length;
     const idleForMs = r === 0 && idleSince !== null ? Math.max(0, clock() - idleSince) : 0;
-    return { $axf: RUNNER_SCHEMA, idle: r === 0, running: r, slots, free: slots - r, idleSince: r === 0 && idleSince !== null ? new Date(idleSince).toISOString() : null, idleForMs, stopAfterMs: IDLE_STOP_MS, stopNow: r === 0 && idleForMs >= IDLE_STOP_MS, draining, bootId, bootAt };
+    return { $axf: RUNNER_SCHEMA, idle: r === 0, running: r, slots, machine, free: slots - r, idleSince: r === 0 && idleSince !== null ? new Date(idleSince).toISOString() : null, idleForMs, stopAfterMs: IDLE_STOP_MS, stopNow: r === 0 && idleForMs >= IDLE_STOP_MS, draining, bootId, bootAt };
   }
 
   function addLine(s, raw) {
@@ -271,7 +381,7 @@ export function createRunner(opts = {}) {
     const s = {
       id: v.id, repo: v.repo, branch: v.branch, base: v.base, model: v.model, modelId: v.modelId, slot, dir,
       state: 'starting', why: '', exitCode: null, startCommit: '', commit: '', pushed: false, branchWas: '',
-      startedAt: nowIso(), endedAt: '', log: [], logStart: 0, left: 0,
+      startedAt: nowIso(), startMs: Date.now(), endedAt: '', log: [], logStart: 0, left: 0, tally: createTally(), usage: null, sampler: null, sampling: true,
       redact: redactor([...Object.values(v.secrets), ...(token ? [token] : [])]),
       secrets: v.secrets, pgid: 0, ending: null, forced: null, exited: null, closed: null, timer: null, flush: () => {},
     };
@@ -295,6 +405,9 @@ export function createRunner(opts = {}) {
     // 'close' waits for every holder of the log pipe, and a process the step left behind holds it: the leader's exit
     // is the end of the step, then the group is ended (which lets the pipe close) and the rest of the log is read.
     s.closed = new Promise((ok) => child.on('close', ok));
+    const look = () => { sample(s); if (s.sampling) { s.sampler = setTimeout(look, sampleMs); s.sampler.unref?.(); } };
+    s.sampler = setTimeout(look, firstSampleMs);
+    s.sampler.unref?.();
     s.timer = setTimeout(() => end(s, { state: 'timeout', why: `the step ran past its time limit (${Math.round(v.timeoutMs / 1000)} s)` }), v.timeoutMs);
     child.on('exit', (code, sig) => { s.exited = { code, sig }; end(s); });
     child.on('error', (e) => { addLine(s, `::axf-error ${e.message}`); s.exited = s.exited || { code: 127, sig: null }; end(s); });
@@ -318,6 +431,11 @@ export function createRunner(opts = {}) {
     if (forced && !s.forced && !s.ending) s.forced = forced;
     if (s.ending) return s.ending;
     s.ending = (async () => {
+      // One last look before anything is ended (the leader may be gone; what is left of the step still counts).
+      sample(s);
+      s.sampling = false; clearTimeout(s.sampler);
+      s.usage = usageOf(s);
+      if (s.usage) s.usage = { ...s.usage, seconds: r3(Math.max(0, (Date.now() - s.startMs) / 1000)) };
       const kill = (sig) => { if (s.pgid) signal(s.pgid, sig, true); for (const p of markedPids(s.id)) signal(p, sig); };
       kill('SIGTERM');
       const until = Date.now() + graceMs;
@@ -390,7 +508,7 @@ export function createRunner(opts = {}) {
     try {
       const u = new URL(req.url, 'http://pod');
       const parts = u.pathname.split('/').filter(Boolean);
-      if (req.method === 'GET' && u.pathname === '/health') return send(200, { ok: true, $axf: RUNNER_SCHEMA, bootId, slots });
+      if (req.method === 'GET' && u.pathname === '/health') return send(200, { ok: true, $axf: RUNNER_SCHEMA, bootId, slots, machine });
       if (!authed(req)) return send(401, { error: 'unauthorized', message: 'send the pod token in the Authorization header (Bearer)' });
       if (req.method === 'GET' && u.pathname === '/idle') return send(200, idle());
       if (parts[0] !== 'steps') return send(404, { error: 'not_found' });
@@ -414,7 +532,7 @@ export function createRunner(opts = {}) {
     }
   }
 
-  return { bootId, work, slots, start, stop, end, get: (id) => view(get(id)), log, forget, idle, shutdown, handle, steps, _raw: get };
+  return { bootId, work, slots, machine, start, stop, end, get: (id) => view(get(id)), log, forget, idle, shutdown, handle, steps, _raw: get };
 }
 
 /** Fill a repo's mirror with no key at all (start.sh, at pod start). A repo that needs a key is left to the first step. */

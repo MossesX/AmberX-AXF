@@ -11,7 +11,7 @@ import { knobOf } from '../rows';
 import { PLUGIN, pageHead, str, s, act, statusChip, mut } from './shared';
 import type { Rec, ScreenDeps, Draw } from './shared';
 import type { PluginContext } from '../../../../../framework/core/amberx-plugin-contract';
-import { createSwitch, type SlotsSwitchEngine, type SwitchState } from '../switch';
+import { RUNPOD_SETTINGS_COMMAND, RUNPOD_SETTINGS_LABEL, createSwitch, type CheckView, type SlotsSwitchEngine, type SwitchState } from '../switch';
 import type { SlotLimitAnswer, SlotLimiter } from '../slotlimit';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -47,7 +47,43 @@ export const SWITCH_WORDS = Object.freeze([
 export function runpodQuestion(st: SwitchState): string {
   const rp = SIDE_OF(st, 'runpod');
   const limit = st.mostPerDay > 0 ? `at most ${usd(st.mostPerDay)} a day (the most per day)` : 'but no most-per-day limit is set yet, so new steps wait until you set one';
-  return `Turn RunPod slots on? This is your yes for RunPod build pods to start: ${rp.slots} slot${s(rp.slots)} on ${rp.pods} build pod${s(rp.pods)}, ${rp.perHourSaid}, ${limit}. Steps that are running finish where they are.`;
+  const c = st.check;
+  const first = c && c.state !== 'passed' ? ` First it is checked: one small build pod (${c.priceSaid}) runs one tiny step for a few minutes and is stopped again. RunPod is on only if that worked; until then steps run on the VPS.` : '';
+  return `Turn RunPod slots on? This is your yes for RunPod build pods to start: ${rp.slots} slot${s(rp.slots)} on ${rp.pods} build pod${s(rp.pods)}, ${rp.perHourSaid}, ${limit}.${first} Steps that are running finish where they are.`;
+}
+
+const PART_TONE: Record<string, string> = { passed: 'success', failed: 'danger', running: 'accent', skipped: 'muted', todo: 'muted' };
+
+/** The button to RunPod's settings (the one place the Connect screen shows). Shown, never pressed by itself. */
+export const runpodSettingsButton = (): Rec => ({ id: 'runpod-settings', label: RUNPOD_SETTINGS_LABEL, command: RUNPOD_SETTINGS_COMMAND, hint: 'RunPod\'s settings, where its key is put in' });
+
+/**
+ * The RunPod check, in the switch's place: what it needs first (the key, with the button to RunPod's settings; the
+ * most per day, asked for right there), each part as it goes in plain words with the price, and passed (when it was
+ * last checked) or failed (which part, what to do; RunPod stays on the VPS). Nothing before it ever ran: no blocks.
+ */
+export function checkBlocks(c: CheckView | undefined, st: SwitchState): Rec[] {
+  if (!c || c.state === 'none') return [];
+  if (c.state === 'needs') {
+    const blocks: Rec[] = [{ kind: 'note', id: 'runpod-check', tone: 'warning', title: c.title, text: c.said, ...(c.needs.key ? { actions: [runpodSettingsButton()] } : {}) }];
+    if (c.needs.limit) {
+      blocks.push({ kind: 'form', id: 'runpod-check-limit', label: 'The most RunPod may cost a day',
+        fields: [{ id: 'mostPerDay', arg: 'value', kind: 'number', label: `Most per day, in dollars (up to ${M.usdSaid(CONTRACT.slotsSwitch.mostPerDay.max)})`, value: st.mostPerDay, wide: true,
+          hint: 'Needed before RunPod is checked or turned on. Once it is set, the check goes on by itself.',
+          save: act('check-day-limit', 'Set the most per day', 'slots.day-limit', {}, { say: true }) }] });
+    }
+    return blocks;
+  }
+  const tone = c.state === 'passed' ? 'success' : c.state === 'failed' ? 'danger' : 'accent';
+  const again = act('runpod-check-again', c.state === 'failed' ? 'Check RunPod again' : 'Check RunPod now', 'slots.check', {}, { say: true, hint: `Runs one tiny step on one small build pod (${c.priceSaid}), then stops it` });
+  const items: Rec[] = c.parts.map((p) => ({ label: p.label, value: p.said || p.stateSaid, chip: { label: p.stateSaid, tone: PART_TONE[p.state] ?? 'muted', ...(p.state === 'running' ? { anim: 'building' } : {}) } }));
+  items.push({ label: 'The check pod costs', value: `${c.priceSaid[0]!.toUpperCase()}${c.priceSaid.slice(1)}${c.cost > 0 ? `; this check cost ${c.costSaid}` : ''}. It is always stopped when the check is over.` });
+  if (c.lastChecked) items.push({ label: 'Last checked', value: c.lastChecked });
+  return [
+    { kind: 'note', id: 'runpod-check', tone, title: c.title, text: c.said, ...(c.state === 'passed' || c.state === 'failed' ? { actions: [again] } : {}) },
+    ...(c.state === 'failed' && c.todo ? [{ kind: 'note', id: 'runpod-check-todo', tone: 'warning', title: 'What to do', text: c.todo }] : []),
+    { kind: 'facts', id: 'runpod-check-parts', label: 'The RunPod check, part by part', items },
+  ];
 }
 
 /** The title of the switch, in words: which is on and whether new steps wait. */
@@ -80,6 +116,7 @@ export function switchBlocks(st: SwitchState, where: 'settings' | 'slots'): Rec[
   ];
   const blocks: Rec[] = [
     { kind: 'note', id: 'slots-switch', tone, title: switchTitle(st), text: st.line, actions: presses },
+    ...checkBlocks(st.check, st),
     ...(st.waiting || st.usingVps ? [{ kind: 'note', id: 'slots-switch-why', tone: st.code === 'day_limit' ? 'danger' : 'warning', title: st.usingVps ? 'RunPod is down' : st.code === 'day_limit' ? 'The most per day is reached: new steps wait' : 'New steps wait', text: st.why }] : []),
     { kind: 'facts', id: 'slots-switch-facts', items: facts },
     { kind: 'text', id: 'slots-switch-words', text: SWITCH_WORDS.join(' ') },

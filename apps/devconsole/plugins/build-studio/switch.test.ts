@@ -27,7 +27,7 @@ import { createDispatch, poolRunner, stepKey, type PodStepRunner, type RunnerAns
 import * as M from './model';
 import { slotsReport, stepWhere } from './pipeline';
 import { ROW_SLOTS_DAY, ROW_SLOTS_SWITCH, createStore, type StoreContext } from './store';
-import { createSwitch, type SwitchNotice } from './switch';
+import { CHECK_KEYS_WAIT_MS, CHECK_PARTS, CHECK_READY_MS, RUNPOD_CHECK_SCHEMA, RUNPOD_SETTINGS_COMMAND, createRunpodCheck, createSwitch, withCheck, type SwitchNotice } from './switch';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const proc: any = (globalThis as any).process;
@@ -368,8 +368,290 @@ async function main() {
     check('switch.ts reads only files of its own plugin, and keeps nothing in a file or the browser', same(imports, ['./build-pods', './contract', './dispatch', './model']) && !/localStorage|sessionStorage|indexedDB|writeFile|appendFile|document\.cookie|node:/.test(src), imports);
   }
 
+  /* ---------------------------------------------------------------- how many slots and pods: the slot limit's number, when there is one */
+  {
+    const w = world();
+    let last: { limit: number; on?: string; step?: { cpuCores: number; memGb: number } } | null = null;
+    const sw = createSwitch({ store: w.store, podPrice: () => POD_PRICE, slots: () => last });
+    await sw.set({ where: 'runpod', mostPerDay: 20 }, 'brett');
+    const none = await sw.state();
+    check('with no slot limit worked out yet, the slots are the step slots set by hand', none.slots === 6 && none.pods === 2 && (await sw.allowed()).mostPods === Math.ceil((6 + M.EMERGENCY_SLOTS) / 5), none.slots);
+    last = { limit: 22, on: 'runpod', step: { cpuCores: 1, memGb: 3 } };
+    const st = await sw.state();
+    const leave = await sw.allowed();
+    check('the slot limit\'s number is what the switch shows on RunPod: more than 12 slots, on as many pods as carry them', st.slots === 22 && st.pods === 5 && st.sides.find((x) => x.id === 'runpod')?.slots === 22 && st.perHour === Math.round(5 * POD_PRICE * 10_000) / 10_000 && /22 slots on 5 build pods/.test(st.line), st.line);
+    check('and as many build pods may start as that number needs, with the emergency slots', leave.yes === true && leave.mostPods === Math.ceil((22 + M.EMERGENCY_SLOTS) / 5), leave);
+    check('a limit worked out for RunPod says nothing of the VPS side: that stays the step slots set by hand', st.sides.find((x) => x.id === 'vps')?.slots === 6);
+    last = { limit: 12, on: 'runpod', step: { cpuCores: 0.5, memGb: 1 } };
+    check('lighter steps, more on a pod: fewer pods for the same slots', (await sw.state()).pods === 1 && (await sw.allowed()).mostPods === 1);
+    last = { limit: 4, on: 'vps' };
+    check('a limit worked out for the VPS is not taken for RunPod\'s', (await sw.state()).slots === 6 && (await sw.state()).sides.find((x) => x.id === 'vps')?.slots === 4);
+    last = { limit: 0, on: 'runpod' };
+    check('a limit of none still lets one pod be tried, so RunPod itself can say what is in the way', (await sw.allowed()).mostPods === 1 && (await sw.state()).slots === 0);
+    const broken = createSwitch({ store: w.store, slots: () => { throw new Error('no limit yet'); } });
+    check('a limit that cannot be read is the step slots set by hand, not an error', (await broken.state()).slots === 6);
+  }
+
+  await checkTests();
+
   console.log(`build-studio switch: ${passed} passed, ${failed} failed`);
   proc.exit(failed ? 1 : 0);
+}
+
+/* ================================================================== the RunPod check: one real step on a real pod
+ * A made-up RunPod (the guarded door), a made-up runner on the check pod, a made-up GitHub behind fetch and a clock
+ * that moves only when the check sleeps. The real store and the real switch. */
+
+const CLAUDE = 'sk-ant-oat01-made-up-claude-sign-in-9XyZ';
+const GITHUB = 'ghs_madeUpGitHubAppToken0123456789abcd';
+const KEYS = { CLAUDE_CODE_OAUTH_TOKEN: CLAUDE, GITHUB_TOKEN: GITHUB };
+const REPO = 'https://github.com/MossesX/AmberX-AXF.git';
+const CHECK_PRICE = 0.08;
+const COMMIT = 'abc1234def567890abc1234def567890abc12345';
+
+type CheckMode = 'ok' | 'no_key' | 'wrong_key' | 'no_credit' | 'pull_fails' | 'runner_silent' | 'step_fails' | 'no_branch' | 'no_delete' | 'no_stop' | 'no_price';
+
+function checkWorld(o: { mode?: CheckMode; limit?: number; image?: string } = {}) {
+  let clock = Date.parse('2027-01-02T10:00:00Z');
+  const tables = new Map<string, ReturnType<typeof memoryTable>>();
+  const settings = new Map<string, unknown>();
+  const ctx = {
+    table: (id: string) => { if (!tables.has(id)) tables.set(id, memoryTable()); return tables.get(id)!; },
+    settings: { all: async () => Object.fromEntries(settings), get: async (k: string) => settings.get(k), set: async (k: string, v: unknown) => { settings.set(k, v); return v; }, reset: async () => undefined },
+  } as unknown as StoreContext;
+  const store = createStore(ctx, { now: () => new Date(clock).toISOString() });
+  const w = { mode: (o.mode ?? 'ok') as CheckMode, image: o.image ?? 'ghcr.io/mossesx/axf-build-pod:stable' };
+  const calls: string[] = [];
+  const pods: RunpodPod[] = [];
+  const made: BuildPodInput[] = [];
+  let n = 0;
+  const keyNo = (): any => (w.mode === 'no_key' ? { ok: false, code: 'no_key', message: 'RunPod has no key.' } : w.mode === 'wrong_key' ? { ok: false, code: 'wrong_key', message: 'RunPod refused the key.' } : null);
+  const door: RunpodDoor = {
+    listPods: async () => { calls.push('listPods'); return keyNo() ?? { ok: true, data: pods.map((p) => ({ ...p })) }; },
+    balance: async () => { calls.push('balance'); return keyNo() ?? { ok: true, data: { balanceAmount: 20, billingMode: 'PREPAID' } }; },
+    priceOf: async () => { calls.push('priceOf'); return keyNo() ?? { ok: true, data: w.mode === 'no_price' ? null : CHECK_PRICE }; },
+    stopPod: async (id) => { calls.push(`stopPod ${id}`); const p = pods.find((x) => x.id === id); if (p && w.mode !== 'no_stop') p.status = 'EXITED'; return { ok: true, data: {} }; },
+    startPod: async (id) => { calls.push(`startPod ${id}`); return { ok: false, code: 'invalid', message: 'not here' }; },
+    createPod: async (input, y = {}) => {
+      calls.push(`createPod${y.yes ? ' yes' : ''}`);
+      const k = keyNo(); if (k) return k;
+      if (w.mode === 'no_credit') return { ok: false, code: 'no_credit', message: 'RunPod has no credit left.' };
+      if (!y.yes) return { ok: false, code: 'ask', message: 'Say yes.', ask: { id: `ask-${++n}`, perHour: CHECK_PRICE } };
+      made.push(JSON.parse(JSON.stringify(input)));
+      const p: RunpodPod = { id: `chk${++n}`, name: input.name, status: 'RUNNING', cost: CHECK_PRICE };
+      pods.push(p);
+      // the image cannot be pulled: RunPod gives up on the pod after a while
+      if (w.mode === 'pull_fails') setTimeout(() => undefined, 0);
+      return { ok: true, data: { ...p } };
+    },
+  };
+  let looks = 0;
+  const started: any[] = [];
+  const stopped: string[] = [];
+  const runner: PodStepRunner = {
+    health: async () => { looks++; if (w.mode === 'pull_fails' && looks >= 2) pods.forEach((p) => { p.status = 'EXITED'; }); return { ok: w.mode !== 'pull_fails' && w.mode !== 'runner_silent' }; },
+    running: async () => ({ ok: true, steps: [] }),
+    start: async (_pod, body) => { started.push(JSON.parse(JSON.stringify(body))); if (w.mode !== 'no_branch') branches.set(String(body.branch), COMMIT); return { ok: true, step: { id: String(body.id), state: 'running', ended: false, why: '', exitCode: null, branch: String(body.branch), commit: '', pushed: false, left: 0, bootId: 'b1', usage: null } }; },
+    state: async (_pod, step) => ({ ok: true, step: { id: step, state: w.mode === 'step_fails' ? 'failed' : 'done', ended: true, why: w.mode === 'step_fails' ? `claude could not sign in with ${CLAUDE}` : '', exitCode: w.mode === 'step_fails' ? 1 : 0, branch: '', commit: w.mode === 'step_fails' ? '' : COMMIT, pushed: w.mode !== 'step_fails', left: 0, bootId: 'b1', usage: null } }),
+    log: async (_p, _s, from) => ({ ok: true, next: from, lines: [] }),
+    stop: async (_pod, step) => { stopped.push(step); return { ok: false, code: 'unknown', message: '' }; },
+    forget: async () => ({ ok: true }),
+  };
+  const branches = new Map<string, string>();
+  const gh: string[] = [];
+  const bearers = new Set<string>();
+  const fetch = async (url: string, init: any = {}) => {
+    const u = new URL(url); const m = String(init.method ?? 'GET');
+    gh.push(`${m} ${u.pathname}`); bearers.add(String(init.headers?.authorization ?? ''));
+    const res = (status: number, body?: unknown) => ({ status, json: async () => body });
+    const b = u.pathname.match(/^\/repos\/MossesX\/AmberX-AXF\/branches\/(.+)$/);
+    if (b && m === 'GET') { const name = decodeURIComponent(b[1]!); return branches.has(name) ? res(200, { name, commit: { sha: branches.get(name) } }) : res(404, { message: 'Branch not found' }); }
+    const r = u.pathname.match(/^\/repos\/MossesX\/AmberX-AXF\/git\/refs\/heads\/(.+)$/);
+    if (r && m === 'DELETE') { const name = r[1]!.split('/').map(decodeURIComponent).join('/'); if (w.mode === 'no_delete') return res(403, { message: 'Resource not accessible by integration' }); return branches.delete(name) ? res(204) : res(422, { message: 'Reference does not exist' }); }
+    return res(404, {});
+  };
+  const raw = createSwitch({ store, now: () => clock });
+  const notices: SwitchNotice[] = [];
+  const check2 = createRunpodCheck({
+    store: { get: () => ctx.table('runpod-check').get('check'), put: (row) => ctx.table('runpod-check').put('check', row) },
+    door, runner, sw: () => raw, fetch, now: () => clock, sleep: async (ms) => { clock += ms; }, notify: (x) => { notices.push(x); return { ok: true }; },
+    spec: async () => { if (!w.image) throw new Error('No image is set for the build pods (Build Studio settings, "Build pod image").'); return { image: w.image, env: { AXF_POD_TOKEN: 'pod-token-made-up' }, ports: ['7300/http'] }; },
+    image: async () => w.image,
+  });
+  const sw = withCheck(raw, check2);
+  return {
+    w, store, raw, sw, check: check2, door, calls, pods, made, started, stopped, branches, gh, bearers, notices, tables,
+    row: () => tables.get('runpod-check')?.doc.get('check') as any,
+    setup: async () => { if (o.limit !== 0) await raw.set({ mostPerDay: o.limit ?? 5 }, 'brett'); },
+    tickTo: (ms: number) => { clock += ms; }, now: () => clock,
+    creates: () => calls.filter((c) => c.startsWith('createPod')).length,
+  };
+}
+
+async function checkTests() {
+  /* ---- passed: turning RunPod on checks first, then it is on, with when it was checked */
+  {
+    const c = checkWorld();
+    await c.setup();
+    const on = await c.sw.set({ where: 'runpod' }, 'brett');
+    check('check: turning RunPod on the first time does not turn it on yet: it is checked first, and says why and the price', on.changed === true && (await c.raw.get()).where === 'vps' && on.check?.state === 'waiting' && /checked first/.test(on.said) && /first time/.test(on.check.reason) && /\$0\.080 an hour/.test(on.said) && c.creates() === 0, on);
+    check('check: until the check passed steps go to the VPS', (await c.raw.place()).where === 'vps' && (await c.raw.allowed()).yes === false);
+    check('check: it waits for the keys of the pipeline\'s next step', await c.check.wantsKeys() === true && /next step/.test((await c.sw.state()).check!.said));
+    check('check: keys without a GitHub repository are not taken', c.check.lend(KEYS, 'https://example.com/x.git') === false && c.check.lend({ CLAUDE_CODE_OAUTH_TOKEN: CLAUDE }, REPO) === false);
+    check('check: the keys of a step are lent to it', c.check.lend({ ...KEYS }, REPO) === true);
+    await c.check.settled();
+    const st = await c.sw.state();
+    const v = st.check!;
+    check('check passed: every part passed, in order, each said in plain words', v.state === 'passed' && v.parts.length === CHECK_PARTS.length && v.parts.every((p) => p.state === 'passed' && p.said.length > 10 && p.stateSaid === 'Passed'), v.parts.map((p) => [p.id, p.state, p.said]));
+    check('check passed: RunPod is on now, and steps go to RunPod', st.where === 'runpod' && (await c.raw.place()).where === 'runpod' && (await c.raw.get()).by === 'brett', st.where);
+    check('check passed: it says when it was last checked, and what it cost', /^Last checked 2027-01-02 \d\d:\d\d UTC: passed\.$/.test(v.lastChecked) && /cost/.test(v.said) && v.cost >= 0 && v.priceSaid === 'about $0.080 an hour', [v.lastChecked, v.said]);
+    check('check passed: one small build pod was started with the yes, from the image, one slot', c.made.length === 1 && c.made[0]!.cpu.vcpuCount === 2 && c.made[0]!.image === c.w.image && c.made[0]!.env?.AXF_POD_SLOTS === '1' && c.calls.includes('createPod yes'), c.made);
+    const sent = c.started[0] ?? {};
+    check('check passed: one tiny step of Claude Code was sent, on its own branch off main, with the keys, on Opus', sent.branch?.startsWith('axf-check/runpod-') && sent.base === 'main' && sent.model === 'opus' && sent.repo === REPO && same(sent.secrets, KEYS) && /RUNPOD-CHECK\.md/.test(sent.step), { ...sent, secrets: Object.keys(sent.secrets ?? {}) });
+    check('check passed: its branch was read back from GitHub and deleted, with the step\'s own GitHub key', c.gh.some((g) => g.startsWith('GET /repos/MossesX/AmberX-AXF/branches/axf-check')) && c.gh.some((g) => g.startsWith('DELETE /repos/MossesX/AmberX-AXF/git/refs/heads/axf-check/')) && c.branches.size === 0 && same([...c.bearers], [`Bearer ${GITHUB}`]), c.gh);
+    check('check passed: the pod was stopped, and RunPod says it stopped', c.calls.includes(`stopPod ${c.pods[0]!.id}`) && c.pods[0]!.status === 'EXITED');
+    const kept = JSON.stringify([...c.tables.values()].map((t) => [...t.doc.values()]));
+    check('check passed: no key is kept anywhere, and the row is the check\'s own schema', !kept.includes(CLAUDE) && !kept.includes(GITHUB) && c.row()?.$axf === RUNPOD_CHECK_SCHEMA, kept.slice(0, 200));
+    check('check passed: the phone was told once', c.notices.length === 1 && /passed/.test(c.notices[0]!.title), c.notices);
+
+    /* ---- it runs again only after the key or the image changed */
+    const creates = c.creates();
+    await c.sw.set({ where: 'vps' }, 'brett');
+    const again = await c.sw.set({ where: 'runpod' }, 'brett');
+    check('check: turned on again with nothing changed, RunPod is on at once with no new check', again.check?.state === 'passed' && (await c.raw.get()).where === 'runpod' && c.creates() === creates && /Last checked/.test(again.said), again.said);
+    for (let i = 0; i < 3; i++) await c.sw.state();
+    check('check: looked at again and again with nothing changed, it never runs again', c.creates() === creates && (await c.raw.get()).where === 'runpod' && c.row().state === 'passed');
+    c.w.image = 'ghcr.io/mossesx/axf-build-pod:sha-1234567';
+    const st2 = await c.sw.state();
+    check('check: the image changed with RunPod on: back to the VPS and it is checked again, saying why', st2.where === 'vps' && st2.check?.state === 'waiting' && st2.check.reason === 'the build pod image changed', [st2.where, st2.check?.state, st2.check?.reason]);
+    c.check.lend({ ...KEYS }, REPO);
+    await c.check.settled();
+    check('check: it passed with the new image and RunPod is on again, by itself', (await c.raw.get()).where === 'runpod' && c.row().state === 'passed' && c.row().passedImage === c.w.image && c.creates() === creates + 2);
+    // the key: RunPod says it has none (the key was removed), then takes one again
+    const k1 = c.creates();
+    await c.check.watch({ ...(await c.raw.state()), code: 'no_key' });
+    c.w.mode = 'ok';
+    check('check: RunPod saying it has no key is noted, nothing runs yet', c.row().keyGap === true && c.creates() === k1 && c.row().state === 'passed');
+    c.tickTo(60_000);
+    const st3 = await c.sw.state();
+    check('check: the key taken again (a new key): back to the VPS and checked again', st3.where === 'vps' && st3.check?.state === 'waiting' && st3.check.reason === 'the RunPod key changed', st3.check);
+    c.check.lend({ ...KEYS }, REPO);
+    await c.check.settled();
+    check('check: passed with the new key, RunPod on again, and the key change is forgotten', (await c.raw.get()).where === 'runpod' && c.row().keyGap === false);
+
+    /* ---- "check runpod" asked for: the same check; RunPod stays where it was */
+    const ask = await c.check.ask('brett', KEYS, REPO);
+    await c.check.settled();
+    check('check runpod: asked with keys it starts at once and passes; RunPod stays on', ask.started === true && c.row().state === 'passed' && c.row().reason === 'asked' && (await c.raw.get()).where === 'runpod', ask.said);
+  }
+
+  /* ---- failed at each part: stays on the VPS, says which part and what to do, the pod is stopped every time */
+  const fails: Array<[CheckMode, string, RegExp]> = [
+    ['no_credit', 'pod', /no credit/i],
+    ['no_price', 'pod', /does not say what the check pod costs/],
+    ['pull_fails', 'runner', /could not be pulled or did not start/],
+    ['runner_silent', 'runner', /never answered in 10 minutes/],
+    ['step_fails', 'step', /ended failed/],
+    ['no_branch', 'branch', /is not on GitHub/],
+    ['no_delete', 'delete', /did not delete/],
+    ['no_stop', 'stop', /did not say it stopped/],
+  ];
+  for (const [mode, at, said] of fails) {
+    const c = checkWorld({ mode });
+    await c.setup();
+    await c.sw.set({ where: 'runpod' }, 'brett');
+    c.check.lend({ ...KEYS }, REPO);
+    await c.check.settled();
+    const st = await c.sw.state();
+    const v = st.check!;
+    const p = v.parts.find((x) => x.id === at)!;
+    check(`check failed (${mode}): it fails at "${at}" and says it in plain words`, v.state === 'failed' && v.failedPart === at && p.state === 'failed' && said.test(p.said) && v.title.startsWith('RunPod check failed: '), [v.state, v.failedPart, p?.said]);
+    check(`check failed (${mode}): RunPod stays off, steps run on the VPS, and it says what to do`, st.where === 'vps' && (await c.raw.place()).where === 'vps' && v.todo.length > 30 && /stays off/.test(v.said), [st.where, v.todo]);
+    const podMade = c.pods.length > 0;
+    check(`check failed (${mode}): the check pod is stopped${podMade ? '' : ' (none was started)'}`, podMade ? c.calls.includes(`stopPod ${c.pods[0]!.id}`) : v.parts.find((x) => x.id === 'stop')!.state === 'skipped', c.calls);
+    check(`check failed (${mode}): the parts after it did not run, except the clean-up`, v.parts.slice(v.parts.findIndex((x) => x.id === at) + 1).every((x) => ['skipped', 'passed', 'failed'].includes(x.state) && (x.id === 'delete' || x.id === 'stop' || x.state === 'skipped')), v.parts.map((x) => [x.id, x.state]));
+    check(`check failed (${mode}): no key in what it says or keeps`, !JSON.stringify([v, c.row()]).includes(CLAUDE) && !JSON.stringify([v, c.row()]).includes(GITHUB));
+  }
+  {
+    // a failed check with RunPod on (the image changed) turns RunPod off again
+    const c = checkWorld();
+    await c.setup();
+    await c.sw.set({ where: 'runpod' }, 'brett');
+    c.check.lend({ ...KEYS }, REPO); await c.check.settled();
+    c.w.image = 'ghcr.io/mossesx/not-a-build-pod:1'; c.w.mode = 'pull_fails';
+    await c.sw.state();
+    c.check.lend({ ...KEYS }, REPO); await c.check.settled();
+    check('check failed after the image changed: RunPod is off, on the VPS, and the pod stopped', (await c.raw.get()).where === 'vps' && c.row().state === 'failed' && c.row().failedPart === 'runner' && c.pods.every((p) => p.status === 'EXITED'));
+  }
+  {
+    // the day's limit leaves too little for the check pod
+    const c = checkWorld({ limit: 0.02 });
+    await c.setup();
+    await c.sw.set({ where: 'runpod' }, 'brett');
+    c.check.lend({ ...KEYS }, REPO); await c.check.settled();
+    const v = (await c.sw.state()).check!;
+    check('check: within the day\'s limit: too little left and no pod is started', v.failedPart === 'pod' && /only \$0\.02 of today/.test(v.parts.find((x) => x.id === 'pod')!.said) && c.creates() === 0, v.parts[1]);
+  }
+  {
+    // no image set
+    const c = checkWorld({ image: '' });
+    await c.setup();
+    await c.sw.set({ where: 'runpod' }, 'brett');
+    c.check.lend({ ...KEYS }, REPO); await c.check.settled();
+    check('check: no image set: it fails at the pod and says where to set it', c.row().failedPart === 'pod' && /Build pod image/.test(c.row().parts[1].said) && c.creates() === 0);
+  }
+
+  /* ---- no key, no limit: both are needed before anything starts */
+  {
+    const c = checkWorld({ mode: 'no_key', limit: 0 });
+    const out = await c.sw.set({ where: 'runpod' }, 'brett');
+    const v = out.check!;
+    check('no key and no limit: it says both, starts nothing and RunPod stays off', v.state === 'needs' && v.needs.key && v.needs.limit && /not connected yet/.test(out.said) && /most-per-day limit/.test(out.said) && /nothing was started/.test(out.said) && (await c.raw.get()).where === 'vps' && c.creates() === 0 && !(await c.check.wantsKeys()), out.said);
+    check('no key: the way to RunPod\'s settings is a button, to press; the check itself only asks RunPod through the door', v.action?.command === RUNPOD_SETTINGS_COMMAND && v.action.label === 'Open RunPod settings' && c.calls.every((x) => ['balance', 'priceOf', 'listPods'].includes(x)), [v.action, c.calls]);
+    check('keys lent while it needs the key and the limit are not taken', c.check.lend({ ...KEYS }, REPO) === true && (await c.check.settled(), c.creates() === 0 && c.row().state === 'needs'));
+    c.w.mode = 'ok';
+    c.tickTo(60_000);   // RunPod is asked again whether it has a key after half a minute
+    await c.sw.state();
+    check('the key put in, but still no limit: it still waits for the number', c.row().state === 'needs' && c.row().needs.limit === true && c.row().needs.key === false);
+    await c.raw.set({ mostPerDay: 5 }, 'brett');
+    const st = await c.sw.state();
+    check('the limit set right there: the check goes on by itself (waits for the keys), RunPod still off', st.check?.state === 'waiting' && st.where === 'vps');
+    c.check.lend({ ...KEYS }, REPO); await c.check.settled();
+    check('and once it passed RunPod is on', (await c.raw.get()).where === 'runpod');
+  }
+  {
+    const c = checkWorld({ mode: 'wrong_key' });
+    await c.setup();
+    const out = await c.sw.set({ where: 'runpod' }, 'brett');
+    check('a key RunPod does not take: it says so, with the same button, and starts nothing', out.check?.state === 'needs' && out.check.needs.key && !out.check.needs.limit && /did not take its key/.test(out.said) && out.check.action?.command === RUNPOD_SETTINGS_COMMAND && c.creates() === 0, out.said);
+  }
+  {
+    const c = checkWorld({ limit: 0 });
+    const out = await c.sw.set({ where: 'runpod' }, 'brett');
+    check('no limit only: it asks for the number and starts nothing', out.check?.state === 'needs' && !out.check.needs.key && out.check.needs.limit && /set the most per day to/.test(out.said) && out.check.action === null && c.creates() === 0, out.said);
+  }
+
+  /* ---- waiting: turned back to the VPS drops it; no keys in half an hour fails at the keys */
+  {
+    const c = checkWorld();
+    await c.setup();
+    await c.sw.set({ where: 'runpod' }, 'brett');
+    await c.sw.set({ where: 'vps' }, 'brett');
+    check('turned back to the VPS while the check waits: it no longer waits, nothing started', !(await c.check.wantsKeys()) && c.creates() === 0 && c.row().state === 'none');
+    await c.sw.set({ where: 'runpod' }, 'brett');
+    c.tickTo(CHECK_KEYS_WAIT_MS + 1000);
+    const st = await c.sw.state();
+    check('no step brought the keys in half an hour: failed at the keys, says what to do, nothing started', st.check?.state === 'failed' && st.check.failedPart === 'keys' && /Claude worker/.test(st.check.todo) && c.creates() === 0 && st.where === 'vps', st.check);
+  }
+  {
+    // the runner never answers: the clock passes the ready limit and the pod is stopped
+    const c = checkWorld({ mode: 'runner_silent' });
+    await c.setup();
+    await c.sw.set({ where: 'runpod' }, 'brett');
+    const t0 = c.now();
+    c.check.lend({ ...KEYS }, REPO); await c.check.settled();
+    check('the runner never answers: it gave up after the ready limit, not before, and stopped the pod', c.now() - t0 >= CHECK_READY_MS && c.pods[0]!.status === 'EXITED' && c.started.length === 0);
+  }
 }
 
 main().catch((e) => { console.error(e); proc.exit(1); });

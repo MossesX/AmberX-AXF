@@ -296,6 +296,11 @@ export function screenCommands(deps: ScreenDeps) {
     armed.delete(ctx);
     const out = await sw.set({ where }, who(args), str(args.why, 200));
     const st = await sw.state();
+    if (out.check && st.where !== where) {
+      // RunPod is checked first (or needs its key or a limit): it is not on yet, and steps stay on the VPS
+      if (out.check.state === 'needs' && out.check.needs.key) throw new M.Refused(out.said, 'not_available');   // nothing opens by itself
+      return { switch: st, check: out.check, changed: out.changed, confirm: false, asks: out.check.needs.limit ? 'mostPerDay' : '', said: out.said };
+    }
     return { ...(await answer(ctx, `${out.said}${stays(st)}`)), changed: out.changed, confirm: false };
   };
   const slotsWhich: PluginRun = async (_args, ctx) => {
@@ -317,6 +322,27 @@ export function screenCommands(deps: ScreenDeps) {
     const v = args.value ?? args.words;
     const out = await switchOf(deps, ctx).set({ mostPerDay: typeof v === 'string' ? v.replace(/\s*(dollars?|bucks|a day|per day)$/i, '').trim() : v }, who(args), str(args.why, 200));
     return { ...(await answer(ctx, out.said)), changed: out.changed };
+  };
+
+  /* ---------------- the RunPod check: one real step on a real pod (tap, voice "check runpod", REST) ---------------- */
+
+  const checkOf = (ctx: PluginContext) => {
+    const c = switchOf(deps, ctx).check;
+    if (!c) throw new M.Refused('the RunPod check is not here: this Build Studio has no build pods to check', 'not_available');
+    return c;
+  };
+  /** "check runpod": the same check turning RunPod on runs. A key and a most-per-day limit first; it opens nothing by itself. */
+  const slotsCheck: PluginRun = async (args, ctx) => {
+    const out = await checkOf(ctx).ask(who(args), args.keys && typeof args.keys === 'object' ? args.keys as Record<string, unknown> : null, args.repo);
+    // no key: the shell's "no", with the way to RunPod's settings named (the page shows the button); nothing opens
+    if (out.refused) throw new M.Refused(out.said, out.refused === 'no_key' ? 'not_available' : 'invalid');
+    return { check: out.view, started: out.started, said: out.said };
+  };
+  const slotsCheckShow: PluginRun = async (_args, ctx) => {
+    const st = await switchOf(deps, ctx).state();
+    const v = st.check ?? await checkOf(ctx).view();
+    const parts = v.parts.filter((p) => p.state !== 'todo').map((p) => `${p.label}: ${p.stateSaid.toLowerCase()}${p.said ? ` (${p.said})` : ''}`).join('; ');
+    return { check: v, said: `${v.title}. ${v.said}${parts && v.state !== 'passed' ? ` ${parts}.` : ''}` };
   };
 
   /* ---------------- the slot limit: the number worked out from the power, or his own (tap, voice, REST) ---------------- */
@@ -356,7 +382,7 @@ export function screenCommands(deps: ScreenDeps) {
   };
 
   return { 'slots.limit': slotLimitRead, 'slots.limit.set': slotLimitSet, 'slots.limit.automatic': slotLimitAutomatic,
-    'slots.which': slotsWhich, 'slots.runpod': toSide('runpod'), 'slots.vps': toSide('vps'), 'slots.fallback': slotsFallback, 'slots.day-limit': slotsDayLimit,
+    'slots.which': slotsWhich, 'slots.check': slotsCheck, 'slots.check.show': slotsCheckShow, 'slots.runpod': toSide('runpod'), 'slots.vps': toSide('vps'), 'slots.fallback': slotsFallback, 'slots.day-limit': slotsDayLimit,
     go, filter, 'filter.clear': filterClear, sort, search, 'step.show': stepShow, 'steps.expand': stepsExpand, 'steps.collapse': stepsCollapse, 'step.editing': stepEditing(true), 'step.reading': stepEditing(false), 'app.show': appShow, 'app.open': appOpen, slots, 'slot.show': slotShow, dialog, 'dialog.close': dialogClose, 'archive.more': archiveMore, 'column.show': columnSet(true), 'column.hide': columnSet(false) } as Record<string, PluginRun>;
 }
 

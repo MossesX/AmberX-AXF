@@ -37,6 +37,10 @@
  *                           tools. Not for a browser and not behind a session: it takes only axHub's own token
  *                           (`AMBERX_MCP_TOKEN`, a bearer), which the installer makes and axHub keeps. No token set
  *                           (the sandbox) = nothing is offered here.
+ *   /api/runpod/browser/…   the RunPod app's browser service, the owner's only (runpod-browser-host@1, `createBrowserRelay`
+ *                           at the end of this file; main.ts answers it before `handle`, like the file relay). Its
+ *                           callbacks (the profile key, the vault of sealed sign-ins) are on a port of their own
+ *                           (`createBrowserCallbacks`, 7312), never through Traefik.
  *
  * Who may call (amberx-accounts@1, `framework/core/amberx-accounts.ts`): somebody signed in on axHub. Traefik asks the
  * hub before every request and passes its answer on as X-Auth-* headers; they count only with the hub's signature
@@ -67,7 +71,9 @@
  * Nothing here opens a file or keeps anything between requests: what the shell saves goes to Postgres through the
  * database the caller hands in. `handle` is a plain function, so the test runs it without a socket.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, hkdfSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { Agent as HttpAgent, request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http';
+import { Readable } from 'node:stream';
 import { routeOf, routeTakes } from '../../../framework/core/amberx-access';
 import { installAddress, type AppRegistry } from '../../../framework/core/amberx-apps';
 import { CONSOLE_PERSON, NOT_READY_CODE, HUB_UID_RE, notReadyPage, roleOf, userIdOf, type Accounts, type Person } from '../../../framework/core/amberx-accounts';
@@ -883,6 +889,366 @@ export function createHost(o: HostOptions): { handle(req: HostRequest): Promise<
   return {
     async handle(req) {
       try { return await handle(req); } catch { return refuse(500, 'failed', 'The host could not answer.'); }
+    },
+  };
+}
+
+/* ================================================================== the RunPod browser service (services/runpod-browser) */
+
+/**
+ * runpod-browser-host@1: the host's two sides of the RunPod app's browser service, a container of its own on the
+ * internal network that publishes no port (`deploy/install-devconsole.sh` runs it as `<name>-browser`).
+ *
+ *   the relay      `/api/runpod/browser/<route>` on the console's own address: the owner's page (and the owner's
+ *                  commands, in process) reach the service only through here. The host checks the hub's signed
+ *                  headers, lets the owner alone through (a user, a paused account, a look at somebody's desktop and
+ *                  a write from another site are refused before anything is sent), adds the shared secret and a
+ *                  pass it signs for the owner (`x-axf-pass`: person, role `owner`, who acts, 10 minutes at most),
+ *                  and passes the answer back as it comes. The live picture is streamed through unbuffered and never
+ *                  packed; a closed page ends the stream to the service at once.
+ *   the callbacks  a port of its own on the internal network (`BROWSER_CALLBACK_PORT`, 7312; Traefik routes only
+ *                  7310), asked by the service alone with the shared secret: the profile key (made once, kept in
+ *                  axHub's Postgres) and the vault of sealed sign-ins (one row per person, ciphertext only).
+ *
+ * Which routes, what each takes and answers: `services/runpod-browser/README.md` → "Reached from the Dev Console".
+ */
+export const BROWSER_FRAME = 'runpod-browser-host@1';
+export const BROWSER_PATH = '/api/runpod/browser';
+export const BROWSER_CALLBACK_PORT = 7312;
+export const BROWSER_MIN_SECRET = 32;
+/** How long a pass the host signs lives: the service's longest (auth.ts `MAX_PASS_MS`). The picture asks again after it. */
+export const BROWSER_PASS_MS = 10 * 60 * 1000;
+/** The most a request to the service may carry (the service's own limit, server.ts `MAX_JSON`). */
+export const BROWSER_MAX_BODY = 16 * 1024;
+/** The most one sealed sign-in may be (bytes of ciphertext); a bigger one is refused and the sign-in is not kept. */
+export const BROWSER_VAULT_MAX_BYTES = 32 * 1024 * 1024;
+export const BROWSER_KEY_PATH = '/browser/key';
+export const BROWSER_VAULT_PATH = '/browser/vault';
+/** Where the key and the sealed sign-ins are kept: rows of the shell's own part of Postgres, read as the console. */
+export const BROWSER_KEY_ROW = 'tables/runpod_browser_key/master.json';
+export const browserVaultRow = (id: string): string => `tables/runpod_browser_vault/${id}.json`;
+const VAULT_ID_RE = /^[0-9a-f]{40}$/;
+/** The env names (values from the installer's root-only env file). */
+export const BROWSER_ENV = Object.freeze({ url: 'AXF_BROWSER_URL', secret: 'AXF_BROWSER_SECRET', callbackPort: 'AXF_BROWSER_CALLBACK_PORT' } as const);
+/** The service's routes the relay passes on, and nothing else (`GET /health` is the service's own). */
+export const BROWSER_ROUTES: readonly string[] = Object.freeze([
+  'GET /session', 'POST /session/start', 'POST /session/stop', 'POST /session/forget', 'POST /session/handback',
+  'POST /session/sleep', 'POST /session/wake', 'POST /session/input', 'GET /session/stream',
+  'GET /page/read', 'GET /page/where', 'POST /page/locate', 'POST /page/press', 'POST /page/type', 'POST /page/scroll', 'POST /page/back',
+]);
+export const BROWSER_STREAM_ROUTE = 'GET /session/stream';
+
+export type BrowserActor = 'owner' | 'agent';
+export interface BrowserPass { person: string; role: string; actor: BrowserActor; iat: number; exp: number }
+
+function browserPassKey(secret: string): Buffer {
+  return Buffer.from(hkdfSync('sha256', Buffer.from(secret, 'utf8'), Buffer.from('axf-browser'), Buffer.from('axf-browser-pass:v1'), 32));
+}
+/**
+ * A pass for the browser service, the same as the service's own `signPass` (services/runpod-browser/src/auth.ts):
+ * the service is its own image, so its code is not imported here; runpod-browser.test.ts checks the two agree.
+ */
+export function signBrowserPass(secret: string, p: BrowserPass): string {
+  const body = Buffer.from(JSON.stringify({ p: p.person, r: p.role, a: p.actor, i: p.iat, e: p.exp }), 'utf8').toString('base64url');
+  const sig = createHmac('sha256', browserPassKey(secret)).update(`v1.${body}`).digest().toString('base64url');
+  return `v1.${body}.${sig}`;
+}
+
+/** The service's address and the shared secret, or null: the website is not connected on this console. */
+export function browserServiceOf(env: HostOptions['env']): { url: string; secret: string } | null {
+  const url = (env(BROWSER_ENV.url) ?? '').trim().replace(/\/+$/, '');
+  const secret = (env(BROWSER_ENV.secret) ?? '').trim();
+  if (!/^http:\/\/[a-z0-9.-]+(?::\d+)?$/.test(url) || secret.length < BROWSER_MIN_SECRET) return null;
+  return { url, secret };
+}
+
+const browserSay = (res: ServerResponse, status: number, code: string, message: string): void => {
+  if (res.headersSent) { res.end(); return; }
+  const text = `${JSON.stringify({ $axf: BROWSER_FRAME, ok: false, error: { code, message } })}\n`;
+  res.writeHead(status, { ...JSON_HEADERS, 'content-length': String(Buffer.byteLength(text)) });
+  res.end(text);
+};
+const headerOf = (req: IncomingMessage, name: string): string => { const v = req.headers[name]; return Array.isArray(v) ? v.join(',') : String(v ?? ''); };
+const headersOf = (req: IncomingMessage): Record<string, string | undefined> => Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k.toLowerCase(), Array.isArray(v) ? v.join(',') : v]));
+const secretMatches = (got: string, secret: string): boolean => {
+  const a = createHmac('sha256', 'axf-browser-host').update(got).digest();
+  const b = createHmac('sha256', 'axf-browser-host').update(`Bearer ${secret}`).digest();
+  return timingSafeEqual(a, b);
+};
+
+/** What the host answers the page with from the service: its status and JSON as they are, the picture as a stream. */
+const PASS_BACK = ['content-type', 'content-length', 'cache-control'];
+
+export interface BrowserRelayOptions {
+  env: HostOptions['env'];
+  /** the owner's person id for the pass (the account id the host works out); none = the hub username */
+  personOf?: (caller: HostCaller) => Promise<string>;
+  /** ms since 1970 (the pass); seconds for the wall come from `nowSeconds` */
+  now?: () => number;
+  nowSeconds?: () => number;
+  log?: (line: string) => void;
+}
+export interface BrowserRelay {
+  /** whether this request is the relay's (the path is under `BROWSER_PATH`) */
+  owns(url: string | undefined): boolean;
+  /** answers a request under `BROWSER_PATH`: the owner's only, passed to the service with its secret and a pass */
+  handle(req: IncomingMessage, res: ServerResponse): Promise<void>;
+  /**
+   * The same service asked in process, for the owner's own commands on the host (the RunPod app's Website commands
+   * by voice): a fetch whose address is a route (`/page/read`, `/api/runpod/browser/page/read` or a full URL with that
+   * path), sent with the secret and a fresh pass for `person` as `actor`. Only the routes above; any other answers 404.
+   */
+  fetchFor(person: string, actor?: BrowserActor): (input: string, init?: { method?: string; headers?: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<Response>;
+}
+
+export function createBrowserRelay(o: BrowserRelayOptions): BrowserRelay {
+  // a connection of its own for every call: a kept-alive one left over from a service that restarted would fail the
+  // first call after it (the internal network makes a new connection cheap)
+  const agent = new HttpAgent({ keepAlive: false });
+  const now = o.now ?? (() => Date.now());
+  const nowSeconds = o.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
+  const log = o.log ?? (() => {});
+  const subOf = (url: string | undefined): { route: string; query: string } => {
+    const [p = '', q = ''] = String(url ?? '').split('?');
+    const path = p.replace(/\/+$/, '');
+    return { route: path.startsWith(`${BROWSER_PATH}/`) ? path.slice(BROWSER_PATH.length) : path, query: q ? `?${q}` : '' };
+  };
+  const passFor = (secret: string, person: string, actor: BrowserActor): string => {
+    const t = now();
+    return signBrowserPass(secret, { person, role: 'owner', actor, iat: t, exp: t + BROWSER_PASS_MS });
+  };
+
+  return {
+    owns(url) { const p = String(url ?? '').split('?')[0]!; return p === BROWSER_PATH || p.startsWith(`${BROWSER_PATH}/`); },
+
+    async handle(req, res) {
+      const method = String(req.method ?? 'GET').toUpperCase();
+      const { route: sub, query } = subOf(req.url);
+      const route = `${method} ${sub}`;
+      const caller = callerOf({ method, url: req.url ?? '/', headers: headersOf(req) }, o.env, nowSeconds());
+      // who is asking, from the hub's signed headers alone, before anything else is read
+      if (!caller) { req.resume(); return browserSay(res, 401, 'not_signed_in', 'Sign in on axHub: the website is reached only by somebody signed in there.'); }
+      if (!isOwner(caller)) { req.resume(); return browserSay(res, 403, 'not_owner', 'Only the console\'s owner can use this browser.'); }
+      // the owner only looking at somebody's desktop changes nothing, the browser included
+      if (/[?&]as=/.test(query)) { req.resume(); return browserSay(res, 403, VIEW_ONLY_CODE, 'You are looking at somebody\'s desktop: the website is not driven from there.'); }
+      if (!BROWSER_ROUTES.includes(route)) {
+        req.resume();
+        return BROWSER_ROUTES.some((r) => r.endsWith(` ${sub}`)) ? browserSay(res, 405, 'invalid', `${BROWSER_PATH}${sub} is asked with ${BROWSER_ROUTES.filter((r) => r.endsWith(` ${sub}`)).map((r) => r.split(' ')[0]).join(' or ')}.`) : browserSay(res, 404, 'not_found', 'There is no such route of the browser.');
+      }
+      if (method === 'POST' && !sameOrigin({ method, url: req.url ?? '/', headers: headersOf(req) })) { req.resume(); return browserSay(res, 403, 'not_allowed', 'The browser is driven only from this site itself.'); }
+      const service = browserServiceOf(o.env);
+      if (!service) { req.resume(); return browserSay(res, 503, 'not_available', 'The website is not connected on this console: its browser service is not set up. The rest of the app works; open the site in the phone\'s own browser.'); }
+      let body = '';
+      if (method === 'POST') {
+        const read = await readBody(req, BROWSER_MAX_BODY, headerOf(req, 'content-length'));
+        if (read.tooBig) { res.on('finish', () => { req.resume(); setTimeout(() => req.destroy(), 2_000).unref(); }); return browserSay(res, 413, 'too_long', `The body is over ${bytesInWords(BROWSER_MAX_BODY)}, the most the browser takes. Nothing was sent.`); }
+        body = read.body;
+      } else req.resume();
+      let person = caller.name;
+      try { person = (await o.personOf?.(caller)) || caller.name; } catch { person = caller.name; }
+      const actor: BrowserActor = headerOf(req, 'x-axf-actor').trim().toLowerCase() === 'agent' ? 'agent' : 'owner';
+      const target = new URL(`${service.url}${sub}${query}`);
+      const headers: Record<string, string> = { authorization: `Bearer ${service.secret}`, 'x-axf-pass': passFor(service.secret, person, actor), accept: route === BROWSER_STREAM_ROUTE ? 'multipart/x-mixed-replace' : 'application/json' };
+      if (method === 'POST') { headers['content-type'] = 'application/json'; headers['content-length'] = String(Buffer.byteLength(body)); }
+      await new Promise<void>((done) => {
+        let answered = false;
+        const up = httpRequest({ agent, host: target.hostname, port: Number(target.port) || 80, path: `${target.pathname}${target.search}`, method, headers, timeout: route === BROWSER_STREAM_ROUTE ? 0 : 60_000 }, (ans) => {
+          answered = true;
+          const out: Record<string, string> = { 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow', 'referrer-policy': 'no-referrer', 'cache-control': 'no-store' };
+          for (const k of PASS_BACK) { const v = ans.headers[k]; if (typeof v === 'string') out[k] = k === 'cache-control' ? 'no-store' : v; }
+          if (route === BROWSER_STREAM_ROUTE) {
+            // the live picture: every frame on as it comes, nothing held back (no packing, no proxy buffering)
+            out['x-accel-buffering'] = 'no';
+            delete out['content-length'];
+            res.socket?.setNoDelay(true);
+          }
+          res.writeHead(ans.statusCode ?? 502, out);
+          if (route === BROWSER_STREAM_ROUTE) res.flushHeaders();
+          ans.pipe(res);
+          ans.on('end', () => done());
+          ans.on('error', () => { res.destroy(); done(); });
+        });
+        // the page went away: the service stops sending the picture at once
+        const drop = () => { if (!res.writableFinished) up.destroy(); };
+        res.on('close', drop);
+        up.on('timeout', () => up.destroy(new Error('timeout')));
+        up.on('error', () => {
+          if (!answered) { log('the browser service did not answer'); browserSay(res, 502, 'unreachable', 'The browser service did not answer. It comes back by itself; try again in a moment.'); }
+          else res.destroy();
+          done();
+        });
+        up.end(method === 'POST' ? body : undefined);
+      });
+    },
+
+    fetchFor(person, actor = 'owner') {
+      return async (input, init = {}) => {
+        const service = browserServiceOf(o.env);
+        const method = String(init.method ?? 'GET').toUpperCase();
+        const path = (() => { try { const u = new URL(input, 'http://relay'); return { p: u.pathname, q: u.search }; } catch { return { p: '', q: '' }; } })();
+        const { route: sub } = subOf(path.p);
+        const json = (status: number, code: string, message: string) => new Response(JSON.stringify({ $axf: BROWSER_FRAME, ok: false, error: { code, message } }), { status, headers: { 'content-type': 'application/json' } });
+        if (!BROWSER_ROUTES.includes(`${method} ${sub}`)) return json(404, 'not_found', 'There is no such route of the browser.');
+        if (!service) return json(503, 'not_available', 'The website is not connected on this console: its browser service is not set up.');
+        const headers: Record<string, string> = { authorization: `Bearer ${service.secret}`, 'x-axf-pass': passFor(service.secret, person, actor) };
+        if (init.body !== undefined) { headers['content-type'] = 'application/json'; headers['content-length'] = String(Buffer.byteLength(init.body)); }
+        const u = new URL(`${service.url}${sub}${path.q}`);
+        return new Promise<Response>((resolve, reject) => {
+          const up = httpRequest({ agent, host: u.hostname, port: Number(u.port) || 80, path: `${u.pathname}${u.search}`, method, headers }, (ans) => {
+            const h = new Headers();
+            for (const [k, v] of Object.entries(ans.headers)) if (typeof v === 'string') h.set(k, v);
+            const status = ans.statusCode ?? 502;
+            resolve(new Response(status === 204 || status === 304 ? null : (Readable.toWeb(ans) as unknown as ReadableStream<Uint8Array>), { status, headers: h }));
+          });
+          const stop = () => { up.destroy(); const e = new Error('The call was stopped.'); e.name = 'AbortError'; reject(e); };
+          if (init.signal?.aborted) return stop();
+          init.signal?.addEventListener('abort', stop, { once: true });
+          up.on('error', () => resolve(json(502, 'unreachable', 'The browser service did not answer.')));
+          up.end(init.body);
+        });
+      };
+    },
+  };
+}
+
+/** The shell command the owner's own commands on the host reach the browser service with (`amberx.browser`). */
+export const BROWSER_COMMAND = 'browser';
+/** What `amberx.browser` answers: the service's status and JSON, as the relay would have passed them on. */
+export interface BrowserCommandAnswer { status: number; answer: unknown }
+
+/**
+ * `amberx.browser`: the relay's `fetchFor`, as a command of the shell, for the owner's own commands on the host (the
+ * RunPod app's Website tab and its voice commands run in the host, and a plugin reaches the host only through the
+ * shell's commands). Takes `{ method, route, body?, actor? }`: a route of `BROWSER_ROUTES` under `BROWSER_PATH`, the
+ * live picture left out (the page reads it from the relay itself). Whoever is asking is the one the host worked out for
+ * this request (`who`): a user, or nobody, is refused with `not_owner` before anything is sent. Effect `host`: never
+ * offered outside the console (axHub's MCP door does not list it).
+ */
+export function browserCommand(o: { relay: Pick<BrowserRelay, 'fetchFor'>; who: () => { role: string; id: string } | null }): ShellCommandSpec {
+  return {
+    id: BROWSER_COMMAND, label: 'Reach the RunPod app\'s browser', group: 'Shell', effect: 'host', phrases: [],
+    takes: '{ method: "GET" | "POST", route: "/session…" or "/page…", body?, actor?: "owner" | "agent" }',
+    run: async (args) => {
+      const who = o.who();
+      if (!who || who.role !== 'owner' || !who.id) throw Object.assign(new Error('Only the console\'s owner can use this browser.'), { code: 'not_owner' });
+      const method = String(args.method ?? 'GET').toUpperCase();
+      const route = String(args.route ?? '').split('?')[0]!.replace(/\/+$/, '');
+      const sub = route.startsWith(`${BROWSER_PATH}/`) ? route.slice(BROWSER_PATH.length) : route;
+      if (`${method} ${sub}` === BROWSER_STREAM_ROUTE) throw Object.assign(new Error('The live picture is read by the page from the relay itself.'), { code: 'invalid' });
+      if (!BROWSER_ROUTES.includes(`${method} ${sub}`)) throw Object.assign(new Error('There is no such route of the browser.'), { code: 'not_found' });
+      const body = method === 'POST' ? JSON.stringify(args.body && typeof args.body === 'object' ? args.body : {}) : undefined;
+      if (body !== undefined && Buffer.byteLength(body) > BROWSER_MAX_BODY) throw Object.assign(new Error(`The body is over ${bytesInWords(BROWSER_MAX_BODY)}, the most the browser takes.`), { code: 'too_long' });
+      const actor: BrowserActor = args.actor === 'agent' ? 'agent' : 'owner';
+      const res = await o.relay.fetchFor(who.id, actor)(sub, { method, ...(body !== undefined ? { body } : {}) });
+      let answer: unknown = null;
+      try { const t = await res.text(); answer = t ? JSON.parse(t) : null; } catch { answer = null; }
+      return { status: res.status, answer } satisfies BrowserCommandAnswer;
+    },
+  };
+}
+
+/** Where the callbacks keep what they keep: one owner's rows (the shell's own, read as the console). */
+export interface BrowserVaultStore {
+  value(rel: string, fallback?: unknown): Promise<unknown>;
+  set(rel: string, data: unknown): Promise<unknown>;
+  delete(rel: string): Promise<unknown>;
+}
+export interface BrowserCallbacksOptions {
+  env: HostOptions['env'];
+  /** the store, or null (no database: the key and the vault answer 503, and the sign-in is not kept) */
+  store: () => BrowserVaultStore | null;
+  /** runs a part as the console itself (the rows are the console's, no person's) */
+  asConsole?: <T>(run: () => Promise<T>) => Promise<T>;
+  /** a fresh key (tests hand in their own) */
+  newKey?: () => Buffer;
+  log?: (line: string) => void;
+}
+
+/**
+ * The callbacks the browser service asks of the host, on their own port (never through Traefik):
+ *   GET    /browser/key           { key: <base64, 32 bytes> }: made the first time, then the same one, kept in Postgres
+ *   GET    /browser/vault/<id>    the sealed sign-in (application/octet-stream), 404 when there is none
+ *   HEAD   /browser/vault/<id>    200 or 404
+ *   PUT    /browser/vault/<id>    keeps it whole (32 MB at most; 413 over it)
+ *   DELETE /browser/vault/<id>    removes it (Sign out and forget)
+ * Each asked with `Authorization: Bearer <AXF_BROWSER_SECRET>`; anything else, or a call that came through a proxy,
+ * is refused before anything is read. The vault holds only what the service sealed; the host cannot open it without
+ * the key, and the key never leaves the host but to the service.
+ */
+export function createBrowserCallbacks(o: BrowserCallbacksOptions): { handle(req: IncomingMessage, res: ServerResponse): Promise<void> } {
+  const asConsole = o.asConsole ?? (<T>(run: () => Promise<T>) => run());
+  const log = o.log ?? (() => {});
+  const newKey = o.newKey ?? (() => randomBytes(32));
+  let making: Promise<string> | null = null;
+  const keyOf = async (store: BrowserVaultStore): Promise<string> => {
+    const have = (await store.value(BROWSER_KEY_ROW, null)) as { key?: string } | null;
+    if (have && typeof have.key === 'string' && Buffer.from(have.key, 'base64').length >= 32) return have.key;
+    // made once: two first asks at the same moment make one key
+    making ??= (async () => {
+      const key = newKey().toString('base64');
+      await store.set(BROWSER_KEY_ROW, { key, at: new Date().toISOString() });
+      const saved = (await store.value(BROWSER_KEY_ROW, null)) as { key?: string } | null;
+      log('the browser\'s profile key was made and kept on axHub');
+      return String(saved?.key ?? key);
+    })().finally(() => { making = null; });
+    return making;
+  };
+  const bytes = (res: ServerResponse, status: number, data: Buffer | null) => {
+    res.writeHead(status, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'content-length': String(data?.length ?? 0) });
+    res.end(data ?? undefined);
+  };
+
+  return {
+    async handle(req, res) {
+      const method = String(req.method ?? 'GET').toUpperCase();
+      const path = String(req.url ?? '/').split('?')[0]!.replace(/\/+$/, '');
+      const secret = (o.env(BROWSER_ENV.secret) ?? '').trim();
+      // the service alone: the shared secret, and never a call that came through Traefik
+      if (secret.length < BROWSER_MIN_SECRET || !secretMatches(headerOf(req, 'authorization'), secret) || headerOf(req, 'x-forwarded-for') || headerOf(req, 'x-forwarded-host')) { req.resume(); return browserSay(res, 401, 'not_signed_in', 'Only the browser service asks this.'); }
+      const store = o.store();
+      if (!store) { req.resume(); return browserSay(res, 503, 'not_available', 'This console has no database: the sign-in is not kept.'); }
+      try {
+        if (path === BROWSER_KEY_PATH) {
+          req.resume();
+          if (method !== 'GET') return browserSay(res, 405, 'invalid', 'The key is read with GET.');
+          const key = await asConsole(() => keyOf(store));
+          const text = `${JSON.stringify({ key })}\n`;
+          res.writeHead(200, { ...JSON_HEADERS, 'content-length': String(Buffer.byteLength(text)) });
+          return void res.end(text);
+        }
+        if (path.startsWith(`${BROWSER_VAULT_PATH}/`)) {
+          const id = decodeURIComponent(path.slice(BROWSER_VAULT_PATH.length + 1));
+          if (!VAULT_ID_RE.test(id)) { req.resume(); return browserSay(res, 400, 'invalid', 'That is not a vault id.'); }
+          const row = browserVaultRow(id);
+          if (method === 'GET' || method === 'HEAD') {
+            req.resume();
+            const v = (await asConsole(() => store.value(row, null))) as { blob?: string } | null;
+            const blob = v && typeof v.blob === 'string' ? Buffer.from(v.blob, 'base64') : null;
+            if (!blob) return browserSay(res, 404, 'not_found', 'Nothing is kept.');
+            if (method === 'HEAD') { res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'content-length': String(blob.length) }); return void res.end(); }
+            return bytes(res, 200, blob);
+          }
+          if (method === 'PUT') {
+            const chunks: Buffer[] = [];
+            let n = 0;
+            const said = Number(headerOf(req, 'content-length'));
+            if (said > BROWSER_VAULT_MAX_BYTES) { req.resume(); return browserSay(res, 413, 'too_long', 'That sealed sign-in is too big to keep.'); }
+            for await (const c of req) { n += (c as Buffer).length; if (n > BROWSER_VAULT_MAX_BYTES) { req.destroy(); return browserSay(res, 413, 'too_long', 'That sealed sign-in is too big to keep.'); } chunks.push(c as Buffer); }
+            const blob = Buffer.concat(chunks);
+            if (!blob.length) return browserSay(res, 400, 'invalid', 'Nothing was sent.');
+            await asConsole(() => store.set(row, { blob: blob.toString('base64'), bytes: blob.length, at: new Date().toISOString() }));
+            return bytes(res, 204, null);
+          }
+          if (method === 'DELETE') { req.resume(); await asConsole(() => store.delete(row)); return bytes(res, 204, null); }
+          req.resume();
+          return browserSay(res, 405, 'invalid', 'The vault takes GET, HEAD, PUT and DELETE.');
+        }
+        req.resume();
+        return browserSay(res, 404, 'not_found', 'Nothing here.');
+      } catch {
+        log('the browser\'s key or vault could not be reached in the database');
+        return browserSay(res, 503, 'not_available', 'The database did not answer; the sign-in is kept next time.');
+      }
     },
   };
 }

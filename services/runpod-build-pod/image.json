@@ -1,0 +1,5 @@
+{
+  "$comment": "The build pod image as published by .github/workflows/runpod-build-pod.yml: <name>:<stableTag> is the one a pod starts from (also <name>:sha-<commit> per commit). Build Studio's pool reads the name from its one setting, which is filled from here.",
+  "name": "ghcr.io/mossesx/axf-build-pod",
+  "stableTag": "stable"
+}

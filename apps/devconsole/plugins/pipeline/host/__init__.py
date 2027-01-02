@@ -1220,9 +1220,17 @@ def fix_pr(item_id: str = "", dry_run: bool = False, by: str = "pipeline") -> di
         if conflict:  # main is merged into the fix worktree first; the run resolves what git could not
             merged = fixer.merge_main(plan)
             plan.update(prepare=[], since=merged["since"], brief=fixer.conflict_brief(b, n, cap, merged["conflicted"], merged["main"]))
-        started = launcher.start_step(plan)
+        started = fixer.start(plan, b, n, cap, merged if conflict else None)   # where the switch says: RunPod or the VPS
     except (RuntimeError, OSError, subprocess.TimeoutExpired) as e:
         return {"ok": False, "id": b["id"], "state": "failed", "attempt": n, **_gh(e), "note": f"fix launch failed: {str(e)[:300]}"}
+    if started.get("where") == "wait":   # nothing started, no attempt used: asked again on the next pass
+        note = f"fix {n} waits, not failed: {started.get('waits')}"[:400]
+        if (((b.get("build") or {}).get("pipeline") or {}).get("note") or "") != note:   # said once, not every pass
+            try:
+                s.report({"id": b["id"], "note": note}, by)
+            except Exception:  # noqa: BLE001 — said again on the next pass
+                pass
+        return {"ok": True, "id": b["id"], "state": "waiting", "attempt": n, "waits": started.get("waits"), "code": started.get("code") or "", "note": note}
     what = (f"merge {prci.BASE} in ({len(merged['conflicted'])} conflicted file{'' if len(merged['conflicted']) == 1 else 's'}: "
             f"{', '.join(merged['conflicted'][:5]) or 'none'}); " if conflict else "")
     note = f"fix {n} of {cap} started on {plan['model']} as {plan['name']} (branch {plan['branch']})" + (f": {what.rstrip('; ')}" if what else "")
@@ -1265,6 +1273,15 @@ def collect_fix(item_id: str = "", dry_run: bool = False, by: str = "pipeline") 
     end = launcher.run_end(plan["name"], brief.stat().st_mtime if brief.exists() else 0)
     if end is None:
         return {"ok": True, "id": b["id"], "state": "waiting", "attempt": n, "name": plan["name"], "note": f"fix {n} ({plan['name']}) is still running"}
+    if fixer.is_back(end):   # its build pod died: nothing of it is done, not a try; fix-pr starts the same attempt again
+        note = f"fix {n} is back in line, not counted as a try: {end.get('note') or 'its build pod is gone'}"[:400]
+        if not dry_run:
+            fixer.back_in_line(plan, since)
+            try:
+                s.report({"id": b["id"], "note": note}, by)
+            except Exception:  # noqa: BLE001
+                pass
+        return {"ok": True, "id": b["id"], "state": "none", "attempt": n, "back": True, "note": note}
     code = end.get("exit")
     wt = Path(plan["worktree"])
     out: dict[str, Any] = {"ok": True, "id": b["id"], "attempt": n, "exit": code, "branch": plan["branch"], "dryRun": dry_run}

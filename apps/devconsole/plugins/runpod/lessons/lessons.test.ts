@@ -7,6 +7,8 @@
  *
  * Fails when:
  *   - the seven steps are not there as data, or one lacks what it is, why, what it costs or the button to go there
+ *   - a step in steps.json does not load in the engine, is empty, or names an address off docs.runpod.io / runpod.io,
+ *     or says what docs.runpod.io no longer says (checked Jan 2 2027)
  *   - the place is not kept after a reload (a new store and engine on the same table), or is kept anywhere else
  *   - next, back and repeat by voice (their phrases, through the commands) do not move or say the step; why does not
  *     say why; they are not plain reads that run at once, with no yes
@@ -99,6 +101,31 @@ async function main() {
   check('5: its logs, then stop it', /log/.test(S.logs!.what) && /Stop/.test(S.logs!.what));
   check('6: stop keeps the volume disk and still charges for it; terminate deletes it', /keeps its volume disk/.test(S['stop-terminate']!.what) && /deletes the pod and its disk/.test(S['stop-terminate']!.what) && /still costs/.test(S['stop-terminate']!.why));
   check('7: an API key for axHub, into axHub\'s secret store, never a chat', /axHub's secret store/.test(S['api-key']!.what) && /never paste it into a chat/.test(S['api-key']!.why) && S['api-key']!.go.some((g) => g.kind === 'connect'));
+
+  /* ---------------------------------------------------------------- steps.json as checked against docs.runpod.io */
+
+  // every step loads in the engine: each one can be reached and read back whole
+  const loader = createLessonEngine();
+  for (let i = 0; i < L.steps.length; i++) {
+    const a = await loader.jump('owner', i + 1);
+    check(`step ${i + 1} (${L.steps[i]!.id}) loads in the engine`, a.ok && a.step.id === L.steps[i]!.id && a.n === i + 1 && a.said.startsWith(`Step ${i + 1} of ${L.steps.length}: ${L.steps[i]!.title}.`), a);
+  }
+  // every address is a docs.runpod.io or runpod.io address, over https
+  const onRunpod = (addr: string) => { try { const u = new URL(addr); return u.protocol === 'https:' && (u.hostname === 'runpod.io' || u.hostname.endsWith('.runpod.io')); } catch { return false; } };
+  const addresses = [L.checkedAgainst, ...L.steps.flatMap((s) => [s.doc, ...s.go.map((g: any) => g.address).filter((x: unknown) => x !== undefined)])];
+  check('every address in steps.json is a docs.runpod.io or runpod.io address', addresses.length > L.steps.length && addresses.every((a) => typeof a === 'string' && onRunpod(a)), addresses.filter((a) => !onRunpod(a)));
+  check('every docs page named is on docs.runpod.io', L.checkedAgainst === 'https://docs.runpod.io' && L.steps.every((s) => new URL(s.doc).hostname === 'docs.runpod.io'));
+  // no step is empty
+  const blank = (v: unknown) => typeof v !== 'string' || !v.trim();
+  check('no step is empty', L.steps.every((s) => !['id', 'title', 'what', 'why', 'cost', 'doc'].some((k) => blank((s as any)[k])) && (s.yours === undefined || !blank(s.yours)) && s.go.length >= 1 && s.go.every((g: any) => !blank(g.label) && (g.kind !== 'website' || !blank(g.address)) && (g.kind !== 'tab' || !blank(g.tab)))), L.steps.map((s) => s.id));
+  check('the steps were checked on a real date', /^\d{4}-\d{2}-\d{2}$/.test(L.checkedAt) && !Number.isNaN(Date.parse(L.checkedAt)));
+  // what docs.runpod.io says today (Jan 2 2027): the pages moved, and the key page is Credentials
+  check('account: the docs page is Manage accounts (moved to accounts-billing), with the sign-up page', S.account!.doc === 'https://docs.runpod.io/accounts-billing/manage-accounts' && S.account!.go.some((g: any) => g.address === 'https://console.runpod.io/signup') && /\$80 an hour/.test(S.account!.cost));
+  check('credits: at least one hour of credits to start a pod; pods stop at $0; $10 to try', /at least one hour/.test(S.credits!.why) && /\$0/.test(S.credits!.why) && /\$10/.test(S.credits!.cost) && /Other/.test(S.credits!.what));
+  check('start: on RunPod it is Deploy, CPU, Deploy On-Demand; no CPU price is made up', /Deploy On-Demand/.test(S.start!.what) && /list no CPU prices/.test(S.start!.cost) && !/cents/i.test(S.start!.cost));
+  check('logs: the container log and the system log, under Logs', /container log/.test(S.logs!.what) && /system log/.test(S.logs!.what) && /Logs button/.test(S.logs!.what));
+  check('stop: the stopped volume disk price is the one in the docs', /\$0\.20 a GB a month/.test(S['stop-terminate']!.cost) && /network volume/.test(S['stop-terminate']!.what));
+  check('api-key: Credentials, API Keys, Create API Key, on the Credentials page', /Credentials, then the API Keys tab/.test(S['api-key']!.what) && /Create API Key/.test(S['api-key']!.what) && (S['api-key']!.go[0] as any).address === 'https://console.runpod.io/user/credentials' && S['api-key']!.doc === 'https://docs.runpod.io/get-started/credentials');
 
   /* ---------------------------------------------------------------- the place is kept after a reload */
 

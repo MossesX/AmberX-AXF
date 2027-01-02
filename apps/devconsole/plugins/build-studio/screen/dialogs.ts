@@ -4,21 +4,55 @@ import { raisedLimit, shortStamp } from '../orchorder';
 import { slotViews } from './orchestrator';
 import { COLUMNS, FLASH_MS, str, label, safe, cut, act, statusChip, stepChip, mut, modelOptions } from './shared';
 import type { Rec, Draw } from './shared';
+import type { SwitchState } from '../switch';
+import type { SlotLimitAnswer } from '../slotlimit';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export function dialogOf(d: Draw): Rec | null {
+/** The real numbers the slots dialog shows with its grid: the pipeline's switch and its slot limit (screen.ts hands them over). */
+export interface SlotsNumbers { sw: SwitchState | null; lim: SlotLimitAnswer | null }
+
+const usd = (n: number) => M.usdSaid(Math.round(n * 100) / 100);
+const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/**
+ * Where the steps run and why they wait, over the slots' grid: the same words and numbers as the switch over the
+ * badges (screen/settings.ts `switchBlocks`, from the same state) and the slot limit the pipeline runs by.
+ */
+export function slotsNumbersBlocks(n: SlotsNumbers | undefined, total: number): Rec[] {
+  const sw = n?.sw ?? null;
+  const lim = n?.lim ?? null;
+  if (!sw && !lim) return [];
+  const items: Rec[] = [];
+  if (sw) {
+    items.push(
+      { label: 'Slots are on', value: sw.where === 'vps' ? 'The VPS' : `RunPod, ${many(sw.pods, 'build pod')}`, chip: sw.where === 'vps' ? { label: 'VPS', tone: 'success' } : sw.waiting ? { label: 'RunPod, waiting', tone: 'warning' } : sw.usingVps ? { label: 'RunPod down: VPS', tone: 'warning' } : { label: 'RunPod', tone: 'success' } },
+      { label: 'Cost an hour', value: sw.where === 'vps' ? 'Nothing extra: the VPS is paid for already.' : `${sw.perHour === null ? 'Not known yet' : `${usd(sw.perHour)} an hour with every slot in use`}${sw.perHourNow > 0 ? `; ${usd(sw.perHourNow)} an hour right now` : ''}.` },
+      { label: 'Spent today', value: sw.today.set ? `${usd(sw.today.spent)} of ${usd(sw.mostPerDay)} (UTC day), ${usd(sw.today.left)} left.` : `${usd(sw.today.spent)}. No most-per-day limit is set.`, ...(sw.today.reached ? { chip: { label: 'Reached', tone: 'danger' } } : {}) },
+      { label: 'Running now', value: `${many(sw.running.vps, 'step')} on the VPS, ${sw.running.runpod} on RunPod.` },
+    );
+  }
+  items.push({ label: 'How many', value: lim ? `${many(total, 'slot')}, ${lim.mode === 'own' ? 'your own number' : 'automatic'}. ${lim.why}` : `${many(total, 'slot')}, the number set by hand in Build Studio's settings.` });
+  const blocks: Rec[] = [{ kind: 'facts', id: 'slots-numbers', items }];
+  if (sw && (sw.waiting || sw.usingVps)) {
+    blocks.push({ kind: 'note', id: 'slots-wait', tone: sw.code === 'day_limit' ? 'danger' : 'warning', title: sw.usingVps ? 'RunPod is down: new steps use the VPS' : sw.code === 'day_limit' ? 'The most per day is reached: new steps wait' : 'New steps wait', text: sw.why,
+      actions: [act('slots-settings', 'Where the steps run', 'go', { to: 'pipeline' }, { hint: 'The switch, the fallback and the most per day are in Settings, Pipeline' })] });
+  }
+  return blocks;
+}
+
+export function dialogOf(d: Draw, numbers?: SlotsNumbers): Rec | null {
   const g = d.live.dialog;
   if (!g) return null;
   const close = act('close', 'Close', 'dialog.close');
   if (g.kind === 'slots') {
-    const views = slotViews(d);
+    const views = slotViews(d, numbers?.sw?.where);
     const flash = typeof g.slot === 'number' && d.at - Number(g.at) < FLASH_MS ? g.slot : 0;
     const open: number[] = Array.isArray(g.open) ? g.open : [];
     return {
       id: 'slots', title: 'Step slots', size: 'wide', asset: 'dialog:build-studio.slots', close,
-      text: `${views.filter((v) => !v.free).length} of ${views.length} in use. A step run starts only in a free slot; how many there are is in Build Studio settings.`,
-      blocks: [{ kind: 'grid', id: 'slots', label: 'Step slots',
+      text: `${views.filter((v) => !v.free).length} of ${views.length} in use. A step run starts only in a free slot.${numbers?.sw ? ` ${numbers.sw.line}` : ' How many there are is in Build Studio settings.'}`,
+      blocks: [...slotsNumbersBlocks(numbers, views.length), { kind: 'grid', id: 'slots', label: 'Step slots',
         columns: d.narrow ? [{ id: 'slot', label: 'Slot', size: 'main' }, { id: 'status', label: 'Status', size: 'narrow' }] : [{ id: 'slot', label: 'Slot', size: 'main' }, { id: 'status', label: 'Status', size: 'narrow' }, { id: 'model', label: 'Model', size: 'narrow' }, { id: 'time', label: 'Running for', size: 'narrow' }],
         rows: views.map((v) => {
           const isOpen = open.includes(v.slot);
@@ -26,12 +60,13 @@ export function dialogOf(d: Draw): Rec | null {
           const it: M.Item | undefined = v.it;
           const st: Rec | undefined = v.st;
           const detail: Rec[] = v.free
-            ? [{ kind: 'state', id: `slot-free-${v.slot}`, state: 'empty', title: `Slot ${v.slot} is free`, text: 'Nothing runs in this slot. The next step that is due takes it.' }]
+            ? [{ kind: 'state', id: `slot-free-${v.slot}`, state: 'empty', title: `Slot ${v.slot} is free`, text: `Nothing runs in this slot. The next step that is due takes it${v.nextSaid ? `, on ${v.nextSaid}` : ''}.` }]
             : [
               { kind: 'facts', items: [
                 { label: 'Build', value: String(v.title), ...(it ? { chip: statusChip(it, d.at) } : {}) },
                 { label: 'Step', value: `${v.n} of ${v.total}: ${v.stepTitle}` },
                 { label: 'Lane', value: v.lane === 'test' ? 'Test lane' : 'Live' },
+                ...(v.whereSaid ? [{ label: 'Runs on', value: `${v.whereSaid}${v.pod ? ` (build pod ${v.pod})` : ''}` }] : []),
                 { label: 'Model', value: `${M.modelLabel(String(v.model))}${it && st ? ` (${M.pickedBy(M.stepModel(it, st).source)}): ${M.stepModel(it, st).why}` : ''}` },
                 { label: 'Running since', value: `${shortStamp(String(v.since))} (${v.ran})${st?.overtime ? `, past the ${M.stepCap(d.doc).minutes} minute cap` : ''}` },
                 ...(it ? [{ label: 'Steps done', value: `${M.runSteps(it).filter((x) => x.status === 'done').length} of ${v.total}` }] : []),

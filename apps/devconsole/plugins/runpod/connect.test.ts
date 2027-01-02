@@ -3,7 +3,8 @@
  *
  *   npx -y tsx apps/devconsole/plugins/runpod/connect.test.ts
  *
- * Fails when: the page is not valid page@1, the key field is not a password field or ever holds a value, the screen
+ * Fails when: it is not titled RunPod settings, is not the Connect screen while not connected or the connected state
+ * (Test, Replace, Remove, the most per hour) once connected, the page is not valid page@1, the key field is not a password field or ever holds a value, the screen
  * says anything but Connected / Not connected yet about the key, Test does not say works / wrong key / RunPod not
  * answering in plain words, Remove does not ask first and say what stops working, a technical word has no plain line,
  * a press has no command or voice cannot reach one, or the key shows in any drawn text, log line or said answer.
@@ -58,6 +59,8 @@ async function main() {
   check('the page is valid page@1', connectPageProblems(p).length === 0, connectPageProblems(p));
   check('a phone width is drawn as a phone', p.narrow === true && (await c.screen({ width: 1400 })).narrow === undefined);
   check('no key: it says Not connected yet', statusOf(p) === 'Not connected yet', statusOf(p));
+  check('it is RunPod\'s settings: titled so, and while not connected it is the Connect screen', p.title === 'RunPod settings' && blocksOf(p).some((b) => b.kind === 'head' && b.title === 'Connect RunPod') && keyFields(p).length === 1);
+  check('the way in is named Open RunPod settings, and "connect runpod" said is it', CONNECT_COMMANDS.find((x) => x.name === 'connect.show')!.label === 'Open RunPod settings' && c.heard('connect runpod')?.command === 'runpod.connect.show');
   const kf = keyFields(p);
   check('no key: one key field, a password field, empty', kf.length === 1 && kf[0][SECRET_FIELD] === true && kf[0].value === '' && kf[0].multiline === false && kf[0].required === true, kf);
   check('the key field has a plain line under it', typeof kf[0]?.hint === 'string' && kf[0].hint.length > 20);
@@ -89,6 +92,8 @@ async function main() {
   p = await page();
   check('a good key: Connected, kept on axHub', r.ok && r.connected === true && /^Connected\./.test(r.said) && settings.doc[KEY_SETTING] === GOOD_KEY, r);
   check('after saving the screen only says Connected', statusOf(p) === 'Connected' && keyFields(p).length === 0, statusOf(p));
+  check('connected: settings show that it is connected, not the Connect screen', blocksOf(p).some((b) => b.kind === 'head' && b.title === 'RunPod is connected') && !blocksOf(p).some((b) => b.kind === 'head' && b.title === 'Connect RunPod') && !blocksOf(p).some((b) => b.kind === 'form' && b.id === 'connect'));
+  check('connected: the most per hour is there too', fieldsOf(p).some((f: any) => f.id === 'limit'));
   check('connected: Test, Replace and Remove are there', !!press(p, 'test') && !!press(p, 'replace') && !!press(p, 'remove') && press(p, 'remove').tone === 'danger');
   check('the connected page is valid page@1', connectPageProblems(p).length === 0, connectPageProblems(p));
   let t = await tap(press(p, 'test'));

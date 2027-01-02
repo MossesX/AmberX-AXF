@@ -34,10 +34,10 @@ import { dialogOf } from './screen/dialogs';
 import { nav, notes } from './screen/nav';
 import { buildsSection, queueSection } from './screen/orchestrator';
 import { appsSection, byAppSection, plansSection } from './screen/plans';
-import { driverSection, pipelineSection } from './screen/settings';
+import { driverSection, pipelineSection, slotLimitNow, switchOf, type LimitDeps } from './screen/settings';
 import { fixesSection, testRunsSection } from './screen/testing';
 import { PLUGIN, PAGE_ADDRESS, PAGE_ASSET, SECTIONS, REFRESH_BUSY, REFRESH_IDLE, CONTAINERS, savedView, liveOf, s, str, isContainerPart, setContainer, containerOpen, containerPlanOf, closeGone, eyebrowOf } from './screen/shared';
-import type { Rec, ScreenDeps, Draw, ContainerPart } from './screen/shared';
+import type { Rec, Draw, ContainerPart } from './screen/shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -47,7 +47,12 @@ export type { Section, SavedView, ScreenDeps } from './screen/shared';
 
 /* ------------------------------------------------------------------ the screen */
 
-export function createScreen(deps: ScreenDeps) {
+/**
+ * `deps.slotsSwitch` and `deps.slotLimit` are the pipeline's own switch and slot limit (index.ts hands them over), so
+ * the switch, the Orchestrator's slots, the slots dialog and Settings → Pipeline show the numbers the steps really run
+ * by: where each step runs, the build pods, the price an hour, what was spent today and why new steps wait.
+ */
+export function createScreen(deps: LimitDeps) {
   /* ---------------- the page ---------------- */
 
   const screen: PluginRun = async (args, ctx) => {
@@ -83,7 +88,13 @@ export function createScreen(deps: ScreenDeps) {
     // one page header on every section (the shared piece, screen/shared.ts `pageHead`): a section's head that says
     // nothing over its title gets the eyebrow of where he is, and the id the desktop finds the header by
     body = body.map((b) => (b.kind === 'head' ? { ...b, id: b.id ?? 'head', eyebrow: b.eyebrow ?? eyebrowOf(live.section) } : b));
-    const dialog = dialogOf(d);
+    // the slots dialog shows the same numbers as the switch and the badges: the slot limit on the document, the switch's state
+    let dialog: Rec | null;
+    if (live.dialog?.kind === 'slots') {
+      const sw = await switchOf(deps, ctx).state().catch(() => null);
+      const lim = await slotLimitNow(deps, ctx);
+      dialog = dialogOf(lim ? { ...d, doc: M.withSlotLimit({ ...d.doc }, lim) } : d, { sw, lim });
+    } else dialog = dialogOf(d);
     if (!dialog) live.dialog = null;
     const busy = doc.items.some((it) => M.IN_PIPELINE.has(it.status)) || dialog?.id === 'slots';
     const c = (st: string) => doc.items.filter((it) => it.status === st).length;
