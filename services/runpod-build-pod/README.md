@@ -7,12 +7,36 @@ file is the contract it talks to.
 
 | File | What it is |
 |---|---|
-| `Dockerfile` (+ `Dockerfile.dockerignore`) | The image: Node 22, git, gh, Python 3, ripgrep, jq, tini, headless Claude Code, Chromium for Playwright (`WITH_BROWSER=0` leaves it out), six slot users. Build context = repo root; the ignore file lets in only this folder's runner files and `framework/schemas/model-policy.json`. |
+| `Dockerfile` (+ `Dockerfile.dockerignore`) | The image: Node 22, git, gh, Python 3, ripgrep, jq, tini, headless Claude Code, Chromium for Playwright (`WITH_BROWSER=0` leaves it out), 16 slot users (a pod uses as many as its power gives). Build context = repo root; the ignore file lets in only this folder's runner files and `framework/schemas/model-policy.json`. |
 | `start.sh` | What the pod runs: a quick repo fetch into the pod's mirror, then the runner. |
 | `runner.mjs` | The HTTP runner. Also `node runner.mjs warm <repo url>`. |
 | `step.sh` | One step: fetch → run → commit and push. The leader of the step's process group. |
 | `askpass.sh` | git's `GIT_ASKPASS`: answers with the step's own token from the step's own environment; holds nothing. |
 | `runner.test.mjs` | The tests (no RunPod, no Claude: a made-up step against a bare repo in a temp folder). |
+| `image.json` | The published image: `name` and `stableTag`. The workflow reads it; Build Studio's pool setting is filled from it. |
+
+## The published image
+
+`.github/workflows/runpod-build-pod.yml` builds this Dockerfile (context = repo root) and publishes it to ghcr.io when
+a file here (or `framework/schemas/model-policy.json`, or the workflow) changes on main, and by hand (Actions → *Build
+pod image* → Run workflow). Every run, pull requests too, first runs `runner.test.mjs`, builds the image, starts it and
+asks `/health` (and that `/idle` answers no one without the pod token), and scans the image for keys (its environment,
+labels and build history, login files, token shapes in `/opt/axf-pod /root /home /work /etc /tmp`). Pull requests stop
+there; main and a run by hand then push two tags:
+
+| Tag | What |
+|---|---|
+| `ghcr.io/mossesx/axf-build-pod:stable` | The one a pod starts from: the last image built on main. `name` + `stableTag` in `image.json`. |
+| `ghcr.io/mossesx/axf-build-pod:sha-<commit>` | The same image by the commit it was built from, to pin or roll back. |
+
+**Public or sign-in.** The repo is public and the image holds no key (the scan above, every run), so the package is
+meant to be **public** and RunPod pulls it with no registry sign-in. A new container package can come out private (GitHub's
+default on a first publish) and GitHub has no API to change that, so if the workflow says so it is one press by
+hand, once, after the first publish: https://github.com/users/MossesX/packages/container/package/axf-build-pod
+→ **Package settings** → **Danger Zone** → **Change visibility** → **Public** → type `axf-build-pod` → **I understand,
+change package visibility**. The workflow's last step makes an anonymous pull after every publish and says which it is
+(a warning with this press while it is still private). Until it is public, a pod needs registry sign-in (a ghcr.io
+read-only token from axHub's secret store as the pod's container registry auth).
 
 ```bash
 docker build -f services/runpod-build-pod/Dockerfile -t axf-build-pod:latest .
@@ -21,14 +45,22 @@ node services/runpod-build-pod/runner.test.mjs      # AXF_POD_DOCKER_TEST=1 also
 
 ## Making a pod
 
-One pod for every **6 slots** (`SLOTS_PER_POD`; `podsFor(slots)` in `runner.mjs` = `ceil(slots / 6)`). The pod is
-made from the image with these environment variables, and nothing else:
+**Slots per pod come from the pod's power, not a fixed 6.** The runner works out how many steps it runs side by side
+from the pod's size (`slotsFor` in `runner.mjs`): the smaller of cores / 1.25 and memory in GB / 2.5, at least 1 and
+at most 16 (`MAX_SLOTS`, the image's slot users). The size is read from `AXF_POD_CORES` / `AXF_POD_MEM_GB` when set,
+else RunPod's `RUNPOD_CPU_COUNT` / `RUNPOD_MEM_GB`, else the container's cgroup limits, else the machine. The default
+build pod (`cpu5c`, 8 vCPU / 16 GB) gives 6 (`SLOTS_PER_POD` is only that number); 4 vCPU / 8 GB gives 3, 16 vCPU /
+32 GB gives 12. `/health` and `/idle` say the pod's `slots` and `machine`, so the pipeline reads them rather than
+assuming; `podsFor(slots, perPod)` = `ceil(slots / perPod)`. The pod is made from the image with these environment
+variables, and nothing else:
 
 | Variable | What |
 |---|---|
 | `AXF_POD_TOKEN` | The pipeline's key to this runner (made fresh for the pod, kept by the pipeline on axHub). Without it the runner does not start. It is never handed to a step and is blacked out of every log and answer. |
 | `AXF_REPO_URL` | Optional: the repo to fetch at start (https, no sign-in in it). A public repo is ready before the first step; a private one is fetched by the first step with that step's key, and every step after only fetches what changed. |
-| `AXF_POD_SLOTS` | Optional, default 6. |
+| `AXF_POD_SLOTS` | Optional: a fixed number of slots in place of the one from the pod's power (at most 16). |
+| `AXF_POD_CORES`, `AXF_POD_MEM_GB` | Optional: the pod's size, when neither RunPod nor the cgroup says it. |
+| `AXF_POD_SAMPLE_MS` | Optional: how often a running step's processes are looked at for its usage (default 5000). |
 | `AXF_POD_PORT` | Optional, default 7300 (expose it as the pod's HTTP port; RunPod's proxy gives `https://<pod id>-7300.proxy.runpod.net`). |
 | `AXF_POD_STEP_TIMEOUT_MS` | Optional: a step's time limit when its start call names none (default 4 hours, at most 12). |
 
@@ -41,7 +73,7 @@ JSON. Every answer about a step carries the runner's `bootId`: a new `bootId` is
 
 ### Is it up: `GET /health` (no token)
 
-`200 {"ok": true, "$axf": "runpod-step-runner@1", "bootId": "…", "slots": 6}`
+`200 {"ok": true, "$axf": "runpod-step-runner@1", "bootId": "…", "slots": 6, "machine": {"cores": 8, "memGb": 16}}`
 
 ### Start a step: `POST /steps`
 
@@ -82,8 +114,18 @@ arguments), then anything left uncommitted is committed with `commitMessage` and
 { "$axf": "runpod-step-runner@1", "id": "…", "state": "running", "ended": false, "why": "", "exitCode": null,
   "branch": "…", "base": "main", "model": "fable", "modelId": "claude-fable-5-2", "slot": 1,
   "branchWas": "new", "startCommit": "<sha>", "commit": "", "pushed": false,
-  "startedAt": "…", "endedAt": "", "logLines": 120, "left": 0, "bootId": "…" }
+  "startedAt": "…", "endedAt": "", "logLines": 120, "left": 0, "bootId": "…",
+  "usage": { "cpuCores": 1.4, "cpuPeak": 3.9, "memGb": 2.1, "seconds": 812.4, "gpu": false,
+             "machine": { "cores": 8, "memGb": 16 }, "samples": 163 } }
 ```
+
+`usage` is what the step used, in the shape Build Studio's measuring reads (its `usageOfRunner`):
+the step's group and every process carrying its marker are looked
+at every 5 s (the first look after 0.5 s and one last look as it ends); `cpuCores` = its CPU seconds (with the ones of
+children it waited for) over its time, the average cores; `cpuPeak` = the most cores at once between two looks;
+`memGb` = the most resident memory its processes held together; `seconds` = start to end; `machine` = the pod's size.
+While the step runs it is what was used so far; once it ended it stays as it was. `null` before the first look (a
+step that ended within half a second), and the pipeline then measures time only.
 
 `state`: `starting` (fetching) → `running` → `pushing` → one of `done`, `failed`, `stopped`, `timeout`
 (`ended: true`). `done` means the branch is on GitHub at `commit` (`pushed: false` only when the branch was already
@@ -113,7 +155,7 @@ Drops an ended step and its log (`409 running` while it runs). The runner also k
 ### Is the pod idle: `GET /idle`
 
 ```json
-{ "$axf": "runpod-step-runner@1", "idle": true, "running": 0, "slots": 6, "free": 6,
+{ "$axf": "runpod-step-runner@1", "idle": true, "running": 0, "slots": 6, "machine": { "cores": 8, "memGb": 16 }, "free": 6,
   "idleSince": "…", "idleForMs": 612000, "stopAfterMs": 600000, "stopNow": true, "draining": false, "bootId": "…" }
 ```
 
@@ -124,7 +166,7 @@ starts when the pod starts and again whenever its last step ends.
 
 - They come in the start call and live only in the runner's memory and the step's environment: never a file, never a
   command line, never git's config (git asks `askpass.sh`, which reads the environment).
-- With the image's slot users (`axf-slot1`…`axf-slot6`, group `axf-steps`) the runner, as root, starts each step as
+- With the image's slot users (`axf-slot1`…`axf-slot16`, group `axf-steps`; a pod uses the first `slots` of them) the runner, as root, starts each step as
   its slot's user, with a folder (`/work/steps/<id>`: clone, home, temp, brief) that only that user can read, so no
   other step can read its environment or its files. Only the shared repo mirror is in the group.
 - When the step ends (done, failed, stopped, timeout), its keys are dropped from memory and its folder is removed.

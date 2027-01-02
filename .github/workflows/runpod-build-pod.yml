@@ -1,0 +1,142 @@
+name: Build pod image
+
+# Builds the RunPod build pod image (services/runpod-build-pod/Dockerfile, build context = repo root), tests it, and
+# publishes it to ghcr.io under the name and stable tag in services/runpod-build-pod/image.json, tagged by commit
+# (sha-<commit>) plus the stable tag. RunPod starts build pods from <name>:<stableTag>.
+#
+# Every run, pull requests too: the runner's tests, the image builds, the runner in it answers /health, and the image
+# is scanned for keys. Only a push to main (when these files change) and a run by hand publish.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'services/runpod-build-pod/**'
+      - 'framework/schemas/model-policy.json'
+      - '.github/workflows/runpod-build-pod.yml'
+  pull_request:
+    paths:
+      - 'services/runpod-build-pod/**'
+      - 'framework/schemas/model-policy.json'
+      - '.github/workflows/runpod-build-pod.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: runpod-build-pod-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LOCAL_TAG: axf-build-pod:ci
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Image name and stable tag (image.json)
+        id: img
+        run: |
+          set -euo pipefail
+          f=services/runpod-build-pod/image.json
+          name="$(jq -er '.name' "$f")"
+          stable="$(jq -er '.stableTag' "$f")"
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          case "$name" in
+            "ghcr.io/${owner}/"*) ;;
+            *) echo "::error file=$f::name must be ghcr.io/${owner}/<image> (ghcr.io names are lower case), got $name"; exit 1 ;;
+          esac
+          [[ "$stable" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$ ]] || { echo "::error file=$f::stableTag is not a docker tag: $stable"; exit 1; }
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "stable=$stable" >> "$GITHUB_OUTPUT"
+          echo "path=${name#ghcr.io/}" >> "$GITHUB_OUTPUT"
+
+      - name: Runner tests (runner.test.mjs)
+        run: node --test services/runpod-build-pod/runner.test.mjs
+
+      - name: Build the image
+        run: docker build -f services/runpod-build-pod/Dockerfile -t "$LOCAL_TAG" .
+
+      - name: The runner in the image answers /health
+        run: |
+          set -euo pipefail
+          tok="ci-$(openssl rand -hex 16)"
+          docker run -d --name axf-build-pod-ci -e AXF_POD_TOKEN="$tok" -p 127.0.0.1:7300:7300 "$LOCAL_TAG"
+          ok=""
+          for i in $(seq 1 60); do
+            if body="$(curl -fsS http://127.0.0.1:7300/health)"; then ok=1; break; fi
+            sleep 1
+          done
+          docker logs axf-build-pod-ci
+          [ -n "$ok" ] || { echo "::error::the runner did not answer /health in 60 s"; exit 1; }
+          echo "$body"
+          echo "$body" | jq -e '.ok == true and .["$axf"] == "runpod-step-runner@1" and (.slots >= 1) and (.machine.cores > 0) and (.machine.memGb > 0)' >/dev/null
+          # without the pod token the runner answers no one
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:7300/idle)" = 401 ]
+          idle="$(curl -fsS -H "Authorization: Bearer $tok" http://127.0.0.1:7300/idle)"
+          echo "$idle" | jq -e '.idle == true and .running == 0' >/dev/null
+          docker rm -f axf-build-pod-ci
+
+      - name: No key in the image
+        run: |
+          set -euo pipefail
+          shapes='gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-ant-[A-Za-z0-9_-]{10,}|xox[abprs]-[A-Za-z0-9-]{10,}|rpa_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+          # nothing declared: no key in the image's environment, labels or build history
+          envs="$(docker image inspect "$LOCAL_TAG" --format '{{json .Config.Env}} {{json .Config.Labels}}')"
+          if echo "$envs" | grep -Eiq 'TOKEN|SECRET|OAUTH|API_KEY|PASSWORD'; then echo "::error::the image declares a key: $envs"; exit 1; fi
+          if docker history --no-trunc "$LOCAL_TAG" | grep -Eq "$shapes"; then echo "::error::a key is in the image's build history"; exit 1; fi
+          # nothing written: no login files and no token shapes in the places a key could be left
+          found="$(docker run --rm --entrypoint sh "$LOCAL_TAG" -c '
+            ls -A /root /home/*/ /work/mirrors /work/steps 2>/dev/null | grep -E "\.claude|\.credentials|\.git-credentials|hosts\.yml|\.env$|\.netrc|\.npmrc|\.docker" || true
+            grep -rlE "'"$shapes"'" /opt/axf-pod /root /home /work /etc /tmp 2>/dev/null || true
+          ')"
+          if [ -n "$found" ]; then echo "::error::the image holds something like a key:"; echo "$found"; exit 1; fi
+          echo "no key in the image"
+
+      - name: Publish to ghcr.io (commit tag + stable tag)
+        if: github.event_name != 'pull_request'
+        env:
+          NAME: ${{ steps.img.outputs.name }}
+          STABLE: ${{ steps.img.outputs.stable }}
+        run: |
+          set -euo pipefail
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag "$LOCAL_TAG" "$NAME:sha-${GITHUB_SHA}"
+          docker tag "$LOCAL_TAG" "$NAME:$STABLE"
+          docker push "$NAME:sha-${GITHUB_SHA}"
+          docker push "$NAME:$STABLE"
+          docker logout ghcr.io
+          {
+            echo "### Build pod image published"
+            echo "- \`$NAME:$STABLE\`"
+            echo "- \`$NAME:sha-${GITHUB_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Can RunPod pull it without a sign-in?
+        if: github.event_name != 'pull_request'
+        env:
+          NAME: ${{ steps.img.outputs.name }}
+          IMGPATH: ${{ steps.img.outputs.path }}
+          STABLE: ${{ steps.img.outputs.stable }}
+        run: |
+          set -euo pipefail
+          # An anonymous pull, as RunPod makes one with no registry sign-in.
+          anon="$(curl -fsS "https://ghcr.io/token?scope=repository:${IMGPATH}:pull" | jq -r '.token // empty' || true)"
+          code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer ${anon}" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json' \
+            "https://ghcr.io/v2/${IMGPATH}/manifests/${STABLE}")"
+          if [ "$code" = 200 ]; then
+            echo "The package is public: RunPod pulls $NAME:$STABLE with no sign-in." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            pkg="${IMGPATH#*/}"
+            msg="The package is not public yet (anonymous pull answered $code), so RunPod cannot pull $NAME:$STABLE without a registry sign-in. GitHub has no API for package visibility; once, by hand: https://github.com/users/${GITHUB_REPOSITORY_OWNER}/packages/container/package/${pkg} -> Package settings -> Danger Zone -> Change visibility -> Public -> type the package name -> I understand, change package visibility."
+            echo "::warning::$msg"
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          fi
