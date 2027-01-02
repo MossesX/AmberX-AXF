@@ -23,6 +23,16 @@ Fails when:
 - a restart in the middle of a step loses the step, or a launch that was cut off holds the line
 - a console that does not answer, or a second pass at the same time, breaks anything
 - switching it off does not tell Build Studio, or the driver cannot be handed back afterwards
+- WHERE A STEP RUNS (section 11: the real Build Studio and RunPod app, a made-up RunPod whose pods really commit and
+  push): with VPS slots on anything changes, or Build Studio is not asked, told the end and handed the measurement;
+  with RunPod slots on a step is started on the VPS, is sent to a pod before its start point is on GitHub, without
+  its brief, branch or own keys, or a key shows up on the host; a finished pod step's branch is not brought back
+  into the build (files, fence, merge, PR, main); a wait for RunPod (no limit, not answering, no keys) starts
+  something, fails something or uses a try; Build Studio not answering sends a step to the VPS with the fallback
+  off, or does not with it on; a pod dying makes its step done, failed or a try; a run that fails on its pod is not
+  tried again; flipping the switch either way stops or moves a running step; pause, a person's Stop or a recall do
+  not work on a pod step; fewer than fourteen steps run at once on RunPod when the slot limit allows more than 12;
+  anything is left running, or kept, when it is over
 """
 from __future__ import annotations
 
@@ -1129,6 +1139,512 @@ except subprocess.TimeoutExpired:
     pass   # ended with its whole group at exit (_end_console)
 import shutil  # noqa: E402
 
+# 11. each step goes where the switch says: RunPod or the VPS ─────────────────────────────────────────────────────────
+# A console of its own: the real shell with the real Build Studio, the real RunPod app and the Pipeline plugin, loaded
+# from their folders. Made up: RunPod itself (api.runpod.io) and the runner on each build pod, behind fetch. A made-up
+# pod really does its step: it clones the step's branch from the scratch origin, changes the step's files, commits
+# and pushes, so what comes back to the host is real git. Everything is driven by `drive.one_pass`, as the timer runs it.
+POD_CONSOLE = r"""
+import * as http from 'node:http';
+import * as path from 'node:path';
+import * as url from 'node:url';
+import * as fs from 'node:fs';
+import * as cp from 'node:child_process';
+
+const [repo, origin, work] = process.argv.slice(2);
+const imp = (p: string) => import(url.pathToFileURL(path.join(repo, p)).href);
+const { createAmberxShell } = await imp('framework/core/amberx-shell.ts');
+const { createPluginLoader } = await imp('framework/core/amberx-plugin-loader.ts');
+const { createAppRegistry } = await imp('framework/core/amberx-apps.ts');
+const { readPluginFolders } = await imp('apps/devconsole/server/files.ts');
+const { pluginSource } = await imp('apps/devconsole/server/plugins.ts');
+const { createDataStore, memoryBackend, ownerStore } = await imp('framework/core/data-store.mjs');
+
+const RP_KEY = 'made-up-runpod-key-0123456789';
+const rp: any = { pods: [], made: [], balance: 40, down: false, hold: false, n: 0, doorDown: false };
+const runners = new Map<string, any>();
+const starts: any[] = [];   // every step a made-up pod was sent, in order
+const runnerOf = (pod: string) => { if (!runners.has(pod)) runners.set(pod, { bootId: `boot-${pod}`, steps: new Map(), starts: [], usage: { cpuCores: 0.3, cpuPeak: 0.6, memGb: 0.4, seconds: 12.4, gpu: false, machine: { cores: 8, memGb: 16 }, samples: 3 } }); return runners.get(pod); };
+const stopped: string[] = [];   // every step a made-up pod was told to stop
+const res = (status: number, body?: unknown) => ({ status, ok: status < 400, text: async () => (body === undefined ? '' : JSON.stringify(body)), json: async () => body, body: null });
+const CPUS = [{ id: 'cpu5c', name: 'Compute', group: 'cpu5', vcpu: { min: 2, max: 64 }, ramGbPerVcpu: 2, price: { securePerVcpu: 0.03 }, availability: 'HIGH' }];
+const onOrigin = (branch: string): string => { try { return cp.execFileSync('git', ['--git-dir', origin, 'rev-parse', '--verify', '-q', `refs/heads/${branch}`], { encoding: 'utf8' }).trim(); } catch { return ''; } };
+
+/** A made-up pod does its step for real: the step's branch from the origin, its files changed, committed and pushed. */
+function finish(r: any, st: any, how = 'done') {
+  if (st.ended) return;
+  if (how !== 'done') { Object.assign(st, { state: 'failed', ended: true, why: 'The run ended with code 1.', exitCode: 1, usage: r.usage }); return; }
+  const dir = fs.mkdtempSync(path.join(work, 'pod-'));
+  const git = (...a: string[]) => cp.execFileSync('git', ['-c', 'user.name=pod', '-c', 'user.email=pod@pod', ...a], { cwd: dir, encoding: 'utf8' }).trim();
+  try {
+    cp.execFileSync('git', ['clone', '-q', '--branch', st.branch, origin, dir]);
+    const m = /Files this step may touch:\n((?:- .+\n?)+)/.exec(st.brief);
+    const files = m ? m[1].split('\n').map((x: string) => x.replace(/^- /, '').trim()).filter((x: string) => x && !x.endsWith('/')) : ['pod.txt'];
+    for (const f of files) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), `changed on a pod by ${st.id}\n`); }
+    git('add', '-A'); git('commit', '-qm', st.commitMessage || 'a step on a pod'); git('push', '-q', 'origin', `HEAD:refs/heads/${st.branch}`);
+    Object.assign(st, { state: 'done', ended: true, commit: git('rev-parse', 'HEAD'), exitCode: 0, usage: r.usage });
+    st.log.push('committed and pushed');
+  } catch (e: any) {
+    Object.assign(st, { state: 'failed', ended: true, why: `the made-up pod could not do its step: ${String(e?.message ?? e).slice(0, 300)}`, exitCode: 1 });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
+(globalThis as any).fetch = async (u: string, init: any = {}) => {
+  const at = new URL(String(u));
+  const m = String(init.method ?? 'GET');
+  const body = typeof init.body === 'string' && init.body ? JSON.parse(init.body) : null;
+  const bearer = String(init.headers?.authorization ?? init.headers?.Authorization ?? '');
+  const onPod = at.hostname.match(/^([a-z0-9]+)-7300\.proxy\.runpod\.net$/);
+  if (onPod) {
+    const pod = rp.pods.find((x: any) => x.id === onPod[1]);
+    if (!pod || pod.status !== 'RUNNING') throw new Error('the pod is not there');
+    const r = runnerOf(onPod[1]!);
+    const route = at.pathname;
+    if (route === '/health') return res(200, { ok: true, $axf: 'runpod-step-runner@1', bootId: r.bootId, slots: 16, machine: { cores: 64, memGb: 128 } });
+    if (bearer !== `Bearer ${pod.env?.AXF_POD_TOKEN}`) return res(401, { error: 'unauthorized' });
+    const tell = (st: any) => ({ $axf: 'runpod-step-runner@1', id: st.id, state: st.state, ended: st.ended, why: st.why ?? '', exitCode: st.ended ? (st.exitCode ?? 0) : null, branch: st.branch, commit: st.commit ?? '', pushed: !!st.commit, left: 0, bootId: r.bootId, usage: st.usage ?? null });
+    if (route === '/steps' && m === 'GET') return res(200, { steps: [...r.steps.values()].map(tell) });
+    if (route === '/steps' && m === 'POST') {
+      if (r.steps.has(body.id)) return res(409, { error: 'exists', bootId: r.bootId });
+      const st: any = { id: body.id, state: 'running', ended: false, branch: body.branch, brief: String(body.step ?? body.brief ?? ''), commitMessage: body.commitMessage, usage: null,
+        log: ['::axf-phase run', `the step said its key: ${body.secrets?.GITHUB_TOKEN ?? ''}`, 'working'] };
+      starts.push({ pod: onPod[1], id: body.id, repo: body.repo, branch: body.branch, model: body.model, brief: st.brief.length, keys: Object.keys(body.secrets ?? {}).sort(), claude: body.secrets?.CLAUDE_CODE_OAUTH_TOKEN ?? '',
+        startPoint: onOrigin(body.branch) });
+      r.steps.set(body.id, st);
+      if (!rp.hold) setTimeout(() => finish(r, st), 40);
+      return res(202, tell(st));
+    }
+    const one = route.match(/^\/steps\/([^/]+)(\/log|\/stop)?$/);
+    const st = one ? r.steps.get(decodeURIComponent(one[1]!)) : null;
+    if (!one || !st) return res(404, { error: 'unknown', bootId: r.bootId });
+    if (one[2] === '/log') { const from = Number(at.searchParams.get('from')) || 0; return res(200, { from, next: st.log.length, dropped: 0, lines: st.log.slice(from), ended: st.ended, state: st.state }); }
+    if (one[2] === '/stop') { if (!st.ended) { st.state = 'stopped'; st.ended = true; st.usage = r.usage; stopped.push(st.id); } return res(200, tell(st)); }
+    if (m === 'DELETE') { r.steps.delete(st.id); return res(200, { ok: true }); }
+    return res(200, tell(st));
+  }
+  if (at.hostname !== 'api.runpod.io') return res(404, { error: 'not made up' });
+  if (rp.down) throw new Error('connect ECONNREFUSED');
+  const route = at.pathname;
+  if (bearer !== `Bearer ${RP_KEY}`) return res(401, { error: 'unauthorized' });
+  if (m === 'GET' && route === '/v2/pods') return res(200, { pods: rp.pods });
+  if (m === 'POST' && route === '/v2/pods') {
+    rp.made.push(body.name);
+    // a made-up build pod is a big one (64 cores, 128 GB): the slot limit worked out from its power is more than 12
+    const pod = { id: `bp${++rp.n}x`, name: body.name, status: 'RUNNING', cost: 0.24, cpu: { ...body.cpu, vcpuCount: 64 }, image: body.image, env: body.env, ports: body.ports, memoryInGb: 128 };
+    rp.pods.push(pod);
+    return res(200, pod);
+  }
+  const one = route.match(/^\/v2\/pods\/([^/]+)(\/action)?$/);
+  if (one) {
+    const pod = rp.pods.find((x: any) => x.id === one[1]);
+    if (!pod) return res(404, { error: 'not found' });
+    if (one[2]) pod.status = body?.action === 'stop' ? 'EXITED' : 'RUNNING';
+    return res(200, pod);
+  }
+  if (route === '/v2/catalog/cpus') return res(200, { cpus: CPUS });
+  if (route === '/v2/catalog/gpus') return res(200, { gpus: [] });
+  if (route === '/v2/billing/balance') return res(200, { balanceAmount: rp.balance, billingMode: 'PREPAID' });
+  if (route === '/v2/account/limits') return res(200, { spendRate: { limit: null, current: 0 } });
+  if (route === '/v2/registries' && m === 'GET') return res(200, { registries: [] });
+  return res(404, { error: 'not made up' });
+};
+
+const pluginsDir = path.join(repo, 'apps/devconsole/plugins');
+const appManifest = JSON.parse(fs.readFileSync(path.join(repo, 'apps/devconsole/app.manifest.json'), 'utf8'));
+const data = createDataStore({ backend: memoryBackend(), by: 'svc:test' });
+const store = (owner: string) => ownerStore(data, owner);
+const boot = async () => {
+  const shell = createAmberxShell({ store });
+  const loader = createPluginLoader({ shell, source: pluginSource(readPluginFolders(pluginsDir)), store });
+  const rpApp = await loader.load('runpod');
+  const apps = createAppRegistry({ shell, catalog: [appManifest], loader, store });
+  await apps.restore();
+  const pipe = await loader.load('pipeline');
+  return { shell, loader, rpApp, pipe };
+};
+// the look interval is read once, when Build Studio's parts are made: it is set first, then the console is started again
+const first = await boot();
+await first.shell.run('build-studio.settings.set', { key: 'pods.pollSeconds', value: 0.05 });
+for (const id of ['pipeline', 'build-studio', 'runpod']) await first.loader.unload(id).catch(() => undefined);
+const { shell, rpApp, pipe } = await boot();
+const run = (command: string, args: Record<string, unknown> = {}) => shell.run(command, args) as Promise<any>;
+
+const state = () => ({
+  pods: rp.pods.map((p: any) => ({ id: p.id, status: p.status })), made: rp.made.length,
+  starts, stopped,
+  steps: [...runners.entries()].flatMap(([pod, r]: any) => [...r.steps.values()].map((s: any) => ({ pod, id: s.id, state: s.state, ended: s.ended, branch: s.branch }))),
+});
+const server = http.createServer((req: any, res2: any) => {
+  let body = '';
+  req.on('data', (d: any) => { body += d; });
+  req.on('end', async () => {
+    const send = (status: number, d: unknown) => { res2.writeHead(status, { 'content-type': 'application/json' }); res2.end(JSON.stringify(d)); };
+    try {
+      const args = body.trim() ? JSON.parse(body) : {};
+      if (req.method === 'POST' && req.url === '/api/shell/run') {
+        if (rp.doorDown && String(args.command) === 'build-studio.pipeline.step') return send(500, { ok: false, code: 'failed', message: 'made up: Build Studio does not answer for the step' });
+        const r = await run(String(args.command), args.args ?? {});
+        return send(r.ok ? 200 : r.code === 'not_available' ? 404 : r.code === 'invalid' ? 400 : 500, r);
+      }
+      if (req.method === 'POST' && req.url === '/test/hand-over') {
+        const st = { ok: true, rev: 1, items: [], queue: [], control: { paused: false }, pipeline: { id: 'none', label: 'No pipeline', built: false, state: 'off', note: '' }, apps: [] };
+        const read = await run('build-studio.driver.sync', { state: st, by: 'test' });
+        return send(200, { read, took: await run('build-studio.driver.take', { confirm: true, by: 'test' }), loaded: [rpApp.ok, pipe.ok] });
+      }
+      if (req.method === 'POST' && req.url === '/test/rp') { for (const k of ['hold', 'down', 'balance', 'doorDown']) if (k in args) rp[k] = args[k]; return send(200, state()); }
+      if (req.method === 'POST' && req.url === '/test/finish') {
+        for (const r of runners.values()) for (const st of r.steps.values()) if (!st.ended && (!args.id || String(st.id).includes(args.id) || String(st.branch).includes(args.id))) finish(r, st, args.how ?? 'done');
+        return send(200, state());
+      }
+      if (req.method === 'POST' && req.url === '/test/kill-pods') { rp.pods.splice(0, rp.pods.length); runners.clear(); return send(200, state()); }   // RunPod no longer has them, and what ran on them is gone
+      if (req.method === 'GET' && req.url === '/test/key') return send(200, { key: RP_KEY });
+      if (req.method === 'POST' && req.url === '/test/stop') { send(200, { ok: true }); server.close(); setTimeout(() => process.exit(0), 50); return; }
+      return send(404, { ok: false, code: 'not_available', message: 'no such path' });
+    } catch (e) { send(500, { ok: false, code: 'failed', message: e instanceof Error ? e.message : String(e) }); }
+  });
+});
+await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+console.log(`pipeline test console: http://127.0.0.1:${(server.address() as any).port}`);
+"""
+print("\nWhere a step runs: RunPod or the VPS (real Build Studio and RunPod app, a made-up RunPod, real git)")
+T2 = TMP / "pods"
+T2.mkdir()
+ORIGIN, SCR, HD, PV1 = T2 / "origin.git", T2 / "scratch", T2 / "headless", T2 / "pv1"
+sh("init", "-q", "--bare", "-b", "main", str(ORIGIN))
+sh("clone", "-q", str(ORIGIN), str(SCR))
+for f in ("m.py", "n.py", "o.py", "x.py", *(f"f{i}.py" for i in range(1, 15))):
+    (SCR / f).write_text(f"{f}\n")
+sh("add", "-A", cwd=SCR); sh("commit", "-qm", "base", cwd=SCR); sh("push", "-q", "origin", "HEAD:main", cwd=SCR)
+HD.mkdir()
+shutil.copy(stub, HD / "stub.sh"); shutil.copy(ghs, HD / "gh.sh")
+(T2 / "console.mts").write_text(POD_CONSOLE)
+(T2 / "podwork").mkdir()
+CLAUDE_KEY, GH_KEY = "worker-sign-in-7Q2x9LmN4pR8sT1vZZ", "app-token-5Yh3KdW8zB6cF0aEQQ"
+keys_sh = T2 / "keys.sh"
+keys_sh.write_text(f"#!/usr/bin/env bash\n[ -f \"{T2}/no-keys\" ] && exit 0\necho CLAUDE_CODE_OAUTH_TOKEN={CLAUDE_KEY}\necho GITHUB_TOKEN={GH_KEY}\n")
+keys_sh.chmod(0o755)
+console = subprocess.Popen(["npx", "-y", "tsx", str(T2 / "console.mts"), str(REPO), str(ORIGIN), str(T2 / "podwork")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                           cwd=str(REPO), start_new_session=True)
+line = ""
+for _ in range(600):
+    line = console.stdout.readline()
+    if "pipeline test console:" in line or console.poll() is not None:
+        break
+m = re.search(r"http://127\.0\.0\.1:(\d+)", line)
+if not m:
+    print(f"the console with the made-up RunPod did not start: {line}{console.stdout.read() if console.poll() is not None else ''}")
+    sys.exit(1)
+URL = f"http://127.0.0.1:{m.group(1)}"
+os.environ.update(
+    AXF_PIPELINE_DOOR=URL, AXF_PIPELINE_OLD="off", AXF_PIPELINE_V1_DIR=str(PV1), AXF_PIPELINE_REPO=str(SCR), AXF_PIPELINE_HEADLESS=str(HD / "stub.sh"),
+    AXF_HEADLESS_DIR=str(HD), AXF_PIPELINE_GH=str(HD / "gh.sh"), AXF_PIPELINE_GATE="", AXF_PIPELINE_STEP_KEYS=str(keys_sh),
+    AXF_PIPELINE_POD_REPO="https://made-up.example/scratch.git", STUB_TOUCH="m.py", STUB_EXIT="0", STUB_HOLD="", STUB_CMD="")
+D, PV, DRV, ST = load_drive()
+L = PV.launcher
+
+
+def rp(**set_) -> dict:
+    return http("POST", "/test/rp", set_)
+
+
+def step_do(what: str, **args) -> dict:
+    return bs("pipeline.step", {"do": what, **args})
+
+
+def runs_going() -> list[str]:
+    return [f"{r['id']} ({r['state']} on {r['where']})" for r in step_do("list").get("runs") or [] if not r.get("over")]
+
+
+def live_pass() -> dict:
+    return run("pipeline.status")["passes"]["live"]
+
+
+def until(cond, n: int = 200, gap: float = 0.05) -> bool:
+    for _ in range(n):
+        if cond():
+            return True
+        time.sleep(gap)
+    return False
+
+
+def pod_steps(part: str = "") -> list[dict]:
+    return [s for s in rp()["steps"] if part in s["id"] or part in s["branch"]]
+
+
+def origin_heads() -> list[str]:
+    return [ln.split("refs/heads/")[-1] for ln in sh("ls-remote", "--heads", str(ORIGIN)).splitlines()]
+
+
+def run_refs() -> list[str]:
+    return sh("for-each-ref", "--format=%(refname)", "refs/pv1-run", "refs/pv1-end", "refs/pv1-pushed", "refs/pv1-pod", cwd=SCR).split()
+
+
+def name_of(pid: str, sid: str) -> str:
+    return f"pv1-{pid}-{sid}"[:48]
+
+
+over = http("POST", "/test/hand-over")
+check(over["took"].get("switched") is True and over["loaded"] == [True, True], "Build Studio, the RunPod app and the Pipeline plugin load into one shell, and the driver is here", over)
+check(run("pipeline.on", {"confirm": True, "by": "Brett"}).get("switched") is True and bs("builds-at-once", {"value": 5}).get("ok") is True, "the pipeline is switched on")
+
+# 11a. the switch on VPS: nothing changes, and Build Studio counts and measures the step
+pa, (sa,) = new_plan("On the VPS", [{"title": "edit m", "files": ["m.py"]}])
+bs("queue", {"id": pa})
+os.environ["STUB_HOLD"] = "1"
+a_pass()
+row = next((r for r in step_do("list").get("runs") or [] if r["id"] == f"{pa}/{sa}"), {})
+check(step_of(pa)["status"] == "running" and launches() == [name_of(pa, sa)] and rp()["made"] == 0 and not rp()["starts"],
+      "VPS slots on: the step is started by the host's own launcher, as before, and no pod is made", [step_of(pa).get("status"), launches(), rp()])
+check(row.get("where") == "vps" and row.get("runBy") == "host" and row.get("state") == "running" and (step_of(pa).get("place") or {}).get("where") == "vps",
+      "and Build Studio was asked first: it placed the step on the VPS and holds its slot", row)
+(HD / f"go-{name_of(pa, sa)}").write_text("")
+os.environ["STUB_HOLD"] = ""
+check(ended(name_of(pa, sa)), "(the run ends)")
+time.sleep(0.3)   # the keeper's last look: what the run used is kept under its name
+a_pass()
+row = next((r for r in step_do("list").get("runs") or [] if r["id"] == f"{pa}/{sa}"), {})
+check(plan_of(pa)["status"] == "testing" and step_of(pa)["status"] == "done" and step_of(pa)["files"] == ["m.py"] and row.get("state") == "done" and row.get("over") is True,
+      "the ended run is collected as before (done, its files, the PR), and Build Studio is told it is over: its slot is free", [plan_of(pa)["status"], row])
+hist = run("runpod.power.sources").get("history") or {}
+mine = [x for x in [*(hist.get("measurements") or []), *(hist.get("timeOnly") or [])] if x.get("step") == sa]
+check(until(lambda: any(x.get("step") == sa for x in [*((run("runpod.power.sources").get("history") or {}).get("measurements") or []), *((run("runpod.power.sources").get("history") or {}).get("timeOnly") or [])]), 40),
+      "its measurement reaches the RunPod app's usage table, like a step on a pod", mine)
+check(not run_refs() and not runs_going(), "nothing is kept of the run once it is settled", [run_refs(), runs_going()])
+na = plan_of(pa)["build"]["pr"]["number"]
+green(pa); pr_view(na, pa)
+check(passes_until(lambda: plan_of(pa)["status"] == "landed", 6), "and the build lands as before", plan_of(pa)["status"])
+
+kept = D.report_power(PV, ST.Door(), ST.Refused)
+src = run("runpod.power.sources")
+check(kept.get("vps") is True and (src.get("vps") or {}).get("cores") == os.cpu_count() and "vps" not in (src.get("unknown") or []),
+      "every pass tells the RunPod app the VPS as the host reads it, for the slot limit (the Claude accounts too, where the routing is read)", [kept, src.get("vps"), src.get("unknown")])
+ROUTING = {"buildAccount": "", "config": {"excluded": ["keep-out"], "limits": {"building": 5}, "perAccount": {"sub-a": {"label": "A", "building": 3}}},
+           "accounts": [{"name": "sub-a", "kind": "subscription", "usageLeft": 0.48}, {"name": "sub-b", "kind": "subscription", "usageLeft": 1, "limited": {"until": "x"}},
+                        {"name": "key-a", "kind": "api", "usageLeft": 1}, {"name": "keep-out", "kind": "subscription", "usageLeft": 1}]}
+
+
+class _Routed:   # the pieces with a made-up account routing (deploy/claude-workers.mjs status)
+    class jam:
+        @staticmethod
+        def _json(*_a):
+            return ROUTING
+
+
+pw_ = D.host_power(_Routed)
+check(pw_.get("accounts") == [{"id": "sub-a", "name": "A", "atOnce": 3, "left": 0.48}, {"id": "sub-b", "name": "sub-b", "atOnce": 5, "left": 0.0}],
+      "the accounts told are the subscription accounts builds may run on, each with how many runs it carries and what is left: never an API key, never one kept out of builds", pw_.get("accounts"))
+
+# 11b. RunPod slots on, and what is in the way says so: the step waits, is not failed, and never goes to the VPS
+check(bs("slots.runpod", {"confirm": True, "by": "Brett"}).get("ok") is True and bs("slots.which")["switch"]["where"] == "runpod", "the switch is turned to RunPod slots")
+pw, (sw1,) = new_plan("Waits for RunPod", [{"title": "edit n", "files": ["n.py"]}])
+bs("queue", {"id": pw})
+n_launch = len(launches())
+a_pass(); a_pass()
+stp, lp_ = step_of(pw), live_pass()
+check(plan_of(pw)["status"] == "building" and stp["status"] == "todo" and "most-per-day" in (stp.get("result") or "") and stp["result"].startswith("waiting, not failed")
+      and len(launches()) == n_launch and rp()["made"] == 0 and not lp_["stuck"] and "wait" in lp_["note"] and "most-per-day" in lp_["note"],
+      "no most-per-day limit: the step waits and says why on its row and in the pass; it is not started, not failed, not stuck, and does not go to the VPS", [stp, lp_.get("note"), lp_.get("stuck")])
+check(not sh("for-each-ref", "--format=%(refname)", "refs/pv1-jam", cwd=SCR) and "try" not in (stp.get("result") or "").lower().replace("not counted as a try", ""),
+      "a wait uses no try")
+bs("slots.day-limit", {"value": 5, "by": "Brett"})
+check(run("runpod.connect.save", {"key": http("GET", "/test/key")["key"]}).get("ok") is True and run("runpod.connect.limit", {"value": 2}).get("ok") is True,
+      "(the most per day, the RunPod key and the most per hour are set)")
+rp(down=True)
+a_pass()
+check(step_of(pw)["status"] == "todo" and "not answering" in (step_of(pw).get("result") or "").lower() and len(launches()) == n_launch, "RunPod not answering: it waits and says so", step_of(pw))
+(T2 / "no-keys").write_text("")
+rp(down=False, hold=True)
+a_pass(); a_pass()
+stp = step_of(pw)
+check(stp["status"] == "todo" and "keys" in (stp.get("result") or "") and not rp()["starts"] and len(launches()) == n_launch and not live_pass()["stuck"],
+      "no keys for a pod on this host: the step waits with the reason, nothing is sent to a pod and nothing fails", [stp, live_pass().get("note")])
+(T2 / "no-keys").unlink()
+
+# 11c. Build Studio cannot be asked: the step waits; it goes to the VPS only with the fallback on
+rp(doorDown=True)
+a_pass()
+lp_ = live_pass()
+check(step_of(pw)["status"] == "todo" and len(launches()) == n_launch and not rp()["starts"] and any(x["reason"] == f"switch-{sw1}" for x in lp_["stuck"]),
+      "Build Studio does not answer where the step goes: the step waits (the build is held and Brett is told), and nothing goes to the VPS by itself", lp_)
+check(bs("slots.fallback", {"on": True, "by": "Brett"}).get("ok") is True, "(the fallback is switched on)")
+os.environ.update(STUB_TOUCH="n.py", STUB_HOLD="")
+a_pass()
+check(launches()[n_launch:] == [name_of(pw, sw1)] and not rp()["starts"], "with the fallback on it runs on the VPS", [launches()[n_launch:], step_of(pw)])
+rp(doorDown=False)
+bs("slots.fallback", {"on": False, "by": "Brett"})
+check(ended(name_of(pw, sw1)) and passes_until(lambda: plan_of(pw)["status"] == "testing", 4), "(and is collected as any run)", plan_of(pw)["status"])
+bs("recall", {"id": pw, "by": "test", "why": "drill over"})
+check(passes_until(lambda: plan_of(pw)["status"] in ("planned", "queued"), 4), "(the drill's build is recalled)", plan_of(pw)["status"])
+
+# 11d. a whole build of several steps on pods, to its PR and to main
+pb, sb = new_plan("Three steps on pods", [{"title": "edit f1", "files": ["f1.py"]}, {"title": "edit f2", "files": ["f2.py"]}, {"title": "edit f3", "files": ["f3.py"]}])
+bs("queue", {"id": pb})
+n_launch = len(launches())
+check(passes_until(lambda: all(s["status"] == "running" for s in plan_of(pb)["steps"]) and len(pod_steps(pb)) == 3, 6),
+      "RunPod slots on: the three steps of a build are sent to build pods side by side", [[s["status"] + ": " + str(s.get("result"))[:120] for s in plan_of(pb)["steps"]], rp(), live_pass().get("note")])
+starts = [x for x in rp()["starts"] if pb in x["id"] or pb in x["branch"]]
+check(len(launches()) == n_launch and rp()["made"] >= 1, "nothing of them is started on the VPS, and a build pod was made", [launches()[n_launch:], rp()["made"]])
+check(len(starts) == 3 and all(x["startPoint"] for x in starts) and {x["branch"] for x in starts} == {f"claude/pv1-{pb}-step-{s}" for s in sb},
+      "each step's start point was on GitHub before its pod started it: the step's own branch, pushed first", starts)
+check(all(x["repo"] == "https://made-up.example/scratch.git" and x["keys"] == ["CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN"] and x["claude"] == CLAUDE_KEY and x["model"] in ("opus", "fable") and x["brief"] > 200 for x in starts),
+      "each is sent its repo, its branch, its whole brief, its model and its own keys", [{**x, "claude": "…"} for x in starts])
+check(all((s.get("place") or {}).get("where") == "runpod" for s in plan_of(pb)["steps"]) and len(runs_going()) == 3, "Build Studio shows each step on its pod", runs_going())
+everything = json.dumps([plan_of(pb), live_pass(), run("pipeline.alerts")]) + "".join(f.read_text(errors="replace") for f in PV1.rglob("*") if f.is_file() and f.suffix in (".log", ".md", ".json"))
+every_ref = "".join(sh("cat-file", "-p", r, cwd=SCR) for r in run_refs() if r.startswith(("refs/pv1-run", "refs/pv1-end")))
+check(CLAUDE_KEY not in everything + every_ref and GH_KEY not in everything + every_ref, "a step's keys are in no log, brief, ref, row or answer on the host")
+a_pass()
+logs = [f.read_text() for f in (PV1 / "worktrees").glob(f"{pb}-step-*/pv1-*.log") if not f.name.endswith(".pod.log")]
+check(len(logs) == 3 and all("working" in x and "[hidden]" in x and GH_KEY not in x for x in logs), "the pod's log lines are followed into the run's log here, keys blacked out", [x[:200] for x in logs])
+check(all(s["status"] == "running" for s in plan_of(pb)["steps"]), "while its pod works a step stays running: nothing is read as missing, hung or done")
+http("POST", "/test/finish", {"id": sb[0]})
+check(until(lambda: step_do("follow", build=pb, step=sb[0]).get("run", {}).get("over") is True), "(the first step ends on its pod)")
+a_pass()
+p = plan_of(pb)
+check(p["steps"][0]["status"] == "done" and p["steps"][0]["files"] == ["f1.py"] and p["steps"][1]["status"] == "running" and p["status"] == "building"
+      and (PV1 / "worktrees" / pb / "f1.py").read_text().startswith("changed on a pod"),
+      "a finished pod step's branch is brought back and into the build: done with its files, like a step that ran here", [p["steps"][0], p["status"]])
+http("POST", "/test/finish", {})
+check(until(lambda: not runs_going()), "(the other two end on their pods)", runs_going())
+check(passes_until(lambda: plan_of(pb)["status"] == "testing", 4), "every step done: the PR is opened and CI is awaited, as for any build", plan_of(pb)["status"])
+p = plan_of(pb)
+wtb = PV1 / "worktrees" / pb
+check(all(s["status"] == "done" for s in p["steps"]) and [s["files"] for s in p["steps"]] == [["f1.py"], ["f2.py"], ["f3.py"]] and isinstance(p["build"]["pr"]["number"], int)
+      and all((wtb / f).read_text().startswith("changed on a pod") for f in ("f1.py", "f2.py", "f3.py")) and sh("status", "--porcelain", cwd=wtb) == "",
+      "the build's branch holds all three steps' work, and the PR is open", [[s.get("result") for s in p["steps"]], p["build"].get("pr")])
+check(f"claude/pv1-{pb}" in origin_heads() and not [h for h in origin_heads() if h.startswith(f"claude/pv1-{pb}-step-")] and not [r for r in run_refs() if r.startswith(("refs/pv1-run", "refs/pv1-pod"))],
+      "the build's branch is pushed for its PR; the steps' own branches are gone from GitHub, and no run is still followed", [origin_heads(), run_refs()])
+check(len(launches()) == n_launch and not sh("for-each-ref", "--format=%(refname)", "refs/pv1-jam", cwd=SCR), "no step of it ran on the VPS, and none used a try")
+nb_ = p["build"]["pr"]["number"]
+green(pb); pr_view(nb_, pb)
+check(passes_until(lambda: plan_of(pb)["status"] == "landed", 6) and not run_refs() and not (PV1 / "worktrees" / pb).exists(), "CI green: it lands, and nothing of it is left on the host", [plan_of(pb)["status"], run_refs()])
+
+# 11e. a pod dying in the middle: the step goes back in line, not as a try and never as done
+pd_, (sd1, sd2) = new_plan("A pod dies", [{"title": "edit x first", "files": ["x.py"]}, {"title": "edit x again", "files": ["x.py"]}])
+bs("queue", {"id": pd_})
+check(passes_until(lambda: step_of(pd_)["status"] == "running" and len(pod_steps(pd_)) == 1, 6), "(a step of a new build runs on a pod: the build's own branch this time, one step at a time)", [step_of(pd_), rp()])
+made = rp()["made"]
+http("POST", "/test/kill-pods")
+check(until(lambda: step_do("follow", build=pd_, step=sd1).get("run", {}).get("backInLine") is True, 400), "(RunPod no longer has the pod: Build Studio puts its step back in line)", step_do("follow", build=pd_, step=sd1).get("run"))
+a_pass()
+p, lp_ = plan_of(pd_), live_pass()
+hist = [h for h in p.get("history") or []]
+check(p["status"] == "building" and p["steps"][0]["status"] in ("todo", "running") and any("back in line" in d for d in lp_["did"]) and not lp_["stuck"] and not lp_["fixing"]
+      and not sh("for-each-ref", "--format=%(refname)", "refs/pv1-jam", cwd=SCR),
+      "a pod that dies: its step is back in line (to do), said in the pass, never done, never failed and not a try", [p["steps"][0], lp_["did"], lp_.get("fixing")])
+check(passes_until(lambda: step_of(pd_)["status"] == "running" and rp()["made"] > made and len([s for s in pod_steps(pd_) if not s["ended"]]) == 1, 6),
+      "and it is sent again, to a new pod", [step_of(pd_), rp()["made"], pod_steps(pd_)])
+check("try 2" not in (step_of(pd_).get("result") or "") and (step_of(pd_).get("result") or "").startswith("try 1"), "as a first try", step_of(pd_).get("result"))
+
+# 11f. both ways in the middle of a build: flipping the switch never stops a running step
+check(bs("slots.vps", {"by": "Brett"}).get("ok") is True and bs("slots.which")["switch"]["where"] == "vps", "the switch is flipped to VPS slots while the step runs on its pod")
+a_pass()
+check(step_of(pd_)["status"] == "running" and len([s for s in pod_steps(pd_) if not s["ended"]]) == 1 and len(runs_going()) == 1,
+      "the step on the pod is not stopped and not moved by the flip", [step_of(pd_), pod_steps(pd_), runs_going()])
+n_launch = len(launches())
+os.environ.update(STUB_TOUCH="x.py", STUB_CMD="echo second >> x.py", STUB_HOLD="1")
+http("POST", "/test/finish", {"id": pd_})
+check(until(lambda: not runs_going()), "(it finishes on its pod)")
+check(passes_until(lambda: plan_of(pd_)["steps"][0]["status"] == "done" and plan_of(pd_)["steps"][1]["status"] == "running", 4) and launches()[n_launch:] == [name_of(pd_, sd2)],
+      "it is brought back (done), and the next step of the same build starts on the VPS", [[s["status"] for s in plan_of(pd_)["steps"]], launches()[n_launch:]])
+check((PV1 / "worktrees" / pd_ / "x.py").read_text().startswith("changed on a pod"), "the VPS step works on top of what the pod step pushed")
+starts_before = len(rp()["starts"])
+check(bs("slots.runpod", {"confirm": True, "by": "Brett"}).get("ok") is True, "the switch is flipped back to RunPod slots while the second step runs on the VPS")
+a_pass()
+check(plan_of(pd_)["steps"][1]["status"] == "running" and len(rp()["starts"]) == starts_before and f'"name":"{name_of(pd_, sd2)}"' not in (HD / "events.jsonl").read_text(),
+      "the step on the VPS is not stopped and not sent to a pod by the flip", [plan_of(pd_)["steps"][1], rp()["starts"][starts_before:]])
+(HD / f"go-{name_of(pd_, sd2)}").write_text("")
+os.environ.update(STUB_HOLD="", STUB_CMD="")
+check(ended(name_of(pd_, sd2)) and passes_until(lambda: plan_of(pd_)["status"] == "testing", 4) and "second" in (PV1 / "worktrees" / pd_ / "x.py").read_text(),
+      "the build that ran on both sides reaches its PR with both steps' work", [plan_of(pd_)["status"], [s.get("result") for s in plan_of(pd_)["steps"]]])
+bs("recall", {"id": pd_, "by": "test", "why": "drill over"})
+check(passes_until(lambda: plan_of(pd_)["status"] in ("planned", "queued"), 4), "(the drill's build is recalled)")
+
+# 11g. pause, the time cap's Stop and the loop check, a person's Stop, recall: all work on a pod step
+pp, (sp1, sp2) = new_plan("Pause and stop on pods", [{"title": "edit o first", "files": ["o.py"]}, {"title": "edit o again", "files": ["o.py"]}])
+bs("queue", {"id": pp})
+check(passes_until(lambda: step_of(pp)["status"] == "running" and len([s for s in pod_steps(pp) if not s["ended"]]) == 1, 6), "(a step runs on a pod)", [step_of(pp), rp()])
+check(bs("pause", {"by": "Brett", "why": "a look"}).get("ok") is True, "the pipeline is paused")
+a_pass()
+check(step_of(pp)["status"] == "running" and len([s for s in pod_steps(pp) if not s["ended"]]) == 1, "pause: the step on the pod goes on (pause ends nothing)")
+http("POST", "/test/finish", {"id": pp})
+check(until(lambda: not runs_going()), "(it finishes on its pod)")
+starts_before = len(rp()["starts"])
+a_pass(); a_pass()
+p = plan_of(pp)
+check(p["steps"][0]["status"] == "done" and p["steps"][1]["status"] == "todo" and len(rp()["starts"]) == starts_before,
+      "pause: the finished pod step is still collected (done), and the next step is not sent to a pod while paused", [[s["status"] for s in p["steps"]], rp()["starts"][starts_before:]])
+bs("resume", {"by": "Brett"})
+check(passes_until(lambda: plan_of(pp)["steps"][1]["status"] == "running" and len(rp()["starts"]) == starts_before + 1, 4), "resumed: the next step goes to a pod")
+k = bs("step.kill", {"id": pp, "step": sp2, "by": "Brett", "why": "it is going in circles"})
+check(k.get("ok") is True, "the running pod step is asked to stop (the time cap's Stop and the loop check set the same mark)", k)
+a_pass()
+p = plan_of(pp)
+was = step_do("follow", build=pp, step=sp2).get("run") or {}
+check(p["steps"][1]["status"] == "failed" and "going in circles" in (p["steps"][1].get("result") or "") and any(sp2 in x for x in rp()["stopped"]) and was.get("state") == "stopped"
+      and not [s for s in pod_steps(pp) if not s["ended"]] and not runs_going(),
+      "the step is stopped on its pod and reported failed with who asked and why; nothing of it is left running", [p["steps"][1], rp()["stopped"], was, runs_going()])
+passes_until(lambda: plan_of(pp)["status"] == "failed", 3)
+pr_, (sr1,) = new_plan("Recalled on a pod", [{"title": "edit n", "files": ["n.py"]}])
+bs("queue", {"id": pr_})
+check(passes_until(lambda: step_of(pr_)["status"] == "running" and len([s for s in pod_steps(pr_) if not s["ended"]]) == 1, 6), "(another build's step runs on a pod)", [plan_of(pr_)["status"], step_of(pr_)])
+check(f"claude/pv1-{pr_}" in origin_heads(), "(its start point is on GitHub)")
+bs("recall", {"id": pr_, "by": "Brett", "why": "wrong plan"})
+check(passes_until(lambda: plan_of(pr_)["status"] in ("planned", "queued"), 4), "a build with a step on a pod is recalled", plan_of(pr_)["status"])
+check(any(sr1 in x for x in rp()["stopped"]) and not [s for s in pod_steps(pr_) if not s["ended"]] and not runs_going() and not [r for r in run_refs() if pr_ in r]
+      and not (PV1 / "worktrees" / pr_).exists() and not [h for h in origin_heads() if pr_ in h] and not L.leftovers(pr_),
+      "recall: its step is stopped on the pod, and nothing of the build is left: no run, no worktree, no branch here or on GitHub", [rp()["stopped"], runs_going(), run_refs(), origin_heads(), L.leftovers(pr_)])
+
+pf, (sf1,) = new_plan("Fails on a pod", [{"title": "edit m", "files": ["m.py"]}])
+bs("queue", {"id": pf})
+check(passes_until(lambda: step_of(pf)["status"] == "running" and len([s for s in pod_steps(pf) if not s["ended"]]) == 1, 6), "(a step of one more build runs on a pod)", [plan_of(pf)["status"], step_of(pf)])
+n_st, n_launch = len([x for x in rp()["starts"] if pf in x["id"]]), len(launches())
+http("POST", "/test/finish", {"id": pf, "how": "failed"})
+check(until(lambda: not runs_going()), "(its run fails on the pod)")
+a_pass()
+stp = step_of(pf)
+check(stp["status"] == "running" and (stp.get("result") or "").startswith("try 2 of 3") and "ended with code 1" in stp["result"]
+      and len([x for x in rp()["starts"] if pf in x["id"]]) == n_st + 1 and len(launches()) == n_launch,
+      "a run that fails on its pod is a failed run like any other: the jam fix runs the step again (try 2), on a pod again, with the pod's reason", [stp, rp()["starts"][-1:]])
+http("POST", "/test/finish", {"id": pf})
+check(until(lambda: not runs_going()) and passes_until(lambda: plan_of(pf)["status"] == "testing", 4) and step_of(pf)["status"] == "done" and step_of(pf)["files"] == ["m.py"],
+      "and the second try, done on its pod, is brought back and finishes the step", [plan_of(pf)["status"], step_of(pf)])
+bs("recall", {"id": pf, "by": "test", "why": "drill over"})
+check(passes_until(lambda: plan_of(pf)["status"] in ("planned", "queued"), 4), "(the drill's build is recalled)")
+
+# 11h. the number of steps at once is the slot limit: more than 12 on RunPod when it says so
+now_ = step_do("slots")
+check(now_.get("atOnce", 0) >= 14 and now_.get("top") is None and now_.get("on") == "runpod" and now_.get("from") == "power" and bs("pipeline.slots")["slots"]["total"] == now_["atOnce"]
+      and bs("step-slots", {"value": 14}).get("ok") is False,
+      "on RunPod the slot limit is worked out from the pods' power and is more than 12 (a big made-up pod); the step slots set by hand still stop at 12",
+      [{k: now_.get(k) for k in ("atOnce", "top", "from", "mode", "limitWhy")}, bs("pipeline.slots").get("slots", {}).get("total")])
+pm_, sm = new_plan("Fourteen at once", [{"title": f"edit f{i}", "files": [f"f{i}.py"]} for i in range(1, 15)])
+bs("queue", {"id": pm_})
+check(passes_until(lambda: all(s["status"] == "running" for s in plan_of(pm_)["steps"]) and len([s for s in pod_steps(pm_) if not s["ended"]]) == 14, 6),
+      "fourteen steps run at once on build pods: more than 12, because the slot limit says so", [[s["status"] + ": " + str(s.get("result"))[:100] for s in plan_of(pm_)["steps"]], len(pod_steps(pm_)), live_pass().get("note")])
+check(len(runs_going()) == 14 and live_pass().get("stepSlots", {}).get("used") == 14 and live_pass().get("stepSlots", {}).get("total", 0) >= 14,
+      "Build Studio counts fourteen running, inside the limit", [len(runs_going()), live_pass().get("stepSlots")])
+rp(hold=False)
+http("POST", "/test/finish", {})
+check(until(lambda: not runs_going(), 400), "(they all finish on their pods)", runs_going())
+check(passes_until(lambda: plan_of(pm_)["status"] == "testing", 6) and all(s["status"] == "done" for s in plan_of(pm_)["steps"])
+      and all((PV1 / "worktrees" / pm_ / f"f{i}.py").read_text().startswith("changed on a pod") for i in range(1, 15)),
+      "and the build of fourteen pod steps is brought together and reaches its PR", [plan_of(pm_)["status"], [s["status"] for s in plan_of(pm_)["steps"]]])
+bs("recall", {"id": pm_, "by": "test", "why": "drill over"})
+check(passes_until(lambda: plan_of(pm_)["status"] in ("planned", "queued"), 4), "(the drill's build is recalled)")
+
+# 11i. nothing left running, anywhere
+left_procs = [p_ for b_ in (pa, pw, pb, pd_, pp, pr_, pf, pm_) for p_ in PV.runner.build_procs(L.run_prefix(b_))]
+check(not runs_going() and not [s for s in rp()["steps"] if not s["ended"]] and not left_procs and not L.kept_runs(),
+      "nothing is left running: no step on a pod, no run Build Studio still waits for, no process of a step on this host", [runs_going(), [s for s in rp()["steps"] if not s["ended"]], left_procs])
+gone = [b_ for b_ in (pa, pw, pb, pd_, pr_, pf, pm_)]   # landed or recalled: nothing of them is kept (a failed build keeps its marks for a look, as its worktree)
+check(sorted(x.name for x in PV1.iterdir()) == ["briefs", "worktrees"] and not [r for r in run_refs() if r.startswith("refs/pv1-run") or any(b_ in r for b_ in gone)],
+      "and the host keeps only build workspace: no data file, no run still followed, no mark of a build that landed or was recalled", [[x.name for x in PV1.iterdir()], run_refs()])
+
+http("POST", "/test/stop")
+try:
+    console.wait(timeout=10)
+except subprocess.TimeoutExpired:
+    pass
 shutil.rmtree(TMP, ignore_errors=True)
 print(f"pipeline host: {passed} passed, {fails} failed")
 sys.exit(1 if fails else 0)

@@ -45,6 +45,13 @@ sent SIGTERM, and SIGKILL after a grace. Never ended: the keeper, its ancestors,
 launcher started the server leaves the mark on it). `end_build(prefix)` does the same at once for every run of a build
 (`launcher.cleanup`, used by a recall and after a land), and `build_procs(prefix)` lists what is still running
 (`launcher.leftovers`). Stdlib only: the keeper runs this file as a script (`python3 -I runner.py keep …`).
+
+**What a run used (Jan 2 2027).** While it watches, the keeper adds up the CPU and the memory of the run's processes
+(`Meter`) and keeps the result under the run's name as a git ref (`refs/pv1-use/<run name>`, `keep_use`): the cores
+used on average and at most, the most memory, the seconds and this machine's size, the shape a build pod's runner
+reports. `launcher.settle` hands it to Build Studio with the step's end, so a step on the VPS is measured the same way
+as one on a pod. A step on a build pod has no keeper here: the pod's runner starts it, ends its processes and measures
+it, and Build Studio follows it (`launcher.start_step`, where a step is sent where the switch says).
 """
 from __future__ import annotations
 
@@ -153,6 +160,16 @@ KEEP_MAX_S = 3 * 86400        # a keeper never outlives this; the run is left as
 STARTED_RE = re.compile(r"^started (pid (\d+)|(\S+)) in ")
 
 
+def _page() -> int:
+    try:
+        return int(os.sysconf("SC_PAGE_SIZE"))
+    except (ValueError, OSError, AttributeError):
+        return 4096
+
+
+PAGE = _page()
+
+
 def _ticks() -> float:
     try:
         return float(os.sysconf("SC_CLK_TCK"))
@@ -171,7 +188,8 @@ def _boot() -> float:
 
 
 def procs() -> dict[int, dict[str, Any]]:
-    """Every process on this machine: {pid: {ppid, start (epoch seconds), state}}; {} without /proc."""
+    """Every process on this machine: {pid: {ppid, start (epoch seconds), state, cpu (seconds used so far), rss
+    (bytes of memory held)}}; {} without /proc."""
     out: dict[int, dict[str, Any]] = {}
     tck, boot = _ticks(), _boot()
     try:
@@ -191,6 +209,10 @@ def procs() -> dict[int, dict[str, Any]]:
             out[int(n)] = {"state": rest[0], "ppid": int(rest[1]), "start": boot + int(rest[19]) / tck}
         except (IndexError, ValueError):
             continue
+        try:   # utime + stime (fields 14, 15) and rss (field 24, in pages): what the step's measuring reads
+            out[int(n)].update(cpu=(int(rest[11]) + int(rest[12])) / tck, rss=int(rest[21]) * PAGE)
+        except (IndexError, ValueError):
+            out[int(n)].update(cpu=0.0, rss=0)
     return out
 
 
@@ -376,6 +398,77 @@ def _pane_ids() -> set[str] | None:
     return set(out.stdout.split()) if out.returncode == 0 else set()
 
 
+USE_REFS = "refs/pv1-use"     # what a run on this host used: a git ref per run name (git is the record, no data file)
+
+
+class Meter:
+    """What a run's processes use while the keeper watches: CPU cores on average and at most, the most memory, the
+    seconds. The shape a build pod's runner reports (`usage`), so a step on the VPS is measured like one on a pod."""
+
+    def __init__(self, t0: float):
+        self.t0, self.at, self.cpu, self.peak, self.mem = t0, t0, 0.0, 0.0, 0
+        self.last: dict[int, float] = {}
+
+    def look(self, tracked: dict[int, float], table: dict[int, dict[str, Any]]) -> None:
+        now, used, mem = time.time(), 0.0, 0
+        for p, st in tracked.items():
+            x = table.get(p)
+            if not x or abs(x["start"] - st) >= 0.05:
+                continue
+            used += max(0.0, x.get("cpu", 0.0) - self.last.get(p, 0.0))
+            self.last[p] = x.get("cpu", 0.0)
+            mem += x.get("rss", 0)
+        dt = now - self.at
+        if dt > 0.2:
+            self.peak = max(self.peak, used / dt)
+        self.cpu, self.mem, self.at = self.cpu + used, max(self.mem, mem), now
+
+    def usage(self) -> dict[str, Any]:
+        s = max(0.001, time.time() - self.t0)
+        return {"cpuCores": round(self.cpu / s, 3), "cpuPeak": round(self.peak, 3), "memGb": round(self.mem / 2 ** 30, 3),
+                "seconds": round(s, 1), "machine": machine()}
+
+
+def machine() -> dict[str, Any]:
+    """This machine's size: {cores, memGb}."""
+    mem = 0.0
+    try:
+        for line in open("/proc/meminfo", encoding="ascii", errors="replace"):
+            if line.startswith("MemTotal:"):
+                mem = int(line.split()[1]) / 2 ** 20
+                break
+    except (OSError, ValueError, IndexError):
+        pass
+    return {"cores": os.cpu_count() or 1, "memGb": round(mem, 1)}
+
+
+def use_ref(name: str) -> str:
+    return f"{USE_REFS}/{name}"
+
+
+def keep_use(name: str, usage: dict[str, Any], cwd: str | None = None) -> bool:
+    """Keep what a run used under its name, as a git ref of the repo the run worked in (never a file)."""
+    try:
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], input=json.dumps(usage), capture_output=True, text=True, timeout=30, cwd=cwd)
+        if blob.returncode != 0 or not blob.stdout.strip():
+            return False
+        return subprocess.run(["git", "update-ref", use_ref(name), blob.stdout.strip()], capture_output=True, timeout=30, cwd=cwd).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def read_use(name: str, cwd: str, drop: bool = False) -> dict[str, Any] | None:
+    """What a run of this name used (keep_use), or None; `drop` removes the ref once read."""
+    try:
+        out = subprocess.run(["git", "cat-file", "-p", use_ref(name)], capture_output=True, text=True, timeout=30, cwd=cwd)
+        got = json.loads(out.stdout) if out.returncode == 0 else None
+        if drop and out.returncode == 0:
+            subprocess.run(["git", "update-ref", "-d", use_ref(name)], capture_output=True, timeout=30, cwd=cwd)
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return None
+    return got if isinstance(got, dict) else None
+
+
 def keep(name: str, argv: list[str], events: str, after: float, poll: float | None = None, max_s: float = KEEP_MAX_S) -> dict[str, Any]:
     """The step keeper: start the headless launcher (`argv`) with the run's mark, watch the run until it is over, then
     end every process it started. Returns {how: end | gone | none | cap, ended: [pids]}."""
@@ -402,11 +495,13 @@ def keep(name: str, argv: list[str], events: str, after: float, poll: float | No
     ids = set(panes)
     roots = set(panes.values()) or ({pid} if pid else {proc.pid})
     tracked: dict[int, float] = {}
+    meter = Meter(t0)
     how = "none" if not session and not pid else "cap"
     while how == "cap" and time.time() - t0 < max_s:
         table = procs()
         for p in descendants(roots, table):
             tracked.setdefault(p, table[p]["start"])
+        meter.look(tracked, table)
         if last_end(events, name, after):
             how = "end"
             break
@@ -425,6 +520,7 @@ def keep(name: str, argv: list[str], events: str, after: float, poll: float | No
         time.sleep(poll)
     if how == "cap":
         return {"how": how, "ended": []}
+    keep_use(name, meter.usage())   # what the run used, for the step's measurement (launcher.settle says it with its end)
     try:
         proc.wait(timeout=5)
     except subprocess.TimeoutExpired:

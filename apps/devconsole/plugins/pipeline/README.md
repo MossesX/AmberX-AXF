@@ -285,10 +285,90 @@ repairs it; then the proof build. With `--claude real` the runs are real headles
 (pull requests, CI and the merge are answered on this machine: CI really runs the repo's own check on the pushed
 commit), and Brett's answer at the sandbox gate. The old console's address is a dead port.
 
+## Where a step runs: RunPod or the VPS
+
+Build Studio holds a switch, RunPod slots or VPS slots, and one host-only command that places, runs, follows and
+stops a step wherever it goes (`build-studio.pipeline.step`; `../build-studio/PIPELINE.md`, section 9). The pipeline
+never decides where a step runs. It asks, in one place: `host/launcher.py`.
+
+**A step, from start to end.**
+
+1. *Before it starts* the driver asks where it would go (`launcher.place`, nothing started). A wait that asking again
+   cannot change (no most-per-day limit, the limit reached, every slot taken) leaves the step to do, with the reason
+   as its result (what its row and the slot show) and in the pass's `waits`: not started, not failed, no try used,
+   the build not stuck. A wait that is only what Build Studio last saw of RunPod (no key, no credit, not answering)
+   is tried for real once a pass, since only a try finds out that RunPod is back.
+2. *The start* (`launcher.start_step`) makes the worktree as always, then sends the step (`send`): with RunPod slots
+   on it first gets the step's own keys (`step_keys`: a Claude worker sign-in, the saved token of the account the
+   run would get here, and a GitHub App token from the broker; handed over with the start and kept nowhere on the
+   host), **pushes the worktree's start point to GitHub** under the step's branch (`push_start`), and hands Build
+   Studio the repo, the branch, the whole brief and the model.
+   - Placed on the **VPS**: the headless launcher starts under its keeper, exactly as before.
+   - Placed on a **build pod**: nothing is started here. The run's log file is made, and where the run is goes
+     into a git ref (`refs/pv1-run/<build>/<step>`: its name, worktree and branch; never a key).
+   - It has to **wait**: nothing is written (no start ref, no brief), so the step is picked up as never started
+     and asked again on the next pass.
+3. *Every pass* `launcher.settle` follows what was sent: a pod step's new log lines go into its log here (keys are
+   blacked out by Build Studio); when it is **done** its branch is fetched from GitHub and fast-forwarded into its
+   worktree, and its end is kept where `run_end` reads it (`refs/pv1-end/<run name>`, exit 0). From there nothing
+   is different: `collect` reads the diff, the file fence, the notes, the clash check and the merge into the
+   build's branch, then the PR and CI. A pod step that **failed** gets an end with the pod's reason and takes the
+   jam fix like any failed run. For a step the host ran, Build Studio is told its end (`ended`) with what the
+   keeper measured (`host/runner.py` `Meter`: cores on average and at most, memory, seconds), so both sides are
+   counted and measured the same.
+4. **A pod that dies** answers `back`: the step is reported to do again with the reason, never as a try and never as
+   done, and starts again as a first try.
+5. **Stop, recall, the time cap's Stop and the loop check** end a step on a pod the way they end one here: the step
+   is reported as always, and its run is ended where it runs (`launcher.stop_runs_of`; `settle` also ends any run
+   whose step nobody waits for any more). **Pause** starts nothing new on either side and ends nothing; a pod step
+   that finishes while paused is still collected. **Flipping the switch never stops a running step**: it is asked
+   once, when a step starts.
+6. **How many steps run at once** is Build Studio's slot limit (worked out from the power, with no top of 12 on
+   RunPod); the host reads it with the brake and reports what the limit is worked out from (`drive.py`
+   `report_power`: the VPS and the Claude accounts).
+7. **Build Studio cannot be asked** (`pipeline.step` refused or not there): the step waits, the build is held with
+   the reason and Brett is told. It goes to the VPS by itself only when "Use the VPS when RunPod is down" is on.
+   A console that does not answer at all ends the pass, as everywhere.
+8. **When a step ends on the VPS every process it started is ended too** (the keeper, `host/runner.py`); on a pod
+   the pod's runner does the same. After a build lands or is recalled `launcher.cleanup` leaves nothing: no run, no
+   ref, no worktree, and no branch of a step on GitHub.
+
+**Sending another kind of run through it (CI fix runs, runs that settle a clash with main: `host/fixer.py`).** The
+same `launcher.start_step(plan)` starts every run. A plan takes part in the switch when it carries
+
+```python
+plan["switch"] = {"build": "<build id>", "step": "<a step id Build Studio knows for that build>", "title": "<for the commit>"}
+```
+
+(`launch_plan` puts it on every step's plan, so steps, jam-fix tries and re-runs after a clash already have it; a
+plan without it runs on the VPS, unasked, as before.) What the caller does with the answer and afterwards:
+
+| | |
+| --- | --- |
+| `start_step(plan)` answers `where: "wait"` with `waits` (why) and `code` | nothing was started and nothing written: send it again on a later pass; not a failure |
+| `where: "vps"` or `"runpod"` | started; read its end with `launcher.run_end(plan["name"], after)` as for any run: the driver's `settle` keeps a pod run's end there (`kind: "pod"`), with its branch already back in `plan["worktree"]` |
+| an end with `kind: "back"`, exit `launcher.BACK_EXIT` (75) | its pod died: nothing of it is done; start it again, not as a try |
+| to stop it | `launcher.stop_runs_of(build, [step])`, then what the caller always did (`jam.stop_runs`) |
+
+`step` must be a step of the build as Build Studio lists it (`pipeline.step` refuses any other), and one build's
+step has one run at a time (its run is the row `<build>/<step>`). The worktree's branch is what the pod works on,
+so it must be one that can be pushed: the build's own branch is only ever moved forward, any other is put exactly
+where the worktree stands.
+
+**Tests** (`test.py`, section 11, through `drive.one_pass` as the timer runs it, with the real Build Studio and the
+real RunPod app and a made-up RunPod whose pods really commit and push): with VPS slots on nothing changes; a whole
+build of three steps on pods to its PR and to main; the start point is on GitHub before a pod starts; a pod dying in
+the middle; the switch flipped both ways in the middle of a build; pause, a person's Stop and a recall on a pod
+step; Build Studio not answering (waits; the VPS only with the fallback on); no keys; fourteen steps at once on
+RunPod; nothing left running.
+
 ## It survives a restart in the middle of a step
 
 Nothing is kept in the driver's process or in a file of its own. A run is a tmux session of the host launcher, its
-start a git ref, its end a line of the launcher's own log, every status a row of Build Studio. So a pass that is cut
+start a git ref, its end a line of the launcher's own log, every status a row of Build Studio. A run on a build pod
+is a row of Build Studio's (it picks a running pod step up again after a console restart) and a git ref here that
+says where its worktree is; a pass cut off between Build Studio placing a step and the host noting it finds the step
+already placed on the next pass and carries on with it, never a second run. So a pass that is cut
 off (the console restarts, the host reboots) is simply made again: an ended run is collected; a run that died with the
 host is seen as silent, stopped and re-run; a step reported running whose launch never happened goes back to start. A
 console that does not answer ends the pass quietly.
@@ -367,7 +447,7 @@ the axHub tool named on the host, when one is set (`AXF_PIPELINE_ALERT_TOOL`, `A
 ```bash
 npx -y tsx apps/devconsole/plugins/pipeline/pipeline.test.ts     # the plugin, with the real Build Studio beside it (122 checks)
 node deploy/devconsole-prove.test.mjs                            # the proof: its look, and the whole practice (docker for a throwaway Postgres)
-python3 apps/devconsole/plugins/pipeline/test.py                 # the real host code against that Build Studio (80 checks)
+python3 apps/devconsole/plugins/pipeline/test.py                 # the real host code against that Build Studio, and where a step runs: RunPod or the VPS (442 checks)
 bash deploy/dryrun/devconsole.sh                                 # the installer's dry run: the cron line, then both of the above
 node deploy/rules-brief.test.mjs                                 # the rules door's reader, `list` included
 PLAYWRIGHT_PKG=<…/package.json> npx -y tsx apps/devconsole/plugins/pipeline/pipeline.test.ts shots /tmp/pipeline-shots
