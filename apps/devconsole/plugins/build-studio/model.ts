@@ -1004,6 +1004,153 @@ export function closeDoc(doc: Doc): Doc {
 }
 
 
+/* ------------------------------------------------------------------ the switch: RunPod slots or VPS slots
+ *
+ * One setting (build-studio-slots-switch@1): where the step slots are. It starts on the VPS. With it go "use the VPS
+ * when RunPod is down" (off to begin with) and the most build pods may cost in a day (0 = not set: RunPod slots wait
+ * until it is). Pure here: what it holds, what a change may be, the day's spending. The store keeps it (`store.ts`),
+ * `switch.ts` decides with it, `dispatch.ts` places by it.
+ */
+
+const SWITCH = CONTRACT.slotsSwitch;
+export const SLOTS_SWITCH_SCHEMA = 'build-studio-slots-switch@1';
+export type SlotsSide = 'vps' | 'runpod';
+export const SLOTS_SIDES: readonly SlotsSide[] = Object.freeze(SWITCH.sides.map((x) => x.id as SlotsSide));
+export const SLOTS_SIDE_DEFAULT: SlotsSide = SWITCH.default === 'runpod' ? 'runpod' : 'vps';
+export const SLOTS_SIDE_SAID: Record<SlotsSide, string> = Object.freeze(Object.fromEntries(SWITCH.sides.map((x) => [x.id, x.said]))) as Record<SlotsSide, string>;
+export const SLOTS_SIDE_LABEL: Record<SlotsSide, string> = Object.freeze(Object.fromEntries(SWITCH.sides.map((x) => [x.id, x.label]))) as Record<SlotsSide, string>;
+export const DAY_LIMIT_MIN = Math.max(0, SWITCH.mostPerDay.min);
+export const DAY_LIMIT_MAX = Math.max(DAY_LIMIT_MIN, SWITCH.mostPerDay.max);
+/** The pool's answers that mean RunPod is down: what "use the VPS when RunPod is down" is for. */
+export const RUNPOD_DOWN: readonly string[] = SWITCH.down;
+
+/** The switch as it is kept. */
+export interface SlotsSwitch {
+  $axf: string;
+  /** which slots are on */
+  where: SlotsSide;
+  /** use the VPS when RunPod is down */
+  fallbackToVps: boolean;
+  /** USD a day for build pods; 0 = not set */
+  mostPerDay: number;
+  by: string;
+  at: string;
+}
+/** One change of it: who, when, from what to what. */
+export interface SlotsSwitchChange { key: 'where' | 'fallbackToVps' | 'mostPerDay'; from: string | number | boolean; to: string | number | boolean; by: string; at: string; why: string }
+/** The day's spending on build pods: the pool's total when the day began, what was spent since, and the notice. */
+export interface SlotsDay {
+  /** YYYY-MM-DD */
+  day: string;
+  /** the pool's "spent so far" when this day was first looked at */
+  base: number;
+  /** USD spent on build pods this day, as last looked at */
+  spent: number;
+  /** the phone was told the limit is reached (once a day) */
+  noticed: boolean;
+}
+
+const cents = (n: number) => Math.round(n * 100) / 100;
+/** A dollar amount as it is said: $5, $2.50. */
+export const usdSaid = (n: number): string => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
+
+/** A side asked for, by its id or the way it is said ("runpod", "RunPod slots", "the VPS"); null when it is neither. */
+export function slotsSide(v: unknown): SlotsSide | null {
+  const w = fold(v).replace(/[^a-z]/g, '');
+  return /^(the)?(vps|server)(slots?)?$/.test(w) ? 'vps' : /^(the)?runpod(build)?(pods?|slots?)*$/.test(w) ? 'runpod' : null;
+}
+
+/** A most-per-day limit asked for: dollars and cents in the contract's range ("5", 5, "$7.50"); null when it is not one. */
+export function dayLimitValue(v: unknown): number | null {
+  if (typeof v === 'boolean' || v === null || v === undefined) return null;
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*\$?\s*\d+(\.\d+)?\s*$/.test(v) ? Number(v.replace(/[$\s]/g, '')) : NaN;
+  return Number.isFinite(n) && n >= DAY_LIMIT_MIN && n <= DAY_LIMIT_MAX ? cents(n) : null;
+}
+
+/** The switch as it is read: anything missing or wrong is how it starts out (VPS, the fallback off, no limit). */
+export function normSlotsSwitch(raw: unknown): SlotsSwitch {
+  const x: Rec = isObj(raw) ? raw : {};
+  return {
+    $axf: SLOTS_SWITCH_SCHEMA,
+    where: x.where === 'runpod' || x.where === 'vps' ? x.where : SLOTS_SIDE_DEFAULT,
+    fallbackToVps: typeof x.fallbackToVps === 'boolean' ? x.fallbackToVps : SWITCH.fallbackToVps.default,
+    mostPerDay: typeof x.mostPerDay === 'number' ? dayLimitValue(x.mostPerDay) ?? SWITCH.mostPerDay.default : SWITCH.mostPerDay.default,
+    by: text(x.by, 120), at: text(x.at, 40),
+  };
+}
+
+/** Is it how it starts out (then nothing is kept of it). */
+export const slotsSwitchIsDefault = (s: SlotsSwitch): boolean =>
+  s.where === SLOTS_SIDE_DEFAULT && s.fallbackToVps === SWITCH.fallbackToVps.default && s.mostPerDay === SWITCH.mostPerDay.default;
+
+/**
+ * A change of the switch: `{ where?, fallbackToVps?, mostPerDay? }`, any of them. Answers the switch after it and
+ * what changed (nothing, when it already was so). Refused when a value is not one of its kind; nothing is changed then.
+ */
+export function changeSlotsSwitch(cur: SlotsSwitch, patch: Rec, o: { by?: unknown; why?: unknown; at?: string } = {}): { next: SlotsSwitch; changes: SlotsSwitchChange[] } {
+  const next: SlotsSwitch = { ...normSlotsSwitch(cur) };
+  const p: Rec = isObj(patch) ? patch : {};
+  if (!('where' in p) && !('fallbackToVps' in p) && !('mostPerDay' in p)) throw new Refused(`say what to change: ${SLOTS_SIDES.map((x) => SLOTS_SIDE_LABEL[x]).join(' or ')}, "${SWITCH.fallbackToVps.label}" on or off, or the most per day`, 'invalid');
+  if ('where' in p) {
+    const side = slotsSide(p.where);
+    if (!side) throw new Refused(`the step slots are one of: ${SLOTS_SIDES.map((x) => SLOTS_SIDE_LABEL[x]).join(', ')}`, 'invalid');
+    next.where = side;
+  }
+  if ('fallbackToVps' in p) {
+    if (typeof p.fallbackToVps !== 'boolean') throw new Refused(`"${SWITCH.fallbackToVps.label}" is on or off`, 'invalid');
+    next.fallbackToVps = p.fallbackToVps;
+  }
+  if ('mostPerDay' in p) {
+    const n = dayLimitValue(p.mostPerDay);
+    if (n === null) throw new Refused(`the most per day is an amount in dollars from ${usdSaid(DAY_LIMIT_MIN)} to ${usdSaid(DAY_LIMIT_MAX)} (0 = not set)`, 'invalid');
+    next.mostPerDay = n;
+  }
+  const was = normSlotsSwitch(cur);
+  const at = o.at || now();
+  const changes: SlotsSwitchChange[] = (['where', 'fallbackToVps', 'mostPerDay'] as const).filter((k) => was[k] !== next[k])
+    .map((k) => ({ key: k, from: was[k], to: next[k], by: text(o.by, 120), at, why: text(o.why, 400) }));
+  if (changes.length) { next.by = text(o.by, 120); next.at = at; }
+  return { next, changes };
+}
+
+/** The changes kept: the last ones, oldest first. */
+export function slotsSwitchLog(raw: unknown, add: readonly SlotsSwitchChange[] = []): SlotsSwitchChange[] {
+  const rows: Rec[] = Array.isArray(raw) ? raw.filter(isObj) : [];
+  const kept = rows.filter((r) => r.key === 'where' || r.key === 'fallbackToVps' || r.key === 'mostPerDay')
+    .map((r): SlotsSwitchChange => ({ key: r.key, from: r.from, to: r.to, by: text(r.by, 120), at: text(r.at, 40), why: text(r.why, 400) }));
+  return [...kept, ...add].slice(-Math.max(1, SWITCH.logMax));
+}
+
+/** The day (UTC) a moment is in: YYYY-MM-DD. */
+export const slotsDayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * The day's spending, as kept, read for `day`: a row of another day (or none) is a new day with nothing spent.
+ * With `total` (the pool's "spent so far", every build pod there ever was) it is brought up to now: the first look of
+ * a day takes the total as where the day began, and a total below that (the pool's rows were made again) starts over.
+ */
+export function slotsDay(raw: unknown, day: string, total?: number | null): SlotsDay {
+  const x: Rec = isObj(raw) ? raw : {};
+  const same = x.day === day;
+  const t = typeof total === 'number' && Number.isFinite(total) && total >= 0 ? total : null;
+  const kept = (v: unknown) => (same && typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+  let base = kept(x.base);
+  let spent = kept(x.spent) ?? 0;
+  if (t !== null) {
+    if (base === null) base = t;
+    else if (t < base) base = Math.max(0, t - spent);   // the pool counts from less than the day began at: keep what was spent
+    spent = Math.max(spent, t - base);
+  }
+  return { day, base: Math.round((base ?? 0) * 10_000) / 10_000, spent: Math.round(spent * 10_000) / 10_000, noticed: same && x.noticed === true };
+}
+
+/** Where the day stands against the limit: what is left and whether it is reached (no limit set = not reached, nothing to leave). */
+export function slotsDayLeft(sw: SlotsSwitch, d: SlotsDay): { limit: number; set: boolean; spent: number; left: number; reached: boolean } {
+  const set = sw.mostPerDay > 0;
+  const left = set ? Math.max(0, Math.round((sw.mostPerDay - d.spent) * 10_000) / 10_000) : 0;
+  return { limit: sw.mostPerDay, set, spent: d.spent, left, reached: set && d.spent + 1e-9 >= sw.mostPerDay };
+}
+
 /* ------------------------------------------------------------------ the brake: pause, cap, step slots, queue limit
  *
  * The numbers (builds at once, step slots, the queue limit, the step time cap, the loop check's limits) are settings

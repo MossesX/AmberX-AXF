@@ -13,10 +13,16 @@
  * files it may touch, then "Done means". A step's sub-steps are part of it: its text, as sent, holds every one of them
  * (number, title, full text) after the step's own, so the splitter and the brief get them all (`withSubSteps`).
  *
+ * Where it runs: every step slot the pipeline is told of says where its step runs, RunPod or the VPS (`slotsReport`:
+ * the place written on the step when it started), and a free slot says where the next step goes (the switch).
+ *
  * Brought over from the old console's Build Studio (`server/pipeline.py`, `web/pipeline.ts`). Pure: no I/O.
  */
 import { CONTRACT } from './contract';
-import { designed, now, runSteps, stepModel, stepTextWithSubSteps, subStepCount, type Item, type Rec, type Step } from './model';
+import {
+  SLOTS_SIDE_DEFAULT, SLOTS_SIDE_SAID, designed, now, runSteps, stepModel, stepTextWithSubSteps, subStepCount,
+  type Doc, type Item, type Rec, type SlotsSide, type Step,
+} from './model';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const CAPABILITY = 'build-pipeline@1';
@@ -114,4 +120,37 @@ export function handOver(item: Item, op: 'accept' | 'recall', pipe: PipelineStat
       : { state: 'queued', note: `In ${pipe.label}'s queue` + (rules ? ` · ${rules} rule${s} in every step's brief` : '') };
   item.build = { ...(item.build ?? {}), pipeline: { adapter: pipe.id, ...r, at: now() } };
   return r;
+}
+
+/** Where a step runs, as it was written on it when it started (`step.place`); a step from before places were kept ran on the VPS. */
+export function stepWhere(step: Step | null | undefined): { where: SlotsSide; whereSaid: string; pod: string } {
+  const p: Rec = step && typeof step.place === 'object' && step.place ? step.place : {};
+  const where: SlotsSide = p.where === 'runpod' ? 'runpod' : 'vps';
+  const t = (v: unknown) => (typeof v === 'string' ? v : '').slice(0, 120);
+  return { where, whereSaid: SLOTS_SIDE_SAID[where], pod: where === 'runpod' ? t(p.podName) || t(p.pod) : '' };
+}
+
+/**
+ * The step slots as the pipeline reports them (`model.stepSlots`), each with where it runs: a slot in use says where
+ * its step runs (`where`, `whereSaid`: RunPod | VPS, and `pod`), a free one where the next step goes (`next`: the
+ * side the switch is on). With it: how many run on each side, which side is on, and one plain line. A step that
+ * runs keeps its place when the switch changes, so both sides can show at once in the middle of a build.
+ */
+export function slotsReport(doc: Doc, slots: Rec, on: SlotsSide = SLOTS_SIDE_DEFAULT): Rec {
+  const side: SlotsSide = on === 'runpod' ? 'runpod' : 'vps';
+  const rows: Rec[] = Array.isArray(slots?.slots) ? slots.slots : [];
+  const count: Record<SlotsSide, number> = { vps: 0, runpod: 0 };
+  const out = rows.map((row) => {
+    if (row.empty) return { ...row, next: side, nextSaid: SLOTS_SIDE_SAID[side] };
+    const it = doc.items.find((x) => x.id === row.id);
+    const w = stepWhere(it ? runSteps(it).find((st) => st.id === row.step) : null);
+    count[w.where] += 1;
+    return { ...row, ...w };
+  });
+  const used = count.vps + count.runpod;
+  const parts = (['runpod', 'vps'] as const).filter((k) => count[k]).map((k) => `${count[k]} on ${SLOTS_SIDE_SAID[k]}`);
+  return {
+    ...slots, slots: out, where: side, whereSaid: SLOTS_SIDE_SAID[side], running: count,
+    whereLine: used ? `${parts.join(', ')}. New steps go to ${SLOTS_SIDE_SAID[side]}.` : `No step is running. New steps go to ${SLOTS_SIDE_SAID[side]}.`,
+  };
 }

@@ -110,6 +110,19 @@ async function main() {
     check('the model keeps the contract\'s cap and undo kind', M.SUB_STEPS_MAX === sub.max && M.SUB_STEP_UNDO === sub.undoKind
       && M.subStepCount(M.normStep({ id: 's-d', title: 'S', [sub.field]: Array.from({ length: sub.max + 5 }, (_x, i) => ({ title: `u${i}` })) })) === sub.max);
 
+    // the switch: RunPod slots or VPS slots, the same setting everywhere
+    const sw = CONTRACT.slotsSwitch;
+    check('the contract names the switch: VPS slots and RunPod slots, and it starts out on the VPS', JSON.stringify(sw.sides.map((x) => x.id)) === JSON.stringify(['vps', 'runpod']) && sw.default === 'vps' && sw.sides.every((x) => x.label && x.said && x.help), JSON.stringify(sw.sides));
+    check('"use the VPS when RunPod is down" is off to begin with, and the most per day is not set (0) inside its range', sw.fallbackToVps.default === false && !!sw.fallbackToVps.label && sw.mostPerDay.default === 0 && sw.mostPerDay.min === 0 && sw.mostPerDay.max > 0, JSON.stringify([sw.fallbackToVps, sw.mostPerDay]));
+    check('it says what "RunPod is down" means: no key, no credit, not answering', ['no_key', 'no_credit', 'not_answering'].every((c) => sw.down.includes(c)) && !sw.down.includes('over_limit') && !sw.down.includes('full'), JSON.stringify(sw.down));
+    const D = await import('./dispatch');
+    check('the model reads the switch from the contract, not a second list, and its sides are the dispatch\'s places',
+      JSON.stringify(M.SLOTS_SIDES) === JSON.stringify(sw.sides.map((x) => x.id)) && JSON.stringify([...M.SLOTS_SIDES].sort()) === JSON.stringify([...D.WHERES].sort()) && M.SLOTS_SIDES.every((x) => M.SLOTS_SIDE_SAID[x] === D.WHERE_SAID[x])
+      && M.SLOTS_SIDE_DEFAULT === sw.default && M.DAY_LIMIT_MAX === sw.mostPerDay.max && JSON.stringify(M.RUNPOD_DOWN) === JSON.stringify(sw.down));
+    const start = M.normSlotsSwitch(null);
+    check('a switch nobody set reads as the contract\'s start: VPS, the fallback off, no limit', start.where === 'vps' && start.fallbackToVps === false && start.mostPerDay === 0 && M.slotsSwitchIsDefault(start) && M.normSlotsSwitch({ where: 'moon', fallbackToVps: 'yes', mostPerDay: -4 }).where === 'vps' && M.slotsSwitchIsDefault(M.normSlotsSwitch({ where: 'moon', fallbackToVps: 'yes', mostPerDay: -4 })), JSON.stringify(start));
+    check('what the pipeline reports names the same two places', P.stepWhere({ place: { where: 'runpod', podName: 'p' } }).whereSaid === M.SLOTS_SIDE_SAID.runpod && P.stepWhere({}).whereSaid === M.SLOTS_SIDE_SAID.vps);
+
     // a step tests only what it touched (Brett, Jan 1 2027): the brief's Done means names `ci-scope.mjs tests --step`,
     // the old line (`tests --run`, "exactly what CI runs") is gone, and the framework rules say the same words
     const done = CONTRACT.stepBrief.doneMeans as readonly string[];
