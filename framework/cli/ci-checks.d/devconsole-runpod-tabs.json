@@ -1,0 +1,7 @@
+{
+  "id": "devconsole-runpod-tabs",
+  "job": "console",
+  "what": "RunPod tabs are plugins (runpod-tab@1, apps/devconsole/plugins/runpod/tabs): a tab manifest with one pod, several or none is taken and a bad one is refused in plain words; a plugin made by create-tab-plugin.mjs from the template keeps the shell's plugin contract, is found through the shell and listed under Add tab with no change to the app; a plugin reaches its own pods only (another's answers as one that is not there), a pod starts only after a yes, an idle pod stops, changing tabs stops none; its actions work by voice; uninstalled it leaves no command behind. Made-up answers only, never the real RunPod",
+  "run": "npx -y tsx apps/devconsole/plugins/runpod/tabs/contract.test.ts\nnpx -y tsx apps/devconsole/plugins/runpod/tabs/registry.test.ts",
+  "paths": ["apps/devconsole/plugins/runpod/tabs/", "apps/devconsole/server/files.ts", "apps/devconsole/server/plugins.ts", "framework/core/amberx-shell.ts", "framework/core/amberx-plugin-contract.ts", "framework/core/amberx-plugin-loader.ts", "framework/core/amberx-plugin-bus.ts", "framework/core/edit-pages.ts", "framework/core/engines/page.ts", "framework/cli/ci-checks.d/devconsole-runpod-tabs.json"], "note": "axf-not-plugin:runpod (the new console's own plugin folder, not the old console's plugin)"
+}
