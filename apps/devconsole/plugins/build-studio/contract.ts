@@ -1,6 +1,6 @@
 /**
  * Build Studio's contract (build-studio-contract@1): the one status field and who may move it, the brake's defaults
- * and ranges, the lanes, the step brief's "Done means" lines, the types and apps a plan can name, and the word lists
+ * and ranges, the switch for RunPod slots or VPS slots, the lanes, the step brief's "Done means" lines, the types and apps a plan can name, and the word lists
  * the splitter picks a model from.
  *
  * Brought over from the old console's Build Studio (`contract.json`, and the `work` word lists of the framework's
@@ -52,6 +52,26 @@ export const CONTRACT = Object.freeze({
     emergency: { slots: 1 },
     /** where a build asked to stop goes back to, and when it is past pulling back */
     stop: { to: ['planned', 'pending'], never: ['landing'] },
+  },
+  /**
+   * The switch (build-studio-slots-switch@1): the step slots are on the VPS or on RunPod build pods. One setting, the
+   * same one everywhere (the screens, voice, REST, the pipeline). Changing it never ends a running step.
+   */
+  slotsSwitch: {
+    sides: [
+      { id: 'vps', label: 'VPS slots', said: 'VPS', help: 'Steps run on the VPS, as they always did. Nothing extra is paid.' },
+      { id: 'runpod', label: 'RunPod slots', said: 'RunPod', help: 'Steps run on RunPod build pods, paid by the hour while building. Turning this on is the yes for those pods to start, within the most-per-day limit.' },
+    ],
+    /** how it starts out */
+    default: 'vps',
+    /** go over to the VPS when RunPod has no key, no credit or is not answering; off = the steps wait */
+    fallbackToVps: { default: false, label: 'Use the VPS when RunPod is down', help: 'Off: with RunPod down the steps wait and say why. On: they run on the VPS until RunPod is back.' },
+    /** USD a day for build pods; 0 = not set, and RunPod slots wait until it is */
+    mostPerDay: { default: 0, min: 0, max: 1000, label: 'Most per day', help: 'The most RunPod build pods may cost in one day (UTC). When it is reached new steps wait and the phone gets one notice.' },
+    /** what "RunPod is down" means: the pool's answers the fallback is for */
+    down: ['no_key', 'wrong_key', 'no_credit', 'not_answering'],
+    /** the last changes kept (who, when, from what to what) */
+    logMax: 50,
   },
   lanes: {
     list: [

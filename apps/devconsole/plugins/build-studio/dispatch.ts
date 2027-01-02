@@ -7,8 +7,14 @@
  *   await dispatch.stop(job.id);                              // ends it now, wherever it runs
  *
  * What it keeps to:
- *   - Where: `placement(job)` answers VPS for every step. That is how it starts out; the switch for RunPod slots or
- *     VPS slots is handed in later as `placement` and nothing else here changes.
+ *   - Where: the switch for RunPod slots or VPS slots says it (`switch.ts`, handed in as `placement`, `noPod` and
+ *     `onPod`). With no switch handed in, `placement(job)` answers VPS for every step: that is how it starts out.
+ *     The switch is asked once, when a step starts. Changing it never ends a running step: a step that runs stays
+ *     where it is until it is over, and only steps started after the change go to the other side.
+ *   - A step that has to wait (the switch says so: no most-per-day limit, the limit reached) or gets no build pod
+ *     (no key, no credit, RunPod not answering, over a limit) is not started anywhere: it is `back`, in line again,
+ *     with the reason in plain words. It goes over to the VPS only when the switch says so (`noPod` answers `vps`:
+ *     "use the VPS when RunPod is down" is on and RunPod is down).
  *   - The same result from both places: `done` only when the run ended well (on a pod: the branch is on GitHub at
  *     `commit`), else `failed`, `stopped`, `timeout` or `back` (the step goes back in line). Only `done` is done.
  *   - A pod that dies in the middle (RunPod stopped it, its runner is gone or restarted, it never came up): the step
@@ -88,10 +94,25 @@ export interface StepOutcome extends Placed {
   left: number;
 }
 
-/** The switch, when it comes: where a step runs. */
-export type Placement = (job: StepJob) => Where | Promise<Where>;
+/** The switch's answer for a step: where it runs, or that it waits (nothing is started then) and why. */
+export interface Place {
+  where: Where;
+  /** the step is not started now: it stays in line */
+  wait?: boolean;
+  /** why it waits, in plain words */
+  why?: string;
+  code?: string;
+}
 
-/** VPS for every step. A later step puts the switch behind this. */
+/** The switch: where a step runs. A plain `vps` or `runpod` is the same as `{ where }`. */
+export type Placement = (job: StepJob) => Where | Place | Promise<Where | Place>;
+
+/** Why a step placed on RunPod got no build pod: the pool's own code and words. */
+export interface NoPod { code: string; message: string }
+/** The switch's answer to that: go over to the VPS, or wait in line. */
+export type NoPodAnswer = 'vps' | 'wait';
+
+/** VPS for every step: how it starts out, and what holds when no switch is handed in. */
 export function placement(_job?: StepJob): Where {
   return 'vps';
 }
@@ -352,8 +373,12 @@ export function createVpsRunner(o: { sys?: VpsSys; graceMs?: number; env?: Recor
 /* ------------------------------------------------------------------ the dispatch */
 
 export interface DispatchOptions {
-  /** where a step runs; not given = `placement` (VPS) */
+  /** where a step runs: the switch (`switch.ts` → place); not given = `placement` (VPS) */
   placement?: Placement;
+  /** a step placed on RunPod got no build pod: the switch says whether it goes over to the VPS or waits; not given = waits */
+  noPod?: (job: StepJob, why: NoPod) => NoPodAnswer | Promise<NoPodAnswer>;
+  /** a step placed on RunPod got its slot on a build pod (the switch forgets the last refusal) */
+  onPod?: (job: StepJob) => void;
   vps: VpsRunner;
   /** the pool of build pods and the pods' runner: needed only once a step is placed on RunPod */
   pods?: BuildPods;
@@ -376,6 +401,8 @@ export interface RunOptions {
 
 export interface Dispatch {
   where(job: StepJob): Promise<Where>;
+  /** The switch's whole answer for a step: where, and whether it waits and why. */
+  place(job: StepJob): Promise<Place>;
   run(job: StepJob, o?: RunOptions): Promise<StepOutcome>;
   /** End a running step now. False when it is not running here. */
   stop(id: string): Promise<boolean>;
@@ -392,10 +419,13 @@ export function createDispatch(o: DispatchOptions): Dispatch {
   const active = new Map<string, { placed: Placed; stop: () => void }>();
   let lastTick = 0;
 
-  const where: Dispatch['where'] = async (job) => {
-    const w = await (o.placement ?? placement)(job);
-    return w === 'runpod' ? 'runpod' : 'vps';
+  const place: Dispatch['place'] = async (job) => {
+    const a = await (o.placement ?? placement)(job);
+    if (!isObj(a)) return { where: a === 'runpod' ? 'runpod' : 'vps' };
+    const w: Where = a.where === 'runpod' ? 'runpod' : 'vps';
+    return a.wait === true ? { where: w, wait: true, why: str(a.why, 600), code: str(a.code, 40) } : { where: w };
   };
+  const where: Dispatch['where'] = async (job) => (await place(job)).where;
 
   const outcome = (job: StepJob, p: Placed, state: EndState, more: Partial<StepOutcome> = {}): StepOutcome => ({
     $axf: DISPATCH_SCHEMA, id: job.id, ...p, state, done: state === 'done', backInLine: state === 'back', why: '',
@@ -502,17 +532,32 @@ export function createDispatch(o: DispatchOptions): Dispatch {
     const mine = { placed: placedOn('vps'), stop: () => { /* set by the run */ } };
     active.set(job.id, mine);   // taken before the first wait, so the same step is never started twice
     try {
-      let w = await where(job);
+      // the switch is asked once, here: a step that runs is never moved or ended by a later change of it
+      const asked = await place(job);
+      let w = asked.where;
+      if (asked.wait) {
+        say(`dispatch: ${job.id} waits (${asked.code || 'the switch'}); nothing was started`);
+        return outcome(job, placedOn(w), 'back', { why: `${asked.why || 'The step waits.'} The step is back in line.` });
+      }
       let seat: Seat | null = null;
       if (w === 'runpod') {
         if (!o.pods || !o.runner) w = 'vps';   // nothing to run it on a pod with: it runs where it always ran
         else {
           const t = await o.pods.take(stepKey(job.id));
-          if (!t.ok) {
-            say(`dispatch: ${job.id} got no build pod (${t.code}); it is back in line`);
-            return outcome(job, placedOn('runpod'), 'back', { why: `${t.message} The step is back in line.` });
+          if (t.ok) {
+            seat = t.data;
+            try { o.onPod?.(job); } catch { /* the switch's note never stops a step */ }
+          } else {
+            // no build pod: it waits in line, unless the switch says it goes over to the VPS
+            let to: NoPodAnswer = 'wait';
+            try { to = o.noPod ? await o.noPod(job, { code: t.code, message: t.message }) : 'wait'; } catch { to = 'wait'; }
+            if (to !== 'vps') {
+              say(`dispatch: ${job.id} got no build pod (${t.code}); it is back in line`);
+              return outcome(job, placedOn('runpod'), 'back', { why: `${t.message} The step is back in line.` });
+            }
+            say(`dispatch: ${job.id} got no build pod (${t.code}); it runs on the VPS`);
+            w = 'vps';
           }
-          seat = t.data;
         }
       }
       const p = placedOn(w, seat);
@@ -534,7 +579,7 @@ export function createDispatch(o: DispatchOptions): Dispatch {
   };
 
   return {
-    where, run,
+    where, place, run,
     stop: async (id) => { const a = active.get(id); if (!a) return false; a.stop(); return true; },
     running: () => [...active.entries()].map(([id, a]) => ({ id, ...a.placed })),
   };

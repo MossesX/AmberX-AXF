@@ -20,12 +20,15 @@
  *     before it starts, or is sent anywhere but that step's own start call
  *   - no pod can be had (the switch is off) and the step is not back in line, or something was started
  *   - where the step runs is not told before anything starts, or a refusal there still starts it
+ *   - the switch says a step waits and anything is started, or the step is not back in line with the reason; a step
+ *     that got no build pod goes to the VPS without the switch's say, or does not when the switch says so; a change
+ *     of the switch ends or moves a step that is running
  *   - dispatch.ts imports anything but the pool's types, or keeps something in a file or the browser
  */
 import { createBuildPods, IDLE_STOP_MS, type BuildPodInput, type PoolTable, type RunpodDoor, type RunpodPod, type StartLeave } from './build-pods';
 import {
   createDispatch, createPodRunner, createVpsRunner, hider, placement, poolRunner, stepKey, VPS_MARK, WHERE_SAID,
-  type Placed, type StepJob, type StepOutcome, type Where,
+  type NoPod, type NoPodAnswer, type Placed, type Placement, type StepJob, type StepOutcome, type Where,
 } from './dispatch';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -178,7 +181,7 @@ async function main() {
   const keep = <T>(r: T) => { answers.push(r); return r; };
 
   /** Everything made up but the pool and the dispatch. `to` is the switch a later step brings. */
-  const world = (o: { to?: Where; leave?: StartLeave; keys?: boolean } = {}) => {
+  const world = (o: { to?: Where; leave?: StartLeave; keys?: boolean; placement?: Placement; noPod?: (j: StepJob, why: NoPod) => NoPodAnswer } = {}) => {
     let clock = Date.parse('2027-01-02T10:00:00Z');
     const rp = fakeRunpod();
     const pr = fakePodRunners(rp);
@@ -188,15 +191,16 @@ async function main() {
     const pods = createBuildPods({ runpod: rp.door, runner: poolRunner(runner), table, pod: { image: 'ghcr.io/mossesx/axf-build-pod:1', env: { AXF_POD_TOKEN: POD_TOKEN } }, allowed: () => leave.now, now: () => clock, log: (l) => logs.push(l) });
     const asked: Array<[string, Where]> = [];
     const vpsRuns: string[] = [];
+    const gotPod: string[] = [];
     const hooks: Array<() => void | Promise<void>> = [];
     const dispatch = createDispatch({
-      placement: o.to ? () => o.to! : undefined, pods, runner,
+      placement: o.placement ?? (o.to ? () => o.to! : undefined), noPod: o.noPod, onPod: (j) => { gotPod.push(j.id); }, pods, runner,
       vps: { run: async (j) => { vpsRuns.push(j.id); return { state: 'done', exitCode: 0, why: '', left: 0 }; } },
       keys: o.keys === false ? undefined : (j, w) => { asked.push([j.id, w]); return { CLAUDE_CODE_OAUTH_TOKEN: CLAUDE_KEY, GITHUB_TOKEN: GIT_KEY }; },
       now: () => clock, pollMs: 5_000, log: (l) => logs.push(l),
       sleep: async (ms) => { clock += ms; for (const h of hooks.splice(0)) await h(); },
     });
-    return { rp, pr, table, pods, dispatch, asked, vpsRuns, leave, next: (fn: () => void | Promise<void>) => hooks.push(fn), tickTo: (ms: number) => { clock += ms; }, now: () => clock };
+    return { rp, pr, table, pods, dispatch, asked, vpsRuns, gotPod, leave, next: (fn: () => void | Promise<void>) => hooks.push(fn), tickTo: (ms: number) => { clock += ms; }, now: () => clock };
   };
 
   /* ---------------------------------------------------------------- where: VPS, and then everything runs as today */
@@ -210,6 +214,46 @@ async function main() {
     check('with placement VPS RunPod is not called, no pod is asked for and no runner is spoken to', w.rp.calls.length === 0 && w.pr.seen.length === 0 && w.table.doc.size === 0, [w.rp.calls, w.pr.seen.length]);
     check('where it runs is told before it starts', placed.length === 1 && placed[0]!.where === 'vps' && placed[0]!.said === WHERE_SAID.vps, placed);
     check('asked where, the answer is VPS', (await w.dispatch.where(job('b1/s2'))) === 'vps');
+  }
+
+  /* ---------------------------------------------------------------- the switch: it waits, it goes over, it never moves a running step */
+  {
+    // the switch says wait: nothing is started anywhere
+    const w = world({ placement: () => ({ where: 'runpod', wait: true, code: 'day_limit', why: 'The most-per-day limit is reached.' }) });
+    const placed: Placed[] = [];
+    const out = keep(await w.dispatch.run(job('sw/s1', { argv: ['true'] }), { onPlaced: (p) => { placed.push(p); } }));
+    check('a step the switch makes wait is back in line with the reason, not done and not failed', out.state === 'back' && out.backInLine && !out.done && out.where === 'runpod' && out.why === 'The most-per-day limit is reached. The step is back in line.', out);
+    check('and nothing was started for it: no pod, no RunPod call, no run on the VPS, no place written, no key asked', w.rp.calls.length === 0 && w.pr.seen.length === 0 && w.vpsRuns.length === 0 && placed.length === 0 && w.asked.length === 0 && w.dispatch.running().length === 0, [w.rp.calls, placed]);
+    const asked = await w.dispatch.place(job('sw/s2'));
+    check('asked for the whole answer, the dispatch gives where, that it waits and why', asked.where === 'runpod' && asked.wait === true && asked.code === 'day_limit' && asked.why === 'The most-per-day limit is reached.' && (await w.dispatch.where(job('sw/s2'))) === 'runpod', asked);
+  }
+  {
+    // no build pod to be had: the switch is asked, and only its `vps` sends the step over
+    const seen: NoPod[] = [];
+    const to = { now: 'wait' as NoPodAnswer };
+    const w = world({ to: 'runpod', leave: { yes: false, why: 'made-up: RunPod is down' }, noPod: (_j, why) => { seen.push(why); return to.now; } });
+    const a = keep(await w.dispatch.run(job('sw/s3', { argv: ['true'] })));
+    check('no build pod and the switch says wait: the step is back in line, nothing runs on the VPS', a.state === 'back' && a.where === 'runpod' && w.vpsRuns.length === 0 && seen.length === 1 && seen[0]!.code === 'off' && seen[0]!.message.length > 10, [a, seen]);
+    to.now = 'vps';
+    const placed: Placed[] = [];
+    const b = keep(await w.dispatch.run(job('sw/s4', { argv: ['true'] }), { onPlaced: (p) => { placed.push(p); } }));
+    check('no build pod and the switch says VPS: the step runs on the VPS, is done there, and its place says VPS', b.state === 'done' && b.where === 'vps' && same(w.vpsRuns, ['sw/s4']) && same(placed.map((p) => [p.where, p.pod]), [['vps', '']]) && w.gotPod.length === 0, [b, placed]);
+    const none = world({ to: 'runpod', leave: { yes: false } });
+    const c = keep(await none.dispatch.run(job('sw/s5', { argv: ['true'] })));
+    check('with nobody to ask, a step that got no build pod waits: it never goes to the VPS by itself', c.state === 'back' && none.vpsRuns.length === 0, c);
+  }
+  {
+    // the switch changes in the middle: the step that runs stays where it is
+    const side = { now: 'runpod' as Where };
+    const w = world({ placement: () => side.now });
+    w.pr.plans.set(stepKey('sw/s6'), { looks: 4 });
+    let late: Promise<StepOutcome> | null = null;
+    // as soon as the step sits on its pod and waits: turn the switch, and start another step
+    w.next(() => { side.now = 'vps'; late = w.dispatch.run(job('sw/s7', { argv: ['true'] })); });
+    const first = keep(await w.dispatch.run(job('sw/s6')));
+    const second = keep(await late!);
+    check('the switch turned to VPS in the middle: the step on the pod finishes on the pod, done (not stopped, not moved)', first.state === 'done' && first.where === 'runpod' && !!first.commit && same(w.gotPod, ['sw/s6']) && !w.vpsRuns.includes('sw/s6'), first);
+    check('and the step started after it runs on the VPS', second.state === 'done' && second.where === 'vps' && same(w.vpsRuns, ['sw/s7']), second);
   }
 
   /* ---------------------------------------------------------------- the VPS for real: a process group per step */
