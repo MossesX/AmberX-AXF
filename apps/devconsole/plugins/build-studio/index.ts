@@ -1259,7 +1259,48 @@ const pipelineFixes: PluginRun = async (args, ctx) => {
 
 /* ------------------------------------------------------------------ the screen (screen.ts) */
 
-const S = createScreen({ read, change, store: storeOf, driverSaid });
+/**
+ * The slot limit as the screens and `slots.limit` see it: the pipeline's own limiter (`runsOf(ctx).limiter`), so the
+ * Orchestrator, Settings → Pipeline, the slots dialog and the voice answers show the number the steps really run by.
+ * `now` is the limit a command's document carries (`runs.ts` → `limit`); none that can be used = the step slots set
+ * by hand hold, and the screen says so.
+ *
+ * His own number is one setting with the RunPod app's Power tab: a change made here is written to the Power tab's
+ * own row too, through its own commands (`runpod.power.own` / `runpod.power.automatic`), only when it changed, so a
+ * Power tab that writes back through `slots.limit.set` never loops. The RunPod app not there: the limiter's row holds.
+ */
+function slotLimitOf(ctx: PluginContext) {
+  const r = runsOf(ctx);
+  const toPowerTab = async (out: { setting: M.SlotSetting; changed: boolean }) => {
+    if (!out.changed) return;
+    try {
+      await ctx.run(out.setting.mode === 'own' ? 'runpod.power.own' : 'runpod.power.automatic', out.setting.mode === 'own' ? { value: out.setting.slots, by: 'build-studio' } : { by: 'build-studio' });
+    } catch { /* the RunPod app is not there: the limiter's own row holds */ }
+  };
+  return {
+    now: async () => {
+      const l = await r.limit(true);
+      if (!l) throw new M.Refused('The slot limit could not be worked out from the power just now (the VPS was not read), so the step slots set by hand hold.', 'not_available');
+      return l;
+    },
+    setOwn: async (slots: unknown, by?: string) => { const out = await r.limiter.setOwn(slots, by); await toPowerTab(out); return out; },
+    automatic: async (by?: string) => { const out = await r.limiter.automatic(by); await toPowerTab(out); return out; },
+  };
+}
+
+// the screens read the pipeline's own switch and slot limit: one switch and one number in every place
+const S = createScreen({ read, change, store: storeOf, driverSaid, slotsSwitch: (ctx) => runsOf(ctx).sw, slotLimit: slotLimitOf });
+
+/**
+ * `slots.which` as other plugins read it too: the screen's answer (`switch`, `said`) with the side new steps really go
+ * to at its top (`side`: RunPod's when it is on, the VPS's while RunPod is down and the fallback is on). The RunPod
+ * app's Power tab reads `side`, so it works the power out for the same side as the slot limit does.
+ */
+const slotsWhich: PluginRun = async (args, ctx) => {
+  const out = await S.commands['slots.which']!(args, ctx) as Rec;
+  const st = out.switch as Rec | undefined;
+  return { ...out, side: st?.usingVps ? 'vps' : st?.where ?? 'vps' };
+};
 
 const own: Record<string, PluginRun> = {
   open, plans, plan, 'plan.text': planTextOf, 'plan.add': planAdd, 'plan.edit': planEdit, 'plan.type': setField('type'), 'plan.app': setField('app'), 'plan.priority': setField('priority'),
@@ -1283,6 +1324,7 @@ const own: Record<string, PluginRun> = {
   driver, 'driver.sync': driverSync, 'driver.take': driverTake, 'driver.release': driverRelease, 'driver.export': driverExport,
   'fix-library': fixLibrary, 'fix.show': fixShow, 'fix.add': fixAdd, 'fix.edit': fixEdit, 'fix.remove': fixRemove, 'fix.undo': fixUndo, 'pipeline.fixes': pipelineFixes,
   ...S.commands,
+  'slots.which': slotsWhich,
 };
 
 /**
