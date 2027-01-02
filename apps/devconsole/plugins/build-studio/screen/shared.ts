@@ -207,6 +207,31 @@ export function container(d: Draw, part: ContainerPart, id: string, title: strin
   };
 }
 
+/* ------------------------------------------------------------------ the shared pieces: the page's header and its cards */
+
+/**
+ * How a screen of Build Studio looks is the page engine's and the polish library's (framework/libs/polish), never its
+ * own: the desktop draws a page@1 `head` as the page header (eyebrow, title, line, presses; the library's header look),
+ * a `section` as a card (the library's card layer and depth), a grid with its `empty` state in the library's words,
+ * and a `state` of `loading` as the library's shimmer. A plugin imports nothing outside its folder (the plugin
+ * contract), so these are the shared pieces a piece of the screen answers; nothing here says how anything looks.
+ */
+
+/** What the eyebrow over a page's title names: the group of the bar the section is in. */
+export const GROUP_LABEL: Record<string, string> = { plans: 'Plans', orchestrator: 'Orchestrator', testing: 'Testing', archive: 'Archive', settings: 'Settings' };
+/** The eyebrow over a section's title: where he is ("Build Studio · Plans"). */
+export const eyebrowOf = (section: Section): string => `Build Studio · ${GROUP_LABEL[SECTIONS.find((x) => x.id === section)?.group ?? 'plans'] ?? 'Plans'}`;
+
+/** The page's header: the eyebrow (where he is), the title, one line under it and the presses of the whole page. */
+export function pageHead(d: Draw, title: string, text: string, actions: Rec[] = []): Rec {
+  return { kind: 'head', id: 'head', eyebrow: eyebrowOf(d.live.section), title, text, ...(actions.length ? { actions } : {}) };
+}
+
+/** A card that does not fold: a heading, an optional line under it, and its blocks (a page@1 `section`). */
+export function card(id: string, title: string, blocks: Rec[], more: { text?: string; badge?: number; actions?: Rec[] } = {}): Rec {
+  return { kind: 'section', id, title, ...(more.text ? { text: more.text } : {}), ...(more.badge ? { badge: more.badge } : {}), ...(more.actions?.length ? { actions: more.actions } : {}), blocks };
+}
+
 /** What the screen takes from the plugin's commands file: how the document is read and changed, and the store. */
 export interface ScreenDeps {
   read(ctx: PluginContext): Promise<M.Doc>;

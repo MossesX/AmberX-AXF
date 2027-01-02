@@ -1,7 +1,7 @@
 /** Build Studio's screen: the steps of a plan or build as rows that open, and the line that adds a step. */
 import * as M from '../model';
 import { shortStamp } from '../orchorder';
-import { str, s, safe, firstLine, span, act, stepChip, modelWord, mut, modelOptions, isOpen, setOpen } from './shared';
+import { str, s, safe, firstLine, span, act, stepChip, modelWord, mut, modelOptions, isOpen, setOpen, card } from './shared';
 import type { Rec, Draw, Live } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -207,7 +207,7 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
           { label: 'Files', value: (st.files ?? []).join(', ') },
           { label: 'Done means', value: (st.checks ?? []).join(' · ') },
         ], st.text), ...subStepsGrid(d, it, st, i + 1, true));
-        if (st.result) detail.push({ kind: 'section', id: `result-${safe(st.id)}`, title: 'Result', blocks: [{ kind: 'text', text: str(st.result, 4000), mono: true }] });
+        if (st.result) detail.push(card(`result-${safe(st.id)}`, 'Result', [{ kind: 'text', text: str(st.result, 4000), mono: true }]));
       } else {
         detail.push({ kind: 'facts', items: [
           { label: 'Status', value: '', chip },
@@ -223,7 +223,7 @@ export function stepsGrid(d: Draw, it: M.Item, kind: 'plan' | 'build' = 'plan'):
           ...((st.checks ?? []).length ? [{ label: 'Done means', value: (st.checks as string[]).join(' · ') }] : []),
         ] });
         detail.push(...paragraphs(st.text), ...(kind === 'plan' ? subStepsGrid(d, it, st, i + 1, false) : []));
-        if (st.result && !asWritten) detail.push({ kind: 'section', id: `result-${safe(st.id)}`, title: 'Result', blocks: [{ kind: 'text', text: str(st.result, 4000), mono: true }] });
+        if (st.result && !asWritten) detail.push(card(`result-${safe(st.id)}`, 'Result', [{ kind: 'text', text: str(st.result, 4000), mono: true }]));
       }
       const acts = menu.filter((m) => !m.items && !m.separator && m.id !== 'open');
       if (editing && locked) detail.push({ kind: 'actions', id: `step-acts-${safe(st.id)}`, items: acts.filter((m) => m.id === 'edit' || m.id === 'keep' || m.id === 'kill') });
