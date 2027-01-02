@@ -12,6 +12,7 @@ import { PLUGIN, str, s, act, statusChip, mut } from './shared';
 import type { Rec, ScreenDeps, Draw } from './shared';
 import type { PluginContext } from '../../../../../framework/core/amberx-plugin-contract';
 import { createSwitch, type SlotsSwitchEngine, type SwitchState } from '../switch';
+import type { SlotLimitAnswer, SlotLimiter } from '../slotlimit';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -107,6 +108,82 @@ export function switchSection(st: SwitchState): Rec {
   return { kind: 'section', id: 'slots-switch', title: 'Where the steps run: VPS or RunPod', text: 'One switch, the same one as over the step slots in the Orchestrator.', blocks: [...switchBlocks(st, 'settings'), switchForm(st)] };
 }
 
+/* ------------------------------------------------------------------ the step slots: the number worked out from the power
+ *
+ * The same number the pipeline runs by and the RunPod app's Power tab shows: both read `../slotlimit.ts`. The screen is
+ * handed the limiter (`slotLimit` on its deps, the pipeline's own); with none handed over the step slots are still the
+ * number set by hand in Build Studio's settings (1 to 12), and the control says so instead of making a number up.
+ */
+
+/** What the screen asks of the slot limit: the number in force, his own number, and back to automatic. */
+export type SlotLimitControl = Pick<SlotLimiter, 'now' | 'setOwn' | 'automatic'>;
+/** The screen's deps with the slot limit the pipeline runs by (not given = not handed over yet). */
+export type LimitDeps = ScreenDeps & { slotLimit?(ctx: PluginContext): SlotLimitControl | null | undefined };
+
+export function limiterOf(deps: ScreenDeps, ctx: PluginContext): SlotLimitControl | null {
+  try { return (deps as LimitDeps).slotLimit?.(ctx) ?? null; } catch { return null; }
+}
+
+/** The slot limit in force, or null when none is handed over or it cannot be worked out now. */
+export async function slotLimitNow(deps: ScreenDeps, ctx: PluginContext): Promise<SlotLimitAnswer | null> {
+  const l = limiterOf(deps, ctx);
+  if (!l) return null;
+  try { return await l.now(); } catch { return null; }
+}
+
+const gb = (n: number) => `${Math.round(n * 10) / 10} GB`;
+
+/** What is kept on the VPS for the live apps, in one line ('' when it is not known). */
+export function vpsRoomSaid(l: SlotLimitAnswer): string {
+  const k = l.vps?.keeps;
+  if (!k) return 'Room is always kept on the VPS for the live apps on it.';
+  return `Room is always kept on the VPS for the live apps on it: ${k.cores} core${s(k.cores)} and ${gb(k.memGb)} are never used by steps.`;
+}
+
+/** The top of his own number on the side the slots are on, in words. */
+export function ownTopSaid(l: Pick<SlotLimitAnswer, 'on' | 'top'>): string {
+  return l.top === null ? 'No fixed top on RunPod: the power of the pods says how many.' : `On the VPS it stops at ${l.top}.`;
+}
+
+/** The step slots control: the number, automatic or his own, where it came from, and the field for his own number. */
+export function slotLimitBlocks(l: SlotLimitAnswer | null, handSet: number): Rec[] {
+  if (!l) {
+    return [
+      { kind: 'note', id: 'slot-limit', tone: '', title: `${handSet} step slot${s(handSet)}: set by hand`,
+        text: 'The slot limit is not worked out from the power yet, so the step slots are the number in Build Studio\'s settings (1 to 12). Once the pipeline hands it over, this shows the worked-out number and why.',
+        actions: [{ id: 'slot-limit-settings', label: 'Change the step slots in settings', command: 'amberx.settings.show', args: { owner: PLUGIN }, hint: 'The step slots are one of Build Studio\'s settings' }] },
+    ];
+  }
+  const own = l.mode === 'own';
+  const high = own && !!l.tooHigh;
+  const facts: Rec[] = [
+    { label: 'Step slots', value: `${l.limit}. That many steps can run at the same time on ${M.SLOTS_SIDE_SAID[l.on]}.`, chip: own ? { label: 'Your number', tone: high ? 'warning' : 'accent' } : { label: 'Automatic', tone: 'success' } },
+    { label: 'Where it came from', value: l.from },
+    ...(own ? [{ label: 'Automatic would give', value: `${l.automatic}. ${l.why}`.trim() }] : [{ label: 'What runs out first', value: `${M.RUNS_OUT_SAID[l.runsOutFirst] ?? l.runsOutFirst}${l.guess ? ' (a guess until enough steps were measured)' : ''}.` }]),
+    { label: 'Top', value: ownTopSaid(l) },
+    ...(l.on === 'vps' ? [{ label: 'Live apps', value: vpsRoomSaid(l) }] : []),
+    { label: 'Running now', value: `${l.running} step${s(l.running)}, ${l.free} more may start.` },
+  ];
+  const back = act('slot-limit-auto', 'Back to automatic', 'slots.limit.automatic', {}, { say: true, hint: 'Let the power say how many steps run at once again' });
+  const blocks: Rec[] = [
+    { kind: 'note', id: 'slot-limit', tone: high ? 'warning' : l.limit === 0 ? 'warning' : '', title: `${l.limit} step slot${s(l.limit)}: ${own ? 'your number' : 'automatic'}`, text: l.from, ...(own ? { actions: [back] } : {}) },
+    ...(high ? [{ kind: 'note', id: 'slot-limit-too-high', tone: 'warning', title: 'Your number is more than the power can carry', text: l.tooHigh }] : []),
+    ...(l.over > 0 ? [{ kind: 'note', id: 'slot-limit-over', tone: 'warning', title: 'More steps run than the limit', text: `${l.over} running step${s(l.over)} over the limit ${l.over === 1 ? 'finishes' : 'finish'}: a lower limit never stops a running step. New steps wait until fewer than ${l.limit} run.` }] : []),
+    ...(l.unknown.length ? [{ kind: 'note', id: 'slot-limit-unknown', tone: 'warning', title: 'Not everything could be read', text: `It kept what it last knew of: ${l.unknown.join(', ')}. It is worked out again on its own.` }] : []),
+    { kind: 'facts', id: 'slot-limit-facts', items: facts },
+    { kind: 'form', id: 'slot-limit-own', label: 'Your own number of step slots',
+      fields: [{ id: 'own', arg: 'value', kind: 'number', label: `Your own number (from ${M.OWN_SLOTS_MIN}${l.top === null ? '' : ` to ${l.top}`})`, value: own ? l.own : l.automatic, wide: true,
+        hint: `It takes the place of automatic. ${ownTopSaid(l)} When it is more than the power can carry, it says so and what would be needed. Lowering it never stops a running step: new ones wait.`,
+        save: act('slot-limit-set', 'Set your own number of step slots', 'slots.limit.set', {}, { say: true }) }] },
+  ];
+  return blocks;
+}
+
+/** The step slots section (Settings → Pipeline and over the slots in the Orchestrator: the same blocks). */
+export function slotLimitSection(l: SlotLimitAnswer | null, handSet: number): Rec {
+  return { kind: 'section', id: 'slot-limit', title: 'Step slots: how many steps run at once', text: 'The same number the pipeline runs by and the RunPod app\'s Power tab shows.', blocks: slotLimitBlocks(l, handSet) };
+}
+
 export function driverSection(d: Draw, deps: ScreenDeps): Rec[] {
   const v = D.view(d.doc);
   const take = act('take', 'Switch the driver over', 'driver.take', {}, { tone: 'primary', say: true, confirm: 'Switch the driver over? From then on this Build Studio drives the builds, and the old pipeline must stay off.', ...(v.on || v.canSwitch ? {} : { disabled: String(v.blocked) }) });
@@ -134,9 +211,12 @@ export async function pipelineSection(d: Draw, deps: ScreenDeps): Promise<Rec[]>
   const settings = { id: 'settings', label: 'Change these in settings', command: 'amberx.settings.show', args: { owner: PLUGIN }, hint: 'Builds at once, step slots, the queue limit, the step time cap and the loop check are Build Studio\'s settings' };
   const loop = brake.loopCheck;
   const sw = await switchOf(deps, d.ctx).state();
+  const lim = await slotLimitNow(deps, d.ctx);
+  const slots = lim ? { total: lim.limit, used: Math.max(lim.running, brake.stepSlots.used) } : brake.stepSlots;
   return [
     { kind: 'head', title: 'Pipeline and brake', text: 'The pipeline builds what is queued. The brake says how much runs at once; its numbers are settings.' },
     switchSection(sw),
+    slotLimitSection(lim, brake.stepSlots.total),
     { kind: 'section', id: 'pipeline', title: 'Pipeline', blocks: [
       { kind: 'facts', items: [
         { label: 'Pipeline', value: pipe.label, chip: pipe.state === 'off' ? { label: 'Off', tone: 'muted' } : { label: pipe.state[0]!.toUpperCase() + pipe.state.slice(1), ...(pipe.state === 'working' ? { anim: 'building' } : pipe.state === 'stuck' || pipe.state === 'error' ? { tone: 'danger' } : { tone: 'success' }) } },
@@ -150,7 +230,7 @@ export async function pipelineSection(d: Draw, deps: ScreenDeps): Promise<Rec[]>
     { kind: 'section', id: 'brake', title: 'The brake', actions: [settings], blocks: [{ kind: 'facts', items: [
       { label: 'Pipeline', value: brake.paused ? `Paused${brake.why ? `: ${brake.why}` : ''}` : 'Running', chip: brake.paused ? { label: 'Paused', tone: 'warning' } : { label: 'Running', tone: 'success' } },
       { label: 'Builds at once', value: `${brake.cap} (${brake.active} running, ${brake.room} more may start)` },
-      { label: 'Step slots', value: `${brake.stepSlots.total} (${brake.stepSlots.used} in use)` },
+      { label: 'Step slots', value: `${slots.total} (${slots.used} in use)${lim ? `, ${lim.mode === 'own' ? 'your number' : 'automatic'}` : ''}` },
       { label: 'Queue limit', value: `${brake.queueLimit.limit} (${brake.queueLimit.count} queued)` },
       { label: 'Step time cap', value: `${brake.stepCap.minutes} minutes, then a step is asked about; it is never stopped just for running long` },
       { label: 'Loop check', value: `Stopped after the same thing ${loop.repeats} times in a row, the same error ${loop.errors} times, or ${loop.stallMinutes} minutes with no progress` },

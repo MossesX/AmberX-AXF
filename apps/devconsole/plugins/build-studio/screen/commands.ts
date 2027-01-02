@@ -6,8 +6,9 @@ import * as M from '../model';
 import { VIEW_PART, SECTIONS, isSection, SECTION_WORDS, PLAN_FILTERS, BUILD_FILTERS, FILTER_LABEL, NONE, COLUMNS, ARCHIVE_PAGE, defaultView, savedView, liveOf, str, cut, ms, span, STEP_LABEL } from './shared';
 import type { Rec, Args, SavedView, ScreenDeps } from './shared';
 import { setEditing, stopEditing, setSubOpen, rehomeSub } from './steps';
-import { runpodQuestion, switchOf } from './settings';
+import { limiterOf, ownTopSaid, runpodQuestion, switchOf, vpsRoomSaid } from './settings';
 import type { SwitchState } from '../switch';
+import type { SlotLimitAnswer } from '../slotlimit';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -318,7 +319,44 @@ export function screenCommands(deps: ScreenDeps) {
     return { ...(await answer(ctx, out.said)), changed: out.changed };
   };
 
-  return { 'slots.which': slotsWhich, 'slots.runpod': toSide('runpod'), 'slots.vps': toSide('vps'), 'slots.fallback': slotsFallback, 'slots.day-limit': slotsDayLimit,
+  /* ---------------- the slot limit: the number worked out from the power, or his own (tap, voice, REST) ---------------- */
+
+  const limiter = (ctx: PluginContext) => {
+    const l = limiterOf(deps, ctx);
+    if (!l) throw new M.Refused('the slot limit is not worked out from the power yet: the step slots are the number in Build Studio\'s settings ("set step slots to 8")', 'refused');
+    return l;
+  };
+  /** What the answer adds on the side the slots are on: the room kept for the live apps, or no fixed top. */
+  const sideSaid = (l: SlotLimitAnswer) => (l.on === 'vps' ? ` ${vpsRoomSaid(l)}` : ` ${ownTopSaid(l)}`);
+  const slotLimitRead: PluginRun = async (_args, ctx) => {
+    const l = await limiter(ctx).now();
+    return { limit: l, said: `${l.said}${sideSaid(l)}` };
+  };
+  /** After a change: when the limit went down below what runs, the steps running finish and new ones wait. */
+  const lowered = (was: SlotLimitAnswer, now: SlotLimitAnswer) => (now.limit < was.limit
+    ? ` Lowered from ${was.limit} to ${now.limit}: no running step is stopped${now.over ? `; ${now.over} over the limit ${now.over === 1 ? 'finishes' : 'finish'}, and new steps wait until fewer than ${now.limit} run` : '; new steps wait when every slot is taken'}.`
+    : '');
+  const slotLimitSet: PluginRun = async (args, ctx) => {
+    const l = limiter(ctx);
+    const raw = args.value ?? args.slots ?? args.words;
+    const said = typeof raw === 'string' ? M.fold(raw).replace(/\s*(step\s+)?slots?$/, '').trim() : raw;
+    const was = await l.now();
+    if (typeof said === 'string' && /^(back to )?auto(matic)?$/.test(said)) {
+      const out = await l.automatic(who(args));
+      return { setting: out.setting, changed: out.changed, limit: out.limit, said: `${out.said}${lowered(was, out.limit)}${sideSaid(out.limit)}` };
+    }
+    const out = await l.setOwn(said, who(args));
+    return { setting: out.setting, changed: out.changed, limit: out.limit, tooHigh: out.limit.mode === 'own' && !!out.limit.tooHigh, said: `${out.said}${lowered(was, out.limit)}${sideSaid(out.limit)}` };
+  };
+  const slotLimitAutomatic: PluginRun = async (args, ctx) => {
+    const l = limiter(ctx);
+    const was = await l.now();
+    const out = await l.automatic(who(args));
+    return { setting: out.setting, changed: out.changed, limit: out.limit, said: `${out.said}${lowered(was, out.limit)}${sideSaid(out.limit)}` };
+  };
+
+  return { 'slots.limit': slotLimitRead, 'slots.limit.set': slotLimitSet, 'slots.limit.automatic': slotLimitAutomatic,
+    'slots.which': slotsWhich, 'slots.runpod': toSide('runpod'), 'slots.vps': toSide('vps'), 'slots.fallback': slotsFallback, 'slots.day-limit': slotsDayLimit,
     go, filter, 'filter.clear': filterClear, sort, search, 'step.show': stepShow, 'steps.expand': stepsExpand, 'steps.collapse': stepsCollapse, 'step.editing': stepEditing(true), 'step.reading': stepEditing(false), 'app.show': appShow, 'app.open': appOpen, slots, 'slot.show': slotShow, dialog, 'dialog.close': dialogClose, 'archive.more': archiveMore, 'column.show': columnSet(true), 'column.hide': columnSet(false) } as Record<string, PluginRun>;
 }
 
