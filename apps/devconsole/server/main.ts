@@ -67,7 +67,7 @@ import { createRulesBook } from '../../../framework/core/rules-book';
 import { rulesCommands } from '../../../framework/core/rules-commands';
 import rulesDoc from '../../../framework/schemas/framework-rules.json';
 import { LANDED_DIR, loadHostFiles } from './files';
-import { BROWSER_CALLBACK_PORT, BROWSER_ENV, HOST_ENV, HOST_PORT, bodyLimitOf, browserServiceOf, createBrowserCallbacks, createBrowserRelay, createHost, readBody, hostCommands, hostInfo, type HostRequest, type HostResponse } from './host';
+import { BROWSER_CALLBACK_PORT, BROWSER_ENV, HOST_ENV, HOST_PORT, bodyLimitOf, browserCommand, browserServiceOf, createBrowserCallbacks, createBrowserRelay, createHost, readBody, hostCommands, hostInfo, type HostRequest, type HostResponse } from './host';
 import { createBackendProxy } from './backend-proxy';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pluginSource, standaloneFolders } from './plugins';
@@ -394,6 +394,10 @@ async function main() {
       try { const p = await asking.run(CONSOLE_PERSON, () => accounts.person({ username: caller.name, role: caller.role, ...(caller.uid !== undefined ? { uid: caller.uid } : {}) })); return (p ? userIdOf({ ...p, role: roleOf(caller.role) }) : '') || caller.name; } catch { return caller.name; }
     },
   });
+  // the owner's own commands on the host (the RunPod app's Website tab and its voice commands) reach the same service
+  // through `amberx.browser`, as the one asking (the same person the relay names in the pass for his page)
+  const browsed = shell.extend([browserCommand({ relay: browser, who: () => { const p = asking.getStore(); return p ? { role: p.role, id: userIdOf(p) || p.name } : null; } })]);
+  if (!browsed.ok) log(`the browser's command could not be added: ${browsed.message}`);
   const browserService = browserServiceOf(env);
   if (browserService) {
     const callbacks = createBrowserCallbacks({ env, log, store: () => (db ? db.store(SHELL_STORE_OWNER) : null), asConsole: (run) => asking.run(CONSOLE_PERSON, run) });

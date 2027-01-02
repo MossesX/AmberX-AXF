@@ -427,7 +427,7 @@ function pageBlocksOf(blocks, P) {
       const count = b.badge ? el('span', 'fx-badge', { 'data-axf-count': '' }, String(b.badge)) : null;
       out.push(el('section', 'fx-card', { 'aria-label': b.title, 'data-axf-section': b.id, 'data-fx-collapsible': b.fold ? (b.folded ? 'closed' : 'open') : undefined },
         el('div', 'fx-card__head', {}, deskName(b.title, { tag: 'h3', className: 'fx-heading' }), ...parts(count), ...(b.actions?.length ? [el('div', 'fx-card__actions', {}, ...b.actions.map((a) => pageButton(a, P, pageButtonClass(a, 'fx-btn fx-btn--sm'), { scope: b.id })))] : []), ...parts(fold)),
-        ...(b.folded ? [] : [el('div', 'fx-card__body fx-stack', {}, ...(b.text ? [el('p', 'fx-text fx-muted', {}, b.text)] : []), ...pageBlocks(b.blocks, P))])));
+        ...(b.folded ? [] : [el('div', 'fx-card__body fx-stack', {}, ...(b.text ? [el('p', 'fx-text fx-muted', {}, b.text)] : []), ...(b.live?.stream ? [pageLive(b.live, P)] : []), ...pageBlocks(b.blocks, P))])));
     } else if (b.kind === 'form') out.push(pageForm(b, P));
     else if (b.kind === 'state') out.push(pageState(b, P, b.id ? `${P.base}/button:state-${b.id}` : undefined));
     // code and logs wrap too, with a small Wrap switch for the lines whole; other text is shown whole, its line breaks kept
@@ -439,6 +439,305 @@ function pageBlocksOf(blocks, P) {
     else if (b.kind === 'skins') out.push(pageSkins(b, P));
   }
   return out;
+}
+
+/* ---- a live picture of a page (page@1 `live` on a section): the RunPod app's Website first ---- */
+
+/**
+ * A section that says `live` is a live picture: a stream of JPEG frames the page reads itself (`live.stream`, a
+ * `multipart/x-mixed-replace` address of the host; `live.boundary`), with every tap, drag, wheel and key sent back as
+ * the app's own commands (`live.input`: `tap {x,y}`, `scroll {x,y,dy}`, `type {text}`, `key {key}`, in the picture's
+ * own pixels, `live.site` its size). Two fingers zoom the picture (and move it while zoomed), Ctrl and the wheel on a computer; the site is
+ * never changed by it. A lost connection comes back by itself (`live.again`: 1, 2, 4, 8, then every 15 seconds, a
+ * frame resets it). While it is in sight the page asks `live.watch` every `live.every` ms: where the ring is (the spot
+ * the app is about to press, `ring {x, y, says, phase}`), and a `mark` that is drawn again when it changes (who drives,
+ * the site asking for a person); an answer with `openUrl` is honoured as any answer is (desk/answer.mjs).
+ *
+ * The picture, the ring and the zoom are one SVG: the frame is its image, the ring a circle over it, the zoom its
+ * view box, so nothing on the page is sized or placed by the script. The keyboard's field is a hidden text box
+ * (`data-axf-keyboard`: the answer's `keyboard` opens it). One viewer per place, kept across draws: a draw moves it
+ * into the new section, never starts it again; one no draw put back is stopped.
+ */
+const pageLives = new Map();
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const svgOf = (tag, attrs = {}) => { const n = document.createElementNS(SVG_NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); return n; };
+
+/** The size of a JPEG frame from its header (its start-of-frame marker), or null. */
+function jpegSize(b) {
+  for (let i = 2; i + 9 < b.length;) {
+    if (b[i] !== 0xff) { i += 1; continue; }
+    const m = b[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { height: (b[i + 5] << 8) | b[i + 6], width: (b[i + 7] << 8) | b[i + 8] };
+    i += 2 + ((b[i + 2] << 8) | b[i + 3]);
+  }
+  return null;
+}
+function jpegUrl(b) {
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return `data:image/jpeg;base64,${btoa(s)}`;
+}
+const liveIndex = (hay, needle, from = 0) => {
+  outer: for (let i = from; i <= hay.length - needle.length; i++) { for (let k = 0; k < needle.length; k++) if (hay[i + k] !== needle[k]) continue outer; return i; }
+  return -1;
+};
+
+/** Reads the multipart stream and hands over each whole frame, however the bytes come. Ends with the stream. */
+async function liveFrames(body, boundary, onFrame) {
+  const reader = body.getReader();
+  const te = new TextEncoder();
+  const mark = te.encode(`--${boundary}\r\n`);
+  const headEnd = te.encode('\r\n\r\n');
+  let buf = new Uint8Array(0);
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    if (value?.length) { const n = new Uint8Array(buf.length + value.length); n.set(buf); n.set(value, buf.length); buf = n; }
+    for (;;) {
+      const at = liveIndex(buf, mark);
+      if (at < 0) break;
+      const he = liveIndex(buf, headEnd, at + mark.length);
+      if (he < 0) break;
+      const len = Number(/content-length:\s*(\d+)/i.exec(new TextDecoder().decode(buf.subarray(at + mark.length, he)))?.[1]);
+      const start = he + headEnd.length;
+      if (!Number.isFinite(len)) { buf = buf.subarray(start); continue; }
+      if (buf.length < start + len) break;
+      onFrame(buf.slice(start, start + len));
+      buf = buf.subarray(start + len);
+    }
+  }
+}
+
+/** What the phone's keyboard did to the hidden field, as typing and keys (Backspace for what was taken away). */
+function liveKeys(before, after) {
+  let same = 0;
+  while (same < before.length && same < after.length && before[same] === after[same]) same++;
+  const out = [];
+  for (let i = 0; i < before.length - same; i++) out.push({ key: 'Backspace' });
+  after.slice(same).split(/\r?\n/).forEach((text, i) => { if (i > 0) out.push({ key: 'Enter' }); if (text) out.push({ text }); });
+  return out;
+}
+const LIVE_KEYS = new Set(['Enter', 'Backspace', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Delete', 'Home', 'End', 'PageUp', 'PageDown']);
+
+function liveViewer(key, base, app) {
+  const v = { key, live: null, frame: { width: 0, height: 0 }, zoom: 1, panX: 0, panY: 0, state: 'off', gen: 0, tries: 0, timer: 0, abort: null, watch: 0, queue: Promise.resolve(), typed: '', stopped: false, ring: null, seen: 0 };
+  const node = el('div', 'fx-splitter', { role: 'application', tabindex: '0', 'data-axf-live': key, 'data-axf-target': `${base}/part:live`, 'data-axf-picture': 'off', 'aria-label': 'The site, live. Tap to press, drag to scroll, pinch to zoom.' });
+  const svg = svgOf('svg', { width: '100%', viewBox: '0 0 16 10', preserveAspectRatio: 'xMidYMid meet', 'aria-hidden': 'true', focusable: 'false' });
+  const image = svgOf('image', { x: 0, y: 0, width: 16, height: 10, preserveAspectRatio: 'none' });
+  const ringG = svgOf('g', { class: 'fx-link', visibility: 'hidden', 'data-axf-ring': '' });
+  const ring = svgOf('circle', { cx: 0, cy: 0, r: 1, fill: 'none', stroke: 'currentColor' });
+  ringG.append(ring);
+  svg.append(image, ringG);
+  const said = el('span', 'fx-sr', { role: 'status', 'aria-live': 'polite', 'data-axf-ring-says': '' });
+  const field = el('textarea', 'fx-sr', { 'aria-label': 'Type on the site', autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'send', 'data-axf-keyboard': '', 'data-axf-target': `${base}/setting:live-keys` });
+  node.append(svg, said, field);
+  v.node = node;
+
+  const setState = (s) => { v.state = s; node.setAttribute('data-axf-picture', s); };
+  const box = () => { const w = v.frame.width / v.zoom; const h = v.frame.height / v.zoom; const cx = v.frame.width / 2 - v.panX * v.frame.width; const cy = v.frame.height / 2 - v.panY * v.frame.height; return { x: cx - w / 2, y: cy - h / 2, w, h }; };
+  const view = () => { if (!v.frame.width) return; const b = box(); svg.setAttribute('viewBox', `${b.x} ${b.y} ${b.w} ${b.h}`); drawRing(); };
+  const clamp = () => { v.zoom = Math.min(4, Math.max(1, v.zoom)); const most = (v.zoom - 1) / (2 * v.zoom); v.panX = Math.min(most, Math.max(-most, v.panX)); v.panY = Math.min(most, Math.max(-most, v.panY)); };
+  /** a point on the screen to the picture's own pixels (the SVG's view box does the fit, the zoom and the move) */
+  const toSite = (cx, cy) => {
+    const m = svg.getScreenCTM?.();
+    if (!m || !v.frame.width) return null;
+    const p = new DOMPoint(cx, cy).matrixTransform(m.inverse());
+    if (p.x < 0 || p.y < 0 || p.x > v.frame.width || p.y > v.frame.height) return null;
+    return { x: Math.round(p.x), y: Math.round(p.y) };
+  };
+  function drawRing() {
+    const r = v.ring;
+    if (!r || !v.frame.width) { ringG.setAttribute('visibility', 'hidden'); node.removeAttribute('data-axf-ring-at'); return; }
+    const size = Math.max(Number(r.width) || 0, Number(r.height) || 0, v.frame.width * 0.05) / 2 + v.frame.width * 0.01;
+    ring.setAttribute('cx', String(r.x)); ring.setAttribute('cy', String(r.y)); ring.setAttribute('r', String(Math.round(size)));
+    ring.setAttribute('stroke-width', String(Math.max(2, Math.round(v.frame.width * 0.005))));
+    ringG.setAttribute('visibility', 'visible');
+    ringG.setAttribute('data-phase', r.phase === 'pressing' ? 'pressing' : 'before');
+    node.setAttribute('data-axf-ring-at', `${r.x},${r.y}`);
+  }
+  const setRing = (r) => {
+    const had = v.ring ? `${v.ring.x},${v.ring.y},${v.ring.phase}` : '';
+    v.ring = r && Number.isFinite(Number(r.x)) && Number.isFinite(Number(r.y)) ? { ...r, x: Number(r.x), y: Number(r.y) } : null;
+    const now = v.ring ? `${v.ring.x},${v.ring.y},${v.ring.phase}` : '';
+    if (now !== had) { drawRing(); if (v.ring && v.ring.phase !== 'pressing') said.textContent = v.ring.says ? `Claude is about to press ${v.ring.says}.` : 'Claude is about to press here.'; else if (!v.ring) said.textContent = ''; }
+  };
+
+  /* what is sent back: the app's own commands, one after the other, never drawn again for each (the picture shows it) */
+  const send = (kind, args) => {
+    const command = v.live?.input?.[kind];
+    if (!command || v.stopped) return;
+    v.queue = v.queue.then(async () => {
+      const r = await ask('api/shell/run', { command, args });
+      if (r && r.ok === false && !r.away) toast(r.message || 'That did not reach the site.', 'warning');
+      else if (r?.ok) honourAnswer(r, command);
+    }).catch(() => undefined);
+  };
+
+  /* the picture: read, and read again after a lost connection */
+  async function connect() {
+    if (v.stopped || !v.live?.stream) return;
+    const mine = ++v.gen;
+    if (v.state !== 'reconnecting') setState('connecting');
+    v.abort = new AbortController();
+    let res = null;
+    try { res = await fetch(v.live.stream, { credentials: 'same-origin', cache: 'no-store', signal: v.abort.signal, headers: { accept: 'multipart/x-mixed-replace' } }); } catch { res = null; }
+    if (mine !== v.gen || v.stopped) return;
+    if (res?.ok && res.body) {
+      try {
+        await liveFrames(res.body, v.live.boundary || 'axfframe', (jpeg) => {
+          if (mine !== v.gen) return;
+          v.tries = 0;
+          // the site's own size (what taps are in); else the frame's own
+          const site = v.live?.site;
+          const size = site && site.width > 0 && site.height > 0 ? { width: Number(site.width), height: Number(site.height) } : jpegSize(jpeg);
+          if (size && (size.width !== v.frame.width || size.height !== v.frame.height)) {
+            v.frame = size;
+            image.setAttribute('width', String(size.width)); image.setAttribute('height', String(size.height));
+            view();
+          }
+          image.setAttribute('href', jpegUrl(jpeg));
+          v.seen += 1;
+          node.setAttribute('data-axf-frames', String(v.seen));
+          setState('live');
+        });
+      } catch { /* the connection broke: the same as it ending */ }
+    } else { try { await res?.body?.cancel(); } catch { /* nothing to read */ } }
+    if (mine !== v.gen || v.stopped) return;
+    const again = Array.isArray(v.live?.again) && v.live.again.length ? v.live.again : [1000, 2000, 4000, 8000, 15000];
+    const wait = Number(again[Math.min(v.tries, again.length - 1)]) || 15000;
+    v.tries += 1;
+    setState('reconnecting');
+    v.timer = setTimeout(() => { v.timer = 0; void connect(); }, wait);
+  }
+
+  /* while it is in sight: where the ring is, and whether the app changed under it */
+  async function watch() {
+    v.watch = 0;
+    if (v.stopped || !v.live?.watch) return;
+    if (document.visibilityState !== 'hidden') {
+      const r = await ask('api/shell/run', { command: v.live.watch, args: {} });
+      if (v.stopped) return;
+      if (r?.ok) {
+        setRing(r.ring ?? null);
+        if (r.openUrl) honourAnswer(r, v.live.watch);
+        if (typeof r.mark === 'string' && v.live.mark !== undefined && r.mark !== v.live.mark && !busy) { v.live = { ...v.live, mark: r.mark }; void draw(true); }
+      }
+    }
+    if (!v.stopped) v.watch = setTimeout(() => { void watch(); }, Math.max(250, Number(v.live?.every) || 400));
+  }
+
+  /* touch, mouse, wheel and keys */
+  const down = new Map();
+  let moved = false; let pinch = null; let carry = 0;
+  const two = () => [...down.values()].slice(0, 2);
+  const on = (n, ev, fn, opts) => n.addEventListener(ev, fn, opts);
+  on(node, 'pointerdown', (e) => {
+    node.setPointerCapture?.(e.pointerId);
+    down.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY });
+    if (down.size === 1) { moved = false; carry = 0; }
+    if (down.size === 2) { const [a, b] = two(); moved = true; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom: v.zoom, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, pan: { x: v.panX, y: v.panY } }; }
+  });
+  on(node, 'pointermove', (e) => {
+    const p = down.get(e.pointerId);
+    if (!p) return;
+    const dy = e.clientY - p.y;
+    p.x = e.clientX; p.y = e.clientY;
+    const rect = node.getBoundingClientRect();
+    if (pinch && down.size >= 2) {
+      const [a, b] = two();
+      const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      v.zoom = pinch.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d);
+      v.panX = pinch.pan.x + (mid.x - pinch.mid.x) / (rect.width || 1);
+      v.panY = pinch.pan.y + (mid.y - pinch.mid.y) / (rect.height || 1);
+      clamp(); view();
+      return;
+    }
+    if (!moved && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 8) return;
+    moved = true;
+    const scale = v.frame.width ? (rect.width / v.frame.width) * v.zoom : 1;
+    carry += -dy / (scale || 1);
+    if (Math.abs(carry) >= 1) {
+      const at = toSite(e.clientX, e.clientY) ?? { x: Math.round(v.frame.width / 2), y: Math.round(v.frame.height / 2) };
+      send('scroll', { x: at.x, y: at.y, dy: Math.round(carry) });
+      carry -= Math.round(carry);
+    }
+  });
+  const lift = (e, cancel) => {
+    const p = down.get(e.pointerId);
+    down.delete(e.pointerId);
+    if (down.size < 2) pinch = null;
+    if (cancel) { moved = true; return; }
+    if (!p || moved || down.size) return;
+    const at = toSite(e.clientX, e.clientY);
+    if (at) { send('tap', at); field.focus({ preventScroll: true }); }
+  };
+  on(node, 'pointerup', (e) => lift(e, false));
+  on(node, 'pointercancel', (e) => lift(e, true));
+  on(node, 'wheel', (e) => {
+    e.preventDefault();
+    if (e.ctrlKey) { v.zoom *= e.deltaY > 0 ? 0.9 : 1.1; clamp(); view(); return; }
+    const at = toSite(e.clientX, e.clientY);
+    if (at) send('scroll', { x: at.x, y: at.y, dy: Math.round(e.deltaY) });
+  }, { passive: false });
+  on(field, 'input', () => {
+    const now = String(field.value ?? '');
+    for (const k of liveKeys(v.typed, now)) { if (k.text) send('type', { text: k.text }); else send('key', { key: k.key }); }
+    v.typed = now;
+    if (now.length > 200) { field.value = ''; v.typed = ''; }
+  });
+  on(field, 'keydown', (e) => {
+    if (!LIVE_KEYS.has(e.key) || (e.key === 'Backspace' && field.value)) return;
+    if (e.key === 'Enter') { field.value = ''; v.typed = ''; }
+    e.preventDefault();
+    send('key', { key: e.key });
+  });
+  on(node, 'keydown', (e) => { if (e.target === node && (e.key.length === 1 || LIVE_KEYS.has(e.key))) field.focus({ preventScroll: true }); });
+  on(node, 'contextmenu', (e) => e.preventDefault());
+
+  v.update = (live) => {
+    const was = v.live;
+    v.live = live;
+    if (Object.prototype.hasOwnProperty.call(live, 'ring')) setRing(live.ring);
+    if (!was || was.stream !== live.stream) { clearTimeout(v.timer); v.abort?.abort(); v.tries = 0; void connect(); }
+    if (!v.watch && live.watch) v.watch = setTimeout(() => { void watch(); }, 0);
+  };
+  v.stop = () => { v.stopped = true; v.gen += 1; clearTimeout(v.timer); clearTimeout(v.watch); try { v.abort?.abort(); } catch { /* gone */ } setState('stopped'); answerKeyboardFor(app, null); };
+  // the answer's `keyboard` (the section's Keyboard press) opens this field: the phone's keyboard types on the site
+  answerKeyboardFor(app, { open: () => field.focus({ preventScroll: true }), close: () => field.blur() });
+  return v;
+}
+
+/** The live picture of a section, kept across draws; one that a draw did not put back is stopped. */
+function pageLive(live, P) {
+  const key = `${P.w?.key ?? P.screen.screen}|${live.viewer ?? 'live'}`;
+  let v = pageLives.get(key);
+  if (!v || v.stopped) { v = liveViewer(key, P.base, P.w?.app ?? P.screen.screen); pageLives.set(key, v); }
+  v.update(live);
+  clearTimeout(pageLiveSweep);
+  pageLiveSweep = setTimeout(() => { for (const [k, x] of [...pageLives]) if (!x.node.isConnected) { x.stop(); pageLives.delete(k); } }, 1500);
+  return v.node;
+}
+let pageLiveSweep = 0;
+
+/**
+ * A page with a section `beside` the rest (page@1 section with `beside: { layout, share }`): wide (`side`), the
+ * section is a column at the end taking its share of the width and the rest of the page keeps the other; on a phone
+ * (`drawer`) it is the lower part of the window, over the tab, the tab scrolling above it. Each part scrolls by itself;
+ * the page never scrolls sideways because of it.
+ */
+function pageBeside(page, P, main, aside) {
+  const sideBlocks = pageBlocks([{ ...aside, beside: undefined }], P);
+  if (aside.beside?.layout === 'drawer') {
+    page.append(el('div', 'fx-page__body', { 'data-axf-beside': 'drawer', 'data-axf-part': `beside-${aside.id}` }, el('div', 'fx-stack', {}, ...sideBlocks)));
+    return;
+  }
+  const cell = el('aside', 'fx-split__cell', { 'data-axf-beside': 'side', 'data-axf-part': `beside-${aside.id}`, 'aria-label': aside.title }, el('div', 'fx-page__body', {}, el('div', 'fx-stack', {}, ...sideBlocks)));
+  main.classList.add('fx-split__cell');
+  const split = el('div', 'fx-split fx-split--h', {}, main, cell);
+  page.append(split);
+  // its share of the width (the panel's own small / half / large), measured once the page is on screen
+  const share = Math.min(0.8, Math.max(0.2, Number(aside.beside?.share) || 0.5));
+  requestAnimationFrame(() => { if (split.isConnected) placePane(cell, split.clientWidth * share); });
 }
 
 /* ---- the dialogs of the desktop: drawn by the window and dialog library (framework/libs/windows) ---- */
@@ -571,13 +870,16 @@ function pageDialog(d, P0) {
 function drawPage(w, screen, commands) {
   const P = { w, screen, commands, base: screen.address };
   const navs = screen.blocks.filter((b) => b.kind === 'nav');
-  const rest = screen.blocks.filter((b) => b.kind !== 'nav');
+  // a section beside the rest (the Website beside a RunPod tab): a column wide, the lower part on a phone
+  const aside = screen.blocks.find((b) => b.kind === 'section' && b.beside && (b.beside.layout === 'side' || b.beside.layout === 'drawer'));
+  const rest = screen.blocks.filter((b) => b.kind !== 'nav' && b !== aside);
   const dialog = screen.dialog ? pageDialog(screen.dialog, P) : null;
   if (dialog) pageOverlays.push(dialog);
   // axf-asset: page:amberx.plugin-page
   const page = el('div', 'fx-page', { 'data-axf-page': screen.screen, 'data-axf-target': screen.address, 'data-axf-asset': screen.asset, 'data-narrow': screen.narrow ? '' : undefined },
-    ...navs.map((b) => pageNav(b, P)),
-    el('div', 'fx-page__body', {}, el('div', 'fx-stack fx-page__blocks', {}, ...pageBlocks(rest, P))));
+    ...navs.map((b) => pageNav(b, P)));
+  const main = el('div', 'fx-page__body', {}, el('div', 'fx-stack fx-page__blocks', {}, ...pageBlocks(rest, P)));
+  if (aside) pageBeside(page, P, main, aside); else page.append(main);
   // what the page says its title bar pieces show now (a badge's words and tone, a count), by piece id: written into the
   // window's bar in place (the windows library keeps the other values, nothing is redrawn)
   pageTitleBarValues(w, screen);

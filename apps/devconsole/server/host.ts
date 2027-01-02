@@ -1111,6 +1111,42 @@ export function createBrowserRelay(o: BrowserRelayOptions): BrowserRelay {
   };
 }
 
+/** The shell command the owner's own commands on the host reach the browser service with (`amberx.browser`). */
+export const BROWSER_COMMAND = 'browser';
+/** What `amberx.browser` answers: the service's status and JSON, as the relay would have passed them on. */
+export interface BrowserCommandAnswer { status: number; answer: unknown }
+
+/**
+ * `amberx.browser`: the relay's `fetchFor`, as a command of the shell, for the owner's own commands on the host (the
+ * RunPod app's Website tab and its voice commands run in the host, and a plugin reaches the host only through the
+ * shell's commands). Takes `{ method, route, body?, actor? }`: a route of `BROWSER_ROUTES` under `BROWSER_PATH`, the
+ * live picture left out (the page reads it from the relay itself). Whoever is asking is the one the host worked out for
+ * this request (`who`): a user, or nobody, is refused with `not_owner` before anything is sent. Effect `host`: never
+ * offered outside the console (axHub's MCP door does not list it).
+ */
+export function browserCommand(o: { relay: Pick<BrowserRelay, 'fetchFor'>; who: () => { role: string; id: string } | null }): ShellCommandSpec {
+  return {
+    id: BROWSER_COMMAND, label: 'Reach the RunPod app\'s browser', group: 'Shell', effect: 'host', phrases: [],
+    takes: '{ method: "GET" | "POST", route: "/session…" or "/page…", body?, actor?: "owner" | "agent" }',
+    run: async (args) => {
+      const who = o.who();
+      if (!who || who.role !== 'owner' || !who.id) throw Object.assign(new Error('Only the console\'s owner can use this browser.'), { code: 'not_owner' });
+      const method = String(args.method ?? 'GET').toUpperCase();
+      const route = String(args.route ?? '').split('?')[0]!.replace(/\/+$/, '');
+      const sub = route.startsWith(`${BROWSER_PATH}/`) ? route.slice(BROWSER_PATH.length) : route;
+      if (`${method} ${sub}` === BROWSER_STREAM_ROUTE) throw Object.assign(new Error('The live picture is read by the page from the relay itself.'), { code: 'invalid' });
+      if (!BROWSER_ROUTES.includes(`${method} ${sub}`)) throw Object.assign(new Error('There is no such route of the browser.'), { code: 'not_found' });
+      const body = method === 'POST' ? JSON.stringify(args.body && typeof args.body === 'object' ? args.body : {}) : undefined;
+      if (body !== undefined && Buffer.byteLength(body) > BROWSER_MAX_BODY) throw Object.assign(new Error(`The body is over ${bytesInWords(BROWSER_MAX_BODY)}, the most the browser takes.`), { code: 'too_long' });
+      const actor: BrowserActor = args.actor === 'agent' ? 'agent' : 'owner';
+      const res = await o.relay.fetchFor(who.id, actor)(sub, { method, ...(body !== undefined ? { body } : {}) });
+      let answer: unknown = null;
+      try { const t = await res.text(); answer = t ? JSON.parse(t) : null; } catch { answer = null; }
+      return { status: res.status, answer } satisfies BrowserCommandAnswer;
+    },
+  };
+}
+
 /** Where the callbacks keep what they keep: one owner's rows (the shell's own, read as the console). */
 export interface BrowserVaultStore {
   value(rel: string, fallback?: unknown): Promise<unknown>;
