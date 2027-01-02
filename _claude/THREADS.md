@@ -1412,3 +1412,37 @@ One line per veto pass grant, change made under it, revoke, undo and end (Token 
 - p-61bbc6a4 / s-0ba96789 (Lists, grids, cards, tiles and photo pieces: glide, depth and shimmer): done again after a second clash (re-run 2) on top of the controls, Appearance settings and windows steps, on `claude/pv1-p-61bbc6a4-step-s-0ba96789`, rules d28-b55a7c63. Waiting on: the steps being brought together, then Brett's look in the sandbox (rule 23). Open for Brett or a fix run: the page head's accent bar sits on the title's first letter (controls step); Coral's title bar clips the gear on a phone (windows step); the "Phot / o" wrap in narrow grid columns; a picture grid for X Gallery (the every-app pass); a look at a panes list (Rules) in a browser.
 
 - Land Polish (p-6e841d56): merged Polish + fix 2 + main, clash settled (edit + polish both kept), PR checks to run once on the PR; takes the place of p-61bbc6a4. Next: Polish 2 (p-1bf9c395), which should also let a still skin pass motion.test.ts's browser walk.
+
+- RunPod app build p-02640dac, step s-097b5577 (RunPod service: client, key store, guard, index): done on branch `claude/pv1-p-02640dac-step-s-097b5577`; rules version d29-d4c4995a. Waits for the plugin-manifest step (rules 12 and 15 turn green with it).
+
+- RunPod app build p-02640dac, step s-fd0b3086 (browser service walls: site list, no internal addresses, encrypted profile, owner only, needs Brett): done on branch `claude/pv1-p-02640dac-step-s-fd0b3086`; rules version d29-d4c4995a. The host side (key route, signed passes, needs-Brett on the desktop) waits for the plugin step.
+
+- RunPod app build p-02640dac, step s-94a48352 (pod manager + pod store): done on branch `claude/pv1-p-02640dac-step-s-94a48352`; rules version d29-d4c4995a. The plugin.json step names the `pods` table and wires the commands.
+
+- RunPod app build p-02640dac, step s-57735c0a (Connect screen: Brett puts the RunPod key in himself): done on branch `claude/pv1-p-02640dac-step-s-57735c0a`; rules version d29-d4c4995a. The password drawing of `secret: true` fields in the desktop's page port is open for the shell step.
+
+- RunPod app build p-02640dac, step s-259d9a99 (build pod pool: `build-studio/build-pods.ts` + test): done on branch `claude/pv1-p-02640dac-step-s-259d9a99`; rules version d29-d4c4995a. Waits for the switch step (hands it `allowed`, a table and the RunPod guard) and the runner step; its test still needs a `ci-checks.d` file.
+
+- RunPod app build p-02640dac, step s-c2cb39e4 (the RunPod app shell: tabs that are plugins, open and running at once, phone first): done on branch `claude/pv1-p-02640dac-step-s-c2cb39e4`; rules version d29-d4c4995a. Open: a `ci-checks.d` entry for `app.test.ts` and the moved runner test; the Pods tab step adds the yes and the pod actions; the strip step adds its title bar badge.
+
+- RunPod app build p-02640dac, step s-60b43f19 (pipeline sends a step to a RunPod pod: `build-studio/dispatch.ts` + test, `driver.ts` `runStep` / `placeStep` / `slotsWithPlace`): done on branch `claude/pv1-p-02640dac-step-s-60b43f19`; rules version d29-d4c4995a. Not wired into what runs: the Python host (`pipeline/host/launcher.py`) still starts steps itself and does not end their process group; the switch step (or a host step) wires the dispatch in, adds the Build Studio commands and the `ci-checks.d` file for `dispatch.test.ts`.
+
+- RunPod app build p-02640dac, step s-a1be2b71 (Pods tab: every pod, details and logs, Start, Stop, Restart, Change, Delete): done on branch `claude/pv1-p-02640dac-step-s-a1be2b71`; rules d29-d4c4995a. Open: the pre-existing `app.test.ts` reds from `browser/src/profile.ts`; sandbox approval of the Pods screen before merge; the New pod dialog is filled by a later step.
+
+- RunPod app build p-02640dac, step s-2adac5a8 (Website beside other tabs, highlight, Take over / Give back): done on branch `claude/pv1-p-02640dac-step-s-2adac5a8`; queued: wire `website-lock` table + panel commands in plugin.json / index.ts, and mount the panel in the desk's page drawing.
+
+- RunPod app (p-02640dac) step s-9a266956, voice commands for Pods and Lessons: done on branch claude/pv1-p-02640dac-step-s-9a266956. Next: wire `commands/index.ts` into `runpod/index.ts` + plugin.json, and add the Website commands to `commands/index.ts`.
+
+- RunPod app build p-02640dac, step s-d69a61dd (Website voice commands: read, press and type by name, with the yes and the blacked-out fields): done on branch `claude/pv1-p-02640dac-step-s-d69a61dd`; queued: declare `WEBSITE_VOICE_MANIFEST` in plugin.json, call `useWebsiteParts` in runpod/index.ts, pass `/page/*` through the host's browser route.
+
+- RunPod app build p-02640dac, step s-48283ba6 (the switch, engine side: `build-studio/switch.ts`, placement in `dispatch.ts`, the setting in `contract.ts` / `model.ts` / `store.ts`, `pipeline.ts` `slotsReport`): done on branch `claude/pv1-p-02640dac-step-s-48283ba6`; rules version d29-d4c4995a. Waits for the screens-and-voice step to wire it into `index.ts` and `plugin.json` (commands, `pipeline.slots`, the notice through Phone Connect's `tell`).
+
+- RunPod app build p-02640dac, step s-217055da (the switch on screen and by voice: `build-studio/screen/settings.ts`, `orchestrator.ts`, `commands.ts`, five `slots.*` commands in `plugin.json`): done on branch `claude/pv1-p-02640dac-step-s-217055da`; rules version d29-d4c4995a. Waits for the wiring step to hand `createScreen` the pipeline's switch (`slotsSwitch`), and for the build's sandbox approval of the two screens.
+
+- RunPod app build p-02640dac, step s-598125ef (Builds tab plugin, watch only): done on branch `claude/pv1-p-02640dac-step-s-598125ef`; rules version d29-d4c4995a. Screen change (a new tab page): goes to the sandbox for Brett's yes with the build's PR.
+
+- p-02640dac s-bf3e5e57 (step slots control + voice): done on `claude/pv1-p-02640dac-step-s-bf3e5e57`. Queued: hand the pipeline's slot limiter to Build Studio's screen deps (`slotLimit(ctx)` in index.ts) so the control shows the worked-out number live.
+
+- RunPod app build p-02640dac, step s-2489516a (the chat behind the Claude tab: engine, cards, store): done on branch claude/pv1-p-02640dac-step-s-2489516a; the Claude tab's screen is the next step.
+
+- RunPod app build p-02640dac, step s-174765b0 (the Claude tab: first tab, type or talk, cards with buttons, website beside it; the Ask Claude box under every other tab): done on branch `claude/pv1-p-02640dac-step-s-174765b0`; queued: declare the chat commands, setting and table in plugin.json and wire the engine and tab in index.ts; the desk's `listen` / `speak` answers; sandbox approval.
