@@ -37,6 +37,7 @@ import { createPluginLoader } from '../../../../framework/core/amberx-plugin-loa
 import { createAppRegistry } from '../../../../framework/core/amberx-apps';
 import { pageActions, pageProblems } from '../../../../framework/core/engines/page';
 import { parseAddress } from '../../../../framework/core/engines/console-control';
+import { judgePolish, polishFindingsInText } from '../../../../framework/libs/polish/check';
 import { readPluginFolders } from '../../server/files';
 import { HOST_DOMAIN, HOST_ENV, appScreens, createHost, wallSign } from '../../server/host';
 import { pluginSource } from '../../server/plugins';
@@ -131,7 +132,7 @@ export const phases: Phases = {
     check('the page\'s address is a console-control@1 address inside its app\'s window', addressOk && p.address === PAGE_ADDRESS && PAGE_ADDRESS.includes(`panel:${APP}`));
   },
   'sections': async (h) => {
-    const { check, page, blocksOf, go, sound, WIDE, PHONE } = h;
+    const { check, page, blocksOf, go, sound, WIDE, PHONE, fs, path, here } = h;
     /* ---------------------------------------------------------------- every section, wide and on a phone */
 
     for (const sec of SECTIONS) {
@@ -140,8 +141,22 @@ export const phases: Phases = {
       const narrow = await page(PHONE);
       sound(narrow, `${sec.label}, phone`);
       check(`${sec.label}, phone: drawn as a phone draws it (two columns at most)`, narrow.narrow === true && blocksOf(narrow).filter((b) => b.kind === 'grid').every((g) => g.columns.length <= 2), blocksOf(narrow).filter((b) => b.kind === 'grid').map((g) => `${g.id}:${g.columns.length}`));
+      // the shared pieces (app pass, build p-1bf9c395): one page header on every section, with the eyebrow of where he is
+      const heads = narrow.blocks.filter((b: any) => b.kind === 'head');
+      const group = ({ plans: 'Plans', orchestrator: 'Orchestrator', testing: 'Testing', archive: 'Archive', settings: 'Settings' } as Record<string, string>)[sec.group];
+      check(`${sec.label}: the page header, once, with its eyebrow (Build Studio · ${group}), its title and its line`, heads.length === 1 && heads[0].id === 'head' && heads[0].eyebrow === `Build Studio · ${group}` && !!heads[0].title && !!heads[0].text, heads);
+      check(`${sec.label}: answered whole, nothing of it left blank or loading by itself (the desktop's page shimmer is the one loading look)`, !blocksOf(narrow).some((b) => b.kind === 'state' && b.state === 'loading'));
       check(`${sec.label}: a list says what to do when it is empty`, blocksOf(narrow).filter((b) => b.kind === 'grid' && !/^(history|run-|archived-steps|statuses|brake-log|driver-log|slots)/.test(b.id)).every((g) => !!g.empty || g.rows.length > 0), blocksOf(narrow).filter((b) => b.kind === 'grid').map((g) => g.id));
     }
+    /* ---------------------------------------------------------------- the polish check on this half's files, no known offenders list */
+
+    const MINE = ['screen.ts', 'screen/shared.ts', 'screen/nav.ts', 'screen/plans.ts', 'screen/plan-detail.ts', 'screen/plan-menu.ts', 'screen/steps.ts'];
+    const findings = MINE.flatMap((f) => polishFindingsInText(`apps/devconsole/plugins/build-studio/${f}`, fs.readFileSync(path.join(here, f), 'utf8'), 'devconsole/plugins/build-studio'));
+    const judged = judgePolish(findings, ['devconsole/plugins/build-studio'], {});
+    check('the polish check on the main screen, the plans and the steps (known offenders left out): no keyframes, times or sounds of their own', findings.length === 0 && judged.ok, findings.map((f) => `${f.file}:${f.line} ${f.found}`));
+    // what draws these pieces is the polish library's, on the desktop: the loading state, a loading grid and the cards
+    const desk = fs.readFileSync(path.join(here, '../../desk/page.mjs'), 'utf8');
+    check('the desktop draws a loading state with the library\'s page shimmer, a loading grid with its bones, and a card as its card layer', /b\.state === 'loading'[\s\S]{0,120}pageLoading\(/.test(desk) && /polishLineBone\(/.test(desk) && /polishWear\(node, 'card'/.test(fs.readFileSync(path.join(here, '../../desk/polish-lists.mjs'), 'utf8')));
   },
   'who-asked': async (h) => {
     const { check, run, say, page, block, blocksOf, go } = h;

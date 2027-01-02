@@ -36,7 +36,7 @@ import { buildsSection, queueSection } from './screen/orchestrator';
 import { appsSection, byAppSection, plansSection } from './screen/plans';
 import { driverSection, pipelineSection } from './screen/settings';
 import { fixesSection, testRunsSection } from './screen/testing';
-import { PLUGIN, PAGE_ADDRESS, PAGE_ASSET, SECTIONS, REFRESH_BUSY, REFRESH_IDLE, CONTAINERS, savedView, liveOf, s, str, isContainerPart, setContainer, containerOpen, containerPlanOf, closeGone } from './screen/shared';
+import { PLUGIN, PAGE_ADDRESS, PAGE_ASSET, SECTIONS, REFRESH_BUSY, REFRESH_IDLE, CONTAINERS, savedView, liveOf, s, str, isContainerPart, setContainer, containerOpen, containerPlanOf, closeGone, eyebrowOf } from './screen/shared';
 import type { Rec, ScreenDeps, Draw, ContainerPart } from './screen/shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -80,6 +80,9 @@ export function createScreen(deps: ScreenDeps) {
       case 'pipeline': body = await pipelineSection(d, deps); break;
       default: body = plansSection(d);
     }
+    // one page header on every section (the shared piece, screen/shared.ts `pageHead`): a section's head that says
+    // nothing over its title gets the eyebrow of where he is, and the id the desktop finds the header by
+    body = body.map((b) => (b.kind === 'head' ? { ...b, id: b.id ?? 'head', eyebrow: b.eyebrow ?? eyebrowOf(live.section) } : b));
     const dialog = dialogOf(d);
     if (!dialog) live.dialog = null;
     const busy = doc.items.some((it) => M.IN_PIPELINE.has(it.status)) || dialog?.id === 'slots';
