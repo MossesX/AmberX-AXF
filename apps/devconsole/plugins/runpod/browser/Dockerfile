@@ -12,6 +12,7 @@ WORKDIR /src
 COPY package.json ./
 RUN npm install --no-audit --no-fund --ignore-scripts
 COPY src ./src
+COPY page-reader.ts ./page-reader.ts
 RUN npx esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=/src/server.mjs
 
 # ---- 2. run: the bundle, Chromium, and tini as PID 1 (reaps every child, passes signals on) ----
