@@ -16,6 +16,10 @@
  *   - with no key the app does not show Connect; Connect is not reachable with a key, or from Settings
  *   - the open tabs are not read back after a restart
  *   - the plugin breaks the contract, a command has no words to say, or uninstalled, anything of it is left
+ *   - through the real shell: a Pods, Lessons or Website voice command, a Lessons, Pods, New pod or Power command is
+ *     not registered, or plugin.json declares one differently from what commands/index.ts exports; a press on the
+ *     Lessons or Power tab runs nothing; the Lessons place or a tab is lost after a reload; the Power tab does not
+ *     show the VPS, the running and queued steps (Build Studio, made up here) and the Claude accounts
  */
 import { pageActions, pageProblems, type PageDoc } from '../../../../framework/core/engines/page';
 import { editPageProblems } from '../../../../framework/core/edit-pages';
@@ -293,11 +297,104 @@ async function host() {
   const heard: any = await shell.voice('add tab');
   check('by voice from the phone: "add tab" opens Add tab', heard.ok && /No tab plugins are installed yet/.test(heard.said ?? ''), heard);
   const tabs: any = await shell.voice('what tabs are open');
-  check('by voice: "what tabs are open" (the ready built-ins only, none added)', tabs.ok && /^2 tabs: Pods, Website\.$/.test(tabs.said ?? ''), tabs);
+  const ready = BUILTIN_TABS.filter((t) => t.ready).map((t) => t.title);
+  check('by voice: "what tabs are open" (the ready built-ins only, none added)', tabs.ok && tabs.said === `${ready.length} tabs: ${ready.join(', ')}.`, tabs);
   const broker = await run2('runpod.pod.list', { key: 'not-a-key' });
   check('a key that opens nothing opens no pods', broker.ok && broker.answer?.ok === false && broker.answer.code === 'refused', broker);
   const conn = await run2('runpod.connect.show');
   check('Connect is reachable by its command', conn.ok);
+
+  /* ---------------------------------------------------------------- every command the plugin's parts export is registered */
+  const { RUNPOD_COMMAND_MANIFEST, COMMAND_GROUPS } = await import('./commands/index');
+  const { LESSON_MANIFEST } = await import('./commands/lessons');
+  const { PODS_TAB_MANIFEST } = await import('./tabs/pods');
+  const { POWER_TAB_MANIFEST } = await import('./tabs/power');
+  const { NEWPOD_MANIFEST } = await import('./newpod/screen');
+  const { LESSON_TABLES } = await import('./lessons/store');
+  const registered = new Set(shell.commands('runpod').map((c) => c.id));
+  for (const g of COMMAND_GROUPS) {
+    const missing = g.manifest.map((c: any) => c.id).filter((id: string) => !registered.has(`runpod.${id}`));
+    check(`every "${g.group}" voice command is registered`, !missing.length, missing);
+  }
+  const lessonsMissing = LESSON_MANIFEST.filter((c) => !registered.has(`runpod.${c.id}`)).map((c) => c.id);
+  check('every Lessons command is registered', !lessonsMissing.length, lessonsMissing);
+  for (const [name, list] of [['Pods', PODS_TAB_MANIFEST], ['New pod', NEWPOD_MANIFEST], ['Power', POWER_TAB_MANIFEST]] as const) {
+    const miss = (list as readonly any[]).filter((c) => !registered.has(`runpod.${c.id}`)).map((c) => c.id);
+    check(`every ${name} tab command is registered`, !miss.length, miss);
+  }
+  const declared = new Map(m.commands.map((c: any) => [c.id, c]));
+  const unlike = RUNPOD_COMMAND_MANIFEST.filter((c: any) => JSON.stringify(declared.get(c.id)) !== JSON.stringify(c)).map((c: any) => c.id);
+  check('plugin.json declares each voice command exactly as commands/index.ts exports it', !unlike.length, unlike);
+  check('plugin.json names the lessons table', LESSON_TABLES.every((t) => m.tables.some((x: any) => x.id === t.id)));
+  const byVoice: any = await shell.voice('next lesson');
+  check('by voice from the phone: "next lesson" moves the lessons on', byVoice.ok && /^Step 2 of/.test(byVoice.said ?? ''), byVoice);
+  const running: any = await shell.voice('what is running on runpod');
+  check('by voice: "what is running on runpod" answers through the app\'s parts (no "still starting")', running.ok && !/still starting/i.test(running.said ?? ''), running);
+  const web: any = await shell.voice('where am i on the website');
+  check('by voice: a Website command is registered and answers in plain words', !!(web.said || web.message) && web.code !== 'not_found', web);
+
+  /* ---------------------------------------------------------------- every press on the Lessons tab runs something */
+  const drawn = async (command: string) => { const r = await run2(command, { width: 390 }); return { blocks: r.blocks ?? [], dialog: r.dialog ?? null, ok: r.ok }; };
+  const lessonsPage = await drawn('runpod.lessons.view');
+  check('the Lessons tab draws through the shell', lessonsPage.ok && lessonsPage.blocks.some((b: any) => b.id === 'lesson-step'), lessonsPage);
+  const lp = presses(lessonsPage);
+  check('the Lessons tab has presses, each a registered command', lp.length > 3 && lp.every((x: any) => registered.has(x.command)), lp.filter((x: any) => !registered.has(x.command)).map((x: any) => x.command));
+  const dead: string[] = [];
+  for (const x of lp) {
+    if (x.disabled) continue;
+    const r = await run2(x.command, { ...(x.args ?? {}), ...(x.command === 'runpod.lessons.edit' ? { title: 'Make a RunPod account' } : {}) });
+    // a press runs something: it answers, or says in plain words why not; never "nothing to run"
+    if (!(r.ok || (r.message && r.code !== 'not_available'))) dead.push(`${x.command} ${JSON.stringify(r).slice(0, 160)}`);
+  }
+  check('every press on the Lessons tab runs something', !dead.length, dead);
+
+  /* ---------------------------------------------------------------- the Power tab reads the VPS, the steps, the accounts */
+  shell.install({ id: 'build-studio', label: 'Build Studio (made up)', commands: [
+    { id: 'pipeline.slots', label: 'slots', run: () => ({ slots: { total: 4, used: 2, slots: [
+      { slot: 1, id: 'b-1', title: 'Build one', step: 's-1', stepTitle: 'One' }, { slot: 2, id: 'b-1', title: 'Build one', step: 's-2', stepTitle: 'Two' },
+      { slot: 3, empty: true }, { slot: 4, empty: true }] } }) },
+    { id: 'pipeline.running', label: 'running', run: () => ({ builds: [{ id: 'b-1', steps: [{ id: 's-1', status: 'running' }, { id: 's-2', status: 'running' }, { id: 's-3', status: 'todo' }, { id: 's-4', status: 'done' }] }] }) },
+    { id: 'queue.show', label: 'queue', run: () => ({ queue: [{ id: 'b-2', steps: 3, done: 0, running: 0 }] }) },
+  ] } as any);
+  const reportedIt = await run2('runpod.power.report', { accounts: [{ id: 'hulu', name: 'Hulu', atOnce: 3, left: 0.5 }, { id: 'mossesx', name: 'Moses X', atOnce: 2 }] });
+  check('the host reports the Claude accounts to the Power tab', reportedIt.ok && reportedIt.kept?.accounts === 2, reportedIt);
+  check('a report that is not one is refused in plain words', !(await run2('runpod.power.report', { vps: { cores: 'many' } })).ok);
+  await run2('runpod.power.refresh');
+  const powerPage = await drawn('runpod.power.view');
+  const powerWords = JSON.stringify(powerPage.blocks);
+  check('the Power tab shows the VPS (read on the machine the console runs on)', /The VPS/.test(powerWords), powerWords.slice(0, 400));
+  const last: any = (await run2('runpod.power.refresh'));
+  check('the Power tab counts the running and queued steps from Build Studio (2 running, 4 queued)', /\b2\b[^"]*running|running[^"]*\b2\b/i.test(powerWords) && /\b4\b[^"]*(?:queued|waiting)|(?:queued|waiting)[^"]*\b4\b/i.test(powerWords), powerWords.match(/[^"]*(?:running|queued|waiting)[^"]*/gi)?.slice(0, 8));
+  check('the Power tab uses the Claude accounts', /accounts/i.test(powerWords) && !/accounts[^"]*not read/i.test(powerWords), { last: last.said, words: powerWords.match(/[^"]*account[^"]*/gi)?.slice(0, 6) });
+  const pp = presses(powerPage);
+  check('every press on the Power tab is a registered command', pp.length > 0 && pp.every((x: any) => registered.has(x.command)), pp.filter((x: any) => !registered.has(x.command)).map((x: any) => x.command));
+  const deadPower: string[] = [];
+  for (const x of pp) {
+    if (x.disabled || /\.(?:buy|yes)$/.test(x.command)) continue; // buying only asks; the yes is tested in tabs/power.test.ts
+    const r = await run2(x.command, x.args ?? {});
+    if (!(r.ok || (r.message && r.code !== 'not_available'))) deadPower.push(`${x.command} ${JSON.stringify(r).slice(0, 160)}`);
+  }
+  check('every press on the Power tab runs something', !deadPower.length, deadPower);
+
+  /* ---------------------------------------------------------------- each tab works after a reload */
+  {
+    const before: any = await run2('runpod.lessons.step', { n: 3 });
+    check('the Lessons tab goes to a step by its number', before.ok && /^Step 3 of/.test(before.said ?? ''), before);
+    const shellB = createAmberxShell({ store: storeOf });
+    const loaderB = createPluginLoader({ shell: shellB, source: pluginSource(folders.filter((f) => f.folder === 'runpod')), store: storeOf });
+    check('after a reload the plugin loads again', (await loaderB.load('runpod')).ok);
+    const runB = (command: string, args: Record<string, unknown> = {}) => shellB.run(command, args) as Promise<any>;
+    const again: any = await runB('runpod.lessons.repeat');
+    check('after a reload the Lessons tab is still on the step it was on (kept on axHub)', again.ok && /^Step 3 of/.test(again.said ?? ''), again);
+    for (const cmd of ['runpod.lessons.view', 'runpod.pods.view', 'runpod.power.view']) {
+      const r = await runB(cmd, { width: 390 });
+      check(`after a reload ${cmd} draws`, r.ok && Array.isArray(r.blocks) && r.blocks.length > 0, r);
+    }
+    const power: any = await runB('runpod.power.view', { width: 390 });
+    check('after a reload the Power tab still has the reported accounts', /Hulu|accounts/.test(JSON.stringify(power.blocks)));
+    await loaderB.uninstall('runpod');
+  }
+  await shell.uninstall('build-studio');
 
   const un = await loader.uninstall('runpod');
   const left = shell.commands().filter((c) => c.id.startsWith('runpod.')).map((c) => c.id);

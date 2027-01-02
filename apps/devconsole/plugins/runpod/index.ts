@@ -12,6 +12,11 @@
  * It stores nothing by itself: the open tabs, the pods and the questions waiting for a yes are rows of its own
  * tables on axHub, the key and the limit are its settings on axHub. It imports nothing from outside its folder but
  * the framework's contract types and page engine.
+ *
+ * What it wires together: the Lessons engine on its `lessons` table (handed to the Lessons tab), every voice command
+ * of the Pods, Lessons and Website groups (`commands/index.ts`, with the pod manager and the stop-all door handed to
+ * them), a pod made from New pod kept in the pod manager so the Pods tab lists it, and the Power tab's readings of the
+ * VPS, the running and queued build steps (Build Studio, through the shell) and the Claude accounts.
  */
 import type { PluginContext, PluginModule, PluginRun } from '../../../../framework/core/amberx-plugin-contract';
 import { createRunpodApp, tableTabStore, type RunpodApp } from './app';
@@ -27,6 +32,11 @@ import { createNewPodScreen } from './newpod/screen';
 import { T_SETUPS, createSetups } from './newpod/setups';
 import { POWER_TAB_MANIFEST, createPowerTab, powerBuyer, powerSlotStore, powerSources, type PowerTab } from './tabs/power';
 import { createUsageStore } from './power/usage-store';
+import type { AccountInput, StepInput, VpsInput } from './power/model';
+import { PODS_SCHEMA, type PodRecord } from './pods/store';
+import { TAB_LIMITS } from './tabs/contract';
+import { lessonsOf, resetPodVoice, resetWebsiteVoice, runpodCommandRuns, usePodParts } from './commands/index';
+import { createWatch, phoneTell, type Watch, type WatchOptions } from './watch';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Args = Record<string, unknown>;
@@ -34,9 +44,18 @@ type Rec = Record<string, any>;
 
 const PLUGIN = 'runpod';
 
-interface Parts { app: RunpodApp; connect: Connect; pods: PodManager; door: BrokerDoor; registry: TabRegistry; podsTab: PodsTab; powerTab: PowerTab; loaded: Promise<unknown> }
+interface Parts { app: RunpodApp; connect: Connect; pods: PodManager; door: BrokerDoor; registry: TabRegistry; podsTab: PodsTab; powerTab: PowerTab; watch: Watch; loaded: Promise<unknown> }
 const parts = new WeakMap<PluginContext, Parts>();
 const clocks = new Set<() => void>();
+/** the contexts the voice commands were handed parts for: cleared on stop */
+const voiced = new Set<PluginContext>();
+
+/** The tab the pods made from New pod are kept under in the pod manager (no tab plugin owns them). */
+export const NEW_PODS_TAB = 'new-pods';
+/** A reading the host reports (power.report) counts this long; older, it is not used. */
+const REPORT_FRESH_MS = 15 * 60_000;
+const ROW_VPS = 'reported-vps';
+const ROW_ACCOUNTS = 'reported-accounts';
 
 const fail = (code: string, message: string) => Object.assign(new Error(message), { code });
 const str = (v: unknown, cap = 200): string => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '').replace(/\s+/g, ' ').trim().slice(0, cap);
@@ -46,7 +65,10 @@ function partsOf(ctx: PluginContext): Parts {
   let p = parts.get(ctx);
   if (p) return p;
   const service = createRunpodService({ settings: ctx.settings as any, asks: ctx.table('asks') });
-  const pods = createPodManager({ guard: service.guard, store: createPodStore(ctx) });
+  const store = createPodStore(ctx);
+  const pods = createPodManager({ guard: service.guard, store });
+  // the Lessons tab reads the engine on the plugin's own `lessons` table (the place is kept per person on axHub)
+  lessonsOf(ctx);
   const door = createBrokerDoor(pods);
   const registry = createTabRegistry({ run: ctx.run as any, self: ctx.id });
   const connect = createConnect({ service, id: ctx.id });
@@ -57,19 +79,168 @@ function partsOf(ctx: PluginContext): Parts {
   // the built-in Pods tab: every pod of every tab, on the same manager (tabs/pods.ts)
   // New pod from plain words (newpod/): Claude's pick on Brett's subscription, checked against RunPod's list
   const picker = createPodPicker({ guard: service.guard, claude: claudeThroughShell(ctx.run as any) });
-  const newPod = createNewPodScreen({ id: ctx.id, picker, setups: createSetups({ table: () => ctx.table(T_SETUPS) }), made: () => pods.refresh() });
+  // a pod made from New pod belongs to no tab: it is kept in the pod manager under the app's own New pods tab, so the
+  // Pods tab lists it with its price and cost, and Stop, Restart, Change and Delete work on it like on any other
+  const made = (id: string) => keepNewPod({ id, guard: service.guard, pods, store });
+  const newPod = createNewPodScreen({ id: ctx.id, picker, setups: createSetups({ table: () => ctx.table(T_SETUPS) }), made });
   const podsTab = createPodsTab({ id: ctx.id, pods, addTab: () => app.adding(), newPod });
   // the built-in Power tab: everything he has, the slot limit worked out from it, what buying more would give
   const usage = createUsageStore(ctx);
+  const state = ctx.table('power-state');
   const powerTab = createPowerTab({
-    id: ctx.id, sources: powerSources({ guard: service.guard, usage, run: ctx.run as any }),
-    slots: powerSlotStore(ctx.table('power-state')), buyer: powerBuyer(service.guard),
+    id: ctx.id,
+    sources: {
+      ...powerSources({ guard: service.guard, usage, run: ctx.run as any }),
+      vps: async () => (await reported<VpsInput>(state, ROW_VPS, vpsOf)) ?? thisMachine(),
+      steps: () => stepsFromShell(ctx.run as any),
+      accounts: async () => {
+        const r = await reported<AccountInput[]>(state, ROW_ACCOUNTS, accountsOf);
+        if (!r) throw new Error('the Claude accounts were not reported yet');
+        return r;
+      },
+    },
+    slots: powerSlotStore(state), buyer: powerBuyer(service.guard),
   });
+  // stop all pods: the one door the voice command and the strip's button use (watch.ts); its looks are started by the strip
+  const watch = createWatch({ key: service.key, guard: service.guard as unknown as WatchOptions['guard'], pods, settings: ctx.settings as any, tell: phoneTell(ctx.run as any) });
+  // the voice commands of the Pods group read the pods, the questions and the logs from here
+  usePodParts(ctx, {
+    overview: () => pods.overview(),
+    asks: () => pods.asks(),
+    logs: async (tab, pod, lines) => {
+      const row = pods.overview().pods.find((x) => x.tab === tab && x.pod === pod);
+      if (!row) return { ok: false, message: 'There is no such pod.' };
+      const r = await pods.for(row.plugin).logs(tab, pod, { lines });
+      return r.ok ? { ok: true, lines: r.lines } : { ok: false, message: r.message };
+    },
+    stopAll: (args) => watch.stopAll(args),
+    keep: () => watch.keep(),
+    money: () => watch.money(),
+  });
+  voiced.add(ctx);
   // the pods first (what the store keeps), then the tabs that were open
   const loaded = pods.load().then(() => app.load()).catch(() => undefined);
-  p = { app, connect, pods, door, registry, podsTab, powerTab, loaded };
+  p = { app, connect, pods, door, registry, podsTab, powerTab, watch, loaded };
   parts.set(ctx, p);
   return p;
+}
+
+/* ---------------------------------------------------------------- a pod made from New pod, in the Pods tab */
+
+const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'pod';
+const gb = (v: unknown): number => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0; };
+
+/**
+ * Keep a pod New pod just made in the pod manager: one row of the `pods` table under the New pods tab, running, with
+ * its RunPod id and price, then read back so the Pods tab lists it at once. Its idle stop is the longest a pod may have
+ * (a day): nothing uses it through a tab, and a pod is never left running for good.
+ */
+export async function keepNewPod(o: { id: string; guard: { getPod(id: string): Promise<{ ok: boolean; data?: any }> }; pods: PodManager; store: { put(rec: PodRecord): Promise<void> } }): Promise<void> {
+  const got = await o.guard.getPod(o.id).catch(() => ({ ok: false } as { ok: boolean; data?: any }));
+  const pod: Rec = got.ok && got.data ? got.data : { id: o.id, name: o.id };
+  const at = new Date().toISOString();
+  const key = `np-${slugOf(o.id)}`;
+  const label = str(pod.name, 120) || o.id;
+  const gpus = Number(pod.gpu?.count ?? (pod.gpu ? 1 : 0)) || 0;
+  const rec: PodRecord = {
+    $axf: PODS_SCHEMA, plugin: PLUGIN, tab: NEW_PODS_TAB, pod: key, label, purpose: 'Made from New pod',
+    needs: {
+      id: key, label, compute: gpus ? 'gpu' : 'cpu', ...(gpus ? { gpus } : {}), ...(pod.cpu?.vcpuCount ? { cores: Number(pod.cpu.vcpuCount) } : {}),
+      memoryGb: gb(pod.memoryInGb ?? pod.memoryGb) || 1, diskGb: gb(pod.volumeInGb ?? pod.disk) || 1,
+      template: str(pod.template ?? pod.templateId ?? pod.image, 200) || 'runpod', idleMinutes: TAB_LIMITS.idleMinutes.max,
+    },
+    runpodId: o.id, state: 'running', startedAt: typeof pod.startedAt === 'string' && pod.startedAt ? pod.startedAt : at, usedAt: at,
+    spentBefore: 0, pricePerHour: typeof pod.cost === 'number' && pod.cost > 0 ? pod.cost : 0, ask: null,
+    log: [`${at} Made from New pod`], openedAt: at, updatedAt: at,
+  };
+  // every change the manager still has to write goes first, so reading the rows back loses nothing
+  await o.pods.flush();
+  await o.store.put(rec);
+  await o.pods.load();
+  await o.pods.refresh();
+}
+
+/* ---------------------------------------------------------------- the Power tab's readings */
+
+/** A reading the host reported (power.report), when it is fresh and valid; else null. */
+async function reported<T>(table: { get(id: string): Promise<unknown> }, row: string, check: (v: unknown) => T | null): Promise<T | null> {
+  const r = (await table.get(row).catch(() => null)) as Rec | null;
+  if (!r || typeof r.at !== 'string' || !(Date.now() - Date.parse(r.at) <= REPORT_FRESH_MS)) return null;
+  return check(r.data);
+}
+const pos = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+const pair = (v: unknown): { cores: number; memGb: number } | undefined => {
+  const x = v as Rec | null;
+  const c = pos(x?.cores); const m = pos(x?.memGb);
+  return c !== null && m !== null ? { cores: c, memGb: m } : undefined;
+};
+/** The VPS as reported: its cores and memory at least. Pure. */
+export function vpsOf(v: unknown): VpsInput | null {
+  const x = v as Rec | null;
+  const cores = pos(x?.cores); const memGb = pos(x?.memGb);
+  if (!x || !cores || !memGb) return null;
+  const used = pair(x.used); const liveApps = pair(x.liveApps); const diskGb = pos(x.diskGb);
+  return { name: str(x.name, 80) || 'The VPS', ...(str(x.cpu, 120) ? { cpu: str(x.cpu, 120) } : {}), cores, memGb, ...(diskGb ? { diskGb } : {}), ...(used ? { used } : {}), ...(liveApps ? { liveApps } : {}) };
+}
+/** The Claude accounts as reported: each with an id and how many steps it carries at once. Pure. */
+export function accountsOf(v: unknown): AccountInput[] | null {
+  if (!Array.isArray(v)) return null;
+  const out: AccountInput[] = [];
+  for (const a of v.slice(0, 50)) {
+    const id = str((a as Rec)?.id, 80); const atOnce = pos((a as Rec)?.atOnce);
+    if (!id || atOnce === null) continue;
+    const left = pos((a as Rec)?.left);
+    out.push({ id, ...(str((a as Rec).name, 80) ? { name: str((a as Rec).name, 80) } : {}), atOnce: Math.floor(atOnce), ...(left !== null ? { left: Math.min(1, left) } : {}) });
+  }
+  return out;
+}
+
+/** The machine the console runs on (the VPS): its cores, its memory and what it is using now. */
+async function thisMachine(): Promise<VpsInput> {
+  const os: any = await import('node:os');
+  const cores = Array.isArray(os.cpus()) ? os.cpus().length : 0;
+  const total = Number(os.totalmem()) / 2 ** 30; const free = Number(os.freemem()) / 2 ** 30;
+  if (!cores || !(total > 0)) throw new Error('the VPS could not be read');
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const load = Array.isArray(os.loadavg()) ? Number(os.loadavg()[0]) || 0 : 0;
+  return { name: 'The VPS', ...(str(os.cpus()[0]?.model, 120) ? { cpu: str(os.cpus()[0].model, 120) } : {}), cores, memGb: r1(total), used: { cores: r1(Math.min(cores, load)), memGb: r1(Math.max(0, total - free)) } };
+}
+
+/**
+ * The build steps running and waiting, from Build Studio through the shell: the running ones from its step slots,
+ * the waiting ones from the builds in the pipeline (their steps not started yet) and the queue. Build Studio not
+ * there = not read (the Power tab says so).
+ */
+export async function stepsFromShell(run: (command: string, args?: Rec) => Promise<unknown>): Promise<StepInput[]> {
+  const ask = async (command: string, args: Rec = {}): Promise<Rec | null> => {
+    const r = (await run(command, args).catch(() => null)) as Rec | null;
+    return r && r.ok !== false ? r : null;
+  };
+  const slots = await ask('build-studio.pipeline.slots');
+  if (!slots) throw new Error('Build Studio did not answer');
+  const out = new Map<string, StepInput>();
+  const rows: Rec[] = Array.isArray(slots.slots?.slots) ? slots.slots.slots : [];
+  for (const r of rows) {
+    if (r.empty || !str(r.id, 120) || !str(r.step, 120)) continue;
+    const id = `${str(r.id, 120)}/${str(r.step, 120)}`;
+    const on = str(r.pod ?? r.on, 120);
+    out.set(id, { id, build: str(r.id, 120), state: 'running', on: on && on !== 'vps' ? on : 'vps' });
+  }
+  const live = await ask('build-studio.pipeline.running');
+  for (const b of Array.isArray(live?.builds) ? (live!.builds as Rec[]) : []) {
+    for (const st of Array.isArray(b.steps) ? (b.steps as Rec[]) : []) {
+      const id = `${str(b.id, 120)}/${str(st.id, 120)}`;
+      if (out.has(id) || !str(st.id, 120)) continue;
+      const status = str(st.status, 20) || 'todo';
+      if (status === 'todo') out.set(id, { id, build: str(b.id, 120), state: 'queued' });
+    }
+  }
+  const queue = await ask('build-studio.queue.show');
+  for (const q of Array.isArray(queue?.queue) ? (queue!.queue as Rec[]) : []) {
+    const n = Math.max(0, (Number(q.steps) || 0) - (Number(q.done) || 0) - (Number(q.running) || 0));
+    for (let i = 1; i <= Math.min(n, 200); i++) { const id = `${str(q.id, 120)}/queued-${i}`; if (!out.has(id)) out.set(id, { id, build: str(q.id, 120), state: 'queued' }); }
+  }
+  return [...out.values()];
 }
 const ready = async (ctx: PluginContext): Promise<Parts> => { const p = partsOf(ctx); await p.loaded; return p; };
 
@@ -171,6 +342,21 @@ const own: Record<string, PluginRun> = {
   ...Object.fromEntries(BROKER_CALLS.map((c) => [`pod.${c}`, broker(c)])),
   ...Object.fromEntries(PODS_TAB_MANIFEST.map((c) => [c.id, podsRun(c.id)])),
   ...Object.fromEntries(POWER_TAB_MANIFEST.map((c) => [c.id, powerRun(c.id)])),
+  // the host reports what the console cannot read itself: the VPS as the host sees it, the Claude accounts
+  'power.report': async (args, ctx) => {
+    const state = ctx.table('power-state');
+    const at = new Date().toISOString();
+    const vps = args.vps === undefined ? undefined : vpsOf(args.vps);
+    const accounts = args.accounts === undefined ? undefined : accountsOf(args.accounts);
+    if (vps === null) throw fail('invalid', 'The VPS is reported with its cores and its memory in GB: { vps: { cores, memGb } }.');
+    if (accounts === null) throw fail('invalid', 'The Claude accounts are a list: { accounts: [{ id, atOnce, left? }] }.');
+    if (!vps && !accounts) throw fail('invalid', 'Report the VPS, the Claude accounts, or both.');
+    if (vps) await state.put(ROW_VPS, { at, data: vps });
+    if (accounts) await state.put(ROW_ACCOUNTS, { at, data: accounts });
+    return { kept: { vps: !!vps, accounts: accounts ? accounts.length : 0 }, said: 'The Power tab will use it.' };
+  },
+  // every voice command of the Pods, Lessons and Website groups (commands/index.ts), once the app's parts are made
+  ...Object.fromEntries(Object.entries(runpodCommandRuns()).map(([id, run]) => [id, (async (args, ctx) => { await ready(ctx); return run(args, ctx); }) as PluginRun])),
   ...Object.fromEntries(['connect.show', 'connect.save', 'connect.test', 'connect.replace', 'connect.remove', 'connect.limit', 'connect.close'].map((n) => [n, connectRun(n)])),
 };
 
@@ -185,4 +371,7 @@ export function start(ctx: PluginContext): void {
 export function stop(): void {
   for (const off of clocks) { try { off(); } catch { /* already stopped */ } }
   clocks.clear();
+  // whatever voice command is still running ends; nothing is handed to the voice commands any more
+  for (const ctx of voiced) { try { resetPodVoice(ctx); resetWebsiteVoice(ctx); usePodParts(ctx, null); } catch { /* already gone */ } }
+  voiced.clear();
 }

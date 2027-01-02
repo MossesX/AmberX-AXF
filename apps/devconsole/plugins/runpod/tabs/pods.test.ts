@@ -17,6 +17,9 @@
  *   - RunPod not answering breaks the tab instead of saying so
  *   - changing tabs stops a pod or resets the tab; a press is not a registered command of the app
  *   - the 'New pod' place is missing from the toolbar
+ *   - through the real shell with a made-up RunPod and a made-up Claude: a pod made from New pod is not in the Pods
+ *     tab (running, with its price), cannot be stopped there, or is gone after a reload; a press on the Pods tab or
+ *     the New pod dialog runs nothing
  */
 import { createGuard, type RunpodGuard } from '../service/index';
 import type { CpuType, GpuType, LogLine, Pod, RunpodClient, RunpodResult } from '../service/client';
@@ -353,8 +356,11 @@ async function main() {
       pods: a2.m, door: createBrokerDoor(a2.m), connect: { screen: async () => ({ blocks: [] }) }, hasKey: async () => true, store: memoryTabStore(),
     });
     await app.load();
+    const first = BUILTIN_TABS.find((t) => t.ready)!.id;
+    check('the app opens on the first ready built-in tab', app.current() === first, app.current());
+    await app.show('pods');
     let p = await app.screen({ width: 390 });
-    check('the app opens on the Pods tab', app.current() === 'pods' && p.blocks.some((b: any) => b.kind === 'grid' && b.id === 'pods'), app.current());
+    check('the Pods tab shows every pod in its grid', app.current() === 'pods' && p.blocks.some((b: any) => b.kind === 'grid' && b.id === 'pods'), app.current());
     await run('runpod.pods.start', { tab: 'chat-1', pod: 'main' });
     await a2.tab.run('pods.yes', {});
     await run('runpod.pods.start', { tab: 'nb-1', pod: 'main' });
@@ -408,6 +414,102 @@ async function main() {
     check('by voice: a pod that is not there is a plain no', !none.ok && /no pod called/i.test(none.message ?? ''), none);
     const un = await loader.uninstall('runpod');
     check('uninstalled, no Pods tab command is left', un.ok && !shell.commands().some((c) => c.id.startsWith('runpod.pods.')));
+  }
+
+  /* ---------------------------------------------------------------- a pod made from New pod is in the Pods tab (real plugin, real shell) */
+  {
+    const path: any = await import(/* @vite-ignore */ `node:${'path'}`);
+    const url: any = await import(/* @vite-ignore */ `node:${'url'}`);
+    const { readPluginFolders } = await import('../../../server/files');
+    const { pluginSource } = await import('../../../server/plugins');
+    const { createAmberxShell } = await import('../../../../../framework/core/amberx-shell');
+    const { createPluginLoader } = await import('../../../../../framework/core/amberx-plugin-loader');
+    const { createDataStore, memoryBackend, ownerStore } = await import(/* @vite-ignore */ `../../../../../framework/core/data-store.${'mjs'}`);
+    const here = path.dirname(url.fileURLToPath(import.meta.url));
+    const folders = readPluginFolders(path.resolve(here, '..', '..')).filter((f: any) => f.folder === 'runpod')
+      .map((f: any) => ({ ...f, files: Object.fromEntries(Object.entries(f.files ?? {}).filter(([k]) => !k.startsWith('browser/'))) }));
+    // a made-up RunPod behind the service's own client: the real guard, the real picker, the real pod manager
+    const made: Pod[] = [];
+    const seen: string[] = [];
+    const answer = (status: number, body: unknown) => ({ status, ok: status < 400, text: async () => (body === undefined ? '' : JSON.stringify(body)), body: null });
+    const realFetch = (globalThis as any).fetch;
+    (globalThis as any).fetch = async (u: string, init: { method: string; body?: string }) => {
+      const at = new URL(u); const route = at.pathname; const m = init.method;
+      seen.push(`${m} ${route}`);
+      if (m === 'GET' && route === '/v2/pods') return answer(200, { pods: made });
+      if (m === 'POST' && route === '/v2/pods') {
+        const input = JSON.parse(init.body ?? '{}');
+        const pod: Pod = { id: `made${made.length + 1}`, name: input.name, status: 'RUNNING', cost: 0.5 * (input.gpu?.count ?? 1), gpu: input.gpu ?? null, cpu: input.cpu ?? null, disk: input.disk ?? 20, template: input.templateId ?? null, startedAt: new Date().toISOString() };
+        made.push(pod);
+        return answer(200, pod);
+      }
+      const one = route.match(/^\/v2\/pods\/([^/]+)(\/action)?$/);
+      if (one) {
+        const pod = made.find((x) => x.id === one[1]);
+        if (!pod) return answer(404, { error: 'not found' });
+        if (one[2]) { const act = JSON.parse(init.body ?? '{}').action; pod.status = act === 'stop' ? 'EXITED' : 'RUNNING'; }
+        return answer(200, pod);
+      }
+      if (route === '/v2/catalog/gpus') return answer(200, { gpus: GPUS });
+      if (route === '/v2/catalog/cpus') return answer(200, { cpus: CPUS });
+      if (route === '/v2/templates') return answer(200, { templates: [{ id: 'tpl-torch', name: 'PyTorch 2.4', image: 'runpod/pytorch:2.4' }] });
+      if (route === '/v2/billing/balance') return answer(200, { balanceAmount: 40, billingMode: 'PREPAID' });
+      if (route === '/v2/account/limits') return answer(200, { spendRate: { limit: null, current: 0 } });
+      return answer(404, { error: 'not made up' });
+    };
+    try {
+      const data = createDataStore({ backend: memoryBackend(), by: 'svc:test' });
+      const storeOf = (o: string) => ownerStore(data, o);
+      const boot = async () => {
+        const shell = createAmberxShell({ store: storeOf });
+        // Claude on Brett's subscription, made up: it picks the RTX 4090 with the one template
+        shell.extend([{ id: 'claude.ask', label: 'Ask Claude (made up)', run: () => ({ text: JSON.stringify({ compute: 'gpu', type: 'NVIDIA RTX 4090', count: 1, diskGb: 40, template: 'tpl-torch', reason: 'A 4090 makes pictures fast.' }) }) }]);
+        const loader = createPluginLoader({ shell, source: pluginSource(folders), store: storeOf });
+        const loaded = await loader.load('runpod');
+        return { shell, loader, loaded, run: (c: string, a: Record<string, unknown> = {}) => shell.run(c, a) as Promise<any> };
+      };
+      const a = await boot();
+      check('New pod: the plugin loads', a.loaded.ok, a.loaded);
+      const key = await a.run('runpod.connect.save', { key: 'rpa_MADEUPKEY0123456789ABCDEF' });
+      const lim = await a.run('runpod.connect.limit', { value: 5 });
+      check('New pod: a key and a most per hour are set', key.ok && lim.ok, [key, lim]);
+      await a.run('runpod.pods.new');
+      const pick = await a.run('runpod.pods.new.pick', { words: 'a pod for making pictures' });
+      check('New pod: Claude\'s pick is shown with its price, nothing made yet', pick.ok && !made.length, pick);
+      const yes = await a.run('runpod.pods.new.yes');
+      check('New pod: the yes makes the pod on RunPod', yes.ok && made.length === 1, [yes, seen.slice(-6)]);
+      const view = await a.run('runpod.pods.view', { width: 1200 });
+      const row = grid(view).rows.find((x: any) => JSON.stringify(x.cells).includes(made[0]?.name ?? '~'));
+      check('New pod: the pod made is in the Pods tab, running, with its price', !!row && /Running/.test(JSON.stringify(row)) && /0\.50/.test(JSON.stringify(row)), grid(view).rows.map((x: any) => x.cells?.[0]?.text));
+      const said: any = await a.shell.voice('what is running on runpod');
+      check('New pod: "what is running" names it', said.ok && said.said?.includes(made[0]!.name), said);
+      // it works like any other pod: stop it from the Pods tab
+      const stop = await a.run('runpod.pods.stop', { words: made[0]!.name });
+      check('New pod: Stop on the Pods tab stops it on RunPod', stop.ok && made[0]!.status === 'EXITED', [stop, made[0]]);
+      // every press on the Pods tab and the New pod dialog runs something (the ones that spend money are tested above)
+      const spend = /\.(?:new\.yes|new\.cheaper|yes)$/;
+      const dead: string[] = [];
+      const pressAll = async (doc: any) => {
+        const list = [...pageActions({ blocks: doc.blocks ?? [] } as any), ...(doc.dialog ? [...(doc.dialog.actions ?? []), doc.dialog.close].filter(Boolean) : [])];
+        for (const x of list as any[]) {
+          if (x.disabled || spend.test(x.command)) continue;
+          const r = await a.run(x.command, x.args ?? {});
+          if (!(r.ok || (r.message && r.code !== 'not_available'))) dead.push(`${x.command} ${JSON.stringify(r).slice(0, 160)}`);
+        }
+        return list.length;
+      };
+      const onPods = await pressAll(await a.run('runpod.pods.view', { width: 390 }));
+      await a.run('runpod.pods.new');
+      await a.run('runpod.pods.new.pick', { words: 'a pod for making pictures' });
+      const onNew = await pressAll(await a.run('runpod.pods.view', { width: 390 }));
+      check('New pod: every press on the Pods tab and the New pod dialog runs something', onPods > 2 && onNew > 2 && !dead.length, { onPods, onNew, dead });
+      // after a reload it is still there
+      const b = await boot();
+      const again = await b.run('runpod.pods.view', { width: 1200 });
+      check('New pod: after a reload the pod is still in the Pods tab', grid(again).rows.some((x: any) => JSON.stringify(x.cells).includes(made[0]!.name)), grid(again).rows.length);
+      await b.loader.uninstall('runpod');
+      await a.loader.uninstall('runpod');
+    } finally { (globalThis as any).fetch = realFetch; }
   }
 
   console.log(`${failed} failed, ${passed} passed`);
