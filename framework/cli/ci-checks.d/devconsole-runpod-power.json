@@ -1,0 +1,6 @@
+{
+  "id": "devconsole-runpod-power",
+  "job": "console",
+  "what": "RunPod power (the plugin runpod, power/): what each build step used is rows of plugins/runpod in Postgres and nothing else, migrated before the first read, whole after a write cut off, a guess until enough steps were measured, and uninstalling leaves no row; the slot limit is worked out from the pods' or the VPS's cores and memory, the spending limit and the Claude accounts' usage limits, says what runs out first, has no fixed top, and a GPU adds no build slots",
+  "run": "npx -y tsx apps/devconsole/plugins/runpod/power/usage-store.test.ts && npx -y tsx apps/devconsole/plugins/runpod/power/model.test.ts", "paths": ["apps/devconsole/plugins/runpod/power/", "framework/core/amberx-db.ts", "framework/core/amberx-plugin-contract.ts", "framework/core/amberx-plugin-loader.ts"], "note": "axf-not-plugin:runpod (the new console's own plugin folder, not the old console's plugin)"
+}
