@@ -584,6 +584,7 @@ def stop(run: Run, only_loose: bool = False, grace: float = GRACE_S) -> dict[str
         roots = _roots(run) | {int(r) for r in st.get("roots") or []}
         hit: dict[int, str] = {}
         had = [] if only_loose else sessions(run.name)
+        panes = {int(x) for s in had for x in (_tmux("list-panes", "-s", "-t", f"={s}", "-F", "#{pane_pid}") or "").split() if x.isdigit()}
         for sig, wait in ((signal.SIGTERM, grace), (signal.SIGKILL, 2.0), (signal.SIGKILL, 2.0)):
             table = procs()
             members = tree(roots, known, table)
@@ -608,6 +609,12 @@ def stop(run: Run, only_loose: bool = False, grace: float = GRACE_S) -> dict[str
             _tmux("kill-session", "-t", f"={s}")
         still = [] if only_loose else sessions(run.name)
         closed = [s for s in had if s not in still]   # a session whose last process was stopped ends by itself
+        end = time.monotonic() + 2.0   # a session's own process is gone only once tmux has reaped it: wait for that
+        while panes and time.monotonic() < end:
+            table = procs()
+            if not any(pid in table and (pid not in known or table[pid].start == known[pid]) for pid in panes):
+                break
+            time.sleep(0.05)
         table = procs()
         left = sorted(pid for pid in hit if pid in table and table[pid].start == known.get(pid) and table[pid].state != "Z")
         if not left and not only_loose:
