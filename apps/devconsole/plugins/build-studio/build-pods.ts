@@ -115,8 +115,8 @@ export interface RunpodDoor {
 
 /** The runner on a build pod, as much of it as the pool uses. */
 export interface BuildPodRunner {
-  /** Is the runner on this pod answering, and which steps does it have running. */
-  hello(pod: { id: string; name: string }): Promise<{ ok: boolean; running?: string[] }>;
+  /** Is the runner on this pod answering, which steps does it have running, and how many it says its pod carries. */
+  hello(pod: { id: string; name: string }): Promise<{ ok: boolean; running?: string[]; slots?: number; machine?: { cores: number; memGb: number } }>;
   /** Stop everything of a step on the pod, so nothing of it is left behind. */
   stop(pod: { id: string; name: string }, step: string): Promise<{ ok: boolean }>;
 }
@@ -141,12 +141,21 @@ export interface StartLeave {
 }
 export type Allowed = () => Promise<StartLeave> | StartLeave;
 
+/** What a build pod is started from: its image (or template), its environment, and what else RunPod is to be told. */
+export type PodSpec = Omit<BuildPodInput, 'name' | 'cpu'>;
+
 export interface BuildPodsOptions {
   runpod: RunpodDoor;
   runner: BuildPodRunner;
   table: PoolTable;
-  /** what a build pod is started from: its image (or template), and its size when not the default */
-  pod: Omit<BuildPodInput, 'name' | 'cpu'> & { cpu?: { id: string; vcpuCount: number } };
+  /**
+   * What a build pod is started from: its image (or template), and its size when not the default. A function is
+   * asked each time a new pod is made, so the image is read from its one setting then (and the runner's key from
+   * the secret store); its pods are the size of `cpu`.
+   */
+  pod: (PodSpec & { cpu?: { id: string; vcpuCount: number } }) | (() => PodSpec | Promise<PodSpec>);
+  /** the size of a build pod when `pod` is a function; not given = the default */
+  cpu?: { id: string; vcpuCount: number };
   /** the yes of the pipeline's switch; not given = off, nothing starts */
   allowed?: Allowed;
   /** what one step is expected to use (from what steps really used); not given, or nothing answered = the guess */
@@ -282,8 +291,10 @@ interface PodRow {
   misses: number;
 }
 
-const POD_ROW = 'pod:';
-const DEAD_ROW = 'dead:';
+/* Row names the plugin's table takes: letters, digits, dashes and underscores, at most 64 (the shell refuses others). */
+const POD_ROW = 'pod-';
+const DEAD_ROW = 'dead-';
+const rowOf = (prefix: string, id: string): string => `${prefix}${String(id).replace(/[^A-Za-z0-9_-]+/g, '_')}`.slice(0, 64);
 const TOTALS_ROW = 'totals';
 const NOTHING = 'No build pod was started.';
 const SAID: Record<string, string> = {
@@ -314,7 +325,12 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
   const idleMs = o.idleMs ?? IDLE_STOP_MS;
   const startLimitMs = o.startLimitMs ?? START_LIMIT_MS;
   const prefix = o.prefix ?? 'axf-build';
-  const cpu = o.pod.cpu ?? { ...DEFAULT_CPU };
+  const cpu = (typeof o.pod === 'function' ? o.cpu : o.pod.cpu ?? o.cpu) ?? { ...DEFAULT_CPU };
+  /** What a new pod is made from, read when it is made. */
+  const specNow = async (): Promise<PodSpec> => {
+    if (typeof o.pod !== 'function') { const { cpu: _size, ...spec } = o.pod; return spec; }
+    return o.pod();
+  };
   const rp = o.runpod;
   const log = (line: string) => { try { o.log?.(scrub(line)); } catch { /* a log never stops the pool */ } };
 
@@ -352,7 +368,7 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
     }
   })());
 
-  const save = (r: PodRow) => o.table.put(POD_ROW + r.id, { id: r.id, name: r.name, state: r.state, perHour: r.perHour, slots: r.slots, ...(r.cpu ? { cpu: r.cpu } : {}), runnerSlots: r.runnerSlots, steps: [...r.steps], since: r.since, idleSince: r.idleSince, spent: r.spent });
+  const save = (r: PodRow) => o.table.put(rowOf(POD_ROW, r.id), { id: r.id, name: r.name, state: r.state, perHour: r.perHour, slots: r.slots, ...(r.cpu ? { cpu: r.cpu } : {}), runnerSlots: r.runnerSlots, steps: [...r.steps], since: r.since, idleSince: r.idleSince, spent: r.spent });
   const saveTotals = () => o.table.put(TOTALS_ROW, { spent: closedSpent, made });
   const running = (r: PodRow) => r.state !== 'stopped';
   const runCost = (r: PodRow) => (running(r) ? (Math.max(0, now() - r.since) / 3_600_000) * r.perHour : 0);
@@ -437,7 +453,13 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
     made += 1;
     // the runner is told how many steps this pod's power carries; the pod never holds more than it was told
     const holds = slotsOf(cpu);
-    const input: BuildPodInput = { ...o.pod, cpu, name: `${prefix}-${made}-${now().toString(36)}`, env: { ...(o.pod.env ?? {}), [RUNNER_SLOTS_ENV]: String(holds) } };
+    let spec: PodSpec;
+    try { spec = await specNow(); } catch (e) {
+      made -= 1;
+      return refuse('invalid', `${scrub((e as Error)?.message ?? 'What a build pod is started from could not be read.')} ${NOTHING}`);
+    }
+    if (!spec || (!spec.image && !spec.templateId)) { made -= 1; return refuse('invalid', `No image is set for the build pods. ${NOTHING}`); }
+    const input: BuildPodInput = { ...spec, cpu, name: `${prefix}-${made}-${now().toString(36)}`, env: { ...(spec.env ?? {}), [RUNNER_SLOTS_ENV]: String(holds) } };
     const fresh = await askThenYes((y) => rp.createPod(input, y), price.data);
     if (!fresh.ok) return fresh;
     const r: PodRow = {
@@ -455,14 +477,14 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
   async function drop(r: PodRow) {
     closedSpent = money(closedSpent + costOf(r));
     pods.delete(r.id);
-    await o.table.delete(POD_ROW + r.id);
+    await o.table.delete(rowOf(POD_ROW, r.id));
     await saveTotals();
   }
 
   async function died(r: PodRow, reason: DeadReason): Promise<DeadPod> {
     const d: DeadPod = { pod: r.id, name: r.name, reason, said: DEAD_SAID[reason], steps: [...r.steps], at: new Date(now()).toISOString() };
     // the report is kept first, so a crash right here still has it
-    await o.table.put(DEAD_ROW + r.id, d);
+    await o.table.put(rowOf(DEAD_ROW, r.id), d);
     if (reason !== 'gone') { try { await rp.stopPod(r.id); } catch { /* it is reported either way */ } }
     await drop(r);
     log(`build pods: ${r.name} died (${reason}) with ${d.steps.length} step(s) on it`);
@@ -470,8 +492,8 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
     return d;
   }
 
-  const hello = async (r: PodRow): Promise<{ ok: boolean; running: string[] }> => {
-    try { const h = await o.runner.hello({ id: r.id, name: r.name }); return { ok: h?.ok === true, running: Array.isArray(h?.running) ? h.running.map(String) : [] }; } catch { return { ok: false, running: [] }; }
+  const hello = async (r: PodRow): Promise<{ ok: boolean; running: string[]; slots: number }> => {
+    try { const h = await o.runner.hello({ id: r.id, name: r.name }); return { ok: h?.ok === true, running: Array.isArray(h?.running) ? h.running.map(String) : [], slots: Number.isInteger(h?.slots) && (h!.slots as number) > 0 ? (h!.slots as number) : 0 }; } catch { return { ok: false, running: [], slots: 0 }; }
   };
   const stopStep = async (r: PodRow, step: string): Promise<boolean> => {
     try { return (await o.runner.stop({ id: r.id, name: r.name }, step))?.ok === true; } catch { return false; }
@@ -542,9 +564,16 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
       const carries = slotsOf(r.cpu, r.runnerSlots);
       if (carries !== r.slots) { log(`build pods: ${r.name} holds ${carries} slots now (it was ${r.slots})`); r.slots = carries; await save(r); }
       const coming = !!at && at.status !== 'RUNNING';        // RunPod is still bringing it up
-      const h = coming ? { ok: false, running: [] as string[] } : await hello(r);
+      const h = coming ? { ok: false, running: [] as string[], slots: 0 } : await hello(r);
       if (h.ok) {
         r.misses = 0;
+        // the runner says how many steps its pod carries (from the pod's real size): the pod never holds more than that
+        if (h.slots && h.slots !== r.runnerSlots) {
+          r.runnerSlots = h.slots;
+          const fits = slotsOf(r.cpu, r.runnerSlots);
+          if (fits !== r.slots) { log(`build pods: the runner on ${r.name} carries ${h.slots}; it holds ${fits} slots now (it was ${r.slots})`); r.slots = fits; }
+          await save(r);
+        }
         if (r.state === 'starting') { r.state = 'ready'; out.ready.push(r.id); await save(r); log(`build pods: ${r.name} is ready`); }
         // what the runner still has of steps that are no longer on this pod is stopped: nothing is left behind
         for (const s of h.running) if (!r.steps.includes(s)) await stopStep(r, s);
@@ -598,7 +627,7 @@ export function createBuildPods(o: BuildPodsOptions): BuildPods {
     tick,
     onDead: (fn: (d: DeadPod) => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
     dead: readDead,
-    heard: async (pod: string) => { await o.table.delete(DEAD_ROW + String(pod)); },
+    heard: async (pod: string) => { await o.table.delete(rowOf(DEAD_ROW, String(pod))); },
     view,
     watch: (everyMs: number = WATCH_MS) => {
       const g = globalThis as unknown as { setInterval(f: () => void, ms: number): unknown; clearInterval(h: unknown): void };

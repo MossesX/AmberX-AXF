@@ -24,7 +24,8 @@ Typed shapes: `pipeline.ts`. Statuses and who may move them: `contract.ts`. The 
 | `pipeline.next` `{ limit?, lane?, rules?, queued? }` | the queued builds that may start now, in the order to take them: emergency sends first, then queue order. Nothing while paused, at most builds at once minus what is running. `queued: true` adds `queued`: every queued build of the lane (up to 20) with its steps, so the pipeline works out their real files before one is taken (a folder in a plan's list is a scope, not a file) and the hold between builds compares real files |
 | `pipeline.running` `{ lane?, rules? }` | the builds already in the pipeline (`splitting` … `landing`; a test build that is over, at `built` unless it was sent to land, is not listed: it is no longer the pipeline's to move), each with its steps, their `status` and `result`, its `groups`, plus the brake and the steps asked to stop |
 | `pipeline.groups` `{ id }` | the build's steps split into groups that run side by side |
-| `pipeline.slots` `{ id? }` | the step slots: total, used, free, what is in each; with `id`, what that build may take (`freeFor`, `ahead`, `reserved`) |
+| `pipeline.slots` `{ id? }` | the step slots: total, used, free, what is in each; with `id`, what that build may take (`freeFor`, `ahead`, `reserved`). The total is the slot limit worked out from the power when there is one (`from: power`, section 9), else the step slots set by hand. Every slot in use says where its step runs (`where`: `vps` or `runpod`, `whereSaid`, `pod`), a free one where the next step goes (`next`) |
+| `pipeline.pods` | the build pods on RunPod: `pods` (each with its name, state, cores, memory, slots, busy, steps, price an hour and cost so far), `view` (how many, how busy, USD an hour, USD so far, the last RunPod trouble, dead pods not yet heard) and `image` (what a new one starts from). A read: also by voice ("show the build pods") |
 | `pipeline.waits` `{ id, steps?, files? }` | the steps that may not start now because a run on the same files is going or due first |
 | `pipeline.kills` | every running step asked to stop |
 | `pipeline.status` | the pipeline as Build Studio sees it, and how much is queued and building |
@@ -146,7 +147,9 @@ each is set with its command below, and who changed one, when, from what to what
   already started keep reporting, and giving up on a queued one (`failed`) is always allowed. Lowering a number never
   stops a running build or step.
 - **Step slots.** At most that many step runs go at once across every build, both lanes. A report that would start
-  more is refused. With two builds at once the first in line (an emergency send first, then the one that started
+  more is refused. The number is the slot limit worked out from the power (section 9): on RunPod what the pods
+  carry, with no fixed top; on the VPS what the VPS carries, never more than the step slots set by hand (the number
+  in the table above) and never more than 12. When the power cannot be asked, it is the number set by hand. With two builds at once the first in line (an emergency send first, then the one that started
   first) gets slots first; a later build takes what is left.
 - **Never two step runs on the same file at once.** A step that lists a file (or a folder holding it) waits while a
   step that meets it is running in any build, or is due now in a build ahead of it. A step that lists no files is
@@ -284,6 +287,81 @@ worktree of its own, and the pipeline compares what each really changed when it 
   is in (`tookS` = how long the re-run took). `failed` = it still clashed after the cap. Each is a line of the
   build's history in plain words (what clashed, which step is kept, which runs again, the cost in time), is kept on
   the build (`build.clashes`, the pipeline's own words in `text`) and, for a test build, is an event of the test log.
+
+## 9. Running a step: `pipeline.step` (build-studio-runs@1)
+
+One host-only command places, runs, follows and stops a step, wherever it runs: `build-studio.pipeline.step`
+`{ do, … }`. Behind it the switch for RunPod slots or VPS slots, the pool of build pods, the pods' runner, the
+dispatch, the slot limit and the measuring are made once for the plugin (`runs.ts`). A pipeline that starts its steps
+through it never has to know where a step runs.
+
+A step is named by its build and its own id (`build`, `step`; the run's id is `<build>/<step>`). Every answer carries
+`do`, `driver` `{ on, holder, epoch }` and `said` (one plain line). What is refused answers `ok: false` with `code`
+`invalid` (or `not_available` for a step that was never sent) and the reason in `message`; nothing was started then.
+
+| `do` | Takes | Answers |
+| --- | --- | --- |
+| `slots` | nothing | how many steps may run at once and why a step waits: `atOnce` (the number), `running`, `free`, `over` (running past it: none is ended), `top` (`12` on the VPS, `null` on RunPod: no fixed top, more than 12 is a valid answer), `from` (`power`: worked out, or `setting`: the step slots set by hand), `mode` (`automatic` or `own`), `runsOutFirst` (`cpu`, `memory`, `spending`, `accounts`), `limitWhy` (where the number came from, one line), `on` (the side new steps go to now: `vps` or `runpod`), `switch` (the side that is switched on), `usingVps` (RunPod is on but down, and the fallback sends steps to the VPS), `waits` (true = a step sent now would wait), `waitsCode` (`no_day_limit`, `day_limit`, `no_key`, `wrong_key`, `no_credit`, `not_answering`, `over_limit`, `no_limit`, `no_price`, `full`) and `why` (why it waits, in plain words), and `limit` (the whole slot limit, when one was worked out) |
+| `place` | `{ build, step }` | where a step that starts now would go, with nothing started: `where` (`vps` or `runpod`), `whereSaid`, `waits`, and `why` and `code` when it would wait, plus `slots` (the answer above) |
+| `run` | `{ build, step, branch, epoch, repo, brief, model, base?, timeoutMs?, commitMessage?, attempt?, keys? }` | the step is placed and started: `run` (below). It answers once the step is placed, or at once when it has to wait (`run.state` = `back`, `run.why` says why; nothing was started). A step that is already running answers `already: true` and is not started again |
+| `follow` | `{ build, step, from? }` | `run` (below), `lines` (the step's log lines from `from`, at most 500, keys blacked out), `next` (read on from here), `dropped` (lines before these that are gone), and `report` once it is over: what to send as the step's entry of `pipeline.report` → `steps` |
+| `stop` | `{ build, step, waitMs? }` | ends it now, wherever it runs: `stopped`, and `run` as it is after (it may still be `running` for a look or two on a pod; follow it to `stopped`) |
+| `ended` | `{ build, step, state: done \| failed \| stopped \| timeout, exitCode?, why?, left?, usage? }` | for a step the host ran itself (`run.runBy` = `host`): it is over. `usage` is what the host measured (`{ cpuCores, cpuPeak, memGb, seconds, machine: { cores, memGb } }`, the shape a pod's runner reports); without it the row is time only. Answers `run` and `report` |
+| `list` | nothing | every run kept: `runs`, and how many are `running` |
+
+**`run`**: `{ id, build, step, attempt, state, ended, over, done, backInLine, where, whereSaid, pod, podName, runBy,
+why, branch, commit, pushed, exitCode, left, report, epoch, startedAt, endedAt }`. `state` is `starting` (not placed
+yet), `running`, then one of `done`, `failed`, `stopped`, `timeout` or `back`. Only `done` is done. `back` = the step
+is in line again and nothing of it is done: it had to wait (the switch, the slot limit, no build pod), or its pod died
+in the middle. `report` is `{ id, status: done | todo | failed, result, error? }`: `back` and `stopped` report `todo`.
+
+**Where a step runs, and who runs it.**
+- The switch says where (`slots.which`, `slots.runpod`, `slots.vps`; section 3). It is asked once, when the step
+  starts: changing it never ends or moves a running step.
+- **On a build pod** (`run.where` = `runpod`, `run.runBy` = `console`): Build Studio takes a slot on a pod (starting
+  one when none has room), sends the step to the pod's runner (`services/runpod-build-pod/README.md`), looks at it
+  every 5 s and answers `done` only with a commit on its branch. Nothing more is asked of the host but `follow`.
+- **On the VPS** (`run.where` = `vps`, `run.runBy` = `host`): the host runs the step itself, as it always did. It
+  starts it when `run` answers `running` on the VPS, ends the step's processes itself when it is over or stopped, and
+  says `ended`. The place, the slot and the measurement are kept here, so both sides are counted the same. The
+  command takes no command line: the console starts nothing of a caller's choosing on its own machine.
+- **Waiting.** RunPod slots on with no most-per-day limit, the limit reached, no RunPod key, no credit, no
+  most-per-hour limit on the RunPod app, RunPod not answering, or every slot taken: the step is `back` with the reason
+  in `why`, and nothing was started. Send it again on a later pass. With "Use the VPS when RunPod is down" on, a step
+  that gets no build pod because RunPod is down runs on the VPS instead, and every new step still asks RunPod first.
+- **A console restart.** Every run is a row (never its keys or its log). When the console comes up again a step that
+  was running on a pod is picked up where it is, not started again; a step the host runs waits for its `ended` again.
+  `follow` answers as before. A step on a pod that is gone by then is `back`.
+- **A pod that dies** with steps on it: each of those steps ends `back`, and only when the last one has is the
+  pool's report of the dead pod dropped, so a restart in between does not lose it.
+
+**A step's keys.** A step that may go to a build pod is sent with its own keys in `keys`, by environment name:
+`CLAUDE_CODE_OAUTH_TOKEN` (a Claude worker sign-in on his subscription, never an API key) and `GITHUB_TOKEN` (a
+token for that step's push). With RunPod slots on, `run` without both is refused. They are held in memory until the
+dispatch hands them to that one step (a pod: in its start call; a step the host runs needs none from here), then dropped. They
+are in no row, no setting, no log line and no answer; every log line has them blacked out (as written, URL-encoded,
+in base64, and anything shaped like a token).
+
+**What the pool starts a pod from.** One setting, `pods.image` (default: the name and stable tag in
+`services/runpod-build-pod/image.json`; a test fails when they differ). The pipeline's key to the pods' runners is the
+secret setting `pods.runnerToken`, made by itself the first time a pod starts. A private image is pulled with the
+registry sign-in of `pods.registryUser` and the secret `pods.registryToken` (empty = a public image, no sign-in).
+RunPod itself is reached only through the RunPod app's guarded door (`runpod.build.door`): what costs money is asked
+there first, and the yes is given only inside the switch's most-per-day limit and the app's most-per-hour limit.
+
+**The slot limit.** `atOnce` comes from the RunPod app's power model (`runpod.power.model`, asked with what its Power
+tab reads, the pool's pods and Build Studio's running and waiting steps). On RunPod there is no fixed top. On the VPS
+the fixed top of 12 stays and automatic never goes over the step slots set by hand (`step-slots`), so the VPS never
+runs more steps than before. When the power cannot be asked (the RunPod app is not there, or the VPS was never read)
+the step slots set by hand hold, as before. A lower limit never ends a running step: new ones wait.
+
+**Measurements.** When a run ends (done, failed, stopped or timed out; never `back`) one row goes to the RunPod
+app's `power-usage` table (`runpod.power.usage.record`): the cores used on average and at most, the most memory, the
+seconds, where it ran and on which pod, the step's model, the machine's size and how it ended. A run whose CPU and
+memory nobody measured is kept as a time-only row; it is never counted into what a step is expected to use.
+
+**Events.** `build-studio.step.placed` `{ id, build, step, where, pod, runBy }` and `build-studio.step.ended`
+`{ id, build, step, state, where, pod }`.
 
 **Locked by a test:** `build-studio.test.ts`.
 

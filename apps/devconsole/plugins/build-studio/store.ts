@@ -44,7 +44,7 @@ import {
 } from './model';
 import {
   ARCHIVE_LIGHT, KNOBS, KNOB_LOG_MAX, ROW_ARCHIVE_INDEX, ROW_HEAD, ROW_JOURNAL, ROW_KNOB_LOG, ROW_TEST_LOG_INDEX, SCHEMA, SUM_FIELD, TEST_LOG_LIGHT,
-  T_ARCHIVE, T_ITEMS, T_STATE, T_TEST_LOG, isObj, knobOf, knobRead, knobValue, listed, partRow, partsOf, rowKey, withOwner, withoutOwner, type Row,
+  T_ARCHIVE, T_BUILD_PODS, T_ITEMS, T_STATE, T_STEP_RUNS, T_TEST_LOG, isObj, knobOf, knobRead, knobValue, listed, partRow, partsOf, rowKey, withOwner, withoutOwner, type Row,
 } from './rows';
 
 /** What the store needs of the plugin's context: its tables and its settings. */
@@ -71,6 +71,8 @@ export interface KnobChange { key: string; from: number; to: number; by: string;
 /** The state row of the switch, and the one of the day's spending on build pods. */
 export const ROW_SLOTS_SWITCH = 'slots-switch';
 export const ROW_SLOTS_DAY = 'slots-day';
+/** The state row of the slot limit's setting: automatic, or his own number (`slotlimit.ts`). No row = automatic. */
+export const ROW_SLOT_SETTING = 'slot-setting';
 
 export interface BuildStudioStore {
   /** the live document: every plan and build in order, and its other parts */
@@ -105,6 +107,14 @@ export interface BuildStudioStore {
    * Answers the day after it and `first` = this call is the one that marked it (so one caller tells, never two)
    */
   slotsDayUpdate(day: string, total: number | null, o?: { noticed?: boolean }): Promise<{ day: SlotsDay; first: boolean }>;
+  /** the slot limit's setting as it is kept (automatic, or his own number); nothing kept = null (automatic) */
+  slotSetting(): Promise<unknown>;
+  /** keep it; automatic is how it starts out, so it leaves no row */
+  setSlotSetting(setting: { mode: string; slots: number | null; by?: string; at?: string }): Promise<void>;
+  /** the table of the pipeline's build pods (`build-pods.ts`): the pool reads and writes its rows through this */
+  podsTable(): PluginTable;
+  /** the table of the steps sent to run (`runs.ts`) */
+  runsTable(): PluginTable;
   /** forget what is remembered of the rows, so the next read is of the rows themselves */
   forget(): void;
 }
@@ -443,7 +453,17 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
     return { day: next, first };
   });
 
+  /* ---------------------------------------------------------------- the slot limit's setting; the pool's and the runs' tables */
+
+  const slotSetting = async (): Promise<unknown> => { const r = await state().get(ROW_SLOT_SETTING); return isObj(r) ? r : null; };
+  const setSlotSetting = (setting: { mode: string; slots: number | null; by?: string; at?: string }) => inTurn(async () => {
+    const own = setting?.mode === 'own' && Number.isInteger(setting.slots) && (setting.slots as number) >= 1;
+    if (!own) { await state().delete(ROW_SLOT_SETTING); return; }   // automatic is how it starts out: no row
+    await state().put(ROW_SLOT_SETTING, { mode: 'own', slots: setting.slots, by: text(setting.by, 120), at: text(setting.at, 40) || now() });
+  });
+
   return Object.freeze({
+    slotSetting, setSlotSetting, podsTable: () => table(T_BUILD_PODS), runsTable: () => table(T_STEP_RUNS),
     load: () => inTurn(read),
     save: (doc: Doc) => inTurn(() => saveNow(doc)),
     change: <T>(fn: (doc: Doc) => T | Promise<T>) => inTurn(async () => {

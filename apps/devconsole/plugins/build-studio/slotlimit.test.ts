@@ -22,6 +22,10 @@
  *   - a pod is added, changed or stopped and the limit is not worked out again; a source that cannot be read drops
  *     the limit instead of keeping what it last said
  *   - the pipeline's report does not say the number and where it came from
+ *   - a power model that answers later (it is asked through the shell) is not waited for, or one that cannot be asked
+ *     leaves an old limit in force without saying so
+ *   - on the VPS automatic goes over the step slots set by hand, or the hand-set number holds RunPod or his own number
+ *   - a step that ran before the console restarted cannot hold its slot again, or is refused
  *   - the setting is kept anywhere but the store it is handed, or slotlimit.ts imports from outside its folder
  */
 import { powerModel } from '../runpod/power/model';
@@ -405,6 +409,62 @@ async function main() {
     check('slotlimit.ts imports only from its own folder (the power model is handed to it)', from.length > 0 && from.every((f) => /^\.\/[a-z-]+$/.test(f!)) && !/\brequire\b|\bimport\s*\(/.test(code), from);
     check('it stores nothing in a file or the browser and calls no address itself', !/\b(localStorage|sessionStorage|indexedDB|document\.cookie|writeFile|appendFile|fetch\s*\(|XMLHttpRequest)\b/.test(code));
     check('no fixed top and no fixed number per pod is written in it', !/\b12\b/.test(code) && !/\b6\b/.test(code));
+  }
+
+  /* ---------------------------------------------------------------- asked through the shell; the step slots set by hand; a slot held again */
+  {
+    // the power model answers later, as it does through the shell
+    let calls = 0;
+    let broken = false;
+    const later = createSlotLimit({
+      power: async (input) => { calls++; await new Promise((r) => setTimeout(r, 5)); if (broken) throw new Error('the RunPod app is not answering'); return powerModel(input as any) as any; },
+      sources: { side: () => 'runpod', pods: () => [pod('a', 16, 64), pod('b', 16, 64)] },
+    });
+    const l = await later.work();
+    check('a power model that answers later is waited for', calls === 1 && l.on === 'runpod' && l.limit === 30 && l.top === null, [calls, l.limit]);
+    broken = true;
+    const thrown = await later.work().then(() => '', (e) => String(e?.message));
+    check('a power model that cannot be asked is an error for whoever asked, not a made-up number', /not answering/.test(thrown) && later.last()?.limit === 30, thrown);
+    broken = false;
+
+    // the VPS: automatic never goes over the step slots set by hand
+    const vps: PowerVps = { name: 'Hostinger VPS', cores: 16, memGb: 64, liveApps: { cores: 2, memGb: 6 } };
+    let side: 'vps' | 'runpod' = 'vps';
+    let cap: number | null = 6;
+    const rows = new Map<string, unknown>();
+    const held = createSlotLimit({
+      power: (input) => powerModel(input as any) as any,
+      store: { slotSetting: async () => rows.get('s') ?? null, setSlotSetting: async (v) => { rows.set('s', v); } },
+      sources: { side: () => side, vps: () => vps, pods: () => [pod('a', 16, 64), pod('b', 16, 64)], cap: () => (side === 'vps' ? cap : null) },
+    });
+    const a = await held.work();
+    check('on the VPS automatic stops at the step slots set by hand, and says the power could carry more', a.on === 'vps' && a.limit === 6 && a.automatic === 6 && /^The step slots setting holds it at 6; the power could carry \d+\./.test(a.why), a.why);
+    cap = 3;
+    check('a lower number set by hand holds it lower', (await held.changed('setting')).limit === 3);
+    cap = 12;
+    const open = await held.changed('setting');
+    check('a number set by hand above what the power carries changes nothing: the power says how many', open.limit > 6 && open.limit <= 12 && !/step slots setting/.test(open.why), open.why);
+    cap = 3;
+    const own = await held.setOwn(8, 'brett');
+    check('his own number for the limit is his to set past the step slots setting', own.limit.mode === 'own' && own.limit.limit === 8, own.limit);
+    await held.automatic('brett');
+    side = 'runpod';
+    const pods = await held.changed('switch');
+    check('on RunPod the step slots set by hand hold nothing: the power says how many, with no top', pods.on === 'runpod' && pods.limit === 30 && pods.top === null, pods.limit);
+
+    // a step that was running before the console restarted holds its slot again, whatever the limit says now
+    const w = world({ side: 'runpod', pods: [pod('a', 4, 8)] });
+    const first = await w.limiter.work();
+    for (let i = 1; i <= first.limit; i++) await w.limiter.take(`new/s${i}`);
+    const full = await w.limiter.take('new/extra');
+    w.limiter.hold('old/s1');
+    w.limiter.hold('old/s1');
+    check('a step carried on with holds its slot again, once, and is never refused', !full.ok && w.limiter.held().includes('old/s1') && w.limiter.held().filter((x) => x === 'old/s1').length === 1 && w.limiter.held().length === first.limit + 1, w.limiter.held());
+    const after = await w.limiter.now();
+    check('it counts as running, over the limit: none is ended, and a new step waits until enough have finished', after.running === first.limit + 1 && after.over === 1 && !(await w.limiter.take('new/late')).ok, [after.running, after.over]);
+    w.limiter.release('old/s1');
+    w.limiter.release('new/s1');
+    check('and when steps finish a new one gets a slot again', (await w.limiter.take('new/late')).ok);
   }
 
   console.log(`build-studio slot limit: ${passed} passed, ${failed} failed`);

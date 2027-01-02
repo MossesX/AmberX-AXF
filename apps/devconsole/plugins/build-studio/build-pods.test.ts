@@ -24,7 +24,7 @@
  *   - a key or a pod's env shows in a log line or an answer, or the pool imports something or stores outside its table
  */
 import {
-  createBuildPods, slotsOnPod, podPower, IDLE_STOP_MS, START_LIMIT_MS, RUNNER_MISSES, STEP_NEEDS, POD_KEEPS,
+  createBuildPods, slotsOnPod, podPower, DEFAULT_CPU, IDLE_STOP_MS, START_LIMIT_MS, RUNNER_MISSES, STEP_NEEDS, POD_KEEPS,
   type Allowed, type BuildPodInput, type BuildPodRunner, type DeadPod, type PoolTable, type RunpodDoor, type RunpodPod,
 } from './build-pods';
 
@@ -406,7 +406,7 @@ async function main() {
   const everything = [...logs, ...returned.flatMap((r) => stringsIn(r))];
   check('log lines were written', logs.length > 20, logs.length);
   check('no key and no pod env in a log line or an answer', !everything.some((s) => s.includes(KEY) || s.includes(ENV_SECRET) || s.includes('WRONGKEY')), everything.filter((s) => s.includes(KEY) || s.includes(ENV_SECRET)));
-  check('the pool\'s rows are in the table it was handed', w.table.puts > 10 && [...w.table.doc.keys()].every((k) => /^(pod:|dead:|totals$)/.test(k)), [...w.table.doc.keys()]);
+  check('the pool\'s rows are in the table it was handed', w.table.puts > 10 && [...w.table.doc.keys()].every((k) => /^(pod-|dead-|totals$)/.test(k) && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(k)), [...w.table.doc.keys()]);
   check('no pod env is kept in the table', !stringsIn([...w.table.doc.values()]).some((s) => s.includes(ENV_SECRET)));
   {
     const fs: any = await import('node:fs');
@@ -416,6 +416,40 @@ async function main() {
     check('the pool imports nothing (RunPod and the runner are handed to it)', !/\b(import|require)\b/.test(code));
     check('the pool stores nothing in a file or the browser and calls no address itself', !/\b(localStorage|sessionStorage|indexedDB|document\.cookie|writeFile|appendFile|fetch\s*\(|XMLHttpRequest)\b/.test(code));
     check('no fixed number of slots on a pod is left: it is worked out in one place, from the power', !/\breturn 6\b/.test(code) && (code.match(/\bslotsOnPod\s*\(/g) ?? []).length === 2, code.match(/.*\bslotsOnPod\s*\(.*/g));
+  }
+
+  /* ---- what a pod is made from is read when it is made; the runner says how many steps its pod carries */
+  {
+    const rp = fakeRunpod();
+    const rn = fakeRunner();
+    const table = memoryTable();
+    let image = 'ghcr.io/mossesx/axf-build-pod:stable';
+    let reads = 0;
+    const pool = createBuildPods({ runpod: rp.door, runner: rn.runner, table, pod: async () => { reads++; if (!image) return { image: '' }; return { image, env: { AXF_POD_TOKEN: ENV_SECRET }, ports: ['7300/http'] }; }, now, step: () => stepUse, log: (l) => logs.push(l), allowed: () => ({ yes: true, mostPerHour: 5 }) });
+    const a = keep(await pool.take('fn/s1'));
+    const made1 = rp.state.inputs[0] as any;
+    check('a pod made from a function is made from what it answers then: the image, the environment, the port, and the pool\'s size', a.ok && reads === 1 && made1?.image === image && made1.env?.AXF_POD_TOKEN === ENV_SECRET && same(made1.ports, ['7300/http']) && made1.cpu?.id === DEFAULT_CPU.id && Number(made1.env?.AXF_POD_SLOTS) >= 1, { ...made1, env: Object.keys(made1?.env ?? {}) });
+    image = 'ghcr.io/mossesx/axf-build-pod:sha-abc';
+    for (let i = 2; i <= 8; i++) await pool.take(`fn/s${i}`);
+    const made2 = rp.state.inputs[1] as any;
+    check('the next pod reads it again: a changed image setting is what a new pod starts from', rp.state.inputs.length === 2 && made2?.image === 'ghcr.io/mossesx/axf-build-pod:sha-abc' && reads === 2, rp.state.inputs.map((x: any) => x.image));
+    // the runner says its pod carries fewer than the pool worked out: the pod never holds more than that
+    for (const p of rp.state.pods) { p.status = 'RUNNING'; rn.up.add(p.id); }
+    const first = rp.state.pods[0]!.id;
+    const real = rn.runner.hello;
+    rn.runner.hello = async (pod) => ({ ...(await real(pod)), ...(pod.id === first ? { slots: 3, machine: { cores: 4, memGb: 8 } } : {}) });
+    await pool.tick();
+    const v = await pool.view();
+    check('a runner that says its pod carries 3 holds the pod to 3 slots; no running step is ended by it', v.list.find((p) => p.id === first)?.slots === 3 && v.list.find((p) => p.id === first)!.busy > 3 && rn.stops.length === 0, v.list.map((p) => [p.slots, p.busy]));
+    const more = keep(await pool.take('fn/s9'));
+    check('and a new step goes to the pod with room, not the one over what it holds', more.ok && more.data.pod !== first, more);
+    rn.runner.hello = real;
+
+    image = '';
+    const none = keep(await createBuildPods({ runpod: fakeRunpod().door, runner: rn.runner, table: memoryTable(), pod: async () => ({ image }), now, allowed: () => ({ yes: true }) }).take('fn/none'));
+    check('no image set: nothing is started, and it says so', !none.ok && none.code === 'invalid' && /No image is set/.test(none.message), none);
+    const broke = keep(await createBuildPods({ runpod: fakeRunpod().door, runner: rn.runner, table: memoryTable(), pod: async () => { throw new Error('the secret store did not answer Bearer abcdefgh12345678'); }, now, allowed: () => ({ yes: true }) }).take('fn/broke'));
+    check('what a pod is made from cannot be read: nothing is started, and no key is in the words', !broke.ok && broke.code === 'invalid' && !/abcdefgh12345678/.test(broke.message), broke);
   }
 
   console.log(`build pods: ${passed} passed, ${failed} failed`);

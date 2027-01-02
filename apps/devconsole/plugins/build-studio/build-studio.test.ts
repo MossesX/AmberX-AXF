@@ -775,6 +775,310 @@ async function main() {
     await run('plan.remove', { id: pid });
   }
 
+  /* ---------------------------------------------------------------- the pod pool, the switch, the pod runner, the dispatch, the slot limit and the measuring, as the live console loads them
+   * The real Build Studio and the real RunPod app, each loaded from its folder (index.ts and plugin.json) into the real
+   * shell, on one store. Made up: RunPod itself (api.runpod.io) and the runner on each build pod, behind fetch. */
+  {
+    const image = JSON.parse(fs.readFileSync(path.resolve(here, '../../../../services/runpod-build-pod/image.json'), 'utf8'));
+    const imageSetting = manifest.settings.find((x: any) => x.key === 'pods.image');
+    check('the build pod image is one setting, and its value is the published name and stable tag of image.json', imageSetting?.type === 'text' && imageSetting.default === `${image.name}:${image.stableTag}`, imageSetting);
+    const codeFiles: string[] = [];
+    const walk = (dir: string) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { if (e.isDirectory()) walk(path.join(dir, e.name)); else if (/\.ts$/.test(e.name) && !/\.(?:test|proof)\.ts$/.test(e.name)) codeFiles.push(path.join(dir, e.name)); } };
+    walk(here);
+    const named = codeFiles.filter((f) => String(fs.readFileSync(f, 'utf8')).includes(image.name)).map((f) => path.relative(here, f));
+    check('no code file of the plugin holds the image name: the setting is its one place', codeFiles.length > 10 && named.length === 0, named);
+    for (const id of ['build-pods', 'step-runs']) check(`plugin.json names the table ${id}`, manifest.tables.some((t: any) => t.id === id));
+    const stepCommand = manifest.commands.find((c: any) => c.id === 'pipeline.step');
+    check('the command the pipeline runs a step with is host only, and the one that lists the build pods is a read', stepCommand?.effect === 'host' && manifest.commands.find((c: any) => c.id === 'pipeline.pods')?.effect === 'read');
+    check('the keys are secret settings: the pods\' own key and the registry token', ['pods.runnerToken', 'pods.registryToken'].every((k) => manifest.settings.find((x: any) => x.key === k)?.type === 'secret'));
+
+    const CLAUDE_KEY = 'worker-sign-in-7Q2x9LmN4pR8sT1vZZ';
+    const GH_KEY = 'app-token-5Yh3KdW8zB6cF0aEQQ';
+    const OTHER_KEY = 'worker-sign-in-OTHER-3Jk8Ws1Xc';
+    const REG_TOKEN = 'registry-read-token-9Pq2Lm7Xv';
+    const RP_KEY = 'made-up-runpod-key-0123456789';
+    const rp = { pods: [] as any[], made: [] as any[], balance: 40, down: false, registries: [] as any[], registryBodies: [] as any[], seen: [] as string[], n: 0 };
+    const runners = new Map<string, { bootId: string; steps: Map<string, any>; starts: any[]; bearers: Set<string>; usage: any }>();
+    const runnerOf = (pod: string) => { if (!runners.has(pod)) runners.set(pod, { bootId: `boot-${pod}`, steps: new Map(), starts: [], bearers: new Set(), usage: { cpuCores: 1.4, cpuPeak: 3.9, memGb: 2.1, seconds: 812.4, gpu: false, machine: { cores: 8, memGb: 16 }, samples: 163 } }); return runners.get(pod)!; };
+    const res = (status: number, body?: unknown) => ({ status, ok: status < 400, text: async () => (body === undefined ? '' : JSON.stringify(body)), json: async () => body, body: null });
+    const CPUS = [{ id: 'cpu5c', name: 'Compute', group: 'cpu5', vcpu: { min: 2, max: 32 }, ramGbPerVcpu: 2, price: { securePerVcpu: 0.03 }, availability: 'HIGH' }];
+    const realFetch = (globalThis as any).fetch;
+    (globalThis as any).fetch = async (u: string, init: any = {}) => {
+      const at = new URL(String(u));
+      const m = String(init.method ?? 'GET');
+      const body = typeof init.body === 'string' && init.body ? JSON.parse(init.body) : null;
+      const bearer = String(init.headers?.authorization ?? init.headers?.Authorization ?? '');
+      const onPod = at.hostname.match(/^([a-z0-9]+)-7300\.proxy\.runpod\.net$/);
+      if (onPod) {
+        const pod = rp.pods.find((x) => x.id === onPod[1]);
+        if (!pod || pod.status !== 'RUNNING') throw new Error('the pod is not there');
+        const r = runnerOf(onPod[1]!);
+        const route = at.pathname;
+        if (route === '/health') return res(200, { ok: true, $axf: 'runpod-step-runner@1', bootId: r.bootId, slots: 6, machine: { cores: 8, memGb: 16 } });
+        r.bearers.add(bearer);
+        if (bearer !== `Bearer ${pod.env?.AXF_POD_TOKEN}`) return res(401, { error: 'unauthorized' });
+        const tell = (st: any) => ({ $axf: 'runpod-step-runner@1', id: st.id, state: st.state, ended: st.ended, why: st.why ?? '', exitCode: st.ended ? 0 : null, branch: st.branch, commit: st.commit ?? '', pushed: !!st.commit, left: 0, bootId: r.bootId, usage: st.usage ?? null });
+        if (route === '/steps' && m === 'GET') return res(200, { steps: [...r.steps.values()].map(tell) });
+        if (route === '/steps' && m === 'POST') {
+          if (r.steps.has(body.id)) return res(409, { error: 'exists', bootId: r.bootId });
+          r.starts.push(body);
+          const st = { id: body.id, state: 'running', ended: false, branch: body.branch, usage: null, log: [`::axf-phase run`, `the step said its key: ${body.secrets?.GITHUB_TOKEN ?? ''}`, 'working'] };
+          r.steps.set(body.id, st);
+          return res(202, tell(st));
+        }
+        const one = route.match(/^\/steps\/([^/]+)(\/log|\/stop)?$/);
+        const st = one ? r.steps.get(decodeURIComponent(one[1]!)) : null;
+        if (!one) return res(404, { error: 'unknown', bootId: r.bootId });
+        if (!st) return res(404, { error: 'unknown', bootId: r.bootId });
+        if (one[2] === '/log') { const from = Number(at.searchParams.get('from')) || 0; return res(200, { from, next: st.log.length, dropped: 0, lines: st.log.slice(from), ended: st.ended, state: st.state }); }
+        if (one[2] === '/stop') { if (!st.ended) { st.state = 'stopped'; st.ended = true; st.usage = r.usage; } return res(200, tell(st)); }
+        if (m === 'DELETE') { r.steps.delete(st.id); return res(200, { ok: true }); }
+        return res(200, tell(st));
+      }
+      if (at.hostname !== 'api.runpod.io') return res(404, { error: 'not made up' });
+      if (rp.down) throw new Error('connect ECONNREFUSED');
+      const route = at.pathname;
+      rp.seen.push(`${m} ${route}`);
+      if (bearer !== `Bearer ${RP_KEY}`) return res(401, { error: 'unauthorized' });
+      if (m === 'GET' && route === '/v2/pods') return res(200, { pods: rp.pods });
+      if (m === 'POST' && route === '/v2/pods') {
+        rp.made.push(body);
+        const pod = { id: `bp${++rp.n}x`, name: body.name, status: 'RUNNING', cost: 0.24, cpu: body.cpu, image: body.image, env: body.env, ports: body.ports, memoryInGb: 16 };
+        rp.pods.push(pod);
+        return res(200, pod);
+      }
+      const one = route.match(/^\/v2\/pods\/([^/]+)(\/action)?$/);
+      if (one) {
+        const pod = rp.pods.find((x) => x.id === one[1]);
+        if (!pod) return res(404, { error: 'not found' });
+        if (one[2]) pod.status = body?.action === 'stop' ? 'EXITED' : 'RUNNING';
+        return res(200, pod);
+      }
+      if (route === '/v2/catalog/cpus') return res(200, { cpus: CPUS });
+      if (route === '/v2/catalog/gpus') return res(200, { gpus: [] });
+      if (route === '/v2/billing/balance') return res(200, { balanceAmount: rp.balance, billingMode: 'PREPAID' });
+      if (route === '/v2/account/limits') return res(200, { spendRate: { limit: null, current: 0 } });
+      if (route === '/v2/registries' && m === 'GET') return res(200, { registries: rp.registries });
+      if (route === '/v2/registries' && m === 'POST') { rp.registryBodies.push(body); const reg = { id: `reg${rp.registries.length + 1}`, name: body.name }; rp.registries.push(reg); return res(201, reg); }
+      return res(404, { error: 'not made up' });
+    };
+
+    // the plugin's own timers never keep a process alive; this one does, so a wait that never ends is a failed test
+    const alive = setInterval(() => undefined, 1000);
+    try {
+      const data2 = createDataStore({ backend: memoryBackend(), by: 'svc:test' });
+      const store2 = (owner: string): PluginStore => ownerStore(data2, owner);
+      const two = folders.filter((f: any) => appManifest.plugins.includes(f.folder) || f.folder === 'runpod');
+      const answers: any[] = [];
+      const boot = async () => {
+        const sh = createAmberxShell({ store: store2 });
+        const ld = createPluginLoader({ shell: sh, source: pluginSource(two), store: store2 });
+        const a = await ld.load('runpod');
+        // Build Studio belongs to the Dev Console app: it is loaded with it, as the live console does
+        const ap = createAppRegistry({ shell: sh, catalog: [appManifest], loader: ld, store: store2 });
+        const b: any = await ap.restore();
+        b.loaded = ap.apps().find((x) => x.id === 'devconsole')?.loaded ?? [];
+        const go = async (command: string, args: Record<string, unknown> = {}) => { const out: any = await sh.run(command, args); answers.push(out); return out; };
+        return { sh, ld, ok: a.ok && b.ok && b.loaded.includes(ID), why: [a.ok, b], go, bs: (c: string, args: Record<string, unknown> = {}) => go(`${ID}.${c}`, args), step: (what: string, args: Record<string, unknown> = {}) => go(`${ID}.pipeline.step`, { do: what, ...args }) };
+      };
+      const until = async (fn: () => Promise<unknown> | unknown, ms = 6000): Promise<boolean> => { const end = Date.now() + ms; for (;;) { if (await fn()) return true; if (Date.now() > end) return false; await new Promise((r) => setTimeout(r, 15)); } };
+      const everything = async (): Promise<string> => {
+        const out: string[] = [];
+        for (const owner of [OWNER, 'plugins/runpod']) for (const k of await (async () => (await ownerStore(data2, owner).list()).items.map((i: { path: string }) => i.path))()) out.push(`${owner}/${k} ${JSON.stringify(await ownerStore(data2, owner).value(k, null))}`);
+        return out.join('\n');
+      };
+
+      let w = await boot();
+      check('Build Studio and the RunPod app load from their folders into one shell', w.ok, w.why);
+      check('the shell has the host command and the read command', !!w.sh.commands(ID).find((c) => c.id === `${ID}.pipeline.step`) && !!w.sh.commands(ID).find((c) => c.id === `${ID}.pipeline.pods`));
+      await w.go(`${ID}.settings.set`, { key: 'pods.pollSeconds', value: 0.02 });
+      await w.bs('driver.take', { snapshot: { state: { items: [], pipeline: { id: 'none', state: 'off' } } }, confirm: true, by: 'test' });
+      const plan = await w.bs('plan.add', { title: 'Pods for real', steps: ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven'] });
+      const B = plan.plan.id as string;
+      const S: string[] = plan.plan.steps.map((x: any) => x.id);
+      await w.bs('queue', { id: B });
+      await w.bs('pipeline.hello', { adapter: 'test', label: 'Test pipeline', state: 'ready' });
+      await w.bs('pipeline.next', { limit: 1 });
+      await w.bs('pipeline.report', { id: B, status: 'splitting' });
+      await w.bs('pipeline.report', { id: B, status: 'building', branch: 'claude/pods' });
+      const epoch = (await w.bs('pipeline.status')).driver.epoch;
+      const job = (i: number, more: Record<string, unknown> = {}) => ({ build: B, step: S[i], epoch, repo: 'https://github.com/MossesX/AmberX-AXF.git', branch: `claude/pods-step-${i + 1}`, brief: `Do step ${i + 1}.`, model: 'opus', ...more });
+      const keys = { CLAUDE_CODE_OAUTH_TOKEN: CLAUDE_KEY, GITHUB_TOKEN: GH_KEY };
+      const usage = async () => (await w.go('runpod.power.sources')).history;
+
+      /* ---- the VPS, as it starts out: the host runs the step, Build Studio places, counts and measures it */
+      const bad = await w.step('dance');
+      check('the host command says what it takes when asked for something else', bad.ok === false && bad.code === 'invalid' && /slots \| place \| run \| follow \| stop/.test(bad.message), bad);
+      const s0 = await w.step('slots');
+      check('with VPS slots on, the slots answer is the number set by hand or fewer, with its reason and the fixed top', s0.ok && s0.on === 'vps' && s0.atOnce >= 1 && s0.atOnce <= 6 && s0.top === 12 && typeof s0.limitWhy === 'string' && s0.waits === false, s0);
+      const p0 = await w.step('place', job(0));
+      check('place says where a step would go and starts nothing', p0.ok && p0.where === 'vps' && p0.waits === false && rp.made.length === 0 && (await w.step('list')).runs.length === 0, p0);
+      const v1 = await w.step('run', job(0));
+      check('on the VPS the step is placed and the host runs it, as it always did', v1.ok && v1.run.state === 'running' && v1.run.where === 'vps' && v1.run.runBy === 'host' && rp.made.length === 0, v1);
+      check('where it runs is written on the step', (await w.bs('plan', { id: B })).plan.steps[0].place?.where === 'vps');
+      const twice = await w.step('run', job(0));
+      check('the same step sent again is not started twice', twice.ok && twice.already === true);
+      const f1 = await w.step('follow', { build: B, step: S[0] });
+      check('follow answers its state while it runs, with no report yet', f1.ok && f1.run.state === 'running' && f1.run.over === false && !('report' in f1), f1);
+      const e1 = await w.step('ended', { build: B, step: S[0], state: 'done', exitCode: 0, usage: { cpuCores: 0.8, cpuPeak: 2.5, memGb: 1.7, seconds: 300, machine: { cores: 4, memGb: 16 } } });
+      check('the host says it is over: done, with what to report for the step', e1.ok && e1.run.state === 'done' && e1.run.over && e1.report?.status === 'done' && e1.report.id === S[0], e1);
+      await until(async () => (await usage()).count >= 1);
+      const m1 = (await usage()).measurements.find((x: any) => x.step === S[0]);
+      check('its measurement is in the power-usage table, with the model and the machine', !!m1 && m1.where === 'vps' && m1.model === 'opus' && m1.machine?.cores === 4 && m1.cpuCores === 0.8 && m1.memGb === 1.7 && m1.ended === 'done' && !m1.timeOnly, m1);
+      const v2 = await w.step('run', job(1));
+      const e2 = await w.step('ended', { build: B, step: S[1], state: 'failed', exitCode: 2, why: 'The tests failed.' });
+      await until(async () => ((await usage()).timeOnly ?? []).length >= 1);
+      const m2 = ((await usage()).timeOnly ?? []).find((x: any) => x.step === S[1]);
+      check('a step whose CPU and memory nobody measured keeps a time-only row, with its model', v2.ok && e2.ok && e2.report?.status === 'failed' && !!m2 && m2.timeOnly === true && m2.model === 'opus' && m2.seconds > 0 && m2.cpuCores === 0 && m2.ended === 'failed', m2);
+      check('and a time-only row is never counted into what a step is expected to use', (await usage()).count === 1 && (await usage()).measurements.every((x: any) => !x.timeOnly));
+
+      /* ---- RunPod slots on: what is in the way says so, and the step waits */
+      const on = await w.bs('slots.runpod', { confirm: true, by: 'brett' });
+      check('the switch is turned to RunPod slots through the plugin\'s own command', on.ok, on);
+      const wait = async (i: number, more: Record<string, unknown> = {}) => w.step('run', job(i, { keys, ...more }));
+      const noKeys = await w.step('run', job(2));
+      check('a step for a build pod with no keys of its own is refused, and nothing starts', noKeys.ok === false && noKeys.code === 'invalid' && /CLAUDE_CODE_OAUTH_TOKEN/.test(noKeys.message) && rp.made.length === 0, noKeys);
+      const w1 = await wait(2);
+      check('no most-per-day limit: the step waits and says to set it', w1.ok && w1.run.state === 'back' && w1.run.backInLine && /no most-per-day limit is set/i.test(w1.run.why) && rp.made.length === 0, w1);
+      check('and the slots answer says why a step waits', await (async () => { const x = await w.step('slots'); return x.ok && x.waits === true && x.waitsCode === 'no_day_limit' && /most-per-day/.test(x.why) && x.switch === 'runpod' && x.top === null; })());
+      await w.bs('slots.day-limit', { value: 5, by: 'brett' });
+      const w2 = await wait(2);
+      check('no RunPod key: it says so and waits', w2.ok && w2.run.state === 'back' && /no key/i.test(w2.run.why) && rp.made.length === 0, w2);
+      const saved = await w.go('runpod.connect.save', { key: RP_KEY });
+      check('(the RunPod key is put in through the RunPod app)', saved.ok && saved.done !== false, saved);
+      const w3 = await wait(2);
+      check('no most-per-hour limit on the RunPod app: it says so and waits', w3.ok && w3.run.state === 'back' && /most-per-hour limit/i.test(w3.run.why) && rp.made.length === 0, w3);
+      await w.go('runpod.connect.limit', { value: 2 });
+      rp.balance = 0;
+      const w4 = await wait(2);
+      check('no credit: it says so and waits', w4.ok && w4.run.state === 'back' && /no credit/i.test(w4.run.why) && rp.made.length === 0, w4);
+      rp.balance = 40;
+      rp.down = true;
+      const w5 = await wait(2);
+      check('RunPod not answering: it says so and waits', w5.ok && w5.run.state === 'back' && /not answering/i.test(w5.run.why) && rp.made.length === 0, w5);
+      check('a step that waits is reported as to do again, never done or failed', [w1, w2, w3, w4, w5].every((x) => x.run.report?.status === 'todo' && x.run.done === false));
+
+      /* ---- the fallback: RunPod down and "use the VPS when RunPod is down" on */
+      await w.bs('slots.fallback', { on: true, by: 'brett' });
+      const fb = await wait(2);
+      check('with the fallback on and RunPod down the step runs on the VPS', fb.ok && fb.run.state === 'running' && fb.run.where === 'vps' && fb.run.runBy === 'host' && rp.made.length === 0, fb);
+      const fbSlots = await w.step('slots');
+      check('and the slots are the VPS\'s while it lasts', fbSlots.ok && fbSlots.on === 'vps' && fbSlots.usingVps === true && fbSlots.switch === 'runpod', fbSlots);
+      await w.step('ended', { build: B, step: S[2], state: 'done', exitCode: 0 });
+      rp.down = false;
+      await w.bs('slots.fallback', { on: false, by: 'brett' });
+
+      /* ---- the switch on, RunPod there: the step is sent to a build pod */
+      const r3 = await wait(3);
+      check('with RunPod slots on the step is sent to a build pod', r3.ok && r3.run.state === 'running' && r3.run.where === 'runpod' && r3.run.runBy === 'console' && !!r3.run.pod && rp.made.length === 1, r3);
+      const pod1 = rp.made[0];
+      check('the pod is made from the image of the one setting, with the runner\'s port and a key of its own',
+        pod1.image === `${image.name}:${image.stableTag}` && same(pod1.ports, ['7300/http']) && /^[0-9a-f]{48}$/.test(pod1.env?.AXF_POD_TOKEN ?? '') && pod1.cpu?.id === 'cpu5c' && !('registry' in pod1) && !('registryAuth' in pod1), { ...pod1, env: Object.keys(pod1.env ?? {}) });
+      const podId = r3.run.pod as string;
+      const started = await until(() => runnerOf(podId).starts.length === 1);
+      const sent = runnerOf(podId).starts[0] ?? {};
+      check('the pod\'s runner is sent the step: its repo, branch, brief, model and its own keys',
+        started && sent.repo === 'https://github.com/MossesX/AmberX-AXF.git' && sent.branch === 'claude/pods-step-4' && sent.step === 'Do step 4.' && sent.model === 'opus' && same(sent.secrets, keys), { ...sent, secrets: Object.keys(sent.secrets ?? {}) });
+      check('every call to the runner carries the pod\'s key from the secret store, and no other', same([...runnerOf(podId).bearers], [`Bearer ${pod1.env.AXF_POD_TOKEN}`]));
+      check('where it runs is written on the step, with the pod', await (async () => { const pl = (await w.bs('plan', { id: B })).plan.steps[3].place; return pl?.where === 'runpod' && pl.pod === podId; })());
+      const slotsNow = await w.bs('pipeline.slots');
+      check('the step slots say where each step runs', slotsNow.ok && typeof slotsNow.slots.total === 'number', slotsNow.slots);
+      const pods1 = await w.bs('pipeline.pods');
+      check('the read command lists the build pods: the pod, its slots, its step and its price', pods1.ok && pods1.pods.length === 1 && pods1.pods[0].id === podId && pods1.pods[0].busy === 1 && pods1.pods[0].perHour === 0.24 && pods1.pods[0].slots >= 1 && pods1.image === `${image.name}:${image.stableTag}` && /build pod/.test(pods1.said), pods1);
+      const said = await w.sh.voice('show the build pods') as any;
+      check('and it is reached by voice', said.ok && Array.isArray(said.pods) && said.pods.length === 1, said);
+      const rpSlots = await w.step('slots');
+      check('on RunPod the slots answer comes from the power, with no fixed top', rpSlots.ok && rpSlots.on === 'runpod' && rpSlots.from === 'power' && rpSlots.top === null && rpSlots.atOnce >= 1 && /no fixed top/.test(rpSlots.said), rpSlots);
+      await until(async () => (await w.step('follow', { build: B, step: S[3] })).lines?.length >= 3);
+      const f3 = await w.step('follow', { build: B, step: S[3] });
+      check('follow answers the pod step\'s log lines, and where to read on from', f3.ok && f3.run.state === 'running' && f3.lines.includes('working') && f3.next === f3.lines.length, f3);
+      check('a key the step printed is blacked out of its log', f3.lines.some((l: string) => /the step said its key: \[hidden\]/.test(l)) && !JSON.stringify(f3).includes(GH_KEY));
+      // a second step, with other keys, on the same pod: each gets its own and only its own
+      const r4 = await wait(4, { keys: { CLAUDE_CODE_OAUTH_TOKEN: OTHER_KEY, GITHUB_TOKEN: GH_KEY } });
+      await until(() => runnerOf(podId).starts.length === 2);
+      check('a second step goes on the same pod (no second pod), and is sent its own keys only', r4.ok && r4.run.pod === podId && rp.made.length === 1 && runnerOf(podId).starts[1]?.secrets?.CLAUDE_CODE_OAUTH_TOKEN === OTHER_KEY && !JSON.stringify(runnerOf(podId).starts[0]).includes(OTHER_KEY) && !JSON.stringify(runnerOf(podId).starts[1]).includes(CLAUDE_KEY));
+
+      /* ---- a console restart in the middle of a pod step */
+      const before = runnerOf(podId).starts.length;
+      await w.ld.unload(ID);
+      await w.ld.unload('runpod');
+      check('stopping the console leaves the step running on its pod', runnerOf(podId).steps.get(sent.id)?.ended === false && rp.pods[0].status === 'RUNNING');
+      w = await boot();
+      check('the console comes up again', w.ok, w.why);
+      const back3 = await until(async () => { const f = await w.step('follow', { build: B, step: S[3] }); return f.ok && f.run.state === 'running' && f.run.where === 'runpod'; });
+      check('after the restart the running pod step is picked up again: still running, on the same pod, not started a second time', back3 && runnerOf(podId).starts.length === before && (await w.step('follow', { build: B, step: S[3] })).run.pod === podId);
+      // it ends on the pod: the runner says done with a commit and what it used
+      const st3 = runnerOf(podId).steps.get(sent.id);
+      Object.assign(st3, { state: 'done', ended: true, commit: 'abc123def4567890', usage: runnerOf(podId).usage });
+      const done3 = await until(async () => (await w.step('follow', { build: B, step: S[3] })).run.over === true);
+      const f3b = await w.step('follow', { build: B, step: S[3] });
+      check('when the pod says done, with a commit, the step is done and says what to report', done3 && f3b.run.state === 'done' && f3b.run.commit === 'abc123def4567890' && f3b.report?.status === 'done' && /RunPod/.test(f3b.report.result), f3b);
+      await until(async () => (await usage()).measurements.some((x: any) => x.step === S[3]));
+      const m3 = (await usage()).measurements.find((x: any) => x.step === S[3]);
+      check('a pod step\'s measurement is what its runner reported, with the model, the pod and the machine', !!m3 && m3.where === 'pod' && m3.pod === podId && m3.model === 'opus' && m3.cpuCores === 1.4 && m3.cpuPeak === 3.9 && m3.memGb === 2.1 && m3.seconds === 812.4 && same(m3.machine, { cores: 8, memGb: 16 }) && m3.ended === 'done', m3);
+      check('the runner forgot the finished step and the pod keeps its other one', !runnerOf(podId).steps.has(sent.id) && runnerOf(podId).steps.size === 1);
+
+      /* ---- stop, a runner that reports no usage, a pod that dies */
+      const stop4 = await w.step('stop', { build: B, step: S[4] });
+      await until(async () => (await w.step('follow', { build: B, step: S[4] })).run.over === true);
+      const f4 = await w.step('follow', { build: B, step: S[4] });
+      check('stop ends a step on its pod: stopped, back to do, never done', stop4.ok && stop4.stopped === true && f4.run.state === 'stopped' && f4.report?.status === 'todo', f4);
+      runnerOf(podId).usage = null;
+      const r5 = await wait(5);
+      await until(() => [...runnerOf(podId).steps.values()].some((x) => x.branch === 'claude/pods-step-6'));
+      const st5 = [...runnerOf(podId).steps.values()].find((x) => x.branch === 'claude/pods-step-6');
+      Object.assign(st5 ?? {}, { state: 'failed', ended: true, why: 'The run ended with code 1.' });
+      await until(async () => (await w.step('follow', { build: B, step: S[5] })).run.over === true);
+      await until(async () => ((await usage()).timeOnly ?? []).some((x: any) => x.step === S[5]));
+      const m5 = ((await usage()).timeOnly ?? []).find((x: any) => x.step === S[5]);
+      check('a pod step whose runner reported no usage keeps a time-only row, with the model, the pod and the machine', r5.ok && !!m5 && m5.timeOnly === true && m5.where === 'pod' && m5.pod === podId && m5.model === 'opus' && m5.machine?.cores === 8 && m5.ended === 'failed', m5);
+      const r6 = await wait(6);
+      await until(() => [...runnerOf(podId).steps.values()].some((x) => x.branch === 'claude/pods-step-7'));
+      rp.pods.splice(0, 1);   // RunPod no longer has the pod
+      const lost = await until(async () => (await w.step('follow', { build: B, step: S[6] })).run.over === true, 8000);
+      const f6 = await w.step('follow', { build: B, step: S[6] });
+      check('a pod that dies in the middle puts its step back in line: never done, to do again', r6.ok && lost && f6.run.state === 'back' && f6.run.backInLine === true && f6.report?.status === 'todo' && /back in line/.test(f6.run.why), f6);
+      check('and once its step is back in line the dead pod\'s report is heard: none is left waiting', await until(async () => (await w.bs('pipeline.pods')).view.dead.length === 0 && (await w.bs('pipeline.pods')).pods.length === 0));
+
+      /* ---- a private image: the pod is made with the registry sign-in from the secret store */
+      await w.go(`${ID}.settings.set`, { key: 'pods.registryUser', value: 'MossesX' });
+      await w.go(`${ID}.settings.set`, { key: 'pods.registryToken', value: REG_TOKEN });
+      const r7 = await wait(6);
+      check('with a registry token kept, a new pod is made with RunPod\'s registry sign-in', r7.ok && r7.run.where === 'runpod' && rp.made.length === 2 && rp.made[1].registry === 'reg1' && !('registryAuth' in rp.made[1]) && same(rp.registryBodies.map((b: any) => [b.username, b.password]), [['MossesX', REG_TOKEN]]), { made: rp.made.length, reg: rp.made[1]?.registry });
+      await w.step('stop', { build: B, step: S[6] });
+      await until(async () => (await w.step('follow', { build: B, step: S[6] })).run.over === true);
+
+      /* ---- no key anywhere it does not belong */
+      const kept = await everything();
+      const secrets = [CLAUDE_KEY, GH_KEY, OTHER_KEY];
+      check('a step\'s keys are in no row and no setting of either plugin', kept.length > 500 && secrets.every((k) => !kept.includes(k)), secrets.filter((k) => kept.includes(k)));
+      check('and in no answer of any command', secrets.every((k) => !JSON.stringify(answers).includes(k)) && !JSON.stringify(answers).includes(pod1.env.AXF_POD_TOKEN) && !JSON.stringify(answers).includes(REG_TOKEN));
+      check('the pods\' own key is kept only as the secret setting, never in a row of the pool or of a run', kept.split('\n').filter((l) => l.includes(pod1.env.AXF_POD_TOKEN)).every((l) => /settings/.test(l.split(' ')[0]!)), kept.split('\n').filter((l) => l.includes(pod1.env.AXF_POD_TOKEN)).map((l) => l.split(' ')[0]));
+      check('the registry token went to RunPod and is kept only as the secret setting', kept.split('\n').filter((l) => l.includes(REG_TOKEN)).every((l) => /settings/.test(l.split(' ')[0]!)));
+      const settingsShown = await w.go(`${ID}.settings`, { quiet: true });
+      check('the settings list never shows a secret', !JSON.stringify(settingsShown).includes(pod1.env.AXF_POD_TOKEN) && !JSON.stringify(settingsShown).includes(REG_TOKEN));
+
+      /* ---- the RunPod app not there: nothing breaks */
+      await w.ld.unload('runpod');
+      const alone = await w.step('slots');
+      const alonePods = await w.bs('pipeline.pods');
+      const aloneRun = await wait(6);
+      check('with the RunPod app gone the commands still answer: the step slots set by hand hold, and a step still goes on the pod that is up',
+        alone.ok && alone.from === 'setting' && alone.atOnce === 6 && alonePods.ok && alonePods.pods.length === 1 && aloneRun.ok && aloneRun.run.state === 'running' && aloneRun.run.where === 'runpod', [alone, aloneRun]);
+      await w.step('stop', { build: B, step: S[6] });
+      await until(async () => (await w.step('follow', { build: B, step: S[6] })).run.over === true);
+      // the pod fills up, so the next step needs a new one: RunPod cannot be asked, and it says so and waits
+      const full = (await w.bs('pipeline.pods')).pods[0].slots as number;
+      for (let i = 0; i < full; i++) await wait(i);
+      const aloneWait = await wait(full);
+      check('and a step that needs a new pod waits, saying RunPod is not answering', aloneWait.ok && aloneWait.run.state === 'back' && /not answering/i.test(aloneWait.run.why), aloneWait);
+      await w.ld.unload(ID);
+    } finally {
+      clearInterval(alive);
+      (globalThis as any).fetch = realFetch;
+    }
+  }
+
   const uninstalled = await apps.uninstall('devconsole');
   await apps.idle();
   await loader.idle();

@@ -65,6 +65,9 @@ export interface Pod {
   [more: string]: unknown;
 }
 
+/** A registry sign-in RunPod keeps for private images (`/v2/registries`): a new pod names it as `registry`. */
+export interface Registry { id: string; name: string }
+
 export interface CreatePodInput {
   name: string;
   image?: string;
@@ -188,6 +191,10 @@ export interface RunpodClient {
   dataCenter(id: string): Promise<RunpodResult<DataCenter>>;
   templates(): Promise<RunpodResult<Template[]>>;
   volumes(): Promise<RunpodResult<NetworkVolume[]>>;
+  /** registry sign-ins kept on RunPod for private images: their id and name, never what is in them */
+  registries(): Promise<RunpodResult<Registry[]>>;
+  /** keep a registry sign-in on RunPod; RunPod answers its id and name and never gives the password back */
+  createRegistry(input: { name: string; username: string; password: string }): Promise<RunpodResult<Registry>>;
   createVolume(input: CreateVolumeInput): Promise<RunpodResult<NetworkVolume>>;
   updateVolume(id: string, input: { name?: string; size?: number }): Promise<RunpodResult<NetworkVolume>>;
   deleteVolume(id: string): Promise<RunpodResult<{ id: string; deleted: true }>>;
@@ -344,6 +351,9 @@ export function createRunpodClient(opts: RunpodClientOptions): RunpodClient {
     dataCenter: (id: string) => (typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id) ? one<DataCenter>('GET', `/v2/catalog/datacenters/${enc(id)}`) : Promise.resolve(fail('invalid', 'That is not a RunPod data center.'))),
     templates: () => list<Template>('/v2/templates', 'templates'),
     volumes: () => list<NetworkVolume>('/v2/network-volumes', 'networkVolumes'),
+    registries: () => list<Registry>('/v2/registries', 'registries'),
+    createRegistry: (input: { name: string; username: string; password: string }) => (isObj(input) && [input.name, input.username, input.password].every((v) => typeof v === 'string' && v.trim())
+      ? one<Registry>('POST', '/v2/registries', { name: input.name, username: input.username, password: input.password }) : Promise.resolve(fail('invalid', 'A registry sign-in needs a name, a user name and a password.'))),
     createVolume: (input: CreateVolumeInput) => (isObj(input) && input.name && input.dataCenter && Number.isInteger(input.size)
       ? one<NetworkVolume>('POST', '/v2/network-volumes', input) : Promise.resolve(fail('invalid', 'A new volume needs a name, a size in GB and a data center.'))),
     updateVolume: (id: string, input: { name?: string; size?: number }) => need(id) ? Promise.resolve(need(id) as RunpodError)

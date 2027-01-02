@@ -18,7 +18,10 @@
  *   - On RunPod there is no fixed top: the power says how many, and more than 12 is a valid answer. The slots of each
  *     pod come from its power. A GPU adds none.
  *   - On the VPS it is worked out the same way, room is always kept for the live apps on it, and the fixed top of
- *     the contract stays.
+ *     the contract stays. The step slots set by hand hold there too (`cap`): automatic never goes over them, so the
+ *     VPS never runs more steps than it did before the limit was worked out from the power.
+ *   - The power model may be asked through the shell (it answers later): `power` may answer a promise.
+ *   - A step that was running when the console restarted holds its slot again without being asked (`hold`).
  *   - It is worked out again when a pod is added, changed, stopped or lost (`changed`, `look`, `watch`), when the
  *     setting changes, and whenever what it has is older than the contract's `freshMs`.
  *   - A lower limit never ends a running step: `take` only refuses new ones, and they wait until enough have
@@ -81,7 +84,7 @@ export interface PowerAnswer {
   vps: { slots: number; keeps: { cores: number; memGb: number } } | null;
   gpuNote?: string;
 }
-export type PowerModel = (input: PowerInput) => PowerAnswer;
+export type PowerModel = (input: PowerInput) => PowerAnswer | Promise<PowerAnswer>;
 
 /* ------------------------------------------------------------------ where the input comes from */
 
@@ -113,6 +116,11 @@ export interface SlotLimitSources {
   accounts?: () => Maybe<readonly PowerAccount[] | null>;
   /** what steps really used (the usage store's history) */
   history?: () => Maybe<unknown>;
+  /**
+   * the most steps set by hand for the side that is on (the step slots setting, on the VPS); automatic never goes
+   * over it. Null or not given = none (RunPod: the power says how many)
+   */
+  cap?: () => Maybe<number | null>;
 }
 
 /** Where the setting is kept (a row of the plugin's store on axHub). */
@@ -182,6 +190,8 @@ export interface SlotLimiter {
   take(step: string): Promise<TakeAnswer>;
   /** The step is over, however it ended. */
   release(step: string): void;
+  /** A step that already runs (it was started before the console restarted) holds its slot again; never refused. */
+  hold(step: string): void;
   /** The steps holding a slot through here. */
   held(): string[];
   setting(): Promise<SlotSetting>;
@@ -310,7 +320,10 @@ export function createSlotLimit(o: SlotLimitOptions): SlotLimiter {
     const setting = await readSetting();
     const top = slotsTop(on);
 
-    const model = o.power({ slotsOn: on, pods, vps, steps, spending, accounts, history, setting: slotSettingForPower(setting) });
+    const capIn = await ask<number | null>('cap', unknown);
+    const cap = typeof capIn === 'number' && Number.isFinite(capIn) && capIn >= 1 ? Math.floor(capIn) : null;
+
+    const model = await o.power({ slotsOn: on, pods, vps, steps, spending, accounts, history, setting: slotSettingForPower(setting) });
     const s = model.slots;
     const whole = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
     let limit = whole(s.limit);
@@ -321,6 +334,12 @@ export function createSlotLimit(o: SlotLimitOptions): SlotLimiter {
       automatic = top;
     }
     if (top !== null && limit > top) limit = top;
+    // the step slots set by hand hold automatic back; his own number for the limit is his to set past them
+    if (cap !== null && s.mode !== 'own' && automatic > cap) {
+      why = `The step slots setting holds it at ${cap}; the power could carry ${automatic}. ${why}`;
+      automatic = cap;
+      if (limit > cap) limit = cap;
+    }
     const running = steps.filter((x) => x.state === 'running').length;
     const base = normSlotLimit({
       limit, mode: s.mode, automatic, own: s.own, on, runsOutFirst: s.runsOutFirst, why,
@@ -414,6 +433,7 @@ export function createSlotLimit(o: SlotLimitOptions): SlotLimiter {
     }),
     take,
     release,
+    hold: (step: string) => { const id = String(step ?? ''); if (id && !holds.has(id)) { holds.add(id); stale = true; } },
     held: () => [...holds],
     setting: readSetting,
     setOwn: (slots: unknown, by = '') => change({ mode: 'own', slots }, by),

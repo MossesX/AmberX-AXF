@@ -38,9 +38,10 @@ import { PODS_TAB_MANIFEST, createPodsTab, type PodsTab } from './tabs/pods';
 import { claudeThroughShell, createPodPicker } from './newpod/picker';
 import { createNewPodScreen } from './newpod/screen';
 import { T_SETUPS, createSetups } from './newpod/setups';
-import { POWER_TAB_MANIFEST, createPowerTab, powerBuyer, powerSlotStore, powerSources, type PowerTab } from './tabs/power';
-import { createUsageStore } from './power/usage-store';
-import type { AccountInput, StepInput, VpsInput } from './power/model';
+import { POWER_TAB_MANIFEST, createPowerTab, powerBuyer, powerSlotStore, powerSources, type PowerSources, type PowerTab } from './tabs/power';
+import { createUsageStore, type UsageStore } from './power/usage-store';
+import { powerModel, type AccountInput, type PowerInput, type StepInput, type VpsInput } from './power/model';
+import type { RunpodGuard } from './service';
 import { PODS_SCHEMA, type PodRecord } from './pods/store';
 import { TAB_LIMITS } from './tabs/contract';
 import { lessonsOf, resetPodVoice, resetWebsiteVoice, runpodCommandRuns, usePodParts } from './commands/index';
@@ -64,6 +65,8 @@ interface Parts {
   looked: Promise<unknown>; lookedAt: number;
   /** look again now: after the key changed, after a pod was made */
   relook(): Promise<unknown>;
+  /** for the pipeline (Build Studio, through the shell): the guarded door, what the Power tab reads, the measurements */
+  guard: RunpodGuard; sources: PowerSources; usage: UsageStore;
 }
 const parts = new WeakMap<PluginContext, Parts>();
 const clocks = new Set<() => void>();
@@ -113,20 +116,17 @@ function partsOf(ctx: PluginContext): Parts {
   // the built-in Power tab: everything he has, the slot limit worked out from it, what buying more would give
   const usage = createUsageStore(ctx);
   const state = ctx.table('power-state');
-  const powerTab = createPowerTab({
-    id: ctx.id,
-    sources: {
-      ...powerSources({ guard: service.guard, usage, run: ctx.run as any }),
-      vps: async () => (await reported<VpsInput>(state, ROW_VPS, vpsOf)) ?? thisMachine(),
-      steps: () => stepsFromShell(ctx.run as any),
-      accounts: async () => {
-        const r = await reported<AccountInput[]>(state, ROW_ACCOUNTS, accountsOf);
-        if (!r) throw new Error('the Claude accounts were not reported yet');
-        return r;
-      },
+  const sources: PowerSources = {
+    ...powerSources({ guard: service.guard, usage, run: ctx.run as any }),
+    vps: async () => (await reported<VpsInput>(state, ROW_VPS, vpsOf)) ?? thisMachine(),
+    steps: () => stepsFromShell(ctx.run as any),
+    accounts: async () => {
+      const r = await reported<AccountInput[]>(state, ROW_ACCOUNTS, accountsOf);
+      if (!r) throw new Error('the Claude accounts were not reported yet');
+      return r;
     },
-    slots: powerSlotStore(state), buyer: powerBuyer(service.guard),
-  });
+  };
+  const powerTab = createPowerTab({ id: ctx.id, sources, slots: powerSlotStore(state), buyer: powerBuyer(service.guard) });
   // stop all pods: the one door the voice command and the strip's button use (watch.ts); its looks are started by the strip
   const watch = createWatch({ key: service.key, guard: service.guard as unknown as WatchOptions['guard'], pods, settings: ctx.settings as any, tell: phoneTell(ctx.run as any) });
   // the voice commands of the Pods group read the pods, the questions and the logs from here
@@ -177,6 +177,7 @@ function partsOf(ctx: PluginContext): Parts {
   const q: Parts = {
     app, connect, pods, door, registry, podsTab, powerTab, watch, claude, loaded, looked, lookedAt: Date.now(),
     relook: () => { q.lookedAt = Date.now(); q.looked = loaded.then(() => watch.look()).catch(() => undefined); return q.looked; },
+    guard: service.guard, sources, usage,
   };
   p = q;
   parts.set(ctx, p);
@@ -317,6 +318,84 @@ export async function stepsFromShell(run: (command: string, args?: Rec) => Promi
 }
 const ready = async (ctx: PluginContext): Promise<Parts> => { const p = partsOf(ctx); await p.loaded; return p; };
 
+/* ---------------------------------------------------------------- for the pipeline: Build Studio, through the shell
+ * Build Studio's pool of build pods, its slot limit and its measuring reach RunPod, the power model and the
+ * measurements only through these four commands: nothing of this plugin is imported there, and nothing here knows a
+ * build. Every call to RunPod still goes through the guard: what costs money is asked first and runs on the yes. */
+
+/** What the door takes: the calls of the guard a pool of build pods needs, and no other. */
+export const BUILD_DOOR_CALLS = Object.freeze(['listPods', 'createPod', 'startPod', 'stopPod', 'balance', 'priceOf'] as const);
+const isRec = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.isArray(v);
+const no = (code: string, message: string): Rec => ({ ok: false, code, message });
+/** A pod as the door answers it: what it is and what it costs, never its environment. */
+const podOut = (p: Rec): Rec => ({ id: str(p.id, 120), name: str(p.name, 200), status: str(p.status, 40), ...(typeof p.cost === 'number' ? { cost: p.cost } : {}), ...(isRec(p.cpu) ? { cpu: { id: str(p.cpu.id, 80), vcpuCount: Number(p.cpu.vcpuCount) || 0 } } : {}), ...(typeof p.memoryInGb === 'number' ? { memoryInGb: p.memoryInGb } : {}) });
+const cpuIn = (v: unknown): { id: string; vcpuCount: number } | null => (isRec(v) && str(v.id, 80) && Number(v.vcpuCount) > 0 ? { id: str(v.id, 80), vcpuCount: Number(v.vcpuCount) } : null);
+
+/** A short mark of a text, the same every time (a name for a registry sign-in; it says nothing of what it is made from). */
+async function markOf(text: string): Promise<string> {
+  const sum = new Uint8Array(await (globalThis as any).crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return [...sum].slice(0, 6).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * The registry sign-in a private image is pulled with, kept on RunPod: the one already there under this name, else
+ * made now. Answers its id (what a new pod names as `registry`); the user name and the token go to RunPod and nowhere
+ * else, and are in no answer.
+ */
+async function registryFor(guard: RunpodGuard, auth: Rec): Promise<Rec> {
+  const username = typeof auth.username === 'string' ? auth.username.trim() : '';
+  const password = typeof auth.password === 'string' ? auth.password.trim() : '';
+  if (!username || !password) return no('invalid', 'A registry sign-in needs a user name and a token.');
+  // a new token is a new sign-in: the name carries a mark of what it was made from
+  const name = `axf-build-pod-${await markOf(`${username}\n${password}`)}`;
+  const have = await guard.registries();
+  if (!have.ok) return have as Rec;
+  const old = have.data.find((r) => r.name === name);
+  if (old) return { ok: true, data: old.id };
+  const made = await guard.createRegistry({ name, username, password });
+  return made.ok ? { ok: true, data: made.data.id } : (made as Rec);
+}
+
+/** One call through the guarded door, answered as the guard answers it (`{ ok, data }` or `{ ok: false, code, message, ask? }`). */
+export async function buildDoor(guard: RunpodGuard, args: Args): Promise<Rec> {
+  const call = str(args.call, 20);
+  const id = str(args.id, 120);
+  const yes = str(args.yes, 80) ? { yes: str(args.yes, 80) } : {};
+  const pod = (r: Rec): Rec => (r.ok && isRec(r.data) ? { ok: true, data: podOut(r.data) } : r);
+  try {
+    if (call === 'listPods') { const r = await guard.listPods() as Rec; return r.ok ? { ok: true, data: (r.data as Rec[]).map(podOut) } : r; }
+    if (call === 'balance') return await guard.balance() as Rec;
+    if (call === 'priceOf') return await guard.priceOf({ cpu: cpuIn(args.cpu) }) as Rec;
+    if (call === 'stopPod') return id ? pod(await guard.stopPod(id) as Rec) : no('invalid', 'Say which pod.');
+    if (call === 'startPod') return id ? pod(await guard.startPod(id, yes) as Rec) : no('invalid', 'Say which pod.');
+    if (call === 'createPod') {
+      if (!isRec(args.input) || !cpuIn(args.input.cpu)) return no('invalid', 'A build pod is a CPU pod: { input: { name, image, cpu: { id, vcpuCount } } }.');
+      const { registryAuth, ...input } = args.input;
+      if (isRec(registryAuth)) {
+        const reg = await registryFor(guard, registryAuth);
+        if (!reg.ok) return reg;
+        input.registry = reg.data;
+      }
+      return pod(await guard.createPod(input as any, yes) as Rec);
+    }
+    return no('invalid', `The door takes one of: ${BUILD_DOOR_CALLS.join(', ')}.`);
+  } catch {
+    return no('failed', 'RunPod could not be asked.');   // never the error's own text: it may name the call
+  }
+}
+
+/** What the Power tab reads, for the pipeline's slot limit: each reading, or its name in `unknown` when it could not be read. */
+async function powerReadings(sources: PowerSources): Promise<Rec> {
+  const out: Rec = {};
+  const unknown: string[] = [];
+  for (const name of ['pods', 'vps', 'spending', 'accounts', 'history'] as const) {
+    const f = sources[name] as (() => unknown) | undefined;
+    if (!f) continue;
+    try { out[name] = await f(); } catch { unknown.push(name); }
+  }
+  return { ...out, unknown };
+}
+
 /** An answer of the app: a "no" goes back as the shell's failure, with its plain words. */
 const answered = (r: { ok: boolean; said: string; code?: string; [k: string]: unknown }): Rec => {
   if (!r.ok) throw fail(r.code ?? 'failed', r.said);
@@ -450,6 +529,23 @@ const own: Record<string, PluginRun> = {
     if (vps) await state.put(ROW_VPS, { at, data: vps });
     if (accounts) await state.put(ROW_ACCOUNTS, { at, data: accounts });
     return { kept: { vps: !!vps, accounts: accounts ? accounts.length : 0 }, said: 'The Power tab will use it.' };
+  },
+  // for the pipeline (Build Studio's pool of build pods, slot limit and measuring), through the shell
+  'build.door': async (args, ctx) => ({ answer: await buildDoor((await ready(ctx)).guard, args) }),
+  'power.sources': async (_args, ctx) => ({ ...(await powerReadings((await ready(ctx)).sources)), said: 'What the Power tab reads.' }),
+  'power.model': async (args, ctx) => {
+    if (!isRec(args.input)) throw fail('invalid', 'The power model is asked with its input: { input: { slotsOn, pods?, vps?, steps?, spending?, accounts?, history?, setting? } }.');
+    const model = powerModel(args.input as unknown as PowerInput);
+    return { model, said: model.slots.why };
+  },
+  'power.usage.record': async (args, ctx) => {
+    const use = isRec(args.use) ? args.use : args;
+    try {
+      const kept = await (await ready(ctx)).usage.record(use as any);
+      return { kept, said: kept.timeOnly ? 'Kept: the time of the step (its CPU and memory were not measured).' : 'Kept: what the step used.' };
+    } catch (e) {
+      throw fail((e as { code?: string })?.code === 'invalid' ? 'invalid' : 'failed', e instanceof Error ? e.message : 'The measurement was not kept.');
+    }
   },
   // every voice command of the Pods, Lessons and Website groups (commands/index.ts), once the app's parts are made
   ...Object.fromEntries(Object.entries(runpodCommandRuns()).map(([id, run]) => [id, (async (args, ctx) => { await ready(ctx); return run(args, ctx); }) as PluginRun])),

@@ -2,7 +2,7 @@
  * The switch: RunPod slots or VPS slots (build-studio-slots-switch@1). The engine side: what is on, what a step gets,
  * and the state the screens show. The screens and the voice command read and change it through this.
  *
- *   const sw = createSwitch({ store, pods: () => pool, podPrice, notify, running: () => dispatch.running() });
+ *   const sw = createSwitch({ store, pods: () => pool, podPrice, notify, running: () => dispatch.running(), slots: () => limiter.last() });
  *   const pool = createBuildPods({ …, allowed: sw.allowed });                    // turning RunPod on is the pods' yes
  *   const dispatch = createDispatch({ …, pods: pool, placement: sw.place, noPod: sw.noPod, onPod: sw.onPod });
  *   await sw.set({ where: 'runpod' }, 'brett');                                  // or { fallbackToVps }, { mostPerDay }
@@ -21,6 +21,9 @@
  *   - RunPod with no key, no credit or not answering: it says so and the steps wait. They go over to the VPS only
  *     when "use the VPS when RunPod is down" is on; every new step still asks RunPod first, so it is back on RunPod
  *     as soon as RunPod is.
+ *
+ *   - How many slots, and so how many build pods: the slot limit's number when it is handed in (`slots`, the last
+ *     one worked out from the power; on RunPod it has no fixed top), else the step slots set by hand.
  *
  * Nothing is kept here but what is in memory for one run of the console (the last refusal, for the reason line):
  * no file, no browser storage. The switch, the day's spending and "the phone was told" are rows of the store.
@@ -58,6 +61,12 @@ export interface SwitchOptions {
   notify?: (n: SwitchNotice) => Promise<unknown> | unknown;
   /** the steps running now and where (the dispatch's `running`) */
   running?: () => Array<{ id: string; where: Where }>;
+  /**
+   * the slot limit as it was last worked out (`slotlimit.ts` → `last()`: never worked out from in here, the limit
+   * itself asks this switch): its number, the side it is for, and what one step is taken to use. Not given, none
+   * yet, or for the other side = the step slots set by hand
+   */
+  slots?: () => { limit: number; on?: string; step?: { cpuCores: number; memGb: number } } | null | undefined;
   now?: () => number;
   log?: (line: string) => void;
 }
@@ -153,6 +162,15 @@ export function createSwitch(o: SwitchOptions): SlotsSwitchEngine {
   const telling = new Map<string, Promise<boolean>>();
   const tried = new Map<string, number>();
 
+  /** How many step slots the side has, and how many one build pod holds: the slot limit's when it is for that side. */
+  const slotsFor = async (side: SlotsSide): Promise<{ slots: number; perPod: number }> => {
+    let l: ReturnType<NonNullable<SwitchOptions['slots']>> = null;
+    try { l = o.slots?.() ?? null; } catch { l = null; }
+    const mine = l && (l.on ?? side) === side && Number.isFinite(l.limit) && l.limit >= 0 ? l : null;
+    const slots = mine ? Math.floor(mine.limit) : (await o.store.knobs()).stepSlots ?? SLOTS;
+    return { slots, perPod: Math.max(1, slotsOnPod(null, mine?.step ?? null)) };
+  };
+
   const view = async (): Promise<PoolView | null> => {
     const p = pool();
     if (!p) return null;
@@ -225,8 +243,8 @@ export function createSwitch(o: SwitchOptions): SlotsSwitchEngine {
     // what is kept of the day, not the pool's view: the pool asks this from inside its own view
     const d = await o.store.slotsDay(slotsDayOf(now()));
     if (slotsDayLeft(sw, d).reached) return { yes: false, why: `The most-per-day limit is reached (${usdSaid(sw.mostPerDay)}).` };
-    const slots = (await o.store.knobs()).stepSlots ?? SLOTS;
-    return { yes: true, mostPods: Math.max(1, Math.ceil((slots + EMERGENCY_SLOTS) / Math.max(1, slotsOnPod()))) };
+    const { slots, perPod } = await slotsFor('runpod');
+    return { yes: true, mostPods: Math.max(1, Math.ceil((slots + EMERGENCY_SLOTS) / perPod)) };
   };
 
   const state: SlotsSwitchEngine['state'] = async () => {
@@ -234,16 +252,16 @@ export function createSwitch(o: SwitchOptions): SlotsSwitchEngine {
     const v = await view();
     const d = await today(v, sw);
     const left = slotsDayLeft(sw, d);
-    const slots = (await o.store.knobs()).stepSlots ?? SLOTS;
-    const perPod = Math.max(1, slotsOnPod());
-    const pods = Math.ceil(slots / perPod);
+    const bySide = { vps: await slotsFor('vps'), runpod: await slotsFor('runpod') };
+    const { slots } = bySide[sw.where];
+    const pods = Math.ceil(bySide.runpod.slots / bySide.runpod.perPod);
     let price: number | null = null;
     try { price = o.podPrice ? await o.podPrice() : null; } catch { price = null; }
     if (!(typeof price === 'number' && price > 0)) price = v ? v.list.reduce((m, p) => Math.max(m, p.perHour), 0) || null : null;
     const perHourOf: Record<SlotsSide, number | null> = { vps: 0, runpod: price === null ? null : Math.round(pods * price * 10_000) / 10_000 };
     const sides: SideState[] = SLOTS_SIDES.map((id) => ({
       id, label: SLOTS_SIDE_LABEL[id], said: SLOTS_SIDE_SAID[id], help: SIDE(id).help, on: sw.where === id,
-      slots, pods: id === 'runpod' ? pods : 0, perHour: perHourOf[id], perHourSaid: perHourSaid(perHourOf[id]),
+      slots: bySide[id].slots, pods: id === 'runpod' ? pods : 0, perHour: perHourOf[id], perHourSaid: perHourSaid(perHourOf[id]),
     }));
     const on = sides.find((x) => x.on)!;
 

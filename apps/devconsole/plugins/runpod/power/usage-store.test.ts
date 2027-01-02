@@ -249,6 +249,25 @@ async function main() {
   const tablesUsed = [...new Set(writesSince(0).map((s) => s.a))].sort();
   check('every row is in a table the store names', same(tablesUsed, USAGE_TABLES.map((t) => t.id).sort()), tablesUsed.join(', '));
 
+  /* ---------------------------------------------------------------- the model, the machine and the end are kept; a run with only its time is kept and never counted */
+  {
+    const s2 = fresh();
+    const before = await s2.history();
+    const full = await s2.record({ build: 'p-e17a42ed', step: 's-full', where: 'pod', pod: 'bp1', cpuCores: 1.4, cpuPeak: 3.9, memGb: 2.1, seconds: 812.4, model: 'opus', machine: { cores: 8, memGb: 16 }, ended: 'done' });
+    check('a measurement keeps the step\'s model, the machine\'s size and how the run ended', full.model === 'opus' && same(full.machine, { cores: 8, memGb: 16 }) && full.ended === 'done' && !('timeOnly' in full), full);
+    const timed = await s2.record({ build: 'p-e17a42ed', step: 's-time', where: 'pod', pod: 'bp1', cpuCores: 0, cpuPeak: 0, memGb: 0, seconds: 95.5, timeOnly: true, model: 'fable', machine: { cores: 8, memGb: 16 }, ended: 'failed' });
+    check('a run of which only the time was measured is kept, marked time only, with no cores and no memory', timed.timeOnly === true && timed.cpuCores === 0 && timed.cpuPeak === 0 && timed.memGb === 0 && timed.seconds === 95.5 && timed.model === 'fable' && timed.ended === 'failed', timed);
+    const h = await fresh().history();
+    check('it is a row like the others, read back as it was written', (h.timeOnly ?? []).some((m) => m.step === 's-time' && m.model === 'fable' && same(m.machine, { cores: 8, memGb: 16 })) && h.measurements.some((m) => m.step === 's-full' && m.model === 'opus' && m.ended === 'done'), h.timeOnly);
+    // (the store may be at its most here: the oldest rows made room for these two)
+    check('a time-only run is never counted into what a step is expected to use', h.count <= before.count + 1 && h.measurements.every((m) => !m.timeOnly && m.cpuCores > 0 && m.memGb > 0) && h.measurements.length === h.count
+      && h.count + (h.timeOnly ?? []).length <= USAGE_KEEP && (h.timeOnly ?? []).length === 1, [h.count, before.count]);
+    const bad = await s2.record({ build: 'b', step: 's', cpuCores: 0, memGb: 0, seconds: 5 } as any).then(() => 'kept', (e) => String(e?.code));
+    check('a run with no cores and no memory that does not say it is time only is still refused', bad === 'invalid', bad);
+    const odd = await s2.record({ build: 'p-e17a42ed', step: 's-odd', cpuCores: 1, memGb: 1, seconds: 5, machine: { cores: 0, memGb: 16 }, ended: 'exploded' } as any);
+    check('a machine with no cores, or an end that is not one, is left out rather than kept wrong', !('machine' in odd) && !('ended' in odd), odd);
+  }
+
   const gone: any = await loader.uninstall(ID);
   check('uninstalling the plugin leaves no row', gone.ok !== false && (await rowsNow()).length === 0 && ((await loader.leftovers(ID)) as any).clean === true, { gone, rows: await rowsNow() });
 

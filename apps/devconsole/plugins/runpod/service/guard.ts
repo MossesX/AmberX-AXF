@@ -92,6 +92,9 @@ export interface RunpodGuard {
   dataCenter: RunpodClient['dataCenter'];
   templates: RunpodClient['templates'];
   volumes: RunpodClient['volumes'];
+  registries: RunpodClient['registries'];
+  /* keeps a sign-in on RunPod; costs nothing and starts nothing: runs at once */
+  createRegistry: RunpodClient['createRegistry'];
   balance: RunpodClient['balance'];
   limits: RunpodClient['limits'];
   spending: RunpodClient['spending'];
@@ -124,6 +127,14 @@ function stable(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
   if (isObj(v)) return `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}`;
   return JSON.stringify(v ?? null);
+}
+
+/** A mark of a text (SHA-256), the same every time: it says "this exact ask" without holding what was asked. */
+async function markOf(text: string): Promise<string> {
+  const c = (globalThis as { crypto?: { subtle?: { digest(a: string, d: Uint8Array): Promise<ArrayBuffer> } } }).crypto;
+  if (!c?.subtle) throw new Error('this machine cannot make a mark of an ask');
+  const sum = new Uint8Array(await c.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return [...sum].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function askId(): string {
@@ -198,7 +209,8 @@ export function createGuard(o: GuardOptions): RunpodGuard {
     const p = await plan();
     if (p && 'ok' in p) return p;                         // refused (over the limit, no price, RunPod down…)
     if (p === null) return run();                           // nothing to ask: costs nothing, loses nothing
-    const fingerprint = `${op}:${stable(args)}`;
+    // what is kept of the ask is a mark of what was asked, never the thing itself: a new pod's environment can hold a key
+    const fingerprint = `${op}:${await markOf(stable(args))}`;
     if (yes !== undefined) {
       const saved = typeof yes === 'string' && /^ask-[a-z0-9]{6,40}$/.test(yes) ? await asks.get(yes) : null;
       if (!isObj(saved) || saved.fingerprint !== fingerprint) {
@@ -252,6 +264,8 @@ export function createGuard(o: GuardOptions): RunpodGuard {
     dataCenter: client.dataCenter,
     templates: client.templates,
     volumes: client.volumes,
+    registries: client.registries,
+    createRegistry: client.createRegistry,
     balance: client.balance,
     limits: client.limits,
     spending: client.spending,

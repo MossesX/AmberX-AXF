@@ -6,7 +6,10 @@
  * nothing in a browser and holds no credential. It is handed the plugin's own tables by the shell (`ctx.table`).
  *
  *   table `power-usage`   one row per measured run of a step (`m-<build>-<step>-<attempt>`): where it ran, the cores
- *                         it used on average and at its most, the most memory it held, how long it took, when it ended
+ *                         it used on average and at its most, the most memory it held, how long it took, when it ended,
+ *                         the step's model, the size of the machine it ran on and how the run ended. A run whose CPU
+ *                         and memory could not be measured is kept too, marked `timeOnly`: its time is real, and it
+ *                         is never counted into what a step is expected to use
  *   table `power-state`   `schema`  the version the rows are in (the migration's own row)
  *                         `summary` every kept measurement, oldest first, so the history is one read
  *
@@ -68,7 +71,18 @@ export interface Measurement {
   gpu: boolean;
   /** when it ended */
   at: string;
+  /** the step's model, when it was told */
+  model?: string;
+  /** the size of the machine it ran on, when it was told */
+  machine?: UsageMachine;
+  /** only the time was measured: `cpuCores`, `cpuPeak` and `memGb` are 0 and are never counted */
+  timeOnly?: boolean;
+  /** how the run ended: done, failed, stopped or timeout */
+  ended?: string;
 }
+
+/** The size of the machine a step ran on. */
+export interface UsageMachine { cores: number; memGb: number; gpu?: boolean }
 
 /** What is handed in to write one measurement. */
 export interface MeasurementInput {
@@ -83,13 +97,20 @@ export interface MeasurementInput {
   seconds: number;
   gpu?: boolean;
   at?: string;
+  model?: string;
+  machine?: { cores?: number; memGb?: number; gpu?: boolean } | null;
+  /** true = only the time was measured; the cores and the memory may then be 0 */
+  timeOnly?: boolean;
+  ended?: string;
 }
 
 /** The history the power model reads. */
 export interface UsageHistory {
-  /** oldest first */
+  /** the runs whose CPU and memory were measured, oldest first: what a step's expected use is worked out from */
   measurements: Measurement[];
-  /** how many there are */
+  /** the runs of which only the time was measured, oldest first (kept, never counted into the expected use) */
+  timeOnly?: Measurement[];
+  /** how many measured ones there are */
   count: number;
   /** how many are enough (`ENOUGH_MEASUREMENTS`) */
   enough: number;
@@ -140,9 +161,11 @@ export function measurementOf(input: unknown, now = ''): Measurement | null {
   if (!isObj(input)) return null;
   const build = text(input.build, 120);
   const step = text(input.step, 120);
-  const cpuCores = amount(input.cpuCores);
-  const memGb = amount(input.memGb);
   const seconds = amount(input.seconds);
+  // a run of which only the time was measured has no cores and no memory to keep: they are 0, and it says so
+  const timeOnly = input.timeOnly === true;
+  const cpuCores = timeOnly ? 0 : amount(input.cpuCores);
+  const memGb = timeOnly ? 0 : amount(input.memGb);
   if (!build || !step || cpuCores === null || memGb === null || seconds === null) return null;
   const attempt = Number.isInteger(input.attempt) && (input.attempt as number) > 0 ? (input.attempt as number) : 1;
   const pod = text(input.pod, 120);
@@ -150,14 +173,35 @@ export function measurementOf(input: unknown, now = ''): Measurement | null {
   const at = text(input.at, 40) || now;
   return {
     id: measurementId(build, step, attempt), build, step, attempt, where, ...(where === 'pod' && pod ? { pod } : {}),
-    cpuCores, cpuPeak: Math.max(cpuCores, amount(input.cpuPeak) ?? cpuCores), memGb, seconds, gpu: input.gpu === true, at,
+    cpuCores, cpuPeak: timeOnly ? 0 : Math.max(cpuCores, amount(input.cpuPeak) ?? cpuCores), memGb, seconds, gpu: input.gpu === true, at,
+    ...(text(input.model, 80) ? { model: text(input.model, 80) } : {}),
+    ...(machineOf(input.machine) ? { machine: machineOf(input.machine)! } : {}),
+    ...(timeOnly ? { timeOnly: true } : {}),
+    ...(ENDS.includes(text(input.ended, 20)) ? { ended: text(input.ended, 20) } : {}),
   };
 }
 
+/** How a measured run can have ended. */
+const ENDS: readonly string[] = ['done', 'failed', 'stopped', 'timeout'];
+
+/** A machine's size as it is kept, or null when it names no cores or no memory. Pure. */
+function machineOf(v: unknown): UsageMachine | null {
+  if (!isObj(v)) return null;
+  const cores = amount(v.cores);
+  const memGb = amount(v.memGb);
+  return cores === null || memGb === null ? null : { cores, memGb, ...(v.gpu === true ? { gpu: true } : {}) };
+}
+
+/** Every kept run, oldest first. Pure. */
+const inOrder = (list: readonly Measurement[]): Measurement[] => [...list].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
+
 /** A history from a plain list of measurements: counted, oldest first, a guess until there are enough. Pure. */
 export function historyOf(list: readonly Measurement[] = []): UsageHistory {
-  const measurements = [...list].sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
-  return { measurements, count: measurements.length, enough: ENOUGH_MEASUREMENTS, guess: measurements.length < ENOUGH_MEASUREMENTS };
+  const all = inOrder(list);
+  // a run of which only the time is known says nothing of the cores and memory a step uses: it is kept beside them
+  const measurements = all.filter((m) => !m.timeOnly);
+  const timeOnly = all.filter((m) => m.timeOnly);
+  return { measurements, ...(timeOnly.length ? { timeOnly } : {}), count: measurements.length, enough: ENOUGH_MEASUREMENTS, guess: measurements.length < ENOUGH_MEASUREMENTS };
 }
 
 const GETS_AT_ONCE = 16;
@@ -194,7 +238,7 @@ export function createUsageStore(ctx: UsageContext, o: UsageOptions = {}): Usage
       if (m && m.at && m.id === names[i]) kept.push(m);
       else await rowsT().delete(names[i]!);
     }
-    const list = historyOf(kept).measurements;
+    const list = inOrder(kept);
     await stateT().put(ROW_SUMMARY, { rows: list });
     return list;
   };
@@ -231,10 +275,10 @@ export function createUsageStore(ctx: UsageContext, o: UsageOptions = {}): Usage
 
   const record = async (input: MeasurementInput): Promise<Measurement> => {
     const m = measurementOf(input, now());
-    if (!m) throw new UsageError('invalid', 'a measurement names its build and step, and its cores, memory (GB) and seconds are numbers above zero');
+    if (!m) throw new UsageError('invalid', 'a measurement names its build and step, and its cores, memory (GB) and seconds are numbers above zero (a time-only one: its seconds)');
     const before = (await all()).filter((x) => x.id !== m.id);
     await rowsT().put(m.id, m);
-    const list = historyOf([...before, m]).measurements;
+    const list = inOrder([...before, m]);
     const old = list.splice(0, Math.max(0, list.length - USAGE_KEEP));
     for (const x of old) await rowsT().delete(x.id);
     await stateT().put(ROW_SUMMARY, { rows: list });
