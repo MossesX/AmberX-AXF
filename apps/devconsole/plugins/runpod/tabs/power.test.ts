@@ -406,7 +406,8 @@ async function main() {
     const ids = new Set(shell.commands('runpod').map((c) => c.id));
     check('every Power tab command is registered', POWER_TAB_MANIFEST.every((c) => ids.has(`runpod.${c.id}`)), POWER_TAB_MANIFEST.filter((c) => !ids.has(`runpod.${c.id}`)).map((c) => c.id));
     const pv: any = await shell.run('runpod.power.view', { width: 390 });
-    check('the tab draws through the shell (no key: no pods, said so)', pv.ok && Array.isArray(pv.blocks) && grid(pv).rows.length === 0, pv);
+    // no key: no pods; the VPS the console runs on is read all the same (index.ts), so only its rows are listed
+    check('the tab draws through the shell (no key: no pods, only the VPS)', pv.ok && Array.isArray(pv.blocks) && grid(pv).rows.every((r: any) => /^row-vps/.test(String(r.id))), pv);
     const allIds = new Set(shell.commands().map((c) => c.id));
     const missing = presses(pv).filter((x: any) => !allIds.has(x.command));
     check('every press on it is a registered command', !missing.length, missing.map((x: any) => x.command));
