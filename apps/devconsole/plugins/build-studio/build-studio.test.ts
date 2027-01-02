@@ -868,18 +868,20 @@ async function main() {
     try {
       const data2 = createDataStore({ backend: memoryBackend(), by: 'svc:test' });
       const store2 = (owner: string): PluginStore => ownerStore(data2, owner);
-      const two = folders.filter((f: any) => appManifest.plugins.includes(f.folder) || f.folder === 'runpod');
+      // Phone Connect is loaded too: the notice that the day's limit is reached goes out through its real `tell`
+      const two = folders.filter((f: any) => appManifest.plugins.includes(f.folder) || f.folder === 'runpod' || f.folder === 'phone-connect');
       const answers: any[] = [];
       const boot = async () => {
         const sh = createAmberxShell({ store: store2 });
         const ld = createPluginLoader({ shell: sh, source: pluginSource(two), store: store2 });
         const a = await ld.load('runpod');
+        const pc = await ld.load('phone-connect');
         // Build Studio belongs to the Dev Console app: it is loaded with it, as the live console does
         const ap = createAppRegistry({ shell: sh, catalog: [appManifest], loader: ld, store: store2 });
         const b: any = await ap.restore();
         b.loaded = ap.apps().find((x) => x.id === 'devconsole')?.loaded ?? [];
         const go = async (command: string, args: Record<string, unknown> = {}) => { const out: any = await sh.run(command, args); answers.push(out); return out; };
-        return { sh, ld, ok: a.ok && b.ok && b.loaded.includes(ID), why: [a.ok, b], go, bs: (c: string, args: Record<string, unknown> = {}) => go(`${ID}.${c}`, args), step: (what: string, args: Record<string, unknown> = {}) => go(`${ID}.pipeline.step`, { do: what, ...args }) };
+        return { sh, ld, ok: a.ok && pc.ok && b.ok && b.loaded.includes(ID), why: [a.ok, pc.ok, b], go, bs: (c: string, args: Record<string, unknown> = {}) => go(`${ID}.${c}`, args), step: (what: string, args: Record<string, unknown> = {}) => go(`${ID}.pipeline.step`, { do: what, ...args }) };
       };
       const until = async (fn: () => Promise<unknown> | unknown, ms = 6000): Promise<boolean> => { const end = Date.now() + ms; for (;;) { if (await fn()) return true; if (Date.now() > end) return false; await new Promise((r) => setTimeout(r, 15)); } };
       const everything = async (): Promise<string> => {
@@ -998,10 +1000,88 @@ async function main() {
       await until(() => runnerOf(podId).starts.length === 2);
       check('a second step goes on the same pod (no second pod), and is sent its own keys only', r4.ok && r4.run.pod === podId && rp.made.length === 1 && runnerOf(podId).starts[1]?.secrets?.CLAUDE_CODE_OAUTH_TOKEN === OTHER_KEY && !JSON.stringify(runnerOf(podId).starts[0]).includes(OTHER_KEY) && !JSON.stringify(runnerOf(podId).starts[1]).includes(CLAUDE_KEY));
 
+      /* ---- the screens show the real switch and slot numbers: the switch, the Orchestrator's slots, the slots dialog
+       * and the Power tab, with two steps on a build pod (RunPod slots on, most per day $5) */
+      {
+        const deep = (blocks: any[]): any[] => (blocks ?? []).flatMap((b: any) => [b, ...deep(b.blocks ?? []), ...deep(b.detail ?? [])]);
+        const find = (p: any, kind: string, id: string) => deep([...(p.blocks ?? []), ...(p.dialog?.blocks ?? [])]).find((b: any) => b.kind === kind && b.id === id);
+        const fact = (b: any, label: string) => (b?.items ?? []).find((x: any) => x.label === label)?.value as string | undefined;
+        const page = async () => (await w.bs('screen', { width: 1400 }));
+        // the pipeline says the two steps on the pod are running, as it does for every step it starts
+        await w.bs('pipeline.report', { id: B, steps: [{ id: S[3], status: 'running' }, { id: S[4], status: 'running' }] });
+        const which = await w.bs('slots.which');
+        const st = which.switch;
+        check('slots.which answers the real switch: RunPod on, the build pod, its price an hour and the two steps on RunPod',
+          which.ok && st.where === 'runpod' && st.pods === 1 && st.perHourNow === 0.24 && st.running.runpod === 2 && st.today.set && st.mostPerDay === 5 && st.waiting === false, st);
+        await w.bs('go', { to: 'builds' });
+        let p = await page();
+        const swFacts = find(p, 'facts', 'slots-switch-facts');
+        check('the switch over the Orchestrator\'s slots shows the same: RunPod, the pod, the price right now and the steps on each side',
+          !!swFacts && /RunPod slots/.test(fact(swFacts, 'On now') ?? '') && new RegExp(`${st.slots} slots? on 1 build pod`).test(fact(swFacts, 'Slots') ?? '') && /\$0\.24 an hour/.test(fact(swFacts, 'Cost an hour while building') ?? '') && /0 steps on the VPS, 2 on RunPod/.test(fact(swFacts, 'Running now') ?? '') && /\$5 a day/.test(fact(swFacts, 'Most per day') ?? ''), swFacts?.items);
+        const badges = find(p, 'badges', 'slots');
+        const busy = (badges?.items ?? []).filter((b: any) => b.ticker);
+        check('the Orchestrator\'s slots are the slot limit\'s number, and each step in one says it runs on RunPod on its pod',
+          badges?.items.length === st.slots && busy.length === 2 && busy.every((b: any) => /runs on RunPod/.test(b.ticker) && b.ticker.includes(r3.run.podName || podId)), badges?.items.map((b: any) => b.ticker ?? b.text));
+        const limNote = find(p, 'section', 'slot-limit');
+        check('the step slots control is handed the pipeline\'s limiter: it shows the worked-out number, not "set by hand"', !!limNote && !/set by hand/.test(JSON.stringify(limNote)), limNote);
+        const lim = await w.bs('slots.limit');
+        check('slots.limit answers: the number the pipeline runs by, on RunPod, with why', lim.ok && lim.limit.on === 'runpod' && lim.limit.limit === st.slots && typeof lim.limit.why === 'string' && lim.limit.why.length > 0 && /no fixed top/i.test(lim.said), lim);
+        check('and it is heard by voice', await (async () => { const v: any = await w.sh.voice('what is the slot limit and why'); return v.ok && v.limit?.limit === st.slots; })());
+        check('and the pipeline\'s own slots answer has the same number', (await w.step('slots')).atOnce === st.slots);
+        await w.bs('slots', { slot: 1 });
+        p = await page();
+        const nums = find(p, 'facts', 'slots-numbers');
+        check('the slots dialog shows the same numbers: RunPod with its pod, the price an hour, spent today and the steps on each side',
+          p.dialog?.id === 'slots' && find(p, 'grid', 'slots').rows.length === st.slots && /RunPod, 1 build pod/.test(fact(nums, 'Slots are on') ?? '') && /\$0\.24 an hour right now/.test(fact(nums, 'Cost an hour') ?? '') && /of \$5 \(UTC day\)/.test(fact(nums, 'Spent today') ?? '') && /0 steps on the VPS, 2 on RunPod/.test(fact(nums, 'Running now') ?? '') && new RegExp(`^${st.slots} slots?, automatic`).test(fact(nums, 'How many') ?? ''), nums?.items);
+        const row1 = find(p, 'grid', 'slots').rows[0];
+        check('a slot in use in the dialog says it runs on RunPod, on its build pod', /RunPod/.test(fact(deep(row1.detail).find((b: any) => b.kind === 'facts'), 'Runs on') ?? '') && (fact(deep(row1.detail).find((b: any) => b.kind === 'facts'), 'Runs on') ?? '').includes(r3.run.podName || podId), row1.detail);
+        const free = find(p, 'grid', 'slots').rows.find((r: any) => /is free/.test(JSON.stringify(r.detail)));
+        check('a free slot in the dialog says the next step goes to RunPod', !free || /on RunPod/.test(JSON.stringify(free.detail)), free?.detail);
+        await w.bs('dialog.close');
+        const power = async () => find(await w.go('runpod.power.view', { width: 1400 }), 'facts', 'slot-facts');
+        let pf = await power();
+        check('the Power tab shows the same side as the switch: slots are on RunPod, and the same two steps running', fact(pf, 'Slots are on') === 'RunPod' && /^2 of /.test(fact(pf, 'Steps running now') ?? ''), pf?.items);
+        check('slots.which says at its top which side new steps go to, for the Power tab', which.side === 'runpod', which.side);
+
+        /* one setting: his own number set in Build Studio is the Power tab's number and the limiter's */
+        const own = await w.bs('slots.limit.set', { value: 3, by: 'brett' });
+        pf = await power();
+        check('slots.limit.set to 3: the limiter runs by 3, your own number', own.ok && own.limit.mode === 'own' && own.limit.limit === 3 && (await w.step('slots')).atOnce === 3, own);
+        check('and the Power tab\'s own number is the same setting: 3, your own number', fact(pf, 'Slot limit') === '3' && fact(pf, 'How it is set') === 'Your own number', pf?.items);
+        await w.bs('go', { to: 'builds' });
+        p = await page();
+        check('and the Orchestrator shows 3 slots, your number, with the switch saying 3', find(p, 'badges', 'slots')?.items.length === 3 && (await w.bs('slots.which')).switch.slots === 3, [find(p, 'badges', 'slots')?.items.length, (await w.bs('slots.which')).switch.slots]);
+        const auto = await w.bs('slots.limit.automatic', { by: 'brett' });
+        pf = await power();
+        check('back to automatic in Build Studio: the Power tab is automatic again too', auto.ok && auto.limit.mode === 'automatic' && fact(pf, 'How it is set') === 'Automatic' && (await w.step('slots')).atOnce === st.slots, [auto.limit, pf?.items]);
+
+        /* the phone notice: the day's limit reached goes out once */
+        const rowPath = 'tables/state/slots-day.json';
+        const day = await ownerStore(data2, OWNER).value(rowPath, null) as any;
+        check('(the day\'s spending on build pods is a row of Build Studio\'s state on axHub)', day && typeof day.day === 'string', day);
+        await ownerStore(data2, OWNER).set(rowPath, { ...day, base: 0, spent: 6, noticed: false });
+        const tells = async () => ((await w.go('phone-connect.notices', { kind: 'note' })).notices ?? []).filter((n: any) => /slots-day-limit/.test(n.key));
+        const hit1 = await wait(5);
+        const hit2 = await wait(5);
+        const told = await tells();
+        check('the most per day reached: new steps wait and say so', hit1.ok && hit1.run.state === 'back' && /most-per-day limit is reached/i.test(hit1.run.why) && hit2.run.state === 'back', hit1);
+        check('the phone is told once through Phone Connect, whoever asks and however many steps wait', told.length === 1 && /limit for today is reached/i.test(told[0].title) && /\$5/.test(told[0].title), told);
+        const stDay = (await w.bs('slots.which')).switch;
+        check('and the switch says it is reached and the phone was told', stDay.today.reached && stDay.today.noticed && stDay.waiting && stDay.code === 'day_limit', stDay.today);
+        await w.bs('slots', {});
+        p = await page();
+        check('the slots dialog says why new steps wait: the most per day is reached', /most per day is reached/i.test(find(p, 'note', 'slots-wait')?.title ?? '') && /Reached/.test(JSON.stringify(find(p, 'facts', 'slots-numbers'))), find(p, 'note', 'slots-wait'));
+        await w.bs('dialog.close');
+        await w.bs('slots.day-limit', { value: 50, by: 'brett' });
+        check('(a higher most per day lets steps start again)', (await w.bs('slots.which')).switch.waiting === false);
+        check('and no second notice went out', (await tells()).length === 1);
+      }
+
       /* ---- a console restart in the middle of a pod step */
       const before = runnerOf(podId).starts.length;
       await w.ld.unload(ID);
       await w.ld.unload('runpod');
+      await w.ld.unload('phone-connect');
       check('stopping the console leaves the step running on its pod', runnerOf(podId).steps.get(sent.id)?.ended === false && rp.pods[0].status === 'RUNNING');
       w = await boot();
       check('the console comes up again', w.ok, w.why);

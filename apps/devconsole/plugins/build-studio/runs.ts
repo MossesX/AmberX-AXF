@@ -270,6 +270,9 @@ export function createRuns(deps: RunsDeps): Runs {
 
   const rawSwitch = createSwitch({
     store, pods: () => pool, podPrice, running: () => dispatch?.running() ?? [], now: clock, log,
+    // the day's limit reached: the phone is told once that day, through Phone Connect's `tell` (a note); with Phone
+    // Connect missing or switched off it is tried again later, and the steps wait either way
+    notify: (n) => ctx.run('phone-connect.tell', { kind: n.kind, key: n.key, title: n.title, body: n.body }),
     // the limit's last number, never worked out from in here: the limit itself asks this switch
     slots: () => limiter?.last() ?? null,
   });
