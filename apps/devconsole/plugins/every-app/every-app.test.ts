@@ -21,6 +21,10 @@
  *   - its page is not a page@1 document in any state or size, a press is not a registered command, a tool is not in
  *     the one toolbar list (desktop-toolbar@1), or a text field of it is one that does not wrap
  *   - one row or command is left after it is uninstalled
+ *   - it does not wear the shared pieces (the polish pass, build p-1bf9c395): its header is not the banner title bar,
+ *     a grid is not in a section card or has no empty state of its own, a check that waits or runs does not show on
+ *     the lines it reads as the shared status animation with its word, or the polish check (framework/libs/polish/
+ *     check.ts) finds keyframes, times or sounds of its own in its files, with no known offenders list to hide behind
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { CONSOLE_PERSON, createAccounts, userIdOf, type Person } from '../../../../framework/core/amberx-accounts';
@@ -39,6 +43,10 @@ import { pluginSource } from '../../server/plugins';
 import { createUserHost } from '../../server/user-desks';
 import { EveryAppStoreError, STARTING_LINES, linesFor, type LinesReader } from './store';
 import { toolsOf } from './screen';
+import { polishFindingsInText } from '../../../../framework/libs/polish/check';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const proc: any = (globalThis as any).process;
@@ -205,7 +213,8 @@ async function main() {
   await say(BRETT, 'clear the line search');
   await say(BRETT, 'show the lines as one list');
   p = await run(BRETT, `${ID}.screen`, { width: 1200 });
-  check('one list: a single grid with a group column', p.blocks.some((b: any) => b.kind === 'grid' && b.id === 'lines' && b.columns.some((c: any) => c.id === 'group') && b.rows.length === all.length) && !pageProblems(p).length);
+  const allCard = p.blocks.find((b: any) => b.kind === 'section' && b.id === 'all');
+  check('one list: a single grid with a group column, in one "All lines" card', allCard && allCard.badge === all.length && allCard.blocks.length === 1 && allCard.blocks[0].kind === 'grid' && allCard.blocks[0].id === 'lines' && allCard.blocks[0].columns.some((c: any) => c.id === 'group') && allCard.blocks[0].rows.length === all.length && !p.blocks.some((b: any) => b.kind === 'grid') && !pageProblems(p).length, p.blocks.map((b: any) => `${b.kind}:${b.id}`));
   await run(BRETT, `${ID}.group.by`, { by: 'group' });
   await say(BRETT, 'fold the group look');
   p = await run(BRETT, `${ID}.screen`, { width: 1200 });
@@ -267,6 +276,14 @@ async function main() {
   check('a second press while one waits asks nothing new', /waiting for its run already/.test((await say(BRETT, 'check every app')).said));
   p = await run(BRETT, `${ID}.screen`, { width: 1200 });
   check('the page and the title bar say it is waiting', p.blocks.some((b: any) => b.id === 'check' && /waiting/.test(b.title)) && p.titleBar.check.text === 'Check waiting');
+  {
+    // loading, the shared way: each line the check reads shows it is waiting (status animation + its word), never a blank
+    const rows = p.blocks.filter((b: any) => b.kind === 'section').flatMap((b: any) => b.blocks.flatMap((g: any) => g.rows));
+    const onRows = rows.filter((r: any) => r.cells[3]?.chip?.label === 'On');
+    const offRows = rows.filter((r: any) => r.cells[3]?.chip?.label === 'Off');
+    check('while a check waits, every line it reads wears the waiting animation and says so in a word', onRows.length > 0 && onRows.every((r: any) => r.anim === 'waiting' && r.cells[4].chip.label === 'Check waiting' && r.cells[4].chip.anim === 'waiting'), onRows.map((r: any) => [r.id, r.anim, r.cells[4]?.chip]));
+    check('a line that is off is not read by the check, so it does not wait', offRows.every((r: any) => r.anim === undefined && r.cells[4].chip.anim === undefined));
+  }
   const taken = await run(BRETT, `${ID}.check.take`, { by: 'test run' });
   check('the run takes it with a brief: every line, the apps and the one way to answer', taken.ok && taken.check.id === asked.check.id && /l-text-wraps/.test(taken.brief) && /every-app\.check\.report/.test(taken.brief) && /Change nothing/.test(taken.brief) && taken.check.targets.some((t: any) => t.id === ID), taken.brief);
   check('nothing else waits', (await run(BRETT, `${ID}.check.take`)).check === null);
@@ -344,6 +361,25 @@ async function main() {
   p = await run(BRETT, `${ID}.screen`, { width: 1200 });
   check('an emptied list stays empty, and says how to add', (await run(BRETT, `${ID}.list`)).lines.length === 0 && p.blocks.some((b: any) => b.kind === 'state' && b.id === 'empty') && !pageProblems(p).length);
   await run(BRETT, `${ID}.undo`);
+
+  /* ------------------------------------------------------------------ the shared pieces (the polish pass) */
+  p = await run(BRETT, `${ID}.screen`, { width: 1200 });
+  const grids = (bs: any[]): any[] => bs.flatMap((b: any) => (b.kind === 'grid' ? [b] : b.kind === 'section' ? grids(b.blocks) : []));
+  check('header: the window\'s banner title bar, never a head drawn on the page', p.titleBar?.title && p.titleBar.on?.label && p.titleBar.check?.text && !p.blocks.some((b: any) => b.kind === 'head'), p.titleBar);
+  check('cards: every grid of the page sits in a section card', !p.blocks.some((b: any) => b.kind === 'grid') && grids(p.blocks).length >= 1 && p.blocks.filter((b: any) => b.kind === 'section' && !b.folded).every((b: any) => grids(b.blocks).length === 1), p.blocks.map((b: any) => `${b.kind}:${b.id}:${b.folded}`));
+  check('loading: every grid of the page names its own empty state, never a blank grid', grids(p.blocks).every((g: any) => g.empty?.kind === 'state' && g.empty.state === 'empty' && g.empty.title && g.empty.text));
+  const firstLine = (await run(BRETT, `${ID}.list`)).lines[0];
+  await run(BRETT, `${ID}.history`, { line: firstLine?.id });
+  const hd = await run(BRETT, `${ID}.screen`, { width: 1200 });
+  check('loading: the versions grid of the history dialog names its empty state too', hd.dialog?.blocks?.[0]?.empty?.state === 'empty' && !pageProblems(hd).length, [hd.ok, hd.message, hd.dialog?.id, pageProblems(hd)]);
+  await run(BRETT, `${ID}.dialog.close`);
+  {
+    // the polish check on this plugin's own files, with no known offenders list: nothing of its own
+    const here = dirname(fileURLToPath(import.meta.url));
+    const files = readdirSync(here).filter((f) => /\.(?:ts|mjs|css|html)$/.test(f) && !/\.test\./.test(f));
+    const findings = files.flatMap((f) => polishFindingsInText(`apps/devconsole/plugins/every-app/${f}`, readFileSync(join(here, f), 'utf8'), 'devconsole/plugins/every-app'));
+    check('the polish check finds no keyframes, times or sounds of its own in its files (no known offenders list)', files.includes('screen.ts') && !findings.length, findings);
+  }
 
   /* ------------------------------------------------------------------ uninstalling leaves nothing */
   const un = await w.as(CONSOLE_PERSON, () => w.loader.uninstall(ID));
