@@ -27,6 +27,21 @@ names those files and says to keep both sides. When the run ends, collect-fix re
 in (`merged_main`: the merge still in progress or committed since the start) and no conflict marker is left
 (`unresolved`); the test guard skips whatever only takes main's side (`weakened(..., theirs=<main>)`: a test main itself
 removed is not the fix's doing). The pipeline then commits the merge and opens the fix PR like any other.
+
+**Where a fix run goes: the switch (Jan 2 2027).** A fix run and a conflict fix go where Build Studio's switch says,
+RunPod or the VPS, through the launcher's one place for it (`launcher.start_step` with the plan's `switch`: the
+build's last step as Build Studio lists it, since `pipeline.step` runs only a step of the build and no step of a
+build in fix-pr runs then). `start(plan, ...)` is how fix_pr starts one:
+
+- it has to **wait** (RunPod's own reasons, no keys, the start point not pushed, Build Studio not answering while
+  the fallback is off): nothing was started, no attempt is used, and a conflict fix's worktree is put back where it
+  was (the merge is made again on the next try);
+- a **conflict fix on a build pod**: the pod starts from GitHub, and a merge in progress cannot be pushed, so the
+  merge is committed first with the conflict markers still in the files (`seal`) and the brief says so; the pod
+  resolves them and commits on top. `merged_main` finds that merge commit, `unresolved` that no marker is left;
+- a pod that **dies** (`back_in_line`): its end is exit `launcher.BACK_EXIT`; the attempt is put back as never
+  started (its start ref and brief go, its worktree is put back at its start) and started again, never a try;
+- stop and recall end it where it runs (`launcher.stop_runs_of` through the driver's recall, then `jam.stop_runs`).
 """
 from __future__ import annotations
 
@@ -136,18 +151,126 @@ def merge_main(plan: dict[str, Any]) -> dict[str, Any]:
     return {"since": since, "main": main, "conflicted": conflicted, "clean": not conflicted}
 
 
-def conflict_brief(item: dict[str, Any], n: int, cap: int, conflicted: list[str], main: str) -> str:
-    """The brief of a conflict fix: rules, what conflicts (PR, attempt, the files git could not merge), then Done means."""
+SEALED_DONE_MEANS = [
+    f"Every conflict above is resolved by keeping both sides: the build's change and what {BASE} brought in. No conflict "
+    "marker (<<<<<<<, >>>>>>>) is left in any file.",
+    f"The merge commit of origin/{BASE} stays in the branch: resolve on top of it and commit; never reset, revert or "
+    "rebase it away; the pipeline refuses a fix that does not have main merged in.",
+    *CONFLICT_DONE_MEANS[2:4],
+    "Commit your work on this branch (the pipeline brings it back, then opens the fix PR); never open a PR yourself.",
+]
+
+
+def conflict_brief(item: dict[str, Any], n: int, cap: int, conflicted: list[str], main: str, sealed: bool = False) -> str:
+    """The brief of a conflict fix: rules, what conflicts (PR, attempt, the files git could not merge), then Done means.
+    `sealed` = the merge was committed with its markers for a build pod (`seal`), not left in progress."""
     pr = (item.get("build") or {}).get("pr") or {}
+    how = ("the merge is committed, with the conflict markers still in the files: resolve them and commit on top"
+           if sealed else "the merge is in progress")
     head = (f"Fix: PR #{pr.get('number', '?')} ({pr.get('url') or 'no url'}) for build {item.get('title') or item['id']!r} "
             f"conflicts with {BASE}: {BASE} moved while the build ran. This is fix attempt {n} of {cap}; it goes out as its "
             f"own PR on top of the build's branch claude/pv1-{item['id']}. The pipeline has already merged origin/{BASE} "
-            f"({main[:8] if main else '?'}) into this worktree; the merge is in progress.")
+            f"({main[:8] if main else '?'}) into this worktree; {how}.")
     files = ("Files git could not merge (they hold conflict markers):\n" + "\n".join(f"- {f}" for f in conflicted)) if conflicted else (
         f"Git merged {BASE} in without a conflict this time: check that the build and {BASE} still agree.")
     parts = [rules_text(item.get("rules") or []), head, files,
-             "Done means:\n" + "\n".join(f"{i}. {c}" for i, c in enumerate(CONFLICT_DONE_MEANS, 1))]
+             "Done means:\n" + "\n".join(f"{i}. {c}" for i, c in enumerate(SEALED_DONE_MEANS if sealed else CONFLICT_DONE_MEANS, 1))]
     return "\n\n".join(x for x in parts if x)
+
+
+# ---- where a fix run goes: the switch (RunPod slots or VPS slots), through the launcher's one place for it -----------
+
+def switch_of(item: dict[str, Any], n: int) -> dict[str, Any] | None:
+    """The `switch` a fix run's plan carries: Build Studio's `pipeline.step` runs only a step of the build, so a fix
+    run goes as the build's last step (no step of a build in fix-pr is running, so it is free). None for a build
+    with no step listed: it runs on the VPS, unasked, as before."""
+    ids = [str(s.get("id")) for s in item.get("steps") or [] if launcher.ID_RE.match(str(s.get("id") or ""))]
+    if not ids:
+        return None
+    what = "settle the clash with main" if is_conflict(item) else "fix CI"
+    return {"build": str(item["id"]), "step": ids[-1], "title": f"fix {n}: {what} for {item.get('title') or item['id']}"[:200]}
+
+
+def _merging(wt: Path) -> bool:
+    try:
+        return bool(launcher._git(wt, "rev-parse", "-q", "--verify", "MERGE_HEAD"))
+    except (RuntimeError, IndexError):
+        return False
+
+
+def seal(wt: Path) -> str:
+    """Commit a conflict fix's merge in progress as it is (conflict markers and all), so a build pod can start from
+    it on GitHub. Returns the merge commit ('' when no merge is in progress)."""
+    if not _merging(wt):
+        return ""
+    launcher._git(wt, "add", "-A")
+    launcher._git(wt, "commit", "-q", "--no-verify", "--no-edit")
+    return launcher._git(wt, "rev-parse", "HEAD")[0]
+
+
+def put_back(wt: Path, since: str) -> None:
+    """A fix worktree back where its attempt started (the merge in progress or sealed is undone): a fix run that
+    waits or came back from a dead pod starts again from there. Only the fix's own worktree and branch are touched."""
+    if wt.is_dir() and launcher.SHA_RE.match(since or ""):
+        launcher._git(wt, "reset", "-q", "--hard", since)
+
+
+def _waiting(plan: dict[str, Any], since: str, why: str, code: str) -> dict[str, Any]:
+    return {"since": since, "name": plan["name"], "pid": 0, "where": "wait", "waits": why, "code": code}
+
+
+def start(plan: dict[str, Any], item: dict[str, Any], n: int, cap: int, merged: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Start fix attempt n where the switch says (launcher.start_step, the one place), answering as it does
+    ({since, name, where: vps | runpod | wait, waits, code}). `merged` = a conflict fix's merge_main answer: on a
+    build pod its merge is sealed first (and the brief says so). A wait starts nothing and leaves nothing: no start
+    ref, no brief, the worktree where it was. Raises like launcher.start_step."""
+    plan.setdefault(launcher.SWITCH, switch_of(item, n))
+    if plan.get(launcher.SWITCH) is None:
+        plan.pop(launcher.SWITCH, None)
+    wt = Path(plan["worktree"])
+    since = str((merged or {}).get("since") or "")
+    if merged is not None and plan.get(launcher.SWITCH):
+        p = launcher.place(plan[launcher.SWITCH]["build"], plan[launcher.SWITCH]["step"]) or {}
+        if p.get("waits") and p.get("firm"):
+            put_back(wt, since)
+            return _waiting(plan, since, str(p.get("why") or "it waits for a slot"), str(p.get("code") or ""))
+        if p.get("where") == "runpod" and seal(wt):
+            plan["brief"] = conflict_brief(item, n, cap, merged.get("conflicted") or [], str(merged.get("main") or ""), sealed=True)
+    try:
+        started = launcher.start_step(plan)
+    except Exception:
+        if merged is not None:
+            put_back(wt, since)
+        raise
+    if started.get("where") == "wait":
+        if merged is not None:
+            put_back(wt, since)
+        return started
+    if started.get("where") == "runpod" and merged is not None and _merging(wt):
+        # the switch moved to RunPod between the question and the start: the pod has no merge to work on. Its run is
+        # ended there and the attempt is put back as never started: it starts again, sealed, on the next pass
+        launcher.stop_runs_of(plan[launcher.SWITCH]["build"], [plan[launcher.SWITCH]["step"]])
+        back_in_line(plan, since)
+        return _waiting(plan, since, "the switch moved to RunPod slots as the fix started; it starts again on the next pass", "moved")
+    return started
+
+
+def is_back(end: dict[str, Any] | None) -> bool:
+    """A fix run's end that says it is back in line (its build pod died): not a try, nothing of it is done."""
+    return bool(end) and end.get("kind") == "back" and end.get("exit") == launcher.BACK_EXIT
+
+
+def back_in_line(plan: dict[str, Any], since: str) -> None:
+    """Put a fix attempt back as never started: its start ref and brief go and its worktree is put back at its start,
+    so `launched` is '' and fix_pr starts it again as the same attempt (never counted as a try)."""
+    wt = Path(plan["worktree"])
+    for ref in {plan.get("ref") or "", launcher.start_ref(plan["step"])} - {""}:
+        try:
+            launcher._git(wt, "update-ref", "-d", ref)
+        except RuntimeError:
+            pass
+    Path(plan["briefFile"]).unlink(missing_ok=True)
+    put_back(wt, since)
 
 
 def merged_main(wt: Path, since: str) -> str:

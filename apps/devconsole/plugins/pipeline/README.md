@@ -350,6 +350,23 @@ plan without it runs on the VPS, unasked, as before.) What the caller does with 
 | an end with `kind: "back"`, exit `launcher.BACK_EXIT` (75) | its pod died: nothing of it is done; start it again, not as a try |
 | to stop it | `launcher.stop_runs_of(build, [step])`, then what the caller always did (`jam.stop_runs`) |
 
+**CI fix runs and runs that settle a clash with main** (`host/fixer.py` `start`, called by `fix_pr`) go through it
+this way. Their `switch` names the build's last step (no step of a build in fix-pr runs, so its row is free; a
+build with no step listed runs its fix on the VPS, unasked). A fix run that has to wait starts nothing and uses no
+attempt: the build's note says why ("fix 1 waits, not failed: …") and it is asked again on the next pass. On a build
+pod the fix's start point (the build's head, on the fix's own branch `claude/pv1-<build>-fix<n>`) is pushed first,
+as for a step. A run that settles a clash cannot push a merge in progress, so for a pod the merge of main is
+committed first with the conflict markers still in the files, and its brief says to resolve them and commit on top;
+when it comes back the same checks hold (main merged in, no marker left, the test guard). A pod that dies in the
+middle of a fix run: its end is `back`; `collect_fix` puts the attempt back as never started (its start ref and
+brief go, its worktree back at its start) and `fix_pr` sends it again as the same attempt, never a try. Stop is the
+recall (`launcher.stop_runs_of`, then `jam.stop_runs` and the clean-up of its fix branch and worktree); pause
+starts no fix run and opens no fix PR, and a fix run that ends on a pod while paused is still brought back.
+
+**The splitter stays on the VPS.** Working out each step's files is a one-shot model call with no tools, made by the host before any
+step exists (`host/splitter.py`), with no worktree and nothing to push: it is not sent through the switch and takes
+no slot.
+
 `step` must be a step of the build as Build Studio lists it (`pipeline.step` refuses any other), and one build's
 step has one run at a time (its run is the row `<build>/<step>`). The worktree's branch is what the pod works on,
 so it must be one that can be pushed: the build's own branch is only ever moved forward, any other is put exactly
@@ -360,7 +377,10 @@ real RunPod app and a made-up RunPod whose pods really commit and push): with VP
 build of three steps on pods to its PR and to main; the start point is on GitHub before a pod starts; a pod dying in
 the middle; the switch flipped both ways in the middle of a build; pause, a person's Stop and a recall on a pod
 step; Build Studio not answering (waits; the VPS only with the fallback on); no keys; fourteen steps at once on
-RunPod; nothing left running.
+RunPod; a CI fix run on a pod to its fix PR; a pod dying in the middle of a fix run (sent again, still fix 1); a run
+that settles a clash with main on a pod (the merge sealed, resolved there, main in the fix PR); a fix run waiting
+while Build Studio cannot be asked; stop (recall) on a fix run on a pod; with VPS slots on a fix run starts under
+the host's launcher as before; nothing left running.
 
 ## It survives a restart in the middle of a step
 
@@ -447,7 +467,7 @@ the axHub tool named on the host, when one is set (`AXF_PIPELINE_ALERT_TOOL`, `A
 ```bash
 npx -y tsx apps/devconsole/plugins/pipeline/pipeline.test.ts     # the plugin, with the real Build Studio beside it (122 checks)
 node deploy/devconsole-prove.test.mjs                            # the proof: its look, and the whole practice (docker for a throwaway Postgres)
-python3 apps/devconsole/plugins/pipeline/test.py                 # the real host code against that Build Studio, and where a step runs: RunPod or the VPS (442 checks)
+python3 apps/devconsole/plugins/pipeline/test.py                 # the real host code against that Build Studio, and where a step runs: RunPod or the VPS (470 checks)
 bash deploy/dryrun/devconsole.sh                                 # the installer's dry run: the cron line, then both of the above
 node deploy/rules-brief.test.mjs                                 # the rules door's reader, `list` included
 PLAYWRIGHT_PKG=<…/package.json> npx -y tsx apps/devconsole/plugins/pipeline/pipeline.test.ts shots /tmp/pipeline-shots
