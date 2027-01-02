@@ -19,6 +19,11 @@
  * Every press runs one of the shell's registered commands (`amberx.skins.*`, amberx-skin-library@1): the skins, the
  * pick and the copies are the framework's, this page only shows them. A narrow window (a phone) gets the same page;
  * the port lays the cards out in one column there.
+ *
+ * The shared pieces it wears (the polish library through the desktop's page drawing, framework/libs/polish), and no
+ * bare part of its own: the page head as its header, also when the skins cannot be read; the skin cards (the skins
+ * block, drawn by the desktop) with an empty state of their own; the owner's For everybody as a section card, and in
+ * the bigger look both what a skin is made of and what it sets as section cards; the error state with Try again.
  */
 import type { PluginContext } from '../../../../framework/core/amberx-plugin-contract';
 
@@ -204,9 +209,12 @@ export function screenOf(args: Rec, ctx: PluginContext, o: { lib: Rec | null; er
       id: 'look', title: c.name, size: 'wide', text: cut(c.description, 400),
       blocks: [
         big(c),
-        { kind: 'facts', id: 'made', items: [
-          { label: 'Light', value: c.themes.light }, { label: 'Dark', value: c.themes.dark }, { label: 'Style', value: c.styleTheme },
-          ...(c.inUse ? [{ label: 'Status', value: 'In use', chip: { label: 'In use', tone: 'success' } }] : []),
+        // what it is made of sits in a card like what it sets, never bare under the picture
+        { kind: 'section', id: 'made-of', title: 'What it is made of', blocks: [
+          { kind: 'facts', id: 'made', items: [
+            { label: 'Light', value: c.themes.light }, { label: 'Dark', value: c.themes.dark }, { label: 'Style', value: c.styleTheme },
+            ...(c.inUse ? [{ label: 'Status', value: 'In use', chip: { label: 'In use', tone: 'success' } }] : []),
+          ] },
         ] },
         { kind: 'section', id: 'desk', title: 'What it sets on the desktop', blocks: [
           { kind: 'facts', id: 'parts', items: (c.desk as Rec[]).map((d) => ({ label: d.label, value: cut(d.says, 200) })) },

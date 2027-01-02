@@ -17,6 +17,10 @@
  *   - looking at a desktop is not marked, not read only, not written down, or outlives its pass
  *   - an action is not a registered command with words to say, or its page is not a page@1 document in any state or size
  *   - one row or command is left after the plugin is uninstalled
+ *   - it does not wear the shared pieces (the polish pass, build p-1bf9c395): its header is not the page head, a grid
+ *     sits bare on the page outside a section card or has no empty state of its own, or the polish check
+ *     (framework/libs/polish/check.ts) finds keyframes, times or sounds of its own in its files, with no known
+ *     offenders list to hide behind
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { CONSOLE_PERSON, createAccounts, userIdOf, type Person } from '../../../../framework/core/amberx-accounts';
@@ -32,6 +36,7 @@ import { loadHostFiles } from '../../server/files';
 import { HOST_DOMAIN, HOST_ENV, VIEW_STOP_COMMAND, createHost, wallSign, type HostRequest } from '../../server/host';
 import { HUB_COOKIE, HUB_DEFAULT, createHubUsers, hubBase, hubCookieOf, tempPassword } from '../../server/hub-users';
 import { pluginSource } from '../../server/plugins';
+import { polishFindingsInText } from '../../../../framework/libs/polish/check';
 import { createUserHost } from '../../server/user-desks';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -216,7 +221,8 @@ async function main() {
   hub.users.set('u-kim', { id: 'u-kim', username: 'kim', role: 'user', disabled: false, name: 'Kim', email: '', mustChangePassword: false, createdAt: '2026-12-02T00:00:00.000Z' });
   await run(BRETT, 'amberx.users.open');
   let p = await page(BRETT);
-  const blockOf = (doc: any, id: string) => (doc.blocks ?? []).find((b: any) => b.id === id);
+  // a block of the page by its id, on the page or inside one of its section cards
+  const blockOf = (doc: any, id: string): any => { for (const b of doc.blocks ?? []) { if (b.id === id) return b; if (b.kind === 'section') { const x = blockOf(b, id); if (x) return x; } } return undefined; };
   const first = blockOf(p, 'suggest');
   check('the screen opens with James ready to add, one tap', first && /James is ready to add/.test(first.title) && first.actions[0].command === 'users.add' && first.actions[0].args.username === 'james' && first.actions[0].args.name === 'James', first);
   const before = hub.calls.length;
@@ -363,6 +369,26 @@ async function main() {
   const longRow = blockOf(states[9]![1], 'people').rows.find((r: any) => r.id === `person-${long}`);
   check('a very long name is cut, never spilled, and an invite that ran out says so', longRow && longRow.cells[0].text.length <= 80 && longRow.cells[0].text.endsWith('…') && longRow.cells[1].chip.label === 'Invite ran out', longRow);
   check('nobody found says what to do next', blockOf(states[6]![1], 'people').rows.length === 0 && blockOf(states[6]![1], 'people').empty.actions.length >= 1);
+  /* ------------------------------------------------------------------ the shared pieces (the polish pass) */
+  {
+    const grids = (bs: any[]): any[] => (bs ?? []).flatMap((b: any) => (b.kind === 'grid' ? [b] : b.kind === 'section' ? grids(b.blocks) : []));
+    for (const [name, doc] of states.filter(([, d]) => d.kind === 'page')) {
+      check(`header: the shared page head comes first, once: ${name}`, doc.blocks[0]?.kind === 'head' && doc.blocks[0].title === 'Users' && doc.blocks.filter((b: any) => b.kind === 'head').length === 1);
+      check(`cards: every grid sits in a section card, none bare on the page: ${name}`, !doc.blocks.some((b: any) => b.kind === 'grid') && grids(doc.blocks).length >= 2, doc.blocks.map((b: any) => `${b.kind}:${b.id}`));
+      check(`loading and empty: every grid names its own empty state, never a blank grid: ${name}`, grids(doc.blocks).every((g: any) => g.empty?.kind === 'state' && g.empty.state === 'empty' && g.empty.title && g.empty.text));
+    }
+    const card = wide.blocks.find((b: any) => b.kind === 'section' && b.id === 'everybody');
+    check('everybody is one "People" card holding the people grid, with how many on it', card?.title === 'People' && card.blocks.length === 1 && card.blocks[0].id === 'people' && card.badge === card.blocks[0].rows.length, card && { title: card.title, badge: card.badge });
+    const found = states[6]![1].blocks.find((b: any) => b.id === 'everybody');
+    check('a search that finds nobody says "People found" with no count, and the empty state inside the card', found?.title === 'People found' && found.badge === undefined && found.blocks[0].rows.length === 0);
+    const fsm: any = await import('node:fs');
+    const pathm: any = await import('node:path');
+    const urlm: any = await import('node:url');
+    const dir = pathm.dirname(urlm.fileURLToPath(import.meta.url));
+    const files = (fsm.readdirSync(dir) as string[]).filter((f) => /\.(?:ts|mjs|css|html)$/.test(f) && !/\.test\.|\.clickthrough\./.test(f));
+    const findings = files.flatMap((f) => polishFindingsInText(`apps/devconsole/plugins/users/${f}`, fsm.readFileSync(pathm.join(dir, f), 'utf8'), 'devconsole/plugins/users'));
+    check('the polish check finds no keyframes, times or sounds of its own in its files (no known offenders list)', files.includes('screen.ts') && !findings.length, findings);
+  }
   const hubPage = await run(BRETT, 'users.hub');
   check('the hub\'s own users page is one press away', /^https:\/\/axhub\.amberxai\.com\/auth\/admin\/users$/.test(hubPage.data.openUrl));
   check('help says what the screen does', /temporary password/.test((await run(BRETT, 'users.help')).data.said));

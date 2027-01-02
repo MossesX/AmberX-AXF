@@ -11,6 +11,10 @@
  *     deleting, nothing found, the skins away, a phone) is missing
  *   - the dock's Skins button and "skins" do not open it; it cannot be driven by voice
  *   - removed, the skin in use or the Skin list in Appearance goes with it; put back, it does not show the same list
+ *   - it does not wear the shared pieces (the polish pass, build p-1bf9c395): its header is not the page head (also
+ *     when the skins are away), facts or a grid sit bare outside a section card, the skin list has no empty state of
+ *     its own, or the polish check (framework/libs/polish/check.ts) finds keyframes, times or sounds of its own in its
+ *     files, with no known offenders list to hide behind
  */
 import { SHELL_STORE_OWNER, ShellError, createAmberxShell } from '../../../../framework/core/amberx-shell';
 import { createPluginLoader, type PluginStore } from '../../../../framework/core/amberx-plugin-loader';
@@ -23,6 +27,7 @@ import { appearanceBox, desktopMenu } from '../../../../framework/core/desktop-s
 import { pageActions, pageProblems, type PageDoc } from '../../../../framework/core/engines/page';
 import { readPluginFolders } from '../../server/files';
 import { pluginSource } from '../../server/plugins';
+import { polishFindingsInText } from '../../../../framework/libs/polish/check';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const proc: any = (globalThis as any).process;
@@ -133,6 +138,7 @@ async function main() {
 
   await run('amberx.skins.card', { skin: 'harbor' });
   const p3 = await page();
+  check('the bigger look wears section cards: what it is made of and what it sets, no facts bare under the picture', p3.dialog?.blocks?.filter((b: any) => b.kind === 'facts').length === 0 && ['made-of', 'desk'].every((id) => p3.dialog.blocks.some((b: any) => b.kind === 'section' && b.id === id && b.title && b.blocks[0]?.kind === 'facts')), p3.dialog?.blocks?.map((b: any) => `${b.kind}:${b.id}`));
   check('a card opens to a bigger look: light and dark, its themes and what it sets on the desktop', p3.dialog?.id === 'look' && JSON.stringify(p3.dialog).includes('"size":"large"') && JSON.stringify(p3.dialog).includes('"label":"Light"') && JSON.stringify(p3.dialog).includes('Title bar') && pageProblems(p3).length === 0 && pressesOk(p3).length === 0);
   const made = await run('amberx.skins.copy', { skin: 'harbor', name: 'Mine' });
   // (`copy` in an answer is words the page puts on the clipboard: a new copy's id is `made`, never that)
@@ -219,6 +225,19 @@ async function main() {
   await bareLoader.load('skins');
   const pe = (await bare.run('skins.screen', {})) as any;
   check('with no skins here, its page says so and offers Try again', pageProblems(pe).length === 0 && pe.blocks.some((b: any) => b.kind === 'state' && b.state === 'error'));
+
+  /* ---------------------------------------------------------------- the shared pieces (the polish pass) */
+
+  for (const [name, doc] of [['the owner\'s list', await (async () => { await d.loader.load('skins'); return (await d.shell.run('skins.screen', { width: 1000 })) as any; })()], ['a user\'s list', pu], ['the skins away', pe]] as Array<[string, any]>) {
+    check(`header: the shared page head comes first, once: ${name}`, doc.blocks?.[0]?.kind === 'head' && doc.blocks[0].title === 'Skins' && doc.blocks[0].text && doc.blocks.filter((b: any) => b.kind === 'head').length === 1, doc.blocks?.map((b: any) => b.kind));
+    check(`cards: no grid or facts bare on the page, every section a titled card: ${name}`, !doc.blocks.some((b: any) => b.kind === 'grid' || b.kind === 'facts') && doc.blocks.filter((b: any) => b.kind === 'section').every((b: any) => b.title && b.blocks.length));
+  }
+  check('loading and empty: the skin list names its own empty state when nothing shows, never a blank list', block(p7, 'skins').groups.length === 0 && block(p7, 'skins').empty?.kind === 'state' && block(p7, 'skins').empty.title && block(p7, 'skins').empty.text);
+  {
+    const files = (fs.readdirSync(here) as string[]).filter((f) => /\.(?:ts|mjs|css|html)$/.test(f) && !/\.test\.|\.clickthrough\./.test(f));
+    const findings = files.flatMap((f) => polishFindingsInText(`apps/devconsole/plugins/skins/${f}`, fs.readFileSync(path.join(here, f), 'utf8'), 'devconsole/plugins/skins'));
+    check('the polish check finds no keyframes, times or sounds of its own in its files (no known offenders list)', files.includes('screen.ts') && !findings.length, JSON.stringify(findings));
+  }
 
   console.log(failed ? `\n${failed} failed, ${passed} passed` : `✓ skins plugin: ${passed} checks`);
   if (failed) proc.exit(1);
