@@ -110,6 +110,45 @@ async function main() {
     check('the model keeps the contract\'s cap and undo kind', M.SUB_STEPS_MAX === sub.max && M.SUB_STEP_UNDO === sub.undoKind
       && M.subStepCount(M.normStep({ id: 's-d', title: 'S', [sub.field]: Array.from({ length: sub.max + 5 }, (_x, i) => ({ title: `u${i}` })) })) === sub.max);
 
+    // the switch: RunPod slots or VPS slots, the same setting everywhere
+    const sw = CONTRACT.slotsSwitch;
+    check('the contract names the switch: VPS slots and RunPod slots, and it starts out on the VPS', JSON.stringify(sw.sides.map((x) => x.id)) === JSON.stringify(['vps', 'runpod']) && sw.default === 'vps' && sw.sides.every((x) => x.label && x.said && x.help), JSON.stringify(sw.sides));
+    check('"use the VPS when RunPod is down" is off to begin with, and the most per day is not set (0) inside its range', sw.fallbackToVps.default === false && !!sw.fallbackToVps.label && sw.mostPerDay.default === 0 && sw.mostPerDay.min === 0 && sw.mostPerDay.max > 0, JSON.stringify([sw.fallbackToVps, sw.mostPerDay]));
+    check('it says what "RunPod is down" means: no key, no credit, not answering', ['no_key', 'no_credit', 'not_answering'].every((c) => sw.down.includes(c)) && !sw.down.includes('over_limit') && !sw.down.includes('full'), JSON.stringify(sw.down));
+    const D = await import('./dispatch');
+    check('the model reads the switch from the contract, not a second list, and its sides are the dispatch\'s places',
+      JSON.stringify(M.SLOTS_SIDES) === JSON.stringify(sw.sides.map((x) => x.id)) && JSON.stringify([...M.SLOTS_SIDES].sort()) === JSON.stringify([...D.WHERES].sort()) && M.SLOTS_SIDES.every((x) => M.SLOTS_SIDE_SAID[x] === D.WHERE_SAID[x])
+      && M.SLOTS_SIDE_DEFAULT === sw.default && M.DAY_LIMIT_MAX === sw.mostPerDay.max && JSON.stringify(M.RUNPOD_DOWN) === JSON.stringify(sw.down));
+    const start = M.normSlotsSwitch(null);
+    check('a switch nobody set reads as the contract\'s start: VPS, the fallback off, no limit', start.where === 'vps' && start.fallbackToVps === false && start.mostPerDay === 0 && M.slotsSwitchIsDefault(start) && M.normSlotsSwitch({ where: 'moon', fallbackToVps: 'yes', mostPerDay: -4 }).where === 'vps' && M.slotsSwitchIsDefault(M.normSlotsSwitch({ where: 'moon', fallbackToVps: 'yes', mostPerDay: -4 })), JSON.stringify(start));
+    check('what the pipeline reports names the same two places', P.stepWhere({ place: { where: 'runpod', podName: 'p' } }).whereSaid === M.SLOTS_SIDE_SAID.runpod && P.stepWhere({}).whereSaid === M.SLOTS_SIDE_SAID.vps);
+
+    // the slot limit: worked out from the power, automatic to begin with, no fixed top on RunPod
+    const lim = CONTRACT.pipelineControl.slotLimit;
+    const byHand = CONTRACT.pipelineControl.stepSlots;
+    check('the contract names the slot limit: automatic is how it starts out, his own number can take its place', lim.schema === 'build-studio-slot-limit@1' && lim.default === 'automatic' && JSON.stringify(lim.modes.map((x) => x.id)) === JSON.stringify(['automatic', 'own']) && lim.modes.every((x) => x.label && x.help) && lim.own.min === 1, JSON.stringify(lim.modes));
+    check('the fixed top of 12 is gone on RunPod and stays on the VPS, where it is the top of the number set by hand', lim.top.runpod === null && lim.top.vps === byHand.max && byHand.max === 12 && byHand.default === 6 && !('max' in lim.own), JSON.stringify(lim.top));
+    check('it says what can run out first: CPU, memory, the spending limit, the Claude accounts\' usage limits', JSON.stringify(lim.runsOut.map((x) => x.id)) === JSON.stringify(['cpu', 'memory', 'spending', 'accounts']) && lim.runsOut.every((x) => x.said));
+    check('it is worked out again when a pod is added, changed, stopped or lost', ['pod_added', 'pod_changed', 'pod_stopped', 'pod_lost'].every((x) => lim.again.includes(x)) && lim.freshMs > 0);
+    check('the model reads the slot limit from the contract, not a second list', M.SLOT_LIMIT_SCHEMA === lim.schema && M.SLOT_MODE_DEFAULT === lim.default && JSON.stringify(M.SLOT_MODES) === JSON.stringify(lim.modes.map((x) => x.id)) && M.slotsTop('vps') === lim.top.vps && M.slotsTop('runpod') === null
+      && M.OWN_SLOTS_MIN === lim.own.min && lim.runsOut.every((x) => M.RUNS_OUT_SAID[x.id] === x.said) && M.SLOTS_SIDES.every((x) => x in lim.top));
+    const keptLimit = M.normSlotLimit({ limit: 22, mode: 'automatic', automatic: 22, on: 'runpod', runsOutFirst: 'cpu', why: 'CPU runs out first.' });
+    check('a limit past 12 is keptLimit whole on RunPod and stops at the top on the VPS; what is not a limit is none', keptLimit?.limit === 22 && keptLimit.top === null && M.normSlotLimit({ limit: 22, on: 'vps' })?.limit === 12 && M.normSlotLimit({ limit: -1 }) === null && M.normSlotLimit({ limit: 2.5 }) === null && M.normSlotLimit('12') === null && M.normSlotLimit({ limit: 0, on: 'runpod' })?.limit === 0);
+    {
+      const doc0 = M.openDoc(M.normalize({ items: [] }), { buildsAtOnce: 2, stepSlots: 6, queueLimit: 20, stepMinutes: 30 } as any);
+      const by6 = M.stepSlots(doc0);
+      M.withSlotLimit(doc0, keptLimit);
+      const by22 = M.stepSlots(doc0);
+      const live = M.control(doc0);
+      const closed = M.closeDoc(doc0);
+      check('the step slots follow the limit once one is handed over, it is not a pause field, and it is never saved with the document', by6.total === 6 && by6.from === 'setting' && by6.max === 12 && by22.total === 22 && by22.from === 'power' && by22.max === null && by22.limit?.limit === 22 && /^Automatic, from the power on RunPod\. CPU runs out first\.$/.test(by22.why)
+        && live.stepSlots.total === 22 && !('slotLimit' in live) && !JSON.stringify(closed).includes('slotLimit'), JSON.stringify([by6.total, by22.total, by22.why]));
+      const doc1 = M.withSlotLimit(M.withSlotLimit(M.openDoc(M.normalize({ items: [] }), { stepSlots: 6 } as any), keptLimit), null);
+      check('taking the limit away again leaves the number set by hand', M.stepSlots(doc1).total === 6 && M.stepSlots(doc1).from === 'setting');
+    }
+    check('what the pipeline reports names the number and where it came from', P.limitReport(M.stepSlots(M.withSlotLimit(M.openDoc(M.normalize({ items: [] }), { stepSlots: 6 } as any), keptLimit))).limit === 22 && P.limitReport(M.stepSlots(M.withSlotLimit(M.openDoc(M.normalize({ items: [] }), { stepSlots: 6 } as any), keptLimit))).limitFrom === 'power'
+      && P.limitReport(M.stepSlots(M.openDoc(M.normalize({ items: [] }), { stepSlots: 6 } as any))).limitFrom === 'setting');
+
     // a step tests only what it touched (Brett, Jan 1 2027): the brief's Done means names `ci-scope.mjs tests --step`,
     // the old line (`tests --run`, "exactly what CI runs") is gone, and the framework rules say the same words
     const done = CONTRACT.stepBrief.doneMeans as readonly string[];

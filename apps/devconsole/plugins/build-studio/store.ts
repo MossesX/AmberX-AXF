@@ -16,6 +16,10 @@
  *   test log   table `test-log`  one row per run of a test-lane build; its list is the state row `test-log-index`
  *   settings   the numbers Brett sets are settings of the plugin (`rows.ts` → KNOBS): the shell stores them; who
  *              changed one, when, from what to what is the state row `knob-log`
+ *   the switch RunPod slots or VPS slots, with "use the VPS when RunPod is down" and the most per day: the state row
+ *              `slots-switch` (one row, read by the screens, voice and the pipeline alike; its last changes with it).
+ *              No row = how it starts out: VPS, the fallback off, no limit. The day's spending on build pods and
+ *              whether the phone was told the limit is reached is the state row `slots-day`
  *
  * One write, whole or not at all. A plugin's table takes one row at a time, so a write of more than one row is first
  * written down as one row (the state row `journal`: every row it will put and remove), then done, then the journal
@@ -34,7 +38,10 @@
  * was copied from without reading every row again.
  */
 import type { PluginContext, PluginTable } from '../../../../framework/core/amberx-plugin-contract';
-import { fold, normalize, testLogRow, type Doc, type Item } from './model';
+import {
+  changeSlotsSwitch, fold, normSlotsSwitch, normalize, slotsDay as dayOfRow, slotsSwitchLog as logOf, testLogRow,
+  type Doc, type Item, type SlotsDay, type SlotsSwitch, type SlotsSwitchChange,
+} from './model';
 import {
   ARCHIVE_LIGHT, KNOBS, KNOB_LOG_MAX, ROW_ARCHIVE_INDEX, ROW_HEAD, ROW_JOURNAL, ROW_KNOB_LOG, ROW_TEST_LOG_INDEX, SCHEMA, SUM_FIELD, TEST_LOG_LIGHT,
   T_ARCHIVE, T_ITEMS, T_STATE, T_TEST_LOG, isObj, knobOf, knobRead, knobValue, listed, partRow, partsOf, rowKey, withOwner, withoutOwner, type Row,
@@ -61,6 +68,10 @@ export interface ArchiveList { rows: Row[]; total: number; offset: number; limit
 export interface TestLogQuery { build?: string; state?: string; limit?: number }
 export interface KnobChange { key: string; from: number; to: number; by: string; at: string; why: string }
 
+/** The state row of the switch, and the one of the day's spending on build pods. */
+export const ROW_SLOTS_SWITCH = 'slots-switch';
+export const ROW_SLOTS_DAY = 'slots-day';
+
 export interface BuildStudioStore {
   /** the live document: every plan and build in order, and its other parts */
   load(): Promise<Doc>;
@@ -82,6 +93,18 @@ export interface BuildStudioStore {
   /** change one of them; refused when it is not a whole number in its range */
   setKnob(key: string, value: unknown, by?: string, why?: string): Promise<KnobChange>;
   knobLog(): Promise<KnobChange[]>;
+  /** the switch: RunPod slots or VPS slots, the fallback and the most per day (how it starts out when nothing is kept) */
+  slotsSwitch(): Promise<SlotsSwitch>;
+  /** change it (`{ where?, fallbackToVps?, mostPerDay? }`); refused when a value is not one of its kind, and nothing is written then */
+  setSlotsSwitch(patch: Record<string, unknown>, by?: string, why?: string): Promise<{ switch: SlotsSwitch; changes: SlotsSwitchChange[] }>;
+  slotsSwitchLog(): Promise<SlotsSwitchChange[]>;
+  /** the spending on build pods of `day` (YYYY-MM-DD); another day kept, or none, reads as a day with nothing spent */
+  slotsDay(day: string): Promise<SlotsDay>;
+  /**
+   * bring the day up to the pool's total spent so far, as one turn; `noticed: true` marks that the phone was told.
+   * Answers the day after it and `first` = this call is the one that marked it (so one caller tells, never two)
+   */
+  slotsDayUpdate(day: string, total: number | null, o?: { noticed?: boolean }): Promise<{ day: SlotsDay; first: boolean }>;
   /** forget what is remembered of the rows, so the next read is of the rows themselves */
   forget(): void;
 }
@@ -389,6 +412,37 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
     return change;
   });
 
+  /* ---------------------------------------------------------------- the switch: RunPod slots or VPS slots */
+
+  const switchRow = async (): Promise<Row> => { const r = await state().get(ROW_SLOTS_SWITCH); return isObj(r) ? r : {}; };
+  const slotsSwitch = async (): Promise<SlotsSwitch> => normSlotsSwitch(await switchRow());
+  const slotsSwitchLog = async (): Promise<SlotsSwitchChange[]> => logOf((await switchRow()).log);
+
+  const setSlotsSwitch = (patch: Record<string, unknown>, by = '', why = '') => inTurn(async () => {
+    const row = await switchRow();
+    let out: { next: SlotsSwitch; changes: SlotsSwitchChange[] };
+    try { out = changeSlotsSwitch(normSlotsSwitch(row), patch, { by, why, at: now() }); } catch (e) { throw new StoreError('invalid', (e as Error).message); }
+    if (out.changes.length) await state().put(ROW_SLOTS_SWITCH, { ...out.next, log: logOf(row.log, out.changes) });
+    return { switch: out.next, changes: out.changes };
+  });
+
+  const slotsDay = async (day: string): Promise<SlotsDay> => dayOfRow(await state().get(ROW_SLOTS_DAY), day);
+
+  const slotsDayUpdate = (day: string, total: number | null, u: { noticed?: boolean } = {}) => inTurn(async () => {
+    const raw = await state().get(ROW_SLOTS_DAY);
+    const was = dayOfRow(raw, day);
+    const next = dayOfRow(raw, day, total);
+    const first = u.noticed === true && !was.noticed;
+    if (first) next.noticed = true;
+    // written when the day is new, the notice was given, or a cent more was spent: not at every look
+    const kept = isObj(raw) && raw.day === day && typeof raw.base === 'number';
+    if (!kept || first || next.base !== was.base || Math.abs(next.spent - was.spent) >= 0.01) {
+      // a day that was never looked at with a total has no base to keep yet
+      if (total !== null || first || kept) await state().put(ROW_SLOTS_DAY, total === null && !kept ? { day: next.day, spent: next.spent, noticed: next.noticed } : { ...next });
+    }
+    return { day: next, first };
+  });
+
   return Object.freeze({
     load: () => inTurn(read),
     save: (doc: Doc) => inTurn(() => saveNow(doc)),
@@ -403,6 +457,6 @@ export function createStore(ctx: StoreContext, o: StoreOptions = {}): BuildStudi
     archiveList: (q?: ArchiveQuery) => inTurn(() => archiveList(q)),
     testLogGet: (run: string) => inTurn(() => testLogGet(run)),
     testLogList: (q?: TestLogQuery) => inTurn(() => testLogList(q)),
-    knobs, setKnob, knobLog, forget,
+    knobs, setKnob, knobLog, slotsSwitch, setSlotsSwitch, slotsSwitchLog, slotsDay, slotsDayUpdate, forget,
   });
 }

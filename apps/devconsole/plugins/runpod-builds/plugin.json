@@ -1,0 +1,32 @@
+{
+  "$axf": "amberx-plugin@1",
+  "id": "runpod-builds",
+  "label": "Builds",
+  "version": "0.1.0",
+  "description": "Watches the build slots: what runs in each and where, the build pods, and which side the switch is on.",
+  "icon": "build-studio",
+  "audience": "owner",
+  "titleBar": {
+    "left": ["logo-name"],
+    "middle": [],
+    "right": ["clock", "account", "gear"]
+  },
+  "window": { "minSize": { "w": 320, "h": 240 } },
+  "nav": { "label": "Builds", "command": "open" },
+  "commands": [
+    { "id": "screen", "label": "The Builds page", "effect": "host", "takes": "{ width? }", "phrases": ["builds page", "build slots page"], "group": "Screen" },
+    { "id": "open", "label": "Open Builds in a RunPod tab", "effect": "change", "phrases": ["open builds tab", "new builds tab", "builds tab"], "group": "Builds" },
+    { "id": "slots", "label": "What is in the build slots", "effect": "read", "phrases": ["what is in the build slots", "which build slots are busy", "how are the build slots"], "group": "Builds" },
+    { "id": "build.open", "label": "Open a build in Build Studio", "effect": "read", "takes": "{ id } or { slot } (a slot's number)", "phrases": ["open the build in slot *", "builds open *"], "group": "Builds" },
+    { "id": "switch.open", "label": "Open the slots switch in Build Studio", "effect": "read", "phrases": ["open the slots switch", "where is the slots switch", "show the slots switch"], "group": "Builds" },
+    { "id": "tab", "label": "What a Builds tab needs", "effect": "read", "phrases": ["what does builds need", "builds tab needs"], "group": "Tab" },
+    { "id": "tab.screen", "label": "The page of a Builds tab", "effect": "host", "takes": "{ tab, width? }", "phrases": ["builds tab page"], "group": "Tab" },
+    { "id": "tab.open", "label": "A Builds tab was opened", "effect": "host", "takes": "{ tab, key }", "phrases": ["builds tab opened"], "group": "Tab" },
+    { "id": "tab.close", "label": "A Builds tab was closed", "effect": "host", "takes": "{ tab }", "phrases": ["builds tab closed"], "group": "Tab" }
+  ],
+  "settings": [
+    { "key": "refreshSeconds", "label": "Seconds between looks", "type": "number", "default": 10, "min": 2, "max": 60, "step": 1, "unit": "seconds", "section": "Watching", "hint": "How often the page reads the slots again while it is on screen." }
+  ],
+  "tables": [],
+  "events": []
+}

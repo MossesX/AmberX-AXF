@@ -14,6 +14,7 @@ import * as A from '../apps';
 import { CONTRACT } from '../contract';
 import * as M from '../model';
 import type { BuildStudioStore } from '../store';
+import type { SlotsSwitchEngine } from '../switch';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Rec = M.Rec;
@@ -213,6 +214,12 @@ export interface ScreenDeps {
   change<T>(ctx: PluginContext, fn: (doc: M.Doc) => T, whose?: 'person' | 'pipeline' | 'driver' | 'own'): Promise<T>;
   store(ctx: PluginContext): BuildStudioStore;
   driverSaid(doc: M.Doc): string;
+  /**
+   * The switch for RunPod slots or VPS slots (`../switch.ts`), the one the pipeline's dispatch and the pool of build
+   * pods use, so the screens show what they go by. Not given = one made on the store by itself
+   * (`screen/settings.ts` → `switchOf`), which knows the setting but not how RunPod is answering.
+   */
+  slotsSwitch?(ctx: PluginContext): SlotsSwitchEngine;
 }
 
 /* ------------------------------------------------------------------ small things */

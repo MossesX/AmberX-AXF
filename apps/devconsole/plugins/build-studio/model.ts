@@ -1004,6 +1004,286 @@ export function closeDoc(doc: Doc): Doc {
 }
 
 
+/* ------------------------------------------------------------------ the switch: RunPod slots or VPS slots
+ *
+ * One setting (build-studio-slots-switch@1): where the step slots are. It starts on the VPS. With it go "use the VPS
+ * when RunPod is down" (off to begin with) and the most build pods may cost in a day (0 = not set: RunPod slots wait
+ * until it is). Pure here: what it holds, what a change may be, the day's spending. The store keeps it (`store.ts`),
+ * `switch.ts` decides with it, `dispatch.ts` places by it.
+ */
+
+const SWITCH = CONTRACT.slotsSwitch;
+export const SLOTS_SWITCH_SCHEMA = 'build-studio-slots-switch@1';
+export type SlotsSide = 'vps' | 'runpod';
+export const SLOTS_SIDES: readonly SlotsSide[] = Object.freeze(SWITCH.sides.map((x) => x.id as SlotsSide));
+export const SLOTS_SIDE_DEFAULT: SlotsSide = SWITCH.default === 'runpod' ? 'runpod' : 'vps';
+export const SLOTS_SIDE_SAID: Record<SlotsSide, string> = Object.freeze(Object.fromEntries(SWITCH.sides.map((x) => [x.id, x.said]))) as Record<SlotsSide, string>;
+export const SLOTS_SIDE_LABEL: Record<SlotsSide, string> = Object.freeze(Object.fromEntries(SWITCH.sides.map((x) => [x.id, x.label]))) as Record<SlotsSide, string>;
+export const DAY_LIMIT_MIN = Math.max(0, SWITCH.mostPerDay.min);
+export const DAY_LIMIT_MAX = Math.max(DAY_LIMIT_MIN, SWITCH.mostPerDay.max);
+/** The pool's answers that mean RunPod is down: what "use the VPS when RunPod is down" is for. */
+export const RUNPOD_DOWN: readonly string[] = SWITCH.down;
+
+/** The switch as it is kept. */
+export interface SlotsSwitch {
+  $axf: string;
+  /** which slots are on */
+  where: SlotsSide;
+  /** use the VPS when RunPod is down */
+  fallbackToVps: boolean;
+  /** USD a day for build pods; 0 = not set */
+  mostPerDay: number;
+  by: string;
+  at: string;
+}
+/** One change of it: who, when, from what to what. */
+export interface SlotsSwitchChange { key: 'where' | 'fallbackToVps' | 'mostPerDay'; from: string | number | boolean; to: string | number | boolean; by: string; at: string; why: string }
+/** The day's spending on build pods: the pool's total when the day began, what was spent since, and the notice. */
+export interface SlotsDay {
+  /** YYYY-MM-DD */
+  day: string;
+  /** the pool's "spent so far" when this day was first looked at */
+  base: number;
+  /** USD spent on build pods this day, as last looked at */
+  spent: number;
+  /** the phone was told the limit is reached (once a day) */
+  noticed: boolean;
+}
+
+const cents = (n: number) => Math.round(n * 100) / 100;
+/** A dollar amount as it is said: $5, $2.50. */
+export const usdSaid = (n: number): string => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
+
+/** A side asked for, by its id or the way it is said ("runpod", "RunPod slots", "the VPS"); null when it is neither. */
+export function slotsSide(v: unknown): SlotsSide | null {
+  const w = fold(v).replace(/[^a-z]/g, '');
+  return /^(the)?(vps|server)(slots?)?$/.test(w) ? 'vps' : /^(the)?runpod(build)?(pods?|slots?)*$/.test(w) ? 'runpod' : null;
+}
+
+/** A most-per-day limit asked for: dollars and cents in the contract's range ("5", 5, "$7.50"); null when it is not one. */
+export function dayLimitValue(v: unknown): number | null {
+  if (typeof v === 'boolean' || v === null || v === undefined) return null;
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*\$?\s*\d+(\.\d+)?\s*$/.test(v) ? Number(v.replace(/[$\s]/g, '')) : NaN;
+  return Number.isFinite(n) && n >= DAY_LIMIT_MIN && n <= DAY_LIMIT_MAX ? cents(n) : null;
+}
+
+/** The switch as it is read: anything missing or wrong is how it starts out (VPS, the fallback off, no limit). */
+export function normSlotsSwitch(raw: unknown): SlotsSwitch {
+  const x: Rec = isObj(raw) ? raw : {};
+  return {
+    $axf: SLOTS_SWITCH_SCHEMA,
+    where: x.where === 'runpod' || x.where === 'vps' ? x.where : SLOTS_SIDE_DEFAULT,
+    fallbackToVps: typeof x.fallbackToVps === 'boolean' ? x.fallbackToVps : SWITCH.fallbackToVps.default,
+    mostPerDay: typeof x.mostPerDay === 'number' ? dayLimitValue(x.mostPerDay) ?? SWITCH.mostPerDay.default : SWITCH.mostPerDay.default,
+    by: text(x.by, 120), at: text(x.at, 40),
+  };
+}
+
+/** Is it how it starts out (then nothing is kept of it). */
+export const slotsSwitchIsDefault = (s: SlotsSwitch): boolean =>
+  s.where === SLOTS_SIDE_DEFAULT && s.fallbackToVps === SWITCH.fallbackToVps.default && s.mostPerDay === SWITCH.mostPerDay.default;
+
+/**
+ * A change of the switch: `{ where?, fallbackToVps?, mostPerDay? }`, any of them. Answers the switch after it and
+ * what changed (nothing, when it already was so). Refused when a value is not one of its kind; nothing is changed then.
+ */
+export function changeSlotsSwitch(cur: SlotsSwitch, patch: Rec, o: { by?: unknown; why?: unknown; at?: string } = {}): { next: SlotsSwitch; changes: SlotsSwitchChange[] } {
+  const next: SlotsSwitch = { ...normSlotsSwitch(cur) };
+  const p: Rec = isObj(patch) ? patch : {};
+  if (!('where' in p) && !('fallbackToVps' in p) && !('mostPerDay' in p)) throw new Refused(`say what to change: ${SLOTS_SIDES.map((x) => SLOTS_SIDE_LABEL[x]).join(' or ')}, "${SWITCH.fallbackToVps.label}" on or off, or the most per day`, 'invalid');
+  if ('where' in p) {
+    const side = slotsSide(p.where);
+    if (!side) throw new Refused(`the step slots are one of: ${SLOTS_SIDES.map((x) => SLOTS_SIDE_LABEL[x]).join(', ')}`, 'invalid');
+    next.where = side;
+  }
+  if ('fallbackToVps' in p) {
+    if (typeof p.fallbackToVps !== 'boolean') throw new Refused(`"${SWITCH.fallbackToVps.label}" is on or off`, 'invalid');
+    next.fallbackToVps = p.fallbackToVps;
+  }
+  if ('mostPerDay' in p) {
+    const n = dayLimitValue(p.mostPerDay);
+    if (n === null) throw new Refused(`the most per day is an amount in dollars from ${usdSaid(DAY_LIMIT_MIN)} to ${usdSaid(DAY_LIMIT_MAX)} (0 = not set)`, 'invalid');
+    next.mostPerDay = n;
+  }
+  const was = normSlotsSwitch(cur);
+  const at = o.at || now();
+  const changes: SlotsSwitchChange[] = (['where', 'fallbackToVps', 'mostPerDay'] as const).filter((k) => was[k] !== next[k])
+    .map((k) => ({ key: k, from: was[k], to: next[k], by: text(o.by, 120), at, why: text(o.why, 400) }));
+  if (changes.length) { next.by = text(o.by, 120); next.at = at; }
+  return { next, changes };
+}
+
+/** The changes kept: the last ones, oldest first. */
+export function slotsSwitchLog(raw: unknown, add: readonly SlotsSwitchChange[] = []): SlotsSwitchChange[] {
+  const rows: Rec[] = Array.isArray(raw) ? raw.filter(isObj) : [];
+  const kept = rows.filter((r) => r.key === 'where' || r.key === 'fallbackToVps' || r.key === 'mostPerDay')
+    .map((r): SlotsSwitchChange => ({ key: r.key, from: r.from, to: r.to, by: text(r.by, 120), at: text(r.at, 40), why: text(r.why, 400) }));
+  return [...kept, ...add].slice(-Math.max(1, SWITCH.logMax));
+}
+
+/** The day (UTC) a moment is in: YYYY-MM-DD. */
+export const slotsDayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * The day's spending, as kept, read for `day`: a row of another day (or none) is a new day with nothing spent.
+ * With `total` (the pool's "spent so far", every build pod there ever was) it is brought up to now: the first look of
+ * a day takes the total as where the day began, and a total below that (the pool's rows were made again) starts over.
+ */
+export function slotsDay(raw: unknown, day: string, total?: number | null): SlotsDay {
+  const x: Rec = isObj(raw) ? raw : {};
+  const same = x.day === day;
+  const t = typeof total === 'number' && Number.isFinite(total) && total >= 0 ? total : null;
+  const kept = (v: unknown) => (same && typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+  let base = kept(x.base);
+  let spent = kept(x.spent) ?? 0;
+  if (t !== null) {
+    if (base === null) base = t;
+    else if (t < base) base = Math.max(0, t - spent);   // the pool counts from less than the day began at: keep what was spent
+    spent = Math.max(spent, t - base);
+  }
+  return { day, base: Math.round((base ?? 0) * 10_000) / 10_000, spent: Math.round(spent * 10_000) / 10_000, noticed: same && x.noticed === true };
+}
+
+/** Where the day stands against the limit: what is left and whether it is reached (no limit set = not reached, nothing to leave). */
+export function slotsDayLeft(sw: SlotsSwitch, d: SlotsDay): { limit: number; set: boolean; spent: number; left: number; reached: boolean } {
+  const set = sw.mostPerDay > 0;
+  const left = set ? Math.max(0, Math.round((sw.mostPerDay - d.spent) * 10_000) / 10_000) : 0;
+  return { limit: sw.mostPerDay, set, spent: d.spent, left, reached: set && d.spent + 1e-9 >= sw.mostPerDay };
+}
+
+/* ------------------------------------------------------------------ the slot limit, worked out from the power
+ *
+ * How many steps run at once (build-studio-slot-limit@1). `slotlimit.ts` works it out from the power there is and
+ * hands it over; here is what it holds, his own number against automatic, and how the step slots read it. It is put
+ * on `doc.control` while a command runs (`withSlotLimit`, after `openDoc`) and never saved with the document. With
+ * none handed over, the step slots are the number set by hand, as before (`stepSlots`, 1 to 12).
+ *
+ * On RunPod there is no fixed top: the power says how many. On the VPS the fixed top stays. A limit under what runs
+ * now ends nothing: the slots show `over`, and new steps wait until enough have finished.
+ */
+
+const LIMIT = CONTROL.slotLimit;
+export const SLOT_LIMIT_SCHEMA = LIMIT.schema;
+export type SlotMode = 'automatic' | 'own';
+export const SLOT_MODES: readonly SlotMode[] = Object.freeze(LIMIT.modes.map((x) => x.id as SlotMode));
+export const SLOT_MODE_DEFAULT: SlotMode = LIMIT.default === 'own' ? 'own' : 'automatic';
+export const SLOT_MODE_LABEL: Record<SlotMode, string> = Object.freeze(Object.fromEntries(LIMIT.modes.map((x) => [x.id, x.label]))) as Record<SlotMode, string>;
+export const OWN_SLOTS_MIN = Math.max(1, LIMIT.own.min);
+/** What can run out first, as it is said: CPU, memory, the spending limit, the Claude accounts' usage limits. */
+export const RUNS_OUT_SAID: Record<string, string> = Object.freeze(Object.fromEntries(LIMIT.runsOut.map((x) => [x.id, x.said])));
+/** A number of slots no machine room carries: only there so a wrong number cannot be kept. Not a limit. */
+const SLOTS_SANE = 100_000;
+
+/** The fixed top of a side: 12 on the VPS, none (null) on RunPod, where the power says how many. */
+export function slotsTop(side: SlotsSide): number | null {
+  const top = LIMIT.top[side === 'runpod' ? 'runpod' : 'vps'];
+  return typeof top === 'number' && top >= 1 ? Math.trunc(top) : null;
+}
+
+/** The slot setting as it is kept: automatic, or his own number in its place. */
+export interface SlotSetting { mode: SlotMode; slots: number | null; by: string; at: string }
+
+/** His own number, when it is one: a whole number of 1 or more ("14", 14). There is no top here; the side has it. */
+export function ownSlotsValue(v: unknown): number | null {
+  return rangeValue(v, OWN_SLOTS_MIN, SLOTS_SANE);
+}
+
+/** The setting as it is read: anything missing or wrong is automatic, how it starts out. */
+export function normSlotSetting(raw: unknown): SlotSetting {
+  const x: Rec = isObj(raw) ? raw : {};
+  const slots = x.mode === 'own' ? ownSlotsValue(x.slots) : null;
+  return { mode: slots !== null ? 'own' : 'automatic', slots, by: text(x.by, 120), at: text(x.at, 40) };
+}
+
+/** Is it how it starts out (then nothing is kept of it). */
+export const slotSettingIsDefault = (s: SlotSetting): boolean => normSlotSetting(s).mode === SLOT_MODE_DEFAULT;
+
+/** The setting as the power model takes it. */
+export const slotSettingForPower = (s: SlotSetting): { mode: 'automatic' } | { mode: 'own'; slots: number } => {
+  const n = normSlotSetting(s);
+  return n.mode === 'own' && n.slots !== null ? { mode: 'own', slots: n.slots } : { mode: 'automatic' };
+};
+
+/**
+ * A change of the setting: `{ slots: 14 }` (or `{ mode: 'own', slots }`) for his own number, `{ mode: 'automatic' }`
+ * (or `{ slots: 'automatic' }`) to go back. `on` is the side the slots are on: past its fixed top a number is refused
+ * (the VPS; RunPod has none). Refused when it is neither; nothing is changed then.
+ */
+export function changeSlotSetting(cur: unknown, patch: unknown, o: { on?: SlotsSide; by?: unknown; at?: string } = {}): { next: SlotSetting; changed: boolean; from: string; to: string } {
+  const was = normSlotSetting(cur);
+  const p: Rec = isObj(patch) ? patch : { slots: patch };
+  const word = fold(p.mode ?? (typeof p.slots === 'string' ? p.slots : '')).replace(/[^a-z]/g, '');
+  const auto = word === 'automatic' || word === 'auto' || word === 'backtoautomatic' || p.automatic === true;
+  const said = (s: SlotSetting) => (s.mode === 'own' ? String(s.slots) : 'automatic');
+  let next: SlotSetting;
+  if (auto) next = { mode: 'automatic', slots: null, by: text(o.by, 120), at: o.at || now() };
+  else {
+    const n = ownSlotsValue(p.slots);
+    const top = slotsTop(o.on ?? SLOTS_SIDE_DEFAULT);
+    if (n === null) throw new Refused(`the slot limit is "automatic" or a whole number of ${OWN_SLOTS_MIN} or more`, 'invalid');
+    if (top !== null && n > top) throw new Refused(`on the VPS the step slots stop at ${top}; on RunPod slots there is no fixed top`, 'invalid');
+    next = { mode: 'own', slots: n, by: text(o.by, 120), at: o.at || now() };
+  }
+  const changed = was.mode !== next.mode || was.slots !== next.slots;
+  return { next: changed ? next : was, changed, from: said(was), to: said(next) };
+}
+
+/** The slot limit in force, as `slotlimit.ts` hands it over and everyone reads it. */
+export interface SlotLimit {
+  $axf: string;
+  /** how many steps may run at once (0 = nothing can run now: new steps wait) */
+  limit: number;
+  mode: SlotMode;
+  /** what automatic gives */
+  automatic: number;
+  /** his own number; null while automatic */
+  own: number | null;
+  /** the side the slots are on */
+  on: SlotsSide;
+  /** the fixed top of that side; null = none */
+  top: number | null;
+  /** cpu | memory | spending | accounts */
+  runsOutFirst: string;
+  /** why, in one line */
+  why: string;
+  /** his own number is more than the power can carry: what it says, with what would be needed ('' = it is not) */
+  tooHigh: string;
+  /** true until enough steps were measured */
+  guess: boolean;
+  at: string;
+}
+
+/** A slot limit as it is read; null when it is not one (then the number set by hand holds). */
+export function normSlotLimit(raw: unknown): SlotLimit | null {
+  const x: Rec | null = isObj(raw) ? raw : null;
+  if (!x || !Number.isInteger(x.limit) || x.limit < 0 || x.limit > SLOTS_SANE) return null;
+  const on: SlotsSide = x.on === 'runpod' ? 'runpod' : 'vps';
+  const top = slotsTop(on);
+  const whole = (v: unknown): number | null => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= SLOTS_SANE ? (v as number) : null);
+  const own = x.mode === 'own' ? ownSlotsValue(x.own) : null;
+  return {
+    $axf: SLOT_LIMIT_SCHEMA, limit: top === null ? x.limit : Math.min(x.limit, top), mode: own !== null ? 'own' : 'automatic',
+    automatic: whole(x.automatic) ?? x.limit, own, on, top,
+    runsOutFirst: typeof x.runsOutFirst === 'string' && x.runsOutFirst in RUNS_OUT_SAID ? x.runsOutFirst : 'cpu',
+    why: text(x.why, 600), tooHigh: text(x.tooHigh, 900), guess: x.guess === true, at: text(x.at, 40),
+  };
+}
+
+/** Where the number of step slots came from, in one line: the power and what runs out first, or his own number. */
+export function slotLimitFrom(l: SlotLimit): string {
+  const side = SLOTS_SIDE_SAID[l.on];
+  if (l.mode === 'own') return l.tooHigh || `Your own number, ${l.own}. Automatic would give ${l.automatic} on ${side}.`;
+  return `Automatic, from the power on ${side}. ${l.why}`.trim();
+}
+
+/** The worked-out limit put on a document's control the way the model reads it (after `openDoc`; never saved). */
+export function withSlotLimit(doc: Doc, limit: unknown): Doc {
+  const l = normSlotLimit(limit);
+  const c: Rec = isObj(doc.control) ? doc.control : {};
+  if (l) doc.control = { ...c, slotLimit: l }; else if ('slotLimit' in c) { const { slotLimit: _gone, ...rest } = c; doc.control = rest; }
+  return doc;
+}
+
 /* ------------------------------------------------------------------ the brake: pause, cap, step slots, queue limit
  *
  * The numbers (builds at once, step slots, the queue limit, the step time cap, the loop check's limits) are settings
@@ -1051,6 +1331,8 @@ export function normControl(c: unknown): Rec {
   out.capLog = capLog(x.capLog);
   if (slotsValue(x.stepSlots) !== null) out.stepSlots = slotsValue(x.stepSlots);
   out.stepSlotsLog = capLog(x.stepSlotsLog, slotsValue, SLOTS);
+  const lim = normSlotLimit(x.slotLimit); // the limit worked out from the power, when one was handed over
+  if (lim) out.slotLimit = lim;
   if (stepCapValue(x.stepCap) !== null) out.stepCap = stepCapValue(x.stepCap);
   out.stepCapLog = capLog(x.stepCapLog, stepCapValue, STEP_CAP);
   const lc: Rec = isObj(x.loopCheck) ? x.loopCheck : {};
@@ -1075,13 +1357,24 @@ export function stepRuns(doc: Doc): Rec[] {
   return out.sort((a, b) => (a.since < b.since ? -1 : a.since > b.since ? 1 : 0));
 }
 
-/** The step slots: total (the setting), used, free, over, one row per slot; with `itemId` also what that build may take. */
+/**
+ * The step slots: total, used, free, over, one row per slot; with `itemId` also what that build may take.
+ *
+ * `total` is the slot limit worked out from the power when one was handed over (`withSlotLimit`: `from` = `power`,
+ * with its `mode`, `why` and the `limit` itself), else the number set by hand (`from` = `setting`). `max` is the fixed
+ * top: 12 for the number set by hand and on the VPS, null on RunPod, where there is none. A limit under what runs
+ * now ends nothing: `over` is true, `free` is 0 and new steps wait.
+ */
 export function stepSlots(doc: Doc, itemId = ''): Rec {
   const c = normControl(doc.control);
-  const total: number = c.stepSlots ?? SLOTS;
+  const lim: SlotLimit | null = c.slotLimit ?? null;
+  const total: number = lim ? lim.limit : c.stepSlots ?? SLOTS;
   const runs = stepRuns(doc);
   const rows = [...runs.map((r, i) => ({ slot: i + 1, ...r })), ...Array.from({ length: Math.max(0, total - runs.length) }, (_, i) => ({ slot: runs.length + i + 1, empty: true }))];
-  const out: Rec = { total, default: SLOTS, min: SLOTS_MIN, max: SLOTS_MAX, used: runs.length, free: Math.max(0, total - runs.length), over: runs.length > total, slots: rows, log: c.stepSlotsLog };
+  const out: Rec = {
+    total, default: SLOTS, min: lim ? 0 : SLOTS_MIN, max: lim ? lim.top : SLOTS_MAX, used: runs.length, free: Math.max(0, total - runs.length), over: runs.length > total, slots: rows, log: c.stepSlotsLog,
+    from: lim ? 'power' : 'setting', mode: lim ? lim.mode : 'own', why: lim ? slotLimitFrom(lim) : `Set by hand: ${total}.`, limit: lim,
+  };
   if (itemId) {
     const ahead = slotsAhead(doc, itemId);
     const reserved = ahead.reduce((n, a) => n + a.due, 0);
@@ -1128,7 +1421,7 @@ export function control(doc: Doc, lane = 'live'): Rec {
   const c = normControl(doc.control);
   const cap: number = c.cap ?? CAP;
   const capLogRows = c.capLog;
-  for (const k of ['cap', 'capLog', 'stepSlots', 'stepSlotsLog', 'stepCap', 'stepCapLog', 'loopCheck', 'loopCheckLog', 'queueLimit', 'queueLimitLog']) delete c[k];
+  for (const k of ['cap', 'capLog', 'stepSlots', 'stepSlotsLog', 'slotLimit', 'stepCap', 'stepCapLog', 'loopCheck', 'loopCheckLog', 'queueLimit', 'queueLimitLog']) delete c[k];
   const running = activeIn(doc, 'live');
   const active = running.length;
   const room = c.paused ? 0 : Math.max(0, cap - active);
@@ -1515,7 +1808,7 @@ export function pipelineReport(doc: Doc, report: unknown, by = 'pipeline'): Item
   const starting: string[] = srs.filter((sr) => sr.status === 'running' && runSteps(it).find((s) => s.id === sr.id)?.status !== 'running').map((sr) => sr.id);
   if (starting.length) { // a step run starts only in a free step slot
     const sl = stepSlots(doc, it.id);
-    if (starting.length > sl.free) throw new Refused(`every step slot is taken (${sl.used} of ${sl.total} step runs going); step ${starting.join(', ')} of ${q(it.title)} starts once a slot is free`, 'conflict');
+    if (starting.length > sl.free) throw new Refused(`every step slot is taken (${sl.used} of ${sl.total} step runs going); step ${starting.join(', ')} of ${q(it.title)} starts once a slot is free${sl.limit ? `. ${sl.why}` : ''}`, 'conflict');
     if (starting.length > sl.freeFor) {
       throw new Refused(`${SLOTS_AHEAD} (${sl.free} free, ${sl.reserved} kept for ${(sl.ahead as Rec[]).slice(0, 3).map((a) => `${q(a.title)} (${a.due})`).join(', ')}); step ${starting.join(', ')} of ${q(it.title)} starts once a slot is left over`, 'conflict');
     }
@@ -1658,7 +1951,7 @@ function applyDesign(it: Item, b: Rec, design: unknown, at: string, by: string):
   if (lost.length) throw no(`${lost.length === 1 ? 'step' : 'steps'} ${lost.slice(0, 5).map((p) => `${plan.indexOf(p) + 1} (${text(p.title, 60)})`).join(', ')} of the plan ${lost.length === 1 ? 'is' : 'are'} covered by no build step (nothing in the plan may be dropped)`);
   it.buildSteps = made;
   const slots = Math.trunc(Number(design.slots));
-  b.design = { at, by: text(by, 120), steps: made.length, from: plan.length, ...(Number.isFinite(slots) && slots > 0 ? { slots: Math.min(slots, SLOTS_MAX) } : {}) };
+  b.design = { at, by: text(by, 120), steps: made.length, from: plan.length, ...(Number.isFinite(slots) && slots > 0 ? { slots: Math.min(slots, SLOTS_SANE) } : {}) };
   history(it, it.status, it.status, by, `the splitter made ${made.length} build step${made.length === 1 ? '' : 's'} from the plan's ${plan.length} step${plan.length === 1 ? '' : 's'}; the plan is kept as it was written`);
 }
 

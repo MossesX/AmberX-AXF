@@ -21,6 +21,9 @@
  *     where it was; a sub-step can hold sub-steps; moving, copying, archiving or removing a step (and undoing it)
  *     leaves its sub-steps behind; or a plan saved without sub-steps is rewritten, or reads differently, when opened
  *   - a number Brett sets is saved outside its range, or a change of one is not recorded
+ *   - the switch (RunPod slots or VPS slots, the fallback, the most per day) does not start out on the VPS with no
+ *     row, is kept anywhere but one row of the state table, takes a wrong value, or loses a change; the day's spending
+ *     on build pods or "the phone was told" is not a row, or is marked by two callers at once
  *   - uninstalling the plugin leaves a row or a setting behind
  *   - a row of any table is not an object, uses the field kept for its owner's user id, or a store made for an owner
  *     does not write that id on every row and take it off as it reads
@@ -42,7 +45,7 @@ import { ARCHIVE_SCHEMA } from './model';
 import { fixId } from './importer';
 import * as Relay from './relay';
 import { KNOBS, OWNER_FIELD, SETTINGS, TABLES, knobRead, knobValue, mark as textMark, partRow, rowKey, sumOf, type Row } from './rows';
-import { StoreError, createStore, type StoreContext } from './store';
+import { ROW_SLOTS_DAY, ROW_SLOTS_SWITCH, StoreError, createStore, type StoreContext } from './store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const node = (name: string): Promise<any> => import(/* @vite-ignore */ `node:${name}`);
@@ -94,8 +97,16 @@ async function main() {
     const bare = String(fs.readFileSync(path.join(here, f), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     const hit = bare.match(STORES_RE);
     check(`${f} cannot write a file or use browser storage`, !hit, hit?.[0] ?? '');
-    const reach = bare.match(FILE_SYSTEM_RE);
+    // one file runs a step's command on the VPS and ends its processes (`dispatch.ts`): it may start a process and
+    // read /proc to find the step's processes, by exactly these two imports, and nothing else of the machine
+    const runsSteps = f === 'dispatch.ts';
+    const rest = runsSteps ? bare.replace(/import\('node:child_process'\)/g, '').replace(/import\('node:fs\/promises'\)/g, '') : bare;
+    const reach = rest.match(FILE_SYSTEM_RE);
     check(`${f} does not reach the file system`, !reach, reach?.[0] ?? '');
+    if (runsSteps) {
+      const used = [...new Set([...bare.matchAll(/\bfsp\s*\.\s*([A-Za-z]+)/g)].map((m) => m[1]!))].sort();
+      check('dispatch.ts, which runs a step\'s processes, only reads of the file system (the process list), and writes nothing', JSON.stringify(used) === JSON.stringify(['readFile', 'readdir']) && !/\bcp\s*\.\s*(?!spawn\b)[A-Za-z]+/.test(bare), used.join(', '));
+    }
     const cred = bare.match(CREDENTIAL_RE);
     check(`${f} holds no credential`, !cred, cred?.[0]?.slice(0, 30) ?? '');
   }
@@ -330,6 +341,37 @@ async function main() {
   await store.setKnob('buildsAtOnce', 2, 'amber', 'back to normal');
   const log = await fresh().knobLog();
   check('back on its default a number has no row; every change is recorded (who, when, from, to, why)', same(await settingsNow(), { stepSlots: 8 }) && same(log.map((c) => [c.key, c.from, c.to, c.by, c.why]), [['buildsAtOnce', 2, 3, 'brett', 'more room today'], ['stepSlots', 12, 8, 'brett', ''], ['buildsAtOnce', 3, 2, 'amber', 'back to normal']]) && log.every((c) => !!c.at), JSON.stringify(log));
+
+  /* ---------------------------------------------------------------- the switch: RunPod slots or VPS slots, one row on axHub */
+
+  {
+    const before = await rowsNow();
+    const start = await store.slotsSwitch();
+    check('the switch starts out on the VPS, the fallback off, no limit, with no row', start.where === 'vps' && start.fallbackToVps === false && start.mostPerDay === 0 && !before.includes(`state/${ROW_SLOTS_SWITCH}`) && same(await rowsNow(), before), JSON.stringify(start));
+    const on = await store.setSlotsSwitch({ where: 'runpod', mostPerDay: '7.50' }, 'brett', 'the VPS is throttled');
+    check('a change of it is one row of the plugin\'s state table in Postgres, and no setting, file or other row', same((await rowsNow()).filter((r) => !before.includes(r)), [`state/${ROW_SLOTS_SWITCH}`]) && same(await settingsNow(), { stepSlots: 8 }) && same(on.changes.map((c) => [c.key, c.from, c.to]), [['where', 'vps', 'runpod'], ['mostPerDay', 0, 7.5]]), JSON.stringify(on));
+    const read = await fresh().slotsSwitch();
+    check('a store that remembers nothing reads the same switch: the one setting, everywhere', same([read.where, read.fallbackToVps, read.mostPerDay, read.by], ['runpod', false, 7.5, 'brett']) && !!read.at, JSON.stringify(read));
+    const refused = (await Promise.all([{ where: 'aws' }, { fallbackToVps: 1 }, { mostPerDay: -2 }, { mostPerDay: 99999 }, {}, { where: 'vps', mostPerDay: 'x' }].map((p) => store.setSlotsSwitch(p).then(() => 'taken', (e) => (e instanceof StoreError && e.code === 'invalid' ? 'refused' : 'broke')))));
+    check('a value that is not one of its kind is refused, and the row is as it was', refused.every((r) => r === 'refused') && same(await fresh().slotsSwitch(), read), refused.join(', '));
+    await store.setSlotsSwitch({ fallbackToVps: true }, 'amber');
+    await store.setSlotsSwitch({ fallbackToVps: true }, 'amber');
+    const log = await fresh().slotsSwitchLog();
+    check('every change is recorded once with who, when, from, to and why; the same value again is no change', same(log.map((c) => [c.key, c.from, c.to, c.by, c.why]), [['where', 'vps', 'runpod', 'brett', 'the VPS is throttled'], ['mostPerDay', 0, 7.5, 'brett', 'the VPS is throttled'], ['fallbackToVps', false, true, 'amber', '']]) && log.every((c) => !!c.at), JSON.stringify(log));
+
+    const day = '2027-01-02';
+    check('a day nobody looked at has nothing spent, and no row', same(await store.slotsDay(day), { day, base: 0, spent: 0, noticed: false }) && !(await rowsNow()).includes(`state/${ROW_SLOTS_DAY}`));
+    const first = await store.slotsDayUpdate(day, 3);
+    const later = await store.slotsDayUpdate(day, 3.004);
+    const rowAfter = JSON.stringify(await real.table('state').get(ROW_SLOTS_DAY));
+    const more = await store.slotsDayUpdate(day, 4.25);
+    check('the day\'s spending on build pods counts from the pool\'s total when the day began, as one row; a look that adds under a cent writes nothing', same(first.day, { day, base: 3, spent: 0, noticed: false }) && later.day.spent === 0.004 && rowAfter === JSON.stringify({ day, base: 3, spent: 0, noticed: false }) && more.day.spent === 1.25 && (await fresh().slotsDay(day)).spent === 1.25, JSON.stringify([first, later, rowAfter, more]));
+    const told = [...await Promise.all([store.slotsDayUpdate(day, null, { noticed: true }), store.slotsDayUpdate(day, null, { noticed: true })]), await fresh().slotsDayUpdate(day, 4.25, { noticed: true })];
+    check('"the phone was told" is marked by one caller only, however many ask at once, and is kept', told.filter((t) => t.first).length === 1 && (await fresh().slotsDay(day)).noticed === true && (await fresh().slotsDay(day)).spent === 1.25, JSON.stringify(told));
+    check('the next day reads as new: nothing spent, not told', same(await store.slotsDay('2027-01-03'), { day: '2027-01-03', base: 0, spent: 0, noticed: false }) && same((await store.slotsDayUpdate('2027-01-03', 5)).day, { day: '2027-01-03', base: 5, spent: 0, noticed: false }));
+    await store.setSlotsSwitch({ where: 'vps', fallbackToVps: false, mostPerDay: 0 }, 'brett');
+    check('set back to how it starts out it reads as the start again', (await fresh().slotsSwitch()).where === 'vps' && (await fresh().slotsSwitch()).mostPerDay === 0 && (await fresh().slotsSwitchLog()).length === 6);
+  }
 
   /* ---------------------------------------------------------------- whose row it is: every row has room for its owner's user id */
 

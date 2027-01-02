@@ -21,10 +21,24 @@
  *   take      the last reading of the old Build Studio is fresh and says its pipeline is off
  *   release   no pipeline has said hello here in the last 10 minutes (or it said it is off)
  *
- * Pure: no I/O.
+ * Running a step goes through here too (`runStep`): only while this one drives, through `dispatch.ts` (where the step
+ * runs, and running it there), and where it runs (RunPod or VPS) is written on the step before anything starts, so
+ * each slot can show it (`placeOf`, `slotsWithPlace`). What the step really uses (CPU, memory, time) is measured from
+ * the moment it is placed until it ends (`measure.ts`), and one row is written for it: done, failed or stopped.
+ * Measuring never fails or slows a step: it throws nothing, and nobody waits for its row.
+ *
+ * How many steps run at once follows the slot limit worked out from the power (`slotlimit.ts`, handed in as
+ * `slots`): a step takes a slot before anything starts and gives it back when it ends, however it ends. With every
+ * slot taken the step is not started: it is back in line with the reason, and it starts once a slot is free. A limit
+ * that came down (a pod was lost, his own number) ends no step that runs.
+ *
+ * Pure: no I/O of its own (`runStep` is handed the dispatch, the way to write, the measuring and the slot limit).
  */
 import { HELLO_MAX_MS, status as pipelineStatus } from './pipeline';
-import { Refused, now, type Doc, type Item, type Rec } from './model';
+import { Refused, find, findStep, now, runSteps, type Doc, type Item, type Rec, type Step } from './model';
+import type { Measure, MeasureRun } from './measure';
+import { WHERES, WHERE_SAID, waitingOutcome, type Dispatch, type Placed, type RunOptions, type StepJob, type StepOutcome, type Where } from './dispatch';
+import type { SlotLimiter } from './slotlimit';
 
 export const DRIVER_SCHEMA = 'build-studio-driver@1';
 /** The part of the store document the lock is kept in. */
@@ -145,4 +159,106 @@ export function view(doc: Doc, atMs = Date.now()): Rec {
     sync: d.sync ? { ...d.sync, minutesAgo: Math.max(0, Math.round((atMs - Date.parse(d.sync.at)) / 60000)) } : null,
     canSwitch: !problem, blocked: problem, switchTo: on ? 'old' : 'new', log: [...d.log].reverse(),
   };
+}
+
+/* ------------------------------------------------------------------ running a step: where, and the record of it */
+
+/** Where a step runs (or last ran), as it is kept on the step (`place`) and shown on its slot. */
+export interface StepPlace { where: Where; said: string; pod: string; podName: string; at: string }
+
+/** Where a step runs, read from the step. Nothing kept (a step from before this, or one that never ran) = null. */
+export function placeOf(st: Step | null | undefined): StepPlace | null {
+  const p: unknown = st?.place;
+  if (!isObj(p) || !(WHERES as readonly string[]).includes(p.where)) return null;
+  const where = p.where as Where;
+  return { where, said: WHERE_SAID[where], pod: t(p.pod, 80), podName: t(p.podName, 120), at: t(p.at, 40) };
+}
+
+/**
+ * Write on a step where it runs. Refused while the old one drives, or for a pipeline from before a hand-over
+ * (`epoch`): a step is never started from here then.
+ */
+export function placeStep(doc: Doc, build: unknown, step: unknown, p: { where: Where; pod?: string; podName?: string }, o: { epoch?: unknown; at?: string } = {}): StepPlace {
+  mustDrive(doc, 'pipeline');
+  mustBeNow(doc, o.epoch);
+  if (!(WHERES as readonly string[]).includes(p?.where)) throw new Refused(`a step runs on one of: ${WHERES.map((w) => WHERE_SAID[w]).join(', ')}`, 'invalid');
+  const it = find(doc, build);
+  const [, st] = findStep(it, step, runSteps(it));
+  const place: StepPlace = { where: p.where, said: WHERE_SAID[p.where], pod: p.where === 'runpod' ? t(p.pod, 80) : '', podName: p.where === 'runpod' ? t(p.podName, 120) : '', at: o.at || now() };
+  st.place = place;
+  return place;
+}
+
+/** The step slots (`model.stepSlots`) with where each running step runs: `where`, `whereSaid`, `pod` on its row. */
+export function slotsWithPlace(doc: Doc, slots: Rec): Rec {
+  const rows: Rec[] = Array.isArray(slots?.slots) ? slots.slots : [];
+  return {
+    ...slots,
+    slots: rows.map((row) => {
+      if (row.empty) return row;
+      const it = doc.items.find((x) => x.id === row.id);
+      const p = it ? placeOf(runSteps(it).find((s) => s.id === row.step)) : null;
+      // a step started before places were kept ran where every step ran: the VPS
+      return { ...row, where: p?.where ?? 'vps', whereSaid: p?.said ?? WHERE_SAID.vps, pod: p?.podName || p?.pod || '' };
+    }),
+  };
+}
+
+/** What the pipeline reports for a step when its run is over: done only when it is; a step that is back in line is to do again. */
+export function stepReport(step: string, out: StepOutcome): Rec {
+  const on = out.podName ? `${out.said} (${out.podName})` : out.said;
+  if (out.state === 'done') return { id: step, status: 'done', result: `Done on ${on}${out.commit ? `: branch ${out.branch} at ${out.commit.slice(0, 12)}` : ''}.` };
+  if (out.state === 'back' || out.state === 'stopped') return { id: step, status: 'todo', result: out.why || (out.state === 'back' ? 'The step is back in line.' : 'The step was stopped.') };
+  return { id: step, status: 'failed', result: out.why || `The step failed on ${on}.`, error: out.why || out.state };
+}
+
+/** What `runStep` is handed: the dispatch, the way a change is written (on the rows, checked there), and the measuring. */
+export interface RunIo {
+  dispatch: Dispatch;
+  change<T>(fn: (doc: Doc) => T): Promise<T>;
+  /** measures what the step uses and writes its row (`createMeasure`); not given = nothing is measured */
+  measure?: Pick<Measure, 'start'>;
+  /** the slot limit worked out from the power (`createSlotLimit`); not given = only the model's step slots hold */
+  slots?: Pick<SlotLimiter, 'take' | 'release'>;
+}
+
+/**
+ * Run one step through the dispatch. Only while this Build Studio drives (and for the pipeline of this hand-over):
+ * else it is refused and nothing starts. Where it runs is written on the step first; the answer is the run's result
+ * with what to report for the step.
+ *
+ * Measuring starts when the step is placed and ends with it, however it ends (a run that throws is measured as
+ * failed). An error in measuring is the measuring's own to note: the step goes on and its result is the same.
+ *
+ * With a slot limit handed in, the step takes a slot first. Every slot taken = nothing is started, placed or
+ * measured: the answer is `back` (in line again, to do) with the limit's reason. The slot is given back when the run
+ * is over, also when it throws or its pod was lost.
+ */
+export async function runStep(io: RunIo, job: StepJob & { build: string; step: string }, o: { epoch?: unknown; onLog?: RunOptions['onLog'] } = {}): Promise<StepOutcome & { report: Rec }> {
+  let measuring: MeasureRun | null = null;
+  const endMeasuring = (out: StepOutcome | null) => { try { measuring?.end(out ?? { state: 'failed' }); } catch { /* measuring never fails a step */ } measuring = null; };
+  if (io.slots) {
+    const seat = await io.slots.take(job.id);
+    if (!seat.ok) {
+      const waits = waitingOutcome(job, seat.on, seat.why);
+      return { ...waits, report: stepReport(job.step, waits) };
+    }
+  }
+  let out: StepOutcome;
+  try {
+    out = await io.dispatch.run(job, {
+      onPlaced: async (p: Placed) => {
+        await io.change((doc) => placeStep(doc, job.build, job.step, p, { epoch: o.epoch }));
+        try { measuring = io.measure?.start(job, p) ?? null; } catch { measuring = null; }
+      },
+      ...(o.onLog ? { onLog: o.onLog } : {}),
+    });
+  } catch (e) {
+    endMeasuring(null);
+    io.slots?.release(job.id);
+    throw e;
+  }
+  io.slots?.release(job.id);
+  endMeasuring(out);
+  return { ...out, report: stepReport(job.step, out) };
 }

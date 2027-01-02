@@ -1,0 +1,91 @@
+{
+  "$axf": "runpod-lessons@1",
+  "title": "RunPod from nothing to a running pod",
+  "checkedAt": "2027-01-02",
+  "checkedAgainst": "https://docs.runpod.io",
+  "steps": [
+    {
+      "id": "account",
+      "title": "Make the account or sign in",
+      "what": "A RunPod account is where your pods, your credits and your keys live. Make one with your email, or sign in if you already have one. You type the email and password yourself, on RunPod's own page; Claude never sees them.",
+      "why": "Nothing on RunPod works without an account: no credits, no pods, no key for axHub.",
+      "cost": "Free. Making an account costs nothing.",
+      "yours": "You type this yourself: the email, the password and any code RunPod sends you.",
+      "go": [
+        { "kind": "website", "label": "Open RunPod's sign-in page", "address": "https://console.runpod.io/login" }
+      ],
+      "doc": "https://docs.runpod.io/get-started/manage-accounts"
+    },
+    {
+      "id": "credits",
+      "title": "Add credits",
+      "what": "RunPod is paid up front: you buy credits with a card, and every pod uses them up while it runs. Open Billing and add the smallest amount RunPod takes.",
+      "why": "A pod cannot start with no credits. Starting small keeps a mistake cheap while you learn.",
+      "cost": "What you choose to add. RunPod's docs say credits cannot be refunded, so start with the smallest amount.",
+      "yours": "You pay this yourself, on RunPod's own page. Claude never presses a pay button and never sees the card.",
+      "paid": true,
+      "go": [
+        { "kind": "website", "label": "Open Billing on RunPod", "address": "https://console.runpod.io/user/billing" }
+      ],
+      "doc": "https://docs.runpod.io/accounts-billing/billing"
+    },
+    {
+      "id": "pods",
+      "title": "What a pod is: CPU or GPU",
+      "what": "A pod is one computer you rent from RunPod by the hour. A GPU pod has a graphics card, for AI models and pictures. A CPU pod has only processor cores and memory, and costs much less.",
+      "why": "Builds need processor cores and memory, not a graphics card, so a CPU pod is the right one for them and the cheap one.",
+      "cost": "Nothing: this step is only reading.",
+      "go": [
+        { "kind": "website", "label": "Read about pods on RunPod", "address": "https://docs.runpod.io/pods/overview" }
+      ],
+      "doc": "https://docs.runpod.io/pods/overview"
+    },
+    {
+      "id": "start",
+      "title": "Start a small CPU pod",
+      "what": "Open the Pods tab and start the smallest CPU pod. The price per hour is shown first, and nothing starts until you say yes.",
+      "why": "Starting one small pod, on purpose, shows you what a pod is, what it costs and how long it takes to come up.",
+      "cost": "Cents an hour for the smallest CPU pod, taken from your credits while it runs. The exact price per hour is shown before it starts.",
+      "paid": true,
+      "go": [
+        { "kind": "tab", "label": "Open the Pods tab", "tab": "pods" }
+      ],
+      "doc": "https://docs.runpod.io/pods/manage-pods"
+    },
+    {
+      "id": "logs",
+      "title": "Look at its logs, then stop it",
+      "what": "Open the pod in the Pods tab and read its log: the lines the computer writes as it starts and works. Then press Stop.",
+      "why": "The log is how you see what a pod is doing or why it failed. Stopping it right after means you only pay for the minutes you used.",
+      "cost": "It costs while it runs; once it is stopped the computer costs nothing, only its disk a little.",
+      "go": [
+        { "kind": "tab", "label": "Open the Pods tab", "tab": "pods" }
+      ],
+      "doc": "https://docs.runpod.io/pods/manage-pods"
+    },
+    {
+      "id": "stop-terminate",
+      "title": "Stop or terminate",
+      "what": "Stop turns the computer off and keeps its volume disk, with your files on it. Terminate deletes the pod and its disk for good. In this app, terminate is called Delete.",
+      "why": "A stopped pod still costs: RunPod keeps charging for its volume disk until you terminate it. Terminate a pod you no longer need.",
+      "cost": "Stopped: the volume disk is still charged, a little every month. Terminated: nothing more, and the files cannot be brought back.",
+      "go": [
+        { "kind": "tab", "label": "Open the Pods tab", "tab": "pods" }
+      ],
+      "doc": "https://docs.runpod.io/pods/storage/types"
+    },
+    {
+      "id": "api-key",
+      "title": "Make an API key for axHub",
+      "what": "An API key is a long password that lets this app start and stop pods for you. Make one on RunPod's Settings page, then paste it in Connect. It goes straight into axHub's secret store.",
+      "why": "With the key, the app and the build pipeline can run pods without you opening RunPod's site each time. It lives only in axHub's secret store: never paste it into a chat.",
+      "cost": "Free. The key itself costs nothing; the pods it starts do, and each still asks you first.",
+      "yours": "You make and paste the key yourself. Claude never reads it, and it is never shown again once it is kept.",
+      "go": [
+        { "kind": "website", "label": "Open API keys on RunPod", "address": "https://console.runpod.io/user/settings" },
+        { "kind": "connect", "label": "Open Connect to put the key in axHub" }
+      ],
+      "doc": "https://docs.runpod.io/get-started/api-keys"
+    }
+  ]
+}
