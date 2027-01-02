@@ -1,7 +1,7 @@
 /**
  * The page reader on a made-up copy of the RunPod pages (fixtures/pages.ts).
  *
- *   npx -y tsx apps/devconsole/plugins/runpod/browser/page-reader.test.ts
+ *   npx -y tsx services/runpod-browser/page-reader.test.ts
  *
  * Fails when:
  *   - a password, sign-in code, card number, expiry, security code or new key shows in what Claude reads, or

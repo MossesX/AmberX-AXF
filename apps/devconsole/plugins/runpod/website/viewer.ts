@@ -53,9 +53,9 @@ export const WEBSITE_TITLE = 'Website';
 export const WEBSITE_HOME = 'https://console.runpod.io/';
 /** The sites the service lets through (its own list decides; this is only for plain words before asking). */
 export const WEBSITE_SITES = Object.freeze(['runpod.io', '*.runpod.io']);
-/** The multipart boundary of the service's live picture (browser/src/stream.ts). */
+/** The multipart boundary of the service's live picture (services/runpod-browser/src/stream.ts). */
 export const STREAM_BOUNDARY = 'axfframe';
-/** The most the service takes in one `type` (browser/src/stream.ts); longer text is sent in pieces. */
+/** The most the service takes in one `type` (services/runpod-browser/src/stream.ts); longer text is sent in pieces. */
 export const MAX_TYPE = 4000;
 /** The keys the service's input channel takes. */
 export const WEBSITE_KEYS = Object.freeze(['Enter', 'Backspace', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Delete', 'Home', 'End', 'PageUp', 'PageDown']);

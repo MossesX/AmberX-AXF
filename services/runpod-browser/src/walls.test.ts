@@ -4,7 +4,7 @@
  * profile (unreadable without the key, one person's only, Sign out and forget leaves nothing), and a made-up human
  * check page that hands the window to Brett and stops everything else.
  *
- *   npx -y tsx apps/devconsole/plugins/runpod/browser/src/walls.test.ts
+ *   npx -y tsx services/runpod-browser/src/walls.test.ts
  *
  * Chromium is stood in by test/fake-chromium.mjs; names are looked up by a made-up resolver, so nothing leaves the
  * machine. Processes of the stand-in are counted before and after, so nothing is left behind.
@@ -21,7 +21,7 @@ import { gzipSync } from 'node:zlib';
 import { MAX_PASS_MS, ownerOnly, signPass, type Pass } from './auth';
 import { chromiumArgs } from './browser';
 import { CHECK_PROVIDERS, createPolicy, humanCheckOf, isInternalAddress, isInternalName, proxyArgs, startWallProxy } from './policy';
-import { createProfiles, fileVault, keyFromHost, keyFromValue, packDir, unpackTo, unseal, vaultId } from './profile';
+import { createProfiles, hostVault, keyFromHost, keyFromValue, packDir, unpackTo, unseal, vaultId, type Vault } from './profile';
 import { createBrowserService, httpHandler } from './server';
 import { CdpPipe, PageStream } from './stream';
 
@@ -37,6 +37,16 @@ function check(name: string, ok: unknown, detail: unknown = '') {
   console.error(`FAIL ${name}${detail !== '' ? `\n     ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : ''}`);
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** A stand-in for axHub's vault in the test only: one file per id in a scratch folder, so the test can look at what is kept. */
+function folderVault(dir: string): Vault {
+  const file = (id: string) => join(dir, `${id}.profile`);
+  return {
+    async read(id) { try { return readFileSync(file(id)); } catch { return null; } },
+    async write(id, blob) { mkdirSync(dir, { recursive: true, mode: 0o700 }); writeFileSync(file(id), blob, { mode: 0o600 }); },
+    async remove(id) { rmSync(file(id), { force: true }); },
+    async has(id) { return existsSync(file(id)); },
+  };
+}
 const codeOf = async (fn: () => unknown): Promise<string> => { try { await fn(); return 'ok'; } catch (e) { return String((e as { code?: string })?.code ?? 'threw'); } };
 
 function running(): number[] {
@@ -264,7 +274,7 @@ async function main() {
     const key = randomBytes(32);
     const vaultDir = join(tmp, 'vault');
     const root = join(tmp, 'p3');
-    const profiles = createProfiles({ root, vault: fileVault(vaultDir), key: keyFromValue(key) });
+    const profiles = createProfiles({ root, vault: folderVault(vaultDir), key: keyFromValue(key) });
     const svc = createBrowserService({ binary: FAKE, profileRoot: root, policy, profiles });
     const s = await svc.start('brett');
     check('profile: kept, with a key from the secret store', s.profile.kept === true && s.profile.why === null, s.profile);
@@ -325,7 +335,7 @@ async function main() {
     await svc.forget('brett');
 
     // no key: the session runs, nothing is kept
-    const noKey = createProfiles({ root: join(tmp, 'p4'), vault: fileVault(join(tmp, 'vault2')), key: keyFromValue(null) });
+    const noKey = createProfiles({ root: join(tmp, 'p4'), vault: folderVault(join(tmp, 'vault2')), key: keyFromValue(null) });
     const svc2 = createBrowserService({ binary: FAKE, profileRoot: join(tmp, 'p4'), policy, profiles: noKey });
     const nk = await svc2.start('brett');
     check('no key: it runs, and says the sign-in is not kept', nk.state === 'running' && nk.profile.kept === false && nk.profile.why === 'no_key', nk.profile);
@@ -341,6 +351,47 @@ async function main() {
     const bad = keyFromHost('http://host/key', SECRET, (async () => new Response('{"key":"c2hvcnQ="}')) as typeof fetch);
     check('key: a short key is not taken', (await bad()) === null);
     check('key: no address, no key', (await keyFromHost('', SECRET)()) === null);
+
+    // the vault is on axHub through the host: every call carries the shared secret, the blob goes whole, nothing is written here
+    const held = new Map<string, Buffer>();
+    const seen: string[] = [];
+    const hubFetch = (async (u: unknown, init: any = {}) => {
+      const url = String(u); const method = String(init.method ?? 'GET');
+      seen.push(`${method} ${url}`);
+      if (init.headers?.authorization !== `Bearer ${SECRET}`) return new Response('', { status: 401 });
+      const id = decodeURIComponent(url.slice(url.lastIndexOf('/') + 1));
+      if (method === 'PUT') { held.set(id, Buffer.from(init.body)); return new Response(null, { status: 204 }); }
+      if (method === 'DELETE') { const had = held.delete(id); return new Response(null, { status: had ? 204 : 404 }); }
+      const b = held.get(id);
+      if (!b) return new Response('', { status: 404 });
+      return new Response(method === 'HEAD' ? null : new Uint8Array(b), { status: 200 });
+    }) as typeof fetch;
+    const hub = hostVault('http://host/vault/', SECRET, hubFetch);
+    const vid = vaultId('brett');
+    check('vault: nothing kept yet reads as none', (await hub.read(vid)) === null && (await hub.has(vid)) === false);
+    await hub.write(vid, blob);
+    check('vault: a sealed copy is kept on axHub, whole', held.get(vid)?.equals(blob) === true && (await hub.has(vid)) === true);
+    check('vault: it reads back the same bytes', (await hub.read(vid))?.equals(blob) === true);
+    check('vault: the address names the hash, never the person', seen.every((l) => l.includes(`http://host/vault/${vid}`) && !l.includes('brett')), seen);
+    await hub.remove(vid);
+    check('vault: forget removes it from axHub', !held.has(vid) && (await hub.read(vid)) === null);
+    const wrong = hostVault('http://host/vault', 'not-the-secret', hubFetch);
+    check('vault: without the shared secret it is refused, never taken as empty', (await codeOf(() => wrong.read(vid))) === 'threw' && (await codeOf(() => wrong.write(vid, blob))) === 'threw');
+    const hubProfiles = createProfiles({ root: join(tmp, 'p5'), vault: hub, key: keyFromValue(key) });
+    await hubProfiles.open('brett');
+    mkdirSync(join(hubProfiles.dirFor('brett'), 'Default'), { recursive: true });
+    writeFileSync(join(hubProfiles.dirFor('brett'), 'Default', 'Cookies'), COOKIE);
+    const hs = await hubProfiles.seal('brett');
+    check('vault: a profile sealed on axHub is kept and no plain copy is left', hs.kept && held.has(vid) && !existsSync(hubProfiles.dirFor('brett')) && !held.get(vid)!.includes(Buffer.from('topsecret')), hs);
+    const ho = await hubProfiles.open('brett');
+    check('vault: the next start opens it from axHub', ho.restored && readFileSync(join(hubProfiles.dirFor('brett'), 'Default', 'Cookies'), 'utf8') === COOKIE, ho);
+    check('vault: hasKept asks axHub', (await hubProfiles.hasKept('brett')) === true);
+    await hubProfiles.forget('brett');
+    check('vault: forget leaves nothing on axHub and nothing here', !held.has(vid) && !existsSync(hubProfiles.dirFor('brett')) && (await hubProfiles.hasKept('brett')) === false);
+    const downProfiles = createProfiles({ root: join(tmp, 'p6'), vault: hostVault('http://host/vault', SECRET, (async () => new Response('', { status: 503 })) as typeof fetch), key: keyFromValue(key) });
+    const down = await downProfiles.open('brett');
+    check('vault: axHub not answering starts signed out, the session still runs', down.restored === false && existsSync(downProfiles.dirFor('brett')), down);
+    downProfiles.wipe('brett');
 
     // packing: nothing lands outside the folder
     const evil = Buffer.concat([Buffer.from('AXFPK1\n'), (() => { const h = Buffer.alloc(10); h.writeUInt16BE(8, 0); h.writeUInt32BE(0, 2); h.writeUInt32BE(1, 6); return h; })(), Buffer.from('../evil1'), Buffer.from('x')]);

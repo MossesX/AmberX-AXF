@@ -1,0 +1,7 @@
+{
+  "id": "devconsole-runpod-builds",
+  "job": "console",
+  "what": "RunPod Builds tab (the plugin runpod-builds): keeps the shell's plugin contract and the tab contract, asks for no pod, its pages are page@1 and editable, it only watches the build slots (nothing it shows or sends can start, stop or queue a build or change the switch), a tap opens the build or the switch in Build Studio, it works by voice, and uninstalled it leaves nothing behind. Made-up answers only",
+  "run": "npx -y tsx apps/devconsole/plugins/runpod-builds/screen.test.ts",
+  "paths": ["apps/devconsole/plugins/runpod-builds/", "apps/devconsole/plugins/runpod/tabs/", "apps/devconsole/server/files.ts", "apps/devconsole/server/plugins.ts", "framework/core/amberx-shell.ts", "framework/core/amberx-plugin-contract.ts", "framework/core/amberx-plugin-loader.ts", "framework/core/edit-pages.ts", "framework/cli/ci-checks.d/devconsole-runpod-builds.json"], "note": "axf-not-plugin:runpod-builds (the new console's own plugin folder, not the old console's plugin)"
+}

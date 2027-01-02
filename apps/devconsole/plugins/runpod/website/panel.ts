@@ -27,7 +27,27 @@
 import type { BusRun } from '../tabs/contract';
 import { mountViewer, WEBSITE_TAB, WEBSITE_TITLE, type BrowserClient, type Timers, type Website } from './viewer';
 import type { Highlighter } from './highlight';
-import type { WindowHandle, Windows } from '../../../../../framework/libs/windows';
+
+/**
+ * The part of the desktop's window layer (lib-windows, handed in through `windows`) this panel uses. A plugin imports
+ * no framework file, so the shape it needs is written here; the desktop's own `Windows` fits it.
+ */
+export interface WindowHandle {
+  readonly id: string;
+  focus(): void;
+  close(): boolean;
+}
+export interface WindowOpenSpec {
+  id: string;
+  app: { id: string; name: string; icon: string };
+  address: string;
+  content: (body: any, win: WindowHandle) => void;
+  onClose: () => boolean;
+  userCaused: boolean;
+}
+export interface Windows {
+  open(spec: WindowOpenSpec): WindowHandle;
+}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Rec = Record<string, any>;
