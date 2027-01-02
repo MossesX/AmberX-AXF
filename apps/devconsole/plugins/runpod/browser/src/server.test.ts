@@ -15,7 +15,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromiumArgs, launch } from './browser';
-import { IDLE_MS, createBrowserService, httpHandler, secretOwner, type Clock } from './server';
+import { signPass } from './auth';
+import { IDLE_MS, createBrowserService, defaultAllowed, httpHandler, secretOwner, type Clock } from './server';
 import { CdpPipe } from './stream';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -58,7 +59,8 @@ const tmp = mkdtempSync(join(tmpdir(), 'axf-browser-'));
 const profiles = join(tmp, 'profiles');
 
 function service(extra: Partial<Parameters<typeof createBrowserService>[0]> = {}) {
-  return createBrowserService({ binary: FAKE, profileRoot: profiles, ...extra });
+  // the core's cases run on its open wall (http, https); the walls have their own test (walls.test.ts)
+  return createBrowserService({ binary: FAKE, profileRoot: profiles, allowed: defaultAllowed, ...extra });
 }
 
 /** What reached the stand-in browser of a session, over the session's own pipe (it records every call). */
@@ -104,7 +106,7 @@ async function main() {
     check('the person has a profile folder of their own', existsSync(profile));
     check('stop: answers stopped', (await svc.stop('brett')).stopped === true);
     check('stop: that person\'s browser is gone', (await settle(before + 3)) === before + 3, running());
-    check('stop: the profile folder goes with it (next step: kept encrypted)', !existsSync(profile));
+    check('stop: the plain profile folder goes with it', !existsSync(profile));
     check('stop: a second stop is a no-op', (await svc.stop('brett')).stopped === false);
     await svc.shutdown();
     check('shutdown: nothing left behind', (await settle(before)) === before, running());
@@ -281,7 +283,7 @@ async function main() {
     const port = (probe.address() as AddressInfo).port;
     await new Promise((r) => probe.close(r));
     const child = spawn(process.execPath, [...process.execArgv, join(here, 'server.ts')], {
-      env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', AXF_BROWSER_SECRET: SECRET, AXF_CHROMIUM: FAKE, AXF_BROWSER_PROFILES: join(tmp, 'crash-profiles') },
+      env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', AXF_BROWSER_SECRET: SECRET, AXF_CHROMIUM: FAKE, AXF_BROWSER_PROFILES: join(tmp, 'crash-profiles'), AXF_BROWSER_VAULT: 'off' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let out = '';
@@ -290,7 +292,7 @@ async function main() {
     for (let i = 0; i < 200 && !out.includes('listening'); i++) await sleep(50);
     check('crash test: the service runs as its own process', out.includes('listening'), out);
     const started = await new Promise<number>((resolve) => {
-      const req = request({ host: '127.0.0.1', port, method: 'POST', path: '/session/start', headers: { authorization: `Bearer ${SECRET}`, 'x-axf-person': 'brett' } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode ?? 0)); });
+      const req = request({ host: '127.0.0.1', port, method: 'POST', path: '/session/start', headers: { authorization: `Bearer ${SECRET}`, 'x-axf-pass': signPass(SECRET, { person: 'brett', role: 'owner', actor: 'owner', iat: Date.now(), exp: Date.now() + 60_000 }) } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode ?? 0)); });
       req.on('error', () => resolve(0));
       req.end();
     });

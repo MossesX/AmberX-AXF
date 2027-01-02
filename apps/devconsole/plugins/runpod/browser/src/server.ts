@@ -10,35 +10,50 @@
  *   AXF_BROWSER_MAX         most sessions at once, over all people (2)
  *   AXF_BROWSER_MEM_MB      most memory of one browser's whole process group (1536)
  *   AXF_BROWSER_CPUS        most CPU of one browser's whole process group, in cores, over a minute (1.5)
+ *   AXF_BROWSER_SITES       more sites on the list, besides runpod.io and everything under it (policy.ts)
+ *   AXF_BROWSER_INTERNAL_NAMES  more names of the internal network to refuse (one-label names always are)
+ *   AXF_BROWSER_OWNER       the owner's person id; empty = any pass with the owner role (auth.ts)
+ *   AXF_BROWSER_KEY_URL     where the host hands over the profile key from axHub's secret store (profile.ts)
+ *   AXF_BROWSER_VAULT       the sealed profiles' folder, a volume of the container (/data/vault; `off` = none)
  *
- * Routes (every one passes `owner(request)` first; the person it names is the only one the route acts for):
+ * Routes (every one passes `owner(request)` first, auth.ts: the host's secret and a live pass of the console's owner;
+ * the person it names is the only one the route acts for):
  *   GET  /health                 ok, and how many sessions run
  *   GET  /session                this person's session: state, address, watching, why it sleeps
  *   POST /session/start          starts the browser (one session at a time per person: a second start gives the same)
- *   POST /session/stop           ends it, and the browser with it
+ *   POST /session/stop           ends it, and the browser with it (the sign-in stays sealed)
+ *   POST /session/forget         Sign out and forget: ends it and wipes the profile, sealed copy and all
+ *   POST /session/handback       Brett hands the window back after a human check (state needs_brett → running)
  *   POST /session/sleep          ends the browser, keeps where it was
  *   POST /session/wake           starts it again where it was
  *   GET  /session/stream         the live picture (multipart/x-mixed-replace JPEG, shows in an <img>)
  *   POST /session/input          { kind: tap | type | key | scroll | back | reload | goto, … } (stream.ts `Input`)
  *
- * Hooks for the next step (the walls), each one function in `ServiceOptions`:
- *   allowed(address)   before every navigation and every request the page makes (here: http, https, about:blank)
- *   owner(request)     on every route: who is asking, or null (here: the shared secret and the x-axf-person header)
- *   profileFor(person) the person's own profile folder (here: a plain folder removed on stop; next: encrypted)
+ * The walls (this service's defaults; each can be given in `ServiceOptions`):
+ *   policy / allowed   the site list and the internal addresses, before every navigation and every request the page
+ *                      makes, and the wall proxy every connection of the browser goes through (policy.ts)
+ *   owner(request)     on every route and the live picture: the console's signed-in owner only (auth.ts)
+ *   profiles           the person's sign-in, sealed (encrypted) when the browser ends, with Sign out and forget
+ *   needs Brett        a human check or a site refusing this browser hands the window to Brett: state needs_brett,
+ *                      Claude's input refused, nothing got around (policy.ts `humanCheckOf`)
  *
  * No process is ever left behind: see browser.ts (process groups, the pipe, the start sweep) and `installExitGuards`.
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { endAllNow, launch, profileDirOf, removeProfile, sweep, usage, type Browser } from './browser';
+import { AuthError, ownerOnly, type Actor, type Who } from './auth';
+import { endAllNow, launch, sweep, usage, type Browser } from './browser';
+import { createPolicy, humanCheckOf, proxyArgs, sitesFromEnv, startWallProxy, type HandOver, type Policy, type WallProxy } from './policy';
+import { createProfiles, fileVault, keyFromHost, type ProfileState, type Profiles } from './profile';
 import { CdpPipe, InputError, PageStream, STREAM_BOUNDARY, framePart, type Allowed, type Input } from './stream';
 
 export const BROWSER_SERVICE_PORT = 7320;
 export const IDLE_MS = 10 * 60 * 1000;
 export const CPU_STRIKES = 3;
 
-export type SessionState = 'starting' | 'running' | 'asleep';
+/** `needs_brett`: the site asks for a human check or refuses this browser; the window is Brett's until he hands it back. */
+export type SessionState = 'starting' | 'running' | 'needs_brett' | 'asleep';
 
 export interface Clock { now(): number }
 
@@ -51,10 +66,14 @@ export interface ServiceOptions {
   maxSessions?: number;
   memBytes?: number;
   cpus?: number;
-  /** The wall on addresses (next step: the site list and the internal addresses). */
+  /** The walls on addresses: the site list and the internal addresses (policy.ts; `createPolicy()` when not given). */
+  policy?: Policy;
+  /** The check before every navigation and request (the policy's `allowed` when not given). */
   allowed?: Allowed;
-  /** The person's profile folder (next step: an encrypted profile for that person only). */
-  profileFor?: (person: string) => string;
+  /** Every connection of the browser through the policy's wall proxy (on). */
+  wallProxy?: boolean;
+  /** The people's profiles (profile.ts; plain folders under `profileRoot`, nothing kept, when not given). */
+  profiles?: Profiles;
   /** One line to the service's log: never a page's address or anything the person typed. */
   log?: (line: string) => void;
 }
@@ -67,6 +86,10 @@ export interface SessionView {
   pid: number | null;
   since: number;
   sleptBecause: string | null;
+  /** Set while the window is Brett's: what the site asks and what it means. */
+  needsBrett: (HandOver & { since: number }) | null;
+  /** Whether the sign-in is kept sealed, and why not. */
+  profile: ProfileState;
 }
 
 interface Session {
@@ -81,11 +104,19 @@ interface Session {
   starting: Promise<Session> | null;
   cpu: { at: number; seconds: number; strikes: number } | null;
   ending: boolean;
+  proxy: WallProxy | null;
+  needsBrett: (HandOver & { since: number }) | null;
+  inspecting: Promise<void>;
 }
+
+const live = (s: Session) => s.state === 'running' || s.state === 'needs_brett';
+
+/** What the page says, read for the human check: its address, title and the start of its words. */
+const WORDS = `JSON.stringify({ url: location.href, title: document.title, text: ((document.body && document.body.innerText) || '').slice(0, 4000) })`;
 
 export class ServiceError extends Error { constructor(public code: string, public status: number, message: string) { super(message); } }
 
-/** http, https and about:blank only: the next step replaces this with the site list and the internal addresses. */
+/** http, https and about:blank, nothing else: the core's open wall, for the core's tests only (the service uses the policy). */
 export const defaultAllowed: Allowed = (address) => {
   if (address === 'about:blank') return true;
   try { const u = new URL(address); return u.protocol === 'https:' || u.protocol === 'http:'; } catch { return false; }
@@ -97,8 +128,10 @@ export function createBrowserService(o: ServiceOptions) {
   const maxSessions = o.maxSessions ?? 2;
   const memBytes = o.memBytes ?? 1536 * 1024 * 1024;
   const cpus = o.cpus ?? 1.5;
-  const allowed = o.allowed ?? defaultAllowed;
-  const profileFor = o.profileFor ?? ((p: string) => profileDirOf(o.profileRoot, p));
+  const policy = o.policy ?? createPolicy();
+  const allowed = o.allowed ?? policy.allowed;
+  const wallProxy = o.wallProxy ?? true;
+  const profiles = o.profiles ?? createProfiles({ root: o.profileRoot });
   const log = o.log ?? (() => {});
   const marker = randomBytes(6).toString('hex');
   const sessions = new Map<string, Session>();
@@ -106,18 +139,66 @@ export function createBrowserService(o: ServiceOptions) {
   const view = (s: Session): SessionView => ({
     person: s.person, state: s.state, address: s.page?.address ?? s.address, watching: s.page?.watching ?? 0,
     pid: s.browser?.pid ?? null, since: s.since, sleptBecause: s.sleptBecause,
+    needsBrett: s.needsBrett, profile: profiles.state(s.person),
   });
 
   const running = () => [...sessions.values()].filter((s) => s.state !== 'asleep').length;
 
+  /** The window goes to Brett: nothing more is done on the page for him until he hands it back. */
+  function handOver(s: Session, h: HandOver) {
+    if (s.state === 'asleep' || s.needsBrett) return;
+    s.needsBrett = { ...h, since: clock.now() };
+    if (s.state === 'running') s.state = 'needs_brett';
+    log(`session needs Brett (${h.kind})`);
+  }
+
+  function handBack(s: Session) {
+    if (!s.needsBrett) return;
+    s.needsBrett = null;
+    if (s.state === 'needs_brett') s.state = 'running';
+    log('session handed back');
+  }
+
+  /** Reads the page's words and hands the window to Brett when it is a human check or a refusal; never acts on it. */
+  function inspect(s: Session, page: PageStream, sid: string | undefined) {
+    s.inspecting = s.inspecting.then(async () => {
+      if (s.page !== page || !sid) return;
+      let words: unknown = null;
+      try {
+        const r = await page.cdp.send<{ result?: { value?: string } }>('Runtime.evaluate', { expression: WORDS, returnByValue: true }, sid, 5000);
+        words = r?.result?.value ? JSON.parse(String(r.result.value)) : null;
+      } catch { return; }
+      if (s.page !== page) return;
+      const h = humanCheckOf(words as any);
+      if (h) handOver(s, h);
+      else if (s.needsBrett && words) handBack(s);
+    });
+  }
+
   async function bringUp(s: Session, address: string): Promise<Session> {
-    const browser = launch({ binary: o.binary, preArgs: o.preArgs, profileDir: profileFor(s.person), marker });
+    const opened = await profiles.open(s.person);
+    const proxy = wallProxy ? await startWallProxy(policy, { onRefused: (why) => log(`connection refused (${why})`) }) : null;
+    let browser: Browser;
+    try {
+      browser = launch({ binary: o.binary, preArgs: o.preArgs, profileDir: opened.dir, marker, extraArgs: proxy ? proxyArgs(proxy.port) : [] });
+    } catch (e) { await proxy?.close(); throw e; }
     s.browser = browser;
+    s.proxy = proxy;
+    s.needsBrett = null;
+    // every request's check is this session's: a request to a human-check provider hands the window to Brett
+    const sessionAllowed: Allowed = async (a) => {
+      const ok = await allowed(a);
+      if (policy.isCheckProvider(a)) handOver(s, { kind: 'human_check', says: 'The site asks for a human check. Brett has the window; nothing is done on the page until he has answered it himself.' });
+      return ok;
+    };
     try {
       const cdp = new CdpPipe(browser.input, browser.output);
-      s.page = await PageStream.open(cdp, { allowed });
+      const page = await PageStream.open(cdp, { allowed: sessionAllowed });
+      s.page = page;
+      cdp.on('Page.frameNavigated', (p, sid) => { if (!p.frame?.parentId) inspect(s, page, sid); });
+      cdp.on('Page.loadEventFired', (_p, sid) => inspect(s, page, sid));
       if (address && address !== 'about:blank') await s.page.goto(address).catch(() => {});
-      s.state = 'running';
+      s.state = s.needsBrett ? 'needs_brett' : 'running';
       s.since = clock.now();
       s.lastWatched = clock.now();
       s.sleptBecause = null;
@@ -126,18 +207,22 @@ export function createBrowserService(o: ServiceOptions) {
       log(`session up (pid ${browser.pid})`);
       return s;
     } catch (e) {
-      s.browser = null; s.page = null;
+      s.browser = null; s.page = null; s.proxy = null;
       await browser.end(500);
+      await proxy?.close();
       throw new ServiceError('launch_failed', 502, `the browser did not start: ${(e as Error).message}`);
     }
   }
 
   async function endBrowser(s: Session) {
     const b = s.browser;
+    const proxy = s.proxy;
     s.ending = true;
     s.browser = null;
     s.page = null;
+    s.proxy = null;
     if (b) await b.end();
+    await proxy?.close();
     s.ending = false;
   }
 
@@ -147,7 +232,9 @@ export function createBrowserService(o: ServiceOptions) {
     s.state = 'asleep';
     s.sleptBecause = why;
     s.since = clock.now();
+    s.needsBrett = null;
     await endBrowser(s);
+    await profiles.seal(s.person).catch(() => profiles.wipe(s.person));
     log(`session asleep (${why})`);
   }
 
@@ -158,25 +245,48 @@ export function createBrowserService(o: ServiceOptions) {
     async start(person: string): Promise<SessionView> {
       const had = sessions.get(person);
       if (had?.starting) return view(await had.starting);
-      if (had && had.state === 'running') { had.lastWatched = clock.now(); return view(had); }
+      if (had && live(had)) { had.lastWatched = clock.now(); return view(had); }
       if (had && had.state === 'asleep') return api.wake(person);
       if (running() >= maxSessions) throw new ServiceError('busy', 429, 'the most browsers at once are already open; try again when one is closed');
-      const s: Session = { person, state: 'starting', browser: null, page: null, address: 'about:blank', since: clock.now(), lastWatched: clock.now(), sleptBecause: null, starting: null, cpu: null, ending: false };
+      const s: Session = { person, state: 'starting', browser: null, page: null, address: 'about:blank', since: clock.now(), lastWatched: clock.now(), sleptBecause: null, starting: null, cpu: null, ending: false, proxy: null, needsBrett: null, inspecting: Promise.resolve() };
       sessions.set(person, s);
       s.starting = bringUp(s, 'about:blank').finally(() => { s.starting = null; });
       try { return view(await s.starting); } catch (e) { sessions.delete(person); throw e; }
     },
 
-    /** Ends this person's session and its browser; the profile folder goes with it (next step: kept encrypted). */
+    /** Ends this person's session and its browser; the sign-in is sealed (when it can be kept), the plain folder goes. */
     async stop(person: string): Promise<{ stopped: boolean }> {
       const s = sessions.get(person);
       if (!s) return { stopped: false };
       if (s.starting) await s.starting.catch(() => {});
       sessions.delete(person);
+      const wasUp = !!s.browser;
       await endBrowser(s);
-      removeProfile(profileFor(person));
+      if (wasUp) await profiles.seal(person).catch(() => {});
+      profiles.wipe(person);
       log('session stopped');
       return { stopped: true };
+    },
+
+    /** Sign out and forget: ends the session and wipes the profile, the sealed sign-in included. Nothing is left. */
+    async forget(person: string): Promise<{ forgotten: true }> {
+      const s = sessions.get(person);
+      if (s) {
+        if (s.starting) await s.starting.catch(() => {});
+        sessions.delete(person);
+        await endBrowser(s);
+      }
+      profiles.forget(person);
+      log('signed out and forgotten');
+      return { forgotten: true };
+    },
+
+    /** Brett hands the window back after answering a human check himself. */
+    handBack(person: string): SessionView {
+      const s = sessions.get(person);
+      if (!s) throw new ServiceError('no_session', 404, 'there is no browser session; start one first');
+      handBack(s);
+      return view(s);
     },
 
     async sleep(person: string, why = 'asked'): Promise<SessionView> {
@@ -191,7 +301,7 @@ export function createBrowserService(o: ServiceOptions) {
       const s = sessions.get(person);
       if (!s) return api.start(person);
       if (s.starting) return view(await s.starting);
-      if (s.state === 'running') return view(s);
+      if (live(s)) return view(s);
       if (running() >= maxSessions) throw new ServiceError('busy', 429, 'the most browsers at once are already open; try again when one is closed');
       s.state = 'starting';
       s.starting = bringUp(s, s.address).finally(() => { s.starting = null; });
@@ -206,16 +316,18 @@ export function createBrowserService(o: ServiceOptions) {
     /** Watches the live picture; a session asleep is woken first. Returns the remover. */
     async watch(person: string, onFrame: Parameters<PageStream['watch']>[0]): Promise<() => void> {
       let s = sessions.get(person);
-      if (!s || s.state !== 'running') { await (s ? api.wake(person) : api.start(person)); s = sessions.get(person)!; }
+      if (!s || !live(s)) { await (s ? api.wake(person) : api.start(person)); s = sessions.get(person)!; }
       const page = s.page!;
       s.lastWatched = clock.now();
       const remove = page.watch(onFrame);
       return () => { remove(); s!.lastWatched = clock.now(); };
     },
 
-    async input(person: string, i: Input): Promise<SessionView> {
+    /** One piece of input. While the window is Brett's (needs_brett), only his own input goes through, never Claude's. */
+    async input(person: string, i: Input, actor: Actor = 'owner'): Promise<SessionView> {
       const s = sessions.get(person);
-      if (!s || s.state !== 'running' || !s.page) throw new ServiceError('not_running', 409, 'the browser is not running; start or wake it first');
+      if (!s || !live(s) || !s.page) throw new ServiceError('not_running', 409, 'the browser is not running; start or wake it first');
+      if (s.state === 'needs_brett' && actor !== 'owner') throw new ServiceError('needs_brett', 409, 'the site asks for a person: Brett has the window until he hands it back');
       s.lastWatched = clock.now();
       try { await s.page.input(i); } catch (e) {
         if (e instanceof InputError) throw new ServiceError(e.code, e.code === 'not_allowed' ? 403 : 400, e.message);
@@ -232,7 +344,7 @@ export function createBrowserService(o: ServiceOptions) {
     async tick(): Promise<void> {
       const now = clock.now();
       for (const s of [...sessions.values()]) {
-        if (s.state !== 'running' || !s.browser) continue;
+        if (!live(s) || !s.browser) continue;
         if ((s.page?.watching ?? 0) === 0 && now - s.lastWatched >= idleMs) { await putToSleep(s, 'nobody_watching'); continue; }
         const u = usage(s.browser.pgid);
         if (u.rssBytes > memBytes) { await putToSleep(s, 'over_memory'); continue; }
@@ -256,9 +368,18 @@ export function createBrowserService(o: ServiceOptions) {
       return sweep(o.binary);
     },
 
+    /** Wipes plain profile folders a killed service left (at start; the sealed sign-ins are what is kept). */
+    sweepProfiles(): number { return profiles.sweepPlain(); },
+
+    /** The policy the service runs with (the site list; for the host's settings and the test). */
+    policy,
+
     count(): number { return sessions.size; },
 
-    /** The running page of a person's session, or null: for the next steps' commands (read the page) and the test. */
+    /**
+     * The running page of a person's session, or null: for the next steps' commands (read the page) and the test.
+     * Null while the window is Brett's (needs_brett): Claude's commands do nothing on a human check.
+     */
     pageOf(person: string): PageStream | null {
       const s = sessions.get(person);
       return s?.state === 'running' ? s.page : null;
@@ -271,10 +392,10 @@ export type BrowserService = ReturnType<typeof createBrowserService>;
 
 // ---- HTTP ---------------------------------------------------------------------------------------------------------
 
-/** Who is asking, or null. The next step replaces it (owner only). */
-export type Owner = (req: IncomingMessage) => string | null | Promise<string | null>;
+/** Who is asking: a person (acting as themselves), a Who, or null; it may throw AuthError (auth.ts `ownerOnly`). */
+export type Owner = (req: IncomingMessage) => string | Who | null | Promise<string | Who | null>;
 
-/** The shared secret (Bearer) and the person named in `x-axf-person`. */
+/** The shared secret (Bearer) and the person named in `x-axf-person`: the core's, for its tests (the service uses `ownerOnly`). */
 export function secretOwner(secret: string): Owner {
   const want = Buffer.from(`Bearer ${secret}`);
   return (req) => {
@@ -308,17 +429,24 @@ export function httpHandler(service: BrowserService, owner: Owner) {
     const url = new URL(req.url ?? '/', 'http://browser');
     const method = String(req.method ?? 'GET').toUpperCase();
     try {
-      const person = await owner(req);
-      if (!person) throw new ServiceError('not_owner', 401, 'who is asking is not known here');
+      const got = await owner(req);
+      if (!got) throw new ServiceError('not_owner', 401, 'who is asking is not known here');
+      const who: Who = typeof got === 'string' ? { person: got, actor: 'owner', until: Infinity } : got;
+      const person = who.person;
       const route = `${method} ${url.pathname}`;
       switch (route) {
         case 'GET /health': return send(res, 200, { ok: true, sessions: service.count() });
         case 'GET /session': return send(res, 200, { session: service.state(person) });
         case 'POST /session/start': return send(res, 200, { session: await service.start(person) });
         case 'POST /session/stop': return send(res, 200, await service.stop(person));
+        case 'POST /session/forget': return send(res, 200, await service.forget(person));
+        case 'POST /session/handback': {
+          if (who.actor !== 'owner') throw new ServiceError('not_owner', 403, 'only Brett hands the window back');
+          return send(res, 200, { session: service.handBack(person) });
+        }
         case 'POST /session/sleep': return send(res, 200, { session: await service.sleep(person) });
         case 'POST /session/wake': return send(res, 200, { session: await service.wake(person) });
-        case 'POST /session/input': return send(res, 200, { session: await service.input(person, await jsonOf(req)) });
+        case 'POST /session/input': return send(res, 200, { session: await service.input(person, await jsonOf(req), who.actor) });
         case 'GET /session/stream': {
           let blocked = false;
           const stop = await service.watch(person, (f) => {
@@ -326,13 +454,18 @@ export function httpHandler(service: BrowserService, owner: Owner) {
             if (!res.write(framePart(f))) { blocked = true; res.once('drain', () => { blocked = false; }); }
           });
           res.writeHead(200, { 'content-type': `multipart/x-mixed-replace; boundary=${STREAM_BOUNDARY}`, 'cache-control': 'no-store', connection: 'close' });
-          req.on('close', stop);
-          res.on('close', stop);
+          // the picture ends when its pass runs out: the desktop asks again with a fresh one
+          const left = who.until - Date.now();
+          const out = Number.isFinite(left) ? setTimeout(() => res.end(), Math.max(0, left)) : null;
+          const done = () => { if (out) clearTimeout(out); stop(); };
+          req.on('close', done);
+          res.on('close', done);
           return;
         }
         default: throw new ServiceError('not_found', 404, 'there is no such route');
       }
     } catch (e) {
+      if (e instanceof AuthError) return send(res, e.status, { error: { code: e.code, message: e.message } });
       if (e instanceof ServiceError) return send(res, e.status, { error: { code: e.code, message: e.message } });
       return send(res, 500, { error: { code: 'failed', message: 'the browser service failed; try again' } });
     }
@@ -362,9 +495,17 @@ export async function main(env = process.env) {
   const log = (line: string) => console.log(`[axf-browser] ${new Date().toISOString()} ${line}`);
   const secret = String(env.AXF_BROWSER_SECRET ?? '');
   const binary = String(env.AXF_CHROMIUM ?? '/usr/bin/chromium');
+  const profileRoot = String(env.AXF_BROWSER_PROFILES ?? '/tmp/profiles');
+  const policy = createPolicy({ sites: sitesFromEnv(env), internalNames: String(env.AXF_BROWSER_INTERNAL_NAMES ?? '').split(/[\s,]+/).filter(Boolean) });
+  const vaultDir = String(env.AXF_BROWSER_VAULT ?? '/data/vault');
+  const keyUrl = String(env.AXF_BROWSER_KEY_URL ?? '');
+  const profiles = createProfiles({ root: profileRoot, vault: vaultDir === 'off' ? null : fileVault(vaultDir), key: keyFromHost(keyUrl, secret), log });
+  if (!keyUrl) log('AXF_BROWSER_KEY_URL is not set: no profile key from axHub, so sign-ins are not kept');
   const service = createBrowserService({
     binary,
-    profileRoot: String(env.AXF_BROWSER_PROFILES ?? '/tmp/profiles'),
+    profileRoot,
+    policy,
+    profiles,
     idleMs: Number(env.AXF_BROWSER_IDLE_MIN ?? 10) * 60 * 1000,
     maxSessions: Number(env.AXF_BROWSER_MAX ?? 2),
     memBytes: Number(env.AXF_BROWSER_MEM_MB ?? 1536) * 1024 * 1024,
@@ -374,7 +515,9 @@ export async function main(env = process.env) {
   installExitGuards(service, log);
   const swept = await service.sweepLeftovers();
   if (swept.length) log(`ended ${swept.length} leftover browser group(s) from an earlier run`);
-  const owner: Owner = secret.length >= 32 ? secretOwner(secret) : () => null;
+  const wiped = service.sweepProfiles();
+  if (wiped) log(`wiped ${wiped} plain profile folder(s) left from an earlier run`);
+  const owner: Owner = secret.length >= 32 ? ownerOnly({ secret, owner: String(env.AXF_BROWSER_OWNER ?? '') }) : () => null;
   if (secret.length < 32) log('AXF_BROWSER_SECRET is missing or shorter than 32 characters: no route will answer');
   const handler = httpHandler(service, owner);
   const server = createServer((req, res) => {
