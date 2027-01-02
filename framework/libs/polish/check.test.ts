@@ -187,6 +187,11 @@ await test('the known offenders list names only real units and real kinds', asyn
   }
 });
 
+await test('no plugin of the new console is on the known offenders list', () => {
+  const listed = Object.keys(KNOWN_OFFENDERS).filter((u) => u.startsWith('devconsole/plugins/'));
+  ok(listed.length === 0, `plugins on the list: ${listed.join(', ')}`);
+});
+
 await test('nothing in the new console or the framework offends outside the known list; the old console is not looked at', async () => {
   const r = await polishCheck();
   ok(r.units.includes('devconsole') && r.units.includes('framework/ui') && r.units.some((u) => u.startsWith('devconsole/plugins/')), `units: ${r.units.join(', ')}`);
