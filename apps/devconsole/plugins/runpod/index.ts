@@ -55,6 +55,12 @@ import { CLAUDE_TAB, CLAUDE_TAB_MANIFEST, READ_ALOUD_SETTING, createClaudeTab, u
 import { createChatEngine } from './chat/engine';
 import { T_CHAT, createChatStore } from './chat/store';
 import type { PodPicker } from './newpod/picker';
+import { STREAM_BOUNDARY, RECONNECT_MS, WEBSITE_COMMAND_IDS, WEBSITE_TAB, createWebsite, httpBrowserClient, useWebsite, websiteCommands, type Website } from './website/viewer';
+import { PANEL_COMMAND_IDS, PANEL_SHARE, createWebsitePanel, panelCommands, usePanel, type WebsitePanel } from './website/panel';
+import { WINDOW_LOCK_TABLE, createWindowControl, useWindowControl, type WindowControl } from './website/control';
+import { createHighlighter, useHighlighter, type Highlighter } from './website/highlight';
+import { httpPageClient, useWebsiteParts } from './commands/index';
+import { pageNarrow } from './app';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Args = Record<string, unknown>;
@@ -73,6 +79,8 @@ interface Parts {
   relook(): Promise<unknown>;
   /** for the pipeline (Build Studio, through the shell): the guarded door, what the Power tab reads, the measurements */
   guard: RunpodGuard; sources: PowerSources; usage: UsageStore;
+  /** the Website tab: RunPod's real site through the host's browser service, who has the window, the ring, the panel */
+  web: WebParts;
 }
 const parts = new WeakMap<PluginContext, Parts>();
 const clocks = new Set<() => void>();
@@ -176,6 +184,7 @@ function partsOf(ctx: PluginContext): Parts {
     showTab: () => app.show(CLAUDE_TAB),
   });
   useClaudeTab(claude);
+  const web = websiteParts(ctx);
   // the pods first (what the store keeps), then the tabs that were open
   const loaded = pods.load().then(() => app.load()).catch(() => undefined);
   // then the first look at RunPod, for the strip and the badge (every minute after that, from start())
@@ -183,12 +192,189 @@ function partsOf(ctx: PluginContext): Parts {
   const q: Parts = {
     app, connect, pods, door, registry, podsTab, powerTab, watch, claude, loaded, hasKey, looked, lookedAt: Date.now(),
     relook: () => { q.lookedAt = Date.now(); q.looked = loaded.then(() => watch.look()).catch(() => undefined); return q.looked; },
-    guard: service.guard, sources, usage,
+    guard: service.guard, sources, usage, web,
   };
   p = q;
   parts.set(ctx, p);
   return p;
 }
+
+/* ---------------------------------------------------------------- the Website tab
+ * RunPod's real site, through the host's browser service (runpod-browser-host@1). The Website (website/viewer.ts),
+ * who has the window (website/control.ts, a row of the plugin's `website-lock` table), the ring before Claude presses
+ * (website/highlight.ts) and the panel beside another tab (website/panel.ts) live here, in the host, as every other
+ * part of the app does; they reach the service through the shell's `amberx.browser` (host.ts `browserCommand`), the
+ * relay's in-process door, as the owner asking. The page draws what they say (desk/page.mjs: the `live` section and
+ * the section `beside` the tab) and reads the live picture from the relay itself (`/api/runpod/browser/session/stream`),
+ * the one thing a command cannot carry. */
+
+/** The host's route to the browser service: the page reads the live picture here. */
+export const BROWSER_BASE = '/api/runpod/browser';
+/** The shell command the Website and the page reader reach the service through (apps/devconsole/server/host.ts). */
+export const BROWSER_SHELL_COMMAND = 'amberx.browser';
+/** How often the page asks who has the window and where the ring is, while the picture is in sight (ms). */
+export const WEBSITE_WATCH_MS = 400;
+/** The session is read again at most this often by that ask (a check that came up, a page that refused this browser). */
+const WEBSITE_LOOK_MS = 2000;
+/** What the page asks while the picture is in sight. */
+export const WEBSITE_NOW_COMMAND = 'website.now';
+/** The size of the site's page in the browser service (services/runpod-browser: its viewport), what taps are in. */
+export const WEBSITE_VIEW = Object.freeze({ width: 1280, height: 800 });
+/** The id of the panel drawn beside a tab (a section with `beside`). */
+export const WEBSITE_BESIDE = 'website-beside';
+
+type ShellRun = (command: string, args?: Rec) => Promise<any>;
+type FetchLike = (url: string, init?: Rec) => Promise<{ ok: boolean; status: number; json(): Promise<any> }>;
+
+/**
+ * A fetch whose every call is one `amberx.browser` call: the Website's client (`httpBrowserClient`) and the page
+ * reader's (`httpPageClient`) take it as they are. Never throws. No such command here (an old host), or a console with
+ * no browser service set up, is "cannot be reached" in plain words.
+ */
+export function shellBrowserFetch(run: ShellRun): FetchLike {
+  const no = (status: number, code: string, message: string) => ({ ok: false, status, json: async () => ({ error: { code, message } }) });
+  return async (url, init = {}) => {
+    const route = url.startsWith(BROWSER_BASE) ? url.slice(BROWSER_BASE.length) : url;
+    let body: unknown;
+    try { body = typeof init.body === 'string' && init.body ? JSON.parse(init.body) : undefined; } catch { body = undefined; }
+    const actor = String((init.headers as Rec | undefined)?.['x-axf-actor'] ?? '').toLowerCase() === 'agent' ? 'agent' : 'owner';
+    let r: Rec | null;
+    try { r = (await run(BROWSER_SHELL_COMMAND, { method: String(init.method ?? 'GET').toUpperCase(), route, ...(body !== undefined ? { body } : {}), actor })) as Rec | null; } catch (e) { r = { ok: false, code: 'unreachable', message: str((e as Error)?.message, 200) }; }
+    if (!r || r.ok === false) {
+      if (r?.code === 'not_owner') return no(403, 'not_owner', str(r.message, 200) || 'Only the console\'s owner can use this browser.');
+      if (r?.code === 'not_found' || r?.code === 'invalid' || r?.code === 'too_long') return no(400, 'bad_input', str(r.message, 200) || 'The browser does not take that.');
+      return no(503, 'unreachable', 'The browser service is not connected to this console.');
+    }
+    const status = Number(r.status) || 502;
+    const answer = r.answer as Rec | null;
+    // the relay's own "not set up here": the website cannot be reached, in the relay's own words
+    if (answer?.error?.code === 'not_available') return no(503, 'unreachable', str(answer.error.message, 300));
+    return { ok: status < 400, status, json: async () => answer };
+  };
+}
+
+interface WebParts {
+  website: Website; control: WindowControl; highlighter: Highlighter; panel: WebsitePanel;
+  /** whether a RunPod key is kept, as the last draw read it (null = not known): with none the tab keeps its empty state */
+  key: boolean | null;
+  /** the page that refused this browser and was already sent to the phone's own browser */
+  told: string;
+  lookedAt: number;
+}
+
+/** What the tab says with no RunPod key (app.ts draws it as the tab's empty state, with the way to RunPod's settings). */
+const WEBSITE_NO_KEY = 'RunPod is not connected yet, so the website is not opened here.';
+
+function websiteParts(ctx: PluginContext): WebParts {
+  const run = ctx.run as unknown as ShellRun;
+  const fetch = shellBrowserFetch(run);
+  const control = createWindowControl({ table: ctx.table(WINDOW_LOCK_TABLE.id) as any, person: CHAT_PERSON });
+  const highlighter = createHighlighter();
+  const real = createWebsite({ client: httpBrowserClient({ base: BROWSER_BASE, fetch: fetch as any }), control, highlighter });
+  const w = { key: null, told: '', lookedAt: 0 } as unknown as WebParts;
+  // with no RunPod key the tab keeps its empty state: the browser is not started, nothing is drawn of the site
+  const website: Website = {
+    ...real,
+    refresh: (o) => (w.key === false ? Promise.resolve({ ok: true, said: WEBSITE_NO_KEY }) : real.refresh(o)),
+    blocks: (o) => (w.key === false
+      ? [{ kind: 'state', id: 'website-no-key', state: 'error', title: 'RunPod is not connected', text: WEBSITE_NO_KEY }]
+      : withLive(real.blocks(o), real, highlighter)),
+  };
+  const panel = createWebsitePanel({ run: run as any });
+  Object.assign(w, { website, control, highlighter, panel });
+  useWebsite(website);
+  useWindowControl(control);
+  useHighlighter(highlighter);
+  usePanel(panel);
+  // the Website voice commands: the page reader as Claude, through the same door
+  useWebsiteParts(ctx, { page: httpPageClient({ base: BROWSER_BASE, fetch: fetch as any }), website, control, highlighter });
+  return w;
+}
+
+/** What the page compares to know the Website changed under it (who drives, the site asking, the session). */
+const webMark = (s: ReturnType<Website['state']>): string => [s.state, s.takenOver ? 'brett' : 'claude', s.why ?? '', s.needsBrett?.kind ?? '', s.address].join('|');
+const ringOf = (h: Highlighter): Rec | null => { const n = h.current(); return n ? { x: n.spot.x, y: n.spot.y, ...(n.spot.width ? { width: n.spot.width, height: n.spot.height } : {}), says: n.says, phase: n.phase } : null; };
+
+/**
+ * The live section as the page draws it: where the picture comes from, which command each touch, key and scroll is,
+ * what the page asks while it is in sight, and where the ring is now. Pure but for the state it reads.
+ */
+function withLive(blocks: Rec[], web: Website, h: Highlighter): Rec[] {
+  const I = WEBSITE_COMMAND_IDS;
+  const c = (local: string) => `${PLUGIN}.${local}`;
+  return blocks.map((b) => (b.kind === 'section' && b.live ? {
+    ...b,
+    live: {
+      ...b.live,
+      stream: `${BROWSER_BASE}/session/stream`, boundary: STREAM_BOUNDARY, again: [...RECONNECT_MS], site: { ...WEBSITE_VIEW },
+      input: { tap: c(I.tap), scroll: c(I.scroll), type: c(I.type), key: c(I.key) },
+      watch: c(WEBSITE_NOW_COMMAND), every: WEBSITE_WATCH_MS, mark: webMark(web.state()), ring: ringOf(h),
+      takenOver: web.state().takenOver,
+    },
+  } : b));
+}
+
+/**
+ * The app's page with the Website beside the tab in view (a side panel wide, a drawer on a phone), when it was put
+ * there; the panel's Pop out is left off the bar (a window of its own is not drawn from the host). Pure but for what it reads.
+ */
+async function withPanel(doc: Rec, p: Parts, narrow: boolean): Promise<Rec> {
+  const w = p.web;
+  const lay = w.panel.layout(narrow);
+  if (!doc || !Array.isArray(doc.blocks) || (lay !== 'side' && lay !== 'drawer') || w.key === false) return doc;
+  if (p.app.current() === WEBSITE_TAB || doc.blocks.some((b: Rec) => b?.id === 'settings-acts')) return doc;
+  if (w.website.state().state === 'off') await w.website.refresh().catch(() => undefined);
+  const bar = w.panel.blocks({ narrow }).map((b) => (b.kind === 'toolbar' ? { ...b, groups: b.groups.map((g: Rec) => ({ ...g, items: g.items.filter((it: Rec) => it.id !== 'popout') })) } : b));
+  const site = w.website.blocks({ narrow }).filter((b) => b.kind !== 'head');
+  const size = w.panel.state().size;
+  return {
+    ...doc,
+    blocks: [...doc.blocks, { kind: 'section', id: WEBSITE_BESIDE, title: 'RunPod\'s site', beside: { layout: lay, size, share: lay === 'side' ? PANEL_SHARE[size].side : PANEL_SHARE[size].drawer }, blocks: [...bar, ...site] }],
+  };
+}
+
+/** A press of the Website (the tab, the live picture, the panel): a "no" is the shell's failure, in its plain words. */
+const websiteRun = (local: string, run: (p: Parts, args: Args, ctx: PluginContext) => Promise<Rec>): PluginRun => async (args, ctx) => {
+  const p = await ready(ctx);
+  // with no RunPod key the site is not opened (the phone's own browser, the panel's place and the ask still answer)
+  if (local !== WEBSITE_COMMAND_IDS.outside && local !== WEBSITE_NOW_COMMAND && !local.startsWith('website.panel') && !Object.values(PANEL_COMMAND_IDS).includes(local as never)) {
+    if ((p.web.key = await p.hasKey()) === false) throw (await keyless(p)) ?? fail('failed', WEBSITE_NO_KEY);
+  }
+  const r = await run(p, args, ctx);
+  if (r.ok === false) throw fail(str(r.code, 40) || 'failed', str(r.said, 400) || 'That did not work on the website.');
+  const { ok: _ok, ...rest } = r;
+  return { screen: PLUGIN, ...rest };
+};
+
+/** Who has the window and where the ring is: what the page asks while the live picture is in sight. */
+async function websiteNow(p: Parts): Promise<Rec> {
+  const w = p.web;
+  await w.control.refresh().catch(() => undefined);
+  // the session itself, now and then: a human check that came up, a page that refuses this browser, a browser that slept
+  if (w.key !== false && Date.now() - w.lookedAt > WEBSITE_LOOK_MS && w.website.state().state !== 'forgotten') {
+    w.lookedAt = Date.now();
+    await w.website.refresh().catch(() => undefined);
+  }
+  const s = w.website.state();
+  const refused = s.state === 'needs_brett' && s.needsBrett?.kind === 'browser_refused';
+  let open: Rec = {};
+  if (refused && w.told !== s.address) {
+    // the site refuses this browser: it opens in the phone's own browser, once for that page
+    w.told = s.address;
+    const o = w.website.outside();
+    open = { openUrl: o.openUrl, said: `RunPod's site refuses this browser, so it opens in the phone's own browser. ${o.said}` };
+  } else if (!refused) w.told = '';
+  const who = w.control.now();
+  return { ok: true, mark: webMark(s), state: s.state, holder: who.holder, holds: who.says, ring: ringOf(w.highlighter), said: who.says, ...open };
+}
+
+const websiteOwn: Record<string, PluginRun> = {
+  ...Object.fromEntries(Object.values(WEBSITE_COMMAND_IDS).map((local) => [local, websiteRun(local, async (p, args) => {
+    return (await websiteCommands(p.web.website)[local]!(args)) as Rec;
+  })])),
+  ...Object.fromEntries(Object.values(PANEL_COMMAND_IDS).map((local) => [local, websiteRun(local, async (p, args) => (await panelCommands(p.web.panel)[local]!(args)) as Rec)])),
+  [WEBSITE_NOW_COMMAND]: websiteRun(WEBSITE_NOW_COMMAND, (p) => websiteNow(p)),
+};
 
 /* ---------------------------------------------------------------- a pod made from New pod, in the Pods tab */
 
@@ -494,7 +680,10 @@ const own: Record<string, PluginRun> = {
     // does not hold the page back
     if (Date.now() - p.lookedAt > WATCH_EVERY_MS) void p.relook();
     await Promise.race([p.looked, new Promise((r) => { const t = setTimeout(r, FIRST_LOOK_WAIT_MS); (t as { unref?: () => void }).unref?.(); })]);
-    return p.app.screen({ width: Number(args.width) || undefined });
+    const width = Number(args.width) || undefined;
+    // the Website keeps its empty state with no RunPod key (read once per draw, as the app reads it)
+    p.web.key = await p.hasKey();
+    return withPanel(await p.app.screen({ width }), p, pageNarrow(width));
   },
 
   open: async (_args, ctx) => {
@@ -544,6 +733,8 @@ const own: Record<string, PluginRun> = {
   ...Object.fromEntries(PODS_TAB_MANIFEST.map((c) => [c.id, podsRun(c.id)])),
   ...Object.fromEntries(POWER_TAB_MANIFEST.map((c) => [c.id, powerRun(c.id)])),
   ...Object.fromEntries(CLAUDE_TAB_MANIFEST.map((c) => [c.id, chatRun(c.id)])),
+  // the Website tab: its presses, the live picture's touches and keys, the panel beside a tab, and the page's ask
+  ...websiteOwn,
   // the host reports what the console cannot read itself: the VPS as the host sees it, the Claude accounts
   'power.report': async (args, ctx) => {
     const state = ctx.table('power-state');
@@ -605,4 +796,6 @@ export function stop(): void {
   // the chat and the strip are not the app's any more: nothing of them is drawn from memory
   useClaudeTab(null);
   setStripMoney(null);
+  // the Website's parts are the app's only while it runs
+  useWebsite(null); useWindowControl(null); useHighlighter(null); usePanel(null);
 }

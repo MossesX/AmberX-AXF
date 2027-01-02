@@ -93,7 +93,7 @@ export const PLAIN = Object.freeze({
 export const NOT_CONNECTED_WORDS: Readonly<Record<string, string>> = Object.freeze({
   claude: 'Claude can pick a pod for what you ask, start it after your yes, and stop it. You can already talk to Claude now.',
   pods: 'Every pod shows here: what it is for, where it stands and what it costs an hour, with Start, Stop and Delete.',
-  website: 'The pods you make on RunPod\'s website also show in the Pods tab. The website itself works now.',
+  website: 'RunPod\'s own site shows here, live: sign in, pay, and do what the app cannot do for you. The pods you make there also show in the Pods tab.',
   lessons: 'The lessons can start real pods. They work now; one of them shows where to get your RunPod key.',
   power: 'The pods you can rent and their prices show here, beside the VPS and your Claude accounts.',
 });

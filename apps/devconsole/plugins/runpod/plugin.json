@@ -120,7 +120,30 @@
     { "id": "chat.open", "label": "Open the Claude tab", "effect": "host", "takes": "{ words?, from? } (with words, they are said to Claude)", "phrases": ["open the claude tab", "go to claude", "show the claude chat"], "group": "Claude" },
     { "id": "chat.clear", "label": "Clear the chat", "effect": "remove", "takes": "{ confirm?: true } (without it, asks first)", "phrases": ["clear the chat", "clear the claude chat", "yes clear the chat"], "group": "Claude" },
     { "id": "chat.read-aloud", "label": "Read answers aloud", "effect": "change", "takes": "{ on?: boolean } (none = the other way)", "phrases": ["read the answers aloud", "stop reading the answers aloud", "read claude out loud"], "group": "Claude" },
-    { "id": "chat.older", "label": "Show older messages", "effect": "read", "phrases": ["show older messages", "show the older chat"], "group": "Claude" }
+    { "id": "chat.older", "label": "Show older messages", "effect": "read", "phrases": ["show older messages", "show the older chat"], "group": "Claude" },
+    { "id": "website.open", "label": "Open an address on the website", "effect": "change", "takes": "{ address } (https://… on runpod.io)", "phrases": ["website open *", "open on the website *"], "group": "Website" },
+    { "id": "website.back", "label": "Back a page on the website", "effect": "read", "phrases": ["website back a page", "the website page before"], "group": "Website" },
+    { "id": "website.reload", "label": "Reload the website", "effect": "read", "phrases": ["reload the website", "website reload"], "group": "Website" },
+    { "id": "website.home", "label": "The website's home page", "effect": "read", "phrases": ["website home", "runpod website home page"], "group": "Website" },
+    { "id": "website.type", "label": "Type on the website (yours)", "effect": "host", "takes": "{ text }", "phrases": ["type on the site *"], "group": "Website" },
+    { "id": "website.key", "label": "Press a key on the website", "effect": "host", "takes": "{ key } (Enter, Backspace, Tab, Escape, the arrows, Delete, Home, End, PageUp, PageDown)", "phrases": ["press the key *", "website key *"], "group": "Website" },
+    { "id": "website.tap", "label": "Tap a spot of the website", "effect": "host", "takes": "{ x, y } (the site's own pixels)", "phrases": ["runpod website tap"], "group": "Website" },
+    { "id": "website.scroll", "label": "Scroll the website", "effect": "host", "takes": "{ x?, y?, dy } (the site's own pixels; minus is up)", "phrases": ["scroll the site down", "scroll the site up"], "group": "Website" },
+    { "id": "website.zoom", "label": "Zoom the website's picture", "effect": "read", "phrases": ["zoom the website"], "group": "Website" },
+    { "id": "website.again", "label": "Connect the website again", "effect": "read", "phrases": ["connect the website again", "try the website again"], "group": "Website" },
+    { "id": "website.outside", "label": "Open the website in the phone's own browser", "effect": "read", "phrases": ["open the website in my browser", "open runpod in the phone browser"], "group": "Website" },
+    { "id": "website.forget", "label": "Sign out of the website and forget the sign-in", "effect": "remove", "takes": "{ confirm? }", "phrases": ["sign out of the website", "forget the website sign in"], "group": "Website" },
+    { "id": "website.handback", "label": "Give the website back after the site's check", "effect": "change", "phrases": ["i answered the check", "hand the website back"], "group": "Website" },
+    { "id": "website.takeover", "label": "Take over the website", "effect": "change", "phrases": ["take over the website", "let me drive the website", "i will drive the website"], "group": "Website" },
+    { "id": "website.claude", "label": "Give the website back to Claude", "effect": "change", "phrases": ["give the website back", "give the website back to claude", "claude can drive the website"], "group": "Website" },
+    { "id": "website.keyboard", "label": "Open the keyboard on the website", "effect": "read", "phrases": ["open the website keyboard"], "group": "Website" },
+    { "id": "website.now", "label": "Who has the website and where Claude is about to press", "effect": "host", "phrases": ["runpod website now"], "group": "Website" },
+    { "id": "website.beside", "label": "Show the website beside a tab", "effect": "change", "takes": "{ tab } (claude, pods, lessons, power or a tab of yours)", "phrases": ["show the website beside *", "website beside *"], "group": "Website" },
+    { "id": "website.popout", "label": "Pop the website out into its own window", "effect": "read", "phrases": ["pop out the website"], "group": "Website" },
+    { "id": "website.dock", "label": "Put the website back beside its tab", "effect": "read", "phrases": ["put the website back"], "group": "Website" },
+    { "id": "website.astab", "label": "Show the website as its own tab", "effect": "read", "phrases": ["website as a tab", "show the website tab"], "group": "Website" },
+    { "id": "website.panel.close", "label": "Close the website panel", "effect": "read", "phrases": ["close the website panel"], "group": "Website" },
+    { "id": "website.panel.size", "label": "Size the website panel", "effect": "read", "takes": "{ size } (small, half, large, bigger or smaller)", "phrases": ["make the website panel *", "website panel *"], "group": "Website" }
   ],
   "settings": [
     { "key": "apiKey", "label": "RunPod key", "type": "secret", "default": "", "section": "RunPod key", "hint": "An API key is a long password RunPod makes for you. It is locked away on axHub and never shown again. Open RunPod settings in the RunPod app to put it in: it is tested on RunPod before it is kept." },
@@ -137,7 +160,8 @@
     { "id": "lessons", "label": "RunPod lessons: the step each person is on, and the steps changed since RunPod changed its site" },
     { "id": "power-usage", "label": "What each build step used (CPU, memory, time)" },
     { "id": "power-state", "label": "Power: the measurements' summary and version" },
-    { "id": "chat", "label": "RunPod chat: what each person said to Claude and its answers and cards, one row per message" }
+    { "id": "chat", "label": "RunPod chat: what each person said to Claude and its answers and cards, one row per message" },
+    { "id": "website-lock", "label": "Website: who has the window, Brett or Claude (one row per person)" }
   ],
   "events": [
     { "id": "tab.opened", "label": "A RunPod tab was opened" },
