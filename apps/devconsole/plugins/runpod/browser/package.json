@@ -1,0 +1,17 @@
+{
+  "name": "axf-runpod-browser",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The RunPod app's browser service: one real Chromium per person in a container of its own on the internal network, its picture sent live to the desktop and input taken back, with no process left behind.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "esbuild src/server.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/server.mjs",
+    "start": "node dist/server.mjs",
+    "test": "tsx src/server.test.ts"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.0"
+  }
+}
