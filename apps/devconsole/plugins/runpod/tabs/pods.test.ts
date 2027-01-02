@@ -462,9 +462,10 @@ async function main() {
       const storeOf = (o: string) => ownerStore(data, o);
       const boot = async () => {
         const shell = createAmberxShell({ store: storeOf });
-        // Claude on Brett's subscription, made up: it picks the RTX 4090 with the one template
-        shell.extend([{ id: 'claude.ask', label: 'Ask Claude (made up)', run: () => ({ text: JSON.stringify({ compute: 'gpu', type: 'NVIDIA RTX 4090', count: 1, diskGb: 40, template: 'tpl-torch', reason: 'A 4090 makes pictures fast.' }) }) }]);
-        const loader = createPluginLoader({ shell, source: pluginSource(folders), store: storeOf });
+        // Claude on Brett's subscription, made up and handed to the host's amberx.claude.ask door (which every plugin's
+        // context answers itself, so a made-up shell command would never be asked): it picks the RTX 4090 with the one template
+        const claude = async (q: { purpose?: unknown }) => ({ purpose: String(q.purpose ?? ''), text: JSON.stringify({ compute: 'gpu', type: 'NVIDIA RTX 4090', count: 1, diskGb: 40, template: 'tpl-torch', reason: 'A 4090 makes pictures fast.' }) });
+        const loader = createPluginLoader({ shell, source: pluginSource(folders, { claude: claude as any, log: () => {} }), store: storeOf });
         const loaded = await loader.load('runpod');
         return { shell, loader, loaded, run: (c: string, a: Record<string, unknown> = {}) => shell.run(c, a) as Promise<any> };
       };

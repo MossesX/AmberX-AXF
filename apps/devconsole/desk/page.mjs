@@ -578,9 +578,31 @@ function drawPage(w, screen, commands) {
   const page = el('div', 'fx-page', { 'data-axf-page': screen.screen, 'data-axf-target': screen.address, 'data-axf-asset': screen.asset, 'data-narrow': screen.narrow ? '' : undefined },
     ...navs.map((b) => pageNav(b, P)),
     el('div', 'fx-page__body', {}, el('div', 'fx-stack fx-page__blocks', {}, ...pageBlocks(rest, P))));
+  // what the page says its title bar pieces show now (a badge's words and tone, a count), by piece id: written into the
+  // window's bar in place (the windows library keeps the other values, nothing is redrawn)
+  pageTitleBarValues(w, screen);
   // a keyboard the app's answer asked for (amberx-answer@1, desk/answer.mjs) goes to this page's place to type, once it is drawn
   answerDrawn(page, w?.app ?? screen.screen);
   return page;
+}
+
+/**
+ * A page's `titleBar` (`{ <piece id>: value }`, page@1) into its window's title bar: only the values of pieces its
+ * manifest put there (a badge's `{ text, tone }`, a count); the bar says each piece's name with its words. A value that is not one is left out.
+ */
+function pageTitleBarValues(w, screen) {
+  const bar = screen?.titleBar;
+  if (!bar || typeof bar !== 'object' || Array.isArray(bar)) return;
+  const win = typeof deskWindows !== 'undefined' && deskWindows ? deskWindows.get(w?.key ?? w?.app) : null;
+  if (!win) return;
+  const values = {};
+  for (const [id, v] of Object.entries(bar)) {
+    if (typeof v === 'string' || typeof v === 'number') values[id] = v;
+    else if (v && typeof v === 'object' && !Array.isArray(v) && (typeof v.text === 'string' || typeof v.value === 'number')) {
+      values[id] = { ...(typeof v.text === 'string' ? { text: v.text } : {}), ...(typeof v.value === 'number' ? { value: v.value } : {}), ...(typeof v.tone === 'string' ? { tone: v.tone } : {}) };
+    }
+  }
+  if (Object.keys(values).length) win.values(values);
 }
 
 /**
