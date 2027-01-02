@@ -32,8 +32,10 @@ export interface BuiltinScreenArgs {
   run: BusRun;
 }
 
+/** What a built-in tab's screen answers: its page@1 blocks, or its blocks and the one dialog it has up. */
+export type BuiltinPage = Block[] | { blocks: Block[]; dialog?: Block | null };
 /** A built-in tab's screen: the page@1 blocks drawn inside its tab (none = an empty tab). */
-export type BuiltinScreen = (args: BuiltinScreenArgs) => Block[] | Promise<Block[]>;
+export type BuiltinScreen = (args: BuiltinScreenArgs) => BuiltinPage | Promise<BuiltinPage>;
 
 export interface BuiltinTab {
   /** its id: the tab's id, and its file's name */

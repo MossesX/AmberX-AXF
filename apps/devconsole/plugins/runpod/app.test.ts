@@ -83,7 +83,8 @@ const brokerCall = (plugin: string, tab: string, call: string) => door.run(call,
 
 let keyKept: boolean | null = true;
 const connect = { screen: async () => ({ kind: 'page', screen: 'runpod', title: 'Connect RunPod', address: 'view:amberx-desktop/panel:runpod/tab:page=connect', asset: 'page:runpod.connect', blocks: [{ kind: 'text', id: 'connect-here', text: 'Put in the key' }], dialog: null }) };
-const builtinsNone: BuiltinTab[] = BUILTIN_TABS.map((t) => ({ ...t }));
+/** the app's own tests draw no built-in tab (each built-in has its own test, e.g. tabs/pods.test.ts) */
+const builtinsNone: BuiltinTab[] = BUILTIN_TABS.map((t) => ({ ...t, ready: false }));
 
 function makeApp(o: { builtin?: BuiltinTab[]; store?: ReturnType<typeof memoryTabStore> } = {}) {
   const registry = createTabRegistry({ run });
@@ -107,7 +108,10 @@ async function pure() {
   check('the page words written in app.ts are the engine\'s own', here.PAGE_CONTRACT === engine.PAGE_CONTRACT && here.PAGE_KIND === engine.PAGE_KIND && here.PAGE_NARROW === engine.PAGE_NARROW
     && [389, 719, 720, 1200, 0, -1].every((w) => here.pageNarrow(w) === engine.pageNarrow(w)) && here.pageAddress('view:x', 'button', 'a b/c') === engine.pageAddress('view:x', 'button', 'a b/c'));
   check('built-in tabs are Claude, Pods, Website, Lessons, Power, in that order', BUILTIN_TABS.map((t) => t.title).join() === 'Claude,Pods,Website,Lessons,Power' && BUILTIN_TABS.map((t) => t.id).join() === 'claude,pods,website,lessons,power');
-  check('each built-in is not ready yet and has an empty screen', BUILTIN_TABS.every((t) => t.ready === false && Array.isArray(t.screen({ tab: t.id, narrow: false, run })) && (t.screen({ tab: t.id, narrow: false, run }) as any[]).length === 0));
+  // the built-ins filled so far (each by its own step, tested in its own file); the others are not ready and empty
+  const FILLED = new Set(['pods']);
+  check('each built-in not filled yet is not ready and has an empty screen', BUILTIN_TABS.filter((t) => !FILLED.has(t.id)).every((t) => t.ready === false && Array.isArray(t.screen({ tab: t.id, narrow: false, run })) && (t.screen({ tab: t.id, narrow: false, run }) as any[]).length === 0));
+  check('the filled built-ins are ready', BUILTIN_TABS.filter((t) => FILLED.has(t.id)).every((t) => t.ready === true));
 
   const alpha = madeUp('alpha', 'Alpha');
   const beta = madeUp('beta', 'Beta');
@@ -289,7 +293,7 @@ async function host() {
   const heard: any = await shell.voice('add tab');
   check('by voice from the phone: "add tab" opens Add tab', heard.ok && /No tab plugins are installed yet/.test(heard.said ?? ''), heard);
   const tabs: any = await shell.voice('what tabs are open');
-  check('by voice: "what tabs are open"', tabs.ok && /No tabs are open/.test(tabs.said ?? ''), tabs);
+  check('by voice: "what tabs are open" (the ready built-ins only, none added)', tabs.ok && /^1 tab: Pods\.$/.test(tabs.said ?? ''), tabs);
   const broker = await run2('runpod.pod.list', { key: 'not-a-key' });
   check('a key that opens nothing opens no pods', broker.ok && broker.answer?.ok === false && broker.answer.code === 'refused', broker);
   const conn = await run2('runpod.connect.show');
