@@ -567,7 +567,11 @@ os.environ["STUB_HOLD"] = ""
 p = plan_of(pj)
 check(p["status"] == "planned" and not (PV1 / "worktrees" / pj).exists() and refs() == [],
       "stopped: back to planned, its worktree gone, AND its retry markers gone (removing a worktree leaves the repo's refs)", [p["status"], refs()])
-check(ended(f"{namej}-t3"), "(the held stand-in ends)")
+_rn = importlib.util.spec_from_file_location("pipeline_runner", HERE / "host" / "runner.py")
+RN = importlib.util.module_from_spec(_rn)
+_rn.loader.exec_module(RN)
+check(not RN.build_procs(f"pv1-{pj}-"), "and the recall ended the held run: no process of the build is left (Jan 2 2027: before, it lived on)",
+      RN.build_procs(f"pv1-{pj}-"))
 (HD / f"go-{namej}").unlink()
 os.environ["STUB_HOLD"] = "1"
 bs("queue", {"id": pj})
@@ -792,6 +796,9 @@ SW.run(PV.splitter, check, TMP)
 for _side in ("test_runner_slots.py", "test_own_worktree.py", "test_fill_slots.py"):
     _r = subprocess.run([sys.executable, str(HERE / "host" / _side)], capture_output=True, text=True, timeout=600)
     check(_r.returncode == 0, f"no rounds: host/{_side} passes", (_r.stdout + _r.stderr)[-900:])
+# a step's end ends every process it started (Jan 2 2027): real processes on a private tmux server, each way a step ends
+_r = subprocess.run([sys.executable, str(HERE / "host" / "test_step_cleanup.py")], capture_output=True, text=True, timeout=600)
+check(_r.returncode == 0, "step cleanup: host/test_step_cleanup.py passes", (_r.stdout + _r.stderr)[-900:])
 asked_at_take = (TMP / "design-prompts.log").read_text()
 check(asked_at_take.count("You are the AmberX AXF build pipeline's splitting stage.") == 1 and "Design the build steps for the plan below" in asked_at_take
       and "p1. Make the list and its sorting" in asked_at_take and not SV.KEEP_RE.search(asked_at_take),

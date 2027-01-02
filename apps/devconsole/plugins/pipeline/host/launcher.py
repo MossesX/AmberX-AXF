@@ -21,8 +21,12 @@ are brought together, host/together.py); anything else turns the step **failed**
 touch anything. `ok=False` (the run itself failed) is failed whatever the diff says.
 
 `start_step(plan)` runs the plan: `prepare` (once per build), the brief file, the step's start commit kept as a git ref in
-the worktree (`refs/pv1/<step id>`, so git is the record, no data file), then the headless launcher, detached (it starts
-its own tmux session and returns). `run_end(name, after)` reads the launcher's own `session-end` line
+the worktree (`refs/pv1/<step id>`, so git is the record, no data file), then the step keeper, detached
+(host/runner.py `keep`): it starts the headless launcher (which starts its own tmux session and returns) with the run's
+mark (`AXF_SESSION=<run name>`) and stays until the run is over, then ends every process the run started, children and
+grandchildren and the ones that left its process group too, whichever way the step ended: done, failed, stopped,
+recalled, the time cap or the loop check (Jan 2 2027: leftover processes of ended steps got the VPS throttled).
+`cleanup(bid)` ends whatever a build's runs still have running, at once, and `leftovers(bid)` names them. `run_end(name, after)` reads the launcher's own `session-end` line
 (`$AXF_HEADLESS_DIR/events.jsonl`) for the step's session, so a finished run is found by a call, never by a timer.
 `AXF_PIPELINE_HEADLESS` points the launch at another script (tests use a stub; never a way round the model check).
 
@@ -44,7 +48,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from . import notes
+from . import notes, runner
 
 REPO = Path(__file__).resolve().parents[5]
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
@@ -284,9 +288,12 @@ def start_step(plan: dict[str, Any]) -> dict[str, Any]:
         import time
         t = max(time.time(), _at(old.get("at")) + 1.001)
         os.utime(brief, (t, t))
-    proc = subprocess.Popen(plan["argv"], cwd=wt, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, start_new_session=True)
-    return {"since": since, "name": plan["name"], "pid": proc.pid}
+    # the keeper starts the launcher and, when the run is over (its end line, or its session gone), ends every process
+    # it started (host/runner.py keep)
+    after = brief.stat().st_mtime
+    proc = subprocess.Popen(runner.keeper_argv(plan["name"], list(plan["argv"]), str(events_file()), after), cwd=wt,
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return {"since": since, "name": plan["name"], "pid": proc.pid, "keeper": proc.pid}
 
 
 def _at(iso: Any) -> float:
@@ -324,6 +331,7 @@ def cleanup(bid: str) -> list[str]:
     --force) and their local branches. Returns what was removed. Never touches anything that isn't this build's."""
     if not ID_RE.match(bid or ""):
         raise ValueError("a build id is required")
+    runner.end_build(run_prefix(bid))   # whatever its runs still have running goes first (leftovers names any left)
     r, out = root(), []
     wts = data_dir() / "worktrees"
     for wt in [*sorted([wts / bid, *wts.glob(f"{bid}-fix*")]), *sorted(wts.glob(f"{bid}-step-*"))]:
@@ -349,6 +357,7 @@ def leftovers(bid: str) -> list[str]:
     d, wts = data_dir(), data_dir() / "worktrees"
     left = [str(w) for w in sorted([wts / bid, *wts.glob(f"{bid}-fix*"), *wts.glob(f"{bid}-step-*")]) if w.exists()]
     left += _git(root(), "branch", "--list", f"claude/pv1-{bid}", f"claude/pv1-{bid}-fix*", f"claude/pv1-{bid}-step-*", "--format=%(refname:short)")
+    left += [f"process {p} of a run of {bid}" for p in runner.build_procs(run_prefix(bid))]
     return left + [str(f) for f in sorted((d / "briefs").glob(f"{bid}-*.md"))]
 
 
@@ -374,21 +383,17 @@ def started(worktree: Path, step_id: str, ref: str = "") -> str:
         return ""
 
 
+def events_file() -> Path:
+    """The headless launcher's own events log (session-start / session-end lines)."""
+    return Path(os.environ.get("AXF_HEADLESS_DIR") or "/var/tmp/axf-headless") / "events.jsonl"
+
+
 def run_end(name: str, after: float) -> dict[str, Any] | None:
-    """The launcher's last session-end line for this run name at or after `after` (epoch seconds), else None."""
-    from datetime import datetime
-    f = Path(os.environ.get("AXF_HEADLESS_DIR") or "/var/tmp/axf-headless") / "events.jsonl"
-    if not f.is_file():
-        return None
-    end = None
-    for line in f.read_text(errors="replace").splitlines()[-5000:]:
-        try:
-            e = json.loads(line)
-            if not isinstance(e, dict):
-                continue
-            at = datetime.fromisoformat(str(e.get("at", "")).replace("Z", "+00:00")).timestamp()
-        except ValueError:
-            continue
-        if e.get("event") == "session-end" and e.get("name") == name and at >= after - 1:
-            end = e
-    return end
+    """The launcher's last session-end line for this run name at or after `after` (epoch seconds), else None (the
+    keeper reads the same line the same way: host/runner.py last_end)."""
+    return runner.last_end(str(events_file()), name, after)
+
+
+def run_prefix(bid: str) -> str:
+    """What every run name of a build starts with (steps, jam-fix tries, runs after a clash, fix runs)."""
+    return f"pv1-{bid}-"[:NAME_MAX]

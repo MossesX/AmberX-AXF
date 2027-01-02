@@ -25,11 +25,37 @@ every step may run side by side. So:
 
 Under both rules a step the groups don't name (added after the split) is reported as `unplanned` and never run: the
 build must be split again first.
+
+**A run's end ends everything it started (Jan 2 2027).** The plan above is pure; the second half of this file is the
+step **keeper**, the one process that starts a step's headless run (`launcher.start_step` starts the keeper, the keeper
+starts `deploy/claude-headless.sh`) and stays until the run is over. It knows the run's processes three ways:
+
+- the **mark**: every process of the run carries `AXF_SESSION=<run name>` (the launcher exports it into the tmux
+  session; the keeper sets it, so a driver's own `AXF_SESSION` never leaks in), and in tmux the run's own
+  `TMUX_PANE`; the mark goes wherever the process goes, so a grandchild that called `setsid`, left the process group
+  or was handed to init is still found;
+- the **tree**: each look, every process under the run's pane (or, without tmux, under the launcher's own pid) is
+  noted with its start time, so a child that cleared its environment is ended too while the keeper could see it;
+- only processes that started after the keeper did: an older run of the same name is never taken for this one.
+
+The run is over when the launcher's `session-end` line for it is written (done, failed, crashed: the pane and its own
+close-wait are left to close by themselves) or when its tmux session is gone (stopped, recalled, the time cap's Stop,
+the loop check: every one of those ends the session, `jam.stop_runs`); either way every other process of the run is
+sent SIGTERM, and SIGKILL after a grace. Never ended: the keeper, its ancestors, pid 1 and the tmux server (a run whose
+launcher started the server leaves the mark on it). `end_build(prefix)` does the same at once for every run of a build
+(`launcher.cleanup`, used by a recall and after a land), and `build_procs(prefix)` lists what is still running
+(`launcher.leftovers`). Stdlib only: the keeper runs this file as a script (`python3 -I runner.py keep …`).
 """
 from __future__ import annotations
 
+import json
+import os
 import re
-from typing import Any
+import signal
+import subprocess
+import sys
+import time
+from typing import Any, Iterable
 
 FINISHED = {"done", "skipped"}
 
@@ -115,3 +141,321 @@ def _plan_no_rounds(groups: list[list[str]], steps: list[dict[str, Any]]) -> dic
     # nothing due and nothing running: the steps left wait on each other (an `after` list that goes in a circle)
     return {"state": "wait", "group": group,
             "note": "no step can start: " + "; ".join(f"step {num[x]} waits for step {nums(w)}" for x, w in held.items())}
+
+
+# ---- the end of a run: every process it started is ended too ----------------------------------------------------
+
+MARK = "AXF_SESSION"          # the run's name, on every process of the run (deploy/claude-headless.sh exports it)
+PANE = "TMUX_PANE"            # the pane a process was started in (tmux sets it; a child keeps it)
+POLL_S = 2.0                  # how often the keeper looks (AXF_PV1_KEEP_POLL)
+GRACE_S = 5.0                 # SIGTERM, then SIGKILL after this (AXF_PV1_KEEP_GRACE)
+KEEP_MAX_S = 3 * 86400        # a keeper never outlives this; the run is left as it is then
+STARTED_RE = re.compile(r"^started (pid (\d+)|(\S+)) in ")
+
+
+def _ticks() -> float:
+    try:
+        return float(os.sysconf("SC_CLK_TCK"))
+    except (ValueError, OSError, AttributeError):
+        return 100.0
+
+
+def _boot() -> float:
+    try:
+        for line in open("/proc/stat", encoding="ascii", errors="replace"):
+            if line.startswith("btime "):
+                return float(line.split()[1])
+    except OSError:
+        pass
+    return 0.0
+
+
+def procs() -> dict[int, dict[str, Any]]:
+    """Every process on this machine: {pid: {ppid, start (epoch seconds), state}}; {} without /proc."""
+    out: dict[int, dict[str, Any]] = {}
+    tck, boot = _ticks(), _boot()
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return out
+    for n in names:
+        if not n.isdigit():
+            continue
+        try:
+            with open(f"/proc/{n}/stat", "rb") as f:
+                raw = f.read().decode("ascii", "replace")
+        except OSError:
+            continue
+        rest = raw[raw.rfind(")") + 2:].split()   # after "pid (comm) ": state ppid … starttime is field 22
+        try:
+            out[int(n)] = {"state": rest[0], "ppid": int(rest[1]), "start": boot + int(rest[19]) / tck}
+        except (IndexError, ValueError):
+            continue
+    return out
+
+
+def env_of(pid: int, keys: Iterable[str] = (MARK, PANE)) -> dict[str, str]:
+    """The named variables of a process's environment ({} when it can't be read)."""
+    want, out = set(keys), {}
+    try:
+        with open(f"/proc/{pid}/environ", "rb") as f:
+            raw = f.read()
+    except OSError:
+        return out
+    for kv in raw.split(b"\0"):
+        k, _, v = kv.partition(b"=")
+        key = k.decode("utf-8", "replace")
+        if key in want:
+            out[key] = v.decode("utf-8", "replace")
+    return out
+
+
+def descendants(roots: Iterable[int], table: dict[int, dict[str, Any]]) -> set[int]:
+    """Every process under the roots (the roots not counted)."""
+    kids: dict[int, list[int]] = {}
+    for pid, p in table.items():
+        kids.setdefault(p["ppid"], []).append(pid)
+    out: set[int] = set()
+    todo = list(roots)
+    while todo:
+        for k in kids.get(todo.pop(), []):
+            if k not in out:
+                out.add(k)
+                todo.append(k)
+    return out
+
+
+def tmux_server() -> set[int]:
+    """The tmux server's pid ({} without tmux or a server): never ended, whoever started it."""
+    try:
+        out = subprocess.run(["tmux", "list-sessions", "-F", "#{pid}"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return set()
+    return {int(x) for x in out.stdout.split() if x.isdigit()}
+
+
+def protected(table: dict[int, dict[str, Any]]) -> set[int]:
+    """This process, its ancestors, pid 1 and the tmux server."""
+    keep, pid = {0, 1}, os.getpid()
+    while pid > 1 and pid not in keep:
+        keep.add(pid)
+        pid = (table.get(pid) or {}).get("ppid", 0)
+    return keep | tmux_server()
+
+
+def _alive(pid: int, table: dict[int, dict[str, Any]] | None = None) -> bool:
+    p = (table if table is not None else procs()).get(pid)
+    return bool(p) and p["state"] not in ("Z", "X")
+
+
+def marked(match, since: float = 0.0, panes: set[str] | None = None, table: dict[int, dict[str, Any]] | None = None) -> set[int]:
+    """The live processes whose mark passes `match(value)`, started at or after `since`; with `panes`, a process that
+    names a pane must name one of them (a newer run of the same name has panes of its own)."""
+    table = procs() if table is None else table
+    out = set()
+    for pid, p in table.items():
+        if p["state"] in ("Z", "X") or p["start"] < since - 1:
+            continue
+        env = env_of(pid)
+        if MARK not in env or not match(env[MARK]):
+            continue
+        if panes is not None and env.get(PANE) and env[PANE] not in panes:
+            continue
+        out.add(pid)
+    return out
+
+
+def end_procs(pids: Iterable[int], grace: float | None = None) -> list[int]:
+    """SIGTERM each, SIGKILL what is still there after the grace. Returns the pids that were running."""
+    grace = float(os.environ.get("AXF_PV1_KEEP_GRACE") or GRACE_S) if grace is None else grace
+    table = procs()
+    live = [p for p in pids if _alive(p, table)]
+    for p in live:
+        try:
+            os.kill(p, signal.SIGTERM)
+        except OSError:
+            pass
+    until = time.time() + grace
+    while time.time() < until:
+        t = procs()
+        if not any(_alive(p, t) for p in live):
+            break
+        time.sleep(0.1)
+    t = procs()
+    for p in live:
+        if _alive(p, t):
+            try:
+                os.kill(p, signal.SIGKILL)
+            except OSError:
+                pass
+    return live
+
+
+def end_run(name: str, since: float = 0.0, panes: set[str] | None = None, tracked: dict[int, float] | None = None,
+            roots: Iterable[int] = (), spare: Iterable[int] = (), rounds: int = 3) -> list[int]:
+    """End every process of one run: marked with its name (and its panes), started since `since`, plus the noted
+    tree (`tracked` {pid: start}, still the same process) and what is under `roots` now. `spare` is left running.
+    Looks again after each round (a process may start another while it ends). Returns every pid ended."""
+    gone: list[int] = []
+    for _ in range(rounds):
+        table = procs()
+        hit = marked(lambda v: v == name, since, panes, table)
+        hit |= {p for p, st in (tracked or {}).items() if p in table and abs(table[p]["start"] - st) < 0.05}
+        hit |= descendants(roots, table)
+        hit -= protected(table) | set(spare)
+        hit = {p for p in hit if _alive(p, table)}
+        if not hit:
+            break
+        gone += end_procs(hit)
+    return sorted(set(gone))
+
+
+def build_procs(prefix: str) -> list[int]:
+    """The live processes of every run whose name starts with `prefix` (a build's `pv1-<build id>-`)."""
+    if not prefix:
+        return []
+    table = procs()
+    return sorted(marked(lambda v: v.startswith(prefix), table=table) - protected(table))
+
+
+def end_build(prefix: str) -> list[int]:
+    """End every process of every run of a build at once (recall, after a land). Returns the pids ended."""
+    gone: list[int] = []
+    for _ in range(3):
+        hit = build_procs(prefix)
+        if not hit:
+            break
+        gone += end_procs(hit)
+    return sorted(set(gone))
+
+
+def last_end(events: str, name: str, after: float) -> dict[str, Any] | None:
+    """The launcher's last `session-end` line for this run name at or after `after` (epoch seconds), else None."""
+    from datetime import datetime
+    try:
+        with open(events, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()[-5000:]
+    except OSError:
+        return None
+    end = None
+    for line in lines:
+        try:
+            e = json.loads(line)
+            if not isinstance(e, dict):
+                continue
+            at = datetime.fromisoformat(str(e.get("at", "")).replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            continue
+        if e.get("event") == "session-end" and e.get("name") == name and at >= after - 1:
+            end = e
+    return end
+
+
+def _panes(target: str) -> tuple[str, dict[str, int]]:
+    """(session id, {pane id: pane pid}) of a tmux session: `=<name>` or its id `$N` (ids are never used again on a
+    server, names are: a newer run of the same name gets a session of the same name). ('', {}) when it is not there."""
+    try:
+        out = subprocess.run(["tmux", "list-panes", "-s", "-t", target, "-F", "#{session_id} #{pane_id} #{pane_pid}"],
+                             capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return "", {}
+    sid, res = "", {}
+    for line in out.stdout.splitlines() if out.returncode == 0 else []:
+        parts = line.split()
+        if len(parts) == 3 and parts[1].startswith("%") and parts[2].isdigit():
+            sid, res[parts[1]] = parts[0], int(parts[2])
+    return sid, res
+
+
+def _pane_ids() -> set[str] | None:
+    """Every pane id on the tmux server (None when tmux can't be asked)."""
+    try:
+        out = subprocess.run(["tmux", "list-panes", "-a", "-F", "#{pane_id}"], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return set(out.stdout.split()) if out.returncode == 0 else set()
+
+
+def keep(name: str, argv: list[str], events: str, after: float, poll: float | None = None, max_s: float = KEEP_MAX_S) -> dict[str, Any]:
+    """The step keeper: start the headless launcher (`argv`) with the run's mark, watch the run until it is over, then
+    end every process it started. Returns {how: end | gone | none | cap, ended: [pids]}."""
+    poll = float(os.environ.get("AXF_PV1_KEEP_POLL") or POLL_S) if poll is None else poll
+    t0 = time.time()
+    env = {**os.environ, MARK: name}
+    env.pop(PANE, None)
+    proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, text=True)
+    session, pid = "", 0
+    assert proc.stdout is not None
+    for line in proc.stdout:   # the launcher's one line: "started <tmux session> in …" or "started pid N in …"
+        m = STARTED_RE.match(line.strip())
+        if m:
+            session, pid = (m.group(3) or ""), int(m.group(2) or 0)
+            break
+    import threading
+    threading.Thread(target=lambda: [None for _ in proc.stdout], daemon=True).start()   # nothing it writes blocks it
+    sid, panes = _panes(f"={session}") if session else ("", {})
+    for _ in range(20):
+        if panes or not session:
+            break
+        time.sleep(0.1)
+        sid, panes = _panes(f"={session}")
+    ids = set(panes)
+    roots = set(panes.values()) or ({pid} if pid else {proc.pid})
+    tracked: dict[int, float] = {}
+    how = "none" if not session and not pid else "cap"
+    while how == "cap" and time.time() - t0 < max_s:
+        table = procs()
+        for p in descendants(roots, table):
+            tracked.setdefault(p, table[p]["start"])
+        if last_end(events, name, after):
+            how = "end"
+            break
+        if session:
+            if sid:   # panes opened later in the same session (never a newer session of the same name)
+                now = _panes(sid)[1]
+                ids |= set(now)
+                roots |= set(now.values())
+            live = _pane_ids()
+            if live is not None and not (ids & live):
+                how = "gone"
+                break
+        elif not any(_alive(r, table) for r in roots) and proc.poll() is not None:
+            how = "gone"
+            break
+        time.sleep(poll)
+    if how == "cap":
+        return {"how": how, "ended": []}
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+    spare: set[int] = set()
+    if how == "end" and session:   # the pane shows the result and closes by itself: it and its close-wait stay
+        table = procs()
+        spare = set(panes.values()) | {p for p, x in table.items() if x["ppid"] in panes.values()}
+    ended = end_run(name, t0, ids or None, tracked, roots if how == "gone" else (), spare)
+    return {"how": how, "ended": ended}
+
+
+def keeper_argv(name: str, argv: list[str], events: str, after: float) -> list[str]:
+    """How the launcher starts the keeper for one run."""
+    return [sys.executable, "-I", os.path.abspath(__file__), "keep", "--name", name, "--events", events,
+            "--after", repr(float(after)), "--", *argv]
+
+
+def _main(args: list[str]) -> int:
+    if not args or args[0] != "keep" or "--" not in args:
+        print("usage: runner.py keep --name <run> --events <events.jsonl> --after <epoch> -- <launcher argv…>", file=sys.stderr)
+        return 2
+    cut = args.index("--")
+    opts, argv = args[1:cut], args[cut + 1:]
+    o = dict(zip(opts[::2], opts[1::2]))
+    if not o.get("--name") or not argv:
+        return 2
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)
+    r = keep(o["--name"], argv, o.get("--events") or "", float(o.get("--after") or 0))
+    return 0 if r["how"] != "none" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(_main(sys.argv[1:]))
