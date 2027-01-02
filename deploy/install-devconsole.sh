@@ -65,6 +65,17 @@
 #      when the service itself changed, so an update of the shell does not cut an upload off.
 #      and /etc/cron.d/$NAME-files: every night, deploy/amberx-files-backup.sh (the records and the files together,
 #      the newest 7 kept in $FILES_BACKUPS as hard links: a file that did not change takes no room twice).
+#   8. runs the RunPod app's browser service beside it (runpod-browser-host@1, container `$NAME-browser`,
+#      services/runpod-browser/Dockerfile): one real Chromium per person for the Website tab. It publishes no port
+#      (Traefik owns 80/443): the shell's host reaches it by name on the internal network `$NAME-browser` (made
+#      `--internal`, the two containers alone on it), and the service gets out to the sites on its list through a
+#      network of its own (`$NAME-browser-out`, nothing else on it). Capped: $BROWSER_MEMORY memory (no swap),
+#      $BROWSER_CPUS CPUs, $BROWSER_PIDS processes, read-only with a $BROWSER_TMP tmpfs for the profiles while a browser
+#      runs, all capabilities dropped, no new privileges. It shares one secret with the host (made here, kept in the
+#      two env files) and asks the host, on the host's own callback port $BROWSER_CB_PORT (never routed by Traefik),
+#      for the profile key and the sealed sign-ins, both kept in axHub's Postgres. It is rebuilt and restarted only
+#      when services/runpod-browser or its limits changed (the --if-changed cron checks it too), so an update of the
+#      shell does not close Brett's browser. DEVCONSOLE_BROWSER=off leaves it out (and removes a running one).
 # The old container keeps serving until the new image has built; a failed build changes nothing.
 #
 # Environment (names only; no value is ever written to the repo, the log, the image or the container's labels):
@@ -76,6 +87,8 @@
 #   AXF_WALL_SECRET        replaces the saved wall secret. Not given: the hub's secret is read from the copy the old
 #                          console keeps ($DIR/.axf-console/wall-secret, read only), else what was saved before.
 #   DEVCONSOLE_STATE_DIR (/etc/devconsole)  DEVCONSOLE_CRON_DIR (/etc/cron.d)  AXF_DATA_NET (axf-data)
+#   DEVCONSOLE_BROWSER=on|off (on)  the RunPod app's browser service (step 8); DEVCONSOLE_BROWSER_MEMORY (2g),
+#   DEVCONSOLE_BROWSER_CPUS (1.5), DEVCONSOLE_BROWSER_PIDS (256), DEVCONSOLE_BROWSER_TMP (512m) its limits
 #   DEVCONSOLE_PIPELINE_LOCK_WAIT (45)  seconds a pipeline pass waits for the one-pass lock (AXF_PIPELINE_LOCK)
 #   AXF_DATA_DB (axf-data-db)  AXF_DATA_PG_ADMIN (axf)  AXF_DEPLOY_LOG
 #   The sandbox (sandbox.amberxai.com) is this same script run by deploy/install-sandbox.sh from a test copy of the
@@ -91,8 +104,8 @@
 # only reads DNS: it reports where $DOMAIN points and never changes a record.
 #
 # Roll back:
-#   docker rm -f devconsole devconsole-files; rm -f /etc/cron.d/devconsole /etc/cron.d/devconsole-land /etc/cron.d/devconsole-files /etc/cron.d/devconsole-pipeline /etc/cron.d/devconsole-phone /etc/cron.d/devconsole-build-studio-copy /etc/cron.d/devconsole-switch
-#   ($STATE_DIR, the `amberx` database and the files in /var/lib/devconsole-files are kept)
+#   docker rm -f devconsole devconsole-files devconsole-browser; docker network rm devconsole-browser devconsole-browser-out; rm -f /etc/cron.d/devconsole /etc/cron.d/devconsole-land /etc/cron.d/devconsole-files /etc/cron.d/devconsole-pipeline /etc/cron.d/devconsole-phone /etc/cron.d/devconsole-build-studio-copy /etc/cron.d/devconsole-switch
+#   ($STATE_DIR, the `amberx` database (the sealed sign-ins are rows in it) and the files in /var/lib/devconsole-files are kept)
 set -euo pipefail
 
 DIR="${AXF_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
@@ -121,6 +134,19 @@ FILES_PORT=7311
 FILES_DIR="${DEVCONSOLE_FILES_DIR:-/var/lib/$FILES_NAME}"           # the bytes: mounted into the file service only
 FILES_BACKUPS="${DEVCONSOLE_FILES_BACKUPS:-/var/lib/$FILES_NAME-backups}"   # same disk as $FILES_DIR (hard links)
 FILES_ENV="$STATE_DIR/files-env"
+BROWSER_NAME="$NAME-browser"                                 # the RunPod app's browser service, internal network only
+BROWSER_IMAGE="$BROWSER_NAME:latest"
+BROWSER_PORT=7320                                            # the service's port, on the internal network only
+BROWSER_CB_PORT=7312                                         # the host's callbacks for the service (key, vault): never routed
+BROWSER_NET="$NAME-browser"                                  # --internal: the host and the service, nothing else
+BROWSER_OUT="$NAME-browser-out"                              # the service's own way out to the sites on its list
+BROWSER_ENV="$STATE_DIR/browser-env"
+BROWSER="${DEVCONSOLE_BROWSER:-on}"; [ "$BROWSER" = off ] || BROWSER=on
+BROWSER_MEMORY="${DEVCONSOLE_BROWSER_MEMORY:-2g}"
+BROWSER_CPUS="${DEVCONSOLE_BROWSER_CPUS:-1.5}"
+BROWSER_PIDS="${DEVCONSOLE_BROWSER_PIDS:-256}"
+BROWSER_TMP="${DEVCONSOLE_BROWSER_TMP:-512m}"
+case "$BROWSER_MEMORY$BROWSER_CPUS$BROWSER_PIDS$BROWSER_TMP" in *[!0-9a-z.]*) echo "DEVCONSOLE_BROWSER_MEMORY / _CPUS / _PIDS / _TMP are numbers (with a unit: 2g, 512m)" >&2; exit 2 ;; esac
 SANDBOX=0; [ "${AMBERX_SANDBOX:-}" != 1 ] || SANDBOX=1
 CRON="${DEVCONSOLE_CRON:-on}"
 LAND_LOG="${DEVCONSOLE_LAND_LOG:-/var/log/devconsole-land.log}"
@@ -164,7 +190,15 @@ files_key() {
   [ -n "$a" ] && [ -n "$b" ] && [ -n "$c" ] || return 0
   printf '%s %s %s' "$a" "$b" "$c" | sha256sum | cut -c1-24
 }
+# What the running browser service was built from, and the limits it runs with: a change of either restarts it.
+browser_key() {
+  local a
+  a="$(git -C "$DIR" rev-parse HEAD:services/runpod-browser 2>/dev/null || true)"
+  [ -n "$a" ] || return 0
+  printf '%s %s %s %s %s %s %s' "$a" "$BROWSER_MEMORY" "$BROWSER_CPUS" "$BROWSER_PIDS" "$BROWSER_TMP" "$BROWSER_NET" "$BROWSER_OUT" | sha256sum | cut -c1-24
+}
 KEY="$(build_key)"
+BROWSER_KEY="$(browser_key)"
 SHA="$(git -C "$DIR" rev-parse HEAD 2>/dev/null || true)"
 
 if [ "$MODE" = changed ]; then
@@ -174,7 +208,13 @@ if [ "$MODE" = changed ]; then
   flock -n 9 || exit 0
   running="$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null || true)"
   have="$(docker inspect -f '{{index .Config.Labels "axf.devconsole.key"}}' "$NAME" 2>/dev/null || true)"
-  if [ "$running" = true ] && [ -n "$KEY" ] && [ "$have" = "$KEY" ]; then exit 0; fi
+  # the browser service is checked too: not running, or built from another services/runpod-browser = update
+  browser_ok=1
+  if [ "$BROWSER" = on ] && [ -f "$DIR/services/runpod-browser/Dockerfile" ]; then
+    [ "$(docker inspect -f '{{.State.Running}}' "$BROWSER_NAME" 2>/dev/null || true)" = true ] \
+      && [ -n "$BROWSER_KEY" ] && [ "$(docker inspect -f '{{index .Config.Labels "axf.browser.key"}}' "$BROWSER_NAME" 2>/dev/null || true)" = "$BROWSER_KEY" ] || browser_ok=0
+  fi
+  if [ "$running" = true ] && [ -n "$KEY" ] && [ "$have" = "$KEY" ] && [ "$browser_ok" = 1 ]; then exit 0; fi
   export AXF_DEPLOY_WHO="${AXF_DEPLOY_WHO:-update}"
   say "$(date -u +%Y-%m-%dT%H:%M:%SZ) the shell changed (or the container is not running): updating"
 fi
@@ -269,6 +309,18 @@ if [ -f "$DIR/services/amberx-files/Dockerfile" ]; then
   fi
 fi
 
+# The browser service's image (services/runpod-browser is its own build context), when it is not what runs already.
+BROWSER_UP=0; BROWSER_FRESH=0
+if [ "$BROWSER" = on ] && [ -f "$DIR/services/runpod-browser/Dockerfile" ]; then
+  BROWSER_UP=1
+  [ "$(docker inspect -f '{{.State.Running}}' "$BROWSER_NAME" 2>/dev/null || true)" = true ] && [ -n "$BROWSER_KEY" ] \
+    && [ "$(docker inspect -f '{{index .Config.Labels "axf.browser.key"}}' "$BROWSER_NAME" 2>/dev/null || true)" = "$BROWSER_KEY" ] && BROWSER_FRESH=1
+  if [ "$BROWSER_FRESH" != 1 ]; then
+    say "Building $BROWSER_IMAGE"
+    DOCKER_BUILDKIT=1 docker build -q -t "$BROWSER_IMAGE" "$DIR/services/runpod-browser" >/dev/null || die "docker build of the browser service failed; the running containers were left as they are."
+  fi
+fi
+
 # 2. The shell's own database, made once. The password is made here, goes to Postgres on stdin (never an argument)
 #    and is kept only in the env file. A re-run keeps the saved address and changes nothing in Postgres.
 if [ -z "$DB_URL" ]; then
@@ -296,6 +348,12 @@ if [ "$FILES" = 1 ] && [ "${#FILES_SECRET}" -lt 32 ]; then
   FILES_SECRET="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
   case "$FILES_SECRET" in *[!0-9a-f]*|"") die "Could not make the file service's secret." ;; esac
 fi
+# The secret the shell's host and the browser service share: made once, kept in the two env files and nowhere else.
+BROWSER_SECRET="$(axf_env_value "$ENV_FILE" AXF_BROWSER_SECRET)"
+if [ "$BROWSER_UP" = 1 ] && [ "${#BROWSER_SECRET}" -lt 32 ]; then
+  BROWSER_SECRET="$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+  case "$BROWSER_SECRET" in *[!0-9a-f]*|"") die "Could not make the browser service's secret." ;; esac
+fi
 # axHub's token for the MCP door (amberx-mcp@1): made once, kept in the env file and in the file axHub reads. Never
 # for the sandbox: a test copy is not offered to the hub.
 MCP_TOKEN=""
@@ -316,11 +374,17 @@ fi
     [ "$SANDBOX" != 1 ] || printf 'AMBERX_SANDBOX=1\n'
     [ -z "$MCP_TOKEN" ] || printf 'AMBERX_MCP_TOKEN=%s\n' "$MCP_TOKEN"
     [ "$FILES" != 1 ] || printf 'AMBERX_FILES_URL=http://%s:%s\nAMBERX_FILES_SECRET=%s\n' "$FILES_NAME" "$FILES_PORT" "$FILES_SECRET"
+    [ "$BROWSER_UP" != 1 ] || printf 'AXF_BROWSER_URL=http://%s:%s\nAXF_BROWSER_SECRET=%s\nAXF_BROWSER_CALLBACK_PORT=%s\n' "$BROWSER_NAME" "$BROWSER_PORT" "$BROWSER_SECRET" "$BROWSER_CB_PORT"
   } > "$ENV_FILE.tmp"
   [ "$FILES" != 1 ] || {
     echo "# Written by deploy/install-devconsole.sh. Root only (0600): handed to the file service with --env-file."
     printf 'AMBERX_FILES_SECRET=%s\nPORT=%s\nAMBERX_FILES_ROOT=/data\n' "$FILES_SECRET" "$FILES_PORT"
   } > "$FILES_ENV.tmp"
+  [ "$BROWSER_UP" != 1 ] || {
+    echo "# Written by deploy/install-devconsole.sh. Root only (0600): handed to the browser service with --env-file."
+    printf 'AXF_BROWSER_SECRET=%s\nPORT=%s\n' "$BROWSER_SECRET" "$BROWSER_PORT"
+    printf 'AXF_BROWSER_KEY_URL=http://%s:%s/browser/key\nAXF_BROWSER_VAULT_URL=http://%s:%s/browser/vault\n' "$NAME" "$BROWSER_CB_PORT" "$NAME" "$BROWSER_CB_PORT"
+  } > "$BROWSER_ENV.tmp"
 )
 chmod 600 "$ENV_FILE.tmp"; mv -f "$ENV_FILE.tmp" "$ENV_FILE"
 if [ -n "$MCP_TOKEN" ]; then
@@ -332,6 +396,7 @@ else
   rm -f "$HUB_FILE"
 fi
 [ "$FILES" != 1 ] || { chmod 600 "$FILES_ENV.tmp"; mv -f "$FILES_ENV.tmp" "$FILES_ENV"; }
+if [ "$BROWSER_UP" = 1 ]; then chmod 600 "$BROWSER_ENV.tmp"; mv -f "$BROWSER_ENV.tmp" "$BROWSER_ENV"; else rm -f "$BROWSER_ENV"; fi
 
 # 4. The container: created on Coolify's network with its Traefik labels (and the wall in front of every path),
 #    joined to the data network, then started. Nothing in it can be written to.
@@ -424,6 +489,34 @@ if [ "$FILES" = 1 ] && [ "$FILES_FRESH" != 1 ]; then
   say "File service up ($FILES_NAME on $DATA_NET, files in $FILES_DIR)."
 fi
 
+# The browser service (runpod-browser-host@1): started before the shell. No published port: the host reaches it on
+# the internal network, and it gets out to the sites on its list through a network of its own. Left running when it
+# is already what this checkout holds, with the same limits, so an update of the shell does not close the browser.
+if [ "$BROWSER_UP" = 1 ]; then
+  docker network inspect "$BROWSER_NET" >/dev/null 2>&1 || docker network create --internal "$BROWSER_NET" >/dev/null || die "Could not make the internal network $BROWSER_NET. The shell was left as it is."
+  if [ "$BROWSER_FRESH" != 1 ]; then
+    docker network inspect "$BROWSER_OUT" >/dev/null 2>&1 || docker network create "$BROWSER_OUT" >/dev/null || die "Could not make the browser's own network $BROWSER_OUT. The shell was left as it is."
+    axf_stop_container "$BROWSER_NAME"
+    docker create --name "$BROWSER_NAME" --restart unless-stopped --network "$BROWSER_OUT" --env-file "$BROWSER_ENV" \
+      --memory "$BROWSER_MEMORY" --memory-swap "$BROWSER_MEMORY" --cpus "$BROWSER_CPUS" --pids-limit "$BROWSER_PIDS" \
+      --read-only --tmpfs "/tmp:rw,size=$BROWSER_TMP,mode=1777" --shm-size 256m --cap-drop ALL --security-opt no-new-privileges \
+      -l "axf.service=$BROWSER_NAME" -l "axf.sha=$SHA" -l "axf.browser.key=$BROWSER_KEY" "$BROWSER_IMAGE" >/dev/null \
+      || die "docker create of the browser service failed. The shell was left as it is."
+    docker network connect "$BROWSER_NET" "$BROWSER_NAME" >/dev/null || die "Could not join $BROWSER_NAME to the $BROWSER_NET network; not started."
+    docker start "$BROWSER_NAME" >/dev/null || die "The browser service did not start: docker logs $BROWSER_NAME"
+    BROWSER_OK=0
+    for _ in $(seq 1 30); do
+      if docker exec "$BROWSER_NAME" node -e "require('net').connect($BROWSER_PORT, '127.0.0.1').on('connect', function () { this.end(); process.exit(0); }).on('error', () => process.exit(1))" >/dev/null 2>&1; then BROWSER_OK=1; break; fi
+      sleep 1
+    done
+    [ "$BROWSER_OK" = 1 ] || die "The browser service did not answer in 30s: docker logs $BROWSER_NAME. The shell was left as it is."
+    say "Browser service up ($BROWSER_NAME: $BROWSER_MEMORY, $BROWSER_CPUS CPUs, $BROWSER_PIDS processes; on $BROWSER_NET with the shell, out through $BROWSER_OUT; no published port)."
+  fi
+elif [ "$(docker inspect -f '{{index .Config.Labels "axf.service"}}' "$BROWSER_NAME" 2>/dev/null || true)" = "$BROWSER_NAME" ]; then
+  axf_stop_container "$BROWSER_NAME"
+  say "Browser service removed ($([ "$BROWSER" = off ] && echo "DEVCONSOLE_BROWSER=off" || echo "this checkout has no services/runpod-browser"); the Website tab says it cannot be reached)."
+fi
+
 axf_stop_container "$NAME"
 if [ "$OWN_GO" = 1 ]; then
   if own_tool move --stopped >> "$LOG" 2>&1; then say "Everything on this console belongs to the owner account ($PG_DATABASE): $(tail -n 1 "$LOG" 2>/dev/null)"
@@ -431,6 +524,7 @@ if [ "$OWN_GO" = 1 ]; then
 fi
 docker create "${RUN[@]}" "$IMAGE" >/dev/null || die "docker create failed. Re-run once the cause is fixed (the old container is already stopped)."
 docker network connect "$DATA_NET" "$NAME" >/dev/null || die "Could not join $NAME to the $DATA_NET network; not started."
+[ "$BROWSER_UP" != 1 ] || docker network connect "$BROWSER_NET" "$NAME" >/dev/null || die "Could not join $NAME to the $BROWSER_NET network; not started."
 docker start "$NAME" >/dev/null || die "docker start failed: docker logs $NAME"
 
 # 5. The 5-minute check for a newer shell in the checkout.
