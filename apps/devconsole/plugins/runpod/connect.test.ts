@@ -8,7 +8,8 @@
  * answering in plain words, Remove does not ask first and say what stops working, a technical word has no plain line,
  * a press has no command or voice cannot reach one, or the key shows in any drawn text, log line or said answer.
  */
-import { createConnect, CONNECT_COMMANDS, PLAIN, SECRET_FIELD, connectPageProblems } from './connect';
+import { createConnect, CONNECT_COMMANDS, PLAIN, SECRET_FIELD } from './connect';
+import { pageProblems as connectPageProblems } from '../../../../framework/core/engines/page';
 import { createRunpodService, KEY_SETTING, LIMIT_SETTING, type SettingsLike } from './service';
 import { fakeRunpod, stringsIn, GOOD_KEY, OTHER_GOOD_KEY } from './service/client.test';
 

@@ -1,8 +1,0 @@
-# Build context for apps/devconsole/plugins/runpod/pod/Dockerfile is the REPO ROOT, so these patterns are
-# root-relative. Only the runner's own files and the model policy are sent: no env file, login, key or data.
-*
-!framework/schemas/model-policy.json
-!apps/devconsole/plugins/runpod/pod/runner.mjs
-!apps/devconsole/plugins/runpod/pod/step.sh
-!apps/devconsole/plugins/runpod/pod/askpass.sh
-!apps/devconsole/plugins/runpod/pod/start.sh

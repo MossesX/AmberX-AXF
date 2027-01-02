@@ -15,7 +15,6 @@
  * it is data and none of it holds the key.
  */
 import { scrub, type RunpodService } from './service';
-import { pageProblems } from '../../../../framework/core/engines/page';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Rec = Record<string, any>;
@@ -112,7 +111,9 @@ export function createConnect(o: ConnectOptions): Connect {
     const c = CONNECT_COMMANDS.find((x) => x.name === name)!;
     return { id: pid, label, command: full(name), hint: c.hint, ...more };
   };
-  const plain = (pid: string, text: string): Rec => ({ kind: 'text', id: pid, tone: 'muted', text });
+  /** the plain line under a technical word; its name is what edit mode calls it */
+  const PLAIN_NAMES: Rec = { 'plain-key': 'What a key is', 'plain-axhub': 'Where the key is kept', 'plain-where': 'Where to get a key', 'plain-pod': 'What a pod is', 'plain-limit': 'What the limit does' };
+  const plain = (pid: string, text: string): Rec => ({ kind: 'text', id: pid, label: PLAIN_NAMES[pid] ?? 'In plain words', tone: 'muted', text });
   const keyField = (label: string, hint: string): Rec => ({
     id: 'key', arg: 'key', kind: 'text', [SECRET_FIELD]: true, multiline: false, label, hint, placeholder: 'Paste the key here', required: true, wide: true, max: KEY_MAX, value: '',
   });
@@ -139,7 +140,7 @@ export function createConnect(o: ConnectOptions): Connect {
     const blocks: Rec[] = [
       { kind: 'head', id: 'head', title: 'Connect RunPod', text: 'Put your RunPod key in here once. After that this app can run pods for you.' },
       plain('plain-runpod', PLAIN.runpod),
-      { kind: 'facts', id: 'status', items: [
+      { kind: 'facts', id: 'status', label: 'Whether RunPod is connected', items: [
         { label: 'RunPod', value: connected ? 'Connected' : 'Not connected yet', chip: connected ? { label: 'Connected', tone: 'success' } : { label: 'Not connected yet', tone: 'muted' } },
       ] },
       ...(note ? [{ kind: 'note', id: 'answer', tone: note.tone, title: note.title, text: note.text }] : []),
@@ -147,10 +148,10 @@ export function createConnect(o: ConnectOptions): Connect {
     if (connected) {
       blocks.push(
         { kind: 'section', id: 'key', title: 'The key', blocks: [
-          { kind: 'text', id: 'key-kept', text: 'A RunPod key is kept on axHub. It is never shown again.' },
+          { kind: 'text', id: 'key-kept', label: 'The key is kept', text: 'A RunPod key is kept on axHub. It is never shown again.' },
           plain('plain-key', PLAIN.key),
           plain('plain-axhub', PLAIN.axhub),
-          { kind: 'actions', id: 'key-acts', items: [
+          { kind: 'actions', id: 'key-acts', label: 'What to do with the key', items: [
             act('test', 'connect.test', 'Test the key', { tone: 'primary', say: true }),
             act('replace', 'connect.replace', 'Replace the key'),
             act('remove', 'connect.remove', 'Remove the key', { tone: 'danger' }),
@@ -172,7 +173,7 @@ export function createConnect(o: ConnectOptions): Connect {
       { kind: 'section', id: 'limit', title: 'Most per hour', blocks: [
         plain('plain-pod', PLAIN.pod),
         plain('plain-limit', PLAIN.limit),
-        { kind: 'form', id: 'limit', label: 'Most per hour', fields: [{
+        { kind: 'form', id: 'limit-form', label: 'Most per hour', fields: [{
           id: 'limit', arg: 'value', kind: 'number', label: 'Most per hour, in US dollars', value: limit || '', placeholder: 'For example 1.50',
           hint: limit ? `Now ${usd(limit)} an hour. A pod over it is refused.` : 'Not set yet, so nothing that costs money starts. Once set, a pod over it is refused.',
           save: act('limit', 'connect.limit', 'Set the most per hour', { say: true }),
@@ -286,5 +287,3 @@ export function createConnect(o: ConnectOptions): Connect {
   });
 }
 
-/** What is wrong with a Connect page as page@1 (none = fine), for the tests and the shell. */
-export const connectPageProblems = (doc: unknown): string[] => pageProblems(doc);

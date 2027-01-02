@@ -1,0 +1,8 @@
+# Build context for services/runpod-build-pod/Dockerfile is the REPO ROOT, so these patterns are
+# root-relative. Only the runner's own files and the model policy are sent: no env file, login, key or data.
+*
+!framework/schemas/model-policy.json
+!services/runpod-build-pod/runner.mjs
+!services/runpod-build-pod/step.sh
+!services/runpod-build-pod/askpass.sh
+!services/runpod-build-pod/start.sh
