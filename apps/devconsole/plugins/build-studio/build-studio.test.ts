@@ -787,7 +787,14 @@ async function main() {
     walk(here);
     const named = codeFiles.filter((f) => String(fs.readFileSync(f, 'utf8')).includes(image.name)).map((f) => path.relative(here, f));
     check('no code file of the plugin holds the image name: the setting is its one place', codeFiles.length > 10 && named.length === 0, named);
-    for (const id of ['build-pods', 'step-runs']) check(`plugin.json names the table ${id}`, manifest.tables.some((t: any) => t.id === id));
+    for (const id of ['build-pods', 'step-runs', 'runpod-check']) check(`plugin.json names the table ${id}`, manifest.tables.some((t: any) => t.id === id));
+    const checkCmd = manifest.commands.find((c: any) => c.id === 'slots.check');
+    check('"check runpod" is a command with its voice phrase, and "show the runpod check" a read', checkCmd?.effect === 'change' && checkCmd.phrases.includes('check runpod') && manifest.commands.find((c: any) => c.id === 'slots.check.show')?.effect === 'read');
+    const downstream = JSON.parse(fs.readFileSync(path.resolve(here, '../../../../deploy/axhub/devconsole.downstream.json'), 'utf8'));
+    const offered = new Set<string>(downstream.tools ?? []);
+    check('axHub is offered "check runpod", the read that lists the build pods and every other Build Studio command (deploy/axhub/devconsole.downstream.json)',
+      ['build-studio_slots_check', 'build-studio_slots_check_show', 'build-studio_pipeline_pods', 'build-studio_slots_runpod', 'build-studio_slots_which'].every((t) => offered.has(t)) && manifest.commands.filter((c: any) => c.effect !== 'host').every((c: any) => offered.has(`build-studio_${c.id.replace(/\./g, '_')}`)),
+      manifest.commands.filter((c: any) => c.effect !== 'host' && !offered.has(`build-studio_${c.id.replace(/\./g, '_')}`)).map((c: any) => c.id));
     const stepCommand = manifest.commands.find((c: any) => c.id === 'pipeline.step');
     check('the command the pipeline runs a step with is host only, and the one that lists the build pods is a read', stepCommand?.effect === 'host' && manifest.commands.find((c: any) => c.id === 'pipeline.pods')?.effect === 'read');
     check('the keys are secret settings: the pods\' own key and the registry token', ['pods.runnerToken', 'pods.registryToken'].every((k) => manifest.settings.find((x: any) => x.key === k)?.type === 'secret'));
@@ -798,6 +805,7 @@ async function main() {
     const REG_TOKEN = 'registry-read-token-9Pq2Lm7Xv';
     const RP_KEY = 'made-up-runpod-key-0123456789';
     const rp = { pods: [] as any[], made: [] as any[], balance: 40, down: false, registries: [] as any[], registryBodies: [] as any[], seen: [] as string[], n: 0 };
+    const gh = { branches: new Map<string, string>(), seen: [] as string[], checkStep: 'done' as 'done' | 'hang' };
     const runners = new Map<string, { bootId: string; steps: Map<string, any>; starts: any[]; bearers: Set<string>; usage: any }>();
     const runnerOf = (pod: string) => { if (!runners.has(pod)) runners.set(pod, { bootId: `boot-${pod}`, steps: new Map(), starts: [], bearers: new Set(), usage: { cpuCores: 1.4, cpuPeak: 3.9, memGb: 2.1, seconds: 812.4, gpu: false, machine: { cores: 8, memGb: 16 }, samples: 163 } }); return runners.get(pod)!; };
     const res = (status: number, body?: unknown) => ({ status, ok: status < 400, text: async () => (body === undefined ? '' : JSON.stringify(body)), json: async () => body, body: null });
@@ -822,7 +830,9 @@ async function main() {
         if (route === '/steps' && m === 'POST') {
           if (r.steps.has(body.id)) return res(409, { error: 'exists', bootId: r.bootId });
           r.starts.push(body);
-          const st = { id: body.id, state: 'running', ended: false, branch: body.branch, usage: null, log: [`::axf-phase run`, `the step said its key: ${body.secrets?.GITHUB_TOKEN ?? ''}`, 'working'] };
+          const st: any = { id: body.id, state: 'running', ended: false, branch: body.branch, usage: null, log: [`::axf-phase run`, `the step said its key: ${body.secrets?.GITHUB_TOKEN ?? ''}`, 'working'] };
+          // the RunPod check's one tiny step: done at once, its branch pushed to the made-up GitHub
+          if (/^runpod-check-/.test(body.id) && gh.checkStep === 'done') { st.state = 'done'; st.ended = true; st.commit = 'c4ec4c4ec4c4ec4c4ec4c4ec4c4ec4c4ec4c4ec4'; gh.branches.set(body.branch, st.commit); }
           r.steps.set(body.id, st);
           return res(202, tell(st));
         }
@@ -835,6 +845,15 @@ async function main() {
         if (m === 'DELETE') { r.steps.delete(st.id); return res(200, { ok: true }); }
         return res(200, tell(st));
       }
+      if (at.hostname === 'api.github.com') {
+        // GitHub, as much as the RunPod check uses: a branch read back, and deleted
+        gh.seen.push(`${m} ${at.pathname} ${bearer}`);
+        const br = at.pathname.match(/^\/repos\/MossesX\/AmberX-AXF\/branches\/(.+)$/);
+        if (br && m === 'GET') { const name = decodeURIComponent(br[1]!); return gh.branches.has(name) ? res(200, { name, commit: { sha: gh.branches.get(name) } }) : res(404, { message: 'Branch not found' }); }
+        const ref = at.pathname.match(/^\/repos\/MossesX\/AmberX-AXF\/git\/refs\/heads\/(.+)$/);
+        if (ref && m === 'DELETE') return gh.branches.delete(ref[1]!.split('/').map(decodeURIComponent).join('/')) ? res(204) : res(422, { message: 'Reference does not exist' });
+        return res(404, { message: 'not made up' });
+      }
       if (at.hostname !== 'api.runpod.io') return res(404, { error: 'not made up' });
       if (rp.down) throw new Error('connect ECONNREFUSED');
       const route = at.pathname;
@@ -843,7 +862,8 @@ async function main() {
       if (m === 'GET' && route === '/v2/pods') return res(200, { pods: rp.pods });
       if (m === 'POST' && route === '/v2/pods') {
         rp.made.push(body);
-        const pod = { id: `bp${++rp.n}x`, name: body.name, status: 'RUNNING', cost: 0.24, cpu: body.cpu, image: body.image, env: body.env, ports: body.ports, memoryInGb: 16 };
+        // an image RunPod cannot pull: the pod exits before anything on it answers
+        const pod = { id: `bp${++rp.n}x`, name: body.name, status: /not-pullable/.test(String(body.image)) ? 'EXITED' : 'RUNNING', cost: 0.24, cpu: body.cpu, image: body.image, env: body.env, ports: body.ports, memoryInGb: 16 };
         rp.pods.push(pod);
         return res(200, pod);
       }
@@ -934,35 +954,80 @@ async function main() {
       check('a step whose CPU and memory nobody measured keeps a time-only row, with its model', v2.ok && e2.ok && e2.report?.status === 'failed' && !!m2 && m2.timeOnly === true && m2.model === 'opus' && m2.seconds > 0 && m2.cpuCores === 0 && m2.ended === 'failed', m2);
       check('and a time-only row is never counted into what a step is expected to use', (await usage()).count === 1 && (await usage()).measurements.every((x: any) => !x.timeOnly));
 
-      /* ---- RunPod slots on: what is in the way says so, and the step waits */
-      const on = await w.bs('slots.runpod', { confirm: true, by: 'brett' });
-      check('the switch is turned to RunPod slots through the plugin\'s own command', on.ok, on);
+      /* ---- turning RunPod on: a key and a most-per-day limit first, then one real step on a real pod */
       const wait = async (i: number, more: Record<string, unknown> = {}) => w.step('run', job(i, { keys, ...more }));
+      const bare = await w.bs('slots.runpod', { confirm: true, by: 'brett' });
+      check('RunPod with no key and no limit: the press is the shell\'s "no", says both and that nothing started', bare.ok === false && /not connected yet/.test(bare.message) && /most-per-day limit/.test(bare.message) && /nothing was started/.test(bare.message) && rp.made.length === 0, bare);
+      const needsPage = await w.bs('screen', { width: 1280, height: 800 });
+      const pageBlocks = (pg: any): any[] => { const out: any[] = []; const walk = (bs: any[]) => { for (const x of bs ?? []) { out.push(x); if (x.kind === 'section') walk(x.blocks); } }; walk(pg.blocks); return out; };
+      await w.bs('go', { to: 'pipeline' });
+      const needsNote = pageBlocks(await w.bs('screen', { width: 1280, height: 800 })).find((x) => x.id === 'runpod-check');
+      check('and the page says so too, with a button to RunPod\'s settings and the limit asked for right there', needsPage.ok && needsNote?.actions?.[0]?.command === 'runpod.connect.show' && needsNote.actions[0].label === 'Open RunPod settings' && pageBlocks(await w.bs('screen', { width: 1280, height: 800 })).some((x) => x.id === 'runpod-check-limit' && x.kind === 'form'), needsNote);
+      const rpApp = await w.go('runpod.screen', { width: 1280, height: 800 }).catch(() => null);
+      check('no key: the Connect screen was not opened by itself (RunPod opens on its tabs)', !rpApp || rpApp.ok === false || !/connect/i.test(String(rpApp.view ?? rpApp.section ?? '')), rpApp && { ok: rpApp.ok, view: rpApp.view, section: rpApp.section });
+      check('a step sent meanwhile runs on the VPS', await (async () => { const x = await w.step('run', job(2)); const ok = x.ok && x.run.where === 'vps'; await w.step('ended', { build: B, step: S[2], state: 'done', exitCode: 0 }); return ok; })());
+      const saved = await w.go('runpod.connect.save', { key: RP_KEY });
+      check('(the RunPod key is put in through the RunPod app)', saved.ok && saved.done !== false, saved);
+      const noLimit = await w.bs('slots.runpod', { confirm: true, by: 'brett' });
+      check('the key in but no most-per-day limit: it asks for the number and starts nothing', noLimit.ok && noLimit.asks === 'mostPerDay' && /set the most per day to/.test(noLimit.said) && noLimit.switch.where === 'vps' && rp.made.length === 0, noLimit);
+      await w.bs('slots.day-limit', { value: 5, by: 'brett' });
+      const waitsKeys = await w.step('slots');
+      check('the limit set: the check goes on by itself and asks the pipeline for its next step\'s keys (the switch is still on the VPS)', waitsKeys.ok && waitsKeys.check === 'wants-keys' && waitsKeys.switch === 'runpod' && (await w.bs('slots.which')).switch.where === 'vps', waitsKeys);
+      // the RunPod app has no most-per-hour limit yet: the check pod is not started, and the check fails there
+      const lentStep = await wait(2, { attempt: 2 });
+      check('the next step brings its keys, and itself runs on the VPS', lentStep.ok && lentStep.run.where === 'vps' && lentStep.run.runBy === 'host', lentStep);
+      await w.step('ended', { build: B, step: S[2], state: 'done', exitCode: 0 });
+      check('with no most-per-hour limit on the RunPod app the check fails at the pod, says so, and RunPod stays off', await until(async () => { const c = (await w.bs('slots.check.show')).check; return c?.state === 'failed' && c.failedPart === 'pod' && /most-per-hour/i.test(c.parts[1].said); }) && (await w.bs('slots.which')).switch.where === 'vps' && rp.made.length === 0, (await w.bs('slots.check.show')).check);
+      await w.go('runpod.connect.limit', { value: 2 });
+      const heard = await w.sh.voice('check runpod') as any;
+      check('"check runpod" by voice runs the same check: it waits for the keys again', heard.ok && heard.command === `${ID}.slots.check` && heard.check?.state === 'waiting' && /next step/.test(heard.said), heard);
+      await w.bs('slots.runpod', { confirm: true, by: 'brett' });   // the switch turned on: RunPod goes on once it passed
+      const lent2 = await wait(2, { attempt: 3 });
+      await w.step('ended', { build: B, step: S[2], state: 'done', exitCode: 0 });
+      const passedOk = await until(async () => (await w.bs('slots.check.show')).check?.state === 'passed');
+      const cv = (await w.bs('slots.check.show')).check;
+      check('the check passed: one small build pod ran one tiny step, its branch came back and was deleted, the pod stopped', lent2.ok && passedOk && cv.parts.every((x: any) => x.state === 'passed') && rp.made.length === 1 && rp.made[0].cpu?.vcpuCount === 2 && rp.pods[0].status === 'EXITED' && gh.branches.size === 0 && gh.seen.some((x) => x.startsWith('DELETE ')), cv?.parts?.map((x: any) => [x.id, x.state, x.said]));
+      const checkStart = runnerOf(rp.pods[0].id).starts[0] ?? {};
+      check('the check step went to the pod\'s runner with the step\'s own keys, and GitHub was asked with the step\'s GitHub key', same(checkStart.secrets, keys) && gh.seen.every((x) => x.endsWith(`Bearer ${GH_KEY}`)), gh.seen);
+      check('RunPod is on now, and says when it was last checked', (await w.bs('slots.which')).switch.where === 'runpod' && /^Last checked .* UTC: passed\.$/.test(cv.lastChecked), cv.lastChecked);
+      const shown = pageBlocks(await w.bs('screen', { width: 1280, height: 800 }));
+      check('the page shows each part of the check in plain words, with the price', ((it: any[]) => it.length === 9 && it.slice(0, 7).every((x) => x.chip?.label === 'Passed' && x.value.length > 10) && /an hour/.test(it.find((x) => x.label === 'The check pod costs')?.value ?? '') && /^Last checked/.test(it.find((x) => x.label === 'Last checked')?.value ?? ''))(shown.find((x) => x.id === 'runpod-check-parts')?.items ?? []), shown.find((x) => x.id === 'runpod-check-parts'));
+      check('no key is kept by the check', !(await everything()).includes(CLAUDE_KEY) && /runpod-check/.test(await everything()));
+      // the image changed to one RunPod cannot pull: RunPod goes back to the VPS, is checked again, and fails there
+      const madeBefore = rp.made.length;
+      await w.go(`${ID}.settings.set`, { key: 'pods.image', value: 'ghcr.io/mossesx/not-pullable:1' });
+      const afterImage = await w.step('slots');
+      check('the image changed with RunPod on: back to the VPS, and the check asks for the next step\'s keys again', afterImage.ok && afterImage.check === 'wants-keys' && afterImage.on === 'vps' && (await w.bs('slots.which')).switch.where === 'vps' && (await w.bs('slots.check.show')).check.reason === 'the build pod image changed', afterImage);
+      await wait(2, { attempt: 8 });
+      await w.step('ended', { build: B, step: S[2], state: 'done', exitCode: 0 });
+      check('the image cannot be pulled: the check fails at the runner, says so, the pod is stopped and RunPod stays off', await until(async () => (await w.bs('slots.check.show')).check?.state === 'failed') && await (async () => { const c = (await w.bs('slots.check.show')).check; return c.failedPart === 'runner' && /could not be pulled/.test(c.parts[2].said) && /Build pod image/.test(c.todo) && rp.made.length === madeBefore + 1 && rp.pods.every((x) => x.status === 'EXITED') && (await w.bs('slots.which')).switch.where === 'vps'; })(), (await w.bs('slots.check.show')).check);
+      await w.go(`${ID}.settings.reset`, { key: 'pods.image' });
+      const backOn = await w.bs('slots.runpod', { confirm: true, by: 'brett' });
+      check('back on the image that passed, RunPod is turned on at once: no new check', backOn.ok && backOn.switch.where === 'runpod' && rp.made.length === madeBefore + 1, backOn);
+      await w.bs('go', { to: 'builds' });
+      rp.made.length = 0;   // the check pods are counted apart from the pool's pods below
+      rp.pods.length = 0;
+
+      /* ---- RunPod slots on: what is in the way says so, and the step waits */
       const noKeys = await w.step('run', job(2));
       check('a step for a build pod with no keys of its own is refused, and nothing starts', noKeys.ok === false && noKeys.code === 'invalid' && /CLAUDE_CODE_OAUTH_TOKEN/.test(noKeys.message) && rp.made.length === 0, noKeys);
-      const w1 = await wait(2);
+      await w.bs('slots.day-limit', { value: 0, by: 'brett' });
+      const w1 = await wait(2, { attempt: 4 });
       check('no most-per-day limit: the step waits and says to set it', w1.ok && w1.run.state === 'back' && w1.run.backInLine && /no most-per-day limit is set/i.test(w1.run.why) && rp.made.length === 0, w1);
       check('and the slots answer says why a step waits', await (async () => { const x = await w.step('slots'); return x.ok && x.waits === true && x.waitsCode === 'no_day_limit' && /most-per-day/.test(x.why) && x.switch === 'runpod' && x.top === null; })());
       await w.bs('slots.day-limit', { value: 5, by: 'brett' });
-      const w2 = await wait(2);
-      check('no RunPod key: it says so and waits', w2.ok && w2.run.state === 'back' && /no key/i.test(w2.run.why) && rp.made.length === 0, w2);
-      const saved = await w.go('runpod.connect.save', { key: RP_KEY });
-      check('(the RunPod key is put in through the RunPod app)', saved.ok && saved.done !== false, saved);
-      const w3 = await wait(2);
-      check('no most-per-hour limit on the RunPod app: it says so and waits', w3.ok && w3.run.state === 'back' && /most-per-hour limit/i.test(w3.run.why) && rp.made.length === 0, w3);
-      await w.go('runpod.connect.limit', { value: 2 });
       rp.balance = 0;
-      const w4 = await wait(2);
+      const w4 = await wait(2, { attempt: 5 });
       check('no credit: it says so and waits', w4.ok && w4.run.state === 'back' && /no credit/i.test(w4.run.why) && rp.made.length === 0, w4);
       rp.balance = 40;
       rp.down = true;
-      const w5 = await wait(2);
+      const w5 = await wait(2, { attempt: 6 });
       check('RunPod not answering: it says so and waits', w5.ok && w5.run.state === 'back' && /not answering/i.test(w5.run.why) && rp.made.length === 0, w5);
-      check('a step that waits is reported as to do again, never done or failed', [w1, w2, w3, w4, w5].every((x) => x.run.report?.status === 'todo' && x.run.done === false));
+      check('a step that waits is reported as to do again, never done or failed', [w1, w4, w5].every((x) => x.run.report?.status === 'todo' && x.run.done === false));
 
       /* ---- the fallback: RunPod down and "use the VPS when RunPod is down" on */
       await w.bs('slots.fallback', { on: true, by: 'brett' });
-      const fb = await wait(2);
+      const fb = await wait(2, { attempt: 7 });
       check('with the fallback on and RunPod down the step runs on the VPS', fb.ok && fb.run.state === 'running' && fb.run.where === 'vps' && fb.run.runBy === 'host' && rp.made.length === 0, fb);
       const fbSlots = await w.step('slots');
       check('and the slots are the VPS\'s while it lasts', fbSlots.ok && fbSlots.on === 'vps' && fbSlots.usingVps === true && fbSlots.switch === 'runpod', fbSlots);

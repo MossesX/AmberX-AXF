@@ -16,11 +16,11 @@
 import { pageActions } from '../../../../../framework/core/engines/page';
 import type { PoolView } from '../build-pods';
 import { createStore, type StoreContext } from '../store';
-import { createSwitch } from '../switch';
+import { createRunpodCheck, createSwitch, withCheck } from '../switch';
 import { createSlotLimit, type PowerInput, type PowerAnswer, type PowerPod } from '../slotlimit';
 import { screenCommands } from './commands';
 import { slotsSwitch } from './orchestrator';
-import { slotLimitSection, switchSection } from './settings';
+import { checkBlocks, slotLimitSection, switchSection } from './settings';
 import { ID, isMain, type Phases } from './test-setup';
 
 /** A made-up Build Studio store (its rows in memory) and a made-up RunPod (the pool's view), for the switch alone. */
@@ -44,6 +44,57 @@ function madeUp() {
   const down = (code: string) => { rp.trouble = { code, message: code, at: new Date().toISOString() } as any; };
   return { sw, rp, running, cmds, pctx, down, note: async () => { const st = await sw.state(); return { st, set: switchSection(st), slots: slotsSwitch(st) }; } };
 }
+/**
+ * The RunPod check on a made-up RunPod (the door), a made-up runner and a made-up GitHub, with a clock that moves only
+ * when it sleeps: the switch with the check in it, drawn in both places. `mode` is what goes wrong.
+ */
+function madeCheck() {
+  const tables = new Map<string, Map<string, unknown>>();
+  const table = (id: string) => {
+    if (!tables.has(id)) tables.set(id, new Map());
+    const m = tables.get(id)!;
+    return { get: async (k: string) => (m.has(k) ? JSON.parse(JSON.stringify(m.get(k))) : null), put: async (k: string, v: unknown) => { m.set(k, JSON.parse(JSON.stringify(v))); }, delete: async (k: string) => { m.delete(k); }, rows: async () => [...m.keys()] };
+  };
+  const settings = new Map<string, unknown>();
+  const ctx = { table, settings: { all: async () => Object.fromEntries(settings), get: async (k: string) => settings.get(k), set: async (k: string, v: unknown) => { settings.set(k, v); return v; }, reset: async () => { settings.clear(); } } } as unknown as StoreContext;
+  const store = createStore(ctx);
+  let clock = Date.parse('2027-01-02T12:00:00Z');
+  const w = { mode: 'no_key' as string, hold: null as null | (() => void) };
+  const pods: any[] = [];
+  const branches = new Map<string, string>();
+  const no = (): any => (w.mode === 'no_key' ? { ok: false, code: 'no_key', message: 'no key' } : null);
+  const door: any = {
+    balance: async () => no() ?? { ok: true, data: { balanceAmount: 9, billingMode: 'PREPAID' } },
+    priceOf: async () => no() ?? { ok: true, data: 0.08 },
+    listPods: async () => ({ ok: true, data: pods.map((x) => ({ ...x })) }),
+    stopPod: async (id: string) => { const x = pods.find((q) => q.id === id); if (x) x.status = 'EXITED'; return { ok: true, data: {} }; },
+    startPod: async () => ({ ok: false, code: 'invalid', message: '' }),
+    createPod: async (input: any, y: any = {}) => { if (!y.yes) return { ok: false, code: 'ask', message: '', ask: { id: 'a1', perHour: 0.08 } }; const x = { id: 'chk1', name: input.name, status: 'RUNNING', cost: 0.08 }; pods.push(x); return { ok: true, data: { ...x } }; },
+  };
+  const runner: any = {
+    health: async () => ({ ok: w.mode !== 'pull_fails' }),
+    running: async () => ({ ok: true, steps: [] }),
+    start: async (_p: any, b: any) => { branches.set(b.branch, 'c0ffee1'); if (w.hold) await new Promise<void>((r) => { w.hold = r; }); return { ok: true, step: { id: b.id, state: 'running', ended: false, why: '', exitCode: null, branch: b.branch, commit: '', pushed: false, left: 0, bootId: 'b', usage: null } }; },
+    state: async (_p: any, id: string) => ({ ok: true, step: { id, state: 'done', ended: true, why: '', exitCode: 0, branch: '', commit: 'c0ffee1', pushed: true, left: 0, bootId: 'b', usage: null } }),
+    log: async () => ({ ok: true, next: 0, lines: [] }), stop: async () => ({ ok: false, code: 'unknown', message: '' }), forget: async () => ({ ok: true }),
+  };
+  if (w.mode === 'pull_fails') pods.forEach((x) => { x.status = 'EXITED'; });
+  const fetch = async (url: string, init: any = {}) => {
+    const path = new URL(url).pathname; const m = init.method ?? 'GET';
+    const name = decodeURIComponent(path.replace(/^.*\/(branches|heads)\//, ''));
+    if (m === 'GET') return { status: branches.has(name) ? 200 : 404, json: async () => ({ commit: { sha: branches.get(name) } }) };
+    return { status: branches.delete(name) ? 204 : 422, json: async () => null };
+  };
+  const raw = createSwitch({ store, now: () => clock });
+  const check = createRunpodCheck({ store: { get: () => table('runpod-check').get('check'), put: (r) => table('runpod-check').put('check', r) }, door, runner, fetch, sw: () => raw, now: () => clock, sleep: async (ms) => { clock += ms; if (w.mode === 'pull_fails') pods.forEach((x) => { x.status = 'EXITED'; }); },
+    spec: async () => ({ image: 'ghcr.io/mossesx/axf-build-pod:stable', env: { AXF_POD_TOKEN: 't' } }), image: async () => 'ghcr.io/mossesx/axf-build-pod:stable' });
+  const sw = withCheck(raw, check);
+  const deps = { read: async () => ({}), change: async () => ({}), store: () => store, driverSaid: () => '', slotsSwitch: () => sw } as any;
+  const keys = { CLAUDE_CODE_OAUTH_TOKEN: 'sk-ant-oat01-madeup-0000000000', GITHUB_TOKEN: 'ghs_madeup000000000000000000' };
+  return { w, raw, sw, check, cmds: screenCommands(deps), pctx: { id: ID } as any, keys, pods, tick: (ms: number) => { clock += ms; },
+    drawn: async () => { const st = await sw.state(); const set = switchSection(st); const slots = slotsSwitch(st); return { st, set, slots, note: set.blocks.find((b: any) => b.id === 'runpod-check'), parts: set.blocks.find((b: any) => b.id === 'runpod-check-parts') }; } };
+}
+
 /**
  * A made-up power model (the RunPod app's is never used here): a step takes 2 cores and 4 GB; on the VPS the live
  * apps keep 4 cores and 8 GB; a pod's slots are its cores and memory over that. His own number above what automatic
@@ -178,6 +229,52 @@ export const phases: Phases = {
     check('by voice back to VPS with the limit reached: at once, not asked, and the steps running carry on', back.changed === true && back.switch.where === 'vps' && /1 on the VPS and 1 on RunPod are running and finish there/.test(back.said), back.said);
     const w1 = await m.cmds['slots.which']!({}, m.pctx) as any;
     check('"which is on" after it: VPS, and what RunPod would give and cost', /^VPS slots are on/.test(w1.said) && /RunPod slots would give 6 slots, about \$0\.640 an hour/.test(w1.said), w1.said);
+
+    /* ---------------------------------------------------------------- the RunPod check, drawn in both places */
+    {
+      const c = madeCheck();
+      let d = await c.drawn();
+      check('check: nothing shows of a check that never ran', !d.note && !d.parts && checkBlocks(undefined, d.st).length === 0);
+      const press = await c.cmds['slots.runpod']!({ confirm: true }, c.pctx).then(() => null, (e: any) => e);
+      d = await c.drawn();
+      check('check: no key and no limit: the press is a "no" that says both; the switch stays on the VPS', press && /not connected yet/.test(press.message) && /most-per-day limit/.test(press.message) && d.st.where === 'vps', press?.message);
+      check('check: the page says RunPod needs a key and a limit, with a button to RunPod\'s settings and the number asked right there', d.note?.title === 'RunPod needs a key and a most-per-day limit first' && d.note.tone === 'warning' && d.note.actions?.[0]?.command === 'runpod.connect.show' && d.note.actions[0].label === 'Open RunPod settings' && d.set.blocks.some((b: any) => b.id === 'runpod-check-limit' && b.fields[0].id === 'mostPerDay'), d.note);
+      check('check: the button is only shown: nothing was opened, no pod was started', c.pods.length === 0 && !d.set.blocks.some((b: any) => b.kind === 'dialog'));
+      check('check: the same in Settings and over the slots', JSON.stringify(d.set.blocks) === JSON.stringify(d.slots.blocks.slice(0, d.set.blocks.length - 1).concat(d.set.blocks.slice(-1))) || JSON.stringify(d.set.blocks.filter((b: any) => String(b.id).startsWith('runpod-check'))) === JSON.stringify(d.slots.blocks.filter((b: any) => String(b.id).startsWith('runpod-check'))));
+      c.w.mode = 'ok';
+      c.tick(60_000);   // RunPod is asked again whether it has a key after half a minute
+      await c.cmds['slots.day-limit']!({ value: 5 }, c.pctx);
+      d = await c.drawn();
+      check('check: key and limit there: it is checked first, waiting for the pipeline\'s next step, with the price', d.note?.title === 'RunPod is checked first: waiting for the pipeline\'s next step' && /about \$0\.080 an hour/.test(d.note.text) && d.parts.items.slice(0, 7).every((f: any) => f.chip.label === 'To do') && d.st.where === 'vps', d.note);
+      check('check: the RunPod press says it is checked first, with the price', /First it is checked: one small build pod \(about \$0\.080 an hour\)/.test(d.set.blocks[0].actions.find((a: any) => a.id === 'slots-runpod').confirm));
+      c.w.hold = () => undefined;
+      c.check.lend(c.keys, 'https://github.com/MossesX/AmberX-AXF.git');
+      for (let i = 0; i < 50 && (await c.drawn()).parts?.items[3].chip.label !== 'Running'; i++) await new Promise((r) => setTimeout(r, 2));
+      d = await c.drawn();
+      check('check: as it goes each part says where it is, in words and a colour: passed, running, to do', d.note?.title === 'Checking RunPod with one real step' && ['Passed', 'Passed', 'Passed', 'Running', 'To do', 'To do', 'To do'].every((x, i) => d.parts.items[i].chip.label === x) && d.parts.items[3].chip.anim === 'building' && /costs about \$0\.080 an hour/.test(d.note.text), d.parts?.items.map((f: any) => f.chip?.label));
+      const mid = await c.cmds['slots.check.show']!({}, c.pctx) as any;
+      check('check: "show the runpod check" says the same, part by part', /Checking RunPod/.test(mid.said) && /Start one small build pod: passed/.test(mid.said), mid.said);
+      c.w.hold?.(); c.w.hold = null;
+      await c.check.settled();
+      d = await c.drawn();
+      check('check passed: RunPod is on, the note says passed with when it was checked, every part Passed', d.st.where === 'runpod' && d.note?.title === 'RunPod check passed' && d.note.tone === 'success' && /^Last checked 2027-01-02 12:\d\d UTC: passed\./.test(d.note.text) && d.parts.items.slice(0, 7).every((f: any) => f.chip.label === 'Passed') && d.parts.items.some((f: any) => f.label === 'Last checked'), d.note);
+      check('check passed: a way to check again, as a command', d.note.actions?.[0]?.command === `${ID}.slots.check` && d.note.actions[0].label === 'Check RunPod now');
+      check('check passed: the switch over it says RunPod is on', d.set.blocks[0].title === 'RunPod slots are on');
+      // a failed check: the image cannot be pulled
+      const f = madeCheck();
+      f.w.mode = 'ok';
+      await f.cmds['slots.day-limit']!({ value: 5 }, f.pctx);
+      await f.cmds['slots.runpod']!({ confirm: true }, f.pctx);
+      f.w.mode = 'pull_fails';
+      f.check.lend(f.keys, 'https://github.com/MossesX/AmberX-AXF.git');
+      await f.check.settled();
+      d = await f.drawn();
+      const todo = d.set.blocks.find((b: any) => b.id === 'runpod-check-todo');
+      check('check failed: it says which part failed, in red and in words, and that RunPod stays off', d.st.where === 'vps' && d.note?.tone === 'danger' && /^RunPod check failed: the pod's runner answers/.test(d.note.title) && /stays off/.test(d.note.text) && d.parts.items[2].chip.label === 'Failed' && d.parts.items[2].chip.tone === 'danger', d.note);
+      check('check failed: what to do is its own note, and the pod was stopped', /Build pod image/.test(todo?.text ?? '') && f.pods.every((x) => x.status === 'EXITED') && d.parts.items[6].chip.label === 'Passed' && d.note.actions?.[0]?.label === 'Check RunPod again', [todo, d.parts.items[6]]);
+      const sPhone = switchSection(d.st);
+      check('check: the same blocks on a phone (one column, drawn by the page)', JSON.stringify(sPhone.blocks.filter((b: any) => String(b.id).startsWith('runpod-check'))) === JSON.stringify(d.set.blocks.filter((b: any) => String(b.id).startsWith('runpod-check'))));
+    }
 
     /* ---------------------------------------------------------------- the step slots: the number worked out from the power */
     p = await page();

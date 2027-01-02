@@ -121,7 +121,9 @@
     {"id": "column.hide", "label": "Hide a column of the plans or the builds", "effect": "change", "phrases": ["hide the column *"], "group": "Plans"},
     {"id": "dialog.close", "label": "Close the dialog", "effect": "change", "phrases": ["close the build studio dialog", "close the slots"], "group": "Orchestrator"},
     {"id": "slots.which", "label": "Which slots are on: VPS or RunPod", "effect": "read", "phrases": ["which slots are on", "are runpod slots on", "where do the steps run", "vps or runpod"], "group": "Orchestrator"},
-    {"id": "slots.runpod", "label": "Switch to RunPod slots", "effect": "change", "takes": "{ confirm?: true, why? } (asked first: it is the yes for RunPod build pods to start, within the most per day; a running step is never stopped)", "phrases": ["switch to runpod", "switch to runpod slots", "use runpod slots", "turn runpod slots on"], "group": "Orchestrator"},
+    {"id": "slots.check", "label": "Check RunPod with one real step", "effect": "change", "takes": "{ why? } (needs a RunPod key and a most-per-day limit first; one small build pod runs one tiny step of Claude Code, its branch comes back from GitHub and is deleted, and the pod is stopped; it is within the most per day)", "phrases": ["check runpod", "check runpod again", "test runpod", "run the runpod check"], "group": "Orchestrator"},
+    {"id": "slots.check.show", "label": "How the RunPod check went", "effect": "read", "phrases": ["show the runpod check", "how did the runpod check go", "runpod check", "did runpod pass"], "group": "Orchestrator"},
+    {"id": "slots.runpod", "label": "Switch to RunPod slots", "effect": "change", "takes": "{ confirm?: true, why? } (asked first: it is the yes for RunPod build pods to start, within the most per day; the first time, and after the key or the image changed, RunPod is checked with one real step first and is on only if that worked; a running step is never stopped)", "phrases": ["switch to runpod", "switch to runpod slots", "use runpod slots", "turn runpod slots on"], "group": "Orchestrator"},
     {"id": "slots.vps", "label": "Switch to VPS slots", "effect": "change", "takes": "{ why? } (a running step is never stopped)", "phrases": ["switch to vps", "switch to the vps", "switch to vps slots", "use vps slots", "turn runpod slots off"], "group": "Orchestrator"},
     {"id": "slots.fallback", "label": "Use the VPS when RunPod is down, on or off", "effect": "change", "takes": "{ on: true | false }", "phrases": ["vps fallback *", "turn the vps fallback *"], "group": "Orchestrator"},
     {"id": "slots.day-limit", "label": "Set RunPod's most per day", "effect": "change", "takes": "{ value: dollars, 0 to 1000 (0 = not set) }", "phrases": ["set the most per day to *", "set the runpod limit to *"], "group": "Orchestrator"},
@@ -149,7 +151,8 @@
     { "id": "archive", "label": "Archived plans and builds" },
     { "id": "test-log", "label": "Test lane runs" },
     { "id": "build-pods", "label": "Build pods on RunPod" },
-    { "id": "step-runs", "label": "Steps sent to run" }
+    { "id": "step-runs", "label": "Steps sent to run" },
+    { "id": "runpod-check", "label": "The RunPod check" }
   ],
   "events": [
     { "id": "plan.added", "label": "A plan was made" },
