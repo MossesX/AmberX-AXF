@@ -31,8 +31,10 @@ export interface LaunchOptions {
   binary: string;
   /** Extra arguments put before the service's own (the test's stand-in takes its mode this way). */
   preArgs?: string[];
-  /** The person's profile folder (one per person; the next step makes it an encrypted profile). */
+  /** The person's plain profile folder while the browser runs (profile.ts seals it when the browser ends). */
   profileDir: string;
+  /** More switches, put last before the first page: the walls' proxy (policy.ts `proxyArgs`). */
+  extraArgs?: string[];
   /** The marker value, one per service instance (`<MARKER_SWITCH>=<value>`). */
   marker: string;
   width?: number;
@@ -94,6 +96,7 @@ export function chromiumArgs(o: LaunchOptions): string[] {
     '--mute-audio',
     ...((o.sandbox ?? sandboxDefault()) ? [] : ['--no-sandbox']),
     '--password-store=basic',
+    ...(o.extraArgs ?? []),
     'about:blank',
   ];
 }
@@ -220,7 +223,7 @@ export async function sweep(binary: string, marker?: string): Promise<number[]> 
   return [...groups];
 }
 
-/** Removes a profile folder (the next step keeps the person's sign-in in an encrypted profile instead). */
+/** Removes a plain profile folder (the sign-in itself is kept sealed by profile.ts). */
 export function removeProfile(dir: string): void {
   try { rmSync(dir, { recursive: true, force: true }); } catch { /* already gone */ }
 }

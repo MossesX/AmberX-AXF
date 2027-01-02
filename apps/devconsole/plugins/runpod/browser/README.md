@@ -4,9 +4,9 @@ One real Chromium per person, running in a container of its own on the server's 
 live to the desktop, and taps, typing and scrolling come back. Claude and Brett use it to drive a website (RunPod's
 console first) from the desktop or the phone.
 
-This is the core: start, stop, sleep, wake, the live picture and the input. The walls come next (the site list,
-refusing internal addresses, an encrypted profile per person with Sign out and forget, owner only). Each one has a
-hook ready in `src/server.ts`.
+The core: start, stop, sleep, wake, the live picture and the input. The walls: only the sites on a list open, never
+the server's own internal addresses, the sign-in kept in an encrypted profile for that person only (with Sign out and
+forget), only the console's signed-in owner gets in, and a site asking for a human check hands the window to Brett.
 
 ## Files
 
@@ -15,7 +15,11 @@ hook ready in `src/server.ts`.
 | `src/server.ts` | Sessions (one at a time per person), sleep after 10 minutes with nobody watching, the memory and CPU watchdog, the HTTP routes, exit guards, the start sweep |
 | `src/browser.ts` | Starting and ending Chromium: one process group per browser, the whole group ended, usage of a group from `/proc`, the sweep for leftovers |
 | `src/stream.ts` | The DevTools pipe, the live picture (screencast, JPEG), the input channel and the `allowed()` check on every navigation and request |
-| `src/server.test.ts` | The tests (see below) |
+| `src/policy.ts` | The site list, the internal addresses and names, the wall proxy every connection goes through, and the human-check reader |
+| `src/profile.ts` | The encrypted profile per person: sealing, the vault, the key from axHub's secret store, Sign out and forget |
+| `src/auth.ts` | Owner only: the host's secret plus a short-lived pass of the console's owner on every route |
+| `src/server.test.ts` | The core's tests (see below) |
+| `src/walls.test.ts` | The walls' tests (see below) |
 | `test/fake-chromium.mjs` | A stand-in Chromium for the tests: same process groups, same pipe, same shutdown when the pipe closes |
 | `Dockerfile`, `package.json` | The container |
 
@@ -29,6 +33,7 @@ docker run -d --name devconsole-browser --restart unless-stopped \
   --memory=2g --memory-swap=2g --cpus=1.5 --pids-limit=256 \
   --read-only --tmpfs /tmp:rw,size=512m,mode=1777 --shm-size=256m \
   --cap-drop=ALL --security-opt no-new-privileges \
+  -v devconsole-browser-vault:/data/vault \
   --env-file /root/.config/axf/browser.env \
   devconsole-browser:latest
 ```
@@ -47,27 +52,40 @@ docker run -d --name devconsole-browser --restart unless-stopped \
   capabilities dropped, no new privileges, no published port. Anywhere Chromium's sandbox can run, it is on by
   default (everywhere except as root).
 
+- `browser.env` also names `AXF_BROWSER_KEY_URL`: where the Dev Console's host hands over the profile key from
+  axHub's secret store (asked with the shared secret, held in memory, never written). Without it, sign-ins are not
+  kept. `AXF_BROWSER_OWNER` (optional) is the owner's person id.
+- The vault volume holds only sealed (encrypted) profiles, one file per person, named by a hash.
+
 Other settings (all have defaults): `PORT` (7320), `AXF_CHROMIUM` (/usr/bin/chromium), `AXF_BROWSER_PROFILES`
-(/tmp/profiles), `AXF_BROWSER_IDLE_MIN` (10), `AXF_BROWSER_MAX` (2 sessions at once, across all people).
+(/tmp/profiles, the plain copies while a browser runs), `AXF_BROWSER_VAULT` (/data/vault; `off` = keep nothing),
+`AXF_BROWSER_SITES` (more sites on the list), `AXF_BROWSER_INTERNAL_NAMES` (more internal names to refuse),
+`AXF_BROWSER_IDLE_MIN` (10), `AXF_BROWSER_MAX` (2 sessions at once, across all people).
 
 ## Routes
 
-Every route first passes `owner(request)`. Today that is the shared secret (`Authorization: Bearer …`) plus the
-person in `x-axf-person`. A route only ever acts for that person: another person sees `null` and can't drive the
-session.
+Every route and the live picture first pass `owner(request)` (`src/auth.ts`): the host's shared secret
+(`Authorization: Bearer …`) and `x-axf-pass`, a pass the host signs (`signPass`) for the person signed in on the
+desktop: person, role, who acts (`owner` = Brett at the window, `agent` = Claude for him), made at and runs out at
+(at most 10 minutes). Only a pass with the `owner` role gets through (with `AXF_BROWSER_OWNER` set, only that
+person); a user of the console gets `not_owner` 403 on every route, before anything is read. The live picture ends
+when its pass runs out; the desktop asks again with a fresh one.
 
 | Route | Does |
 | --- | --- |
 | `GET /health` | ok, and how many sessions there are |
-| `GET /session` | this person's session: state (`starting`, `running`, `asleep`), address, viewers, why it sleeps |
+| `GET /session` | this person's session: state (`starting`, `running`, `needs_brett`, `asleep`), address, viewers, why it sleeps, `needsBrett` (what the site asks), `profile` (kept or why not) |
 | `POST /session/start` | starts the browser. If one already runs, the same session comes back, never a second browser |
-| `POST /session/stop` | ends the session and its browser, and removes the profile folder |
+| `POST /session/stop` | ends the session and its browser; the sign-in is sealed, the plain folder removed |
+| `POST /session/forget` | **Sign out and forget**: ends the session and wipes the profile, the sealed copy included |
+| `POST /session/handback` | Brett hands the window back after answering a human check (`needs_brett` → `running`; `owner` actor only) |
 | `POST /session/sleep` | ends the browser but keeps the address it was on |
 | `POST /session/wake` | starts a new browser on that address |
 | `GET /session/stream` | the live picture as `multipart/x-mixed-replace` JPEG frames (works in an `<img>`). Watching wakes a session that is asleep |
 | `POST /session/input` | `{kind:"tap",x,y}`, `{kind:"type",text}`, `{kind:"key",key}`, `{kind:"scroll",x,y,dy}`, `{kind:"back"}`, `{kind:"reload"}`, `{kind:"goto",address}` |
 
-Errors come back as `{ error: { code, message } }`: `not_owner` 401, `not_allowed` 403, `no_session` 404,
+Errors come back as `{ error: { code, message } }`: `not_signed_in` 401, `not_owner` 403 (401 on the core's own
+owner check), `needs_brett` 409, `not_allowed` 403, `no_session` 404,
 `not_running` 409, `busy` 429, `bad_input` / `bad_address` / `bad_key` / `too_long` 400, `launch_failed` 502.
 
 ## No process left behind
@@ -82,22 +100,38 @@ Errors come back as `{ error: { code, message } }`: `not_owner` 401, `not_allowe
   (`--axf-browser-service=…`), for example a browser that hung.
 - Sleep after 10 minutes with nobody watching. Input or a new viewer counts as being there.
 
-## Hooks for the next step (the walls)
+## The walls
 
-All three are options of `createBrowserService` / `httpHandler`:
-
-- `allowed(address)` runs before every navigation (go to an address, back) and every request the page makes
-  (`Fetch.requestPaused`). A refusal never leaves the browser. Today it allows http, https and about:blank only;
-  next it gets the site list and refuses internal addresses.
-- `owner(request)` runs on every route. Next: owner only.
-- `profileFor(person)` gives one profile folder per person. Today it is a plain folder on the tmpfs, removed on
-  stop. Next: an encrypted profile for that person only, kept on axHub, with Sign out and forget.
-- `pageOf(person)` gives the running page, for the next steps' commands (read the page).
+- **Site list** (`policy.ts`): https on port 443 only, no user or password in the address, and the name on the list:
+  `runpod.io` and `*.runpod.io` (its console, docs and sign-in pages), more through `AXF_BROWSER_SITES`.
+- **No internal addresses**: an IP written in the address is refused, and so are the internal network's names
+  (one-label names like container names, `.internal`, `.local`, `.localhost`, `.lan`…). A listed name is looked up
+  and every address it gives must be public: private, loopback, link-local, carrier-grade NAT, multicast, reserved
+  and metadata addresses are refused, IPv4 inside IPv6 too.
+- **Twice**: `allowed(address)` runs before every navigation and every request the page makes (a redirect is a new
+  request, checked again). Under it every connection of the browser goes through the wall proxy (a CONNECT proxy on
+  loopback, one per browser; Chromium starts with `--proxy-server`, `--proxy-bypass-list=<-loopback>`, no QUIC,
+  WebRTC only through the proxy). The proxy looks the name up afresh and connects to the address it checked, so a
+  name that changes after the check still cannot reach inside.
+- **Encrypted profile** (`profile.ts`): while a browser runs its profile is plain files on the tmpfs, mode 0700.
+  When it ends (stop, sleep, watchdog, crash, the service's own stop) the sign-in files (never the caches) are
+  packed and sealed with AES-256-GCM, a key made with HKDF from the master key and the person, and the person as
+  additional data: readable with that key, for that person only, and any change is found. The master key comes from
+  axHub's secret store through the host (`AXF_BROWSER_KEY_URL`), held in memory only. At start, plain folders a
+  killed service left are wiped.
+- **Owner only** (`auth.ts`): see Routes.
+- **Needs Brett**: after every page load the service reads the page's title and words (one fixed read, nothing
+  else runs on the page) and watches for a human-check provider's request (Cloudflare, hCaptcha, reCAPTCHA, Arkose;
+  they are let through so Brett can answer the check). A human check or a site refusing this browser sets the state
+  `needs_brett` with a plain sentence: Claude's input is refused (`needs_brett` 409), `pageOf()` gives nothing, only
+  Brett's own input goes through, and it turns back to `running` when he hands it back or the page is no longer a
+  check. Nothing hides the browser or changes how it presents itself, and no check is ever answered by the service.
 
 ## Tests
 
 ```bash
 npx -y tsx apps/devconsole/plugins/runpod/browser/src/server.test.ts
+npx -y tsx apps/devconsole/plugins/runpod/browser/src/walls.test.ts
 AXF_BROWSER_REAL_CHROMIUM=/path/to/chrome npx -y tsx apps/devconsole/plugins/runpod/browser/src/server.test.ts
 ```
 
@@ -118,3 +152,11 @@ Each case counts the browser's processes before and after. The cases are:
 - a hung leftover ended by the start sweep.
 
 With `AXF_BROWSER_REAL_CHROMIUM` set, a real Chromium also goes through start, a live frame, sleep, wake and stop.
+
+The walls' test (`walls.test.ts`, 182 checks, a made-up resolver so nothing leaves the machine): sites not on the list
+refused; internal addresses refused direct, by redirect (every hop failed in the browser), by a name that points
+inside, and by a name that changes after the check (the proxy looks it up again); the wall proxy joins only the
+checked address; another user, an old, changed or too-long pass and a missing secret are refused on every route and
+the live picture; the sealed profile on disk holds nothing in the clear and opens only with the key for that person;
+Sign out and forget leaves no session, process, plain folder or sealed copy; a made-up human check page gives
+`needs_brett` and nothing Claude sends reaches the page.

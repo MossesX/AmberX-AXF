@@ -30,6 +30,9 @@ ENV NODE_ENV=production \
     AXF_BROWSER_NO_SANDBOX=1
 WORKDIR /app
 COPY --from=build /src/server.mjs ./server.mjs
+# the sealed (encrypted) profiles: a volume mounted here; the folder is the node user's so the volume takes that owner
+RUN mkdir -p /data/vault && chown node:node /data/vault && chmod 700 /data/vault
+ENV AXF_BROWSER_VAULT=/data/vault
 USER node
 EXPOSE 7320
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

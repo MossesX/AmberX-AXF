@@ -6,7 +6,8 @@
  *   - it shuts its whole group down when that pipe closes (as Chromium does with --remote-debugging-pipe),
  *     unless it was started with --axf-fake-hang (a hung browser, for the start sweep);
  *   - Test.crash makes the browser process die at once and leave its renderers running (for the crash handling).
- * It answers the calls the service makes and records them (Test.calls).
+ * It answers the calls the service makes and records them (Test.calls). Runtime.evaluate answers the page's words
+ * (an address with "human-check" in it reads as a human check page, for the walls' test).
  */
 import { spawn } from 'node:child_process';
 import { Socket } from 'node:net';
@@ -66,6 +67,14 @@ if (args.includes('--type=renderer')) {
           current = history.length - 1;
           answer(msg.id, { frameId: 'F1' });
           navigated(msg.params.url);
+          break;
+        }
+        case 'Runtime.evaluate': {
+          // the page's words: an address with "human-check" in it is a made-up human check page
+          const url = history[current].url;
+          const check = url.includes('human-check');
+          const words = check ? { url, title: 'Just a moment...', text: 'Verify you are human by completing the action below.' } : { url, title: 'A page', text: 'Hello.' };
+          answer(msg.id, { result: { type: 'string', value: JSON.stringify(words) } });
           break;
         }
         case 'Page.getNavigationHistory': answer(msg.id, { currentIndex: current, entries: history }); break;
