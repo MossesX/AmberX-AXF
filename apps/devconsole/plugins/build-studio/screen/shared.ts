@@ -222,9 +222,12 @@ export const GROUP_LABEL: Record<string, string> = { plans: 'Plans', orchestrato
 /** The eyebrow over a section's title: where he is ("Build Studio · Plans"). */
 export const eyebrowOf = (section: Section): string => `Build Studio · ${GROUP_LABEL[SECTIONS.find((x) => x.id === section)?.group ?? 'plans'] ?? 'Plans'}`;
 
-/** The page's header: the eyebrow (where he is), the title, one line under it and the presses of the whole page. */
-export function pageHead(d: Draw, title: string, text: string, actions: Rec[] = []): Rec {
-  return { kind: 'head', id: 'head', eyebrow: eyebrowOf(d.live.section), title, text, ...(actions.length ? { actions } : {}) };
+/**
+ * The page's header: the eyebrow (where he is), the title, one line under it and the presses of the whole page. A page
+ * whose state matters at a glance ("2 queued", "Paused", "Empty") gives it as `state`: the line starts with that word.
+ */
+export function pageHead(d: Draw, title: string, text: string, actions: Rec[] = [], state?: string): Rec {
+  return { kind: 'head', id: 'head', eyebrow: eyebrowOf(d.live.section), title, text: state ? `${state}. ${text}` : text, ...(actions.length ? { actions } : {}) };
 }
 
 /** A card that does not fold: a heading, an optional line under it, and its blocks (a page@1 `section`). */
