@@ -36,7 +36,7 @@ export const phases: Phases = {
     check('a busy slot scrolls what it is doing across the badge', typeof busy.ticker === 'string' && busy.ticker.includes(buildSteps[0].title) && busy.ticker.includes('Fix the queue crash') && /step 1 of/.test(busy.ticker), busy);
     check('and animates as its build\'s status', busy.anim === 'building', busy.anim);
     const orchHead = p.blocks.find((b: any) => b.kind === 'head');
-    check('polish: the Orchestrator header is the shared page header with its state in a word, not a bare title', orchHead?.id === 'head' && orchHead.title === 'Orchestrator' && /running|queued|Paused/.test(orchHead.eyebrow ?? ''), orchHead);
+    check('polish: the Orchestrator header is the shared page header with its state in a word, not a bare title', orchHead?.id === 'head' && orchHead.title === 'Orchestrator' && orchHead.eyebrow === 'Build Studio · Orchestrator' && /^(\d+ running|\d+ queued|Paused|Nothing running)\. /.test(orchHead.text ?? ''), orchHead);
     check('the page asks to be read again by itself while something runs', p.refresh >= 2 && p.refresh <= 10, p.refresh);
     const noCap = ['plans', 'by-app', 'apps', 'builds', 'queue', 'test-lane', 'test-runs', 'fixes', 'archive'];
     let capOnScreen = false;
@@ -144,7 +144,7 @@ export const phases: Phases = {
     p = await page();
     sound(p, 'queue');
     const qHead = p.blocks.find((b: any) => b.kind === 'head');
-    check('polish: the Queue header says how full it is in a word', qHead?.id === 'head' && /queued|Full|Empty/.test(qHead.eyebrow ?? ''), qHead);
+    check('polish: the Queue header says how full it is in a word', qHead?.id === 'head' && qHead.eyebrow === 'Build Studio · Orchestrator' && /^(\d+ queued|Full|Empty)\. /.test(qHead.text ?? ''), qHead);
     const qRow = block(p, 'grid', 'queue').rows.find((r: any) => r.id === second.plan.id);
     check('the queue lists what waits, in order, each with its moves', !!qRow && !!inMenu(qRow.menu, 'queue-move', 'front') && !!inMenu(qRow.menu, 'recall', 'recall-planned'), qRow?.menu?.map((m: any) => m.id));
 

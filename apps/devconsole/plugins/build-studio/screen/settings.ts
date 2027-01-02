@@ -8,7 +8,7 @@ import * as M from '../model';
 import { shortStamp } from '../orchorder';
 import * as P from '../pipeline';
 import { knobOf } from '../rows';
-import { PLUGIN, str, s, act, statusChip, mut } from './shared';
+import { PLUGIN, pageHead, str, s, act, statusChip, mut } from './shared';
 import type { Rec, ScreenDeps, Draw } from './shared';
 import type { PluginContext } from '../../../../../framework/core/amberx-plugin-contract';
 import { createSwitch, type SlotsSwitchEngine, type SwitchState } from '../switch';
@@ -190,7 +190,7 @@ export function driverSection(d: Draw, deps: ScreenDeps): Rec[] {
   const release = act('release', 'Hand the driver back', 'driver.release', {}, { say: true, confirm: 'Hand the driver back to the old Build Studio? This one stops driving and only shows the builds.', ...(v.on && !v.canSwitch ? { disabled: String(v.blocked) } : {}) });
   const log: Rec[] = (v.log as Rec[]).slice(0, 20);
   return [
-    { kind: 'head', id: 'head', title: 'Who drives the builds', eyebrow: v.on ? 'This one drives' : 'The old one drives', text: 'Only one Build Studio drives the builds: the old one, or this one. One switch hands them over, and back.' },
+    pageHead(d, 'Who drives the builds', 'Only one Build Studio drives the builds: the old one, or this one. One switch hands them over, and back.', [], v.on ? 'This one drives' : 'The old one drives'),
     { kind: 'note', id: 'driver', tone: v.on ? 'success' : 'warning', title: v.on ? 'This Build Studio drives the builds' : 'The old Build Studio drives the builds', text: deps.driverSaid(d.doc), actions: [v.on ? release : take] },
     { kind: 'section', id: 'driver-facts', title: 'The driver', blocks: [{ kind: 'facts', items: [
       { label: 'Driver', value: String(v.name), chip: { label: v.on ? 'On here' : 'Off here', tone: v.on ? 'success' : 'warning' } },
@@ -214,7 +214,7 @@ export async function pipelineSection(d: Draw, deps: ScreenDeps): Promise<Rec[]>
   const lim = await slotLimitNow(deps, d.ctx);
   const slots = lim ? { total: lim.limit, used: Math.max(lim.running, brake.stepSlots.used) } : brake.stepSlots;
   return [
-    { kind: 'head', id: 'head', title: 'Pipeline and brake', eyebrow: brake.paused ? 'Paused' : pipe.state === 'off' ? 'Pipeline off' : `Pipeline ${pipe.state}`, text: 'The pipeline builds what is queued. The brake says how much runs at once; its numbers are settings.' },
+    pageHead(d, 'Pipeline and brake', 'The pipeline builds what is queued. The brake says how much runs at once; its numbers are settings.', [], brake.paused ? 'Paused' : pipe.state === 'off' ? 'Pipeline off' : `Pipeline ${pipe.state}`),
     switchSection(sw),
     slotLimitSection(lim, brake.stepSlots.total),
     { kind: 'section', id: 'pipeline', title: 'Pipeline', blocks: [

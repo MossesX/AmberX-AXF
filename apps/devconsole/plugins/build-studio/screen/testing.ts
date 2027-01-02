@@ -1,7 +1,7 @@
 /** Build Studio's screen: the test runs and the Fix Library (the test lane itself is the builds of that lane, in `orchestrator.ts`). */
 import * as F from '../fixes';
 import { shortStamp } from '../orchorder';
-import { str, s, safe, firstLine, act, RUN_CHIP, appName } from './shared';
+import { pageHead, str, s, safe, firstLine, act, RUN_CHIP, appName } from './shared';
 import type { Rec, ScreenDeps, Draw } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -11,7 +11,7 @@ export async function testRunsSection(d: Draw, deps: ScreenDeps): Promise<Rec[]>
   const { rows, total } = await st.testLogList({ limit: 100 });
   const open = d.live.run ? await st.testLogGet(d.live.run) : null;
   return [
-    { kind: 'head', id: 'head', title: 'Test runs', eyebrow: total ? `${total} run${s(total)}` : 'None yet', text: 'Every build that went through the test lane, the newest first. Open one for everything that happened in it.' },
+    pageHead(d, 'Test runs', 'Every build that went through the test lane, the newest first. Open one for everything that happened in it.', [], total ? `${total} run${s(total)}` : 'None yet'),
     { kind: 'grid', id: 'test-runs', label: 'Test runs',
       columns: d.narrow ? [{ id: 'run', label: 'Run', size: 'main' }, { id: 'state', label: 'State', size: 'narrow' }] : [{ id: 'run', label: 'Run', size: 'main' }, { id: 'state', label: 'State', size: 'narrow' }, { id: 'steps', label: 'Steps', size: 'narrow', align: 'end' }, { id: 'started', label: 'Started', size: 'narrow' }, { id: 'finished', label: 'Finished', size: 'narrow' }],
       rows: rows.map((r) => {
@@ -40,7 +40,7 @@ export function fixesSection(d: Draw): Rec[] {
   const rows = F.searchFixes(doc, live.q.fixes ?? '');
   const undo = !!doc[F.FIXES_UNDO_PART];
   return [
-    { kind: 'head', id: 'head', title: 'Fix Library', eyebrow: all.length ? `${all.length} fix${all.length === 1 ? '' : 'es'}` : 'Empty', text: 'Failures that were seen before, each with what fixes it. A fix run of the pipeline reads it first, so a known failure is never worked out twice.' },
+    pageHead(d, 'Fix Library', 'Failures that were seen before, each with what fixes it. A fix run of the pipeline reads it first, so a known failure is never worked out twice.', [], all.length ? `${all.length} fix${all.length === 1 ? '' : 'es'}` : 'Empty'),
     { kind: 'section', id: 'add-fix', title: 'Add a fix', text: 'A failure seen before and what fixes it. The next fix run reads it first.', blocks: [
       { kind: 'form', id: 'new-fix', label: 'New fix', fields: [
         { id: 'title', kind: 'text', label: 'New fix', placeholder: 'What goes wrong, in a few words', required: true, wide: true, max: 200 },

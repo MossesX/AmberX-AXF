@@ -1,7 +1,7 @@
 /** Build Studio's screen: the archive (search, filter, open, bring back, delete for good). */
 import { CONTRACT } from '../contract';
 import { shortStamp } from '../orchorder';
-import { str, label, safe, cut, firstLine, act, stepChip, typeLabel, mut } from './shared';
+import { pageHead, str, label, safe, cut, firstLine, act, stepChip, typeLabel, mut } from './shared';
 import type { Rec, ScreenDeps, Draw } from './shared';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -15,7 +15,7 @@ export async function archiveSection(d: Draw, deps: ScreenDeps): Promise<Rec[]> 
   const sources = Object.keys(got.counts.sourceSet ?? {}).sort();
   const filtered = !!(live.q.archive || view.archive.kind || view.archive.source);
   return [
-    { kind: 'head', id: 'head', title: 'Archive', eyebrow: got.total ? `${got.total} archived` : 'Empty', text: 'Archived plans, steps and old build records. They never come back by themselves: bring one back as a plan, or delete it for good.' },
+    pageHead(d, 'Archive', 'Archived plans, steps and old build records. They never come back by themselves: bring one back as a plan, or delete it for good.', [], got.total ? `${got.total} archived` : 'Empty'),
     { kind: 'toolbar', id: 'archive', label: 'Find in the archive', groups: [{ label: 'Find', items: [
       { kind: 'search', id: 'q', label: 'Search the archive', placeholder: 'Search the archive', value: live.q.archive ?? '', arg: 'q', action: act('search', 'Search the archive', 'search', { list: 'archive' }) },
       { kind: 'select', id: 'kind', label: 'Kind', value: view.archive.kind, arg: 'value', options: [{ id: '', label: 'Every kind' }, ...CONTRACT.archiveKinds.map((k) => ({ id: k, label: `${KIND[k] ?? k}s${got.counts.kind?.[k] ? ` (${got.counts.kind[k]})` : ''}` }))], action: act('kind', 'Filter by kind', 'filter', { list: 'archive', key: 'kind' }) },

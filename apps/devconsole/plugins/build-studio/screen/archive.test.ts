@@ -28,7 +28,7 @@ export const phases: Phases = {
     const arch = block(p, 'grid', 'archive');
     check('the archive lists what was archived, apart from the plans', arch.rows.length === 1 && arch.rows[0].cells[0].text === dup.plan.title, arch.rows.map((r: any) => r.cells[0].text));
     const archHead = p.blocks.find((b: any) => b.kind === 'head');
-    check('polish: the Archive header is the shared page header with how much is archived in a word', archHead?.id === 'head' && archHead.title === 'Archive' && archHead.eyebrow === '1 archived', archHead);
+    check('polish: the Archive header is the shared page header with how much is archived in a word', archHead?.id === 'head' && archHead.title === 'Archive' && archHead.eyebrow === 'Build Studio · Archive' && archHead.text.startsWith('1 archived. '), archHead);
     check('it is searched and filtered by kind', block(p, 'toolbar', 'archive').groups[0].items.some((i: any) => i.kind === 'search') && block(p, 'toolbar', 'archive').groups[0].items.some((i: any) => i.kind === 'select' && i.id === 'kind'));
     await tap(arch.rows[0].action);
     p = await page();
