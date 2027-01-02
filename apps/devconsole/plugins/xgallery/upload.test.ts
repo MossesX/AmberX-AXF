@@ -11,9 +11,11 @@
  *   - a new album is not made once by name, or nothing says why when no album is chosen
  *   - the screen is not valid page@1 blocks, a press has no address, or the album is not a framework drop-down
  *   - closing stops what is going and keeps what is done
+ *   - the screen does not say what the upload is doing: making the album, which file goes to which album and how far,
+ *     what it did
  */
 import { pageActions, pageProblems } from '../../../../framework/core/engines/page';
-import { CONCURRENCY_DEFAULT, NEW_ALBUM, createUploadQueue, uploadBlocks, type UploadSource } from './upload';
+import { CONCURRENCY_DEFAULT, NEW_ALBUM, createUploadQueue, doingOf, uploadBlocks, type UploadSource } from './upload';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const proc: any = (globalThis as any).process;
@@ -76,6 +78,7 @@ async function main() {
   const emptyGrid = JSON.stringify(blocks);
   check('the empty screen says what to do and offers the picker', /No files picked yet/.test(emptyGrid) && /Pick photos and videos/.test(emptyGrid));
   check('Upload says why it cannot be pressed yet', /Pick the photos and videos first/.test(emptyGrid));
+  check('nothing sent yet: no doing line (the empty state says how to pick)', doingOf(q.view()) === null && !blocks[0].blocks.some((b: any) => b.id === 'upload-doing'));
 
   /* ── many picked at once, from a phone (a video with no type) ── */
   const picked: UploadSource[] = [
@@ -129,6 +132,9 @@ async function main() {
   check('the screen shows each file\'s progress and its state as a word', (midText.match(/"25 %"/g) ?? []).length === 3 && /"Uploading"/.test(midText) && /"Waiting"/.test(midText));
   check('the screen while sending is valid page@1', pageProblems(doc(blocks)).length === 0, pageProblems(doc(blocks)));
   check('closing while files go asks first', /Files are still being sent/.test(midText));
+  const doingMid = blocks[0].blocks.find((b: any) => b.id === 'upload-doing');
+  check('the upload says what it is doing: which of how many, to which album, the file and how far', doingMid?.kind === 'note' && doingMid.text === 'Uploading 1 of 5 to Christmas 2026: IMG_0001.jpg 25 % and 2 others' && doingMid.live === true, doingMid);
+  check('the doing line comes first in the upload, above the files', blocks[0].blocks.findIndex((b: any) => b.id === 'upload-doing') < blocks[0].blocks.findIndex((b: any) => b.kind === 'grid'));
   while (g.open.size) await g.flush();
   s = await started;
   check('the unselected file was not sent', !g.sends.some((x) => x.name === 'IMG_0006.jpg'));
@@ -144,6 +150,7 @@ async function main() {
   check('the failed row has Try again, on the row and in its menu', failedRow.action?.label === 'Try again' && failedRow.menu.some((m: any) => m.label === 'Try again'));
   const doneRow = grid.rows.find((r: any) => r.id === `u-${s.done[0].id}`);
   check('a done row has no Try again', !doneRow.action && !doneRow.menu.some((m: any) => m.label === 'Try again'));
+  check('after sending it says what it did, and that one did not go', doingOf(q.view())?.text === '4 files sent to Christmas 2026; 1 did not go.' && doingOf(q.view())?.tone === 'warning', doingOf(q.view()));
   check('a note says how many did not go and that Try again sends only those', blocks[0].blocks.some((b: any) => b.id === 'upload-failed' && /1 file did not go/.test(b.title)));
   const acts = pageActions(doc(blocks) as any);
   check('every press has its own address under the page, and a plugin command', acts.length > 5 && acts.every((a: any) => a.address?.startsWith('view:amberx-desktop/panel:xgallery/') && a.command.startsWith('xgallery.upload-')) && new Set(acts.map((a: any) => a.address)).size === acts.length);
@@ -157,6 +164,7 @@ async function main() {
   await g.flush();
   s = await again;
   check('it is done now, and nothing failed', s.done.length === 5 && s.failed.length === 0);
+  check('and it says so: Done, how many, to which album', doingOf(q.view())?.text === 'Done: 5 files sent to Christmas 2026.' && doingOf(q.view())?.tone === 'success', doingOf(q.view()));
   check('the finished ones were not sent again', g.sends.filter((x) => x.name !== 'VID_0003.mp4').every((x, _i, all) => all.filter((y) => y.name === x.name).length === 1) && g.sends.filter((x) => x.name === 'VID_0003.mp4').length === 2);
   check('Try again on a done file sends nothing', (await q.retry(s.done[0].id), g.sends.length === before + 1));
   check('Upload again with nothing new selected sends nothing', (q.select(added[5].id, false), await q.start(), g.sends.length === before + 1) && /Select the files/.test(q.view().problem));
@@ -179,6 +187,22 @@ async function main() {
   check('on a phone: two columns, size and progress under the name', pg.columns.length === 2 && pg.rows.every((r: any) => r.cells.length === 2 && !!r.cells[0].sub) && pg.rows.some((r: any) => / B|KB|MB/.test(r.cells[0].sub) && /100 %/.test(r.cells[0].sub)));
   check('the phone screen is valid page@1', pageProblems(doc(phone)).length === 0, pageProblems(doc(phone)));
   check('the screen was drawn again on every change', draws > 20, draws);
+
+  /* ── a new album that takes a moment to make: it says so before any file goes ── */
+  let letAlbum: (a: { id: string; title: string }) => void = () => {};
+  const slow = createUploadQueue({ albums: [], upload: g.upload, createAlbum: (title) => new Promise((res) => { letAlbum = () => res({ id: 'slow-1', title }); }) });
+  slow.add([{ name: 'b.jpg', size: 10, type: 'image/jpeg' }]);
+  slow.nameNewAlbum('Beach');
+  const slowGo = slow.start();
+  await tick();
+  const making = uploadBlocks(slow.view(), { plugin: 'xgallery', address: 'view:amberx-desktop/panel:xgallery' });
+  check('while the new album is made it says so, and Close asks first', slow.view().busy && making[0].blocks.find((b: any) => b.id === 'upload-doing')?.text === 'Making the album "Beach"…' && /Files are still being sent/.test(JSON.stringify(making)));
+  letAlbum({ id: 'slow-1', title: 'Beach' });
+  await tick(); await tick();
+  check('then it says which file goes to the new album', /^Uploading 1 of 1 to Beach: b\.jpg 0 %$/.test(doingOf(slow.view())?.text ?? ''), doingOf(slow.view()));
+  await g.flush();
+  await slowGo;
+  check('and that it is done', doingOf(slow.view())?.text === 'Done: 1 file sent to Beach.');
 
   /* ── no album to choose from and none can be made ── */
   const lone = createUploadQueue({ albums: [], upload: g.upload });
