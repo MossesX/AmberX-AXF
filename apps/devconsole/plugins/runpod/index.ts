@@ -21,6 +21,7 @@ import { createPodStore } from './pods/store';
 import { createRunpodService } from './service';
 import { BROKER_CALLS, createBrokerDoor, type BrokerCall, type BrokerDoor } from './tabs/contract';
 import { createTabRegistry, type TabRegistry } from './tabs/registry';
+import { PODS_TAB_MANIFEST, createPodsTab, type PodsTab } from './tabs/pods';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Args = Record<string, unknown>;
@@ -28,7 +29,7 @@ type Rec = Record<string, any>;
 
 const PLUGIN = 'runpod';
 
-interface Parts { app: RunpodApp; connect: Connect; pods: PodManager; door: BrokerDoor; registry: TabRegistry; loaded: Promise<unknown> }
+interface Parts { app: RunpodApp; connect: Connect; pods: PodManager; door: BrokerDoor; registry: TabRegistry; podsTab: PodsTab; loaded: Promise<unknown> }
 const parts = new WeakMap<PluginContext, Parts>();
 const clocks = new Set<() => void>();
 
@@ -48,9 +49,11 @@ function partsOf(ctx: PluginContext): Parts {
     id: ctx.id, run: ctx.run as any, registry, pods, door, connect, store: tableTabStore(ctx.table('tabs')),
     hasKey: async () => { const r = await service.key.has(); return r.ok ? r.data.has : null; },
   });
+  // the built-in Pods tab: every pod of every tab, on the same manager (tabs/pods.ts)
+  const podsTab = createPodsTab({ id: ctx.id, pods, addTab: () => app.adding() });
   // the pods first (what the store keeps), then the tabs that were open
   const loaded = pods.load().then(() => app.load()).catch(() => undefined);
-  p = { app, connect, pods, door, registry, loaded };
+  p = { app, connect, pods, door, registry, podsTab, loaded };
   parts.set(ctx, p);
   return p;
 }
@@ -87,6 +90,14 @@ const connectRun = (name: string): PluginRun => async (args, ctx) => {
 const broker = (call: BrokerCall): PluginRun => async (args, ctx) => {
   const p = await ready(ctx);
   return { answer: await p.door.run(call, args) };
+};
+
+/** A command of the Pods tab: a "no" goes back as the shell's failure, with its plain words. */
+const podsRun = (name: string): PluginRun => async (args, ctx) => {
+  const r = await (await ready(ctx)).podsTab.run(name, args);
+  if (!r.ok) throw fail(r.code ?? 'failed', r.said);
+  const { ok: _ok, ...rest } = r;
+  return { screen: PLUGIN, ...rest };
 };
 
 const own: Record<string, PluginRun> = {
@@ -136,6 +147,7 @@ const own: Record<string, PluginRun> = {
   },
 
   ...Object.fromEntries(BROKER_CALLS.map((c) => [`pod.${c}`, broker(c)])),
+  ...Object.fromEntries(PODS_TAB_MANIFEST.map((c) => [c.id, podsRun(c.id)])),
   ...Object.fromEntries(['connect.show', 'connect.save', 'connect.test', 'connect.replace', 'connect.remove', 'connect.limit', 'connect.close'].map((n) => [n, connectRun(n)])),
 };
 

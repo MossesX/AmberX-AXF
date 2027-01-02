@@ -403,11 +403,13 @@ export function createRunpodApp(o: RunpodAppOptions): RunpodApp {
   async function tabBlocks(tab: string, width: number | undefined, narrow: boolean): Promise<{ blocks: Block[]; dialog?: Rec | null; titleBar?: Rec }> {
     const b = builtins().find((t) => t.id === tab);
     if (b) {
-      let blocks: Block[] = [];
-      try { blocks = await b.screen({ tab, width, narrow, run: o.run }); } catch (e) {
-        blocks = [{ kind: 'state', id: `${tab}-error`, state: 'error', title: `${b.title} could not be drawn`, text: 'Nothing was lost. Show the tab again in a moment.', detail: String((e as Error)?.message ?? e).slice(0, 300) }];
+      let page: Awaited<ReturnType<BuiltinTab['screen']>> = [];
+      try { page = await b.screen({ tab, width, narrow, run: o.run }); } catch (e) {
+        page = [{ kind: 'state', id: `${tab}-error`, state: 'error', title: `${b.title} could not be drawn`, text: 'Nothing was lost. Show the tab again in a moment.', detail: String((e as Error)?.message ?? e).slice(0, 300) }];
       }
-      return { blocks: Array.isArray(blocks) ? blocks : [] };
+      // a built-in answers its blocks, or its blocks and the one dialog it has up
+      if (Array.isArray(page)) return { blocks: page };
+      return { blocks: Array.isArray(page?.blocks) ? page.blocks : [], dialog: page?.dialog ?? null };
     }
     const t = open.find((x) => x.id === tab)!;
     const closeBtn = a(`close-${t.id}`, 'Close this tab', APP_SHELL_COMMANDS.close, { tab: t.id }, { icon: 'x', tone: 'quiet', hint: `Close ${t.label}. You are asked about its pod first.` });
