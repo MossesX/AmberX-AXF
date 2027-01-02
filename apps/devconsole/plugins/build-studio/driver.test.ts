@@ -22,6 +22,9 @@
  *   - a build in progress does not survive the switch: its status, steps, results, PR, history or queue place differ,
  *     it cannot carry on from where it was, or it is lost or doubled on the way back
  *   - the switch cannot be done by voice
+ *   - a step run from here is not measured: a step on the VPS writes no row, or not exactly one, with its CPU, memory,
+ *     time, model, where it ran and the size of the machine; a failed step (or one whose run throws) writes none; a
+ *     step on a pod writes none; an error in measuring fails or changes a step; a sampler is left after a step ends
  *   - a step can be run from here while the old one drives or by a pipeline from before a hand-over; a step does not
  *     run through the dispatch; where it runs (RunPod or VPS) is not written on the step before it starts, or its
  *     slot does not show it; a step whose pod died is reported done instead of back in line
@@ -35,6 +38,7 @@ import * as Dispatch from './dispatch';
 import * as D from './driver';
 import * as I from './importer';
 import * as M from './model';
+import * as Measure from './measure';
 import * as Relay from './relay';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -416,6 +420,84 @@ async function main() {
     let wrong = '';
     try { D.placeStep(doc, 'b', 's3', { where: 'moon' as any }); } catch (e: any) { wrong = String(e?.reason); }
     check('a place that is neither RunPod nor VPS is refused', wrong === 'invalid' && D.placeOf(stepOf('s3')) === null, wrong);
+  }
+
+  /* ---------------------------------------------------------------- what a step really uses is measured and kept */
+
+  {
+    const doc: M.Doc = M.normalize({ rev: 0, items: [M.normItem({ id: 'b', title: 'B', status: 'building', steps: ['s1', 's2', 's3', 's4', 's5'].map((id) => ({ id, title: id, status: 'running', files: [`${id}.ts`] })) })] });
+    doc[D.DRIVER_PART] = { holder: 'new', epoch: 2, at: '2027-01-02T10:00:00.000Z', by: 'test', why: '' };
+    const change = async <T>(fn: (d: M.Doc) => T): Promise<T> => fn(doc);
+    const jobOf = (step: string, more: Record<string, unknown> = {}) => ({ id: `b/${step}`, build: 'b', step, repo: 'https://example.test/r.git', branch: `claude/b-${step}`, brief: 'Do it', model: 'fable', argv: ['true'], ...more });
+    const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    const GB = 1024 ** 3;
+    // the machine, made up: the step's two processes use more CPU at every look, and hold up to 3 GB between them
+    let looks = 0;
+    const watched: string[] = [];
+    const sys: Measure.MeasureSys = {
+      machine: () => ({ cores: 8, memGb: 32 }),
+      watch: (mark) => { watched.push(mark); return async () => { looks++; return [{ pid: 10, cpuSeconds: looks * 0.02, memBytes: 2 * GB }, { pid: 11, cpuSeconds: looks * 0.01, memBytes: (looks === 2 ? 1 : 0.5) * GB }]; }; },
+    };
+    const rows: Measure.StepUse[] = [];
+    const notes: string[] = [];
+    const measure = Measure.createMeasure({ sys, write: (u) => { rows.push(u); }, note: (l) => notes.push(l), sampleMs: 10, firstMs: 0 });
+    const vpsThat = (state: 'done' | 'failed' | 'stopped', ms = 80) => ({ run: async () => { await wait(ms); return { state, exitCode: state === 'done' ? 0 : 1, why: '', left: 0 }; } });
+
+    const out = await D.runStep({ dispatch: Dispatch.createDispatch({ vps: vpsThat('done') }), change, measure }, jobOf('s1', { attempt: 1 }), { epoch: 2 });
+    await measure.idle();
+    const r = rows[0]!;
+    check('a step on the VPS writes one row with CPU, memory and time', out.done && rows.length === 1 && r.cpuCores > 0 && r.cpuPeak >= r.cpuCores && r.memGb === 3 && r.seconds >= 0.07 && r.seconds < 5 && r.timeOnly === false && r.samples >= 2 && same(watched, ['b-s1']), [r, watched]);
+    check('the row has the step\'s model, where it ran and the size of the machine', r.build === 'b' && r.step === 's1' && r.attempt === 1 && r.model === 'fable' && r.where === 'vps' && same(r.machine, { cores: 8, memGb: 32 }) && r.ended === 'done' && !!r.at, r);
+    const after = looks;
+    await wait(60);
+    check('no sampler is left after the step ends', measure.sampling().length === 0 && looks === after, [measure.sampling(), looks, after]);
+
+    const bad = await D.runStep({ dispatch: Dispatch.createDispatch({ vps: vpsThat('failed') }), change, measure }, jobOf('s2'), { epoch: 2 });
+    const halted = await D.runStep({ dispatch: Dispatch.createDispatch({ vps: vpsThat('stopped') }), change, measure }, jobOf('s3'), { epoch: 2 });
+    await measure.idle();
+    check('a failed step still writes its row, and so does a stopped one', !bad.done && bad.report.status === 'failed' && halted.report.status === 'todo' && rows.length === 3 && rows[1]!.step === 's2' && rows[1]!.ended === 'failed' && rows[1]!.cpuCores > 0 && rows[1]!.memGb > 0 && rows[2]!.ended === 'stopped' && measure.sampling().length === 0, rows.slice(1));
+
+    let thrown = '';
+    try { await D.runStep({ dispatch: Dispatch.createDispatch({ vps: { run: async () => { await wait(30); throw new Error('the launcher fell over'); } } }), change, measure }, jobOf('s4'), { epoch: 2 }); } catch (e: any) { thrown = String(e?.message); }
+    await measure.idle();
+    check('a run that throws is measured as failed, its sampler is ended, and the error is the run\'s own', thrown === 'the launcher fell over' && rows.length === 4 && rows[3]!.step === 's4' && rows[3]!.ended === 'failed' && measure.sampling().length === 0, [thrown, rows[3]]);
+
+    // on a pod: nothing is sampled here; the pod's runner reports no numbers today, so the row is time only
+    const seat = { step: 'b-s5', pod: 'pod7', podName: 'axf-build-1', ready: true, started: false };
+    const pods: any = { take: async () => ({ ok: true, data: seat }), seatOf: async () => seat, release: async () => ({ ok: true, data: { seated: true, pod: 'pod7' } }), tick: async () => ({ ready: [], dead: [], stopped: [] }), onDead: () => () => {} };
+    const podStep = { id: 'b-s5', state: 'done', ended: true, why: '', exitCode: 0, branch: 'claude/b-s5', commit: 'abc1234567890def', pushed: true, left: 0, bootId: 'boot-1' };
+    const runner: any = { start: async () => ({ ok: true, step: { ...podStep, state: 'running', ended: false, commit: '' } }), state: async () => ({ ok: true, step: podStep }), stop: async () => ({ ok: true, step: podStep }), forget: async () => ({ ok: true }) };
+    const podMeasure = Measure.createMeasure({ sys, write: (u) => { rows.push(u); }, note: (l) => notes.push(l), machineOf: (p) => (p.pod === 'pod7' ? { cores: 16, memGb: 62 } : null) });
+    const before = looks;
+    const onPod = await D.runStep({ dispatch: Dispatch.createDispatch({ placement: () => 'runpod', vps: vpsThat('done'), pods, runner, sleep: () => wait(20) }), change, measure: podMeasure }, jobOf('s5'), { epoch: 2 });
+    await podMeasure.idle();
+    const pr = rows[4]!;
+    check('a step on a pod writes one row: the pod, its size, the model, and the time only when its runner gives no numbers', onPod.done && rows.length === 5 && pr.where === 'pod' && pr.pod === 'pod7' && pr.timeOnly === true && pr.seconds > 0 && pr.cpuCores === 0 && pr.memGb === 0 && same(pr.machine, { cores: 16, memGb: 62 }) && pr.model === 'fable' && pr.ended === 'done' && looks === before && podMeasure.sampling().length === 0, pr);
+    const told = Measure.createMeasure({ sys, write: (u) => { rows.push(u); } }).start(jobOf('s5'), { where: 'runpod', said: 'RunPod', pod: 'pod7', podName: 'axf-build-1' });
+    told.end({ ...onPod, usage: { cpuCores: 3, cpuPeak: 7.5, memGb: 6, seconds: 300, machine: { cores: 16, memGb: 62 } } } as any);
+    await wait(5);
+    check('and the numbers the pod\'s runner reports when it does', rows.length === 6 && rows[5]!.timeOnly === false && rows[5]!.cpuCores === 3 && rows[5]!.cpuPeak === 7.5 && rows[5]!.memGb === 6 && rows[5]!.seconds === 300, rows[5]);
+
+    // measuring goes wrong in every way: the step's result is what it is without measuring
+    const plain = await D.runStep({ dispatch: Dispatch.createDispatch({ vps: vpsThat('done', 40) }), change }, jobOf('s1'), { epoch: 2 });
+    const wrongs: Array<[string, D.RunIo['measure']]> = [
+      ['it cannot start', { start: () => { throw new Error('measuring is broken'); } }],
+      ['it cannot end', { start: () => ({ end: () => { throw new Error('measuring is broken'); } }) }],
+      ['the machine cannot be read', Measure.createMeasure({ sys: { machine: () => { throw new Error('no size'); }, watch: () => async () => { throw new Error('no /proc'); } }, write: (u) => { rows.push(u); }, note: (l) => notes.push(l), sampleMs: 5, firstMs: 0 })],
+      ['the row cannot be written', Measure.createMeasure({ sys, write: async () => { throw new Error('Postgres is away'); }, note: (l) => notes.push(l), sampleMs: 10, firstMs: 0 })],
+    ];
+    const kept = rows.length;
+    for (const [what, m] of wrongs) {
+      let err = '';
+      let got: any = null;
+      try { got = await D.runStep({ dispatch: Dispatch.createDispatch({ vps: vpsThat('done', 40) }), change, measure: m }, jobOf('s1'), { epoch: 2 }); } catch (e: any) { err = String(e?.message ?? e); }
+      await wait(10);
+      check(`a measuring error does not fail the step (${what}): it ends as it would have`, !err && same(got, plain), [err, got]);
+    }
+    check('what went wrong in measuring is noted, and the step that could not be sampled still has its time', notes.some((l) => /no longer sampled/.test(l)) && notes.some((l) => /size could not be read/.test(l)) && notes.some((l) => /not kept \(Postgres is away\)/.test(l)) && rows.length === kept + 1 && rows[kept]!.timeOnly === true && rows[kept]!.seconds > 0, [notes, rows.slice(kept)]);
+    const idle = looks;
+    await wait(60);
+    check('after all of it nothing is sampling and nothing looks at the machine any more', wrongs.every(([, m]) => !('sampling' in m!) || (m as Measure.Measure).sampling().length === 0) && measure.sampling().length === 0 && looks === idle, [looks, idle]);
   }
 
   console.log(`build-studio driver: ${passed} passed, ${failed} failed`);
