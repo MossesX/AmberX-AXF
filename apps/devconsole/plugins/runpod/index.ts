@@ -17,6 +17,14 @@
  * of the Pods, Lessons and Website groups (`commands/index.ts`, with the pod manager and the stop-all door handed to
  * them), a pod made from New pod kept in the pod manager so the Pods tab lists it, and the Power tab's readings of the
  * VPS, the running and queued build steps (Build Studio, through the shell) and the Claude accounts.
+ *
+ * And the Claude tab: the chat engine (chat/engine.ts) on the plugin's own `chat` table, asking Claude through the
+ * shell's `amberx.claude.ask` (his subscription, never an API key), its seven `chat.*` commands and the read-aloud
+ * setting; the same tab answers the Ask Claude box under every other tab (chatbox.ts). A pod the chat makes is kept in
+ * the pod manager like one from New pod, and "stop it when I'm done" sets its idle stop there. The watcher (watch.ts)
+ * looks at RunPod when the app is first drawn and then every minute: the strip and the title bar badge show what it
+ * read, a pod running too long and low credits each send one warning to his phone (Phone Connect), and Stop all pods
+ * is its one door.
  */
 import type { PluginContext, PluginModule, PluginRun } from '../../../../framework/core/amberx-plugin-contract';
 import { createRunpodApp, tableTabStore, type RunpodApp } from './app';
@@ -36,7 +44,12 @@ import type { AccountInput, StepInput, VpsInput } from './power/model';
 import { PODS_SCHEMA, type PodRecord } from './pods/store';
 import { TAB_LIMITS } from './tabs/contract';
 import { lessonsOf, resetPodVoice, resetWebsiteVoice, runpodCommandRuns, usePodParts } from './commands/index';
-import { createWatch, phoneTell, type Watch, type WatchOptions } from './watch';
+import { createWatch, phoneTell, WATCH_EVERY_MS, type Watch, type WatchOptions } from './watch';
+import { setStripMoney } from './strip';
+import { CLAUDE_TAB, CLAUDE_TAB_MANIFEST, READ_ALOUD_SETTING, createClaudeTab, useClaudeTab, type ClaudeTab } from './tabs/claude';
+import { createChatEngine } from './chat/engine';
+import { T_CHAT, createChatStore } from './chat/store';
+import type { PodPicker } from './newpod/picker';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Args = Record<string, unknown>;
@@ -44,7 +57,14 @@ type Rec = Record<string, any>;
 
 const PLUGIN = 'runpod';
 
-interface Parts { app: RunpodApp; connect: Connect; pods: PodManager; door: BrokerDoor; registry: TabRegistry; podsTab: PodsTab; powerTab: PowerTab; watch: Watch; loaded: Promise<unknown> }
+interface Parts {
+  app: RunpodApp; connect: Connect; pods: PodManager; door: BrokerDoor; registry: TabRegistry; podsTab: PodsTab; powerTab: PowerTab; watch: Watch; claude: ClaudeTab;
+  loaded: Promise<unknown>;
+  /** the latest look at RunPod (strip, badge, warnings), and when it was started */
+  looked: Promise<unknown>; lookedAt: number;
+  /** look again now: after the key changed, after a pod was made */
+  relook(): Promise<unknown>;
+}
 const parts = new WeakMap<PluginContext, Parts>();
 const clocks = new Set<() => void>();
 /** the contexts the voice commands were handed parts for: cleared on stop */
@@ -52,6 +72,10 @@ const voiced = new Set<PluginContext>();
 
 /** The tab the pods made from New pod are kept under in the pod manager (no tab plugin owns them). */
 export const NEW_PODS_TAB = 'new-pods';
+/** Who the chat belongs to: the app is the owner's (audience: owner). */
+export const CHAT_PERSON = 'owner';
+/** The longest the page waits for the first look at RunPod before it is drawn without it (the strip fills in next draw). */
+export const FIRST_LOOK_WAIT_MS = 1500;
 /** A reading the host reports (power.report) counts this long; older, it is not used. */
 const REPORT_FRESH_MS = 15 * 60_000;
 const ROW_VPS = 'reported-vps';
@@ -81,8 +105,10 @@ function partsOf(ctx: PluginContext): Parts {
   const picker = createPodPicker({ guard: service.guard, claude: claudeThroughShell(ctx.run as any) });
   // a pod made from New pod belongs to no tab: it is kept in the pod manager under the app's own New pods tab, so the
   // Pods tab lists it with its price and cost, and Stop, Restart, Change and Delete work on it like on any other
-  const made = (id: string) => keepNewPod({ id, guard: service.guard, pods, store });
-  const newPod = createNewPodScreen({ id: ctx.id, picker, setups: createSetups({ table: () => ctx.table(T_SETUPS) }), made });
+  // (every pod made is looked at again at once, so the strip and the badge count it without waiting a minute)
+  const made = (id: string) => keepNewPod({ id, guard: service.guard, pods, store }).finally(() => { void p?.relook(); });
+  const setups = createSetups({ table: () => ctx.table(T_SETUPS) });
+  const newPod = createNewPodScreen({ id: ctx.id, picker, setups, made });
   const podsTab = createPodsTab({ id: ctx.id, pods, addTab: () => app.adding(), newPod });
   // the built-in Power tab: everything he has, the slot limit worked out from it, what buying more would give
   const usage = createUsageStore(ctx);
@@ -118,9 +144,41 @@ function partsOf(ctx: PluginContext): Parts {
     money: () => watch.money(),
   });
   voiced.add(ctx);
+  // the Claude tab: the chat on the plugin's `chat` table, Claude through the shell's amberx.claude.ask (his
+  // subscription). A pod the chat makes is kept in the pod manager as one from New pod is, so the Pods tab, the strip
+  // and Stop all know it; "stop it when I'm done" sets its idle stop there.
+  const chatPicker: PodPicker = {
+    ...picker,
+    start: async (choice, so) => {
+      const r = await picker.start(choice, so);
+      if (r.ok) {
+        await keepNewPod({ id: r.pod.id, guard: service.guard, pods, store, purpose: 'Made from the Claude chat' }).catch(() => undefined);
+        await p?.relook();
+      }
+      return r;
+    },
+  };
+  const engine = createChatEngine({
+    picker: chatPicker, setups, store: createChatStore({ table: () => ctx.table(T_CHAT) }), person: CHAT_PERSON,
+    run: ctx.run as any, claude: claudeThroughShell(ctx.run as any), app: ctx.id,
+    autoStop: (a) => setIdleStop({ pods, store, runpodId: a.podId, minutes: a.minutes, name: a.name }),
+  });
+  const claude = createClaudeTab({
+    engine, id: ctx.id,
+    readAloud: async () => (await ctx.settings.get(READ_ALOUD_SETTING)) === true,
+    setReadAloud: (on) => ctx.settings.set(READ_ALOUD_SETTING, on),
+    showTab: () => app.show(CLAUDE_TAB),
+  });
+  useClaudeTab(claude);
   // the pods first (what the store keeps), then the tabs that were open
   const loaded = pods.load().then(() => app.load()).catch(() => undefined);
-  p = { app, connect, pods, door, registry, podsTab, powerTab, watch, loaded };
+  // then the first look at RunPod, for the strip and the badge (every minute after that, from start())
+  const looked = loaded.then(() => watch.look()).catch(() => undefined);
+  const q: Parts = {
+    app, connect, pods, door, registry, podsTab, powerTab, watch, claude, loaded, looked, lookedAt: Date.now(),
+    relook: () => { q.lookedAt = Date.now(); q.looked = loaded.then(() => watch.look()).catch(() => undefined); return q.looked; },
+  };
+  p = q;
   parts.set(ctx, p);
   return p;
 }
@@ -135,7 +193,7 @@ const gb = (v: unknown): number => { const n = Number(v); return Number.isFinite
  * its RunPod id and price, then read back so the Pods tab lists it at once. Its idle stop is the longest a pod may have
  * (a day): nothing uses it through a tab, and a pod is never left running for good.
  */
-export async function keepNewPod(o: { id: string; guard: { getPod(id: string): Promise<{ ok: boolean; data?: any }> }; pods: PodManager; store: { put(rec: PodRecord): Promise<void> } }): Promise<void> {
+export async function keepNewPod(o: { id: string; guard: { getPod(id: string): Promise<{ ok: boolean; data?: any }> }; pods: PodManager; store: { put(rec: PodRecord): Promise<void> }; purpose?: string }): Promise<void> {
   const got = await o.guard.getPod(o.id).catch(() => ({ ok: false } as { ok: boolean; data?: any }));
   const pod: Rec = got.ok && got.data ? got.data : { id: o.id, name: o.id };
   const at = new Date().toISOString();
@@ -143,7 +201,7 @@ export async function keepNewPod(o: { id: string; guard: { getPod(id: string): P
   const label = str(pod.name, 120) || o.id;
   const gpus = Number(pod.gpu?.count ?? (pod.gpu ? 1 : 0)) || 0;
   const rec: PodRecord = {
-    $axf: PODS_SCHEMA, plugin: PLUGIN, tab: NEW_PODS_TAB, pod: key, label, purpose: 'Made from New pod',
+    $axf: PODS_SCHEMA, plugin: PLUGIN, tab: NEW_PODS_TAB, pod: key, label, purpose: str(o.purpose, 120) || 'Made from New pod',
     needs: {
       id: key, label, compute: gpus ? 'gpu' : 'cpu', ...(gpus ? { gpus } : {}), ...(pod.cpu?.vcpuCount ? { cores: Number(pod.cpu.vcpuCount) } : {}),
       memoryGb: gb(pod.memoryInGb ?? pod.memoryGb) || 1, diskGb: gb(pod.volumeInGb ?? pod.disk) || 1,
@@ -158,6 +216,21 @@ export async function keepNewPod(o: { id: string; guard: { getPod(id: string): P
   await o.store.put(rec);
   await o.pods.load();
   await o.pods.refresh();
+}
+
+/**
+ * "Stop it when I'm done" from the chat: the pod's idle stop in the pod manager is set to `minutes` (within what a tab
+ * may ask), so the manager's sweep stops it that long after nothing ran on it. The pod is found by its RunPod id.
+ */
+export async function setIdleStop(o: { pods: PodManager; store: { get(tab: string, pod: string): Promise<PodRecord | null>; put(rec: PodRecord): Promise<void> }; runpodId: string; minutes: number; name?: string }): Promise<{ ok: boolean; said: string }> {
+  await o.pods.flush();
+  const row = o.pods.overview().pods.find((x) => x.runpodId === o.runpodId);
+  const rec = row ? await o.store.get(row.tab, row.pod).catch(() => null) : null;
+  if (!row || !rec) return { ok: false, said: 'that pod is not in the app\'s list' };
+  const minutes = Math.min(TAB_LIMITS.idleMinutes.max, Math.max(TAB_LIMITS.idleMinutes.min, Math.round(Number(o.minutes) || 0)));
+  await o.store.put({ ...rec, needs: { ...rec.needs, idleMinutes: minutes }, updatedAt: new Date().toISOString() });
+  await o.pods.load();
+  return { ok: true, said: `${str(o.name, 120) || row.label} stops itself after ${minutes} minutes with nothing running.` };
 }
 
 /* ---------------------------------------------------------------- the Power tab's readings */
@@ -266,6 +339,8 @@ const connectRun = (name: string): PluginRun => async (args, ctx) => {
   const p = await ready(ctx);
   if (name === 'connect.show') p.app.connect();
   const r = await p.connect.run(name, args);
+  // a key put in, replaced, tested or removed: the strip and the badge look at RunPod again with it
+  if (r.ok && name !== 'connect.show' && name !== 'connect.close' && name !== 'connect.limit') await p.relook();
   if (!r.ok && r.code !== 'wrong_key' && r.code !== 'not_answering' && r.code !== 'rate_limited' && r.code !== 'invalid' && r.code !== 'no_key') throw fail(r.code ?? 'failed', r.said);
   // a key that was refused is an answer on the screen (the note says why), not a broken command
   const { ok, ...rest } = r;
@@ -293,8 +368,28 @@ const powerRun = (name: string): PluginRun => async (args, ctx) => {
   return { screen: PLUGIN, ...rest };
 };
 
+/**
+ * A command of the Claude tab (and of the Ask Claude box under the other tabs). What Claude said is kept in the chat
+ * either way, so an answer that is not a normal one (a usage limit, RunPod not answering, a refused card) comes back
+ * as the answer with `done: false`, carrying its words and its `speak` / `listen` for the desk; only a press the tab
+ * cannot take at all (nothing typed, no such command) is the shell's failure.
+ */
+const chatRun = (name: string): PluginRun => async (args, ctx) => {
+  const r = await (await ready(ctx)).claude.run(name, args);
+  if (!r.ok && (r.code === 'invalid' || r.code === 'not_available')) throw fail(r.code, r.said);
+  const { ok, ...rest } = r;
+  return { screen: PLUGIN, ...rest, done: ok };
+};
+
 const own: Record<string, PluginRun> = {
-  screen: async (args, ctx) => (await ready(ctx)).app.screen({ width: Number(args.width) || undefined }),
+  screen: async (args, ctx) => {
+    const p = await ready(ctx);
+    // the look at RunPod fills the strip and the badge (again when the last one is over a minute old); a slow RunPod
+    // does not hold the page back
+    if (Date.now() - p.lookedAt > WATCH_EVERY_MS) void p.relook();
+    await Promise.race([p.looked, new Promise((r) => { const t = setTimeout(r, FIRST_LOOK_WAIT_MS); (t as { unref?: () => void }).unref?.(); })]);
+    return p.app.screen({ width: Number(args.width) || undefined });
+  },
 
   open: async (_args, ctx) => {
     const p = await ready(ctx);
@@ -342,6 +437,7 @@ const own: Record<string, PluginRun> = {
   ...Object.fromEntries(BROKER_CALLS.map((c) => [`pod.${c}`, broker(c)])),
   ...Object.fromEntries(PODS_TAB_MANIFEST.map((c) => [c.id, podsRun(c.id)])),
   ...Object.fromEntries(POWER_TAB_MANIFEST.map((c) => [c.id, powerRun(c.id)])),
+  ...Object.fromEntries(CLAUDE_TAB_MANIFEST.map((c) => [c.id, chatRun(c.id)])),
   // the host reports what the console cannot read itself: the VPS as the host sees it, the Claude accounts
   'power.report': async (args, ctx) => {
     const state = ctx.table('power-state');
@@ -362,10 +458,13 @@ const own: Record<string, PluginRun> = {
 
 export const commands: PluginModule['commands'] = own;
 
-/** The idle stop: every minute, pods that sat idle longer than their tab allows are stopped. */
+/**
+ * The idle stop: every minute, pods that sat idle longer than their tab allows are stopped. And the watcher: every
+ * minute it looks at RunPod again (the strip, the badge, the warnings to his phone).
+ */
 export function start(ctx: PluginContext): void {
   const p = partsOf(ctx);
-  void p.loaded.then(() => { clocks.add(p.pods.every()); });
+  void p.loaded.then(() => { clocks.add(p.pods.every()); clocks.add(p.watch.every(WATCH_EVERY_MS)); });
 }
 
 export function stop(): void {
@@ -374,4 +473,7 @@ export function stop(): void {
   // whatever voice command is still running ends; nothing is handed to the voice commands any more
   for (const ctx of voiced) { try { resetPodVoice(ctx); resetWebsiteVoice(ctx); usePodParts(ctx, null); } catch { /* already gone */ } }
   voiced.clear();
+  // the chat and the strip are not the app's any more: nothing of them is drawn from memory
+  useClaudeTab(null);
+  setStripMoney(null);
 }

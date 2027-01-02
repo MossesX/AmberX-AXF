@@ -20,6 +20,8 @@
  *     not registered, or plugin.json declares one differently from what commands/index.ts exports; a press on the
  *     Lessons or Power tab runs nothing; the Lessons place or a tab is lost after a reload; the Power tab does not
  *     show the VPS, the running and queued steps (Build Studio, made up here) and the Claude accounts
+ *   - plugin.json does not declare the Claude tab's commands, the chat table, the read-aloud and warning settings
+ *     exactly as their files export them, or its title bar has no Pods badge (the live wiring of those is live.test.ts)
  */
 import { pageActions, pageProblems, type PageDoc } from '../../../../framework/core/engines/page';
 import { editPageProblems } from '../../../../framework/core/edit-pages';
@@ -274,7 +276,20 @@ async function host() {
   check('every Dev Console plugin folder keeps the contract with RunPod in it', checkPlugins(folders).ok, checkPlugins(folders).problems.join('\n     '));
   check('its tests are not shipped as its code', mine && !Object.keys(mine.files ?? {}).some((f) => /\.test\.(ts|mjs)$/.test(f)));
   check('it stands on its own on the desktop, for the owner, in one window', m && m.app === undefined && m.audience === 'owner' && m.single === true);
-  check('its settings: the key (kept on axHub) and the most per hour, each with a plain name and a hint', m.settings.length === 2 && m.settings[0].type === 'secret' && m.settings.every((s: any) => s.label && s.hint && s.default !== undefined));
+  check('its settings: the key (kept on axHub), the most per hour, reading Claude\'s answers aloud and the two warnings, each with a plain name and a hint', m.settings.map((s: any) => s.key).join() === 'apiKey,maxPerHour,chatReadAloud,podHoursMax,lowCredits' && m.settings[0].type === 'secret' && m.settings.every((s: any) => s.label && s.hint && s.default !== undefined));
+  {
+    const { CLAUDE_TAB_MANIFEST, CLAUDE_TAB_SETTINGS } = await import('./tabs/claude');
+    const { WATCH_SETTINGS } = await import('./watch');
+    const { CHAT_TABLES } = await import('./chat/store');
+    const { STRIP_BADGE } = await import('./strip');
+    const byId = new Map(m.commands.map((c: any) => [c.id, c]));
+    const bySetting = new Map(m.settings.map((s: any) => [s.key, s]));
+    check('plugin.json declares every Claude tab command exactly as tabs/claude.ts exports it', CLAUDE_TAB_MANIFEST.every((c) => JSON.stringify(byId.get(c.id)) === JSON.stringify(c)), CLAUDE_TAB_MANIFEST.filter((c) => JSON.stringify(byId.get(c.id)) !== JSON.stringify(c)).map((c) => c.id));
+    check('plugin.json declares the read-aloud and warning settings exactly as they are exported', [...CLAUDE_TAB_SETTINGS, ...WATCH_SETTINGS].every((x) => JSON.stringify(bySetting.get(x.key)) === JSON.stringify(x)));
+    check('plugin.json names the chat table', CHAT_TABLES.every((t) => m.tables.some((x: any) => x.id === t.id && x.label === t.label)));
+    const badge = (m.titleBar?.middle ?? []).find((x: any) => x && x.kind === STRIP_BADGE.kind && x.id === STRIP_BADGE.id);
+    check('the title bar carries the strip\'s badge, and a tap on it shows the Pods tab', !!badge && badge.command === 'runpod.tab.show' && badge.args?.tab === 'pods' && badge.label === STRIP_BADGE.label, m.titleBar);
+  }
   check('it names no app menu and no nav of its own', m.nav === undefined);
   check('the key never goes through axHub\'s veto notices: the two commands that carry it are the host\'s only', ['connect.save', 'connect.replace'].every((id) => m.commands.find((c: any) => c.id === id)?.effect === 'host'));
 
@@ -282,7 +297,7 @@ async function host() {
   const data = createDataStore({ backend: memoryBackend(), by: 'svc:test' });
   const storeOf = (o: string): PluginStore => ownerStore(data, o);
   const shell = createAmberxShell({ store: storeOf });
-  const loader = createPluginLoader({ shell, source: pluginSource(folders.filter((f) => f.folder === 'runpod')), store: storeOf });
+  const loader = createPluginLoader({ shell, source: pluginSource(folders.filter((f) => f.folder === 'runpod'), { claude: noClaude }), store: storeOf });
   const loaded = await loader.load('runpod');
   check('the plugin loads', loaded.ok, loaded);
   check('it is an app of its own on the desktop, with its page', shell.apps().some((x: any) => x.id === 'runpod' && x.kind === 'app') && shell.commands().some((c) => c.id === 'runpod.screen'));
@@ -381,7 +396,7 @@ async function host() {
     const before: any = await run2('runpod.lessons.step', { n: 3 });
     check('the Lessons tab goes to a step by its number', before.ok && /^Step 3 of/.test(before.said ?? ''), before);
     const shellB = createAmberxShell({ store: storeOf });
-    const loaderB = createPluginLoader({ shell: shellB, source: pluginSource(folders.filter((f) => f.folder === 'runpod')), store: storeOf });
+    const loaderB = createPluginLoader({ shell: shellB, source: pluginSource(folders.filter((f) => f.folder === 'runpod'), { claude: noClaude }), store: storeOf });
     check('after a reload the plugin loads again', (await loaderB.load('runpod')).ok);
     const runB = (command: string, args: Record<string, unknown> = {}) => shellB.run(command, args) as Promise<any>;
     const again: any = await runB('runpod.lessons.repeat');
@@ -403,6 +418,9 @@ async function host() {
   try { rows = (await ownerStore(data, 'plugins/runpod').list()).items; } catch { rows = []; }
   check('and no setting or row of it is left', rows.length === 0, rows);
 }
+
+/** Claude is never asked in these tests: the host's door gets one that refuses, so no real Claude is ever reached. */
+const noClaude = (async () => { throw Object.assign(new Error('made up: Claude is not asked in the app shell\'s tests'), { code: 'not_available' }); }) as any;
 
 async function main() {
   await pure();

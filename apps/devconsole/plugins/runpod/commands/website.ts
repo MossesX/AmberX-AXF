@@ -394,7 +394,7 @@ export const WEBSITE_VOICE_COMMANDS: readonly WebsiteVoiceCommand[] = Object.fre
   },
   {
     id: I.type, label: 'Type into a field by its name', effect: 'change', takes: '{ name, text } or { words: "type axf-builds into Name" } (never a password, code, card or key)',
-    phrases: ['type * into * on the website', 'on the website type * into *', 'fill in * with *'],
+    phrases: ['type * on the website', 'on the website type *'],
     description: `Types into the field with that name on the page, after the highlight shows it. Claude never types a password, sign-in code, card number or key: at those fields the window goes to you. ${WEB_NOTE}`,
     run: command(I.type, 'Type', async (a, _ctx, p, t) => {
       const { name, text } = typeArgs(a);

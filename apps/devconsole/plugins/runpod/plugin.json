@@ -9,7 +9,7 @@
   "audience": "owner",
   "titleBar": {
     "left": ["logo-name"],
-    "middle": [],
+    "middle": [{ "kind": "badge", "id": "pods", "label": "Pods", "value": "Not connected", "priority": 5, "command": "runpod.tab.show", "args": { "tab": "pods" }, "hint": "Pods running and what they cost an hour. Tap to show the Pods tab." }],
     "right": ["clock", "account", "gear"]
   },
   "window": { "minSize": { "w": 320, "h": 360 } },
@@ -96,7 +96,7 @@
     { "id": "voice.website.where", "label": "Where are we", "effect": "read", "phrases": ["where are we on the website", "what page is the website on", "website where are we"], "group": "Website by voice" },
     { "id": "voice.website.read", "label": "Read the page", "effect": "read", "phrases": ["read the page", "read the website", "what does the website say", "what is on the page"], "group": "Website by voice" },
     { "id": "voice.website.press", "label": "Press something by its name", "effect": "change", "takes": "{ name } or { words: \"press Download invoice\" } (as the page read names it)", "phrases": ["press * on the website", "click * on the website", "website press *", "tap * on the website"], "group": "Website by voice" },
-    { "id": "voice.website.type", "label": "Type into a field by its name", "effect": "change", "takes": "{ name, text } or { words: \"type axf-builds into Name\" } (never a password, code, card or key)", "phrases": ["type * into * on the website", "on the website type * into *", "fill in * with *"], "group": "Website by voice" },
+    { "id": "voice.website.type", "label": "Type into a field by its name", "effect": "change", "takes": "{ name, text } or { words: \"type axf-builds into Name\" } (never a password, code, card or key)", "phrases": ["type * on the website", "on the website type *"], "group": "Website by voice" },
     { "id": "voice.website.scroll", "label": "Scroll the page", "effect": "read", "takes": "{ dy } or { words: \"scroll up\" | \"scroll down\" }", "phrases": ["scroll the website down", "scroll the website up", "website scroll down", "website scroll up"], "group": "Website by voice" },
     { "id": "voice.website.back", "label": "Go back a page", "effect": "read", "phrases": ["go back on the website", "website go back", "back a page on the website"], "group": "Website by voice" },
     { "id": "voice.website.highlight", "label": "Highlight something", "effect": "read", "takes": "{ name } or { words: \"highlight Deploy\" }", "phrases": ["highlight * on the website", "show me * on the website", "where is * on the website"], "group": "Website by voice" },
@@ -109,11 +109,21 @@
     { "id": "connect.replace", "label": "Replace the key", "effect": "host", "takes": "{ key? } (without a key it opens the field)", "phrases": ["replace the runpod key", "change the runpod key"], "group": "Connect" },
     { "id": "connect.remove", "label": "Remove the key", "effect": "remove", "takes": "{ yes?: true } (without it, asks first)", "phrases": ["remove the runpod key", "disconnect runpod"], "group": "Connect" },
     { "id": "connect.limit", "label": "Set the most per hour", "effect": "change", "takes": "{ value: US dollars an hour }", "phrases": ["set the runpod hourly limit to *", "set the most per hour to *"], "group": "Connect" },
-    { "id": "connect.close", "label": "Close the Connect dialog", "effect": "read", "phrases": ["close the runpod dialog"], "group": "Connect" }
+    { "id": "connect.close", "label": "Close the Connect dialog", "effect": "read", "phrases": ["close the runpod dialog"], "group": "Connect" },
+    { "id": "chat.say", "label": "Say something to Claude", "effect": "host", "takes": "{ words } (plain English; a card's answer like \"yeah\" or \"nah\" works too)", "phrases": ["claude *", "tell claude *", "ask claude *", "hey claude *"], "group": "Claude" },
+    { "id": "chat.answer", "label": "Answer a card", "effect": "host", "takes": "{ card, reply: yes | cheaper | save | no, name? } (only the newest card, once)", "phrases": ["answer the card *"], "group": "Claude" },
+    { "id": "chat.talk", "label": "Talk to Claude", "effect": "read", "takes": "{ words? } (what was said; none = listen once)", "phrases": ["talk to claude", "claude listen"], "group": "Claude" },
+    { "id": "chat.open", "label": "Open the Claude tab", "effect": "host", "takes": "{ words?, from? } (with words, they are said to Claude)", "phrases": ["open the claude tab", "go to claude", "show the claude chat"], "group": "Claude" },
+    { "id": "chat.clear", "label": "Clear the chat", "effect": "remove", "takes": "{ confirm?: true } (without it, asks first)", "phrases": ["clear the chat", "clear the claude chat", "yes clear the chat"], "group": "Claude" },
+    { "id": "chat.read-aloud", "label": "Read answers aloud", "effect": "change", "takes": "{ on?: boolean } (none = the other way)", "phrases": ["read the answers aloud", "stop reading the answers aloud", "read claude out loud"], "group": "Claude" },
+    { "id": "chat.older", "label": "Show older messages", "effect": "read", "phrases": ["show older messages", "show the older chat"], "group": "Claude" }
   ],
   "settings": [
     { "key": "apiKey", "label": "RunPod key", "type": "secret", "default": "", "section": "RunPod key", "hint": "An API key is a long password RunPod makes for you. It is locked away on axHub and never shown again. Connect (at the end of the tab row) tests it before it is kept." },
-    { "key": "maxPerHour", "label": "Most a pod may cost an hour", "type": "number", "default": 0, "min": 0, "max": 1000, "step": 0.1, "unit": "US dollars an hour", "section": "Spending", "hint": "A pod that costs more is refused. With no limit set (0), nothing that costs money starts." }
+    { "key": "maxPerHour", "label": "Most a pod may cost an hour", "type": "number", "default": 0, "min": 0, "max": 1000, "step": 0.1, "unit": "US dollars an hour", "section": "Spending", "hint": "A pod that costs more is refused. With no limit set (0), nothing that costs money starts." },
+    { "key": "chatReadAloud", "label": "Read Claude's answers aloud", "type": "boolean", "default": false, "level": "simple", "section": "Claude", "hint": "Off: answers are text only. On: each answer is also spoken." },
+    { "key": "podHoursMax", "label": "Warn me when a pod has run longer than", "type": "number", "default": 4, "min": 0, "max": 720, "step": 0.5, "unit": "hours", "level": "simple", "section": "Warnings", "hint": "A warning goes to your phone once for each pod that runs longer than this. 0: no warning." },
+    { "key": "lowCredits", "label": "Warn me when credits drop under", "type": "number", "default": 5, "min": 0, "max": 10000, "step": 1, "unit": "US dollars", "level": "simple", "section": "Warnings", "hint": "A warning goes to your phone once each time your RunPod credits drop under this. 0: no warning." }
   ],
   "tables": [
     { "id": "tabs", "label": "RunPod tabs: which tabs are open, of which plugin, in what order" },
@@ -122,7 +132,8 @@
     { "id": "setups", "label": "RunPod saved pod setups: a pod kept under a name, to start again" },
     { "id": "lessons", "label": "RunPod lessons: the step each person is on, and the steps changed since RunPod changed its site" },
     { "id": "power-usage", "label": "What each build step used (CPU, memory, time)" },
-    { "id": "power-state", "label": "Power: the measurements' summary and version" }
+    { "id": "power-state", "label": "Power: the measurements' summary and version" },
+    { "id": "chat", "label": "RunPod chat: what each person said to Claude and its answers and cards, one row per message" }
   ],
   "events": [
     { "id": "tab.opened", "label": "A RunPod tab was opened" },
