@@ -11,7 +11,7 @@ import { itemRow } from './plan-detail';
 import { itemMenu } from './plan-menu';
 import { PLUGIN, BUILD_FILTERS, FILTER_LABEL, str, s, cut, ms, span, act, statusChip, typeLabel, appName, mut, inFilter } from './shared';
 import type { Rec, Draw, ScreenDeps } from './shared';
-import { switchBlocks, switchOf } from './settings';
+import { slotLimitNow, slotLimitSection, switchBlocks, switchOf } from './settings';
 import type { SwitchState } from '../switch';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -53,6 +53,9 @@ export const slotsSwitch = (sw: SwitchState): Rec => ({ kind: 'section', id: 'sl
 
 export async function buildsSection(d: Draw, lane: 'live' | 'test', deps?: ScreenDeps): Promise<Rec[]> {
   const sw = lane === 'live' && deps ? await switchOf(deps, d.ctx).state() : null;
+  // the slot limit the pipeline runs by (slotlimit.ts), put on a copy of the document so the slots read it
+  const lim = lane === 'live' && deps ? await slotLimitNow(deps, d.ctx) : null;
+  if (lim) d = { ...d, doc: M.withSlotLimit({ ...d.doc }, lim) };
   const { doc, view } = d;
   const q = M.queue(doc, lane);
   const brake = M.control(doc, lane);
@@ -66,7 +69,7 @@ export async function buildsSection(d: Draw, lane: 'live' | 'test', deps?: Scree
   const going = all.filter((it) => M.IN_PIPELINE.has(it.status)).length;
   const slots = M.stepSlots(doc);
   const head = lane === 'live'
-    ? { kind: 'head', title: 'Orchestrator', text: `${going} of ${brake.cap} build${s(brake.cap)} running, ${q.length} queued of ${brake.queueLimit.limit}. Step slots: ${slots.used} of ${slots.total} in use.${D.drives(doc) && pipe.state === 'off' ? ' No pipeline is running: queued builds wait in queue order.' : pipe.state !== 'off' ? ` ${pipe.label} is ${pipe.state}.` : ''}` }
+    ? { kind: 'head', title: 'Orchestrator', text: `${going} of ${brake.cap} build${s(brake.cap)} running, ${q.length} queued of ${brake.queueLimit.limit}. Step slots: ${slots.used} of ${slots.total} in use${lim ? ` (${lim.mode === 'own' ? 'your number' : 'automatic'})` : ''}.${D.drives(doc) && pipe.state === 'off' ? ' No pipeline is running: queued builds wait in queue order.' : pipe.state !== 'off' ? ` ${pipe.label} is ${pipe.state}.` : ''}` }
     : { kind: 'head', title: 'Test lane', text: `${CONTRACT.lanes.list.find((x) => x.id === 'test')!.help} ${going} running, ${q.length} queued.`,
       actions: [brake.paused ? mut(d, act('resume', 'Resume the test lane', 'test-lane.resume', {}, { say: true, tone: 'primary' })) : mut(d, act('pause', 'Pause the test lane', 'test-lane.pause', {}, { say: true }))] };
   const cols = d.narrow
@@ -76,6 +79,7 @@ export async function buildsSection(d: Draw, lane: 'live' | 'test', deps?: Scree
     head,
     ...(lane === 'test' && brake.paused ? [{ kind: 'note', id: 'test-paused', tone: 'warning', title: 'The test lane is paused', text: `No test build starts; one already started carries on.${brake.why ? ` Why: ${brake.why}.` : ''}` }] : []),
     ...(sw ? [slotsSwitch(sw)] : []),
+    ...(lane === 'live' && deps ? [slotLimitSection(lim, slots.total)] : []),
     ...(lane === 'live' ? [slotBadges(d, sw?.where), { kind: 'toolbar', id: 'builds', label: 'Filter the builds', groups: [
       { label: 'Status', caption: 'Status', items: BUILD_FILTERS.map((st) => act(`status-${st}`, `${FILTER_LABEL[st]} ${count(st)}`, 'filter', { list: 'builds', key: 'status', value: st }, { on: picked.includes(st), hint: `Show the builds that are ${FILTER_LABEL[st]!.toLowerCase()}` })) },
       { label: 'Pipeline', items: [brake.paused ? mut(d, act('resume', 'Resume', 'resume', {}, { say: true, hint: 'Let builds start again' })) : mut(d, act('pause', 'Pause', 'dialog', { dialog: 'pause' }, { hint: 'Nothing new starts; builds already started carry on' }))] },

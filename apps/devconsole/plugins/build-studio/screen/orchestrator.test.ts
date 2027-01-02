@@ -84,6 +84,10 @@ export const phases: Phases = {
     check('it says how many slots that gives and what it costs an hour while building', ['On now', 'Slots', 'Cost an hour while building', 'Most per day', 'Running now'].every((l) => sw.facts.items.some((f: any) => f.label === l)) && /6 slots/.test(sw.facts.items.find((f: any) => f.label === 'Slots').value), sw.facts?.items);
     check('turning RunPod on is asked first, says it is the yes for build pods to start, with the price an hour', typeof rpPress?.confirm === 'string' && /yes for RunPod build pods to start/.test(rpPress.confirm) && /an hour|price not known/.test(rpPress.confirm) && /running finish where they are/.test(rpPress.confirm), rpPress?.confirm);
     check('every technical word has a plain line under it', /A slot is one place/.test(sw.sec.blocks.find((b: any) => b.id === 'slots-switch-words')?.text ?? '') && /build pod is a computer rented on RunPod/.test(sw.sec.blocks.find((b: any) => b.id === 'slots-switch-words')?.text ?? ''));
+    const limHere = block(sw.x, 'section', 'slot-limit');
+    const limThere = block((await switchOn('pipeline')).x, 'section', 'slot-limit');
+    await go('builds');
+    check('the step slots control is over the slots, the same as in Settings, Pipeline, and says where its number came from', !!limHere && JSON.stringify(limHere) === JSON.stringify(limThere) && /step slot/.test(limHere.blocks[0].title) && limHere.blocks[0].text.length > 0, limHere);
     const slotB = block(sw.x, 'badges', 'slots').items;
     check('each slot says where it runs: a busy one its step\'s side, a free one where the next step goes', /^VPS · s1\//.test(slotB[0].text) && /runs on VPS/.test(slotB[0].ticker) && /next step goes to VPS/.test(slotB[1].action.hint), [slotB[0], slotB[1].action.hint]);
     check('the switch over the slots and the one in Settings, Pipeline are the same', (await bothSame()).same);
