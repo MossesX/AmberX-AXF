@@ -93,6 +93,9 @@ export const POLISH_ROOTS = Object.freeze({
  * The units that wrote their own keyframes, times or sounds when this check landed (Jan 1 2027), with the kinds each
  * offends in. Warnings only. The app-pass steps of build p-61bbc6a4 take the one-off styles out and take the unit off
  * this list (or drop a kind); nothing is ever added to it.
+ * No plugin of the new console (apps/devconsole/plugins/*) is on it (Jan 2 2027, build p-1bf9c395): every one is
+ * clean, and apps/devconsole/plugins/polish-pass.test.ts fails if one is put on it or writes its own again. What is
+ * left is the desktop and framework parts below; each comes off when its own pass takes the styles out.
  */
 export const KNOWN_OFFENDERS: Readonly<Record<string, readonly PolishKind[]>> = Object.freeze({
   // the list the check found on Jan 1 2027; it only comes down
